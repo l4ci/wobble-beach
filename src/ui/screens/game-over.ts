@@ -28,26 +28,31 @@ export function awardCards(awards: readonly [GameAwardView | null, GameAwardView
  */
 export function barKeyframes(segs: readonly LevelSegment[]): Keyframe[] {
   const total = segs.reduce((n, s) => n + (s.to - s.from), 0) || 1, easing = BAR_EASING;
+  const fill = segs.length > 1 ? FILL_SHARE : 1;
   const kf: Keyframe[] = [{ offset: 0, width: `${segs[0].from * 100}%`, easing }];
   let done = 0;
   segs.forEach((s, i) => {
     done += s.to - s.from;
-    const offset = i === segs.length - 1 ? 1 : done / total;
+    const offset = i === segs.length - 1 ? fill : done / total * fill;
     kf.push({ offset, width: `${s.to * 100}%`, easing });
     if (i < segs.length - 1) kf.push({ offset, width: '0%', easing });
   });
+  // Haltepunkt am Ende: der Rest der Dauer gehört dem Pop, auch wenn der Zuwachs genau auf der Schwelle endet
+  if (fill < 1) kf.push({ offset: 1, width: kf[kf.length - 1].width, easing });
   return kf;
 }
 
-/** Offset des ersten Level-Sprungs (0..1) oder null ohne Level-Up. */
+/** Offset des ersten Level-Sprungs (0..FILL_SHARE) oder null ohne Level-Up; hinter dem Balken bleibt immer Zeit für den Pop. */
 export function jumpOffset(segs: readonly LevelSegment[]): number | null {
   if (segs.length < 2) return null;
   const total = segs.reduce((n, s) => n + (s.to - s.from), 0) || 1;
-  return (segs[0].to - segs[0].from) / total;
+  return (segs[0].to - segs[0].from) / total * FILL_SHARE;
 }
 
 const BAR_EASING = 'cubic-bezier(.3,1,.4,1)';
 const BAR_MS = 1600, BAR_DELAY_MS = 500, POP_MS = 320;
+/** Anteil der Dauer für das Balkenfüllen bei Level-Up; der Rest ist der Pop. */
+const FILL_SHARE = 1 - POP_MS / BAR_MS;
 
 function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
   const { level, left } = levelProgress(a.xpAfter), before = segs[0].level;

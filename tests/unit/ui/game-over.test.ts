@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardCards, barKeyframes, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { awardCards, barKeyframes, jumpOffset, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
 import { levelSegments } from '../../../src/profile/economy';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';
 
@@ -45,6 +45,8 @@ describe('awardCards (#73 AC-5)', () => {
   });
 });
 
+const POP_SHARE = 320 / 1600;
+
 describe('barKeyframes (#73 AC-3/AC-4)', () => {
   const widths = (kf: Keyframe[]) => kf.map(k => k.width);
   it('ohne Level-Up: von alt nach neu, ohne Sprung', () => {
@@ -55,9 +57,17 @@ describe('barKeyframes (#73 AC-3/AC-4)', () => {
   });
   it('Level-Up: voll, Sprung auf 0, dann Rest; endet bei 80 %', () => {
     const kf = barKeyframes(levelSegments(90, 340));
-    expect(widths(kf)).toEqual(['90%', '100%', '0%', '80%']);
+    expect(widths(kf)).toEqual(['90%', '100%', '0%', '80%', '80%']);
     expect(kf[1].offset).toBe(kf[2].offset);
     expect(kf.at(-1)!.offset).toBe(1);
+  });
+  it('Zuwachs genau auf der Schwelle: Pop-Zeit bleibt, Offsets steigen strikt', () => {
+    const segs = levelSegments(0, 100), j = jumpOffset(segs)!;
+    expect(j).toBeLessThan(1);
+    const offs = barKeyframes(segs).map(k => k.offset!), ups = offs.filter((o, i) => i === 0 || o > offs[i - 1]);
+    expect(ups.at(-1)).toBe(1);
+    expect(j + POP_SHARE).toBeLessThanOrEqual(1);
+    expect(offs.at(-1)! - offs.at(-2)!).toBeGreaterThan(0);
   });
   it('Mehrfach-Level-Up bleibt EINE Folge mit je einem Sprung pro Level', () => {
     const w = widths(barKeyframes(levelSegments(90, 1600)));
