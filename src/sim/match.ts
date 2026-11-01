@@ -28,14 +28,13 @@ export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void 
   m.touches = [0, 0];
   for (const i of [0, 1] as const) { m.bots[i].noise = (rng.next() - 0.5) * 2 * cfg.difficulty[cfg.level].err * rubber(m, i); pickPlan(m, i, rng); }
   m.stats.rally = 0; m.trail.length = 0; m.hitStop = 0;
-  for (const b of blobs) { b.face = null; }
 }
 
 /** MatchState part of legacy `newGame()` (host does applyCustomRules, colours, ball style, messages, zoomFx). */
 export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.score = [0, 0]; m.sets = [0, 0]; m.server = 0;
   m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];
-  for (const b of m.blobs) { b.shrinkT = 0; }
+  for (const b of m.blobs) { b.cos.shrinkT = 0; }
   resetPositions(m, cfg, rng);
   m.maxDeficit = [0, 0]; m.playSeconds = 0;
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
