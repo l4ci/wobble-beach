@@ -17,7 +17,7 @@ Schichten und Import-Richtung. Durchgesetzt von `tests/unit/architecture/import-
 | `ui` | Router, Tastaturnavigation, Komponenten, Screens. Importiert nie `game`; Aktionen kommen über den `UiContext`. |
 | `app` | Verdrahtung: Host, Persistenz, Profil-Service, Bootstrap. Nur `src/main.ts` importiert `app/`. |
 
-Sim-Reinheit: Zufall kommt nur über den injizierten `Rng` an drei Stellen in der Sim. `sim/rng.ts` ist die einzige `Math.random`-Quelle, `storage/local-storage-repository.ts` die einzige localStorage-Bindung.
+Sim-Reinheit: In `src/sim` ziehen genau drei Stellen Zufall über den injizierten `Rng` (`bot.ts` zweimal, `match.ts` einmal). Die einzige `Math.random`-Quelle in `src/sim` ist `sim/rng.ts` (`mathRng`). Alle anderen Schichten beziehen Zufall über einen injizierten `Rng`/`rand` oder über `mathRng` an der App-Grenze. Die einzige localStorage-Bindung ist `storage/local-storage-repository.ts`.
 
 Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10).
 
@@ -48,16 +48,16 @@ Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 - D19 Streak-Cache im Speicher; zweiter Tab sieht Änderungen nicht live.
 - D20 Auto-Neustart bleibt in der Sim (`matchRestarted`, `tournamentDue`).
 - D21 Kosmetische Blob-Felder bleiben im Sim-Zustand als `BlobCosmetic`.
-- D22 Dekor liest `frame + 1`; `gameOver`-Event trägt Statistik-Snapshot.
+- D22 Dekor liest `frame + 1`; das `gameOver`-Event trägt eine Kopie (Snapshot) der Spielstatistik, damit eine Kollision im selben Tick nicht ändert, was Profil und Turnier verbuchen.
 - D23 Deutsche Grund-Strings in der Sim.
 - D24 Kein Golden-Fixture für den Bots-Modus.
 - D25 Tote Landungsreaktion der Gimmicks bleibt tot.
 - D26 CSS-Animationen im visuellen Harness eingefroren.
-- D27 Loop-Startzeit bei `startLoop`; erster Frame ohne Aufholschritte.
+- D27 Bewusste Abweichung, siehe Abschnitt unten.
 
 ## Legacy-Eigenheiten, bewusst erhalten
 
-Das sind Verhaltensweisen des Originals. Sie sind keine Fehler im Refactor und werden nur auf ausdrücklichen Wunsch geändert.
+Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrücklichen Wunsch.
 
 - **D17:** `coopUseProfile: false` behält `['__active', null]`. Das Flag hat keine Wirkung.
 - **D20:** Auto-Neustart läuft in der Sim im selben Tick. Der Host reagiert auf `matchRestarted`/`tournamentDue` vor dem Zeichnen.

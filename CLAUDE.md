@@ -22,7 +22,7 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toler
 
 - Import-Richtung (Details im Architektur-Test `tests/unit/architecture/import-direction.test.ts`, er schlägt bei Verstoß fehl): `config data sim storage tournament profile game` importieren zur Laufzeit nichts aus `render ui audio fx input app` (Ausnahmen stehen im Test). `ui` importiert nie `game`. `render fx audio input` importieren nie `ui` oder `game`. Nur `src/main.ts` importiert `app/`.
 - `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` sind browserfrei: kein `document`, `window`, `localStorage`. `game/loop.ts` darf `requestAnimationFrame`.
-- Zufall nur über den injizierten `Rng` (`sim/rng.ts`). Kein `Math.random`, kein `new Date` außerhalb der injizierten Stellen.
+- `Math.random`, `new Date`, `setTimeout` u. ä. sind verboten in `src/{config,data,sim,storage,tournament,profile,game}`. Ausnahmen: `sim/rng.ts` (Zufallsquelle), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Erlaubt in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (z. B. `new Date().getHours()` in `app/profile-service.ts`). Die Sim zieht Zufall nur über den injizierten `Rng`.
 - Persistenz nur über `SaveRepository` (`storage/`); Validierung und Migration liegen in den Codecs.
 - `any` nur mit Kommentar `// legacy:` und Grund.
 - Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. Kein Zustand im Screen.
@@ -33,7 +33,7 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toler
 
 - Spec: `docs/superpowers/specs/2026-11-01-modular-refactor-design.md`
 - Plan: `docs/superpowers/plans/2026-11-01-modular-refactor.md`
-- Entscheidungen (D01–D27, ungeprüft): `DECISION-LOG.md`
+- Entscheidungen (D01–D27, noch nicht vom User bestätigt): `DECISION-LOG.md`
 - Architektur, bewusste Legacy-Eigenheiten, Test-Harness: `KNOWLEDGE.md`
 - Offene Punkte: `TODO.md`
 
