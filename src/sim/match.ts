@@ -7,7 +7,7 @@ import type { SimEvent } from './events';
 import type { Rng } from './rng';
 import { hypot, sin } from './math';
 import { difficultyOf } from './side';
-import type { BlobState, Control, MatchConfig, MatchState, PlayerInput } from './types';
+import type { BlobState, Control, InputFrame, MatchConfig, MatchState } from './types';
 
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
   return {
@@ -42,16 +42,16 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
 }
 
-/** Legacy `ctlFrom` (step-local); consumes `jumpPressed`. */
-export function controlFrom(inp: PlayerInput, b: BlobState): Control {
+/** Legacy `ctlFrom` (step-local). The `jumpPressed` edge is reset where it is sampled (`input/sample.ts`). */
+export function controlFrom(inp: InputFrame, b: BlobState): Control {
   let axis = inp.axis;
   if (inp.left) axis = -1; else if (inp.right) axis = 1;
   else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
-  const c = { axis, jump: inp.jumpPressed, jumpHold: inp.jump, speed: 1 }; inp.jumpPressed = false; return c;
+  return { axis, jump: inp.jumpPressed, jumpHold: inp.jump, speed: 1 };
 }
 
 /** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. */
-export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput, PlayerInput], rng: Rng): SimEvent[] {
+export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame], rng: Rng): SimEvent[] {
   m.frame++;
   const playerCtl = controlFrom(inputs[0], m.blobs[0]), player2Ctl = controlFrom(inputs[1], m.blobs[1]);
   if (m.phase === 'menu' || m.phase === 'paused' || m.phase === 'tourney') return [];

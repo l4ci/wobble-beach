@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CustomRules } from '../../../src/config/rules';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
-import type { BotState, MatchState, PlayerInput } from '../../../src/sim/types';
+import type { BotState, MatchState, InputFrame } from '../../../src/sim/types';
 import { cfgFrom, loadGolden } from './helpers';
 
 type Tick = { frame: number; state: string; score: [number, number]; draws: number; ball: number[]; blobs: number[][] };
@@ -52,7 +52,7 @@ describe('bots-vs-bots golden', () => {
     const counting = { next: () => { draws++; return rng.next(); } };
     expect(full(m, 0)).toEqual(normalize(g.init));
 
-    const idle: PlayerInput = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+    const idle: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
     const wins: [number, number] = [0, 0];
     const expectedWins: [number, number] = [0, 0];
     g.ticks.forEach((want, i) => {

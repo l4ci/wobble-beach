@@ -86,7 +86,7 @@ export function step(): void {
 }
 function stepGame(): void {
   G.tickGame(app, {
-    rng: mathRng, controls: () => { inputApi.poll(); return inputApi.controls; }, sinks,
+    rng: mathRng, controls: () => { inputApi.poll(); return inputApi.sample(); }, sinks,
     updateDecor(tickFrame) {
       updateClouds(CLOUDS, mathRng, view);
       updateGimmicks(fxState, mathRng, { fx, view });

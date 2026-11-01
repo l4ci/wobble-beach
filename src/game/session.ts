@@ -5,7 +5,7 @@ import { levelFor } from '../profile/economy';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { Profile } from '../storage/types';
-import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
+import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
 import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
@@ -133,7 +133,7 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<Se
 
 export interface TickDeps {
   rng: Rng;
-  controls(): [PlayerInput, PlayerInput];
+  controls(): readonly [InputFrame, InputFrame];
   /** Deko-Updates (Wolken, Gimmicks, Partikel, Konfetti); bekommen schon die neue Framenummer. */
   updateDecor(tickFrame: number): void;
   sinks: EffectSinks;

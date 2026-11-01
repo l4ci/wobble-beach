@@ -1,13 +1,11 @@
 // Compile-only contracts, included by pnpm typecheck; these functions are never called.
 import { expectTypeOf } from 'vitest';
-import type { PlayerInput as InputPlayer } from '../../src/input/types';
-import type { Control, PlayerInput as SimPlayer } from '../../src/sim/types';
+import type { Control, InputFrame } from '../../src/sim/types';
 import { controlFrom } from '../../src/sim/match';
 import type { Gimmick } from '../../src/fx/gimmicks';
 import { chips, type ChipOption } from '../../src/ui/components/chips';
 
-expectTypeOf<InputPlayer>().toEqualTypeOf<SimPlayer>();
-expectTypeOf(controlFrom).parameter(0).toEqualTypeOf<InputPlayer>();
+expectTypeOf(controlFrom).parameter(0).toEqualTypeOf<InputFrame>();
 expectTypeOf(controlFrom).returns.toEqualTypeOf<Control>();
 
 export function gimmickTypes(g: Gimmick): void {
