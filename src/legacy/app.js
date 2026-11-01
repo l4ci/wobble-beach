@@ -12,9 +12,13 @@ import { COLORS } from '../data/colors';
 import { randomName } from '../data/names';
 import { QUIPS, quip } from '../data/quips';
 import { COUNTRIES } from '../data/countries';
-import { ACH, newProfileStats, fmtTime } from '../data/achievements';
+import { ACH, fmtTime } from '../data/achievements';
+import { newId, freeColor as pickFreeColor, newProfileStats } from '../profile/model';
+import { achTier, checkAchievements as unlocksFor } from '../profile/achievements';
+import { bumpSecret, recordProfileSide } from '../profile/stats';
 import { LocalStorageRepository } from '../storage/local-storage-repository';
-const repo = new LocalStorageRepository(() => Math.random().toString(36).slice(2, 10));
+import { normProfile as decodeProfile } from '../storage/profile-codec';
+const repo = new LocalStorageRepository(() => newId(mathRng));
 // ---------- Konstanten ----------
 let BALL_R = 24;   // mutable: applyCustomRules()
 let MAX_TOUCHES = 3;
@@ -1603,16 +1607,13 @@ function flagOf(code) { const c = COUNTRIES.find(x => x[0] === code); return c ?
 let profile = null;          // { name, color, device, ball, country, stats, ach }
 let profiles = [];            // alle Profile (Repository); `profile` ist das aktive
 let coopProf = ['__active', null];  // Lokal Coop: Profil-IDs je Seite (null = freier Name)
-function newId() { return Math.random().toString(36).slice(2, 10); }
-function normProfile(p) {
-  return { id: p.id || newId(), name: String(p.name).slice(0, 18), color: COLORS[p.color] ? p.color : 'Orange', device: p.device || 'auto', ball: p.ball ?? 'random', country: p.country || 'DE', stats: Object.assign(newProfileStats(), p.stats || {}), ach: {} };
-}
+const normProfile = (p) => decodeProfile(p, () => newId(mathRng));
 function profileById(id) { return profiles.find(p => p.id === id) || null; }
 function saveProfile() { void repo.saveProfiles(profiles, profile ? profile.id : null); }
 function setActiveProfile(p) {
   profile = p; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton();
 }
-function freeColor(exclude) { const keys = Object.keys(COLORS).filter(k => !exclude.includes(k)); return keys[Math.floor(Math.random() * keys.length)] || 'Orange'; }
+const freeColor = (exclude) => pickFreeColor(exclude, mathRng);
 // Welches Profil spielt auf Seite i? (null = keins → keine Statistik für diese Seite)
 function profileAt(i) {
   if (mode === 'bot') return i === 0 ? profile : null;
@@ -1638,8 +1639,7 @@ function applyProfileToPlayer1() {
 
 function secret(key, n = 1) {
   if (!profile) return;
-  profile.stats.secret = profile.stats.secret || {};
-  profile.stats.secret[key] = (profile.stats.secret[key] || 0) + n;
+  bumpSecret(profile, key, n);
   checkAchievements(false);
 }
 // Klick-Ziele in der Szene (Weltkoordinaten)
@@ -1655,20 +1655,11 @@ function sceneClick(clientX, clientY) {
     if (hit) { secret(g.type); return; }
   }
 }
-function achTier(a, st) { let t = 0; for (const [n] of a.tiers) if (a.val(st) >= n) t++; return t; }
 function checkAchievements(silent) { checkAchievementsFor(profile, silent); }
 function checkAchievementsFor(p, silent, withName) {
   if (!p) return;
-  for (const a of ACH) {
-    const reached = achTier(a, p.stats), had = Number(p.ach[a.id]) || 0;
-    if (reached > had) {
-      p.ach[a.id] = reached;
-      if (!silent) for (let t = had; t < reached; t++) {
-        const title = a.tiers[t][1], who = withName ? p.name + ' · ' : '';
-        setTimeout(() => toast({ ic: a.ic, title, sub: who + (a.hidden ? 'Geheimer Erfolg freigeschaltet' : `${a.name} · ${a.tiers[t][0] >= 3600 && a.fmt ? a.fmt(a.tiers[t][0]) : a.tiers[t][0]}`) }), 600);
-      }
-    }
-  }
+  const unlocks = unlocksFor(p, !!withName);
+  if (!silent) for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
   saveProfile();
 }
 
@@ -1685,27 +1676,14 @@ function toast(msg) {
   };
   next();
 }
-function recordProfileGame(winIdx, ms = stats) { for (let i = 0; i < 2; i++) recordProfileSide(i, winIdx, ms); }
-function recordProfileSide(pi, winIdx, ms) {
-  const p = profileAt(pi); if (!p) return;
-  const st = p.stats, won = winIdx === pi;
-  st.games++; if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
-  st.points += match.score[pi] + (setsMode > 1 ? 0 : 0); st.pointsAgainst += match.score[1 - pi];
-  st.touches += ms.touches[pi]; st.smashes += ms.smashes[pi]; st.faults += ms.faults[pi];
-  st.longestRally = Math.max(st.longestRally, ms.longest);
-  st.seconds += Math.round(match.playSeconds);
-  if (mode === 'bot' && won) st.botWins[level]++;
-  st.maxSmashGame = Math.max(st.maxSmashGame, ms.smashes[pi]);
-  st.secret = st.secret || {};
-  { const h = new Date().getHours(); if (h < 5) st.secret.owl = 1; }
-  if (!won && match.score[pi] === 0 && setsMode === 1) st.secret.zero = (st.secret.zero || 0) + 1;
-  if (won && match.score[1 - pi] === 0 && setsMode === 1) st.shutouts++;
-  if (won && match.maxDeficit[pi] >= 5) st.comebacks++;
-  if (won && turbo) st.turboWins++;
-  if (won && setsMode > 1) st.bo3Wins++;
-  if (won && ms.faults[pi] === 0) st.cleanWins++;
-  saveProfile();
-  checkAchievementsFor(p, false, mode === '2p');
+function recordProfileGame(winIdx, ms) {
+  const result = { winner: winIdx, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level, mode, turbo, setsMode, hour: new Date().getHours() };
+  for (let i = 0; i < 2; i++) {
+    const p = profileAt(i); if (!p) continue;
+    recordProfileSide(p, i, result);
+    saveProfile();
+    checkAchievementsFor(p, false, mode === '2p');
+  }
 }
 function renderCountrySelect(sel, value) {
   sel.innerHTML = ''; for (const [c, l] of COUNTRIES) sel.add(new Option(l, c, false, c === value));

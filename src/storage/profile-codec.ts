@@ -1,5 +1,5 @@
 import { COLORS } from '../data/colors';
-import { newProfileStats } from '../data/achievements';
+import { newProfileStats } from '../profile/model';
 import type { Device, Profile } from './types';
 
 export { newProfileStats };

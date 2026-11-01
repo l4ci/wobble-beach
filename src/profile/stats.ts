@@ -1,0 +1,44 @@
+import type { GameMode } from '../config/rules';
+import type { MatchStats } from '../sim/types';
+import type { Profile } from '../storage/types';
+
+export interface MatchResult {
+  winner: 0 | 1;
+  score: [number, number];
+  sets: [number, number];
+  stats: MatchStats;
+  maxDeficit: [number, number];
+  playSeconds: number;
+  level: number;
+  mode: GameMode;
+  turbo: boolean;
+  setsMode: number;
+  /** Local hour 0-23 at match end (owl secret). */
+  hour: number;
+}
+
+export function bumpSecret(p: Profile, key: string, n = 1): void {
+  p.stats.secret = p.stats.secret || {};
+  p.stats.secret[key] = (p.stats.secret[key] || 0) + n;
+}
+
+/** Records one finished game for the profile playing `side`. No save, no achievements check. */
+export function recordProfileSide(p: Profile, side: 0 | 1, r: MatchResult): void {
+  const st = p.stats, won = r.winner === side, other = 1 - side;
+  st.games++;
+  if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
+  st.points += r.score[side]; st.pointsAgainst += r.score[other];
+  st.touches += r.stats.touches[side]; st.smashes += r.stats.smashes[side]; st.faults += r.stats.faults[side];
+  st.longestRally = Math.max(st.longestRally, r.stats.longest);
+  st.seconds += Math.round(r.playSeconds);
+  if (r.mode === 'bot' && won) st.botWins[r.level]++;
+  st.maxSmashGame = Math.max(st.maxSmashGame, r.stats.smashes[side]);
+  st.secret = st.secret || {};
+  if (r.hour < 5) st.secret.owl = 1;
+  if (!won && r.score[side] === 0 && r.setsMode === 1) st.secret.zero = (st.secret.zero || 0) + 1;
+  if (won && r.score[other] === 0 && r.setsMode === 1) st.shutouts++;
+  if (won && r.maxDeficit[side] >= 5) st.comebacks++;
+  if (won && r.turbo) st.turboWins++;
+  if (won && r.setsMode > 1) st.bo3Wins++;
+  if (won && r.stats.faults[side] === 0) st.cleanWins++;
+}

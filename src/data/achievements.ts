@@ -8,10 +8,6 @@ export interface ProfileStats {
   secret: Record<string, number>;
 }
 
-export function newProfileStats(): ProfileStats {
-  return { games: 0, wins: 0, losses: 0, points: 0, pointsAgainst: 0, touches: 0, smashes: 0, faults: 0, longestRally: 0, botWins: [0, 0, 0], tournaments: 0, tournamentWins: 0, seconds: 0, bestStreak: 0, streak: 0, shutouts: 0, comebacks: 0, turboWins: 0, bo3Wins: 0, cleanWins: 0, maxSmashGame: 0, secret: {} };
-}
-
 export function fmtTime(sec: number): string { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }
 
 // Field names `ic`/`name` kept from legacy so call sites stay untouched.
