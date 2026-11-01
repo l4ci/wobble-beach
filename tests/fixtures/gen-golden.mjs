@@ -16,10 +16,14 @@ const write = (name, data) => {
 };
 
 const browser = await chromium.launch();
+// Page errors are collected (pattern of tests/visual/errors.ts) and checked after the run;
+// throwing inside the event callback would crash Node with a raw dump and skip browser.close().
+const pageErrors = [];
+const describeError = (e) => `pageerror: ${e.name}: ${e.message}${e.stack ? `\n  ${e.stack.split('\n').find((l) => /^\s*at /.test(l))?.trim() ?? ''}` : ''}`;
 async function freshPage({ noAudio = false } = {}) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
-  page.on('pageerror', e => { throw e; });
+  page.on('pageerror', e => pageErrors.push(describeError(e)));
   await page.addInitScript(() => {
     window.requestAnimationFrame = () => 0;          // no background loop: we call step() ourselves
     let s = 0x9e3779b9;                               // deterministic Math.random (mulberry32)
@@ -233,4 +237,15 @@ async function genBots() {
   await page.context().close();
 }
 
-try { await genRally(); await genBot(); await genRules(); await genBots(); } finally { await browser.close(); }
+try {
+  await genRally(); await genBot(); await genRules(); await genBots();
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}
+if (pageErrors.length) {
+  console.error(`gen-golden: ${pageErrors.length} page error(s):\n${pageErrors.join('\n')}`);
+  process.exitCode = 1;
+}
