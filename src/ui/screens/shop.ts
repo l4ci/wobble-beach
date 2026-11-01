@@ -18,9 +18,15 @@ const PART_NAME: Record<string, { name: string; ic: string }> = {
   sunglasses: { name: 'Sonnenbrille', ic: '🕶️' },
   cap: { name: 'Kappe', ic: '🧢' },
   headband: { name: 'Stirnband', ic: '🎀' },
+  napoleon: { name: 'Zweispitz', ic: '🎩' },
+  crown: { name: 'Krone', ic: '👑' },
+  pirate: { name: 'Piratenhut', ic: '🏴‍☠️' },
+  bikehelmet: { name: 'Fahrradhelm', ic: '🚴' },
+  soldierhelmet: { name: 'Soldatenhelm', ic: '🪖' },
+  wizard: { name: 'Zauberhut', ic: '🧙' },
   lei: { name: 'Blumenkette', ic: '🌺' },
 };
-const VARIANT_NAME: Record<string, string> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Rosa' };
+const VARIANT_NAME: Record<string, string> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Rosa', blau: 'Blau', grau: 'Grau', braun: 'Braun' };
 
 /** Anzeigename eines Items ("Kappe", "Kappe (Rot)"). */
 export function itemLabel(id: string): string {
