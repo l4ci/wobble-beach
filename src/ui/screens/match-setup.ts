@@ -2,6 +2,7 @@ import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { Device } from '../../storage/types';
 import { DIFF } from '../../config/difficulty';
+import { DEUCE_MARGIN } from '../../config/constants';
 import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
@@ -14,7 +15,10 @@ import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { insertScreen, type ScreenHandle } from './types';
 
-const labeled = <T extends number>(values: readonly T[], labels: readonly string[]) => values.map((value, i) => ({ value, label: labels[i] }));
+const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => {
+  if (values.length !== labels.length) throw new Error(`labeled: ${values.length} Werte, ${labels.length} Beschriftungen`);
+  return values.map((value, i) => ({ value, label: labels[i] }));
+};
 
 const HTML = `<div id="m-step2" hidden>
     <button class="back btn" id="m-back">← Zurück</button>
@@ -91,7 +95,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       chips($('cu-speed'), labeled(CC.speed, ['🐢 Langsam', 'Normal', '⚡ Turbo', '🚀 Hyper']), custom.speed, v => custom.speed = v, locked);
       chips($('cu-sets'), labeled(CC.sets, ['1 Satz', 'Best of 3', 'Best of 5']), custom.sets, v => custom.sets = v, locked);
       chips($('cu-points'), CC.points.map(n => ({ value: n, label: 'bis ' + n })), custom.points, v => custom.points = v, locked);
-      chips($('cu-deuce'), [{ value: true, label: '2 Punkte Abstand' }, { value: false, label: 'Egal' }], custom.deuce, v => custom.deuce = v, locked);
+      chips($('cu-deuce'), labeled(CC.deuce, [`${DEUCE_MARGIN} Punkte Abstand`, 'Egal']), custom.deuce, v => custom.deuce = v, locked);
       chips($('cu-grav'), labeled(CC.gravity, ['Normal', '🌙 Mond', '🪐 Jupiter']), custom.gravity, v => custom.gravity = v, locked);
       chips($('cu-ball'), labeled(CC.ball, ['Normal', '🏀 Riesig', '🫧 Mini']), custom.ball, v => custom.ball = v, locked);
       chips($('cu-touch'), labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v, locked);

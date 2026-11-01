@@ -1,4 +1,4 @@
-import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES } from './constants';
+import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, TOUCHES_UNLIMITED } from './constants';
 
 // Eigener Modus (nur Lokal Coop): Regeln frei wählbar
 export interface CustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number }
@@ -13,7 +13,7 @@ export const CUSTOM_CHOICES = {
   deuce: [true, false],
   gravity: [1, 0.55, 1.4],
   ball: [1, 1.6, 0.7],
-  touches: [1, 2, 3, 99],
+  touches: [1, 2, 3, TOUCHES_UNLIMITED],
 } as const;
 
 export const CUSTOM_DEFAULT: CustomRules = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };

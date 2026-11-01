@@ -1,9 +1,8 @@
 // Generates docs/mechanics/*.md from the config, data, profile and sim modules.
-// `pnpm gen:docs` writes; `pnpm gen:docs --check` regenerates into a temp dir and fails on any difference.
+// `pnpm gen:docs` writes; `pnpm gen:docs --check` regenerates in memory and fails on any difference.
 // Modules are loaded through Vite's SSR loader (a devDependency), so the TS sources run unbuilt.
 import { createServer } from 'vite';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,20 +22,18 @@ try {
 
 const stale = [];
 if (check) {
-  const tmp = mkdtempSync(join(tmpdir(), 'gen-docs-'));
-  try {
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(tmp, name), text);
-    const have = existsSync(outDir) ? readdirSync(outDir).filter((n) => n.endsWith('.md')) : [];
-    for (const name of new Set([...Object.keys(files), ...have])) {
-      const gen = existsSync(join(tmp, name)) ? readFileSync(join(tmp, name), 'utf8') : null;
-      const cur = existsSync(join(outDir, name)) ? readFileSync(join(outDir, name), 'utf8') : null;
-      if (gen !== cur) stale.push(name);
-    }
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
+  const have = existsSync(outDir) ? readdirSync(outDir).filter((n) => n.endsWith('.md')) : [];
+  for (const name of new Set([...Object.keys(files), ...have])) {
+    const gen = files[name] ?? null;
+    const cur = existsSync(join(outDir, name)) ? readFileSync(join(outDir, name), 'utf8') : null;
+    if (gen === cur) continue;
+    const g = (gen ?? '').split('\n'), c = (cur ?? '').split('\n');
+    const i = g.findIndex((l, k) => l !== c[k]);
+    const at = i === -1 ? Math.min(g.length, c.length) : i;
+    stale.push(`${name} (line ${at + 1})\n  docs:      ${c[at] ?? '<missing>'}\n  generated: ${g[at] ?? '<missing>'}`);
   }
   if (stale.length) {
-    console.error(`docs/mechanics out of date: ${stale.join(', ')}\nRun \`pnpm gen:docs\` and commit the result.`);
+    console.error(`docs/mechanics out of date:\n${stale.join('\n')}\nRun \`pnpm gen:docs\` and commit the result.`);
     process.exit(1);
   }
   console.log(`docs/mechanics up to date (${Object.keys(files).length} files)`);
@@ -121,7 +118,7 @@ function build({ C, D, R, E, A, I, X }) {
   // --- Bewegung
   out['movement.md'] = page(
     'Bewegung',
-    'Einheiten: Pixel und Simulationsschritte (60 pro Sekunde, bei Turbo und im Eigenen Modus mal Tempo-Faktor). Spielfeld ' + `${C.W} × ${C.H}, Boden bei y = ${C.GROUND}.`,
+    `Einheiten: Pixel und Simulationsschritte (${C.TICK_HZ} pro Sekunde, bei Turbo und im Eigenen Modus mal Tempo-Faktor). Spielfeld ${C.W} × ${C.H}, Boden bei y = ${C.GROUND}.`,
     '## Spieler',
     table(['Wert', 'Zahl'], [
       ['Lauftempo (px/Schritt)', C.BLOB_SPEED],
@@ -166,16 +163,16 @@ function build({ C, D, R, E, A, I, X }) {
       preset('Turbo + Best of 3', base({ turbo: true, setsMode: 3 })),
       preset('Eigener Modus (Defaults)', base({ custom: { ...cd, on: true } })),
     ]),
-    'Verlängerung: Ein Satz endet erst bei 2 Punkten Abstand.',
+    `Verlängerung: Ein Satz endet erst bei ${C.DEUCE_MARGIN} Punkten Abstand.`,
     '## Eigener Modus: Standardwerte und wählbare Werte',
     table(['Option', 'Standard', 'Wählbar'], [
       ['Tempo-Faktor', cd.speed, cc.speed.join(', ')],
       ['Sätze', cd.sets, cc.sets.join(', ')],
       ['Zielpunkte', cd.points, cc.points.join(', ')],
-      ['Verlängerung (2 Punkte Abstand)', yesNo(cd.deuce), cc.deuce.map(yesNo).join(', ')],
+      [`Verlängerung (${C.DEUCE_MARGIN} Punkte Abstand)`, yesNo(cd.deuce), cc.deuce.map(yesNo).join(', ')],
       ['Schwerkraft-Faktor', cd.gravity, cc.gravity.join(', ')],
       ['Ball-Größe (Faktor auf Radius)', cd.ball, cc.ball.join(', ')],
-      ['Berührungen je Seite (99 = unbegrenzt)', cd.touches, cc.touches.join(', ')],
+      [`Berührungen je Seite (${C.TOUCHES_UNLIMITED} = unbegrenzt)`, cd.touches, cc.touches.join(', ')],
     ]),
   );
   return out;
