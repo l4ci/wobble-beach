@@ -9,6 +9,7 @@ const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
 const OUT = join(import.meta.dirname, '__out__');
 const LEGACY = '/legacy/Wobble%20Beach.html';
 const BUILD = '/dist/index.html';
+const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
 const DETERMINISM = join(import.meta.dirname, 'determinism.js');
 
 async function capture(browser: Browser, info: TestInfo, s: Scenario, url: string): Promise<Buffer> {
@@ -32,13 +33,14 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await page.waitForFunction(() => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, null, { polling: 50 });
     await page.evaluate(() => window.__tick(5));
     await s.run(page);
-    await page.evaluate(async () => {
+    // CSS animations (.fly etc.) must not depend on wall-clock time
+    await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+    await page.evaluate(async (fonts) => {
       await document.fonts.ready;
-      await Promise.all(
-        ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'].map((f) => document.fonts.load(f).catch(() => {})),
-      );
+      await Promise.all(fonts.map((f) => document.fonts.load(f).catch(() => {})));
+      for (const f of fonts) if (!document.fonts.check(f)) throw new Error(`font not loaded: ${f}`);
       (document.activeElement as HTMLElement | null)?.blur();
-    });
+    }, FONTS);
     await finishAnimations(page); // so text is rasterised at its final position
     await page.waitForTimeout(150); // real time: let the compositor rasterise the final state
     return await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
