@@ -10,6 +10,10 @@ export function setFace(faces: [FaceState, FaceState], idx: Side, kind: FaceKind
   if (PRIORITY[kind] < PRIORITY[f.kind]) return;
   f.kind = kind; f.framesLeft = frames;
 }
+/** Overwrites regardless of priority (legacy assigns the point faces unconditionally). */
+export function forceFace(faces: [FaceState, FaceState], idx: Side, kind: FaceKind, frames: number): void {
+  faces[idx].kind = kind; faces[idx].framesLeft = frames;
+}
 export function clearFace(faces: [FaceState, FaceState], idx: Side, kind: FaceKind): void {
   const f = faces[idx];
   if (f.kind === kind) { f.kind = 'neutral'; f.framesLeft = 0; }
