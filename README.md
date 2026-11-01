@@ -42,19 +42,18 @@ legacy/                    Originaldatei (eingefroren, Referenz)
 
 ## Deploy
 
-Statischer Client per Docker Compose und Caddy (automatisches TLS). Nur `web`; API und Postgres kommen mit #10 T8 in denselben Stack.
+Statischer Client per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. Der Container `web` serviert Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`. API und Postgres kommen mit #10 T8 in denselben Stack.
 
-Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, Ports 80/443 (TCP, 443 auch UDP) frei, DNS-A/AAAA-Eintrag der Domain zeigt auf den VPS.
+Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS-A/AAAA für Domain und `www` zeigt auf den VPS. Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es proxyt auf `127.0.0.1:8092`; bei anderem `WEB_PORT` das Snippet anpassen.
 
 Ersteinrichtung:
 
 ```
-git clone <repo-url> wobble-beach && cd wobble-beach
-cp deploy/.env.example deploy/.env      # SITE_ADDRESS=deine.domain eintragen
+git clone <repo-url> /srv/wobble-beach/repo && cd /srv/wobble-beach/repo
+cp deploy/.env.example deploy/.env      # optional: WEB_PORT ändern
 docker compose -f deploy/docker-compose.yml up -d --build
+curl -H "Host: wobble-beach.fun" http://127.0.0.1:8092/    # 200 mit index.html
 ```
-
-Ohne `deploy/.env` (oder ohne `SITE_ADDRESS`) läuft der Stack auf `http://localhost` ohne TLS, zum lokalen Testen.
 
 Update:
 
@@ -62,7 +61,7 @@ Update:
 git pull && docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD. Zertifikate liegen im Volume `caddy_data` und überstehen Rebuilds.
+Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
 
 ## Doku
 
