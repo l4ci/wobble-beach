@@ -1,9 +1,13 @@
 import type { SkinRef } from '../../storage/types';
 import { HEAD_SHAPES } from './head-shapes';
+import { cap } from './parts/cap';
+import { headband } from './parts/headband';
+import { lei } from './parts/lei';
+import { sunglasses } from './parts/sunglasses';
 import type { Skin, SkinPart } from './types';
 
-/** Teile-Katalog; erste Teile kommen mit Task 7. */
-export const PARTS: Record<string, SkinPart> = {};
+/** Teile-Katalog nach id. */
+export const PARTS: Record<string, SkinPart> = { sunglasses, cap, headband, lei };
 
 export const DEFAULT_SKIN_REF: SkinRef = { id: 'bumps', parts: [] };
 

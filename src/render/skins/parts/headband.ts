@@ -1,0 +1,22 @@
+import type { SkinPart } from '../types';
+
+const FILL = '#ff3b6b', EDGE = '#a81e45';
+
+/** Stirnband am Kopfscheitel, folgt der Kopfwölbung; Knoten links. */
+export const headband: SkinPart = {
+  id: 'headband',
+  anchor: 'head-top',
+  draw(ctx, f) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.fillStyle = FILL; ctx.strokeStyle = EDGE; ctx.lineWidth = 2;
+    // Knoten
+    ctx.beginPath(); ctx.moveTo(-22, 12); ctx.lineTo(-34, 7); ctx.lineTo(-32, 17); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Band
+    ctx.beginPath(); ctx.moveTo(-22, 9); ctx.quadraticCurveTo(0, 3, 22, 9);
+    ctx.lineTo(22, 15); ctx.quadraticCurveTo(0, 9, -22, 15); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  },
+};
