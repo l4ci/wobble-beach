@@ -87,3 +87,13 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Entscheidung:** `Math.random = () => 0.5` in beiden Seiten. Presets setzen `ballChoice` auf einen festen Index, weil `pickBallStyle` bei konstantem Zufall und `ballChoice: 'random'` endlos schleift (`do…while (n === ballStyle)`). Der Fake-Takt erkennt Endlosschleifen (>2 s pro Frame) und bricht ab.
 **Prüfen:** Ob dir ein Szenario mit `ballChoice: 'random'` fehlt (müsste dann mit zyklischem Zufall laufen und würde die Dekor-Pixel verrauschen).
 
+## D15 ☐ Arbeit auf Branch `refactor/modular`, `main` hält nur das Gerüst
+
+**Entscheidung:** Erster Commit (Gerüst + Legacy-Datei + Docs) auf `main`, danach Branch `refactor/modular` für alle Refactor-Commits. Kein Worktree, weil nichts parallel läuft.
+**Warum:** Du kannst morgen `git diff main..refactor/modular` lesen und den Branch verwerfen, falls dir das Ergebnis nicht gefällt. Ich merge nicht selbst.
+**Prüfen:** Merge nach `main` ist deine Entscheidung.
+
+## D16 ☐ `legacy/` statt Zeile-für-Zeile-Reihenfolge: IIFE-Grenzen
+
+**Hinweis, keine Entscheidung:** Die Legacy-IIFE schließt in Zeile 3166 (nicht 3167 wie in der Struktur-Karte). Der extrahierte Code ist per `diff` byte-identisch verifiziert. Nichts zu prüfen, nur zur Info.
+
