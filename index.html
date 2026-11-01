@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Wobble Beach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
+<button id="menubtn" title="Menü (Esc)">☰ Menü</button>
+<div id="menu">
+  <!-- Hauptmenü (frei über der Szene) -->
+  <div id="m-step1">
+    <div class="logo head fly">Wobble<br>Beach<small>BEACH VOLLEY · v0.1.0</small></div>
+    <div class="stack">
+      <button class="pfpill fly" id="m-profile1"><i></i><span>Profil</span></button>
+      <button class="play fly" id="m-playbig">SPIELEN</button>
+      <div class="sub fly d1">
+        <button data-quick="bot"><span>🤖 Gegen Bot</span></button>
+        <button data-quick="2p"><span>👥 2 Spieler</span></button>
+        <button data-quick="tournament"><span>🏆 Turnier</span></button>
+        <button class="dim"><span>🌐 Online · bald</span></button>
+      </div>
+    </div>
+    <button class="credlink" id="m-credits1">Credits</button>
+    <div class="dock fly d2">
+      <button id="m-settings1" title="Einstellungen"><svg class="gear" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
+      <button id="m-ach1" title="Erfolge">🏆</button>
+    </div>
+  </div>
+  <!-- Moduskarten -->
+  <div id="m-sub" hidden>
+    <button class="back btn" id="m-sub-back">← Zurück</button>
+    <div class="screentitle head">Wie spielst du?</div>
+    <div class="cards">
+      <div class="group"><div class="label">Singleplayer</div><div class="gcards">
+        <button class="modebtn" data-mode="bot"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b>Gegen Bot</b><small>Leicht · Mittel · Schwer</small></div></button>
+        <button class="modebtn" data-mode="bots"><div class="pic"><div class="blob" style="left:18%;background:#8e9aa8"></div><div class="blob" style="right:18%;background:#c9ced4"></div></div><div class="txt"><b>Bot vs Bot</b><small>Zuschauen</small></div></button>
+      </div></div>
+      <div class="group"><div class="label">Lokal Coop</div><div class="gcards">
+        <button class="modebtn" data-mode="2p"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b>2 Spieler</b><small>An einem Gerät</small></div></button>
+        <button class="modebtn" data-mode="tournament"><div class="pic"><div class="blob" style="left:8%;background:var(--p);width:18%"></div><div class="blob" style="left:34%;background:#2ecc71;width:18%"></div><div class="blob" style="left:60%;background:#ff4fa3;width:18%"></div><div class="blob" style="left:82%;background:#ffd21f;width:18%"></div></div><div class="txt"><b>Turnier</b><small>Single / Double Elimination</small></div></button>
+      </div></div>
+      <div class="group"><div class="label">Online</div><div class="gcards">
+        <button class="modebtn soon" disabled><div class="soonb">BALD</div><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b>Online Match</b><small>Quickmatch · Ranked · Turnier</small></div></button>
+      </div></div>
+    </div>
+  </div>
+  <!-- Match-Setup -->
+  <div id="m-step2" hidden>
+    <button class="back btn" id="m-back">← Zurück</button>
+    <button class="btn gear2" id="m-settings2" title="Einstellungen"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
+    <div class="vs head fly" id="m-vs"></div>
+    <div class="setup fly d1">
+
+      <div class="sect" id="m-game">
+        <div class="label">Spiel</div>
+        <div class="row" id="r-rules"><span class="rl">Regeln</span><span class="chips" id="c-rules"></span></div>
+        <div class="row" id="r-sets"><span class="rl">Sätze</span><span class="chips" id="c-sets"></span></div>
+        <div class="row" id="r-speed"><span class="rl">Tempo</span><span class="chips" id="c-speed"></span></div>
+        <div class="row cu" id="r-cu-speed"><span class="rl">Tempo</span><span class="chips" id="cu-speed"></span></div>
+        <div class="row cu" id="r-cu-sets"><span class="rl">Sätze</span><span class="chips" id="cu-sets"></span></div>
+        <div class="row cu" id="r-cu-points"><span class="rl">Punkte</span><span class="chips" id="cu-points"></span></div>
+        <div class="row cu" id="r-cu-deuce"><span class="rl">Vorsprung</span><span class="chips" id="cu-deuce"></span></div>
+        <div class="row cu" id="r-cu-grav"><span class="rl">Schwerkraft</span><span class="chips" id="cu-grav"></span></div>
+        <div class="row cu" id="r-cu-ball"><span class="rl">Ballgröße</span><span class="chips" id="cu-ball"></span></div>
+        <div class="row cu" id="r-cu-touch"><span class="rl">Berührungen</span><span class="chips" id="cu-touch"></span></div>
+        <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="c-ball"></span></div>
+        <div class="row" id="r-diff"><span class="rl">Bot</span><span class="chips" id="c-diff"></span></div>
+      </div>
+      <div class="sect" id="m-names">
+        <div class="label">Spieler</div>
+        <div class="row" id="r-prof1"><span class="rl" id="l-prof1">Du</span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1">Bearbeiten</button><button class="chip" id="pf-detach1">Profil lösen</button></div>
+        <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1">P1</span><input id="n-name1" maxlength="18" spellcheck="false" placeholder="Name"><button class="chip" id="n-rnd1" title="Zufallsname">🎲</button><span class="chips" id="pf-pick1"></span></div>
+        <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2">Bearbeiten</button><button class="chip" id="pf-detach2">Profil lösen</button></div>
+        <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" maxlength="18" placeholder="Name"><button class="chip" id="n-rnd2" title="Zufallsname">🎲</button><span class="chips" id="pf-pick2"></span></div>
+      </div>
+      <div class="slots" id="m-slots" hidden></div>
+      <div class="sect" id="m-input">
+        <div class="label">Eingabe</div>
+        <div class="row"><span class="rl" id="l-dev1">Du</span><span class="chips" id="c-dev1"></span></div>
+        <div class="row" id="r-dev2"><span class="rl">P2</span><span class="chips" id="c-dev2"></span></div>
+      </div>
+      <div class="sect">
+        <div class="label">Farben</div>
+        <div class="row"><span class="rl" id="l-col1">Du</span><span class="chips sw" id="c-col1"></span></div>
+        <div class="row"><span class="rl" id="l-col2">Bot</span><span class="chips sw" id="c-col2"></span></div>
+      </div>
+
+    </div>
+    <button class="go fly d2" id="m-play">ANPFIFF!</button>
+    <button id="m-main" hidden>Hauptmenü</button>
+    <button id="m-resume" hidden>Weiter</button>
+  </div>
+  <!-- Pause -->
+  <div id="m-tour" hidden>
+    <button class="back btn" id="t-back">← Zurück</button>
+    <div class="vs head fly" id="t-head"></div>
+    <div class="setup fly d1">
+      <div class="row"><span class="rl">Sätze</span><span class="chips" id="t-sets"></span></div>
+      <div class="row"><span class="rl">Tempo</span><span class="chips" id="t-speed"></span></div>
+      <div class="row"><span class="rl">Format</span><span class="chips" id="t-format"></span></div>
+      <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="t-ball"></span></div>
+      <div class="slots" id="t-players"></div>
+    </div>
+    <button class="go fly d2" id="t-start">TURNIER STARTEN</button>
+  </div>
+<div id="m-pause" hidden>
+    <div class="pausebg"></div>
+    <div class="pausehead head fly">PAUSE</div>
+    <div class="plist">
+      <button class="fly d1" id="p-resume">WEITER</button>
+      <button class="fly d2 dim" id="p-setup">Match-Setup</button>
+      <button class="fly d2 dim" id="p-settings">Einstellungen</button>
+      <button class="fly d3 dim" id="p-main">Aufgeben</button>
+    </div>
+    <div class="phint">Esc = Weiter</div>
+  </div>
+  <!-- Ruhige Bereiche als Karte -->
+  <div class="cardwrap" id="cardwrap">
+    <div class="ptitle"><span id="m-title">Wobble Beach</span></div>
+<div id="m-onboard" class="cv" hidden>
+      <div class="label">Willkommen! Wie sollen wir dich nennen?</div>
+      <div class="row prow"><input id="ob-name" maxlength="18" placeholder="Dein Name" spellcheck="false"><button class="chip" id="ob-rnd" title="Zufallsname">🎲</button></div>
+      <div class="row"><span class="rl">Farbe</span><span class="chips sw" id="ob-color"></span></div>
+      <div class="row" id="ob-devrow"><span class="rl">Eingabe</span><span class="chips" id="ob-dev"></span></div>
+      <div class="row"><span class="rl">Land</span><select id="ob-country"></select></div>
+      <p style="font-size:12px;opacity:.6;margin:8px 0 0">Dein Profil ist immer Spieler 1. Statistiken und Erfolge werden darauf gezählt. Ein Login kommt später – alles bleibt lokal auf diesem Gerät.</p>
+      <div class="actions"><button id="ob-go" class="primary">Los geht's</button></div>
+    </div>
+    <div id="m-profile" class="cv" hidden>
+      <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" data-tab="ach">Erfolge</button></div>
+      <div class="sect" data-sec="settings">
+        <div class="row" id="pf-switchrow"><span class="rl">Profile</span><span class="chips" id="pf-switch"></span></div>
+        <div class="row prow"><span class="rl">Name</span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" title="Zufallsname">🎲</button></div>
+        <div class="row"><span class="rl">Farbe</span><span class="chips sw" id="pf-color"></span></div>
+        <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="pf-ball"></span></div>
+        <div class="row"><span class="rl">Land</span><select id="pf-country"></select></div>
+      </div>
+      <div class="sect" data-sec="stats" hidden>
+        <div id="pf-stats" class="statgrid"></div>
+      </div>
+      <div class="sect" data-sec="ach" hidden>
+        <div class="label">Erfolge <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
+        <div id="pf-ach" class="achgrid"></div>
+      </div>
+      <div class="actions">
+        <span class="left" id="pf-resetgrp"><button id="pf-reset" class="danger">Zurücksetzen</button><button id="pf-reset-cancel" hidden>Abbrechen</button><button id="pf-reset-go" class="danger" hidden disabled>Wirklich zurücksetzen</button></span>
+        <span class="left" id="pf-delgrp"><button id="pf-del" class="danger">Profil löschen</button><button id="pf-del-cancel" hidden>Abbrechen</button><button id="pf-del-go" class="danger" hidden disabled>Wirklich löschen</button></span>
+        <button id="pf-back" class="primary">Speichern</button>
+      </div>
+    </div>
+<div id="m-credits" class="cv" hidden>
+      <div class="credits">
+        <p class="big">Wobble Beach <span style="font-size:13px;opacity:.6;font-family:system-ui">v0.1.0</span></p>
+        <p>Ein Beachvolleyball-Spiel mit wabbeligen Blobs – komplett eigenständig entwickelt.</p>
+        <h3>Hommage</h3>
+        <p>Das Spielprinzip ist eine Verbeugung vor dem Klassiker <b>Blobby Volley</b> (Daniel Skoraszewsky, 2000) und dessen Fortsetzung <b>Blobby Volley 2</b> (Daniel Knobe, Jonathan Sieber u. a., GPL). Wobble Beach ist ein unabhängiges Projekt: Es verwendet weder Code noch Grafiken, Sounds oder Namen der Originale und steht in keiner Verbindung zu deren Entwicklern.</p>
+        <h3>Technik</h3>
+        <p>Eine einzige HTML-Datei ohne Frameworks. Rendering per <b>Canvas 2D</b> mit Device-Pixel-Ratio-Skalierung; Spielschleife mit festem Zeitschritt (60 Hz, Turbo 75 Hz) über <code>requestAnimationFrame</code>. Physik aus Kreis-Kollisionen (Blob = zwei Kreise, Ball, Netzkante) mit Schlagkontrolle, Hit-Stop und Federmodellen für das Wabbeln. Bot-KI mit Flugbahn-Vorhersage, Schlagplänen und Rubber-Banding. Sound synthetisiert mit der <b>Web Audio API</b> (Oszillatoren, gefiltertes Rauschen) – keine Audiodateien. Eingabe über <b>Pointer Events</b> (Touch-Stick, Maus mit Pointer Lock, Tastatur), Haptik via Vibration API. Hintergrund mit vorgerenderten Wolken- und Sandtexturen, prozeduralem Meer und Gimmicks. Turniere als Single/Double Elimination. Einstellungen und Spieler im <code>localStorage</code>. Schrift: „Luckiest Guy“ (Google Fonts, OFL).</p>
+        <h3>Entstehung</h3>
+        <p>Konzept, Feedback und Feinschliff: Volker. Umsetzung in Zusammenarbeit mit Claude (Anthropic).</p>
+      </div>
+      <div class="actions"><button id="m-credits-back" class="primary">Zurück</button></div>
+    </div>
+<div id="m-settings" class="cv" hidden>
+      <div class="sect" id="s-input">
+        <div class="label">Eingabe</div>
+        <div class="row"><span class="rl">Gerät</span><span class="chips" id="c-devs"></span></div>
+      </div>
+      <div class="sect">
+        <div class="label">Anzeige</div>
+        <div class="row"><span class="rl">Extras</span><span class="chips" id="c-fx"></span></div>
+      </div>
+      <div class="sect">
+        <div class="label">Ton</div>
+        <div class="row"><span class="rl">Ton</span><span class="chips" id="c-sound"></span></div>
+        <div class="row" id="r-vib"><span class="rl">Haptik</span><span class="chips" id="c-vib"></span></div>
+      </div>
+      <div class="actions">
+        <button id="m-settings-back" class="primary">Zurück</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="stick" class="stickbox"><div class="knob"></div></div>
+<div id="stick2" class="stickbox"><div class="knob"></div></div>
+<div id="tour" class="hidden">
+  <button class="back btn" id="t-abort">✕ Abbrechen</button>
+  <div class="vs head fly" id="t-title"></div>
+  <div class="setup fly d1">
+    <div id="t-podium"></div>
+    <div id="t-next"></div>
+    <div id="t-bracket"></div>
+    <div id="t-statsbox"></div>
+  </div>
+  <button class="go fly d2" id="t-go">SPIEL STARTEN</button>
+</div>
+<div id="version">v0.1.0</div>
+<div id="toast"></div>
+<div id="ctrlhint" class="off">
+  <div class="hintbox" id="hintL">
+    <div class="ghoststick touchonly"><div class="ghostknob"></div></div>
+    <div class="keys kbonly"><div class="key">←</div><div class="key">→</div><div class="key" title="Linke Maustaste halten">🖱 halten</div></div>
+    <span>Bewegen</span>
+  </div>
+  <div class="hintbox" id="hintR">
+    <div class="ghostjump touchonly">⤒</div>
+    <div class="keys kbonly"><div class="key">↑</div><div class="key">Leertaste</div><div class="key" title="Rechtsklick">🖱 rechts</div></div>
+    <span>Springen</span>
+  </div>
+</div>
+<div id="help"><span class="kb" id="helpkb">Tastatur: ← → bewegen, ↑ / Leertaste springen (auch A/D/W) · Maus: Klick ins Bild fängt die Maus ein – bewegen = laufen, Klick = springen, Esc = freigeben</span><span class="touch">Linke Hälfte: Finger auflegen &amp; ziehen = Stick · Rechte Hälfte: Tippen = Springen</span></div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
