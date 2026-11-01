@@ -1,6 +1,6 @@
 # Wobble Beach
 
-Beach-Volleyball im Browser. Wird schrittweise von einer Einzeldatei (`legacy/Wobble Beach.html`) in eine modulare TypeScript/Vite-Codebasis überführt. Das Original-Script läuft bis zur vollständigen Extraktion unverändert aus `src/legacy/app.js`.
+Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus einer Einzeldatei (`legacy/Wobble Beach.html`), die als Referenz für den visuellen Test erhalten bleibt.
 
 ## Befehle
 
@@ -8,32 +8,35 @@ Beach-Volleyball im Browser. Wird schrittweise von einer Einzeldatei (`legacy/Wo
 pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm test         # Vitest (Unit-Tests)
-pnpm test:visual  # Playwright: legacy vs. neu
+pnpm test:visual  # Playwright: legacy vs. build + Smoke-Spec
 pnpm typecheck    # tsc --noEmit
-pnpm check        # typecheck + test
+pnpm check        # typecheck + test + build
+pnpm gen:golden   # Golden-Fixtures neu erzeugen
 ```
 
-## Ordnerstruktur (Ziel)
+## Ordnerstruktur
 
 ```
-index.html                 nur <head>, <canvas>, Mount-Punkte, <script type="module">
-src/main.ts                Bootstrap in fester Reihenfolge
+index.html                 <head>, <canvas>, Mount-Punkte, <script type="module">
+src/main.ts                Einstiegspunkt, ruft app/ auf
 src/config/                Konstanten, Schwierigkeit, Regeln
+src/data/                  Farben, Namen, Sprüche, Länder, Erfolge
 src/sim/                   deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot)
-src/game/                  AppState, Session, Loop, Effekt-Brücke
+src/storage/               SaveRepository, localStorage, Memory, Codecs, Migrationen
+src/tournament/            Turniermodell, Bracket, Records
+src/profile/               Profilmodell, Erfolge, Statistik
 src/audio/                 AudioContext, SFX
 src/fx/                    Partikel, Konfetti, Wolken, Gimmicks
 src/render/                Canvas-Rendering (View, Hintergrund, Netz, Blob, Ball, HUD, Text)
 src/input/                 Tastatur, Zeiger, Touch-Sticks, Geräte
-src/data/                  Farben, Namen, Sprüche, Länder, Erfolge
-src/profile/               Profilmodell, Erfolge, Statistik
-src/tournament/            Turniermodell, Bracket, Records
-src/storage/               Repository-Interface, localStorage, Memory, Migrationen
 src/ui/                    Router, Tastaturnavigation, Komponenten, Screens
-src/styles/                CSS (1:1 aus dem Original, nur geschnitten)
-tests/unit/                Sim, Regeln, Bot, Bracket, Erfolge, Storage, Migrationen
-tests/visual/              Playwright: legacy vs. neu
-legacy/Wobble Beach.html   Originaldatei (Referenz)
+src/game/                  App-Zustand, Session, Loop, Effekt-Brücke
+src/app/                   Verdrahtung und Bootstrap
+src/styles/                CSS, aus dem Original geschnitten
+tests/unit/                Vitest: Sim, Regeln, Bot, Storage, UI, Architektur
+tests/visual/              Playwright: Pixel-Vergleich legacy vs. build, Smoke-Spec
+tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
+legacy/                    Originaldatei (eingefroren, Referenz)
 ```
 
 ## Doku
@@ -41,3 +44,5 @@ legacy/Wobble Beach.html   Originaldatei (Referenz)
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)
 - Plan: [docs/superpowers/plans/2026-11-01-modular-refactor.md](docs/superpowers/plans/2026-11-01-modular-refactor.md)
 - Entscheidungen: [DECISION-LOG.md](DECISION-LOG.md)
+- Architektur und Eigenheiten: [KNOWLEDGE.md](KNOWLEDGE.md)
+- Offene Punkte: [TODO.md](TODO.md)
