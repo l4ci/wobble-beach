@@ -1,7 +1,9 @@
 // @ts-nocheck
-import { W, H, GROUND, INK, NET_X, NET_W, NET_TOP, BALL_R0, BALL_G0, HIT_SPEED, MAX_FALL, BLOB_R_LOW, BLOB_R_UP, BLOB_LOW_Y, BLOB_UP_Y, BLOB_SPEED, BLOB_JUMP, BLOB_G0, BLOB_G_HOLD0 } from '../config/constants';
+import { W, H, GROUND, INK, NET_X, NET_TOP, BALL_R0, BLOB_R_LOW, BLOB_R_UP, BLOB_LOW_Y, BLOB_UP_Y } from '../config/constants';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
+import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
+import { mathRng } from '../sim/rng';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { COLORS } from '../data/colors';
 import { randomName } from '../data/names';
@@ -22,8 +24,6 @@ function effTarget() { return R.effTarget(rules()); }
 function effSets() { return R.effSets(rules()); }
 function effDeuce() { return R.effDeuce(rules()); }
 function gravK() { return R.gravK(rules()); }
-function ballG() { return R.ballG(rules()); }
-function blobG(hold) { return R.blobG(rules(), hold); }
 function applyCustomRules() { BALL_R = R.effBallR(rules()); MAX_TOUCHES = R.effMaxTouches(rules()); }
 
 const canvas = document.getElementById('c');
@@ -152,12 +152,7 @@ function usesKeys(i, set) { const d = devOf(i); return !isBot(i) && (d === set |
 function usesTouch(i) { const d = devOf(i); return !isBot(i) && (d === 'touch' || d === 'auto'); }
 function mousePlayer() { for (let i = 0; i < 2; i++) { const d = devOf(i); if (!isBot(i) && (d === 'mouse' || (d === 'auto' && !twoHumans() && i === 0))) return i; } return -1; }
 let setsMode = 1;        // 1 | 3 (Best of)
-let sets = [0, 0];
-let hitStop = 0;
-const trail = [];
-const stats = { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] };
 let scoreFx = null;      // { idx, t }
-let autoRestart = 0;     // Bot vs. Bot: automatischer Neustart
 let confetti = [];
 // ---------- Zufällige, nerdige Spielernamen ----------
 const playerNames = [randomName(Math.random), randomName(Math.random)];
@@ -169,25 +164,19 @@ const streaks = {};   // Siegesserie je Level; bei boot() aus dem Repository gef
 let level = 1, targetScore = 15;
 let turbo = false;   // Turbo: 25 % schneller, Satz nur bis 10
 const fx = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false };   // Anzeige-Optionen
-let state = 'menu'; // menu | serve | play | point | setend | over | paused
 let pausedFrom = null;
-let countdownN = 0;
 let fpsShown = 0, fpsCount = 0, fpsLast = performance.now(), frameMs = 0, frameMsAcc = 0;
 const tour = { players: [], rounds: [], lb: [], gf: [], third: null, order: [], format: 'single', stage: 'setup', cur: null, lastResult: null };
-let timer = 0, frame = 0;
-let score = [0, 0], touches = [0, 0];
 let message = '', msgTimer = 0;
 let zoomFx = null; // { text, color, t }
 let reason = '', reasonTimer = 0;
-let server = 0;
 let particles = [];
 
 let playerColor = 'Orange', botColorChoice = 'random';
 
-const blobs = [
-  mkBlob(200, COLORS.Orange[0], COLORS.Orange[1], 'Du'),
-  mkBlob(600, COLORS.Blau[0], COLORS.Blau[1], 'Bot'),
-];
+// Match-Zustand (Physik, Regeln, Bots) lebt in src/sim; die Aliase zeigen auf dieselben Objekte (sim mutiert sie nur)
+const match = newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']);
+const blobs = match.blobs, ball = match.ball, bots = match.bots, stats = match.stats, trail = match.trail;
 // Aufgelöste Farben (bei "Zufall" wird nur bei Spielstart neu gewürfelt, nie dieselbe Farbe für beide)
 const resolvedColor = [null, null];
 function applyColors(reroll) {
@@ -206,37 +195,17 @@ function applyColors(reroll) {
   }
   for (let i = 0; i < 2; i++) { blobs[i].color = COLORS[resolvedColor[i]][0]; blobs[i].light = COLORS[resolvedColor[i]][1]; }
 }
-const ball = { x: 200, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false };
-const bots = [{ target: 180, noise: 0, hitCd: 0, plan: 'flat' }, { target: 620, noise: 0, hitCd: 0, plan: 'flat' }];
 function isBot(idx) { return mode === 'bots' || (mode === 'bot' && idx === 1); }
-// Bot-Persönlichkeit: Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel)
-const PLAN_OFF = { flat: 22, lob: 9, wall: 36 };
-function pickPlan(idx) { bots[idx].plan = ['flat', 'flat', 'flat', 'lob', 'wall'][Math.floor(Math.random() * 5)]; }
-// Rubber-Banding: Bot wird bei Rückstand etwas besser, bei Vorsprung etwas schlechter
-function rubber(idx) { const d = score[idx] - score[1 - idx]; return Math.max(0.5, Math.min(1.8, 1 + 0.12 * d)); }
-
-function mkBlob(x, c1, c2, name) {
-  return { x, y: GROUND, vx: 0, vy: 0, onGround: true, color: c1, light: c2, name, cd: 0,
-           wob: 0, wobV: 0, sway: 0, swayV: 0, wobT: 0 };
+// Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
+function matchConfig() {
+  return { mode, level, targetScore: effTarget(), sets: effSets(), deuce: effDeuce(), gravityK: gravK(),
+    ballR: BALL_R, maxTouches: MAX_TOUCHES, isBot: [isBot(0), isBot(1)], difficulty: DIFF, names: [nameOf(0), nameOf(1)] };
 }
-function wobble(b, amount) { b.wobV += amount; }
-
-function resetPositions() {
-  blobs[0].x = 200; blobs[1].x = 600;
-  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; }
-  ball.x = server === 0 ? 200 : 600;
-  ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
-  touches = [0, 0];
-  for (let i = 0; i < 2; i++) { bots[i].noise = (Math.random() - 0.5) * 2 * DIFF[level].err * rubber(i); pickPlan(i); }
-  stats.rally = 0; trail.length = 0; hitStop = 0;
-  for (const b of blobs) { b.face = null; }
-}
+function resetPositions() { simResetPositions(match, matchConfig(), mathRng); }
 
 function newGame() {
   applyCustomRules();
-  score = [0, 0]; sets = [0, 0]; server = 0; msgTimer = 0; message = '';
-  stats.longest = 0; stats.smashes = [0, 0]; stats.faults = [0, 0]; stats.touches = [0, 0]; confetti = [];
-  for (const b of blobs) { b.shrinkT = 0; }
+  msgTimer = 0; message = ''; confetti = [];
   if (mode === 'tournament') {
     const m = tour.cur; let cols = [m.a.color, m.b.color];
     if (tourRandomColors()) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
@@ -246,155 +215,25 @@ function newGame() {
     for (let i = 0; i < 2; i++) { blobs[i].color = COLORS[cols[i]][0]; blobs[i].light = COLORS[cols[i]][1]; }
     devs[0] = m.a.device; devs[1] = m.b.device;
   } else applyColors(true);
-  resetPositions();
-  maxDeficit = [0, 0]; playSeconds = 0;
+  restartMatch(match, matchConfig(), mathRng);   // Spielstand, Positionen, Countdown 3-2-1
+  newGameFx();
+}
+function newGameFx() {
   pickBallStyle();
-  // Countdown 3-2-1, dann Aufschlag
-  state = 'countdown'; timer = 0; countdownN = 3;
   zoomFx = { text: '3', color: '#ffffff', t: 0 };
 }
 
 function showMsg(t, f) { message = t; msgTimer = f; }
 
-// ---------- Physik ----------
-function updateBlob(b, ctl) {
-  const prevVx = b.vx;
-  let ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);
-  b.vx = ax * BLOB_SPEED * ctl.speed;
-  if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP; b.onGround = false; wobble(b, -0.09); sandSpray(b.x, 8, false); }
-  b.vy += blobG(ctl.jumpHold && b.vy < 0);
-  b.x += b.vx; b.y += b.vy;
-  if (b.y >= GROUND) { if (!b.onGround) { wobble(b, 0.225); sandSpray(b.x, 16, true); b.landT = frame; } b.y = GROUND; b.vy = 0; b.onGround = true; }
-  const minX = b === blobs[0] ? BLOB_R_LOW : NET_X + NET_W / 2 + BLOB_R_LOW;
-  const maxX = b === blobs[0] ? NET_X - NET_W / 2 - BLOB_R_LOW : W - BLOB_R_LOW;
-  const nx = Math.max(minX, Math.min(maxX, b.x));
-  const atWall = nx !== b.x;
-  if (atWall && !b.atWall) wobble(b, 0.1);   // nur beim ersten Anstoßen, nicht dauerhaft
-  b.atWall = atWall; b.x = nx;
-  if (atWall) b.vx = 0;                       // kein Neigen, wenn man gegen die Wand drückt
-  // Richtungswechsel/Anfahren lässt den Blob wackeln
-  if (Math.sign(prevVx) !== Math.sign(b.vx)) wobble(b, 0.08 * Math.abs(prevVx - b.vx) / BLOB_SPEED);
-  // Feder: Quetsch/Streck-Wabbeln
-  b.wobV += -b.wob * 0.22; b.wobV *= 0.86; b.wob += b.wobV;
-  // Feder: Oberkörper hängt der Bewegung hinterher
-  // In der Luft deutlich weniger Neigung, damit Laufen+Springen nicht verzerrt
-  const swayTarget = b.onGround ? -b.vx * 1.7 : -b.vx * 0.45 - b.vy * 0.09;
-  b.swayV += (swayTarget - b.sway) * 0.1; b.swayV *= 0.76; b.sway += b.swayV;
-  // leichtes Dauer-Wabbeln beim Laufen
-  b.wobT += Math.abs(b.vx) * 0.08;
-  if (b.cd > 0) b.cd--;
-  if (b.face && --b.face.t <= 0) b.face = null;
-  if (b.shrinkT > 0) b.shrinkT--;
-}
-
-function circleHit(cx, cy, r, b) {
-  const dx = ball.x - cx, dy = ball.y - cy;
-  const d = Math.hypot(dx, dy), min = r + BALL_R;
-  if (d < min && d > 0.001) {
-    const nx = dx / d, ny = dy / d;
-    ball.x = cx + nx * min; ball.y = cy + ny * min;
-    // Schlagkontrolle: Bewegung des Blobs fließt in den Ball ein (Laufen → Richtung, Sprung → Wucht)
-    ball.vx = nx * HIT_SPEED + b.vx * 0.3; ball.vy = ny * HIT_SPEED + (b.vy < 0 ? b.vy * 0.25 : 0);
-    return true;
-  }
-  return false;
-}
-
-function blobBallCollision(idx) {
-  const b = blobs[idx];
-  const hit = circleHit(b.x, b.y - BLOB_UP_Y, BLOB_R_UP, b) | circleHit(b.x, b.y - BLOB_LOW_Y, BLOB_R_LOW, b);
-  if (hit && b.cd === 0) {
-    b.cd = 8;
-    if (ball.lastHitBy !== idx) { touches[idx] = 0; touches[1 - idx] = 0; }
-    touches[idx]++;
-    ball.lastHitBy = idx;
-    stats.rally++; stats.touches[idx]++;
-    const speed = Math.hypot(ball.vx, ball.vy);
-    const smash = speed > HIT_SPEED + 1.5;
-    if (smash) { hitStop = 3; stats.smashes[idx]++; thump(idx === 0 ? 200 : 170); const ac = audioCtx(); if (ac) noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); buzz(25); }
-    else { thump(idx === 0 ? 240 : 200); buzz(12); }
-    spawnParticles(ball.x, ball.y, b.color, smash ? 12 : 6);
-    wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;
-    if (isBot(idx)) pickPlan(idx);
-    if (touches[idx] > MAX_TOUCHES) {
-      stats.faults[idx]++;
-      const who = mode !== 'bot' ? nameOf(idx) + ' hat' : (idx === 0 ? 'Du hast' : 'Bot hat');
-      pointFor(1 - idx, who + ' den Ball zu oft berührt', true);
-    }
-  }
-}
-
-function updateBall() {
-  ball.vy = Math.min(ball.vy + ballG(), MAX_FALL);
-  ball.x += ball.vx; ball.y += ball.vy;
-  ball.ang += ball.vx * 0.03;
-  trail.push({ x: ball.x, y: ball.y }); if (trail.length > 10) trail.shift();
-
-  // Wände & Decke
-  if (ball.x < BALL_R) { ball.x = BALL_R; ball.vx = -ball.vx; beep(220, 0.04, 'sine'); }
-  if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx; beep(220, 0.04, 'sine'); }
-
-  // Netz (Pfosten als Rechteck + runde Kappe)
-  const hw = NET_W / 2;
-  const dxTop = ball.x - NET_X, dyTop = ball.y - NET_TOP;
-  const dTop = Math.hypot(dxTop, dyTop);
-  if (ball.y < NET_TOP && dTop < BALL_R + hw) {
-    const nx = dxTop / dTop, ny = dyTop / dTop;
-    const dot = ball.vx * nx + ball.vy * ny;
-    if (dot < 0) { ball.vx -= 2 * dot * nx; ball.vy -= 2 * dot * ny; ball.vx *= 0.85; ball.vy *= 0.85; }
-    ball.x = NET_X + nx * (BALL_R + hw); ball.y = NET_TOP + ny * (BALL_R + hw);
-    beep(300, 0.05, 'sine');
-  } else if (ball.y >= NET_TOP && Math.abs(dxTop) < BALL_R + hw) {
-    if (dxTop < 0) { ball.x = NET_X - hw - BALL_R; if (ball.vx > 0) ball.vx = -ball.vx * 0.8; }
-    else { ball.x = NET_X + hw + BALL_R; if (ball.vx < 0) ball.vx = -ball.vx * 0.8; }
-    beep(300, 0.05, 'sine');
-  }
-
-  // Boden
-  if (ball.y > GROUND - BALL_R) {
-    ball.y = GROUND - BALL_R;
-    const side = ball.x < NET_X ? 0 : 1;
-    pointFor(1 - side, mode !== 'bot' ? 'Ball auf der Seite von ' + nameOf(side) : (side === 0 ? 'Ball auf deiner Seite' : 'Ball auf Bot-Seite'));
-  }
-}
-
-function pointFor(idx, why, greedy) {
-  if (state !== 'play') return;
-  score[idx]++;
-  server = idx;
-  jingle();
-  buzz(40);
-  spawnParticles(ball.x, ball.y, '#fff', 14);
-  state = 'point'; timer = 100;
-  stats.longest = Math.max(stats.longest, stats.rally);
-  for (let i = 0; i < 2; i++) maxDeficit[i] = Math.max(maxDeficit[i], score[1 - i] - score[i]);
-  scoreFx = { idx, t: 22 };
-  blobs[idx].face = { type: 'happy', t: 85 }; blobs[1 - idx].face = { type: 'sad', t: 85 };
-  let list;
-  if (mode !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
-  else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
-  zoomFx = { text: quip(list, Math.random), color: blobs[idx].color, t: 0 };
-  reason = why; reasonTimer = 110;
-  const lead = Math.abs(score[0] - score[1]);
-  if ((score[0] >= effTarget() || score[1] >= effTarget()) && lead >= (effDeuce() ? 2 : 1)) {
-    sets[idx]++;
-    const need = Math.floor(effSets() / 2) + 1;
-    if (sets[idx] >= need) gameOver(idx);
-    else { state = 'setend'; timer = 160; zoomFx = { text: 'SATZ FÜR\n' + nameOf(idx).toUpperCase() + '!', color: blobs[idx].color, t: 0, hold: true }; reason = ''; reasonTimer = 0; }
-  }
-}
-function gameOver(idx) {
-  state = 'over';
+// Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Statistik zum Zeitpunkt des Spielendes.
+function gameOver(idx, ms) {
   const txt = (mode !== 'bot' || idx === 0) ? nameOf(idx).toUpperCase() + '\nGEWINNT!' : 'BOT\nGEWINNT!';
   zoomFx = { text: txt, color: blobs[idx].color, t: 0, hold: true };
   reason = ''; reasonTimer = 0;
-  blobs[idx].face = { type: 'happy', t: 1e9 }; blobs[1 - idx].face = { type: 'sad', t: 1e9 };
-  blobs[1 - idx].shrinkT = 110;
   burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
   buzz([60, 40, 60]);
-  autoRestart = mode === 'tournament' ? 60 * 4 : 60 * 7;
-  if (mode === 'tournament') tourRecord(idx);
-  recordProfileGame(idx);
+  if (mode === 'tournament') tourRecord(idx, ms);
+  recordProfileGame(idx, ms);
   if (mode === 'bot') {
     const st = streaks[level];
     if (idx === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
@@ -402,55 +241,45 @@ function gameOver(idx) {
   }
 }
 
-// ---------- Bot ----------
-function predict(targetY) {
-  let x = ball.x, y = ball.y, vx = ball.vx, vy = ball.vy;
-  for (let i = 0; i < 500; i++) {
-    vy = Math.min(vy + ballG(), MAX_FALL); x += vx; y += vy;
-    if (x < BALL_R) { x = BALL_R; vx = -vx; }
-    if (x > W - BALL_R) { x = W - BALL_R; vx = -vx; }
-    if (y + BALL_R > NET_TOP && Math.abs(x - NET_X) < NET_W / 2 + BALL_R) {
-      vx = -vx * 0.8; x = x < NET_X ? NET_X - NET_W / 2 - BALL_R : NET_X + NET_W / 2 + BALL_R;
+// Seiteneffekte eines Sim-Ticks, in der Reihenfolge, in der die Simulation sie ausgelöst hat
+function handleEvents(events) {
+  for (const e of events) {
+    switch (e.kind) {
+      case 'jump': sandSpray(e.x, 8, false); break;
+      case 'land': sandSpray(e.x, 16, true); break;
+      case 'hit': {
+        const idx = e.idx;
+        if (e.smash) { thump(idx === 0 ? 200 : 170); const ac = audioCtx(); if (ac) noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); buzz(25); }
+        else { thump(idx === 0 ? 240 : 200); buzz(12); }
+        spawnParticles(e.x, e.y, blobs[idx].color, e.smash ? 12 : 6);
+        break;
+      }
+      case 'wall': beep(220, 0.04, 'sine'); break;
+      case 'net': beep(300, 0.05, 'sine'); break;
+      case 'point': {
+        const idx = e.winner, greedy = e.greedy;
+        jingle();
+        buzz(40);
+        spawnParticles(e.x, e.y, '#fff', 14);
+        scoreFx = { idx, t: 22 };
+        let list;
+        if (mode !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
+        else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
+        zoomFx = { text: quip(list, Math.random), color: blobs[idx].color, t: 0 };
+        reason = e.reason; reasonTimer = 110;
+        break;
+      }
+      case 'setEnd': zoomFx = { text: 'SATZ FÜR\n' + nameOf(e.winner).toUpperCase() + '!', color: blobs[e.winner].color, t: 0, hold: true }; reason = ''; reasonTimer = 0; break;
+      case 'gameOver': gameOver(e.winner, e.stats); break;
+      case 'nextSet': zoomFx = null; pickBallStyle(); break;
+      case 'countdownTick': zoomFx = { text: String(e.n), color: '#ffffff', t: 0 }; beep(660, 0.08, 'triangle', 0.1); break;
+      case 'serveStart': zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; beep(990, 0.18, 'triangle', 0.12); break;
+      // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame()
+      case 'matchRestarted': applyCustomRules(); msgTimer = 0; message = ''; confetti = []; applyColors(true); newGameFx(); break;
+      case 'tournamentDue': showTournament(); break;
     }
-    if (vy > 0 && y >= targetY) return { x, y, t: i };
-    if (y >= GROUND - BALL_R) return { x, y, t: i, ground: true };
   }
-  return { x, y, t: 500 };
 }
-
-function botControl(idx) {
-  const d = DIFF[level], b = blobs[idx], bt = bots[idx];
-  const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
-  const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
-  if (state !== 'play' && state !== 'serve') return ctl;
-
-  const onMySide = x => sg > 0 ? x > NET_X : x < NET_X;
-  if ((frame + idx * 3) % d.react === 0) {
-    const p = predict(GROUND - BLOB_UP_Y - BLOB_R_UP - BALL_R + 10);
-    const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
-    if (comingToMe) {
-      // Auf der netzabgewandten Seite des Balls stehen, damit der Schlag zum Gegner geht
-      let off = PLAN_OFF[bt.plan];
-      if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
-      bt.target = p.x + sg * off + bt.noise;
-    } else {
-      bt.target = idx === 0 ? 180 : 620;
-    }
-  }
-  const dx = bt.target - b.x;
-  if (Math.abs(dx) > 4) { if (dx < 0) ctl.left = true; else ctl.right = true; }
-
-  // Springen, wenn der Ball in Reichweite von oben kommt
-  const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y);
-  if (onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 && by < -40 && by > -230 && b.onGround) {
-    const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (score[idx] - score[1 - idx])));
-    if (bt.hitCd <= 0 && Math.random() < jp) { ctl.jump = true; bt.hitCd = 25; }
-  }
-  if (!b.onGround && b.vy < 0) ctl.jumpHold = true;
-  if (bt.hitCd > 0) bt.hitCd--;
-  return ctl;
-}
-
 // ---------- Partikel ----------
 function spawnParticles(x, y, color, n) {
   if (!fx.particles) return;
@@ -464,10 +293,10 @@ function burstConfetti(x, y, colors, n) {
   for (let i = 0; i < n; i++) confetti.push({ x, y, vx: rnd(-7, 7), vy: rnd(-13, -4), rot: rnd(0, 6.3), vr: rnd(-0.25, 0.25), w: rnd(5, 9), h: rnd(2.5, 4.5),
     color: colors[Math.floor(Math.random() * colors.length)], life: rnd(140, 220) });
 }
-function updateConfetti() {
+function updateConfetti(tickFrame) {   // tickFrame: Framenummer dieses Ticks (stepMatch erhöht sie erst danach)
   for (const c of confetti) { c.x += c.vx; c.y += c.vy; c.vy += 0.14; c.vx *= 0.985; c.vy *= 0.99; c.rot += c.vr; c.life--; }
   confetti = confetti.filter(c => c.life > 0 && c.y < view.y1 + 20);
-  if (fx.particles && state === 'over' && frame % 4 === 0 && zoomFx) {   // Nachregnen in Siegerfarbe
+  if (fx.particles && match.phase === 'over' && tickFrame % 4 === 0 && zoomFx) {   // Nachregnen in Siegerfarbe
     const win = blobs.find(b => b.face && b.face.type === 'happy');
     if (win) confetti.push({ x: rnd(view.x0, view.x1), y: view.y0 - 10, vx: rnd(-1, 1), vy: rnd(1, 2.5), rot: rnd(0, 6.3), vr: rnd(-0.2, 0.2), w: rnd(5, 9), h: rnd(2.5, 4.5),
       color: [win.color, win.light, '#ffffff'][Math.floor(Math.random() * 3)], life: 400 });
@@ -483,7 +312,7 @@ function sceneFx(wx, wy, ground) {
   // Netzmast klopfen (immer, auch im Menü) – Erfolg zählt sceneClick
   if (Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) { postKnock(); return; }
   // Toter Ball, Schildkröte, Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
-  if ((state === 'point' || state === 'setend' || state === 'over') && near(ball.x, ball.y, BALL_R + 6)) return;
+  if ((match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && near(ball.x, ball.y, BALL_R + 6)) return;
   if (gimmicks.some(g => (g.type === 'turtle' && near(g.x, g.y, 26)) || (g.type === 'fish' && near(g.x, g.y - 30, 40)))) return;
   // Blobs und Außenpfosten: kein Durchklicken auf Sand/Wasser
   if (blobs.some(b => near(b.x, b.y - BLOB_LOW_Y, BLOB_R_LOW + 4) || near(b.x, b.y - BLOB_UP_Y, BLOB_R_UP + 4))) return;
@@ -553,69 +382,18 @@ function updateParticles() {
 
 // ---------- Update ----------
 function step() {
-  frame++;
-  const ctlFrom = (inp, b) => {
-    let axis = inp.axis;
-    if (inp.left) axis = -1; else if (inp.right) axis = 1;
-    else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
-    const c = { axis, jump: inp.jumpPressed, jumpHold: inp.jump, speed: 1 }; inp.jumpPressed = false; return c;
-  };
-  const playerCtl = ctlFrom(input, blobs[0]), player2Ctl = ctlFrom(input2, blobs[1]);
-
+  // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
+  // die Deko läuft vorher und bekommt deshalb schon die neue Framenummer.
+  const tickFrame = match.frame + 1;
   updateClouds();
-  updateGimmicks();
-  updateParticles(); updateConfetti();
+  updateGimmicks(tickFrame);
+  updateParticles(); updateConfetti(tickFrame);
   if (scoreFx && --scoreFx.t <= 0) scoreFx = null;
   if (msgTimer > 0) msgTimer--;
   if (reasonTimer > 0) reasonTimer--;
   if (zoomFx) { zoomFx.t++; if (zoomFx.hold) zoomFx.t = Math.min(zoomFx.t, 51); else if (zoomFx.t > 102) zoomFx = null; }
 
-  if (state === 'menu' || state === 'paused' || state === 'tourney') return;
-
-  if (hitStop > 0) { hitStop--; return; }   // Hit-Stop: kurzes Einfrieren bei Schmetterbällen
-  if (state === 'countdown' || state === 'serve' || state === 'play' || state === 'point' || state === 'setend') {
-    updateBlob(blobs[0], isBot(0) ? botControl(0) : playerCtl);
-    updateBlob(blobs[1], isBot(1) ? botControl(1) : player2Ctl);
-  }
-  if (state === 'over' && --autoRestart <= 0) {
-    if (mode === 'bots') newGame();
-    else if (mode === 'tournament') showTournament();
-  }
-
-  if (state === 'countdown') {
-    ball.y = 200 + Math.sin(frame * 0.1) * 4;
-    if (++timer >= 60) {
-      timer = 0; countdownN--;
-      if (countdownN > 0) { zoomFx = { text: String(countdownN), color: '#ffffff', t: 0 }; beep(660, 0.08, 'triangle', 0.1); }
-      else { state = 'serve'; timer = 30; zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; beep(990, 0.18, 'triangle', 0.12); }
-    }
-  }
-  if (state === 'serve') {
-    // Ball schwebt über dem Aufschläger, bis der Timer abläuft –
-    // oder bis ihn ein Blob berührt, dann geht es sofort los
-    ball.y = 200 + Math.sin(frame * 0.1) * 4;
-    const touching = blobs.some(b =>
-      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
-      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
-    if (--timer <= 0 || touching) { state = 'play'; ball.vy = 0; }
-  }
-  if (state === 'play') {
-    playSeconds += 1 / 60;
-    updateBall();
-    if (state === 'play') { blobBallCollision(0); blobBallCollision(1); }
-  } else if (state === 'point' || state === 'setend' || state === 'over') {
-    // Abgepfiffener Ball rollt aus (auch nach Spielende; die Spieler stehen dann still)
-    ball.vy = Math.min(ball.vy + ballG(), MAX_FALL); ball.x += ball.vx * 0.3; ball.y += ball.vy;
-    ball.ang += ball.vx * 0.3 / BALL_R;   // Rollen: Drehung passend zur Bodenbewegung
-    if (ball.y > GROUND - BALL_R) { ball.y = GROUND - BALL_R; ball.vy = Math.abs(ball.vy) < 1 ? 0 : -ball.vy * 0.4; ball.vx *= 0.8; ball.grounded = true; }
-    if (ball.x < BALL_R) { ball.x = BALL_R; ball.vx = -ball.vx * 0.6; }
-    if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx * 0.6; }
-    if (state === 'over') return;
-    if (--timer <= 0) {
-      if (state === 'setend') { score = [0, 0]; zoomFx = null; pickBallStyle(); }
-      resetPositions(); state = 'serve'; timer = 45;
-    }
-  }
+  handleEvents(stepMatch(match, matchConfig(), [input, input2], mathRng));
 }
 
 // ---------- Zeichnen ----------
@@ -715,7 +493,7 @@ function spawnGimmick(force) {
   if (t === 'seal') { g.x = Math.random() < 0.5 ? rnd(80, 300) : rnd(500, 720); g.y = rnd(565, 590); g.snort = 0; g.dir = g.x < W / 2 ? 1 : -1; }
   gimmicks.push(g);
 }
-function updateGimmicks() {
+function updateGimmicks(tickFrame) {   // tickFrame: Framenummer dieses Ticks (stepMatch erhöht sie erst danach)
   if (!fx.gimmicks) { gimmicks = []; return; }
   if (!fx.sea) gimmicks = gimmicks.filter(g => !['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(g.type));
   if (--nextGimmick <= 0) {
@@ -743,7 +521,7 @@ function updateGimmicks() {
     if (g.type === 'worm') { if (g.t > 240) g.done = true; }
     if (g.type === 'whale') { if (g.t > 60 && g.t < 110 && g.t % 2 === 0 && fx.particles) particles.push({ x: g.x + 6 + rnd(-3, 3), y: g.y - 14, vx: rnd(-0.6, 0.6), vy: -rnd(2.5, 4), life: 24, color: 'rgba(230,245,255,.85)' }); if (g.t > 260) g.done = true; }
     if (g.type === 'castle') {
-      if (g.fall === 0 && blobs.some(b => b.onGround && b.landT === frame && Math.abs(b.x - g.x) < 90)) { g.fall = 1; sandSpray(g.x, 14, false); }
+      if (g.fall === 0 && blobs.some(b => b.onGround && b.landT === tickFrame && Math.abs(b.x - g.x) < 90)) { g.fall = 1; sandSpray(g.x, 14, false); }
       if (g.fall > 0 && g.fall < 40) g.fall++;
       if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
     }
@@ -965,7 +743,7 @@ function drawSandGimmicks() {
       ctx.fillRect(-8, -26 * k, 16, 26 * k);
       ctx.fillStyle = '#b8903f'; ctx.fillRect(-3, -10 * k, 6, 10 * k);           // Tor
       ctx.strokeStyle = 'rgba(120,80,20,.35)'; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-34, -3 - i * 3 * k); ctx.lineTo(34, -3 - i * 3 * k); ctx.stroke(); }
-      if (f < 1) { ctx.strokeStyle = '#5a4634'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -26 * k); ctx.lineTo(0, -40 * k); ctx.stroke(); ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(0, -40 * k); ctx.lineTo(8 + Math.sin(frame * 0.1) * 2, -37 * k); ctx.lineTo(0, -34 * k); ctx.closePath(); ctx.fill(); }
+      if (f < 1) { ctx.strokeStyle = '#5a4634'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -26 * k); ctx.lineTo(0, -40 * k); ctx.stroke(); ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(0, -40 * k); ctx.lineTo(8 + Math.sin(match.frame * 0.1) * 2, -37 * k); ctx.lineTo(0, -34 * k); ctx.closePath(); ctx.fill(); }
       ctx.restore(); continue;
     }
     if (g.type === 'seal') {
@@ -1043,7 +821,7 @@ function drawBackground() {
     ctx.fillStyle = sun; ctx.fillRect(sx - 100, sy - 100, 200, 200);
     if (sunFlash > 0) {   // angetippt: Strahlenkranz blitzt auf
       const p = sunFlash / 30;
-      ctx.save(); ctx.translate(sx, sy); ctx.rotate(frame * 0.02); ctx.strokeStyle = `rgba(255,240,170,${0.8 * p})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(match.frame * 0.02); ctx.strokeStyle = `rgba(255,240,170,${0.8 * p})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
       for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, -60 - (1 - p) * 20); ctx.lineTo(0, -85 - (1 - p) * 50); ctx.stroke(); }
       ctx.restore();
     }
@@ -1076,7 +854,7 @@ function drawBackground() {
   drawSeaGimmicks(true);
   // Sonnenglitzer um die Sonnenposition
   if (fx.sun) for (const g of GLITTER) {
-    const a = 0.5 + 0.5 * Math.sin(frame * 0.25 + g.p);
+    const a = 0.5 + 0.5 * Math.sin(match.frame * 0.25 + g.p);
     if (a < 0.55) continue;
     ctx.fillStyle = `rgba(255,255,240,${(a - 0.55) * 1.6})`; ctx.fillRect(660 + g.dx, 441 + g.dy, g.w, 1);
   }
@@ -1085,14 +863,14 @@ function drawBackground() {
     const base = 447 + l * 8, amp = 0.8 + l * 0.6, freq = 0.045 - l * 0.008, speed = 0.012 + l * 0.008;
     ctx.beginPath();
     for (let x = x0; x <= x1; x += 6) {
-      const y = base + Math.sin(x * freq + frame * speed + l * 2) * amp + Math.sin(x * 0.11 - frame * speed * 1.7) * 0.5;
+      const y = base + Math.sin(x * freq + match.frame * speed + l * 2) * amp + Math.sin(x * 0.11 - match.frame * speed * 1.7) * 0.5;
       x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     }
     ctx.strokeStyle = `rgba(255,255,255,${0.18 + l * 0.1})`; ctx.lineWidth = 1 + l * 0.4; ctx.stroke();
     ctx.strokeStyle = `rgba(10,40,90,${0.12 + l * 0.05})`; ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let x = x0; x <= x1; x += 6) {
-      const y = base + 2.2 + Math.sin(x * freq + frame * speed + l * 2) * amp + Math.sin(x * 0.11 - frame * speed * 1.7) * 0.5;
+      const y = base + 2.2 + Math.sin(x * freq + match.frame * speed + l * 2) * amp + Math.sin(x * 0.11 - match.frame * speed * 1.7) * 0.5;
       x === x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     }
     ctx.stroke();
@@ -1107,8 +885,8 @@ function drawBackground() {
     for (let tx = Math.floor(view.x0 / W) * W; tx < view.x1; tx += W) ctx.drawImage(sandTex, tx, ty);
   if (fx.sea) {
     // Gezeitenlinie: Wasser läuft langsam auf den Sand und zieht sich zurück
-    const tide = Math.sin(frame * 0.012) * 3.5;
-    const shore = x => 468 + tide + Math.sin(x * 0.025 + frame * 0.02) * 1.8 + Math.sin(x * 0.07 - frame * 0.03) * 0.8;
+    const tide = Math.sin(match.frame * 0.012) * 3.5;
+    const shore = x => 468 + tide + Math.sin(x * 0.025 + match.frame * 0.02) * 1.8 + Math.sin(x * 0.07 - match.frame * 0.03) * 0.8;
     // nasser Sand (dunkler Streifen unter der Schaumkante)
     ctx.beginPath(); ctx.moveTo(view.x0, 462);
     for (let x = view.x0; x <= view.x1; x += 6) ctx.lineTo(x, shore(x) + 5);
@@ -1133,7 +911,7 @@ function drawBackground() {
       postShadow(px, 6, 95);
       ctx.fillStyle = '#5a4634'; ctx.fillRect(px - 3, GROUND - 230, 6, 230);
       const fl = flagFlapT[px ? 1 : 0], amp = fl > 0 ? 3 + fl * 0.25 : 3, spd = fl > 0 ? 0.45 : 0.08;
-      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(px + 3, GROUND - 228); ctx.quadraticCurveTo(px + 16, GROUND - 224 + Math.sin(frame * spd + 1) * amp * 0.6, px + 3 + 26 + Math.sin(frame * spd) * amp, GROUND - 220); ctx.lineTo(px + 3, GROUND - 210); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(px + 3, GROUND - 228); ctx.quadraticCurveTo(px + 16, GROUND - 224 + Math.sin(match.frame * spd + 1) * amp * 0.6, px + 3 + 26 + Math.sin(match.frame * spd) * amp, GROUND - 220); ctx.lineTo(px + 3, GROUND - 210); ctx.closePath(); ctx.fill();
     }
   }
 }
@@ -1196,7 +974,7 @@ function drawBlob(b, idx) {
   ctx.beginPath(); ctx.ellipse(b.x, GROUND + 4, 26 * (1 - (GROUND - b.y) / 600), 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
 
   // Verformung: wob >0 = breit & flach, <0 = schmal & hoch; sway = Oberkörper-Neigung
-  const idle = Math.sin(b.wobT) * 0.035 + Math.sin(frame * 0.07 + idx) * 0.012;
+  const idle = Math.sin(b.wobT) * 0.035 + Math.sin(match.frame * 0.07 + idx) * 0.012;
   const wob = Math.max(-0.28, Math.min(0.3, b.wob + idle));
   const sway = Math.max(-12, Math.min(12, b.sway));
   const sx = 1 + wob, sy = 1 - wob * 0.8;
@@ -1224,7 +1002,7 @@ function drawBlob(b, idx) {
   ctx.beginPath(); ctx.ellipse(ux - 8, uy - 12, 7, 4, -0.6, 0, Math.PI * 2); ctx.fill();
   // Augen schauen zum Ball
   const ex = (idx === 0 ? 9 : -9) + ux;
-  const ang = state === 'menu' ? Math.atan2(lookY - (b.y + uy), lookX - b.x) : Math.atan2(ball.y - (b.y + uy), ball.x - b.x);
+  const ang = match.phase === 'menu' ? Math.atan2(lookY - (b.y + uy), lookX - b.x) : Math.atan2(ball.y - (b.y + uy), ball.x - b.x);
   for (const s of [-1, 1]) {
     const cx = ex + s * 7, cy = uy - 2;
     if (b.face && b.face.type === 'happy') {          // ^ ^
@@ -1357,7 +1135,7 @@ function drawBall() {
 }
 
 function drawHUD() {
-  if (state === 'menu' || state === 'tourney') return;
+  if (match.phase === 'menu' || match.phase === 'tourney') return;
   // Spielstand: wandert nach oben und wächst, wenn über dem Feld Platz ist
   const extra = Math.max(0, -view.y0);
   const k = Math.min(1.7, 1 + extra / 350);
@@ -1375,12 +1153,12 @@ function drawHUD() {
       const f = scoreFx.t / 22;
       ctx.translate(cols[i] + (Math.random() - 0.5) * 6 * f, 24 + (Math.random() - 0.5) * 6 * f); ctx.scale(1 + 0.45 * f, 1 + 0.45 * f); ctx.translate(-cols[i], -24);
     }
-    inkText(String(score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? blobs[i].color : '#fff');
+    inkText(String(match.score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? blobs[i].color : '#fff');
     ctx.restore();
   }
   if (effSets() > 1) {
     ctx.font = '13px "Luckiest Guy", "Arial Black", Impact, sans-serif';
-    inkText(`SATZ ${sets[0] + sets[1] + 1} · SÄTZE ${sets[0]} : ${sets[1]}`, 0, -18, '#fff');
+    inkText(`SATZ ${match.sets[0] + match.sets[1] + 1} · SÄTZE ${match.sets[0]} : ${match.sets[1]}`, 0, -18, '#fff');
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = [nameOf(0).toUpperCase(), twoHumans() ? nameOf(1).toUpperCase() : (mode === 'bots' ? 'BOT 2' : 'BOT') + ' · ' + DIFF[level].name];
@@ -1396,8 +1174,8 @@ function drawHUD() {
   }
   ctx.restore();
   // Pfeil, wenn der Ball oben aus dem Bild ist
-  if (state === 'play' && ball.y < view.y0 - BALL_R) {
-    const ax = Math.max(view.x0 + 24, Math.min(view.x1 - 24, ball.x)), ay = view.y0 + 16 + Math.sin(frame * 0.2) * 3;
+  if (match.phase === 'play' && ball.y < view.y0 - BALL_R) {
+    const ax = Math.max(view.x0 + 24, Math.min(view.x1 - 24, ball.x)), ay = view.y0 + 16 + Math.sin(match.frame * 0.2) * 3;
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax - 13, ay + 18); ctx.lineTo(ax + 13, ay + 18); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
@@ -1405,14 +1183,14 @@ function drawHUD() {
   }
   if (zoomFx) drawZoomText(zoomFx);
   // Statistik & Serie am Spielende, Serie auf dem Startbildschirm
-  if (state === 'over') {
+  if (match.phase === 'over') {
     const k = uiK(), LH2 = Math.round(22 * k);
     // Hochformat: viel Sand unter dem Feld → Statistik dorthin, statt ans Horizontgedränge
     const statsY = view.y1 > GROUND + 260 ? GROUND + 70 : 345 + (k - 1) * 10;
     ctx.save(); ctx.translate(W / 2, statsY); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.font = `bold ${Math.round(15 * k)}px system-ui, sans-serif`; ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.fillStyle = '#fff';
     const lines = [];
-    if (state === 'over') {
+    if (match.phase === 'over') {
       lines.push(`Längster Ballwechsel: ${stats.longest} Berührungen`);
       lines.push(`Schmetterbälle ${stats.smashes[0]} : ${stats.smashes[1]}   ·   Vierfach-Fehler ${stats.faults[0]} : ${stats.faults[1]}`);
     }
@@ -1452,7 +1230,7 @@ function drawZoomText(z) {
     const y = yOff + i * LH;
     inkText(ln, 0, y, z.color);
   });
-  if (z.hold && t > 30 && state !== 'over') drawContinueHint(0, yOff + (lines.length - 1) * LH + 40, Math.min(1, (t - 30) / 15));
+  if (z.hold && t > 30 && match.phase !== 'over') drawContinueHint(0, yOff + (lines.length - 1) * LH + 40, Math.min(1, (t - 30) / 15));
   ctx.restore();
 }
 // Jelly-Schrift: Ink-Kontur (10 % der Schriftgröße, min. 2 px) + harter Schatten (6 %) – überall gleich stark
@@ -1466,7 +1244,7 @@ function inkText(t, x, y, col) {
 function uiK() { return Math.min(2, Math.max(1, 0.9 / view.s)); }
 function drawContinueHint(x, y, alpha) {
   // "Press any key"-Stil: blinkt langsam
-  const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(frame * 0.11));
+  const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(match.frame * 0.11));
   ctx.save(); ctx.globalAlpha = alpha * blink; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   ctx.font = Math.round(19 * uiK()) + 'px "Luckiest Guy", "Arial Black", Impact, sans-serif'; 
   const touchOnly = matchMedia('(hover:none) and (pointer:coarse)').matches, what = mode === 'tournament' ? 'WEITER ZUM SPIELPLAN' : 'FÜR EIN NEUES SPIEL';
@@ -1503,27 +1281,27 @@ function draw() {
   ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
   drawBackground();
   // Abgepfiffener Ball, der am Boden rollt, läuft hinter dem Netzpfosten durch – dafür wird der Mast später noch einmal über ihn gezeichnet
-  const ballBehind = (state === 'point' || state === 'setend' || state === 'over') && ball.grounded;
+  const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
   drawNet(false);
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
   ctx.globalAlpha = 1;
-  const menuScene = state === 'menu';
+  const menuScene = match.phase === 'menu';
   drawBlob(blobs[0], 0); if (!menuScene) drawBlob(blobs[1], 1);
   // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
-  if (['countdown', 'serve', 'play', 'point', 'setend'].includes(state)) {
+  if (['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) {
     for (let s2 = 0; s2 < 2; s2++) {
       const b = blobs[s2];
       for (let i = 0; i < MAX_TOUCHES && MAX_TOUCHES <= 5; i++) {
         const x = b.x - 7 * (MAX_TOUCHES - 1) + i * 14, y = GROUND + 16;
-        const on = i < touches[s2];
-        ctx.fillStyle = on ? (touches[s2] >= MAX_TOUCHES ? '#ff3b3b' : '#fff') : 'rgba(255,255,255,.35)';
+        const on = i < match.touches[s2];
+        ctx.fillStyle = on ? (match.touches[s2] >= MAX_TOUCHES ? '#ff3b3b' : '#fff') : 'rgba(255,255,255,.35)';
         ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
   }
   // Bewegungsschweif bei schnellen Bällen
-  if (fx.particles && state === 'play' && Math.hypot(ball.vx, ball.vy) > 10.5 && trail.length > 2) {
+  if (fx.particles && match.phase === 'play' && Math.hypot(ball.vx, ball.vy) > 10.5 && trail.length > 2) {
     for (let i = 0; i < trail.length - 1; i++) {
       const f = i / trail.length;
       ctx.globalAlpha = 0.28 * f; ctx.fillStyle = '#fff';
@@ -1577,7 +1355,7 @@ function loop(now) {
 
 // ---------- Eingabe ----------
 function startOrRestart() {
-  if (state === 'over') { if (mode === 'tournament') showTournament(); else newGame(); }
+  if (match.phase === 'over') { if (mode === 'tournament') showTournament(); else newGame(); }
 }
 // Solo: Pfeile, WASD und Leertaste steuern dich. 2 Spieler: P1 = A/D/W (+ Leertaste), P2 = Pfeiltasten
 const KEYS1 = { KeyA: 'left', KeyD: 'right', KeyW: 'jump', Space: 'jump' };
@@ -1733,7 +1511,7 @@ addEventListener('pointerdown', e => {
   }
   e.preventDefault();
   document.getElementById('help').style.opacity = '0';
-  if (e.button !== 2) { sceneClick(e.clientX, e.clientY); sceneFxAt(e.clientX, e.clientY, state === 'over' || state === 'tourney' || mode === 'bots'); }
+  if (e.button !== 2) { sceneClick(e.clientX, e.clientY); sceneFxAt(e.clientX, e.clientY, match.phase === 'over' || match.phase === 'tourney' || mode === 'bots'); }
   const leftHalf = e.clientX < innerWidth / 2;
   if (e.pointerType === 'mouse') {
     startOrRestart();
@@ -1768,7 +1546,7 @@ document.addEventListener('pointerlockchange', () => {
     document.getElementById('helpkb').textContent = 'Maus gecaptured: bewegen = laufen, Klick = springen · Esc gibt die Maus frei';
   } else {
     for (let i = 0; i < 2; i++) { inputs[i].dragX = null; sides[i].extra.delete('lock'); if (sides[i].extra.size === 0) inputs[i].jump = false; }
-    if (!menuOpen() && ['countdown', 'serve', 'play', 'point', 'setend'].includes(state)) pauseGame();
+    if (!menuOpen() && ['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) pauseGame();
   }
 });
 addEventListener('mousemove', e => {
@@ -1868,7 +1646,7 @@ function sceneClick(clientX, clientY) {
   const near = (x, y, r) => Math.hypot(wx - x, wy - y) < r;
   if (fx.sun && near(660, 110 + Math.min(0, view.y0) * 0.85, 60)) { secret('sun'); return; }
   if (Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) { secret('post'); return; }   // Klopf-Sound kommt aus sceneFx
-  if ((state === 'point' || state === 'setend' || state === 'over') && near(ball.x, ball.y, BALL_R + 6)) { secret('deadball'); return; }
+  if ((match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && near(ball.x, ball.y, BALL_R + 6)) { secret('deadball'); return; }
   for (const g of gimmicks) {
     const hit = g.type === 'turtle' ? near(g.x, g.y, 26) : g.type === 'fish' ? near(g.x, g.y - 30, 40) : false;
     if (hit) { secret(g.type); return; }
@@ -1904,26 +1682,25 @@ function toast(msg) {
   };
   next();
 }
-let maxDeficit = [0, 0], playSeconds = 0;
-function recordProfileGame(winIdx) { for (let i = 0; i < 2; i++) recordProfileSide(i, winIdx); }
-function recordProfileSide(pi, winIdx) {
+function recordProfileGame(winIdx, ms = stats) { for (let i = 0; i < 2; i++) recordProfileSide(i, winIdx, ms); }
+function recordProfileSide(pi, winIdx, ms) {
   const p = profileAt(pi); if (!p) return;
   const st = p.stats, won = winIdx === pi;
   st.games++; if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
-  st.points += score[pi] + (setsMode > 1 ? 0 : 0); st.pointsAgainst += score[1 - pi];
-  st.touches += stats.touches[pi]; st.smashes += stats.smashes[pi]; st.faults += stats.faults[pi];
-  st.longestRally = Math.max(st.longestRally, stats.longest);
-  st.seconds += Math.round(playSeconds);
+  st.points += match.score[pi] + (setsMode > 1 ? 0 : 0); st.pointsAgainst += match.score[1 - pi];
+  st.touches += ms.touches[pi]; st.smashes += ms.smashes[pi]; st.faults += ms.faults[pi];
+  st.longestRally = Math.max(st.longestRally, ms.longest);
+  st.seconds += Math.round(match.playSeconds);
   if (mode === 'bot' && won) st.botWins[level]++;
-  st.maxSmashGame = Math.max(st.maxSmashGame, stats.smashes[pi]);
+  st.maxSmashGame = Math.max(st.maxSmashGame, ms.smashes[pi]);
   st.secret = st.secret || {};
   { const h = new Date().getHours(); if (h < 5) st.secret.owl = 1; }
-  if (!won && score[pi] === 0 && setsMode === 1) st.secret.zero = (st.secret.zero || 0) + 1;
-  if (won && score[1 - pi] === 0 && setsMode === 1) st.shutouts++;
-  if (won && maxDeficit[pi] >= 5) st.comebacks++;
+  if (!won && match.score[pi] === 0 && setsMode === 1) st.secret.zero = (st.secret.zero || 0) + 1;
+  if (won && match.score[1 - pi] === 0 && setsMode === 1) st.shutouts++;
+  if (won && match.maxDeficit[pi] >= 5) st.comebacks++;
   if (won && turbo) st.turboWins++;
   if (won && setsMode > 1) st.bo3Wins++;
-  if (won && stats.faults[pi] === 0) st.cleanWins++;
+  if (won && ms.faults[pi] === 0) st.cleanWins++;
   saveProfile();
   checkAchievementsFor(p, false, mode === '2p');
 }
@@ -1940,7 +1717,7 @@ function renderOnboard() {
 }
 function renderProfile() {
   // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
-  const canSwitch = state !== 'paused';
+  const canSwitch = match.phase !== 'paused';
   $('pf-switchrow').style.display = canSwitch ? '' : 'none';
   if (canSwitch) {
     const opts = profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: '__new', label: '+ Neu' }]);
@@ -1993,7 +1770,7 @@ function setProfileTab(t) {
   document.querySelectorAll('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
   $('m-title').textContent = t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
   $('pf-resetgrp').style.display = t === 'settings' ? 'none' : '';
-  $('pf-delgrp').style.display = (t === 'settings' && state !== 'paused' && profiles.length > 1) ? '' : 'none';
+  $('pf-delgrp').style.display = (t === 'settings' && match.phase !== 'paused' && profiles.length > 1) ? '' : 'none';
   $('pf-back').textContent = pfBackLabel();
   resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
 }
@@ -2148,15 +1925,15 @@ function nextMatch() {
   return null;
 }
 function matchObj(m) { return { a: tour.players[m.a], b: tour.players[m.b], m }; }
-function tourRecord(winIdx) {
+function tourRecord(winIdx, ms = stats) {
   const m = tour.cur.m, ids = [m.a, m.b];
   const before = tour.stage;
   m.winner = ids[winIdx]; m.done = true;
-  m.score = setsMode > 1 ? `${sets[0]}:${sets[1]} (${score[0]}:${score[1]})` : `${score[0]}:${score[1]}`;
+  m.score = setsMode > 1 ? `${match.sets[0]}:${match.sets[1]} (${match.score[0]}:${match.score[1]})` : `${match.score[0]}:${match.score[1]}`;
   ids.forEach((pid, i) => {
     const st = tour.players[pid].stats;
     st.games++; if (i === winIdx) st.wins++;
-    st.points += score[i]; st.touches += stats.touches[i]; st.smashes += stats.smashes[i]; st.faults += stats.faults[i];
+    st.points += match.score[i]; st.touches += ms.touches[i]; st.smashes += ms.smashes[i]; st.faults += ms.faults[i];
   });
   tour.lastResult = { m, winner: ids[winIdx], loser: ids[1 - winIdx] };
   resolveBracket();
@@ -2204,7 +1981,7 @@ function matchHtml(m, isNext) {
     (m.score ? `<div style="text-align:right;font-size:12px;opacity:.7">${esc(m.score)}</div>` : '') + `</div>`;
 }
 function showTournament() {
-  state = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
+  match.phase = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
   resetPositions(); zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; }
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
   $('tour').classList.remove('hidden'); renderTournament(); replay($('tour'));
@@ -2237,11 +2014,11 @@ function renderTournament() {
     $('t-next').innerHTML = '';
     go.textContent = 'NEUES TURNIER'; go.title = 'Noch einmal mit denselben Spielern'; go.disabled = false;
     go.onclick = () => { buildBracket(); renderTournament(); replay($('tour')); };
-    abort.textContent = '← Hauptmenü'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; state = 'menu'; openMenu('start'); };
+    abort.textContent = '← Hauptmenü'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
     return;
   }
   $('t-title').innerHTML = `Turnier<small>${nm ? esc(nm.label) : ''} · Spiel ${Math.round(played) + 1}</small>`;
-  abort.textContent = '✕ Abbrechen'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; state = 'menu'; openMenu('start'); };
+  abort.textContent = '✕ Abbrechen'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
   if (tour.lastResult) {
     const lr = tour.lastResult;
     const elimTxt = isEliminated(lr.loser) ? 'scheidet aus' : (tour.format === 'double' ? 'wechselt ins Verlierer-Bracket' : 'wird Vierter');
@@ -2459,10 +2236,10 @@ function openMenu(kind) {
 }
 function closeMenu() { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
 function pauseGame() {
-  if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(state)) return;
-  pausedFrom = state; state = 'paused'; openMenu('pause');
+  if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(match.phase)) return;
+  pausedFrom = match.phase; match.phase = 'paused'; openMenu('pause');
 }
-function resumeGame() { if (state !== 'paused') return; state = pausedFrom; closeMenu(); }
+function resumeGame() { if (match.phase !== 'paused') return; match.phase = pausedFrom; closeMenu(); }
 function applyModeDefaults() {
   const two = twoHumans();
   if (coopProf[0] === '__active') coopProf[0] = profile ? profile.id : null;
@@ -2504,7 +2281,7 @@ $('t-start').addEventListener('click', () => {
   if (tour.players.length < 2) return;
   $('m-tour').hidden = true; applyModeDefaults(); buildBracket(); showTournament();
 });
-$('m-back').addEventListener('click', () => { $('m-step2').hidden = true; if (state === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); } else $('m-sub').hidden = false; });
+$('m-back').addEventListener('click', () => { $('m-step2').hidden = true; if (match.phase === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); } else $('m-sub').hidden = false; });
 let settingsFrom = 'step1';
 function showSettings(from) {
   settingsFrom = from; $('m-step1').hidden = true; $('m-step2').hidden = true; $('m-pause').hidden = true; $('m-settings').hidden = false; renderSettings();
@@ -2515,13 +2292,13 @@ $('m-credits-back').addEventListener('click', () => { $('m-credits').hidden = tr
 $('m-settings2').addEventListener('click', () => showSettings('step2'));
 function settingsBack() {
   $('m-settings').hidden = true;
-  if (state === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); }
+  if (match.phase === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); }
   else if (settingsFrom === 'step2') { $('m-step2').hidden = false; renderStep2(); }
   else { $('m-step1').hidden = false; $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
 }
 $('m-settings-back').addEventListener('click', settingsBack);
 $('m-play').addEventListener('click', () => {
-  if (state === 'paused') { resumeGame(); return; }
+  if (match.phase === 'paused') { resumeGame(); return; }
   closeMenu(); for (const b of blobs) b.face = null;
   newGame();
   // Steuerungs-Einblendung kurz zeigen (nur wenn Menschen spielen)
@@ -2586,8 +2363,8 @@ $('ob-go').addEventListener('click', () => {
   $('n-name' + i).addEventListener('blur', () => { if (!$('n-name' + i).value.trim()) $('n-name' + i).value = playerNames[i - 1]; });
   $('n-rnd' + i).addEventListener('click', () => { playerNames[i - 1] = randomName(Math.random); $('n-name' + i).value = playerNames[i - 1]; saveSettings(); renderStep2(); });
 });
-$('m-main').addEventListener('click', () => { tour.stage = 'setup'; state = 'menu'; resetPositions(); score = [0, 0]; sets = [0, 0]; zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
-menuBtn.addEventListener('click', () => { if (state === 'menu') openMenu('start'); else pauseGame(); });
+$('m-main').addEventListener('click', () => { tour.stage = 'setup'; match.phase = 'menu'; resetPositions(); match.score = [0, 0]; match.sets = [0, 0]; zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
+menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else pauseGame(); });
 // ---------- Skalierung ----------
 function resize() {
   const vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
