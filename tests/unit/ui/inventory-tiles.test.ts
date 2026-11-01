@@ -58,7 +58,7 @@ describe('tilesFor', () => {
     expect(tilesFor('headShape', prof(bare, [])).every(t => t.swatches.length === 0)).toBe(true);
   });
   it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
-    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband']);
+    expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard']);
     expect(tilesFor('headShape', prof(bare, [])).map(t => t.part)).toEqual(['bumps', 'plain']);
   });
 });

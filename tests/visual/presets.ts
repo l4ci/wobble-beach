@@ -49,6 +49,12 @@ export const PRESETS: Record<string, Record<string, string>> = {
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
     inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
   }),
+  /** Alle Kopfbedeckungen besessen: die Umkleide zeigt die sechs neuen Hüte nebeneinander (#124). */
+  playerHats: withProfile('bot', {
+    ...profile,
+    skin: { id: 'bumps', parts: ['wizard'] },
+    inventory: ['bumps', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard'],
+  }),
   /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
   /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
