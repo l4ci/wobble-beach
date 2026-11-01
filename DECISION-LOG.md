@@ -152,3 +152,9 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Entscheidung:** Semantik 1:1 erhalten (bleibt tot). Das Design-Dokument wollte die Gimmicks über `land`-Events speisen; das hätte den Effekt „aktiviert" und wäre eine sichtbare Änderung.
 **Prüfen:** Vermutlich wolltest du, dass der Effekt funktioniert. Wenn ja: Ein-Zeilen-Fix als eigenes Feature-Ticket in TODO.md, nicht im Refactor.
 
+
+## D26 ☐ Visuelle Tests: CSS-Animationen im Harness einfrieren
+
+**Befund:** Einzelne Läufe zeigen bei Menü-Szenarien sporadisch eine Abweichung von 0,295 % (identischer Wert auf zwei Szenarien, bei Wiederholung 0). Ursache: `.fly`-Animationen laufen auf Echtzeit, nicht auf der gefälschten Uhr; unter CPU-Last erwischt der Screenshot auf Legacy- und Build-Seite unterschiedliche Frames.
+**Entscheidung:** In Task 17 werden Animationen/Transitions im Harness auf beiden Seiten eingefroren (`animation: none; transition: none`), damit der Vergleich nicht mehr von der Wanduhr abhängt. Tolerance bleibt 0,1 %.
+**Prüfen:** Damit prüft der Test keine Animationen mehr (tat er faktisch auch vorher nicht). Wenn du Animations-Fidelity willst: eigenes Szenario mit kontrollierter Animationszeit (Web Animations API `document.getAnimations()` pausieren und `currentTime` setzen) — als TODO.
