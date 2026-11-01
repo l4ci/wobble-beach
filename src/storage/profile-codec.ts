@@ -1,4 +1,5 @@
 import { COLORS } from '../data/colors';
+import { itemById, normInventory, ownedFromSkin } from '../data/items';
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from './skin';
 import { normStats } from './stats-codec';
@@ -10,7 +11,9 @@ function normSkin(s: unknown): SkinRef {
   // legacy: stored JSON is untyped; the cast only reads `id`/`parts`, both checked below
   const o = s as Record<string, any> | null;
   if (!o || typeof o.id !== 'string') return defaultSkinRef();
-  return { id: o.id, parts: Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [] };
+  const parts: string[] = Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [];
+  // Unbekannte Item-IDs fallen weg; eine unbekannte Kopfform wird zum Standard
+  return { id: itemById(o.id)?.slot === 'headShape' ? o.id : defaultSkinRef().id, parts: parts.filter((id) => itemById(id) && itemById(id)!.slot !== 'headShape') };
 }
 
 /** Returns null for entries without a name (legacy filtered those out). `newId` is injected. Builds identity fields one by one: leftover `stats`, `ach` and unknown fields are ignored. */
@@ -18,6 +21,9 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   // legacy: stored profiles are untyped JSON; every field is validated below
   const o = p as Record<string, any> | null;
   if (!o || !o.name) return null;
+  const skin = normSkin(o.skin);
+  // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen; freie Items sind immer dabei
+  const owned: string[] = Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(skin);
   return {
     id: o.id || newId(),
     name: String(o.name).slice(0, 18),
@@ -25,8 +31,8 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     device: (o.device || 'auto') as Device,
     ball: o.ball ?? 'random',
     country: o.country || 'DE',
-    skin: normSkin(o.skin),
-    inventory: Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : [],
+    skin,
+    inventory: normInventory(owned),
   };
 }
 

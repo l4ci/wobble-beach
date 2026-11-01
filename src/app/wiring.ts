@@ -102,7 +102,7 @@ function buildScene(): Scene {
     faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
-    names: [nameOf(0), nameOf(1)], streak: streaks[S.level],
+    names: [nameOf(0), nameOf(1)], levels: S.playerLevels, streak: streaks[S.level],
     decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
   };
 }

@@ -20,6 +20,8 @@ import { newTournament, type Tournament } from '../tournament/model';
  */
 export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
+  /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
+  playerLevels: [number | null, number | null];
   resolvedColor: [ColorName | null, ColorName | null];
   ballStyle: number;
   /** Legacy globals BALL_R / MAX_TOUCHES, set by applyCustomRules(). */
@@ -57,6 +59,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const session: Session = {
     ...saved,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
+    playerLevels: [null, null],
     resolvedColor: [null, null],
     ballStyle: Math.floor(rng.next() * ballStyleCount),
     ballR: BALL_R0,

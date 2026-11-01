@@ -71,3 +71,15 @@ describe('PARTS', () => {
     });
   }
 });
+
+describe('resolveSkin mit Item-IDs', () => {
+  it('löst cap:rot zu Teil cap mit Variantenfarbe auf', () => {
+    const skin = resolveSkin({ id: 'bumps', parts: ['cap:rot'] });
+    expect(skin.parts).toHaveLength(1);
+    expect(skin.parts[0].id).toBe('cap');
+    expect(skin.parts[0].tint).toEqual({ fill: '#e63946', edge: '#ac0d19' });
+  });
+  it('Standardteil bleibt ohne Farbe', () => {
+    expect(resolveSkin({ id: 'bumps', parts: ['cap'] }).parts[0].tint).toBeUndefined();
+  });
+});

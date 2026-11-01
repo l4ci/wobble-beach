@@ -47,9 +47,9 @@ export function renderCountrySelect(sel: HTMLSelectElement, value: string): void
 }
 
 /** Main-menu profile button and the `--p`/`--pl` accent colours. */
-export function updateProfileButton(profile: Profile | null): void {
+export function updateProfileButton(profile: Profile | null, level = 1): void {
   if (!profile) return;
-  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>`;
+  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span><b class="lvbadge">LV ${level}</b>`;
   document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }
@@ -129,7 +129,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup!.render(); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup!.syncProfiles(); ctx.screens.tournamentSetup!.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
-    updateProfileButton(s.profile);
+    updateProfileButton(s.profile, s.profile ? levelFor(s.stats[s.profile.id]?.xp ?? 0) : 1);
   });
   $('pf-name').addEventListener('input', e => { const profile = s.profile!; const v = (e.target as HTMLInputElement).value.trim(); if (v) { profile.name = v.slice(0, 18); a.saveProfile(); if (s.mode !== '2p') a.applyProfileToPlayer1(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + profile.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; s.profile!.name = randomName(Math.random); a.saveProfile(); a.applyProfileToPlayer1(); renderProfile(); });

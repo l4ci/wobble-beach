@@ -61,9 +61,30 @@ describe('profile codec', () => {
     const r = decodeProfiles(encodeProfiles([p]), null, id);
     expect(r.profiles[0].skin).toEqual({ id: 'plain', parts: ['cap'] });
   });
-  it('normProfile: inventory defaults to [] and keeps only strings', () => {
-    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual([]);
-    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['cap', 'lei']);
-    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual([]);
+  it('normProfile: inventory keeps only known item ids and always holds the free items', () => {
+    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual(['bumps']);
+    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['bumps', 'cap', 'lei']);
+    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual(['bumps']);
+  });
+  it('migration: missing inventory = equipped items + bumps', () => {
+    const p = normProfile({ name: 'X', skin: { id: 'bumps', parts: ['cap'] } }, id)!;
+    expect(p.inventory).toEqual(['bumps', 'cap']);
+    expect(p.skin).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+  it('migration: equipped plain stays owned and equipped', () => {
+    const p = normProfile({ name: 'X', skin: { id: 'plain', parts: [] } }, id)!;
+    expect(p.inventory).toEqual(['bumps', 'plain']);
+    expect(p.skin.id).toBe('plain');
+  });
+  it('unknown item ids are removed from inventory and skin', () => {
+    const p = normProfile({ name: 'X', skin: { id: 'nope', parts: ['hat-of-doom', 'cap:rot'] }, inventory: ['hat-of-doom', 'cap:rot'] }, id)!;
+    expect(p.inventory).toEqual(['bumps', 'cap:rot']);
+    expect(p.skin).toEqual({ id: 'bumps', parts: ['cap:rot'] });
+  });
+  it('loading twice is idempotent', () => {
+    const once = normProfile({ name: 'X', skin: { id: 'plain', parts: ['cap', 'lei'] } }, id)!;
+    const twice = normProfile(JSON.parse(JSON.stringify(once)), id)!;
+    expect(twice).toEqual(once);
+    expect(decodeProfiles(encodeProfiles([once]), null, id).profiles[0]).toEqual(once);
   });
 });
