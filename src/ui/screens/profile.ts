@@ -18,7 +18,7 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
-      <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" data-tab="ach">Erfolge</button></div>
+      <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" id="pf-tab-ach" data-tab="ach">Erfolge</button></div>
       <div class="sect" data-sec="settings">
         <div class="row" id="pf-switchrow"><span class="rl">Profile</span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><span class="rl">Name</span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" title="Zufallsname">🎲</button></div>
@@ -47,9 +47,10 @@ export function renderCountrySelect(sel: HTMLSelectElement, value: string): void
 }
 
 /** Main-menu profile button and the `--p`/`--pl` accent colours. */
-export function updateProfileButton(profile: Profile | null, level = 1): void {
+/** `level` null = ohne Badge (Puristen-Modus). */
+export function updateProfileButton(profile: Profile | null, level: number | null): void {
   if (!profile) return;
-  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span><b class="lvbadge">LV ${level}</b>`;
+  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${level === null ? '' : `<b class="lvbadge">LV ${level}</b>`}`;
   document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }
@@ -93,7 +94,8 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
       cell(`${st.points} : ${st.pointsAgainst}`, 'Punkte') + cell(st.touches, 'Ballkontakte') + cell(st.smashes, 'Schmetterbälle') + cell(st.faults, 'Vierfach-Fehler') +
       cell(st.longestRally, 'Längster Ballwechsel') + cell(st.bestStreak, 'Beste Serie') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'Bot-Siege L·M·S') +
       cell(`${st.tournamentWins}/${st.tournaments}`, 'Turniersiege') + cell(fmtTime(st.seconds), 'Spielzeit') +
-      cell(levelFor(st.xp), 'Level') + cell(st.xp, 'XP') + cell(st.gold, 'Gold');
+      (s.features.progression ? cell(levelFor(st.xp), 'Level') + cell(st.xp, 'XP') + cell(st.gold, 'Gold') : '');
+    $('pf-tab-ach').style.display = s.features.achievements ? '' : 'none';
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
     $('pf-achcount').textContent = `${got} / ${total} Stufen`;
     $('pf-ach').innerHTML = ACH.map(ac => {
@@ -109,6 +111,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     }).join('');
   }
   function setProfileTab(t: string): void {
+    if (t === 'ach' && !s.features.achievements) t = 'settings';   // Puristen-Modus: kein Erfolge-Tab
     pfTab = t;
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
@@ -129,7 +132,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.syncProfiles(); ctx.screens.tournamentSetup.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
-    updateProfileButton(s.profile, s.profile ? levelFor(s.stats[s.profile.id]?.xp ?? 0) : 1);
+    a.refreshProfileButton();
   });
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { a.setProfileName(v.slice(0, 18)); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; a.setProfileName(randomName(Math.random)); renderProfile(); });

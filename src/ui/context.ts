@@ -10,6 +10,7 @@ import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { InventoryHandle } from './screens/inventory';
 import type { ShopHandle } from './screens/shop';
+import type { VisibleFeatures } from '../profile/features';
 
 /**
  * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
@@ -40,6 +41,9 @@ export interface SessionView {
   /** Live display flags, toggled in place by the settings screen. */
   readonly fx: FxFlags;
   readonly vibration: boolean;
+  readonly purist: boolean;
+  /** Was der Puristen-Modus sichtbar lässt (live, aus `profile/features`). */
+  readonly features: VisibleFeatures;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
@@ -68,6 +72,12 @@ export interface UiActions {
   showSettings(from: SettingsFrom): void;
   openCredits(): void;
   openShop(): void;
+  /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
+  openInventory(): void;
+  /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
+  setPurist(v: boolean): void;
+  /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen. */
+  refreshProfileButton(): void;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
   buyItem(id: string): void;
   resumeGame(): void;

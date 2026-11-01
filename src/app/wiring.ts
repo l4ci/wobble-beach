@@ -30,6 +30,8 @@ import { mountGameOver } from '../ui/screens/game-over';
 import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
+import { visibleFeatures, shownLevels } from '../profile/features';
+import { assignMenuSkins, assignSkins } from '../game/skins';
 import { resolveActiveRef, resolveAutoDevice, separateDevices } from '../profile/player-slots';
 import { mountCredits } from '../ui/screens/credits';
 import { mountInventory } from '../ui/screens/inventory';
@@ -46,7 +48,7 @@ import {
 import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats, secret, newProfile, switchProfile,
-  deleteActiveProfile, createProfile, buyItem, tourRecord, recordProfileGame, equipItem, unequipSlot,
+  deleteActiveProfile, createProfile, buyItem, tourRecord, recordProfileGame, equipItem, unequipSlot, refreshProfileButton,
 } from './profile-service';
 
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
@@ -105,7 +107,7 @@ function buildScene(): Scene {
     faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
-    names: [nameOf(0), nameOf(1)], levels: S.playerLevels, streak: streaks[S.level],
+    names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: streaks[S.level],
     decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
   };
 }
@@ -127,12 +129,12 @@ const uiCtx: UiContext = {
     get profile() { return S.profile; }, get profiles() { return S.profiles; }, get stats() { return S.stats; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
     get mode() { return S.mode; }, get setsMode() { return S.setsMode; }, get turbo() { return S.turbo; }, get level() { return S.level; },
     get playerColor() { return S.playerColor; }, get botColorChoice() { return S.botColorChoice; }, get ballChoice() { return S.ballChoice; },
-    get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get fx() { return S.fx; }, get vibration() { return S.vibration; },
+    get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get fx() { return S.fx; }, get vibration() { return S.vibration; }, get purist() { return S.purist; }, get features() { return visibleFeatures(S); },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
     setMode: v => { S.mode = v; }, setSetsMode: v => { S.setsMode = v; }, setTurbo: v => { S.turbo = v; },
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, openShop, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, openShop, openInventory, setPurist, refreshProfileButton, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats, equipItem, unequipSlot, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
@@ -254,7 +256,16 @@ function applyModeDefaults(): void {
   $('help').style.opacity = '';
 }
 function openCredits(): void { credits.open(); }
-function openShop(): void { shop.open(); }
+/** Shop und Inventar sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
+function backToMainMenu(): void { router.show('m-step1'); mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; }
+function openShop(): void { if (visibleFeatures(S).shop) shop.open(); else backToMainMenu(); }
+function openInventory(): void { if (visibleFeatures(S).inventory) inventory.show(); else backToMainMenu(); }
+/** Puristen-Modus umschalten: Werte bleiben, nur die Sicht wechselt sofort (Skins, Profil-Button, Hauptmenü). */
+function setPurist(v: boolean): void {
+  S.purist = v; saveSettings();
+  if (match.phase === 'menu') assignMenuSkins(app, S.profile); else assignSkins(app, profileAt);
+  refreshProfileButton(); mainMenu.render();
+}
 function showProfile(from: ProfileFrom, tab?: string): void { profileScreen.show(from, tab); }
 function showSettings(from: SettingsFrom): void { settingsScreen.show(from); }
 menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else pauseGame(); });

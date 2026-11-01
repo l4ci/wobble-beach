@@ -34,6 +34,24 @@ describe('skins', () => {
   });
 });
 
+describe('Puristen-Modus (#81)', () => {
+  const purist = () => { const app = mk(); app.session.purist = true; return app; };
+  it('assignSkins erzwingt den Standard-Skin auf beiden Seiten', () => {
+    const app = purist();
+    assignSkins(app, () => prof);
+    expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
+  });
+  it('assignMenuSkins erzwingt den Standard-Skin, equipSkin ändert nur das Profil', () => {
+    const app = purist();
+    assignMenuSkins(app, prof);
+    expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
+    const p = { skin: defaultSkinRef() } as Profile;
+    equipSkin(app, p, skin);
+    expect(p.skin).toEqual(skin);
+    expect(app.session.skins[0]).toEqual(defaultSkinRef());
+  });
+});
+
 describe('equipSkin', () => {
   it('Profil und Menüfigur tragen den neuen Skin sofort, das gespeicherte Profil danach ebenfalls', async () => {
     const app = mk();

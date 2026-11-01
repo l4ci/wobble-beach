@@ -127,6 +127,32 @@ describe('match end through the host path (profile-service + MemoryRepository)',
   });
 });
 
+describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
+  afterEach(() => { S.purist = false; });
+
+  const play = async (purist: boolean) => {
+    S.purist = purist; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Pia', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+    vi.spyOn(Date.prototype, 'getHours').mockReturnValue(12);
+    vi.mocked(toast).mockClear();
+    recordProfileGame(0, ST);
+    await afterToasts();
+    return { json: JSON.stringify(S.stats[p.id]), toasts: vi.mocked(toast).mock.calls.length };
+  };
+
+  it('Stats-Dokument nach einem Spiel ist in beiden Modi byte-gleich, Toasts nur ohne Modus', async () => {
+    const off = await play(false);
+    vi.restoreAllMocks();
+    const on = await play(true);
+    expect(off.toasts).toBeGreaterThan(0);
+    expect(on.toasts).toBe(0);
+    expect(on.json).toBe(off.json);
+    expect(JSON.parse(on.json).xp).toBeGreaterThan(0);
+  });
+});
+
 describe('profile write protocol (save count and order via the service interface)', () => {
   const mk = (name: string, color: string) => createProfile({ name, color, device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
   const order = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder[0];
