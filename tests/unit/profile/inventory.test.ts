@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { equip, equippedIn, unequip } from '../../../src/profile/inventory';
+
+const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
+const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
+
+describe('equip', () => {
+  it('setzt ein besessenes Teil in einen freien Slot', () => {
+    expect(equip(p({ id: 'bumps', parts: [] }, OWNED), 'cap')).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+  it('ersetzt das Item im selben Slot (cap → cap:rot, headband → cap)', () => {
+    expect(equip(p({ id: 'bumps', parts: ['cap'] }, OWNED), 'cap:rot').parts).toEqual(['cap:rot']);
+    expect(equip(p({ id: 'bumps', parts: ['headband', 'lei'] }, OWNED), 'cap').parts).toEqual(['lei', 'cap']);
+  });
+  it('wirft bei nicht besessenem Item', () => {
+    expect(() => equip(p({ id: 'bumps', parts: [] }, ['bumps']), 'cap')).toThrow('not owned');
+  });
+  it('wirft bei unbekannter ID', () => {
+    expect(() => equip(p({ id: 'bumps', parts: [] }, ['hat-of-doom']), 'hat-of-doom')).toThrow('not owned');
+  });
+  it('Kopfform ersetzt skin.id und lässt die Teile', () => {
+    expect(equip(p({ id: 'bumps', parts: ['cap'] }, OWNED), 'plain')).toEqual({ id: 'plain', parts: ['cap'] });
+  });
+  it('mutiert das Profil nicht', () => {
+    const prof = p({ id: 'bumps', parts: ['cap'] }, OWNED);
+    equip(prof, 'headband');
+    expect(prof.skin).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+});
+
+describe('unequip', () => {
+  it('entfernt das Teil des Slots', () => {
+    expect(unequip(p({ id: 'bumps', parts: ['cap:rot', 'lei'] }, OWNED), 'head-top')).toEqual({ id: 'bumps', parts: ['lei'] });
+  });
+  it('ist ein No-op bei leerem Slot', () => {
+    expect(unequip(p({ id: 'bumps', parts: ['lei'] }, OWNED), 'eye-line').parts).toEqual(['lei']);
+  });
+  it('Kopfform fällt auf den freien Standard zurück', () => {
+    expect(unequip(p({ id: 'plain', parts: ['cap'] }, OWNED), 'headShape')).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+});
+
+describe('equippedIn', () => {
+  it('liefert die getragene ID je Slot oder null', () => {
+    const s = { id: 'plain', parts: ['cap:rot'] };
+    expect(equippedIn(s, 'headShape')).toBe('plain');
+    expect(equippedIn(s, 'head-top')).toBe('cap:rot');
+    expect(equippedIn(s, 'waist')).toBeNull();
+  });
+});

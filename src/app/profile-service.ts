@@ -16,7 +16,9 @@ import { hasFine } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice } from './host';
-import { assignMenuSkins } from '../game/skins';
+import { assignMenuSkins, equipSkin } from '../game/skins';
+import { equip, unequip } from '../profile/inventory';
+import type { ItemSlot } from '../data/items';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
@@ -69,6 +71,16 @@ export function applyProfileToPlayer1(): void {
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
   if (hasFine || S.profile.device === 'touch' || S.profile.device === 'auto') devs[0] = S.profile.device;
   if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
+}
+
+/** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
+export function equipItem(id: string): void {
+  if (!S.profile) return;
+  equipSkin(app, S.profile, equip(S.profile, id)); saveProfile();
+}
+export function unequipSlot(slot: ItemSlot): void {
+  if (!S.profile) return;
+  equipSkin(app, S.profile, unequip(S.profile, slot)); saveProfile();
 }
 
 /** Per-profile stats (live); a profile without a stored entry starts from defaults. */

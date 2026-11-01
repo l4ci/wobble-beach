@@ -7,6 +7,8 @@ import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
+import type { ItemSlot } from '../data/items';
+import type { InventoryHandle } from './screens/inventory';
 import type { ShopHandle } from './screens/shop';
 
 /**
@@ -89,15 +91,21 @@ export interface UiActions {
   newRound(): void;
   /** Spielende: Hauptmenü. */
   exitToMenu(): void;
+  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
+  equipItem(id: string): void;
+  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
+  unequipSlot(slot: ItemSlot): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
 }
 
 /** Handles of the mounted screens, filled by each `mount*` so screens can call each other lazily. */
 export interface ScreenRegistry {
+  mainMenu?: ScreenHandle;
   matchSetup?: ScreenHandle;
   tournamentSetup?: TournamentSetupHandle;
   gameOver?: ScreenHandle;
+  inventory?: InventoryHandle;
   shop?: ShopHandle;
 }
 
