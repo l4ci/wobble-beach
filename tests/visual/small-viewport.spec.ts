@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { collectErrors } from './errors';
+
+// Regression for #55: on a small viewport the card overlays must stay fully reachable,
+// with the headline (.ptitle) and the .actions bar kept inside the viewport while the content scrolls.
+const BUILD = '/dist/index.html';
+
+test.use({ viewport: { width: 390, height: 500 } });
+
+async function load(page: Page): Promise<void> {
+  await page.goto(BUILD);
+  await page.evaluate((preset) => { localStorage.clear(); for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.reload();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+}
+
+/** The box lies fully inside the viewport right now (no scrolling): used for the pinned headline and button bar. */
+async function visible(page: Page, sel: string): Promise<void> {
+  const loc = page.locator(sel).first();
+  const box = await loc.boundingBox();
+  const vp = page.viewportSize()!;
+  expect(box, `${sel} has a box`).not.toBeNull();
+  expect(box!.y, `${sel} top`).toBeGreaterThanOrEqual(0);
+  expect(box!.x, `${sel} left`).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height, `${sel} bottom`).toBeLessThanOrEqual(vp.height);
+  expect(box!.x + box!.width, `${sel} right`).toBeLessThanOrEqual(vp.width);
+}
+
+/** Scrolls the element into view, then asserts it is fully inside the viewport. Fails when the scroll range is incomplete. */
+async function reachable(page: Page, sel: string): Promise<void> {
+  await page.locator(sel).first().scrollIntoViewIfNeeded();
+  await visible(page, sel);
+}
+
+test.describe('overlays on a small viewport @desktop', () => {
+  test('credits: headline and back button stay visible', async ({ page }) => {
+    const errors = collectErrors(page);
+    await load(page);
+    await page.click('#m-credits1');
+    await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+    await visible(page, '#m-title');
+    await visible(page, '#m-credits-back');
+    // bottom of the credits text scrolls into reach
+    await reachable(page, '#m-credits h3:last-of-type');
+    // still visible after scrolling to the end
+    await page.locator('#cardwrap').evaluate(e => { e.scrollTop = e.scrollHeight; });
+    await visible(page, '#m-title');
+    await visible(page, '#m-credits-back');
+    await page.locator('#cardwrap').evaluate(e => { e.scrollTop = 0; });
+    await visible(page, '#m-title');
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('profile achievements: first achievement and save button reachable', async ({ page }) => {
+    await load(page);
+    await page.click('#m-profile1');
+    await page.click('#pf-tabs button[data-tab="ach"]');
+    await reachable(page, '#pf-ach .ach');
+    await visible(page, '#m-title');
+    await visible(page, '#pf-back');
+    await page.locator('#pf-ach .ach').last().scrollIntoViewIfNeeded();
+    await visible(page, '#pf-back');
+    await visible(page, '#m-title');
+  });
+
+  test('settings: headline and back button reachable', async ({ page }) => {
+    await load(page);
+    await page.click('#m-settings1');
+    await visible(page, '#m-title');
+    await visible(page, '#m-settings-back');
+  });
+
+  test('onboarding: headline and submit button reachable', async ({ page }) => {
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+    await visible(page, '#m-title');
+    await visible(page, '#ob-go');
+  });
+});
