@@ -1,7 +1,7 @@
 import { COLORS } from '../data/colors';
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from './skin';
-import type { Device, Profile, SkinRef } from './types';
+import type { Device, Profile, ProfileStats, SkinRef } from './types';
 
 export { newProfileStats };
 
@@ -12,7 +12,7 @@ function normSkin(s: unknown): SkinRef {
   return { id: o.id, parts: Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [] };
 }
 
-/** Returns null for entries without a name (legacy filtered those out). `newId` is injected. */
+/** Returns null for entries without a name (legacy filtered those out). `newId` is injected. Builds identity fields one by one: leftover `stats`, `ach` and unknown fields are ignored. */
 export function normProfile(p: unknown, newId: () => string): Profile | null {
   // legacy: stored profiles are untyped JSON; every field is validated below
   const o = p as Record<string, any> | null;
@@ -24,21 +24,41 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     device: (o.device || 'auto') as Device,
     ball: o.ball ?? 'random',
     country: o.country || 'DE',
-    stats: Object.assign(newProfileStats(), o.stats || {}),
     skin: normSkin(o.skin),
-    ach: {},
   };
 }
 
-export function decodeProfiles(rawProfiles: string | null, rawLegacyProfile: string | null, rawActiveId: string | null, newId: () => string): { profiles: Profile[]; activeId: string | null } {
+function pickActive(profiles: Profile[], rawActiveId: string | null): { profiles: Profile[]; activeId: string | null } {
+  const active = profiles.find(p => p.id === rawActiveId) || profiles[0] || null;
+  return { profiles, activeId: active ? active.id : null };
+}
+
+/** Decodes the identity list (`bv.identities`). */
+export function decodeProfiles(rawIdentities: string | null, rawActiveId: string | null, newId: () => string): { profiles: Profile[]; activeId: string | null } {
   try {
-    let arr = JSON.parse(rawProfiles || 'null');
-    if (!Array.isArray(arr)) { const p = JSON.parse(rawLegacyProfile || 'null'); arr = p && p.name ? [p] : []; }   // migration from the single profile
-    const profiles = arr.map((p: unknown) => normProfile(p, newId)).filter((p: Profile | null): p is Profile => p !== null);
-    const active = profiles.find((p: Profile) => p.id === rawActiveId) || profiles[0] || null;
-    return { profiles, activeId: active ? active.id : null };
+    const arr = JSON.parse(rawIdentities || 'null');
+    if (!Array.isArray(arr)) return { profiles: [], activeId: null };
+    return pickActive(arr.map((p: unknown) => normProfile(p, newId)).filter((p: Profile | null): p is Profile => p !== null), rawActiveId);
   } catch {
     return { profiles: [], activeId: null };
+  }
+}
+
+/** Splits the old nested format (`bv.profiles`, else the single `bv.profile`) into identities and per-id stats. Pure; the repository writes the result. */
+export function splitNestedProfiles(rawNested: string | null, rawLegacyProfile: string | null, newId: () => string): { profiles: Profile[]; stats: Record<string, ProfileStats> } {
+  try {
+    let arr = JSON.parse(rawNested || 'null');
+    if (!Array.isArray(arr)) { const p = JSON.parse(rawLegacyProfile || 'null'); arr = p && p.name ? [p] : []; }   // single-profile fallback
+    const profiles: Profile[] = [], stats: Record<string, ProfileStats> = {};
+    for (const raw of arr) {
+      const p = normProfile(raw, newId);
+      if (!p) continue;
+      profiles.push(p);
+      stats[p.id] = Object.assign(newProfileStats(), raw.stats || {});
+    }
+    return { profiles, stats };
+  } catch {
+    return { profiles: [], stats: {} };
   }
 }
 

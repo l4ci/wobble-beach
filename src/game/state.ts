@@ -9,7 +9,7 @@ import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { MatchState, Phase } from '../sim/types';
 import { defaultSkinRef } from '../storage/skin';
-import type { Device, SkinRef, FxFlags, Profile, ProfileRef, Streak } from '../storage/types';
+import type { Device, SkinRef, FxFlags, Profile, ProfileRef, ProfileStats, Streak } from '../storage/types';
 import { newTournament, type Tournament } from '../tournament/model';
 
 /**
@@ -42,6 +42,8 @@ export interface Session {
   tour: Tournament;
   profile: Profile | null;
   profiles: Profile[];
+  /** Statistik je Profil-ID; bei boot() aus dem Repository gefüllt. */
+  stats: Record<string, ProfileStats>;
   match: MatchState;
   fxState: FxState;
   hud: HudState;
@@ -87,6 +89,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     tour: newTournament('single'),
     profile: null,
     profiles: [],
+    stats: {},
     // Match-Zustand (Physik, Regeln, Bots) lebt in src/sim; Deko-Zustand (Partikel, Konfetti, ...) in src/fx
     match: newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']),
     fxState: createFxState(),

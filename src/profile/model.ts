@@ -1,8 +1,7 @@
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
-import type { ProfileStats } from '../data/achievements';
 import type { Rng } from '../sim/rng';
-import type { Profile } from '../storage/types';
+import type { Profile, ProfileStats } from '../storage/types';
 
 export type { Profile, ProfileStats };
 

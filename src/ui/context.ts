@@ -2,7 +2,7 @@ import type { ScreenRouter } from './router';
 import { $ } from './dom';
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from '../config/rules';
-import type { Device, FxFlags, Profile, ProfileRef } from '../storage/types';
+import type { Device, FxFlags, Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
@@ -16,6 +16,8 @@ import type { OnboardDraft } from './screens/onboarding';
 export interface SessionView {
   readonly profile: Profile | null;
   readonly profiles: readonly Profile[];
+  /** Statistik je Profil-ID (live). */
+  readonly stats: Record<string, ProfileStats>;
   readonly tour: Tournament;
   readonly phase: string;
   readonly mode: GameMode;
@@ -65,7 +67,8 @@ export interface UiActions {
   showTournament(): void;
   saveProfile(): void;
   applyProfileToPlayer1(): void;
-  checkAchievements(silent: boolean): void;
+  /** Persists the stats of one profile (bv.stats.<id>). */
+  saveStats(profileId: string): void;
   /** Bumps a hidden-achievement counter on the active profile. */
   secret(key: string): void;
   /** Creates and activates a new profile ("+ Neu" in the profile switcher). */

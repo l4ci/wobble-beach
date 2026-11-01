@@ -26,7 +26,7 @@ export function mountCredits(root: HTMLElement, ctx: UiContext): CreditsHandle {
   const s = ctx.session;
   function open(): void {
     ctx.router.show('m-credits'); $('m-title').textContent = 'Credits';
-    if (s.profile && !(s.profile.stats.secret || {}).credits) ctx.actions.secret('credits');
+    if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).credits) ctx.actions.secret('credits');
   }
   $('m-credits-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
   return { el, def: CREDITS_DEF, render() {}, open };

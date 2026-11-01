@@ -1,12 +1,5 @@
-export interface ProfileStats {
-  games: number; wins: number; losses: number; points: number; pointsAgainst: number;
-  touches: number; smashes: number; faults: number; longestRally: number;
-  botWins: [number, number, number];
-  tournaments: number; tournamentWins: number; seconds: number; bestStreak: number; streak: number;
-  shutouts: number; comebacks: number; turboWins: number; bo3Wins: number; cleanWins: number; maxSmashGame: number;
-  /** Geheimerfolg-Zähler, Schlüssel = Erfolgs-ID (sun, turtle, fish, ...). */
-  secret: Record<string, number>;
-}
+import type { ProfileStats } from '../storage/types';
+export type { ProfileStats };
 
 export function fmtTime(sec: number): string { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }
 

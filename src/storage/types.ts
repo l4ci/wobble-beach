@@ -1,5 +1,4 @@
 import type { ColorName } from '../data/colors';
-import type { ProfileStats } from '../data/achievements';
 import type { CustomRules, GameMode } from '../config/rules';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch';
@@ -35,6 +34,16 @@ export interface TourPlayerSeed { name: string; color: ColorName; device: Device
 
 export interface Streak { cur: number; best: number }
 
+export interface ProfileStats {
+  games: number; wins: number; losses: number; points: number; pointsAgainst: number;
+  touches: number; smashes: number; faults: number; longestRally: number;
+  botWins: [number, number, number];
+  tournaments: number; tournamentWins: number; seconds: number; bestStreak: number; streak: number;
+  shutouts: number; comebacks: number; turboWins: number; bo3Wins: number; cleanWins: number; maxSmashGame: number;
+  /** Geheimerfolg-Zähler, Schlüssel = Erfolgs-ID (sun, turtle, fish, ...). */
+  secret: Record<string, number>;
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -42,8 +51,5 @@ export interface Profile {
   device: Device;
   ball: number | 'random';
   country: string;
-  stats: ProfileStats;
   skin: SkinRef;
-  /** Always {} on load; recomputed from stats by the achievements code. */
-  ach: Record<string, number>;
 }
