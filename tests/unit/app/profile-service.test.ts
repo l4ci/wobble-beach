@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
+// Same technique as save-reporter.test.ts: only the DOM-bound leaves are mocked, profile-service itself is real.
+vi.mock('../../../src/app/host', async () => {
+  const { createAppState } = await import('../../../src/game/state');
+  const { seededRng } = await import('../../../src/sim/rng');
+  const { MemoryRepository } = await import('../../../src/storage/memory-repository');
+  const rng = seededRng(1);
+  const app = createAppState({ rng, ballStyleCount: 4 });
+  const S = app.session;
+  return {
+    repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
+    app, S,
+    devs: S.devs, playerNames: S.playerNames, tour: S.tour, match: S.match,
+    applyColors: vi.fn(), applyBallChoice: vi.fn(),
+  };
+});
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
+vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
+vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
+vi.mock('../../../src/game/skins', () => ({ assignMenuSkins: vi.fn() }));
+
+import { repo, S, tour } from '../../../src/app/host';
+import { collectSettings, saveSettings } from '../../../src/app/persistence';
+import { createProfile, recordProfileGame, tourRecord } from '../../../src/app/profile-service';
+import { toast } from '../../../src/ui/components/toast';
+import { buildBracket, nextMatch, podium } from '../../../src/tournament/bracket';
+import { newPlayerStats } from '../../../src/tournament/model';
+import { seededRng } from '../../../src/sim/rng';
+import { defaultSettings } from '../../../src/storage/settings-codec';
+import type { MatchStats } from '../../../src/sim/types';
+
+const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
+/** Lets the 600 ms toast timers run. */
+const afterToasts = () => vi.advanceTimersByTimeAsync(700);
+
+describe('match end through the host path (profile-service + MemoryRepository)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(toast).mockClear();
+  });
+
+  it('bot game win: stats saved, first achievement tier toasted, settings reload', async () => {
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Ada', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+
+    recordProfileGame(0, ST);
+
+    // statistic is live and persisted through the repository, not just in memory
+    const live = S.stats[p.id];
+    expect(live).toMatchObject({ games: 1, wins: 1, losses: 0, points: 15, pointsAgainst: 9, smashes: 2 });
+    const stored = await repo.loadStats(p.id);
+    expect(stored).toMatchObject({ games: 1, wins: 1, points: 15, pointsAgainst: 9 });
+    expect(stored.xp).toBeGreaterThan(0);
+
+    // achievement: first win unlocks a tier, toasted after 600 ms with its title
+    expect(toast).not.toHaveBeenCalled();
+    await afterToasts();
+    const calls = vi.mocked(toast).mock.calls.map(c => c[0]);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toMatchObject({ ic: expect.any(String), title: expect.any(String), sub: expect.stringContaining('·') });
+    expect(calls.some(c => typeof c === 'object' && 'sub' in c && String(c.sub).includes('1'))).toBe(true);
+
+    // profile list saved, settings round-trip through the same repository
+    const { profiles, activeId } = await repo.loadProfiles();
+    expect(profiles.map(q => q.id)).toContain(p.id);
+    expect(activeId).toBe(p.id);
+    S.setsMode = 3;
+    saveSettings();
+    const reloaded = await repo.loadSettings(defaultSettings());
+    expect(reloaded).toEqual(collectSettings());
+    expect(reloaded!.setsMode).toBe(3);
+  });
+
+  it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {
+    const winner = createProfile({ name: 'Bea', color: 'Pink', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'tournament'; S.setsMode = 1;
+    tour.format = 'single';
+    tour.players.splice(0, tour.players.length,
+      { name: 'Bea', color: 'Pink', device: 'wasd', profileId: winner.id, stats: newPlayerStats() },
+      { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    buildBracket(tour, seededRng(3));
+    const m = nextMatch(tour)!;
+    expect(tour.stage).toBe('running');
+    // Bea wins whichever side she sits on
+    const beaIdx = tour.players.findIndex(pl => pl.profileId === winner.id);
+    const winIdx = (m.a === beaIdx ? 0 : 1) as 0 | 1;
+    tour.cur = { a: tour.players[m.a as number], b: tour.players[m.b as number], m };
+    S.match.score = winIdx === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
+    const goldBefore = S.stats[winner.id].gold;
+
+    tourRecord(winIdx, ST);
+
+    expect(m.done).toBe(true);
+    expect(m.winner).toBe(beaIdx);
+    expect(nextMatch(tour)).toBeNull();
+    expect(tour.stage).toBe('done');
+    expect(podium(tour).first).toBe(beaIdx);
+    const stats = S.stats[winner.id];
+    expect(stats.tournaments).toBe(1);
+    expect(stats.tournamentWins).toBe(1);
+    expect(stats.gold).toBeGreaterThan(goldBefore);
+    expect(await repo.loadStats(winner.id)).toMatchObject({ tournaments: 1, tournamentWins: 1 });
+    await afterToasts();
+  });
+});
