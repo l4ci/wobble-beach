@@ -67,7 +67,7 @@ const deps: SessionDeps = {
   buzz, tourRecord, recordProfileGame,
   saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
   openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi,
-  flashControlHint: humans => controlHint.flash(humans),
+  flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.flash(humans); },
 };
 // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
 const sinks: EffectSinks = {
@@ -173,6 +173,7 @@ export const menu = createMenu({
 });
 const inputApi = attachInput({
   env: { devs, isBot, twoHumans },
+  touchJump: () => S.touchJump,
   canvas,
   menuOpen: menu.menuOpen,
   tourHidden: () => $('tour').classList.contains('hidden'),

@@ -1,4 +1,5 @@
 import type { DeviceEnv } from './devices';
+import type { TouchJump } from '../storage/types';
 import type { PlayerInput } from '../sim/types';
 export type { PlayerInput } from '../sim/types';
 
@@ -8,6 +9,8 @@ export function newPlayerInput(): PlayerInput { return { left: false, right: fal
 // Alles, was die Eingabeschicht von der Spiel-App braucht
 export interface InputHost {
   env: DeviceEnv;
+  /** Sprung per Touch (#131): Extra-Taste oder Stick nach oben; live gelesen */
+  touchJump(): TouchJump;
   canvas: HTMLCanvasElement;
   menuOpen(): boolean;
   tourHidden(): boolean;
@@ -24,8 +27,8 @@ export interface InputHost {
   sceneFxAt(x: number, y: number, ground: boolean): void;
 }
 
-export interface Side { stickId: number | null; ox: number; extra: Set<number | string>; downT: number; downX: number; moved: boolean; dragId: number | null }
-export function mkSide(): Side { return { stickId: null, ox: 0, extra: new Set(), downT: 0, downX: 0, moved: false, dragId: null }; }
+export interface Side { stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; moved: boolean; dragId: number | null }
+export function mkSide(): Side { return { stickId: null, ox: 0, oy: 0, jumpArmed: true, stickHeld: false, extra: new Set(), downT: 0, downX: 0, moved: false, dragId: null }; }
 
 // Geteilter Zustand der Eingabemodule
 export interface InputCore {
