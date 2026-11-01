@@ -353,6 +353,6 @@ async function boot() {
   resize(canvas);
   resetPositions();
   if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
-  startLoop(step, ({ fpsShown, frameMs }) => { draw(); if (fx.fps) drawFpsOverlay(ctx, view, fpsShown, frameMs); }, () => G.speedFactor(app));
+  startLoop(step, draw, () => G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps) drawFpsOverlay(ctx, view, fpsShown, frameMs); });
 }
 boot();

@@ -23,6 +23,8 @@ const stripImports = (t: string) => t.replace(/^\s*import\s+type\b[^;]*;?/gm, ''
 const PURE = ['config', 'data', 'sim', 'storage', 'tournament', 'profile'];
 const BROWSER_FREE = [...PURE, 'game'];
 const FORBIDDEN_DIRS = ['/render/', '/ui/', '/audio/', '/fx/', '/input/', '/legacy/'];
+const LAYER = /\/(ui|game|render|audio|fx|input|legacy)(\/|$)/;
+const layerOf = (spec: string) => { const m = LAYER.exec(spec); return m ? `/${m[1]}/` : null; };
 const BROWSER_API = /\b(document|window|localStorage|Math\.random|new Date|setTimeout|requestAnimationFrame|CanvasRenderingContext2D)\b/;
 
 /** The two designated adapters: the one Math.random source and the one localStorage binding. */
@@ -37,13 +39,16 @@ const TYPE_ONLY_ALLOWED: Record<string, string[]> = {
 };
 
 describe('import direction', () => {
+  it('scans files in every layer', () => {
+    for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input']) expect(files(join(SRC, d)).length, d).toBeGreaterThan(0);
+  });
   for (const file of inDirs(BROWSER_FREE)) {
     const r = rel(file);
     const text = readFileSync(file, 'utf8');
     it(`${r} has no runtime import of render/ui/audio/fx/input/legacy`, () => {
       for (const { spec, typeOnly } of imports(text)) {
-        for (const dir of FORBIDDEN_DIRS) {
-          if (!spec.includes(dir)) continue;
+        const dir = layerOf(spec);
+        if (dir && FORBIDDEN_DIRS.includes(dir)) {
           expect((typeOnly && (TYPE_ONLY_ALLOWED[r] ?? []).includes(dir)) || (RUNTIME_ALLOWED[r] ?? []).includes(dir), `${r} imports ${spec}`).toBe(true);
         }
       }
@@ -58,13 +63,13 @@ describe('import direction', () => {
     });
   }
   it('ui never imports game', () => {
-    for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(spec, rel(f)).not.toContain('/game/');
+    for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });
   it('render, fx, audio, input never import ui or game', () => {
     for (const f of inDirs(['render', 'fx', 'audio', 'input'])) {
       for (const { spec } of imports(readFileSync(f, 'utf8'))) {
-        expect(spec, rel(f)).not.toContain('/ui/');
-        expect(spec, rel(f)).not.toContain('/game/');
+        expect(layerOf(spec), rel(f)).not.toBe('/ui/');
+        expect(layerOf(spec), rel(f)).not.toBe('/game/');
       }
     }
   });
