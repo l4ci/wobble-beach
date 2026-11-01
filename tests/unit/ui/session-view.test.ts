@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { createAppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
+import { effTarget, targetScore } from '../../../src/config/rules';
+import { deviceOptions } from '../../../src/ui/components/device-options';
+import type { SessionQuery, SessionView, UiContext } from '../../../src/ui/context';
+
+/** Echte Session statt Attrappe; nur die Ableitungen, die wiring.ts aus dem Host holt, sind von Hand. */
+function fixture(touch = false) {
+  const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  // Invariante: Session ist dem UI-Typ zuweisbar (bricht der Typcheck, wenn Session und SessionView auseinanderlaufen)
+  const view: SessionView = session;
+  const query = { twoHumans: () => session.mode === '2p' || session.mode === 'tournament' } as SessionQuery;
+  const ctx: Pick<UiContext, 'session' | 'query' | 'hasFine' | 'hasCoarse'> = { session: view, query, hasFine: true, hasCoarse: touch };
+  return { session, ctx };
+}
+
+describe('SessionView über die echte Session', () => {
+  it('Schreiben durch die Sicht ändert die Session (live, keine Kopie)', () => {
+    const { session, ctx } = fixture();
+    ctx.session.mode = '2p';
+    ctx.session.devs[1] = 'wasd';
+    expect(session.mode).toBe('2p');
+    expect(session.devs[1]).toBe('wasd');
+  });
+
+  it('Zielpunkte werden aus turbo abgeleitet, nicht mitgeschrieben', () => {
+    const { session, ctx } = fixture();
+    ctx.session.turbo = true;
+    expect(targetScore(session.turbo)).toBe(10);
+    expect(effTarget(session)).toBe(10);
+    ctx.session.turbo = false;
+    expect(effTarget(session)).toBe(15);
+    expect('targetScore' in session).toBe(false);
+  });
+
+  it('deviceOptions: Screen-Funktion mit echtem Kontext statt 30-Felder-Attrappe', () => {
+    const { ctx } = fixture(true);
+    const values = () => deviceOptions(ctx as UiContext, 0).map(o => o.value);
+    expect(values()).toEqual(['auto', 'mouse', 'wasd', 'arrows', 'touch']);
+    ctx.session.mode = '2p';
+    expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'touch']);
+  });
+});

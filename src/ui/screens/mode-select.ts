@@ -33,7 +33,7 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
   const s = ctx.session;
   el.querySelectorAll<HTMLElement>('.modebtn:not(.soon)').forEach(b => b.addEventListener('click', () => {
     const mode = b.dataset.mode as GameMode;
-    s.setMode(mode); ctx.actions.saveSettings();
+    s.mode = mode; ctx.actions.saveSettings();
     if (mode === 'tournament') {
       const ts = ctx.screens.tournamentSetup;
       ctx.router.show('m-tour');

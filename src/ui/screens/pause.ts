@@ -26,5 +26,5 @@ export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('p-setup').addEventListener('click', () => { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2')); });
   $('p-settings').addEventListener('click', () => ctx.actions.showSettings('pause'));
   $('p-main').addEventListener('click', () => $('m-main').click());
-  return { el, def: PAUSE_DEF, render() { $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.session.phase); } };
+  return { el, def: PAUSE_DEF, render() { $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase); } };
 }
