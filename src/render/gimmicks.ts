@@ -1,13 +1,15 @@
 import { GROUND } from '../config/constants';
-import type { Gimmick } from '../fx/gimmicks';
+import { inLayer, type Gimmick } from '../fx/gimmicks';
 import type { Rng } from '../sim/rng';
 
 export interface SandEnv { frame: number }
 
 export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], dark: string, rng: Rng): void {
   for (const g of gimmicks) {
+    if (!inLayer(g, 'sky')) continue;
     ctx.save();
-    if (g.type === 'gulls') {
+    switch (g.type) {
+    case 'gulls': {
       // Möwen: groß, weiß, gleiten mit langsamem Flügelschlag
       ctx.lineWidth = 2.5; ctx.lineCap = 'round';
       for (let i = 0; i < g.n; i++) {
@@ -19,7 +21,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
         ctx.beginPath(); ctx.moveTo(bx - 16, by + f); ctx.lineTo(bx - 12, by + f * 0.75); ctx.moveTo(bx + 16, by + f); ctx.lineTo(bx + 12, by + f * 0.75); ctx.stroke();
         ctx.lineWidth = 2.5;
       }
-    } else if (g.type === 'swallows') {
+      break;
+    }
+    case 'swallows': {
       // Schwalben: klein, dunkel, schnell und zackig
       ctx.strokeStyle = dark; ctx.lineWidth = 1.6;
       for (let i = 0; i < g.n; i++) {
@@ -27,7 +31,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
         const f = Math.sin(g.t * 0.45 + i) * 4;
         ctx.beginPath(); ctx.moveTo(bx - 6, by + f); ctx.lineTo(bx, by - 1); ctx.lineTo(bx + 6, by + f); ctx.stroke();
       }
-    } else if (g.type === 'heron') {
+      break;
+    }
+    case 'heron': {
       // Reiher: einzeln, langsam, langer Hals, Beine nach hinten
       ctx.translate(g.x, g.y + Math.sin(g.t * 0.04) * 3); ctx.scale(g.dir, 1);
       const f = Math.sin(g.t * 0.07) * 14;
@@ -39,7 +45,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(-10, f - 12, -28, f); ctx.stroke();      // Flügel
       ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(2, f - 12, 20, f - 2); ctx.stroke();
       ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-12, 1); ctx.lineTo(-30, 6); ctx.stroke(); // Beine
-        } else if (g.type === 'plane') {
+      break;
+    }
+    case 'plane': {
       ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
       // Rumpf
       ctx.fillStyle = '#f3f3f3'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
@@ -51,7 +59,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(-27, 0); ctx.lineTo(-30, 4); ctx.lineTo(-22, 4); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2f8cff'; for (let i = 0; i < 5; i++) ctx.fillRect(-10 + i * 6, -3, 3, 2.5);      // Fenster
       ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(22, -3); ctx.lineTo(27, 0); ctx.lineTo(22, 3); ctx.closePath(); ctx.fill();
-    } else if (g.type === 'ufo') {
+      break;
+    }
+    case 'ufo': {
       const bob = Math.sin(g.t * 0.08) * 6;
       ctx.translate(g.x, g.y + bob);
       ctx.fillStyle = 'rgba(140,255,200,.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 30, 9, 0, 0, Math.PI * 2); ctx.fill();   // Schein
@@ -59,7 +69,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = '#8e9aa8'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 7, 0, 0, Math.PI * 2); ctx.fill();                   // Scheibe
       for (let i = 0; i < 5; i++) { ctx.fillStyle = (Math.floor(g.t / 8) + i) % 3 === 0 ? '#ffe56b' : '#ff5a5a'; ctx.beginPath(); ctx.arc(-18 + i * 9, 2.5, 2, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = '#334'; ctx.beginPath(); ctx.arc(-3, -9, 1.5, 0, Math.PI * 2); ctx.arc(3, -9, 1.5, 0, Math.PI * 2); ctx.fill(); // Augen des Piloten
-    } else if (g.type === 'rocket') {
+      break;
+    }
+    case 'rocket': {
       for (const q of g.trail) { ctx.fillStyle = `rgba(230,230,230,${0.5 * (1 - q.t / 50)})`; ctx.beginPath(); ctx.arc(q.x, q.y, 3 + q.t * 0.25, 0, Math.PI * 2); ctx.fill(); }
       ctx.translate(g.x, g.y); ctx.rotate(Math.atan2(g.vy, g.v * g.dir));
       ctx.fillStyle = '#ff8c42'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-26 - rng.next() * 8, -4); ctx.lineTo(-26 - rng.next() * 8, 4); ctx.closePath(); ctx.fill(); // Flamme
@@ -68,7 +80,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-16, -11); ctx.lineTo(-14, -5); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(-8, 5); ctx.lineTo(-16, 11); ctx.lineTo(-14, 5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#2f8cff'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
-    } else if (g.type === 'satellite') {
+      break;
+    }
+    case 'satellite': {
       ctx.translate(g.x, g.y); ctx.rotate(Math.sin(g.t * 0.01) * 0.3);
       ctx.fillStyle = '#1d4e89'; ctx.fillRect(-34, -5, 22, 10); ctx.fillRect(12, -5, 22, 10);                  // Solarpanels
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
@@ -76,7 +90,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = '#c9ccd1'; ctx.fillRect(-9, -7, 18, 14);                                               // Körper
       ctx.fillStyle = '#e8e8e8'; ctx.beginPath(); ctx.arc(0, -12, 6, Math.PI, 0); ctx.fill();                  // Schüssel
       ctx.fillStyle = (Math.floor(g.t / 30) % 2) ? '#ff5a5a' : '#550'; ctx.beginPath(); ctx.arc(6, 5, 1.5, 0, Math.PI * 2); ctx.fill();
-    } else if (g.type === 'kite') {
+      break;
+    }
+    case 'kite': {
       // Lenkdrachen: schlingert im Wind, Schnur läuft schräg nach unten aus dem Bild
       const sway = Math.sin(g.t * 0.03) * 22, bob = Math.sin(g.t * 0.05) * 8;
       const kx = g.x + sway, ky = g.y + bob;
@@ -90,7 +106,9 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = g.col[0]; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(14, 0); ctx.lineTo(0, 18); ctx.lineTo(-14, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = g.col[1]; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(14, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, 18); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
-    } else if (g.type === 'meteor') {
+      break;
+    }
+    case 'meteor': {
       const ang = Math.atan2(g.vy, g.v * g.dir);
       ctx.translate(g.x, g.y); ctx.rotate(ang);
       const tail = ctx.createLinearGradient(0, 0, -90, 0);
@@ -98,14 +116,20 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = tail; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(-90, 0); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ffe9b0'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#8a5a3a'; ctx.beginPath(); ctx.arc(1, 0, 3, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    default: { const _exhaustive: never = g; void _exhaustive; }
     }
     ctx.restore();
   }
 }
 export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], far: boolean): void {
   for (const g of gimmicks) {
+    if (!inLayer(g, 'sea')) continue;
     ctx.save();
-    if (far && g.type === 'cruise') {
+    switch (g.type) {
+    case 'cruise': {
+      if (!far) break;
       // Kreuzfahrtschiff am Horizont
       ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
       ctx.fillStyle = '#1d3b6e'; ctx.beginPath(); ctx.moveTo(-90, 0); ctx.lineTo(96, 0); ctx.lineTo(84, 10); ctx.lineTo(-84, 10); ctx.closePath(); ctx.fill();
@@ -117,14 +141,20 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       // Rauch
       ctx.fillStyle = 'rgba(200,200,200,.35)';
       for (let i = 0; i < 4; i++) { const p = ((g.t * 0.02) + i * 0.25) % 1; ctx.beginPath(); ctx.arc(-15 - p * 30 * g.dir * g.dir, -50 - p * 25, 3 + p * 6, 0, Math.PI * 2); ctx.fill(); }
-    } else if (far && g.type === 'whale') {
+      break;
+    }
+    case 'whale': {
+      if (!far) break;
       // Wal am Horizont: Rücken hebt sich, Fontäne, Fluke beim Abtauchen
       const up = g.t < 60 ? g.t / 60 : g.t < 200 ? 1 : Math.max(0, 1 - (g.t - 200) / 60);
       ctx.translate(g.x, g.y);
       ctx.fillStyle = '#3b4a66'; ctx.beginPath(); ctx.ellipse(0, 4 - up * 6, 42, 10 * up + 1, 0, Math.PI, Math.PI * 2); ctx.fill();   // Rücken
       ctx.fillStyle = '#2d3a52'; ctx.beginPath(); ctx.moveTo(-6, 2 - up * 6); ctx.lineTo(2, -4 - up * 8); ctx.lineTo(8, 2 - up * 6); ctx.closePath(); ctx.fill();   // Finne
       if (g.t > 200 && g.t < 260) { const f = (g.t - 200) / 60, fh = Math.sin(f * Math.PI) * 14; ctx.fillStyle = '#3b4a66'; ctx.beginPath(); ctx.moveTo(-48, 4); ctx.lineTo(-58, 4 - fh); ctx.lineTo(-50, 2 - fh * 0.6); ctx.lineTo(-40, 4 - fh); ctx.closePath(); ctx.fill(); }   // Fluke
-    } else if (!far && g.type === 'dolphin') {
+      break;
+    }
+    case 'dolphin': {
+      if (far) break;
       // Delfin: mehrere Bögen hintereinander, ein Stück vorwärts pro Sprung
       const ph = (g.t % 80) / 70, vis = (g.t % 80) < 70;
       if (vis) {
@@ -137,13 +167,19 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
         ctx.beginPath(); ctx.moveTo(22, -1); ctx.lineTo(30, 1); ctx.lineTo(22, 3); ctx.closePath(); ctx.fill();               // Schnauze
         ctx.fillStyle = '#123'; ctx.beginPath(); ctx.arc(14, -2, 1.5, 0, Math.PI * 2); ctx.fill();
       }
-    } else if (!far && g.type === 'sail') {
+      break;
+    }
+    case 'sail': {
+      if (far) break;
       ctx.translate(g.x, g.y + Math.sin(g.t * 0.05) * 2); ctx.scale(g.dir * g.size, g.size); ctx.rotate(Math.sin(g.t * 0.05) * 0.05);
       ctx.fillStyle = g.hull; ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(26, 0); ctx.lineTo(18, 10); ctx.lineTo(-20, 10); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#4a2a12'; ctx.fillRect(-1, -34, 2, 34);
       ctx.fillStyle = g.sail; ctx.beginPath(); ctx.moveTo(1, -34); ctx.lineTo(22, -4); ctx.lineTo(1, -4); ctx.closePath(); ctx.fill();
       ctx.fillStyle = g.sail === '#ffffff' ? '#ff5a5a' : '#ffffff'; ctx.beginPath(); ctx.moveTo(-1, -30); ctx.lineTo(-16, -6); ctx.lineTo(-1, -6); ctx.closePath(); ctx.fill();
-    } else if (!far && g.type === 'row') {
+      break;
+    }
+    case 'row': {
+      if (far) break;
       // Ruderboot mit Ruderer
       ctx.translate(g.x, g.y + Math.sin(g.t * 0.08) * 1.5); ctx.scale(g.dir, 1);
       const stroke = Math.sin(g.t * 0.08);
@@ -154,12 +190,18 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = '#2f8cff'; ctx.beginPath(); ctx.moveTo(-4 - stroke * 3, -9); ctx.lineTo(8 - stroke * 3, -9); ctx.lineTo(10, -2); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill(); // Körper
       if (g.wave! > 0) { ctx.strokeStyle = '#ffcc66'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(12 + Math.sin(g.t * 0.5) * 4, -20); ctx.stroke(); }   // winkt
       ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-28, 9); ctx.lineTo(-40, 11); ctx.stroke();   // Kielwasser
-    } else if (!far && g.type === 'fish') {
+      break;
+    }
+    case 'fish': {
+      if (far) break;
       const p = Math.min(1, g.t / 60), h = Math.sin(p * Math.PI) * 55;
       ctx.translate(g.x + (p - 0.5) * 50, g.y - h); ctx.rotate((p - 0.5) * 2.4);
       ctx.fillStyle = '#5fd0ff'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-22, -7); ctx.lineTo(-22, 7); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#123'; ctx.beginPath(); ctx.arc(7, -2, 1.5, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    default: { const _exhaustive: never = g; void _exhaustive; }
     }
     ctx.restore();
   }
@@ -167,7 +209,9 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
 export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], env: SandEnv): void {
   const { frame } = env;
   for (const g of gimmicks) {
-    if (g.type === 'crab') {
+    if (!inLayer(g, 'sand')) continue;
+    switch (g.type) {
+    case 'crab': {
       const moving = Math.sin(g.t * 0.05) > -0.2;
       ctx.save(); ctx.translate(g.x, g.y);
       ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 6, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
@@ -189,7 +233,7 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-4, -8, 1.2, 0, Math.PI * 2); ctx.arc(4, -8, 1.2, 0, Math.PI * 2); ctx.fill();
       ctx.restore(); continue;
     }
-    if (g.type === 'turtle') {
+    case 'turtle': {
       ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
       ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 7, 20, 4, 0, 0, Math.PI * 2); ctx.fill();
       const pad = Math.sin(g.t * 0.08) * 4;
@@ -204,7 +248,7 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       for (const [hx, hy] of [[-7, -4], [0, -6], [7, -4]]) { ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.stroke(); }
       ctx.restore(); continue;
     }
-    if (g.type === 'castle') {
+    case 'castle': {
       const f = Math.min(1, g.fall / 30), k = 1 - f * 0.85;   // eingestürzt: flach
       ctx.save(); ctx.translate(g.x, g.y);
       ctx.globalAlpha = g.t > 60 * 50 - 60 ? Math.max(0, (60 * 50 - g.t) / 60) : 1;
@@ -218,7 +262,7 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       if (f < 1) { ctx.strokeStyle = '#5a4634'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -26 * k); ctx.lineTo(0, -40 * k); ctx.stroke(); ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(0, -40 * k); ctx.lineTo(8 + Math.sin(frame * 0.1) * 2, -37 * k); ctx.lineTo(0, -34 * k); ctx.closePath(); ctx.fill(); }
       ctx.restore(); continue;
     }
-    if (g.type === 'seal') {
+    case 'seal': {
       ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
       const breath = Math.sin(g.t * 0.04) * 1.5, lift = g.snort > 0 ? Math.sin((40 - g.snort) / 40 * Math.PI) * 10 : 0;
       ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 8, 34, 6, 0, 0, Math.PI * 2); ctx.fill();
@@ -233,7 +277,7 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       if (!g.snort) { ctx.scale(g.dir, 1); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = 'bold 11px system-ui, sans-serif'; const z = (g.t * 0.03) % 1; ctx.globalAlpha = 1 - z; ctx.fillText('z', g.dir * 24 + z * 10, -16 - z * 16); ctx.font = 'bold 8px system-ui, sans-serif'; ctx.fillText('z', g.dir * 30 + z * 10, -24 - z * 16); }   // schnarcht
       ctx.restore(); continue;
     }
-    if (g.type !== 'worm') continue;
+    case 'worm': {
     // auftauchen (0-60), umschauen (60-180), abtauchen (180-240)
     const up = g.t < 60 ? g.t / 60 : g.t < 180 ? 1 : 1 - (g.t - 180) / 60;
     const h = up * 44;
@@ -252,5 +296,9 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       ctx.beginPath(); ctx.arc(hx - 4 + look, hy - 2, 1.6, 0, Math.PI * 2); ctx.arc(hx + 4 + look, hy - 2, 1.6, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+    break;
+    }
+    default: { const _exhaustive: never = g; void _exhaustive; }
+    }
   }
 }
