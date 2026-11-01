@@ -1,9 +1,9 @@
 import type { GameMode } from '../config/rules';
 import { QUIPS, quip } from '../data/quips';
-import type { HudState } from '../render/hud';
 import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
 import { pointReasonText } from './hud-text';
+import { clearReason, clearZoom, showReason, showScoreFx, showZoom, type HudState } from './hud-state';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
 
 /** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
@@ -59,19 +59,19 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         forceFace(s.faces, idx, 'cheer', POINT_FACE_FRAMES); forceFace(s.faces, (1 - idx) as Side, 'lost', POINT_FACE_FRAMES);
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);
-        hud.scoreFx = { idx, t: 22 };
+        showScoreFx(hud, idx);
         let list: readonly string[];
         if (s.mode() !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
         else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
-        hud.zoomFx = { text: quip(list, s.rand), color: s.blobColor(idx), t: 0 };
-        hud.reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf); hud.reasonTimer = 110;
+        showZoom(hud, quip(list, s.rand), s.blobColor(idx));
+        showReason(hud, pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf));
         break;
       }
-      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;
+      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); showZoom(hud, 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', s.blobColor(e.winner), true); clearReason(hud); break;
       case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
-      case 'nextSet': resetFaces(s.faces); hud.zoomFx = null; s.onNextSet(); break;
-      case 'countdownTick': hud.zoomFx = { text: String(e.n), color: '#ffffff', t: 0 }; s.beep(660, 0.08, 'triangle', 0.1); break;
-      case 'serveStart': resetFaces(s.faces); hud.zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; s.beep(990, 0.18, 'triangle', 0.12); break;
+      case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
+      case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.beep(660, 0.08, 'triangle', 0.1); break;
+      case 'serveStart': resetFaces(s.faces); showZoom(hud, 'LOS GEHT\'S!', '#ffffff'); s.beep(990, 0.18, 'triangle', 0.12); break;
       // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); der Host macht den Rest von newGame()
       case 'matchRestarted': resetFaces(s.faces); s.onMatchRestarted(); break;
       case 'tournamentDue': s.onTournamentDue(); break;

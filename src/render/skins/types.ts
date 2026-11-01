@@ -1,8 +1,6 @@
 import type { Palette } from '../../data/colors';
 import type { Tint } from '../../data/items';
 
-export type FaceKind = 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer';
-
 export type Anchor = 'head-top' | 'eye-line' | 'waist';
 
 export interface PartFrame { x: number; y: number; scale: number; rot: number; palette: Palette; gaze: number;

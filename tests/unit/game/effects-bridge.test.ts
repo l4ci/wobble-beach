@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handleSimEvents, type EffectSinks } from '../../../src/game/effects-bridge';
-import type { HudState } from '../../../src/render/hud';
+import { createHud } from '../../../src/game/hud-state';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
 import { tickFaces, type FaceState } from '../../../src/game/faces';
@@ -8,7 +8,7 @@ import { tickFaces, type FaceState } from '../../../src/game/faces';
 function setup(mode: GameMode = 'bot', rand = () => 0) {
   const calls: unknown[][] = [];
   const rec = (name: string) => (...a: unknown[]) => { calls.push([name, ...a]); };
-  const hud: HudState = { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null };
+  const hud = createHud();
   const faces: [FaceState, FaceState] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   const sinks: EffectSinks = {
     hud, faces, mode: () => mode, rand,

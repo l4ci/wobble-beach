@@ -9,6 +9,7 @@ import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
 import { tourRandomColors } from '../tournament/bracket';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
+import { clearMessage, clearReason, clearZoom, showZoom, tickHud } from './hud-state';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 
@@ -86,7 +87,7 @@ export function pickBallStyle(app: AppState, rng: Rng, count: number): void {
 /** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
 function resetMatchHud(app: AppState): void {
   const s = app.session;
-  applyCustomRules(app); s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0;
+  applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;
 }
 
 export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf'>): void {
@@ -109,7 +110,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
 }
 export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
   pickBallStyle(app, deps.rng, deps.ballStyleCount);
-  app.session.hud.zoomFx = { text: '3', color: '#ffffff', t: 0 };
+  showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame(). */
 export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
@@ -120,8 +121,8 @@ export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   const txt = (s.mode !== 'bot' || idx === 0) ? nameOf(app, idx).toUpperCase() + '\nGEWINNT!' : 'BOT\nGEWINNT!';
-  hud.zoomFx = { text: txt, color: blobs[idx].color, t: 0, hold: true };
-  hud.reason = ''; hud.reasonTimer = 0;
+  showZoom(hud, txt, blobs[idx].color, true);
+  clearReason(hud);
   deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
   deps.buzz([60, 40, 60]);
   if (s.mode === 'tournament') deps.tourRecord(idx, ms);
@@ -145,11 +146,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
   // die Deko läuft vorher und bekommt deshalb schon die neue Framenummer.
   deps.updateDecor(match.frame + 1);
-  if (hud.scoreFx && --hud.scoreFx.t <= 0) hud.scoreFx = null;
-  if (hud.msgTimer > 0) hud.msgTimer--;
-  if (hud.reasonTimer > 0) hud.reasonTimer--;
-  const z = hud.zoomFx;
-  if (z) { z.t++; if (z.hold) z.t = Math.min(z.t, 51); else if (z.t > 102) hud.zoomFx = null; }
+  tickHud(hud);
   if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
   handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
 }
@@ -184,7 +181,7 @@ function enterMenu(app: AppState): void {
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
   s.match.phase = phase; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
-  s.hud.zoomFx = null; s.fxState.confetti.length = 0;
+  clearZoom(s.hud); s.fxState.confetti.length = 0;
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; }
 }
 export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {

@@ -1,17 +1,12 @@
 import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
+import type { HudState, ZoomFx } from '../game/hud-state';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../storage/types';
 import { drawFittedLabel, inkText, uiK } from './text';
 import type { View } from './view';
 
-export interface ScoreFx { idx: number; t: number }
-export interface ZoomFx { text: string; color: string; t: number; hold?: boolean }
-export interface HudState {
-  message: string; msgTimer: number; reason: string; reasonTimer: number;
-  scoreFx: ScoreFx | null; zoomFx: ZoomFx | null;
-}
 export interface HudRules {
   mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string;
 }
