@@ -72,4 +72,4 @@ Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `g
 - Plan: [docs/superpowers/plans/2026-11-01-modular-refactor.md](docs/superpowers/plans/2026-11-01-modular-refactor.md)
 - Entscheidungen: [DECISION-LOG.md](DECISION-LOG.md)
 - Architektur und Eigenheiten: [KNOWLEDGE.md](KNOWLEDGE.md)
-- Offene Punkte: [TODO.md](TODO.md)
+- Offene Punkte: [GitHub-Issues](https://github.com/l4ci/wobble-beach/issues)
