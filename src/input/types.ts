@@ -18,6 +18,7 @@ export interface InputHost {
   escape(): void;                       // Escape-Taste (Menü: eine Ebene zurück, sonst Pause)
   menuKey(e: KeyboardEvent): void;      // Tastaturnavigation im Menü
   pauseGame(): void;
+  autoPause(): void;                    // Fenster/Tab verliert Fokus: pausiert, falls das Spiel läuft
   sceneClick(x: number, y: number): void;
   sceneFxAt(x: number, y: number, ground: boolean): void;
 }
