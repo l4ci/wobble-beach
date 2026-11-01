@@ -1,12 +1,11 @@
 // Screen registry: knows which panels exist, which one is visible (registration order = precedence)
-// and how to go back. Pure: it only touches the `hidden` property of whatever it is handed, so
+// and its primary focus target. Pure: it only touches the `hidden` property of whatever it is handed, so
 // panels (hidden attribute) and #tour (CSS class) are both supported through an adapter.
-export type ScreenGroup = 'menu' | 'card' | 'overlay';
+export type ScreenGroup = 'menu' | 'overlay';
 
 export interface ScreenDef {
   id: string;
   group: ScreenGroup;
-  back?: string | (() => string | null);
   /** id of the element to focus first, or a resolver receiving the screen root. */
   primary?: string | ((root: HTMLElement) => HTMLElement | null);
 }
@@ -45,12 +44,6 @@ export class ScreenRouter {
   visible(): string | null {
     for (const e of this.entries) if (!e.host.hidden) return e.def.id;
     return null;
-  }
-
-  backOf(id: string): string | null {
-    const b = this.find(id)?.def.back;
-    if (b === undefined) return null;
-    return typeof b === 'function' ? b() : b;
   }
 
   primaryOf(id: string): ScreenDef['primary'] | null {

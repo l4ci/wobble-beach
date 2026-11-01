@@ -1,4 +1,5 @@
 import type { UiContext } from '../context';
+import type { ColorName } from '../../data/colors';
 import { COLORS } from '../../data/colors';
 import { COUNTRIES } from '../../data/countries';
 import { esc } from '../dom';
@@ -11,7 +12,7 @@ export interface SlotOpts {
   label: string; profile?: { name: string; color: string; country: string } | null; color: string; name: string;
   colors: ChipOption[]; profiles?: { id: string; name: string }[]; devOpts?: ChipOption[]; device?: string;
   onEdit?: (() => void) | null; onDetach: () => void; onName: (v: string) => void; onRnd: () => void;
-  onColor: (v: string) => void; onAttach: (v: string) => void; onDevice: (v: string) => void; onRemove?: (() => void) | null;
+  onColor: (v: ColorName | 'random') => void; onAttach: (v: string) => void; onDevice: (v: string) => void; onRemove?: (() => void) | null;
 }
 
 // Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät

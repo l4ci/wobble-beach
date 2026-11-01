@@ -2,7 +2,7 @@ import { ACH } from '../data/achievements';
 import type { AchievementDef } from '../data/achievements';
 import type { ProfileStats } from '../storage/types';
 
-export interface AchievementUnlock { id: string; tier: number; title: string; icon: string; sub: string; profileName?: string }
+export interface AchievementUnlock { id: string; tier: number; title: string; icon: string; sub: string }
 
 export function achTier(a: AchievementDef, st: ProfileStats): number {
   let t = 0;
@@ -25,7 +25,7 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
       const [threshold, title] = a.tiers[t];
       const who = withName ? name + ' · ' : '';
       const sub = who + (a.hidden ? 'Geheimer Erfolg freigeschaltet' : `${a.name} · ${threshold >= 3600 && a.fmt ? a.fmt(threshold) : threshold}`);
-      out.push({ id: a.id, tier: t + 1, title, icon: a.ic, sub, ...(withName ? { profileName: name } : {}) });
+      out.push({ id: a.id, tier: t + 1, title, icon: a.ic, sub });
     }
   }
   return out;

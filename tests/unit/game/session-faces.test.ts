@@ -31,7 +31,7 @@ describe('Menü betreten setzt Gesichter und Skins zurück', () => {
   const custom = { id: 'bumps', parts: ['cap'] };
   const prof = { skin: custom } as Profile;
   for (const [name, run] of [
-    ['leaveTournament', (app: AppState) => leaveTournament(app, { openMenu() {} })],
+    ['leaveTournament', (app: AppState) => leaveTournament(app, { rng: seededRng(1), openMenu() {} })],
     ['toMainMenu', (app: AppState) => toMainMenu(app, { rng: seededRng(1), openMenu() {} })],
   ] as const) {
     for (const withProfile of [true, false]) {

@@ -32,7 +32,7 @@ export interface TournamentOverlayHandle extends ScreenHandle {
   show(): void;
 }
 
-export function mountTournamentOverlay(_root: HTMLElement, ctx: UiContext): TournamentOverlayHandle {
+export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle {
   const el = insertBefore('version', TOURNAMENT_OVERLAY_DEF.id, HTML);
   const s = ctx.session, tour = s.tour, a = ctx.actions;
   const host: HiddenHost = {
