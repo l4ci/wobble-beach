@@ -219,6 +219,19 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 1);
         },
       },
+      {
+        ...base, name: `wobble-tints${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['cap:rot', 'sunglasses:rosa'] }, { id: 'plain', parts: ['headband:gelb', 'lei:lila'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
     ];
   }),
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },

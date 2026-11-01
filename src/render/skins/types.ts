@@ -1,13 +1,18 @@
 import type { Palette } from '../../data/colors';
+import type { Tint } from '../../data/items';
 
 export type FaceKind = 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer';
 
 export type Anchor = 'head-top' | 'eye-line' | 'waist';
 
-export interface PartFrame { x: number; y: number; scale: number; rot: number; palette: Palette; gaze: number }
+export interface PartFrame { x: number; y: number; scale: number; rot: number; palette: Palette; gaze: number;
+  /** Variantenfarbe eines Items; fehlt sie, zeichnet das Teil seine Standardfarben. */
+  tint?: Tint }
 
 export interface SkinPart {
   id: string;
+  /** Variantenfarbe; wird beim Zeichnen als `PartFrame.tint` weitergereicht. */
+  tint?: Tint;
   anchor: Anchor;
   draw(ctx: CanvasRenderingContext2D, f: PartFrame): void;
 }

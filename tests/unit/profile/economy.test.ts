@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardFor, gameAwards, levelFor, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { awardFor, gameAwards, levelFor, levelUp, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { buildBracket, nextMatch } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
@@ -80,5 +80,18 @@ describe('tournamentAwards', () => {
     expect(t.stage).toBe('done');
     const awards = tournamentAwards(t);
     expect(awards.map(a => a.gold).sort((a, b) => b - a)).toEqual([60, 0, 0, 0]);
+  });
+});
+
+describe('levelUp (#23 AC-2: Level-Aufstieg toastet genau einmal)', () => {
+  it('meldet das neue Level, wenn der Zuwachs eine Schwelle überschreitet', () => {
+    expect(levelUp(90, 340)).toBe(2);
+  });
+  it('meldet nichts ohne Schwellenwechsel', () => {
+    expect(levelUp(100, 150)).toBeNull();
+    expect(levelUp(0, 99)).toBeNull();
+  });
+  it('meldet bei einem Sprung über mehrere Stufen nur das Endlevel', () => {
+    expect(levelUp(0, 1600)).toBe(5);
   });
 });

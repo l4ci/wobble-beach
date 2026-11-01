@@ -7,9 +7,10 @@ export const headband: SkinPart = {
   id: 'headband',
   anchor: 'head-top',
   draw(ctx, f) {
+    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = FILL; ctx.strokeStyle = EDGE; ctx.lineWidth = 2;
+    ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2;
     // Knoten
     ctx.beginPath(); ctx.moveTo(-22, 12); ctx.lineTo(-34, 7); ctx.lineTo(-32, 17); ctx.closePath();
     ctx.fill(); ctx.stroke();

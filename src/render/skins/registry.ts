@@ -1,3 +1,4 @@
+import { ITEMS } from '../../data/items';
 import { defaultSkinRef } from '../../storage/skin';
 import type { SkinRef } from '../../storage/types';
 import { HEAD_SHAPES } from './head-shapes';
@@ -12,9 +13,17 @@ export const PARTS: Record<string, SkinPart> = { sunglasses, cap, headband, lei 
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
 
-/** Gespeicherte Auswahl → zeichenbarer Skin. Unbekannte Kopfform → bumps, unbekannte Teile fallen weg. */
+/** Je Teil-Item ein vorberechnetes Teil mit Variantenfarbe; Standard-Items teilen das Basisteil. */
+const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
+  ITEMS.filter((i) => i.slot !== 'headShape' && i.part in PARTS).map((i) => [
+    i.id,
+    i.tint ? { ...PARTS[i.part], tint: i.tint, draw: (ctx, f) => PARTS[i.part].draw(ctx, { ...f, tint: i.tint }) } as SkinPart : PARTS[i.part],
+  ]),
+);
+
+/** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Unbekannte Kopfform → bumps, unbekannte Items fallen weg. */
 export function resolveSkin(ref: SkinRef): Skin {
   const headShape = HEAD_SHAPES[ref.id] ?? HEAD_SHAPES.bumps;
-  const parts = ref.parts.filter((id) => id in PARTS).map((id) => PARTS[id]);
+  const parts = ref.parts.filter((id) => id in ITEM_PARTS).map((id) => ITEM_PARTS[id]);
   return { id: headShape.id, headShape, parts };
 }
