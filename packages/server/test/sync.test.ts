@@ -30,7 +30,7 @@ describe('sync round trip', () => {
       ] },
     });
     expect(push.statusCode).toBe(200);
-    expect(push.json()).toEqual({ accepted: ['streak:2', 'stats:p1'], rejected: [] });
+    expect(push.json()).toEqual({ accepted: ['streak:2', 'stats:p1'], rejected: [], invalid: [] });
 
     const pull = await a.inject({ method: 'GET', url: '/sync?since=0', headers: auth });
     expect(pull.statusCode).toBe(200);

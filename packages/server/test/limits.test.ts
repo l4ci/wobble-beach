@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { DEFAULT_LIMITS, loadLimits, type Limits } from '../src/config';
+import { DEFAULT_LIMITS, loadLimits, loadPort, type Limits } from '../src/config';
 import { memoryStore } from '../src/memory-store';
 
 async function app(limits?: Partial<Limits>) {
@@ -27,6 +27,12 @@ describe('config', () => {
     expect(loadLimits({})).toEqual(DEFAULT_LIMITS);
     expect(() => loadLimits({ MAX_DOCS_PER_PUSH: 'abc' })).toThrow(/MAX_DOCS_PER_PUSH/);
   });
+
+  it('PORT is a TCP port or a startup error', () => {
+    expect(loadPort({})).toBe(3000);
+    expect(loadPort({ PORT: '8092' })).toBe(8092);
+    for (const bad of ['abc', '0', '65536', '80.5', '-1', ' 80']) expect(() => loadPort({ PORT: bad })).toThrow(/PORT/);
+  });
 });
 
 describe('push limits', () => {
@@ -48,21 +54,58 @@ describe('push limits', () => {
     expect(ok.statusCode).toBe(200);
   });
 
-  it('puts invalid docs into rejected and still applies the valid rest', async () => {
+  it('lists invalid docs by key under invalid, never echoes them in rejected, and applies the valid rest', async () => {
     const a = await app();
     const auth = await register(a);
     const bad = { key: 'streak:2', body: { cur: -1, best: 0 }, updatedAt: 1 };
     const badKey = { key: 'settings:x', body: {}, updatedAt: 1 };
     const badTime = { key: 'streak:9', body: { cur: 1, best: 1 }, updatedAt: 1.5 };
-    const r = await a.inject({ method: 'POST', url: '/sync', headers: auth, payload: { docs: [bad, streak(3), badKey, badTime, null] } });
+    const negTime = { key: 'streak:8', body: { cur: 1, best: 1 }, updatedAt: -1 };
+    const r = await a.inject({ method: 'POST', url: '/sync', headers: auth, payload: { docs: [bad, streak(3), badKey, badTime, negTime, null] } });
     expect(r.statusCode).toBe(200);
-    const res = r.json<{ accepted: string[]; rejected: unknown[] }>();
-    expect(res.accepted).toEqual(['streak:3']);
-    expect(res.rejected).toEqual([bad, badKey, badTime]);
+    expect(r.json()).toEqual({ accepted: ['streak:3'], rejected: [], invalid: ['streak:2', 'settings:x', 'streak:9', 'streak:8'] });
+  });
+});
+
+describe('pull cursor', () => {
+  it('accepts a safe non-negative integer and answers 400 otherwise', async () => {
+    const a = await app();
+    const auth = await register(a);
+    const get = (q: string) => a.inject({ method: 'GET', url: `/sync${q}`, headers: auth });
+    for (const ok of ['', '?since=0', `?since=${Number.MAX_SAFE_INTEGER}`]) expect((await get(ok)).statusCode).toBe(200);
+    for (const bad of ['?since=1e20', '?since=9007199254740992', '?since=-1', '?since=abc', '?since=1.5', '?since=', '?since=01']) {
+      expect((await get(bad)).statusCode, bad).toBe(400);
+    }
   });
 });
 
 describe('rate limits', () => {
+  it('GET and POST /sync share one budget per device: the 61st request is 429', async () => {
+    const a = await app();
+    const auth = await register(a);
+    const codes: number[] = [];
+    for (let i = 0; i < 61; i++) {
+      const r = i % 2 === 0
+        ? await a.inject({ method: 'GET', url: '/sync?since=0', headers: auth })
+        : await a.inject({ method: 'POST', url: '/sync', headers: auth, payload: { docs: [] } });
+      codes.push(r.statusCode);
+    }
+    expect(codes.slice(0, 60).every(c => c === 200)).toBe(true);
+    expect(codes[60]).toBe(429);
+  });
+
+  it('looks the device up once per request', async () => {
+    const store = memoryStore();
+    let lookups = 0;
+    const real = store.deviceBySecretHash.bind(store);
+    store.deviceBySecretHash = async h => { lookups++; return real(h); };
+    const a = await buildApp({ store, hashSecret: s => s, newSecret: () => 's1' });
+    await a.inject({ method: 'POST', url: '/devices' });
+    lookups = 0;
+    await a.inject({ method: 'GET', url: '/sync?since=0', headers: { authorization: 'Bearer s1' } });
+    expect(lookups).toBe(1);
+  });
+
   it('limits requests per device, not across devices', async () => {
     const a = await app({ requestsPerMinute: 3 });
     const one = await register(a);

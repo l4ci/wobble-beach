@@ -1,3 +1,4 @@
+import { wins } from '@wobble/shared';
 import type pg from 'pg';
 import type { DocKey, DocStore, PushResult, SyncDoc } from './store';
 
@@ -9,22 +10,14 @@ const toDoc = (r: DocRow): SyncDoc => ({
   updatedAt: Number(r.updated_at),
 });
 
-/**
- * wins(incoming, stored) from @wobble/shared as SQL: newer updated_at wins; on a tie a body beats a
- * tombstone and the larger JSON text wins. "C" collation = byte order, independent of the DB locale.
- * Table alias `docs` is the stored row, `$3`/`$4` the incoming body/updated_at.
- */
-const UPSERT = `
-INSERT INTO docs (device_id, key, body, updated_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (device_id, key) DO UPDATE
-  SET body = EXCLUDED.body, updated_at = EXCLUDED.updated_at, seq = nextval(pg_get_serial_sequence('docs', 'seq'))
-  WHERE EXCLUDED.updated_at > docs.updated_at
-     OR (EXCLUDED.updated_at = docs.updated_at
-         AND EXCLUDED.body IS NOT NULL
-         AND (docs.body IS NULL OR EXCLUDED.body COLLATE "C" > docs.body COLLATE "C"))
-RETURNING key`;
+export interface PgStoreOptions {
+  /** Test hook: runs inside a push transaction right before COMMIT (used to hold a commit open). */
+  beforeCommit?: (deviceId: string) => Promise<void>;
+}
 
-export function pgStore(pool: pg.Pool): DocStore {
+const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
+
+export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   return {
     async createDevice(secretHash) {
       const r = await pool.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
@@ -36,21 +29,41 @@ export function pgStore(pool: pg.Pool): DocStore {
       return r.rows[0]?.id ?? null;
     },
 
+    /**
+     * One transaction per push, serialised per device by a transaction-scoped advisory lock. Seqs of one device are
+     * therefore allocated and committed in the same order, so a pull that has seen seq n never misses a smaller seq
+     * committed later. LWW is decided by the shared `wins()` in TypeScript, the same function the client runs, so
+     * client and server can never pick different winners (no second rule in SQL). An accepted update takes a new seq,
+     * so it is pulled again.
+     */
     async upsert(deviceId, docs): Promise<PushResult> {
       const res: PushResult = { accepted: [], rejected: [] };
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [deviceId]);
         for (const d of docs) {
+          const cur = await client.query<DocRow>(
+            'SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = $2 FOR UPDATE', [deviceId, d.key],
+          );
           const body = d.body === null ? null : JSON.stringify(d.body);
-          const up = await client.query(UPSERT, [deviceId, d.key, body, d.updatedAt]);
-          if (up.rowCount) { res.accepted.push(d.key); continue; }
-          const cur = await client.query<DocRow>('SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = $2', [deviceId, d.key]);
-          res.rejected.push(toDoc(cur.rows[0]!));
+          const row = cur.rows[0];
+          if (!row) {
+            await client.query('INSERT INTO docs (device_id, key, body, updated_at) VALUES ($1, $2, $3, $4)', [deviceId, d.key, body, d.updatedAt]);
+          } else {
+            const stored = toDoc(row);
+            if (!wins(d, stored)) { res.rejected.push(stored); continue; }
+            await client.query(
+              `UPDATE docs SET body = $3, updated_at = $4, seq = ${NEXT_SEQ} WHERE device_id = $1 AND key = $2`,
+              [deviceId, d.key, body, d.updatedAt],
+            );
+          }
+          res.accepted.push(d.key);
         }
+        await opts.beforeCommit?.(deviceId);
         await client.query('COMMIT');
       } catch (e) {
-        await client.query('ROLLBACK');
+        await client.query('ROLLBACK').catch(() => undefined);
         throw e;
       } finally {
         client.release();

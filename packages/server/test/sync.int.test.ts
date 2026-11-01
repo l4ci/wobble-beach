@@ -12,7 +12,7 @@ let pool: pg.Pool;
 beforeAll(async () => { pool = createPool(url); await migrate(pool); await pool.query('TRUNCATE docs, devices CASCADE'); });
 afterAll(async () => { await pool.end(); });
 
-it('routes round trip over Postgres: push, stale push rejected, tombstone pulled, bad doc rejected', async () => {
+it('routes round trip over Postgres: push, stale push rejected, tombstone pulled, bad doc listed as invalid', async () => {
   let n = 0;
   const app = await buildApp({
     store: pgStore(pool),
@@ -27,9 +27,9 @@ it('routes round trip over Postgres: push, stale push rejected, tombstone pulled
 
   const post = (docs: unknown[]) => app.inject({ method: 'POST', url: '/sync', headers, payload: { docs } });
   const s5 = { key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 20 };
-  expect((await post([s5])).json()).toEqual({ accepted: ['streak:2'], rejected: [] });
+  expect((await post([s5])).json()).toEqual({ accepted: ['streak:2'], rejected: [], invalid: [] });
   const stale = await post([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 10 }, { key: 'streak:1', body: { cur: -1, best: 0 }, updatedAt: 1 }]);
-  expect(stale.json()).toEqual({ accepted: [], rejected: [{ key: 'streak:1', body: { cur: -1, best: 0 }, updatedAt: 1 }, s5] });
+  expect(stale.json()).toEqual({ accepted: [], rejected: [s5], invalid: ['streak:1'] });
   await post([{ key: 'streak:2', body: null, updatedAt: 30 }]);
   const pull = (await app.inject({ method: 'GET', url: '/sync?since=0', headers })).json<{ docs: unknown[] }>();
   expect(pull.docs).toEqual([{ key: 'streak:2', body: null, updatedAt: 30 }]);

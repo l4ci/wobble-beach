@@ -6,8 +6,11 @@ const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url))
 // Arbitrary constant: serialises concurrent starts (several api containers) around the migration run.
 const LOCK_ID = 710_010;
 
-export function createPool(connectionString: string): pg.Pool {
-  return new pg.Pool({ connectionString });
+/** An idle client's error (server restart, network drop) is emitted on the pool; without a listener it crashes the process. */
+export function createPool(connectionString: string, onError: (e: Error) => void = e => console.error('pg pool error', e)): pg.Pool {
+  const pool = new pg.Pool({ connectionString });
+  pool.on('error', onError);
+  return pool;
 }
 
 /** Apply migrations/*.sql in name order, once each. Safe to call on every start. */

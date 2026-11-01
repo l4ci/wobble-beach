@@ -19,6 +19,15 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   devicesPerHourPerIp: 'DEVICES_PER_HOUR_PER_IP',
 };
 
+/** `PORT` as a TCP port (1–65535), default 3000; anything else is a startup error, not a silent NaN. */
+export function loadPort(env: Readonly<Record<string, string | undefined>>): number {
+  const raw = env.PORT;
+  if (raw === undefined || raw === '') return 3000;
+  const n = Number(raw);
+  if (!/^[0-9]+$/.test(raw) || !Number.isInteger(n) || n < 1 || n > 65535) throw new Error(`PORT must be an integer in 1..65535, got "${raw}"`);
+  return n;
+}
+
 export function loadLimits(env: Readonly<Record<string, string | undefined>>): Limits {
   const out = { ...DEFAULT_LIMITS };
   for (const k of Object.keys(ENV_NAMES) as (keyof Limits)[]) {

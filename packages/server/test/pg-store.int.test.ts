@@ -42,9 +42,11 @@ describe('postgres specifics', () => {
     expect(r.rows).toEqual([{ body: null, updated_at: '5' }]);
   });
 
-  it('SQL condition agrees with shared wins() on a tie/time/tombstone grid', async () => {
+  it('the store agrees with shared wins() on a tie/time/tombstone grid, including emoji vs U+E000-U+FFFF', async () => {
     const s = pgStore(pool);
-    const bodies: unknown[] = [null, { cur: 1, best: 1 }, { cur: 2, best: 2 }, { best: 2, cur: 1 }, { cur: 1, best: 2, x: 'é' }, { cur: 1, best: 2, x: 'z' }];
+    // '\u{1F600}' (surrogate pair, UTF-16 0xD83D...) vs '\uFF01' (0xFF01): UTF-16 order and UTF-8 byte order disagree here.
+    const bodies: unknown[] = [null, { cur: 1, best: 1 }, { cur: 2, best: 2 }, { best: 2, cur: 1 }, { cur: 1, best: 2, x: 'é' }, { cur: 1, best: 2, x: 'z' },
+      { cur: 1, best: 2, x: '\u{1F600}' }, { cur: 1, best: 2, x: '\uFF01' }];
     const times = [1, 2];
     const grid: SyncDoc[] = [];
     for (const body of bodies) for (const updatedAt of times) grid.push({ key: 'streak:2', body, updatedAt });
@@ -67,6 +69,36 @@ describe('postgres specifics', () => {
     await s.upsert(dev, [{ key: 'streak:1', body: { cur: 2, best: 2 }, updatedAt: 2 }]);
     const c2 = (await s.since(dev, 0, 10)).cursor;
     expect(c2).toBeGreaterThan(c1);
+  });
+
+  it('a push held open before COMMIT blocks the next push of the same device, so a pull chain sees both', async () => {
+    let release!: () => void;
+    const held = new Promise<void>(r => { release = r; });
+    let entered!: () => void;
+    const inside = new Promise<void>(r => { entered = r; });
+    let first = true;
+    const s = pgStore(pool, { beforeCommit: async () => { if (first) { first = false; entered(); await held; } } });
+    const dev = await s.createDevice('h');
+    const one = s.upsert(dev, [{ key: 'streak:1', body: { cur: 1, best: 1 }, updatedAt: 1 }]); // seq allocated, commit held
+    await inside;
+    const two = s.upsert(dev, [{ key: 'streak:2', body: { cur: 2, best: 2 }, updatedAt: 1 }]); // must wait for one
+    await new Promise(r => setTimeout(r, 200)); // give two every chance to commit first if it could
+    const early = await s.since(dev, 0, 10);
+    expect(early.docs).toEqual([]); // two did not overtake one
+    release();
+    await Promise.all([one, two]);
+    const p1 = await s.since(dev, early.cursor, 1);
+    const p2 = await s.since(dev, p1.cursor, 10);
+    expect([...p1.docs, ...p2.docs].map(d => d.key)).toEqual(['streak:1', 'streak:2']);
+  });
+
+  it('an accepted update takes a new seq, so it is pulled again', async () => {
+    const s = pgStore(pool);
+    const dev = await s.createDevice('h');
+    await s.upsert(dev, [{ key: 'streak:1', body: { cur: 1, best: 1 }, updatedAt: 1 }, { key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 1 }]);
+    const c = (await s.since(dev, 0, 10)).cursor;
+    await s.upsert(dev, [{ key: 'streak:1', body: { cur: 2, best: 2 }, updatedAt: 2 }]);
+    expect((await s.since(dev, c, 10)).docs).toEqual([{ key: 'streak:1', body: { cur: 2, best: 2 }, updatedAt: 2 }]);
   });
 
   it('concurrent pushes of the same key converge on the winner', async () => {
