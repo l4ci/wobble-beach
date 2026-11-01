@@ -41,7 +41,15 @@ const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
 };
+// 2 Spieler ist auf Smartphone-Viewports ohne zweites Eingabegerät gesperrt (#79): die Mobile-Szenarien
+// spielen den geteilten Bildschirm wie auf einem Tablet mit angeschlossener Maus (nur `any-hover` wird gemeldet,
+// `hasFine` bleibt wie beim Laden; die Sperre liest live).
+const allowTwoPlayer = (page: Page) => page.evaluate(() => {
+  const mm = window.matchMedia.bind(window);
+  window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+});
 const openSetup = async (page: Page, mode: string) => {
+  if (mode === '2p') await allowTwoPlayer(page);
   await openModes(page);
   await click(page, `.modebtn[data-mode="${mode}"]`);
   await tick(page, 2);

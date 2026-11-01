@@ -19,7 +19,7 @@ import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $ } from '../ui/dom';
-import { menuEl, menuBtn, hasFine, hasCoarse, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -115,13 +115,14 @@ export function draw(): void { drawFrame(ctx, buildScene()); }
 const router = new ScreenRouter();
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
 const uiCtx: UiContext = {
-  router, hasFine, hasCoarse,
+  router, hasFine, hasCoarse, deviceEnv,
   screens: {
     get mainMenu() { return mainMenu; },
     get matchSetup() { return matchSetup; },
     get tournamentSetup() { return tournamentSetup; },
     get gameOver() { return gameOver; },
     get shop() { return shop; },
+    get modeSelect() { return modeSelect; },
   },
   session: S,
   query: {

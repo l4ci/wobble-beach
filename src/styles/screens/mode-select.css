@@ -8,6 +8,7 @@
   #m-sub:not([hidden]) .group:nth-child(2) .modebtn{animation-delay:.08s}#m-sub:not([hidden]) .group:nth-child(3) .modebtn{animation-delay:.16s}
   @keyframes cardIn{to{transform:none;opacity:1}}
   .modebtn:hover{transform:translateY(-8px) rotate(-1deg)!important;box-shadow:0 16px 0 var(--ink),0 30px 40px rgba(0,0,0,.35)}
+  .modebtn.locked{filter:grayscale(.8) opacity(.6)}
   .modebtn:active{transform:translateY(4px)!important;box-shadow:0 2px 0 var(--ink)}
   .modebtn .pic{height:56%;background:linear-gradient(#4fa3e8,#cfeeff 70%,#f4d58a 70%);position:relative;flex:none}
   .modebtn .blob{position:absolute;bottom:10%;width:26%;aspect-ratio:3/4;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;border:3px solid var(--ink)}
