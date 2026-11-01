@@ -1,0 +1,21 @@
+  .fly{animation:fly .5s cubic-bezier(.3,1.5,.5,1) both}
+  .fly.d1{animation-delay:.08s}.fly.d2{animation-delay:.16s}.fly.d3{animation-delay:.24s}
+  @keyframes fly{from{opacity:0;transform:translateX(60px) rotate(-4deg) scale(.9)}to{opacity:1}}
+  .logo.fly{animation-name:flyL}
+  @keyframes flyL{from{opacity:0;transform:translateX(-60px) rotate(-4deg) scale(.9)}to{opacity:1;transform:rotate(-4deg)}}
+  .vs.fly{animation-name:flyV}
+  @keyframes flyV{from{opacity:0;transform:translateY(-40px) rotate(-3deg) scale(.9)}to{opacity:1;transform:rotate(-3deg)}}
+  @media (max-width:700px){
+    .logo{top:max(7vh,calc(env(safe-area-inset-top) + 24px));left:0;right:0;text-align:center;font-size:clamp(48px,15vw,80px)}
+    .logo small{margin-left:0}
+    .stack{right:auto;left:50%;top:auto;bottom:24vh;transform:translateX(-50%) rotate(-4deg);align-items:center}
+    .sub{justify-content:center}
+    .cards{top:22vh;gap:8px;align-items:flex-start}
+    .modebtn{width:44vw;aspect-ratio:4/5}
+    .group .gcards{gap:8px}
+    .plist{right:auto;left:50%;transform:translateX(-50%);align-items:center}
+    .pausehead{right:auto;left:50%;transform:translateX(-50%) rotate(-4deg)}
+    .pausebg{background:rgba(29,35,64,.55)}
+    .vs{top:10vh;padding:0 16px}
+    .setup{top:26vh;justify-content:flex-start;padding-top:8px}
+  }

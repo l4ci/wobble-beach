@@ -1,0 +1,31 @@
+  select,button{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.5);color:#fff}
+  button:active{background:rgba(255,255,255,.25)}
+  *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  [hidden]{display:none !important}
+  /* Schwebende Steuerung: erscheint dort, wo man tippt */
+  .stickbox{position:fixed;left:0;top:0;width:170px;height:84px;margin:-42px 0 0 -85px;border-radius:42px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .stickbox.active{display:block}
+  .stickbox::before,.stickbox::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.5}
+  .stickbox::after{content:"▶";left:auto;right:14px}
+  .knob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .jumpfx{position:fixed;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:3px solid rgba(255,255,255,.8);pointer-events:none;z-index:6;animation:jfx .35s ease-out forwards}
+  @keyframes jfx{from{transform:scale(.5);opacity:.9}to{transform:scale(1.3);opacity:0}}
+  /* Steuerungs-Hinweis beim Start */
+  #ctrlhint{position:fixed;inset:0;pointer-events:none;z-index:6;transition:opacity .4s}
+  #ctrlhint.off{opacity:0}
+  .hintbox{position:absolute;bottom:22%;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  #hintL{left:12%}#hintR{right:12%}
+  .ghoststick{width:170px;height:84px;border-radius:42px;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);position:relative}
+  .ghoststick::before,.ghoststick::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.7}
+  .ghoststick::after{content:"▶";left:auto;right:14px}
+  .ghostknob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.6);animation:knob 1.6s ease-in-out infinite}
+  @keyframes knob{0%,100%{left:50%}25%{left:calc(50% - 40px)}75%{left:calc(50% + 40px)}}
+  .ghostjump{width:90px;height:90px;border-radius:50%;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:34px;animation:tap 1.6s ease-in-out infinite}
+  @keyframes tap{0%,60%,100%{transform:scale(1);background:rgba(255,255,255,.1)}75%{transform:scale(.88);background:rgba(255,255,255,.45)}}
+  .keys{display:flex;gap:6px}
+  .key{min-width:40px;height:40px;padding:0 10px;border-radius:8px;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:18px}
+  .touchonly{display:none}
+  @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
+  #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;opacity:.6;pointer-events:none}
+  #help .touch{display:none}
+  @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}

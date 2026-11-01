@@ -1,0 +1,20 @@
+  .screentitle{position:absolute;left:5vw;top:9vh;transform:rotate(-4deg);font-size:clamp(30px,6vw,68px);pointer-events:none}
+  .cards{position:absolute;left:0;right:0;top:26vh;bottom:4vh;display:flex;gap:12px;justify-content:center;align-items:center;padding:0 12px;flex-wrap:wrap;overflow:auto}
+  .group{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .group>.label{color:var(--ink);background:rgba(255,255,255,.75);padding:3px 10px;border-radius:999px;margin:0}
+  .group .gcards{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .modebtn{width:min(200px,42vw);aspect-ratio:3/4;border-radius:20px;border:4px solid var(--ink);background:#fff;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);overflow:hidden;cursor:pointer;position:relative;padding:0;font:inherit;text-align:left;color:var(--ink);transform:translateY(60px) rotate(2deg);opacity:0;display:flex;flex-direction:column}
+  #m-sub:not([hidden]) .modebtn{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) forwards}
+  #m-sub:not([hidden]) .group:nth-child(2) .modebtn{animation-delay:.08s}#m-sub:not([hidden]) .group:nth-child(3) .modebtn{animation-delay:.16s}
+  @keyframes cardIn{to{transform:none;opacity:1}}
+  .modebtn:hover{transform:translateY(-8px) rotate(-1deg)!important;box-shadow:0 16px 0 var(--ink),0 30px 40px rgba(0,0,0,.35)}
+  .modebtn:active{transform:translateY(4px)!important;box-shadow:0 2px 0 var(--ink)}
+  .modebtn .pic{height:56%;background:linear-gradient(#4fa3e8,#cfeeff 70%,#f4d58a 70%);position:relative;flex:none}
+  .modebtn .blob{position:absolute;bottom:10%;width:26%;aspect-ratio:3/4;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;border:3px solid var(--ink)}
+  .modebtn .txt{padding:10px 12px}
+  .modebtn b{display:block;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(18px,2.6vw,24px);letter-spacing:.5px}
+  .modebtn small{color:#5a6280;font-weight:600;font-size:12px}
+  .modebtn.soon{cursor:not-allowed;filter:grayscale(.6);opacity:.7!important;transform:none!important}
+  .modebtn .soonb{position:absolute;top:12px;right:-34px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;letter-spacing:.1em;padding:4px 40px;transform:rotate(35deg);z-index:1}
+  .vs{position:absolute;left:0;right:0;top:7vh;text-align:center;font-size:clamp(34px,7vw,86px);transform:rotate(-3deg);pointer-events:none;padding:0 70px}
+  .vs i{font-style:normal;color:var(--p)}.vs em{font-style:normal;color:var(--o)}
