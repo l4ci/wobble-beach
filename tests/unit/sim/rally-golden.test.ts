@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { CustomRules, GameMode } from '../../../src/config/rules';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
+import { replayMatch } from '../../../src/sim/replay';
 import type { MatchState, PlayerInput } from '../../../src/sim/types';
+import { rallyLog } from '../../engines/rally-log';
 import { cfgFrom, loadGolden } from './helpers';
 
 interface Rally {
@@ -52,5 +54,9 @@ describe('rally-2p golden', () => {
       }
     });
     expect(k).toBe(g.snapshots.length);
+  });
+  it('replayMatch reproduces the golden run', () => {
+    expect(snap(replayMatch(rallyLog()))).toEqual(normalize(g.snapshots[300]));
+    expect(snap(replayMatch(rallyLog(), 1500))).toEqual(normalize(g.snapshots[150]));
   });
 });
