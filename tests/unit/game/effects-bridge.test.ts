@@ -12,9 +12,8 @@ function setup(mode: GameMode = 'bot', rand = () => 0) {
   const faces: [FaceState, FaceState] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   const sinks: EffectSinks = {
     hud, faces, mode: () => mode, rand,
-    thump: rec('thump'), jingle: rec('jingle'), beep: rec('beep'), buzz: rec('buzz'),
-    audioCtx: () => ({ currentTime: 1 } as unknown as AudioContext),
-    noiseBurst: rec('noiseBurst') as EffectSinks['noiseBurst'],
+    hitSound: rec('hitSound'), wallSound: rec('wallSound'), netSound: rec('netSound'), pointSound: rec('pointSound'),
+    countdownSound: rec('countdownSound'), serveSound: rec('serveSound'), buzz: rec('buzz'),
     spawnParticles: rec('spawnParticles'), sandSpray: rec('sandSpray'), landNear: rec('landNear'),
     blobColor: i => (i === 0 ? '#aaa' : '#bbb'), nameOf: i => (i === 0 ? 'Eins' : 'Zwei'),
     onGameOver: rec('onGameOver'), onNextSet: rec('onNextSet'),
@@ -25,28 +24,28 @@ function setup(mode: GameMode = 'bot', rand = () => 0) {
 const names = (calls: unknown[][]) => calls.map(c => c[0]);
 
 describe('handleSimEvents', () => {
-  it('hit smash: thump, noiseBurst, buzz(25), particles(12)', () => {
+  it('hit smash: hitSound(smash), buzz(25), particles(12)', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'hit', idx: 0, smash: true, x: 5, y: 6 }], sinks);
-    expect(names(calls)).toEqual(['thump', 'noiseBurst', 'buzz', 'spawnParticles']);
-    expect(calls[0]).toEqual(['thump', 200]);
-    expect(calls[2]).toEqual(['buzz', 25]);
-    expect(calls[3]).toEqual(['spawnParticles', 5, 6, '#aaa', 12]);
+    expect(names(calls)).toEqual(['hitSound', 'buzz', 'spawnParticles']);
+    expect(calls[0]).toEqual(['hitSound', 0, true]);
+    expect(calls[1]).toEqual(['buzz', 25]);
+    expect(calls[2]).toEqual(['spawnParticles', 5, 6, '#aaa', 12]);
   });
-  it('hit smash by idx 1 uses 170', () => {
+  it('hit smash by idx 1 names the hitting side', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'hit', idx: 1, smash: true, x: 0, y: 0 }], sinks);
-    expect(calls[0]).toEqual(['thump', 170]);
+    expect(calls[0]).toEqual(['hitSound', 1, true]);
   });
-  it('hit non-smash: thump(240), buzz(12), particles(6)', () => {
+  it('hit non-smash: hitSound(soft), buzz(12), particles(6)', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'hit', idx: 0, smash: false, x: 1, y: 2 }], sinks);
-    expect(calls).toEqual([['thump', 240], ['buzz', 12], ['spawnParticles', 1, 2, '#aaa', 6]]);
+    expect(calls).toEqual([['hitSound', 0, false], ['buzz', 12], ['spawnParticles', 1, 2, '#aaa', 6]]);
   });
-  it('point: jingle, buzz, particles, scoreFx, quip from the bot list, reason', () => {
+  it('point: pointSound, buzz, particles, scoreFx, quip from the bot list, reason', () => {
     const { calls, hud, sinks } = setup('bot', () => 0.99);
     handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: true, x: 3, y: 4 }], sinks);
-    expect(names(calls)).toEqual(['jingle', 'buzz', 'spawnParticles']);
+    expect(names(calls)).toEqual(['pointSound', 'buzz', 'spawnParticles']);
     expect(calls[1]).toEqual(['buzz', 40]);
     expect(calls[2]).toEqual(['spawnParticles', 3, 4, '#fff', 14]);
     expect(hud.scoreFx).toEqual({ idx: 1, t: 22 });
@@ -88,9 +87,10 @@ describe('handleSimEvents', () => {
     const { calls, hud, sinks } = setup();
     handleSimEvents([{ kind: 'countdownTick', n: 2 }], sinks);
     expect(hud.zoomFx).toEqual({ text: '2', color: '#ffffff', t: 0 });
-    expect(calls).toEqual([['beep', 660, 0.08, 'triangle', 0.1]]);
+    expect(calls).toEqual([['countdownSound']]);
     handleSimEvents([{ kind: 'serveStart' }], sinks);
     expect(hud.zoomFx?.text).toBe("LOS GEHT'S!");
+    expect(calls[1]).toEqual(['serveSound']);
   });
   it('matchRestarted and tournamentDue call their sinks', () => {
     const { calls, sinks } = setup();
@@ -100,7 +100,7 @@ describe('handleSimEvents', () => {
   it('jump/land/wall/net', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'jump', idx: 0, x: 7 }, { kind: 'land', idx: 1, x: 8 }, { kind: 'wall' }, { kind: 'net' }], sinks);
-    expect(calls).toEqual([['sandSpray', 7, 8, false], ['sandSpray', 8, 16, true], ['landNear', 8], ['beep', 220, 0.04, 'sine'], ['beep', 300, 0.05, 'sine']]);
+    expect(calls).toEqual([['sandSpray', 7, 8, false], ['sandSpray', 8, 16, true], ['landNear', 8], ['wallSound'], ['netSound']]);
   });
 
   describe('faces', () => {

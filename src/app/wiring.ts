@@ -16,8 +16,7 @@ import { createDebugApi, installDebugHook } from './debug-hook';
 import { resolveSkin } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
-import { beep, noiseBurst, audioCtx } from '../audio/context';
-import { thump, jingle } from '../audio/sfx';
+import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { menuEl, menuBtn, hasFine, hasCoarse, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
@@ -70,7 +69,7 @@ const deps: SessionDeps = {
 // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
 const sinks: EffectSinks = {
   hud, faces: S.faces, mode: () => S.mode, rand: () => mathRng.next(), blobColor: i => blobs[i].color, nameOf,
-  thump, jingle, beep, audioCtx, noiseBurst, buzz,
+  ...gameSounds, buzz,
   spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, mathRng, fx.particles, x, y, color, n),
   sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
   landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
