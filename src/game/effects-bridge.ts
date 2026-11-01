@@ -3,7 +3,10 @@ import { QUIPS, quip } from '../data/quips';
 import type { HudState } from '../render/hud';
 import type { MatchStats, Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
-import { resetFaces, setFace, clearFace, type FaceState } from './faces';
+import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
+
+/** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
+const POINT_FACE_FRAMES = 85;
 
 /**
  * Everything `handleSimEvents` may touch. The host (app wiring) supplies the browser-side functions;
@@ -24,6 +27,8 @@ export interface EffectSinks {
   buzz(ms: number | number[]): void;
   spawnParticles(x: number, y: number, color: string, n: number): void;
   sandSpray(x: number, n: number, big: boolean): void;
+  /** A blob touched the ground at x: nearby gimmicks (sandcastle) react in the same tick. */
+  landNear(x: number): void;
   onGameOver(winner: Side, stats: MatchStats): void;
   /** After `hud.zoomFx = null`: the host picks the next ball style. */
   onNextSet(): void;
@@ -37,7 +42,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
   for (const e of events) {
     switch (e.kind) {
       case 'jump': s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
-      case 'land': s.sandSpray(e.x, 16, true); clearFace(s.faces, e.idx, 'jump'); break;
+      case 'land': s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;
       case 'hit': {
         const idx = e.idx;
         if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.thump(idx === 0 ? 200 : 170); const ac = s.audioCtx(); if (ac) s.noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); s.buzz(25); }
@@ -50,7 +55,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'point': {
         const idx = e.winner, greedy = e.greedy;
         s.jingle();
-        setFace(s.faces, idx, 'cheer', -1); setFace(s.faces, (1 - idx) as Side, 'lost', -1);
+        forceFace(s.faces, idx, 'cheer', POINT_FACE_FRAMES); forceFace(s.faces, (1 - idx) as Side, 'lost', POINT_FACE_FRAMES);
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);
         hud.scoreFx = { idx, t: 22 };
@@ -61,7 +66,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         hud.reason = e.reason; hud.reasonTimer = 110;
         break;
       }
-      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;
+      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;
       case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner, e.stats); break;
       case 'nextSet': resetFaces(s.faces); hud.zoomFx = null; s.onNextSet(); break;
       case 'countdownTick': hud.zoomFx = { text: String(e.n), color: '#ffffff', t: 0 }; s.beep(660, 0.08, 'triangle', 0.1); break;

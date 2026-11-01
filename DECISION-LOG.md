@@ -150,6 +150,7 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 
 **Befund:** `updateGimmicks` prüft `blob.landT === frame`, aber `landT` wird im Original erst nach dem Dekor-Update im selben Tick geschrieben. Die Bedingung ist nie wahr; die Reaktion (Sandburg/Wurm reagiert auf Landung in der Nähe) feuert im ausgelieferten Spiel nie.
 **Entscheidung:** Semantik 1:1 erhalten (bleibt tot). Das Design-Dokument wollte die Gimmicks über `land`-Events speisen; das hätte den Effekt „aktiviert" und wäre eine sichtbare Änderung.
+**Ergebnis (#15):** Aktiviert über das `land`-Event (Senke `landNear`), Tick-Reihenfolge und Sim-Zustand unverändert. Nur die Sandburg reagiert; der Wurm hatte nie Reaktionscode.
 **Prüfen:** Vermutlich wolltest du, dass der Effekt funktioniert. Wenn ja: Ein-Zeilen-Fix als eigenes Feature-Ticket in TODO.md, nicht im Refactor.
 
 
