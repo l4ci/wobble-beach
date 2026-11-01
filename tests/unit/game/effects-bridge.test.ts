@@ -3,7 +3,6 @@ import { handleSimEvents, type EffectSinks } from '../../../src/game/effects-bri
 import type { HudState } from '../../../src/render/hud';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
-import type { MatchStats } from '../../../src/sim/types';
 import { tickFaces, type FaceState } from '../../../src/game/faces';
 
 function setup(mode: GameMode = 'bot', rand = () => 0) {
@@ -74,11 +73,10 @@ describe('handleSimEvents', () => {
     expect(hud.zoomFx).toEqual({ text: 'SATZ FÜR\nZWEI!', color: '#bbb', t: 0, hold: true });
     expect(hud.reason).toBe(''); expect(hud.reasonTimer).toBe(0);
   });
-  it('gameOver forwards winner and stats', () => {
+  it('gameOver forwards the winner', () => {
     const { calls, sinks } = setup();
-    const stats = { longest: 1 } as MatchStats;
-    handleSimEvents([{ kind: 'gameOver', winner: 0, stats }], sinks);
-    expect(calls).toEqual([['onGameOver', 0, stats]]);
+    handleSimEvents([{ kind: 'gameOver', winner: 0 }], sinks);
+    expect(calls).toEqual([['onGameOver', 0]]);
   });
   it('nextSet clears zoom then notifies', () => {
     const { calls, hud, sinks } = setup();
@@ -106,7 +104,6 @@ describe('handleSimEvents', () => {
   });
 
   describe('faces', () => {
-    const stats = {} as MatchStats;
     it('jump sets jump (-1), land clears it', () => {
       const { faces, sinks } = setup();
       handleSimEvents([{ kind: 'jump', idx: 1, x: 0 }], sinks);
@@ -165,7 +162,7 @@ describe('handleSimEvents', () => {
     });
     it('gameOver: winner cheers, loser lost', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'gameOver', winner: 0, stats }], sinks);
+      handleSimEvents([{ kind: 'gameOver', winner: 0 }], sinks);
       expect(faces[0].kind).toBe('cheer');
       expect(faces[1].kind).toBe('lost');
     });

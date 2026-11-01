@@ -28,6 +28,5 @@ export function gameOverSim(m: MatchState, winner: Side, cfg: MatchConfig, out: 
   m.blobs[winner].face = { type: 'happy', t: 1e9 }; m.blobs[loser].face = { type: 'sad', t: 1e9 };
   m.blobs[loser].shrinkT = 110;
   m.autoRestart = cfg.mode === 'tournament' ? 60 * 4 : 60 * 7;
-  const s = m.stats;
-  out.push({ kind: 'gameOver', winner, stats: { longest: s.longest, rally: s.rally, smashes: [...s.smashes], faults: [...s.faults], touches: [...s.touches] } });
+  out.push({ kind: 'gameOver', winner });
 }

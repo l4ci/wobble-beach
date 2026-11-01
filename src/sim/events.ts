@@ -1,4 +1,4 @@
-import type { MatchStats, Side } from './types';
+import type { Side } from './types';
 
 /** Side effects the host performs after `stepMatch`, in emission order. Positions are captured at emission time. */
 export type SimEvent =
@@ -10,7 +10,7 @@ export type SimEvent =
   | { kind: 'point'; winner: Side; reason: string; greedy: boolean; x: number; y: number }
   | { kind: 'setEnd'; winner: Side }
   /** `stats` = copy at game-over time (a same-tick hit by the other blob may still bump the live stats). */
-  | { kind: 'gameOver'; winner: Side; stats: MatchStats }
+  | { kind: 'gameOver'; winner: Side }
   | { kind: 'nextSet' }
   | { kind: 'countdownTick'; n: number }
   | { kind: 'serveStart' }

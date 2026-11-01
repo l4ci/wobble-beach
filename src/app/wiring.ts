@@ -70,7 +70,7 @@ const sinks: EffectSinks = {
   spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, mathRng, fx.particles, x, y, color, n),
   sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
   landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
-  onGameOver: (winner, stats) => { G.gameOver(app, winner, stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
+  onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
   onNextSet: () => G.pickBallStyle(app, mathRng, BALL_STYLES.length),
   onMatchRestarted: () => G.onMatchRestarted(app, deps),
   onTournamentDue: () => showTournament(),

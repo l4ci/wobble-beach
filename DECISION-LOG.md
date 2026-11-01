@@ -127,13 +127,13 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 **Entscheidung:** `wob, wobV, sway, swayV, wobT, face, shrinkT, landT, atWall` bleiben im `BlobState`, getypt als `BlobCosmetic`. Legacy initialisiert `face/shrinkT/landT/atWall` nicht in `mkBlob`; der Implementierer prüft pro Feld, dass ein expliziter Startwert keine Verzweigung ändert.
 **Warum:** `updateBlob` schreibt sie im selben Durchlauf wie die Physik; eine Trennung jetzt würde die Reihenfolge riskieren. Für Multiplayer-Netzwerkpakete können sie später herausgenommen werden (TODO).
 
-## D22 ✅ Zwei echte Legacy-Eigenheiten bei der Sim-Extraktion gefunden und erhalten → Nacharbeit #14
+## D22 ✅ Zwei echte Legacy-Eigenheiten bei der Sim-Extraktion gefunden; Punkt 2 mit #14 behoben
 
 **Befund (vom Implementierer, vom Reviewer bestätigt):**
-1. Dekor (Gimmicks, Konfetti) sieht im Original die bereits erhöhte Frame-Nummer. Deshalb bekommt es jetzt `frame + 1`, sonst hätte der `landT === frame`-Vergleich plötzlich gefeuert.
-2. Im Tick des Spielendes kann der zweite Blob den Ball noch berühren und die Spielstatistik erhöhen. Legacy verbucht die Profil-/Turnierstatistik aber vor dieser Berührung. Das `gameOver`-Event trägt deshalb eine Kopie der Statistik zum Zeitpunkt des Spielendes.
-**Entscheidung:** Beides 1:1 erhalten, nicht „repariert".
-**Prüfen:** Punkt 2 ist eigentlich ein Legacy-Bug (ein Treffer nach Spielende zählt nicht in die Profilstatistik, erscheint aber im HUD). Willst du das später vereinheitlichen?
+1. Dekor (Gimmicks, Konfetti) sieht im Original die bereits erhöhte Frame-Nummer. Deshalb bekommt es jetzt `frame + 1`, sonst hätte der `landT === frame`-Vergleich plötzlich gefeuert. (Bleibt 1:1 erhalten.)
+2. Im Tick des Spielendes konnte der zweite Blob den Ball noch berühren und die Spielstatistik erhöhen. Legacy verbuchte die Profil-/Turnierstatistik aber vor dieser Berührung (`gameOver`-Event trug eine Statistik-Kopie).
+**Entscheidung:** Punkt 1 erhalten. Punkt 2 mit #14 behoben: `stepMatch` ruft die Kollision des zweiten Blobs nach Spielende nicht mehr auf (`sim/match.ts`), ein Treffer im Spielende-Tick zählt nirgends. Die Statistik-Kopie im `gameOver`-Event entfällt; `game/session.gameOver` liest `match.stats`.
+**Golden-Fixtures:** keine abweichend (`bot-control`, `bots-vs-bots`, `rally-2p`, `rules`: kein Tick mit Berührung im Spielende-Tick), nichts neu erzeugt. Test: `tests/unit/sim/match.test.ts` („#14 …").
 
 ## D23 ✅ Deutsche Begründungs-Texte („Netz", „Aus" …) liegen vorerst in der Simulation → #1
 

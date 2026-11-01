@@ -111,7 +111,7 @@ export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 
   applyCustomRules(app); s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0; applyColors(app, true, deps.rng); newGameFx(app, deps);
 }
 
-// Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Statistik zum Zeitpunkt des Spielendes.
+// Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   const txt = (s.mode !== 'bot' || idx === 0) ? nameOf(app, idx).toUpperCase() + '\nGEWINNT!' : 'BOT\nGEWINNT!';
