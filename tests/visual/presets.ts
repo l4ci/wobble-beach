@@ -62,6 +62,8 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
+  /** Gastnamen, die im HUD zweizeilig umbrechen (#152). */
+  twoLongNames: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('["Volker","Gast"]', '["Maximilian Mustermann","Alexandra Beispiel"]') },
   /** Beide Seiten mit Profil: das Spielende zeigt zwei Belohnungskarten. */
   twoProfiles: {
     ...withProfile('2p'),
