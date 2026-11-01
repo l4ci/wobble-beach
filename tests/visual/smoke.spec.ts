@@ -9,8 +9,8 @@ const BUILD = '/dist/index.html';
 // Screens are zero-size containers, so Playwright visibility is unreliable: check the router's `hidden` flag.
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
 
-async function playThroughMenus(page: Page): Promise<void> {
-  await page.goto(BUILD);
+async function playThroughMenus(page: Page, query = ''): Promise<void> {
+  await page.goto(BUILD + query);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 
@@ -93,6 +93,22 @@ test.describe('smoke', () => {
 
     const { ratio } = await diffPng(before, after);
     expect(ratio).toBeGreaterThan(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('game-over buttons respond to a tap @mobile', async ({ page }) => {
+    const errors = collectErrors(page);
+    await playThroughMenus(page, '?wbdebug=1');
+    // Punktestand knapp vor dem Ziel halten, bis das Overlay erscheint (der Bot punktet gegen den untätigen Spieler)
+    for (let i = 0; i < 100 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); i++) {
+      await page.evaluate(() => window.__wbDebug!.setScore([0, 14]));
+      await page.waitForTimeout(300);
+    }
+    await expect(page.locator('#gameover')).toHaveJSProperty('hidden', false);
+
+    // Echter Touch (touchstart/touchend), kein synthetischer Klick: preventDefault auf touchend würde den Klick schlucken
+    await page.locator('#go-new').tap();
+    await expect(page.locator('#gameover')).toHaveJSProperty('hidden', true);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });

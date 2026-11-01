@@ -20,6 +20,8 @@ export interface SessionView {
   readonly stats: Record<string, ProfileStats>;
   readonly tour: Tournament;
   readonly phase: string;
+  /** Phase vor der Pause (null, wenn nie pausiert). */
+  readonly pausedFrom: string | null;
   readonly mode: GameMode;
   readonly setsMode: 1 | 3;
   readonly turbo: boolean;
@@ -79,6 +81,10 @@ export interface UiActions {
   /** Onboarding finished: creates and activates the profile (the screen switches the view). */
   createProfile(draft: OnboardDraft): Profile;
   newGame(): void;
+  /** Spielende: neue Runde mit gleichem Setup (Turnier: zurück zum Spielplan). */
+  newRound(): void;
+  /** Spielende: Hauptmenü. */
+  exitToMenu(): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
 }
@@ -87,6 +93,7 @@ export interface UiActions {
 export interface ScreenRegistry {
   matchSetup?: ScreenHandle;
   tournamentSetup?: TournamentSetupHandle;
+  gameOver?: ScreenHandle;
 }
 
 export interface UiContext {
