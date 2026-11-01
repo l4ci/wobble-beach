@@ -41,7 +41,7 @@ export interface SessionQuery {
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
 export type SettingsFrom = 'step1' | 'step2' | 'pause';
 
-/** Commands the screens trigger that still live in app.js (game flow, profile and settings views). */
+/** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
   saveSettings(): void;
   applyColors(reroll: boolean): void;
@@ -61,34 +61,38 @@ export interface UiActions {
   toMainMenu(): void;
   showTournament(): void;
   applyProfileToPlayer1(): void;
-  /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
-  setProfileName(name: string): void;
-  setProfileColor(color: Profile['color']): void;
-  setProfileBall(ball: Profile['ball']): void;
-  setProfileCountry(country: string): void;
-  setProfileDevice(device: Profile['device']): void;
-  /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
-  resetActiveStats(): void;
   /** Bumps a hidden-achievement counter on the active profile. */
   secret(key: string): void;
-  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
-  newProfile(): Profile;
-  switchProfile(id: string): void;
-  /** Removes the active profile (callers check there is more than one), activates the first remaining one. */
-  deleteActiveProfile(): Profile;
-  /** Onboarding finished: creates and activates the profile (the screen switches the view). */
-  createProfile(draft: OnboardDraft): Profile;
   newGame(): void;
   /** Spielende: neue Runde mit gleichem Setup (Turnier: zurück zum Spielplan). */
   newRound(): void;
   /** Spielende: Hauptmenü. */
   exitToMenu(): void;
-  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
-  equipItem(id: string): void;
-  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
-  unequipSlot(slot: ItemSlot): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
+}
+
+/** Profil-Operationen (bereitgestellt von app/profile-service.ts): ändern, anlegen, wechseln, ausrüsten; speichern und wenden die Folgen an. */
+export interface ProfileActions {
+  /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
+  setName(name: string): void;
+  setColor(color: Profile['color']): void;
+  setBall(ball: Profile['ball']): void;
+  setCountry(country: string): void;
+  setDevice(device: Profile['device']): void;
+  /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
+  resetStats(): void;
+  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
+  create(): Profile;
+  switchTo(id: string): void;
+  /** Removes the active profile (callers check there is more than one), activates the first remaining one. */
+  deleteActive(): Profile;
+  /** Onboarding finished: creates and activates the profile (the screen switches the view). */
+  createFromDraft(draft: OnboardDraft): Profile;
+  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
+  equip(id: string): void;
+  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
+  unequip(slot: ItemSlot): void;
 }
 
 /** Lazy handles of mounted screens; callbacks access them after all screens have mounted. */
@@ -106,6 +110,7 @@ export interface UiContext {
   session: SessionView;
   query: SessionQuery;
   actions: UiActions;
+  profileActions: ProfileActions;
   screens: ScreenRegistry;
   hasFine: boolean;
   hasCoarse: boolean;

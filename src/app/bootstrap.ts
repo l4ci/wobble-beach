@@ -11,7 +11,7 @@ import { resolveActiveRef } from '../profile/player-slots';
 import { app, S, canvas, ctx, fx, streaks, tour, repo, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
 import { profileById, applyProfileToPlayer1, levelOf } from './profile-service';
-import { step, draw, openMenu, tournamentSetup } from './wiring';
+import { step, draw, menu, tournamentSetup } from './wiring';
 
 /**
  * Bootstrap order (spec 6.9). Module evaluation has already done the synchronous part of step 3/4
@@ -19,6 +19,21 @@ import { step, draw, openMenu, tournamentSetup } from './wiring';
  * The statement order below is the observable order of the former app.js and must not change.
  */
 export async function boot(): Promise<void> {
+  try { await bootSteps(); } catch (e) { reportBootFailure(e); }
+}
+
+/** Fehlergrenze: Konsole für Entwickler, sichtbarer Hinweis für Spieler. Sonst bliebe die Seite ohne Menü und ohne Meldung stehen. */
+function reportBootFailure(e: unknown): void {
+  console.error('Wobble Beach: Start fehlgeschlagen', e);
+  const box = document.createElement('div');
+  box.id = 'boot-error';
+  box.setAttribute('role', 'alert');
+  box.textContent = `Wobble Beach konnte nicht starten. Bitte Seite neu laden. (${e instanceof Error ? e.message : String(e)})`;
+  Object.assign(box.style, { position: 'fixed', inset: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', textAlign: 'center', background: '#1d2340', color: '#fff', font: '600 18px system-ui, sans-serif', zIndex: '9999' });
+  document.body.append(box);
+}
+
+async function bootSteps(): Promise<void> {
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
@@ -37,7 +52,7 @@ export async function boot(): Promise<void> {
   // 3. Render-Assets und Audio sind beim Modul-Laden entstanden (host.ts); Audio initialisiert lazy beim ersten Ton
   // 4. Farben, Startmenü (Screens sind in wiring.ts gemountet)
   applyColors(true);
-  openMenu('start');
+  menu.openMenu('start');
   // 5. Skalierung, Startpositionen, Schrift, Schleife
   resize(canvas);
   resetPositions();
