@@ -4,7 +4,7 @@ import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
 import { replayMatch } from '../../../src/sim/replay';
 import type { MatchState, PlayerInput } from '../../../src/sim/types';
-import { rallyLog } from '../../engines/rally-log';
+import { rallyLog } from '../../engines/golden-logs';
 import { cfgFrom, loadGolden } from './helpers';
 
 interface Rally {

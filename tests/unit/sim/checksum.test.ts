@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rallyLog } from '../../engines/rally-log';
+import { rallyLog } from '../../engines/golden-logs';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { newMatchState } from '../../../src/sim/match';
 import { replayMatch } from '../../../src/sim/replay';
