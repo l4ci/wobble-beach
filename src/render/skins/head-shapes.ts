@@ -8,6 +8,8 @@ const plain: HeadShape = {
 };
 
 // Zwei Noppen: Scheitel bei x = ±8 um die Kopfmitte, 6 px über dem Kreis.
+// Stetigkeit: die Noppen dürfen sich nicht überlappen, d. h. asin(BUMP_X / r) > BUMP_HALF
+// (sonst liefen die Bogenwinkel rückwärts). Mit den Werten unten gilt das für r < BUMP_X / sin(BUMP_HALF) ≈ 28,9.
 const BUMP_X = 8, BUMP_H = 6, BUMP_HALF = 0.28;   // halbe Noppenbreite als Winkel
 
 const bumps: HeadShape = {

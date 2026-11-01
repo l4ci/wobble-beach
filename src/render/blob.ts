@@ -26,18 +26,20 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   buildBodyPath(ctx, g, skin.headShape);
   ctx.fillStyle = palette.base; ctx.fill();
   // Schattenbahn und Glanz, auf den Körper geclippt
+  // Ellipsen als Path2D, damit der aktuelle Pfad der Körper bleibt
   ctx.save(); ctx.clip();
-  ctx.fillStyle = palette.shade;
-  ctx.beginPath(); ctx.ellipse(g.mx + 6, -18, 40, 22, 0, 0, Math.PI * 2); ctx.fill();
+  const band = new Path2D(); band.ellipse(g.mx + 6, -18, 40, 22, 0, 0, Math.PI * 2);
+  ctx.fillStyle = palette.shade; ctx.fill(band);
   if (palette.gloss) {
-    ctx.fillStyle = 'rgba(255,255,255,.8)';
-    ctx.beginPath(); ctx.ellipse(g.ux - 8, g.uy - 12, 7, 4, -0.6, 0, Math.PI * 2); ctx.fill();
+    const gloss = new Path2D(); gloss.ellipse(g.ux - 8, g.uy - 12, 7, 4, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill(gloss);
   }
   ctx.restore();
-  // Pfad unter der Verformung neu anlegen, dann Transformation zurück: die Kontur bleibt 2,6 px breit, egal wie stark gequetscht
-  buildBodyPath(ctx, g, skin.headShape);
+  // Transformation zurück, dann Kontur: der Pfad liegt schon in Canvas-Koordinaten, die Linie bleibt 2,6 px breit, egal wie stark gequetscht
   ctx.restore();
+  ctx.save();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.restore();
 
   // Augen schauen zum Ball (im Menü zum Zeiger)
   const target = phase === 'menu' ? look : ball;
