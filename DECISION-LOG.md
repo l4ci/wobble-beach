@@ -97,3 +97,21 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 
 **Hinweis, keine Entscheidung:** Die Legacy-IIFE schließt in Zeile 3166 (nicht 3167 wie in der Struktur-Karte). Der extrahierte Code ist per `diff` byte-identisch verifiziert. Nichts zu prüfen, nur zur Info.
 
+## D17 ☐ Legacy-Quirk bei `coopUseProfile: false` bewusst beibehalten
+
+**Frage:** Alte Speicherstände (vor `coopProf`) mit `coopUseProfile: false`: Legacy ignoriert das Flag faktisch (Zeile 2552 weist nur zu, wenn das Flag nicht `false` ist; Startwert ist bereits `['__active', null]`). Mein Plan hatte fälschlich `[null, null]` vorgesehen.
+**Entscheidung:** Legacy-Verhalten 1:1 übernommen. Das Flag `false` hat keine Wirkung.
+**Warum:** Regel „kein Verhaltensunterschied" schlägt den Plan. Vermutlich ein Legacy-Bug, aber Bugfixes gehören nicht in diesen Refactor.
+**Prüfen:** Ob du das Flag künftig respektieren willst (dann als Feature-Ticket in TODO.md).
+
+## D18 ☐ `SaveRepository` hat sieben statt sechs Methoden
+
+**Entscheidung:** `loadTourPlayers()` ergänzt, weil die Spezifikation `saveSettings(settings, tourPlayers)` vorsah, aber keinen Weg, Turnierspieler wieder zu laden. Außerdem `loadSettings(defaults?)`, damit die beim Start zufällig gewürfelten Spielernamen erhalten bleiben, wenn nichts gespeichert ist (wie heute).
+**Prüfen:** Ob Turnierspieler aus deiner Sicht überhaupt in die Cloud gehören oder lokal bleiben sollen.
+
+## D19 ☐ Streak-Cache pro Schwierigkeitsstufe statt Lese-Zugriff im Render
+
+**Entscheidung:** Alle Streaks werden beim Start geladen und im Speicher gehalten; `gameOver` aktualisiert Cache und Repository. Ein zweiter Tab, der parallel spielt, zeigt Streak-Änderungen nicht mehr live (Legacy las bei jedem Frame aus localStorage).
+**Warum:** Kein Storage-Zugriff im Zeichenpfad; Cloud-Repository wäre async.
+**Prüfen:** Der Zwei-Tabs-Fall ist der einzige sichtbare Unterschied. Akzeptabel?
+

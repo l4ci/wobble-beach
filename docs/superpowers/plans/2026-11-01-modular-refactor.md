@@ -27,7 +27,7 @@
 Inputs the spec implies but no test exercised before this plan pinned them:
 
 1. A returning player with `bv.profile` (old single profile) and no `bv.profiles` must see their profile after the update → Task 5 fixture test `migrates bv.profile into bv.profiles`.
-2. `bv.settings` with `coopUseProfile: false` (pre-coopProf era) must yield `coopProf = [null, null]`, with `coopUseProfile` missing or `true` must yield `['__active', null]` → Task 5.
+2. `bv.settings` without `coopProf` (pre-coopProf era) must yield `coopProf = ['__active', null]` regardless of `coopUseProfile` (legacy line 2552 assigns only when the flag is not `false`, and the initial value is already `['__active', null]`; corrected during execution, see ledger) → Task 5.
 3. Corrupt JSON in any key must fall back to defaults without throwing and without wiping the other keys → Task 5 `corrupt settings JSON yields defaults and leaves profiles intact`.
 4. A buffered jump (`jumpPressed`) pressed in the menu must not fire when the match starts → Task 6 `jumpPressed is consumed every tick even in menu phase`.
 5. Hit-stop must freeze blobs and ball but keep `frame` counting → Task 6 `hitStop decrements and skips physics but frame advances`.
