@@ -24,8 +24,10 @@
   @keyframes tap{0%,60%,100%{transform:scale(1);background:rgba(255,255,255,.1)}75%{transform:scale(.88);background:rgba(255,255,255,.45)}}
   .keys{display:flex;gap:6px}
   .key{min-width:40px;height:40px;padding:0 10px;border-radius:8px;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:18px}
-  .touchonly{display:none}
+  .touchonly,.padonly{display:none}
   @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
+  #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}
+  #ctrlhint.pad .padonly{display:flex}
   #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;opacity:.6;pointer-events:none}
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}

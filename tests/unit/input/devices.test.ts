@@ -40,3 +40,18 @@ describe('devices', () => {
     expect(mousePlayer(env(['mouse', 'mouse'], [true, false], true))).toBe(1);
   });
 });
+
+describe('devices: gamepad overlay', () => {
+  it('pad side resolves to gamepad and claims no keys, touch or mouse', () => {
+    const e: DeviceEnv = { ...env(['auto', 'auto'], [false, false], true), pad: i => i === 0 };
+    expect(devOf(e, 0)).toBe('gamepad');
+    expect(devOf(e, 1)).toBe('auto');
+    expect(usesKeys(e, 0, 'wasd')).toBe(false);
+    expect(usesTouch(e, 0)).toBe(false);
+    expect(mousePlayer(e)).toBe(-1);
+  });
+  it('bots ignore the pad overlay', () => {
+    const e: DeviceEnv = { ...env(['auto', 'auto'], [true, false], false), pad: () => true };
+    expect(devOf(e, 0)).toBe('auto');
+  });
+});
