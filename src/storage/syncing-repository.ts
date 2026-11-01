@@ -171,6 +171,9 @@ export class SyncingRepository implements SaveRepository {
   private seed(): Promise<boolean> {
     if (this.seeded) return Promise.resolve(true);
     return this.serial(async () => {
+      // Only on loaded metadata: with bv.sync unread, missing stamps would look like unversioned bodies.
+      if (this.needsReload) this.readOutbox();
+      if (this.needsReload) return false; // metadata read error: incomplete for this boot, like an unreadable document
       await this.inner.loadProfiles(); // commits a pending legacy migration so identities and stats are on disk
       const profiles = this.rawProfiles();
       if (profiles === 'error') return false; // read error or uncommitted migration: retry next boot
@@ -179,19 +182,22 @@ export class SyncingRepository implements SaveRepository {
       const keys: DocKey[] = [];
       for (const id of ids) keys.push(`profile:${id}`, `stats:${id}`);
       for (const level of DIFF.keys()) keys.push(`streak:${level}`);
-      // Every key without a stamp, marked or not: a mark can outlive a failed write-ahead whose stamp was restored, and an
-      // unstamped document would compete at 0. A crash during the seed re-seeds only keys without a stamp.
-      const fresh = keys.filter(k => !this.stamps.has(k));
-      const raw = this.readRaw(fresh);
+      // Every existing body without a proven version, marked or not: no stamp (a mark can outlive a failed write-ahead
+      // whose stamp was restored), or an unproven pending stamp (its write was lost; the stored body is older data). Such
+      // a body would otherwise compete at 0. The seed version replaces the unproven stamp: no proof matches the body, so
+      // its chain only describes writes that never landed. A crash during the seed re-seeds only unproven keys.
+      const raw = this.readRaw(keys);
       const t = this.bump();
       let complete = true;
-      for (const key of fresh) {
+      for (const key of keys) {
         const r = raw.get(key);
         if (r === 'error') { complete = false; continue; } // read error: retry on a later boot
         if (r === 'corrupt') continue; // final and never pushable: no stamp, does not block the marker
         if (!r || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
+        const h = docHash(key, r.body);
+        if (provenVersion(this.stamps.get(key), h) !== undefined) continue;
         if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq); // an existing mark stays as it is
-        this.stamps.set(key, { t, h: docHash(key, r.body) });
+        this.stamps.set(key, { t, h });
       }
       if (!this.writeOutbox() || !complete) return false;
       if (this.update(rest => { rest.seeded = true; })) this.seeded = true;
@@ -230,9 +236,19 @@ export class SyncingRepository implements SaveRepository {
       }
       const body = raw === null ? null : raw.body;
       const stamp = this.stamps.get(server.key);
-      if (!this.seeded && body !== null && !stamp) return false; // unseeded local document: never adopt over it
-      const local: SyncDoc = { key: server.key, body, updatedAt: stamp ? pushTime(stamp, docHash(server.key, body)) : 0 };
-      if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
+      const h = docHash(server.key, body);
+      let t = body === null ? pushTime(stamp, h) : provenVersion(stamp, h);
+      let versioned = false;
+      if (t === undefined) {
+        // Backstop: an existing body without a proven version never competes at 0. It counts as local-now, as the seed
+        // would have stamped it, and is recorded and marked so the push carries the same version.
+        t = this.bump();
+        this.stamps.set(server.key, { t, h });
+        if (!this.dirty.has(server.key)) this.dirty.set(server.key, ++this.seq);
+        versioned = true;
+      }
+      const local: SyncDoc = { key: server.key, body, updatedAt: t };
+      if (!wins(server, local)) return versioned ? this.writeOutbox() : true; // the local version stays; if marked, it is pushed
       if (body === null && server.body === null) this.stamps.set(server.key, { t: server.updatedAt, h: DEL }); // nothing to delete, keep the version
       else if (!(await this.adopt(server))) return false;
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
@@ -355,14 +371,19 @@ export class SyncingRepository implements SaveRepository {
     for (const key of sent.keys()) {
       const r = raw.get(key)!;
       if (unusable(r)) continue; // stays marked; settle reports the push failing, so it backs off
-      if (!this.seeded && !this.stamps.has(key)) { this.deferred.add(key); continue; } // unseeded: no push at 0, the seed stamps it
-      this.deferred.delete(key);
       const body = r === null ? null : r.body;
       if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
       this.blocked.delete(key);
       const h = docHash(key, body);
       const s = this.stamps.get(key);
-      const t = pushTime(s, h);
+      let t = body === null ? pushTime(s, h) : provenVersion(s, h);
+      if (t === undefined) {
+        // An existing body without a proven version never goes out at 0. Unseeded: it waits for the seed. Seeded: it
+        // was never versioned here (data from outside this layer), so it gets the seed's version, a clock reading.
+        if (!this.seeded) { this.deferred.add(key); continue; }
+        t = this.bump();
+      }
+      this.deferred.delete(key);
       if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
       docs.push({ key, body, updatedAt: t });
     }
@@ -587,9 +608,18 @@ const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typ
  * the old one and goes out with the time it already had.
  */
 function pushTime(s: Stamp | undefined, h: string): number {
-  if (!s) return 0;
+  return provenVersion(s, h) ?? 0;
+}
+
+/**
+ * The version proven for a stored body with hash `h`: a confirmed stamp's `t`, a pending stamp's own or carried proof
+ * that matches, else its `prev` (the stored body is the previously confirmed one). `undefined` when there is none: no
+ * stamp, or a pending stamp with neither a matching proof nor a `prev`, so the body was never versioned here.
+ */
+function provenVersion(s: Stamp | undefined, h: string): number | undefined {
+  if (!s) return undefined;
   if (!s.pending) return s.t;
-  return provenT(s, h) ?? s.prev ?? 0;
+  return provenT(s, h) ?? s.prev;
 }
 
 /**

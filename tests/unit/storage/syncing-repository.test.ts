@@ -272,13 +272,13 @@ describe('SyncingRepository profiles and stats', () => {
     expect((transport.server.get('stats:p')!.body as { games: number }).games).toBe(2);
   });
 
-  it('a document without a stamp is pushed with updatedAt 0, never a fresh time', async () => {
+  it('on a seeded device a body never versioned here gets the seed version (a clock reading), never 0', async () => {
     const { inner, meta, transport, env, restart } = setup();
     await inner.saveStreak(2, { cur: 1, best: 1 }); // written, but never stamped
     meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['streak:2'] }));
     env.now = 5000;
     await restart().flush();
-    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 0 }]]);
+    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 5000 }]]);
   });
 
   it('the mark and the pending stamp are written in one bv.sync write before the document', async () => {
@@ -557,13 +557,13 @@ describe('SyncingRepository profiles and stats', () => {
     expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 1000 }]]);
   });
 
-  it('crash before the first confirmation of a new key: pushed with updatedAt 0', async () => {
+  it('an unproven pending stamp without prev: the stored body gets a clock version, not 0', async () => {
     const { meta, transport, env, restart } = setup();
-    meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['streak:2'], stamps: { 'streak:2': { t: 4000, pending: true } } }));
+    meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['streak:2'], stamps: { 'streak:2': { t: 4000, pending: true, h: 'lost-write' } } }));
     meta.m.set('bv.streak.2', JSON.stringify({ cur: 6, best: 6 }));
     env.now = 9000;
     await restart().flush();
-    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 0 }]]);
+    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]]);
   });
 
   it('a stale confirmed stamp on an unchanged document re-pushes the same t', async () => {
@@ -599,7 +599,7 @@ describe('SyncingRepository profiles and stats', () => {
     await repo.saveStats('p', newProfileStats());
     meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['stats:p'] }));
     await restart().flush();
-    expect(transport.pushes.at(-1)).toEqual([{ key: 'stats:p', body: newProfileStats(), updatedAt: 0 }]);
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'stats:p', body: newProfileStats(), updatedAt: 2000 }]);
     expect(transport.server.get('stats:p')!.body).not.toBeNull();
   });
 
@@ -1049,7 +1049,7 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     await a.repo.saveStreak(2, { cur: 1, best: 1 }); // t 1000
     await b.repo.saveStreak(2, { cur: 2, best: 2 }); // t 1000
     await a.repo.flush();
-    b.transport.server.set('streak:2', { ...a.transport.server.get('streak:2')! });
+    b.transport.put({ ...a.transport.server.get('streak:2')! }); // via the transport, so the pull sees it
     await b.repo.start();
     expect(await b.repo.loadStreak(2)).toEqual({ cur: 2, best: 2 });
     expect(b.transport.server.get('streak:2')!.body).toEqual({ cur: 2, best: 2 });
@@ -1324,6 +1324,79 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     expect(pushed.body).toEqual({ cur: 4, best: 4 });
     expect(pushed.updatedAt).toBeGreaterThan(500);
     expect(transport.pushes.flat().every(d => d.updatedAt > 0)).toBe(true);
+  });
+
+  it('seed: a body whose pending stamp is unproven (write lost, no prev) is seeded and beats an older remote', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, restart } = setup({ meta: kv });
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // no sync metadata
+    fail.set = k => k === 'bv.streak.2'; // the write-ahead succeeds, the body write fails
+    expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: false, reason: 'local' });
+    expect(JSON.parse(kv.m.get('bv.sync')!).stamps['streak:2']).toMatchObject({ t: 1000, pending: true });
+    fail.set = () => false;
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 500 });
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 4, best: 4 });
+    const pushed = transport.server.get('streak:2')!;
+    expect(pushed.body).toEqual({ cur: 4, best: 4 });
+    expect(pushed.updatedAt).toBeGreaterThan(500);
+    expect(JSON.parse(kv.m.get('bv.sync')!).stamps['streak:2']).toEqual({ t: pushed.updatedAt, h: expect.any(String) });
+  });
+
+  it('merge backstop: the same unproven state on an already seeded device keeps the local body and pushes it with a real stamp', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, restart } = setup({ meta: kv });
+    await repo.start(); // seeded, nothing local yet
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // written outside this layer, no sync metadata
+    fail.set = k => k === 'bv.streak.2';
+    expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: false, reason: 'local' });
+    fail.set = () => false;
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 500 });
+    expect(JSON.parse(kv.m.get('bv.sync')!).seeded).toBe(true);
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 4, best: 4 });
+    const pushed = transport.server.get('streak:2')!;
+    expect(pushed.body).toEqual({ cur: 4, best: 4 });
+    expect(pushed.updatedAt).toBeGreaterThan(500);
+    expect(transport.pushes.flat().every(d => d.updatedAt > 0)).toBe(true);
+  });
+
+  it('the seed does not run while bv.sync could not be read; the next boot seeds and keeps the stamps on disk', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta: kv });
+    await repo.saveStreak(2, { cur: 9, best: 9 }); // stamped 1000 on disk
+    await inner.saveStreak(1, { cur: 1, best: 1 }); // unversioned, to be seeded (levels 0..2)
+    const onDisk = kv.m.get('bv.sync');
+    fail.get = k => k === 'bv.sync';
+    env.now = 7000;
+    const blind = restart(); // metadata read fails at construction
+    await blind.start();
+    expect(kv.m.get('bv.sync')).toBe(onDisk); // no new stamps written
+    expect(JSON.parse(onDisk!).seeded).toBeUndefined();
+    expect(transport.pulls).toEqual([]);
+    fail.get = () => false;
+    env.now = 8000;
+    await restart().start();
+    const sync = JSON.parse(kv.m.get('bv.sync')!);
+    expect(sync.seeded).toBe(true);
+    expect(sync.stamps['streak:2']).toEqual(JSON.parse(onDisk!).stamps['streak:2']); // kept, t 1000
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(1000);
+    expect(transport.server.get('streak:1')!.updatedAt).toBeGreaterThan(7000);
+  });
+
+  it('a bv.sync read that fails only at construction: the seed loads the metadata first and keeps the stamps on disk', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta: kv });
+    await repo.saveStreak(2, { cur: 9, best: 9 }); // stamped 1000 on disk
+    await inner.saveStreak(1, { cur: 1, best: 1 }); // unversioned
+    let throws = 1;
+    fail.get = k => k === 'bv.sync' && throws-- > 0; // only the constructor's read fails
+    env.now = 7000;
+    await restart().start();
+    const sync = JSON.parse(kv.m.get('bv.sync')!);
+    expect(sync.stamps['streak:2']).toMatchObject({ t: 1000 }); // not re-stamped at 7000
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(1000);
+    expect(transport.server.get('streak:1')!.updatedAt).toBe(7000);
   });
 
   it('a second start() call shares the first', async () => {
