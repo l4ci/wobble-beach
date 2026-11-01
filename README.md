@@ -40,6 +40,30 @@ tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
 legacy/                    Originaldatei (eingefroren, Referenz)
 ```
 
+## Deploy
+
+Statischer Client per Docker Compose und Caddy (automatisches TLS). Nur `web`; API und Postgres kommen mit #10 T8 in denselben Stack.
+
+Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, Ports 80/443 (TCP, 443 auch UDP) frei, DNS-A/AAAA-Eintrag der Domain zeigt auf den VPS.
+
+Ersteinrichtung:
+
+```
+git clone <repo-url> wobble-beach && cd wobble-beach
+cp deploy/.env.example deploy/.env      # SITE_ADDRESS=deine.domain eintragen
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+Ohne `deploy/.env` (oder ohne `SITE_ADDRESS`) läuft der Stack auf `http://localhost` ohne TLS, zum lokalen Testen.
+
+Update:
+
+```
+git pull && docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD. Zertifikate liegen im Volume `caddy_data` und überstehen Rebuilds.
+
 ## Doku
 
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)

@@ -34,3 +34,6 @@ tests/fixtures/legacy-harness.html
 
 # Worker worktrees (rota worker pool, parallel rounds)
 .worktrees/
+
+# Deploy secrets
+deploy/.env

@@ -1,0 +1,18 @@
+# SITE_ADDRESS leer/ungesetzt: http://localhost (kein TLS). Mit Domain: automatisches TLS.
+{$SITE_ADDRESS:http://localhost} {
+	root * /srv
+	encode gzip zstd
+
+	# #10 T8: API-Proxy aktivieren, sobald der Service `api` im Compose-Stack existiert.
+	# handle /api/* {
+	# 	reverse_proxy api:3000
+	# }
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	@index path / /index.html
+	header @index Cache-Control "no-cache"
+
+	file_server
+}
