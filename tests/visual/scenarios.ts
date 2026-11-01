@@ -213,7 +213,9 @@ export const SCENARIOS: Scenario[] = [
       await reachGameOver(page);
       await tick(page, 100);
       await finishAnimations(page);
-      await page.evaluate(() => document.getElementById('help')?.remove());   // Touch-Hinweis liegt sonst über den Buttons
+      await page.evaluate(() => document.getElementById('help')?.remove());
+      await tick(page, 2);
+      await finishAnimations(page);   // Touch-Hinweis liegt sonst über den Buttons
     },
   },
   {
