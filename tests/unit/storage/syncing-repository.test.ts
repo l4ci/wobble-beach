@@ -1643,4 +1643,38 @@ describe('SyncingRepository with two instances over one store', () => {
     expect(transport.server.get('streak:2')!.updatedAt).toBe(6000);
     expect(transport.pushes.flat().filter(d => d.key === 'streak:2')).toEqual([]);
   });
+
+  it("A's push ack keeps the mark B re-set mid-push; a third instance uploads B's body", async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    await a.saveStreak(2, { cur: 1, best: 1 }); // A: mark + stamp for streak:2
+    const b = restart(); // B loads after A's mark: its save leaves the stored mark alone
+    transport.duringPush = async () => {
+      env.now = 2000;
+      await b.saveStreak(2, { cur: 9, best: 9 }); // B writes a newer stamp while A's request is in flight
+    };
+    await a.flush();
+    transport.duringPush = null;
+    expect(transport.server.get('streak:2')!.body).toEqual({ cur: 1, best: 1 }); // A's version reached the server
+    expect(syncOf(meta).keys).toEqual(['streak:2']); // the ack did not erase B's mark
+    transport.pushes.length = 0;
+    env.now = 3000;
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+    expect(transport.server.get('streak:2')!.body).toEqual({ cur: 9, best: 9 });
+  });
+
+  it('the cursor never regresses across instances', async () => {
+    const { repo: a, meta, transport, restart } = setup();
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 5000 });
+    transport.put({ key: 'streak:3', body: { cur: 1, best: 1 }, updatedAt: 5000 });
+    const b = restart(); // its in-memory cursor is still 0
+    await a.start();
+    expect(syncOf(meta).cursor).toBe(2);
+    transport.pageSize = 1;
+    const realPull = transport.pull.bind(transport);
+    let calls = 0;
+    transport.pull = async since => { if (++calls > 1) throw netError(); return realPull(since); };
+    await b.start(); // merges page 1 (cursor 1), then the network drops
+    expect(syncOf(meta).cursor).toBe(2);
+  });
 });

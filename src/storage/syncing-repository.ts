@@ -60,7 +60,8 @@ const MAX_PAGES = 1000;
  * Writes locally first (the inner repository is the source of truth) and pushes the current local content of every
  * marked key.
  *
- * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; set-union, never rolled back) and `stamps`
+ * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; instances share the value, see `mergeOutbox`: one removes a mark only
+ * for what it pushed itself and keeps a mark another instance wrote or re-set since) and `stamps`
  * (the `updatedAt` per key). One `bv.sync` write marks a key and records its pending stamp before the document is
  * written; a second one confirms the stamp afterwards. Push reads `meta`, the raw store under the inner repository,
  * never the decoding loads, which turn absent or corrupt data into defaults.
@@ -220,8 +221,14 @@ export class SyncingRepository implements SaveRepository {
       const page = await this.transport.pull(this.cursor);
       for (const doc of page.docs) if (!(await this.merge(doc))) return;
       if (page.docs.length === 0 || page.cursor <= this.cursor) return;
-      if (!this.update(rest => { rest.cursor = page.cursor; })) return; // not durable: the page is replayed next boot
-      this.cursor = page.cursor;
+      let stored = 0;
+      // Another tab may have advanced the cursor meanwhile: never write a smaller one over it.
+      const durable = this.update(rest => {
+        stored = typeof rest.cursor === 'number' && Number.isSafeInteger(rest.cursor) ? rest.cursor : 0;
+        rest.cursor = Math.max(stored, page.cursor);
+      });
+      if (!durable) return; // not durable: the page is replayed next boot
+      this.cursor = Math.max(stored, page.cursor);
     }
   }
 
@@ -383,7 +390,11 @@ export class SyncingRepository implements SaveRepository {
    * the bv.sync write fails (the push then skips that key); a save's write-ahead restores its stamps the same way.
    */
 
-  /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
+  /**
+   * Under the lock of this instance: none of its saves sits between a mark and its document. A pending stamp of another
+   * instance's save in flight can still show up here; it is not proven by the stored body, so the key is pushed at its
+   * proven version (or the seed/clock version for pre-sync data) and the other instance's own flow settles it.
+   */
   private snapshotDocs(): { sent: Map<DocKey, number>; docs: SyncDoc[] } {
     const sent = new Map(this.dirty);
     const docs: SyncDoc[] = [];
@@ -647,20 +658,16 @@ export class SyncingRepository implements SaveRepository {
    * brought back (a redundant push at worst). See `update`.
    */
   private writeOutbox(): boolean {
-    let merged: ReturnType<typeof storedOutbox> | null = null;
+    const out: { merged?: Outbox } = {};
     const ok = this.update(rest => {
-      const fresh = storedOutbox(rest);
-      for (const [key, stamp] of this.stamps) if (JSON.stringify(stamp) !== this.synced.stamps.get(key)) fresh.stamps.set(key, stamp);
-      for (const key of this.synced.stamps.keys()) if (!this.stamps.has(key)) fresh.stamps.delete(key);
-      for (const key of this.dirty.keys()) if (!this.synced.keys.has(key)) fresh.keys.add(key);
-      for (const key of this.synced.keys) if (!this.dirty.has(key)) fresh.keys.delete(key);
+      const merged = mergeOutbox(storedOutbox(rest), { keys: new Set(this.dirty.keys()), stamps: this.stamps }, this.synced);
       delete rest.keys; delete rest.stamps;
-      if (fresh.keys.size > 0) rest.keys = [...fresh.keys];
-      if (fresh.stamps.size > 0) rest.stamps = Object.fromEntries(fresh.stamps);
-      merged = fresh;
+      if (merged.keys.size > 0) rest.keys = [...merged.keys];
+      if (merged.stamps.size > 0) rest.stamps = Object.fromEntries(merged.stamps);
+      out.merged = merged;
     });
-    if (ok && merged) {
-      const { keys, stamps } = merged as ReturnType<typeof storedOutbox>;
+    if (ok && out.merged) {
+      const { keys, stamps } = out.merged;
       for (const key of keys) if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
       for (const [key, stamp] of stamps) this.stamps.set(key, stamp);
       this.synced = {
@@ -778,8 +785,31 @@ function canonical(v: unknown): unknown {
   return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]));
 }
 
+type Outbox = { keys: Set<DocKey>; stamps: Map<DocKey, Stamp> };
+/** What this instance last read from or wrote to `bv.sync` (stamps serialized), the baseline of its own changes. */
+type Synced = { stamps: Map<DocKey, string>; keys: Set<DocKey> };
+
+/**
+ * Apply what `mine` changed since `synced` on top of the freshly read `stored` outbox, so another instance's marks and
+ * stamps survive. A mark is removed only if this instance dropped it and the key's stored stamp is still the one it
+ * synced: a different stamp means another instance wrote the key meanwhile (for example re-set the mark during this
+ * instance's push), and that write still has to go out. An entry this instance did not change stays as stored.
+ */
+function mergeOutbox(stored: Outbox, mine: Outbox, synced: Synced): Outbox {
+  const keys = new Set(stored.keys), stamps = new Map(stored.stamps);
+  for (const [key, stamp] of mine.stamps) if (JSON.stringify(stamp) !== synced.stamps.get(key)) stamps.set(key, stamp);
+  for (const key of synced.stamps.keys()) if (!mine.stamps.has(key)) stamps.delete(key);
+  for (const key of mine.keys) if (!synced.keys.has(key)) keys.add(key);
+  for (const key of synced.keys) {
+    if (mine.keys.has(key)) continue;
+    const storedStamp = stored.stamps.get(key);
+    if ((storedStamp === undefined ? undefined : JSON.stringify(storedStamp)) === synced.stamps.get(key)) keys.delete(key);
+  }
+  return { keys, stamps };
+}
+
 /** The valid marks and stamps in a parsed `bv.sync` value; anything else in it is not this layer's to keep. */
-function storedOutbox(parsed: { keys?: unknown; stamps?: unknown }): { keys: Set<DocKey>; stamps: Map<DocKey, Stamp> } {
+function storedOutbox(parsed: { keys?: unknown; stamps?: unknown }): Outbox {
   const keys = new Set<DocKey>(), stamps = new Map<DocKey, Stamp>();
   if (Array.isArray(parsed.keys)) for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key)) keys.add(key as DocKey);
   if (isRecord(parsed.stamps)) {
