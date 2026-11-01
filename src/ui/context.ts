@@ -7,6 +7,8 @@ import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
+import type { ItemSlot } from '../data/items';
+import type { InventoryHandle } from './screens/inventory';
 
 /**
  * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
@@ -85,6 +87,10 @@ export interface UiActions {
   newRound(): void;
   /** Spielende: Hauptmenü. */
   exitToMenu(): void;
+  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
+  equipItem(id: string): void;
+  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
+  unequipSlot(slot: ItemSlot): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
 }
@@ -94,6 +100,7 @@ export interface ScreenRegistry {
   matchSetup?: ScreenHandle;
   tournamentSetup?: TournamentSetupHandle;
   gameOver?: ScreenHandle;
+  inventory?: InventoryHandle;
 }
 
 export interface UiContext {

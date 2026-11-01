@@ -34,15 +34,20 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament'): string {
   });
 }
 
-const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament'): Record<string, string> => ({
+const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = profile): Record<string, string> => ({
   'bv.settings': settings(mode),
-  'bv.profiles': JSON.stringify([profile]),
+  'bv.profiles': JSON.stringify([p]),
   'bv.activeProfile': profile.id,
 });
 
 export const PRESETS: Record<string, Record<string, string>> = {
   empty: {},
   player: withProfile('bot'),
+  playerInventory: withProfile('bot', {
+    ...profile,
+    skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
+    inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
+  }),
   twoPlayers: withProfile('2p'),
   tournament: {
     ...withProfile('tournament'),

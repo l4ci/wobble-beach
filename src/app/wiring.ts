@@ -32,6 +32,7 @@ import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
 import { mountCredits } from '../ui/screens/credits';
+import { mountInventory } from '../ui/screens/inventory';
 import { mountSettings } from '../ui/screens/settings';
 import { mountTournamentOverlay } from '../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../ui/screens/touch-sticks';
@@ -44,7 +45,7 @@ import {
 import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, newProfile, switchProfile,
-  deleteActiveProfile, createProfile, tourRecord, recordProfileGame,
+  deleteActiveProfile, createProfile, tourRecord, recordProfileGame, equipItem, unequipSlot,
 } from './profile-service';
 
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
@@ -122,7 +123,7 @@ const uiCtx: UiContext = {
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
   actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, resumeGame, startMatch, toMainMenu, showTournament,
-    saveProfile, applyProfileToPlayer1, saveStats: saveStatsOf, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
+    saveProfile, applyProfileToPlayer1, equipItem, unequipSlot, saveStats: saveStatsOf, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
 mountTouchSticks();
@@ -137,13 +138,14 @@ const cardwrap = $('cardwrap');
 const onboarding = mountOnboarding(cardwrap, uiCtx);
 const profileScreen = mountProfile(cardwrap, uiCtx);
 const credits = mountCredits(cardwrap, uiCtx);
+const inventory = uiCtx.screens.inventory = mountInventory(cardwrap, uiCtx);
 const settingsScreen = mountSettings(cardwrap, uiCtx);
 const tournamentOverlay = mountTournamentOverlay(menuEl, uiCtx);
 const controlHint = mountControlHint();
 const gameOver = uiCtx.screens.gameOver = mountGameOver(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
-for (const s of [onboarding, profileScreen, settingsScreen, credits]) router.register(s.def, s.el);
+for (const s of [onboarding, profileScreen, settingsScreen, credits, inventory]) router.register(s.def, s.el);
 for (const s of [tournamentSetup, matchSetup, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
 // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
 function menuBack(): void {
@@ -155,6 +157,7 @@ function menuBack(): void {
     case 'm-settings': click('m-settings-back'); break;
     case 'm-profile': click('pf-back'); break;
     case 'm-credits': click('m-credits-back'); break;
+    case 'm-inventory': click('inv-back'); break;
     case 'm-tour': click('t-back'); break;
     case 'm-pause': resumeGame(); break;
     case 'tour': if (tour.stage === 'done') $('t-abort').click(); break;   // laufendes Turnier: Esc bricht nicht ab
@@ -217,7 +220,7 @@ export function openMenu(kind: 'start' | 'pause'): void {
   app.ui.menuMode = kind; menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none';
   router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
   if (kind !== 'pause' && !S.profile) onboarding.render();
-  if (kind !== 'pause') { $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else { pauseMenu.render(); replay($('m-pause')); }
+  if (kind !== 'pause') { mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else { pauseMenu.render(); replay($('m-pause')); }
   releasePointerLock();
   inputApi.resetAll();
 }

@@ -234,6 +234,13 @@ export const SCENARIOS: Scenario[] = [
       },
     ];
   }),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
+    run: async (page) => {
+      await click(page, '#m-inv1');
+      await tick(page, 2);
+    },
+  })),
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];

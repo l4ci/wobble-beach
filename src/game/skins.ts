@@ -15,3 +15,9 @@ export function assignMenuSkins(app: AppState, profile: Profile | null): void {
   app.session.skins[0] = copy(profile?.skin);
   app.session.skins[1] = defaultSkinRef();
 }
+
+/** Ausrüsten im Menü: das Profil trägt den neuen Skin und die Menüfigur wechselt sofort. Speichern ruft der Aufrufer. */
+export function equipSkin(app: AppState, profile: Profile, skin: SkinRef): void {
+  profile.skin = copy(skin);
+  assignMenuSkins(app, profile);
+}
