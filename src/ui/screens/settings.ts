@@ -1,4 +1,4 @@
-import type { UiContext } from '../context';
+import type { UiContext, SettingsFrom } from '../context';
 import type { ScreenDef } from '../router';
 import type { Device, FxFlags } from '../../storage/types';
 import { audio } from '../../audio/context';
@@ -27,12 +27,12 @@ const HTML = `<div id="m-settings" class="cv" hidden>
 
 export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
 
-export interface SettingsHandle extends ScreenHandle { show(from: string): void }
+export interface SettingsHandle extends ScreenHandle { show(from: SettingsFrom): void }
 
 export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let settingsFrom = 'step1';
+  let settingsFrom: SettingsFrom = 'step1';
 
   function renderSettings(): void {
     $('m-title').textContent = 'Einstellungen';
@@ -51,12 +51,12 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
     }
   }
-  function show(from: string): void {
+  function show(from: SettingsFrom): void {
     settingsFrom = from; ctx.router.show('m-settings'); renderSettings();
   }
   function settingsBack(): void {
     if (s.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause')); }
-    else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup!.render(); }
+    else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
   }
   $('m-settings-back').addEventListener('click', settingsBack);

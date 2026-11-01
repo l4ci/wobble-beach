@@ -60,6 +60,5 @@ export function mountShop(root: HTMLElement, ctx: UiContext): ShopHandle {
   });
   $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
   function open(): void { ctx.router.show('m-shop'); $('m-title').textContent = 'Shop'; render(); }
-  ctx.screens.shop = { el, def: SHOP_DEF, render, open };
-  return ctx.screens.shop;
+  return { el, def: SHOP_DEF, render, open };
 }

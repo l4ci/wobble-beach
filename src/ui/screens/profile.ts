@@ -1,5 +1,5 @@
 import type { ColorName } from '../../data/colors';
-import type { UiContext } from '../context';
+import type { UiContext, ProfileFrom } from '../context';
 import type { ScreenDef } from '../router';
 import type { Profile } from '../../storage/types';
 import { COLORS } from '../../data/colors';
@@ -56,7 +56,7 @@ export function updateProfileButton(profile: Profile | null, level = 1): void {
 }
 
 export interface ProfileHandle extends ScreenHandle {
-  show(from: string, tab?: string): void;
+  show(from: ProfileFrom, tab?: string): void;
   setTab(t: string): void;
 }
 
@@ -64,7 +64,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let pfTab = 'settings', pfDirty = false;
-  let profileFrom = 'step1';
+  let profileFrom: ProfileFrom = 'step1';
 
   function pfBackLabel(): string { return pfTab !== 'settings' ? 'Schließen' : pfDirty ? 'Speichern & schließen' : 'Auswählen'; }
   function renderProfile(): void {
@@ -119,7 +119,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('pf-back').textContent = pfBackLabel();
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
   }
-  function showProfile(from: string, tab?: string): void {
+  function showProfile(from: ProfileFrom, tab?: string): void {
     profileFrom = from; pfDirty = false; ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab || 'settings');
   }
 
@@ -127,8 +127,8 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   $('pf-back').addEventListener('click', () => {
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
     if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
-    if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup!.render(); }
-    else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup!.syncProfiles(); ctx.screens.tournamentSetup!.render(); }
+    if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); }
+    else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.syncProfiles(); ctx.screens.tournamentSetup.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
     updateProfileButton(s.profile, s.profile ? levelFor(s.stats[s.profile.id]?.xp ?? 0) : 1);
   });

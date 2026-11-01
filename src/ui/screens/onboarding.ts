@@ -42,7 +42,7 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle
   $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; });
   $('ob-go').addEventListener('click', () => {
     const profile = ctx.actions.createProfile(draft!);
-    ctx.router.show('m-step1'); updateProfileButton(profile); ctx.screens.mainMenu?.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
+    ctx.router.show('m-step1'); updateProfileButton(profile); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
   });
   return { el, def: ONBOARDING_DEF, render: renderOnboard };

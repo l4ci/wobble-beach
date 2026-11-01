@@ -52,10 +52,9 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   }
   $('m-inv1').addEventListener('click', () => {
     if (!ctx.session.profile) { toast('Inventar: erst ein Profil anlegen.'); return; }
-    ctx.screens.inventory!.show();
+    ctx.screens.inventory.show();
   });
   render();
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
-  ctx.screens.mainMenu = handle;
   return handle;
 }
