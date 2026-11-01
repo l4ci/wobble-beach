@@ -286,12 +286,12 @@ describe('SyncingRepository profiles and stats', () => {
     const set = meta.set; meta.set = (k, v) => { writes.push(k === 'bv.sync' ? `sync:${JSON.stringify(JSON.parse(v).stamps)}` : k); set(k, v); };
     const { repo } = setup({ meta });
     await repo.saveStreak(2, { cur: 1, best: 1 });
-    expect(writes[0]).toBe('sync:{"streak:2":{"t":1000,"pending":true}}');
+    expect(JSON.parse(writes[0].slice(5))).toEqual({ 'streak:2': { t: 1000, pending: true, h: expect.any(String) } });
     expect(writes[1]).toBe('bv.streak.2');
     expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toEqual({ t: 1000, h: expect.any(String) });
   });
 
-  it('crash between document write and stamp confirmation: the next push uses the previous confirmed t', async () => {
+  it('crash between document write and stamp confirmation: the stored body proves the write, the push uses its t', async () => {
     const { kv: meta, fail } = brittleKv();
     const { repo, transport, env, restart, dirty } = setup({ meta });
     await repo.saveStreak(2, { cur: 1, best: 1 });
@@ -300,12 +300,54 @@ describe('SyncingRepository profiles and stats', () => {
     let syncWrites = 0;
     fail.set = k => k === 'bv.sync' && ++syncWrites > 1; // the mark goes through, the confirmation throws
     await repo.saveStreak(2, { cur: 6, best: 6 });
-    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toEqual({ t: 9000, pending: true, prev: 1000 });
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toMatchObject({ t: 9000, pending: true, prev: 1000 });
     fail.set = () => false;
     env.now = 20000;
     await restart().flush();
-    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 1000 }]);
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
     expect(dirty()).toEqual([]);
+  });
+
+  it('crash after confirmed 1000 with server at 5000: the proven local write at 9000 wins, the server version is not adopted', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed 1000
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 5000 }); // another device
+    env.now = 9000;
+    let syncWrites = 0;
+    fail.set = k => k === 'bv.sync' && ++syncWrites > 1;
+    await repo.saveStreak(2, { cur: 6, best: 6 }); // crash before confirmation
+    fail.set = () => false;
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
+    expect(transport.server.get('streak:2')).toEqual({ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('a transient read failure in the confirmation leaves the stamp pending, the push still proves it and sends its t', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, inner, transport, env } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush();
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 5000 });
+    env.now = 9000;
+    fail.get = k => k === 'bv.streak.2';
+    expect(await repo.saveStreak(2, { cur: 6, best: 6 })).toEqual({ ok: true });
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toMatchObject({ t: 9000, pending: true });
+    fail.get = () => false;
+    await repo.flush();
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(9000);
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('crash between mark and document write: the old body does not prove the pending stamp and keeps its time', async () => {
+    const { meta, transport, env, restart } = setup();
+    meta.m.set('bv.streak.2', JSON.stringify({ cur: 1, best: 1 }));
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['streak:2'], stamps: { 'streak:2': { t: 9000, pending: true, h: 'not-the-old-body', prev: 1000 } } }));
+    env.now = 20000;
+    await restart().flush();
+    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 1000 }]]);
   });
 
   it('crash before the first confirmation of a new key: pushed with updatedAt 0', async () => {
@@ -434,6 +476,44 @@ describe('SyncingRepository profiles and stats', () => {
     meta.m.set('bv.sync', JSON.stringify({ keys: ['stats:p'] }));
     await restart().flush();
     expect(transport.pushes[0][0].body).toEqual({ games: 2, extra: 'kept' });
+  });
+
+  it('an all-invalid batch keeps the mark, sends nothing, counts a failure and arms no timer', async () => {
+    const { repo, meta, transport, env, dirty } = setup();
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    meta.m.set('bv.streak.2', JSON.stringify({ cur: -1, best: 1 })); // stored but invalid
+    await env.fire();
+    expect(transport.pushes).toEqual([]);
+    expect(dirty()).toEqual(['streak:2']);
+    expect(repo.blockedKeys()).toEqual(['streak:2']);
+    expect(env.timers).toEqual([]);
+    for (let i = 0; i < 4; i++) await repo.flush();
+    expect(repo.blockedKeys()).toEqual(['streak:2']);
+    await repo.saveStreak(2, { cur: 2, best: 2 }); // fixed by the next save
+    await env.fire();
+    expect(repo.blockedKeys()).toEqual([]);
+    expect(dirty()).toEqual([]);
+  });
+
+  it('an all-invalid batch reports failing after repeated attempts', async () => {
+    const { repo, meta, statuses } = setup();
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    meta.m.set('bv.streak.2', JSON.stringify({ cur: 'x', best: 1 }));
+    for (let i = 0; i < 5; i++) await repo.flush();
+    expect(statuses).toEqual([{ kind: 'failing' }]);
+  });
+
+  it('a mixed batch pushes the valid keys, reports success for them and keeps the invalid key marked', async () => {
+    const { repo, meta, transport, env, dirty, statuses } = setup();
+    await repo.saveStreak(1, { cur: 1, best: 1 });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    meta.m.set('bv.streak.2', JSON.stringify({ cur: -1, best: 1 }));
+    await env.fire();
+    expect(transport.pushes).toEqual([[expect.objectContaining({ key: 'streak:1' })]]);
+    expect(dirty()).toEqual(['streak:2']);
+    expect(repo.blockedKeys()).toEqual(['streak:2']);
+    expect(env.timers).toEqual([]);
+    expect(statuses).toEqual([]);
   });
 
   it('drops the stamp of a tombstone once the server acknowledged it', async () => {

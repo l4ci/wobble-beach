@@ -1,7 +1,9 @@
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
-import { validateDoc } from './sync-docs';
+import { encodeProfiles } from './profile-codec';
+import { encodeStats } from './stats-codec';
+import { validateDoc, wins } from './sync-docs';
 import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
 
@@ -16,12 +18,14 @@ export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
 
 /**
  * A document's `updatedAt`, written into `bv.sync` together with its mark, before the document itself.
- * Pending (`pending: true`): the write is announced but not confirmed; `h` is `'del'` for a deletion, otherwise absent;
- * `prev` is the last confirmed `t` of the key, if the outbox had one. Confirmed: `h` is the hash of the body that was
- * written (`'del'` for a removal).
+ * Pending (`pending: true`): the write is announced but not confirmed; `h` is the hash of the intended body, computed
+ * from the exact string the write stores (`'del'` for a deletion), so the stored body proves whether the write
+ * happened. `prev` is the last confirmed `t` of the key, if the outbox had one. Confirmed: `h` is the hash of the body
+ * that was written (`'del'` for a removal).
  */
-interface Stamp { t: number; h?: string; pending?: true; prev?: number }
-interface Change { key: DocKey; del?: true }
+interface Stamp { t: number; h: string; pending?: true; prev?: number }
+/** `h`: hash of the intended stored body, `'del'` for a deletion. */
+interface Change { key: DocKey; h: string }
 /** Raw local state of a document: a parsed body, absent (tombstone), or unreadable (skipped this push). */
 type Raw = { body: unknown } | null | 'skip';
 
@@ -43,6 +47,7 @@ const DEL = 'del';
  */
 export class SyncingRepository implements SaveRepository {
   private dirty = new Map<DocKey, number>(); // key -> mark version
+  private blocked = new Set<DocKey>(); // marked keys whose local body is invalid
   private stamps = new Map<DocKey, Stamp>();
   private seq = 0;
   private known: Map<string, string> | null = null; // profile id -> serialized profile, as of the last save/load
@@ -86,9 +91,10 @@ export class SyncingRepository implements SaveRepository {
     return this.serial(async () => {
       const before = await this.knownProfiles();
       const after = snapshot(profiles);
+      const stored = new Map((JSON.parse(encodeProfiles(profiles)) as Profile[]).map(p => [p.id, p])); // as bv.identities will hold it
       const changed: Change[] = [];
-      for (const [id, raw] of after) if (before.get(id) !== raw) changed.push({ key: `profile:${id}` });
-      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, del: true });
+      for (const [id, raw] of after) if (before.get(id) !== raw) changed.push({ key: `profile:${id}`, h: hash(stored.get(id)) });
+      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, h: DEL });
       const r = await this.guarded(changed, () => this.inner.saveProfiles(profiles, activeId));
       if (r.ok) this.known = after;
       return r;
@@ -96,15 +102,15 @@ export class SyncingRepository implements SaveRepository {
   }
 
   saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `stats:${profileId}` }], () => this.inner.saveStats(profileId, s)));
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: hashOf(encodeStats(s)) }], () => this.inner.saveStats(profileId, s)));
   }
 
   deleteStats(profileId: string): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, del: true }], () => this.inner.deleteStats(profileId)));
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: DEL }], () => this.inner.deleteStats(profileId)));
   }
 
   saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `streak:${level}` }], () => this.inner.saveStreak(level, s)));
+    return this.serial(() => this.guarded([{ key: `streak:${level}`, h: hashOf(JSON.stringify(s)) }], () => this.inner.saveStreak(level, s)));
   }
 
   /** Push everything marked now. Never rejects; concurrent calls share the running push. */
@@ -140,11 +146,11 @@ export class SyncingRepository implements SaveRepository {
    */
   private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
     if (changes.length === 0) return write();
-    for (const { key, del } of changes) {
+    for (const { key, h } of changes) {
       this.dirty.set(key, ++this.seq);
       const old = this.stamps.get(key);
       const prev = old?.pending ? old.prev : old?.t;
-      this.stamps.set(key, { t: this.bump(), pending: true, ...(del ? { h: DEL } : {}), ...(prev !== undefined ? { prev } : {}) });
+      this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}) });
     }
     if (!this.writeOutbox()) return { ok: false, reason: 'local' };
     const r = await write();
@@ -155,14 +161,15 @@ export class SyncingRepository implements SaveRepository {
     return r;
   }
 
-  /** Confirm pending stamps with the hash of what is now stored (best effort: an unconfirmed stamp pushes its `prev`). */
+  /**
+   * Confirm pending stamps whose intended body is now stored (best effort: a pending stamp left behind is proven or
+   * disproven against the stored body at push time).
+   */
   private confirm(keys: DocKey[]): void {
     const raw = this.readRaw(keys);
     for (const key of keys) {
       const s = this.stamps.get(key), r = raw.get(key);
-      if (!s?.pending || r === 'skip' || r === undefined) continue;
-      if (r === null && s.h !== DEL) continue; // a save that left nothing behind stays pending
-      this.stamps.set(key, { t: s.t, h: r === null ? DEL : hash(r.body) });
+      if (s?.pending && r !== undefined && r !== 'skip' && rawHash(r) === s.h) this.stamps.set(key, { t: s.t, h: s.h });
     }
     this.writeOutbox();
   }
@@ -180,7 +187,9 @@ export class SyncingRepository implements SaveRepository {
         const { sent, docs } = await this.serial(async () => this.snapshotDocs());
         if (sent.size === 0) return;
         if (docs.length === 0) {
-          if ([...sent].some(([k, v]) => this.dirty.get(k) === v)) { this.fail(null); return; } // only unreadable keys left
+          const left = [...sent].filter(([k, v]) => this.dirty.get(k) === v).map(([k]) => k);
+          if (left.some(k => !this.blocked.has(k))) { this.fail(null); return; } // unreadable keys: back off
+          if (left.length > 0) { this.fail(null, false); return; } // only invalid keys: no timer, the next save retries
           continue;
         }
         const { reply, error } = await this.send(docs);
@@ -195,8 +204,8 @@ export class SyncingRepository implements SaveRepository {
   /*
    * Recovery invariants (a crash at each point, then a reload and a push):
    * 1. before the mark write: nothing changed locally or in the cloud.
-   * 2. after the mark, before the document write: the old body (or absence) goes out with the previous confirmed `t`, or 0.
-   * 3. after the document write, before confirmation: the new body goes out with the previous confirmed `t`, or 0.
+   * 2. after the mark, before the document write: the old body does not match the pending hash: previous confirmed `t`, or 0.
+   * 3. after the document write, before confirmation: the stored body matches the pending hash, so it goes out with its `t`.
    * 4. after confirmation: the body goes out with its save-time `t`; after a removal, the tombstone with its delete-time `t`.
    * 5. after the push, before the ack is persisted: the same body and `t` again, a server no-op. Unreadable keys are skipped.
    */
@@ -208,11 +217,12 @@ export class SyncingRepository implements SaveRepository {
     if (sent.size === 0) return { sent, docs };
     const raw = this.readRaw([...sent.keys()]);
     let stampsChanged = false;
-    for (const [key, version] of sent) {
+    for (const key of sent.keys()) {
       const r = raw.get(key)!;
       if (r === 'skip') continue; // stays marked; settle reports the push failing, so it backs off
       const body = r === null ? null : r.body;
-      if (!validateDoc({ key, body, updatedAt: 0 })) { this.dropIfUnchanged(key, version); continue; } // never accepted
+      if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
+      this.blocked.delete(key);
       const h = body === null ? DEL : hash(body);
       const s = this.stamps.get(key);
       const t = pushTime(s, h);
@@ -297,6 +307,8 @@ export class SyncingRepository implements SaveRepository {
       if (version === undefined) continue;
       const ok = await this.serial(async () => {
         if (this.dirty.get(server.key) !== version) return true; // marked again meanwhile: the next push competes
+        const local = this.provenPending(server.key);
+        if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
         if (!(await this.adopt(server))) return false;
         this.dropIfUnchanged(server.key, version);
         return true;
@@ -305,12 +317,24 @@ export class SyncingRepository implements SaveRepository {
     }
     this.writeOutbox();
     if (!adoptedAll) return false;
-    for (const [key, v] of sent) if (!answered.has(key) && this.dirty.get(key) === v) return false;
+    for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && this.dirty.get(key) === v) return false;
     return true;
   }
 
+  /** The local document of a key whose pending stamp is proven by the stored body, as a versioned doc; else null. */
+  private provenPending(key: DocKey): SyncDoc | null {
+    const s = this.stamps.get(key);
+    if (!s?.pending) return null;
+    const r = this.readRaw([key]).get(key);
+    if (r === undefined || r === 'skip' || rawHash(r) !== s.h) return null;
+    return { key, body: r === null ? null : r.body, updatedAt: s.t };
+  }
+
+  /** Marked keys whose local body fails validation: kept marked and skipped by every push until they change. */
+  blockedKeys(): DocKey[] { return [...this.blocked].filter(k => this.dirty.has(k)); }
+
   private dropIfUnchanged(key: DocKey, version: number | undefined): void {
-    if (version !== undefined && this.dirty.get(key) === version) this.dirty.delete(key);
+    if (version !== undefined && this.dirty.get(key) === version) { this.dirty.delete(key); this.blocked.delete(key); }
   }
 
   /** Write a winning server document into the inner store without marking it, and take over its stamp. */
@@ -338,13 +362,16 @@ export class SyncingRepository implements SaveRepository {
     this.report();
   }
 
-  /** Every failure backs off; 401 and a single document over the size limit also report `failing` at once. */
-  private fail(e: unknown): void {
+  /**
+   * Every failure counts; it backs off unless only invalid keys failed (`backoff` false). 401 and a single document over
+   * the size limit also report `failing` at once.
+   */
+  private fail(e: unknown, backoff = true): void {
     this.failures++;
     const status = e instanceof TransportError ? e.status : undefined;
     if (this.failures >= FAILING_AFTER || status === 401 || status === 413) this.netFailing = true;
     this.report();
-    this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
+    if (backoff) this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
   }
 
   /** Emit on transitions only: failing once, ok once on recovery. */
@@ -408,28 +435,29 @@ const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typ
 
 /**
  * `updatedAt` for a push of a body with hash `h`; never a fresh clock value. Confirmed: its `t` (a hash mismatch can
- * only come from a write outside this layer, and `t` is still the last confirmed time). A pending deletion whose key is
- * gone: its delete-time `t`. Any other pending stamp is a crash or failed write between mark and confirmation: the
- * previous confirmed `t`, or 0. So a save made right at a crash may lose to the cloud, but never beats another device's
- * newer edit.
+ * only come from a write outside this layer, and `t` is still the last confirmed time). Pending and the stored body
+ * matches the intended hash (absence for a deletion): the write happened, so its own `t`. Pending without a match: the
+ * write never happened (crash or failed write after the mark), so the previous confirmed `t`, or 0; the stored body is
+ * the old one and goes out with the time it already had.
  */
 function pushTime(s: Stamp | undefined, h: string): number {
   if (!s) return 0;
-  if (!s.pending) return s.t;
-  if (s.h === DEL && h === DEL) return s.t;
+  if (!s.pending || s.h === h) return s.t;
   return s.prev ?? 0;
 }
+
+const rawHash = (r: { body: unknown } | null): string => r === null ? DEL : hash(r.body);
+/** Hash of the body a stored string parses to (what the raw read will see). */
+const hashOf = (stored: string): string => hash(JSON.parse(stored));
 
 function readStamp(v: unknown): Stamp | null {
   if (!isRecord(v) || !Number.isFinite(v.t)) return null;
   const t = v.t as number;
-  if (v.pending === true) {
-    const s: Stamp = { t, pending: true };
-    if (v.h === DEL) s.h = DEL;
-    if (Number.isFinite(v.prev)) s.prev = v.prev as number;
-    return s;
-  }
-  return typeof v.h === 'string' ? { t, h: v.h } : null;
+  if (typeof v.h !== 'string') return null;
+  if (v.pending !== true) return { t, h: v.h };
+  const s: Stamp = { t, h: v.h, pending: true };
+  if (Number.isFinite(v.prev)) s.prev = v.prev as number;
+  return s;
 }
 
 const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
