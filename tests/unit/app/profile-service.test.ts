@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
 // Same technique as save-reporter.test.ts: only the DOM-bound leaves are mocked, profile-service itself is real.
@@ -35,6 +35,8 @@ import type { MatchStats } from '../../../src/sim/types';
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 /** Lets the 600 ms toast timers run. */
 const afterToasts = () => vi.advanceTimersByTimeAsync(700);
+
+afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('match end through the host path (profile-service + MemoryRepository)', () => {
   beforeEach(() => {
@@ -105,5 +107,21 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(stats.gold).toBeGreaterThan(goldBefore);
     expect(await repo.loadStats(winner.id)).toMatchObject({ tournaments: 1, tournamentWins: 1 });
     await afterToasts();
+  });
+
+  it('reads each profile side’s local hour independently across the owl cutoff', async () => {
+    const left = createProfile({ name: 'Left', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const right = createProfile({ name: 'Right', color: 'Pink', device: 'arrows', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = '2p'; S.setsMode = 1; S.coopProf = [left.id, right.id];
+    S.match.score = [15, 10]; S.match.sets = [1, 0];
+    vi.spyOn(Date.prototype, 'getHours').mockReturnValueOnce(4).mockReturnValueOnce(5);
+
+    recordProfileGame(0, ST);
+
+    expect(S.stats[left.id].secret.owl).toBe(1);
+    expect(S.stats[right.id].secret.owl).toBeUndefined();
+    expect(await repo.loadStats(left.id)).toMatchObject({ games: 1, secret: { owl: 1 } });
+    expect(await repo.loadStats(right.id)).toMatchObject({ games: 1 });
+    expect((await repo.loadStats(right.id)).secret.owl).toBeUndefined();
   });
 });
