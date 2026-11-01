@@ -96,7 +96,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'credits',
     preset: 'player',
     viewport: 'desktop',
-    compare: 'legacy',
+    compare: 'ref',
     run: async (page) => {
       await click(page, '#m-credits1');
       await tick(page, 2);

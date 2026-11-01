@@ -8,7 +8,7 @@ import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
 import { tourRandomColors } from '../tournament/bracket';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
-import { assignSkins } from './skins';
+import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -172,6 +172,7 @@ export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openM
   const s = app.session;
   s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0; resetFaces(s.faces);
   for (const b of s.match.blobs) { b.face = null; b.shrinkT = 0; }
+  assignMenuSkins(app, s.profile);
   deps.openMenu('start');
 }
 export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {

@@ -1,21 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
-import { assignSkins, DEFAULT_SKIN } from '../../../src/game/skins';
+import { assignMenuSkins, assignSkins } from '../../../src/game/skins';
+import { defaultSkinRef } from '../../../src/storage/skin';
 import { seededRng } from '../../../src/sim/rng';
 import type { Profile } from '../../../src/storage/types';
 
-describe('assignSkins', () => {
-  it('side 0 gets the profile skin, side without profile gets the default', () => {
-    const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
-    const skin = { id: 'plain', parts: ['cap'] };
-    const prof = { skin } as Profile;
+const mk = () => createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+const skin = { id: 'plain', parts: ['cap'] };
+const prof = { skin } as Profile;
+
+describe('skins', () => {
+  it('assignSkins: profile side wears a copy of its skin, other side the default', () => {
+    const app = mk();
     assignSkins(app, i => (i === 0 ? prof : null));
     expect(app.session.skins[0]).toEqual(skin);
-    expect(app.session.skins[1]).toEqual(DEFAULT_SKIN);
+    expect(app.session.skins[0]).not.toBe(skin);
+    expect(app.session.skins[0].parts).not.toBe(skin.parts);
+    expect(app.session.skins[1]).toEqual(defaultSkinRef());
   });
-  it('starts with default skins', () => {
-    const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
-    expect(app.session.skins).toEqual([DEFAULT_SKIN, DEFAULT_SKIN]);
+  it('assignMenuSkins: active profile on side 0, default on side 1; null -> both default', () => {
+    const app = mk();
+    assignMenuSkins(app, prof);
+    expect(app.session.skins).toEqual([skin, defaultSkinRef()]);
+    expect(app.session.skins[0]).not.toBe(skin);
+    assignMenuSkins(app, null);
+    expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
+  });
+  it('starts with distinct default skins', () => {
+    const app = mk();
+    expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
     expect(app.session.skins[0]).not.toBe(app.session.skins[1]);
   });
 });

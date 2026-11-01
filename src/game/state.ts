@@ -8,7 +8,7 @@ import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { MatchState, Phase } from '../sim/types';
-import { DEFAULT_SKIN } from './skins';
+import { defaultSkinRef } from '../storage/skin';
 import type { Device, SkinRef, FxFlags, Profile, ProfileRef, Streak } from '../storage/types';
 import { newTournament, type Tournament } from '../tournament/model';
 
@@ -92,7 +92,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     fxState: createFxState(),
     hud: { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null },
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
-    skins: [{ ...DEFAULT_SKIN, parts: [] }, { ...DEFAULT_SKIN, parts: [] }],
+    skins: [defaultSkinRef(), defaultSkinRef()],
   };
   return { session, ui: { menuMode: 'start' } };
 }

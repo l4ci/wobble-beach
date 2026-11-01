@@ -12,7 +12,8 @@ import type { OnboardDraft } from '../ui/screens/onboarding';
 import { hasFine } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
-import { S, devs, playerNames, tour, match, applyColors, applyBallChoice } from './host';
+import { app, S, devs, playerNames, tour, match, applyColors, applyBallChoice } from './host';
+import { assignMenuSkins } from '../game/skins';
 import { saveProfile } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
@@ -58,6 +59,7 @@ export function applyCoopProfiles(): void {
   if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor]);
 }
 export function applyProfileToPlayer1(): void {
+  assignMenuSkins(app, S.profile);
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
   if (hasFine || S.profile.device === 'touch' || S.profile.device === 'auto') devs[0] = S.profile.device;

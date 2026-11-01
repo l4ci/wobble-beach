@@ -1,13 +1,14 @@
 import { COLORS } from '../data/colors';
 import { newProfileStats } from '../profile/model';
+import { defaultSkinRef } from './skin';
 import type { Device, Profile, SkinRef } from './types';
 
 export { newProfileStats };
 
 function normSkin(s: unknown): SkinRef {
-  // legacy: stored JSON is untyped
+  // legacy: stored JSON is untyped; the cast only reads `id`/`parts`, both checked below
   const o = s as Record<string, any> | null;
-  if (!o || typeof o.id !== 'string') return { id: 'bumps', parts: [] };
+  if (!o || typeof o.id !== 'string') return defaultSkinRef();
   return { id: o.id, parts: Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [] };
 }
 

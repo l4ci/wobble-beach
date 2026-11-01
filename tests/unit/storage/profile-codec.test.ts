@@ -44,6 +44,8 @@ describe('profile codec', () => {
     const def = { id: 'bumps', parts: [] };
     expect(normProfile({ name: 'A' }, id)!.skin).toEqual(def);
     expect(normProfile({ name: 'A', skin: { id: 7, parts: 'x' } }, id)!.skin).toEqual(def);
+    expect(normProfile({ name: 'A', skin: null }, id)!.skin).toEqual(def);
+    expect(normProfile({ name: 'A', skin: 'x' }, id)!.skin).toEqual(def);
     const p = normProfile({ name: 'A', skin: { id: 'plain', parts: ['cap', 3] } }, id)!;
     expect(p.skin).toEqual({ id: 'plain', parts: ['cap'] });
     const r = decodeProfiles(encodeProfiles([p]), null, null, id);

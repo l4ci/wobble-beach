@@ -12,7 +12,7 @@ import { sceneFx } from '../fx/scene-fx';
 import { view, resize } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
-import { installDebugHook } from './debug-hook';
+import { createDebugApi, installDebugHook } from './debug-hook';
 import { resolveSkin } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
@@ -87,10 +87,7 @@ export function step(): void {
 }
 
 // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
-installDebugHook(location.search, {
-  setFaces: k => { for (const i of [0, 1] as const) { S.faces[i].kind = k[i]; S.faces[i].framesLeft = -1; } },
-  setSkins: r => { for (const i of [0, 1] as const) S.skins[i] = r[i]; },
-}, window);
+installDebugHook(location.search, createDebugApi(S), window);
 
 // ---------- Zeichnen ----------
 function buildScene(): Scene {
