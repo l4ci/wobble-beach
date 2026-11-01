@@ -107,7 +107,7 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
       // Karten nur bei neuem Award-Tupel bauen (pro Spiel ein neues): render() läuft jeden Frame, die Animation darf nicht neu starten
       if (shownAwards !== ctx.session.lastAwards) {
         shownAwards = ctx.session.lastAwards;
-        awards.replaceChildren(); el.classList.toggle('hasawards', awardCards(ctx.session.lastAwards).length > 0);
+        awards.replaceChildren(); el.classList.toggle('hasawards', awardCards(ctx.session.lastAwards).length > 0); el.classList.toggle('twoawards', awardCards(ctx.session.lastAwards).length > 1);
         for (const a of awardCards(ctx.session.lastAwards)) {
           awards.insertAdjacentHTML('beforeend', cardHtml(a, levelSegments(a.xpBefore, a.xpAfter)));
           animateCard(awards.lastElementChild as HTMLElement, levelSegments(a.xpBefore, a.xpAfter));

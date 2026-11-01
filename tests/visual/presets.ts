@@ -53,6 +53,12 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
   playerDonut: withProfile('bot', profile, 13),
   twoPlayers: withProfile('2p'),
+  /** Beide Seiten mit Profil: das Spielende zeigt zwei Belohnungskarten. */
+  twoProfiles: {
+    ...withProfile('2p'),
+    'bv.settings': settings('2p').replace('["__active",null]', '["prof0001","prof0002"]'),
+    'bv.profiles': JSON.stringify([profile, { ...profile, id: 'prof0002', name: 'Gast', color: 'Orange', skin: { id: 'plain', parts: [] } }]),
+  },
   tournament: {
     ...withProfile('tournament'),
     'bv.tourPlayers': JSON.stringify([

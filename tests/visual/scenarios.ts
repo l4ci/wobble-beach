@@ -208,6 +208,15 @@ export const SCENARIOS: Scenario[] = [
     }];
   }),
   {
+    name: 'game-over-mobile-2p', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1',
+    run: async (page) => {
+      await reachGameOver(page);
+      await tick(page, 100);
+      await finishAnimations(page);
+      await page.evaluate(() => document.getElementById('help')?.remove());   // Touch-Hinweis liegt sonst über den Buttons
+    },
+  },
+  {
     name: 'pause-over', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
       await reachGameOver(page);

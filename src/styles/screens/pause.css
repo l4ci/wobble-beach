@@ -27,6 +27,11 @@
     .award{padding:3px 12px;gap:2px;border-radius:14px;box-shadow:0 4px 0 var(--ink),0 8px 16px rgba(0,0,0,.25)}
     .award .row{font-size:12px}
     .award .plus{font-size:18px}
+    /* Zwei Karten nebeneinander: die Stapelhöhe wächst nicht mit der zweiten Karte */
+    #gameover.twoawards .awards{flex-direction:row;gap:6px;width:min(420px,96vw)}
+    #gameover.twoawards .award{flex:1 1 0;min-width:0;padding:3px 8px}
+    #gameover.twoawards .award .plus{font-size:14px}
+    #gameover.twoawards .award .xpline>span:last-child{display:none}
   }
   .award .lvnum{display:inline-grid;color:var(--ink)}
   .award .lvnum b{grid-area:1/1;display:inline-block}

@@ -61,17 +61,19 @@ describe('barKeyframes (#73 AC-3/AC-4)', () => {
     expect(kf[1].offset).toBe(kf[2].offset);
     expect(kf.at(-1)!.offset).toBe(1);
   });
-  it('Zuwachs genau auf der Schwelle: Pop-Zeit bleibt, Offsets steigen strikt', () => {
+  it('Zuwachs genau auf der Schwelle: Pop-Fenster hat volle Länge', () => {
     const segs = levelSegments(0, 100), j = jumpOffset(segs)!;
-    expect(j).toBeLessThan(1);
-    const offs = barKeyframes(segs).map(k => k.offset!), ups = offs.filter((o, i) => i === 0 || o > offs[i - 1]);
-    expect(ups.at(-1)).toBe(1);
-    expect(j + POP_SHARE).toBeLessThanOrEqual(1);
-    expect(offs.at(-1)! - offs.at(-2)!).toBeGreaterThan(0);
+    expect(1 - j).toBeCloseTo(POP_SHARE, 10);
+    expect(barKeyframes(segs).map(k => k.offset)).toEqual([0, j, j, j, 1]);
   });
   it('Mehrfach-Level-Up bleibt EINE Folge mit je einem Sprung pro Level', () => {
     const w = widths(barKeyframes(levelSegments(90, 1600)));
     expect(w.filter((x, i) => x === '100%' && w[i + 1] === '0%')).toHaveLength(4);
     expect(w.at(-1)).toBe('0%');
+    const offs = barKeyframes(levelSegments(90, 1600)).map(k => k.offset!);
+    expect(offs.every((o, i) => i === 0 || o >= offs[i - 1])).toBe(true);
+    expect(offs.at(-1)).toBe(1);
+    expect(offs.at(-2)!).toBeCloseTo(1 - POP_SHARE, 10);
+    expect(offs[1]).toBeCloseTo(jumpOffset(levelSegments(90, 1600))!, 10);
   });
 });
