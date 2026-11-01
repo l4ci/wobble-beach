@@ -1,0 +1,80 @@
+import { DIFF } from '../config/difficulty';
+import { BALL_STYLE_COUNT } from '../config/constants';
+import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
+import { COLORS } from '../data/colors';
+import type { ColorName } from '../data/colors';
+import type { Device, FxFlags, Settings, TourPlayerSeed } from './types';
+
+const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
+
+export function defaultSettings(): Settings {
+  return {
+    level: 1, setsMode: 1, turbo: false, targetScore: 15,
+    devs: ['auto', 'arrows'],
+    playerColor: 'Orange', botColorChoice: 'random',
+    muted: false, vibration: true,
+    fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
+    mode: 'bot',
+    playerNames: ['', ''],
+    tourFormat: 'single',
+    ballChoice: 'random',
+    coopProf: ['__active', null],
+    custom: { ...CUSTOM_DEFAULT },
+  };
+}
+
+const isColor = (v: unknown): v is ColorName => typeof v === 'string' && Object.prototype.hasOwnProperty.call(COLORS, v);
+
+function parse(raw: string | null): unknown {
+  if (raw === null) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+/** Field-by-field validation as the legacy loadSettings did; invalid JSON or fields yield `defaults`. */
+export function decodeSettings(raw: string | null, defaults: Settings): Settings {
+  const st = parse(raw) as Record<string, any> | null;
+  const out: Settings = { ...defaults, devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
+  if (!st || typeof st !== 'object') return out;
+  if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
+  if (st.setsMode === 1 || st.setsMode === 3) out.setsMode = st.setsMode;
+  out.turbo = !!st.turbo; out.targetScore = out.turbo ? 10 : 15;
+  // legacy: devs not whitelisted
+  if (Array.isArray(st.devs) && st.devs.length === 2) out.devs = [st.devs[0] as Device, st.devs[1] as Device];
+  if (st.playerColor === 'random' || isColor(st.playerColor)) out.playerColor = st.playerColor;
+  if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
+  out.muted = !!st.muted; out.vibration = st.vibration !== false;
+  if (st.fx) for (const k of Object.keys(out.fx) as (keyof FxFlags)[]) if (typeof st.fx[k] === 'boolean') out.fx[k] = st.fx[k];
+  if (MODES.includes(st.mode)) out.mode = st.mode;
+  if (st.tourFormat === 'double' || st.tourFormat === 'single') out.tourFormat = st.tourFormat;
+  if (st.custom && typeof st.custom === 'object') out.custom = Object.assign({}, CUSTOM_DEFAULT, st.custom) as CustomRules;
+  if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];
+  else if (st.coopUseProfile !== false) out.coopProf = ['__active', null];   // migration: old flag -> active profile
+  else out.coopProf = [null, null];
+  if (st.ballChoice === 'random' || (Number.isInteger(st.ballChoice) && st.ballChoice >= 0 && st.ballChoice < BALL_STYLE_COUNT)) out.ballChoice = st.ballChoice;
+  if (Array.isArray(st.playerNames)) st.playerNames.forEach((n: unknown, i: number) => { if (i < 2 && n) out.playerNames[i] = String(n).slice(0, 18); });
+  return out;
+}
+
+export function encodeSettings(s: Settings): string {
+  return JSON.stringify({
+    level: s.level, setsMode: s.setsMode, turbo: s.turbo, devs: s.devs, playerColor: s.playerColor, botColorChoice: s.botColorChoice,
+    muted: s.muted, vibration: s.vibration, fx: s.fx, mode: s.mode, playerNames: s.playerNames, tourFormat: s.tourFormat,
+    ballChoice: s.ballChoice, coopProf: s.coopProf, custom: s.custom,
+  });
+}
+
+/** Seeds without per-tournament stats; the caller adds those. */
+export function decodeTourPlayers(raw: string | null): TourPlayerSeed[] {
+  const tp = parse(raw);
+  if (!Array.isArray(tp)) return [];
+  return tp.filter((p) => p && p.name).map((p) => ({
+    name: String(p.name).slice(0, 18),
+    color: isColor(p.color) ? p.color : 'Orange',
+    device: (p.device || 'wasd') as Device,
+    profileId: p.profileId || (p.profile ? '__active' : null),
+  }));
+}
+
+export function encodeTourPlayers(p: TourPlayerSeed[]): string {
+  return JSON.stringify(p.map((x) => ({ name: x.name, color: x.color, device: x.device, profileId: x.profileId || null })));
+}

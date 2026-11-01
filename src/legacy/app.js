@@ -8,6 +8,8 @@ import { randomName } from '../data/names';
 import { QUIPS, quip } from '../data/quips';
 import { COUNTRIES } from '../data/countries';
 import { ACH, newProfileStats, fmtTime } from '../data/achievements';
+import { LocalStorageRepository } from '../storage/local-storage-repository';
+const repo = new LocalStorageRepository();
 // ---------- Konstanten ----------
 let BALL_R = 24;   // mutable: applyCustomRules()
 let MAX_TOUCHES = 3;
@@ -163,8 +165,7 @@ function twoHumans() { return mode === '2p' || mode === 'tournament'; }
 function nameOf(i) { return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT'); }
 let vibration = true;
 function buzz(ms) { if (!vibration) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
-function loadStreak() { try { return JSON.parse(localStorage.getItem('bv.streak.' + level)) || { cur: 0, best: 0 }; } catch (e) { return { cur: 0, best: 0 }; } }
-function saveStreak(st) { try { localStorage.setItem('bv.streak.' + level, JSON.stringify(st)); } catch (e) {} }
+const streaks = {};   // Siegesserie je Level; bei boot() aus dem Repository gefüllt, damit der Render-Pfad synchron liest
 let level = 1, targetScore = 15;
 let turbo = false;   // Turbo: 25 % schneller, Satz nur bis 10
 const fx = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false };   // Anzeige-Optionen
@@ -395,9 +396,9 @@ function gameOver(idx) {
   if (mode === 'tournament') tourRecord(idx);
   recordProfileGame(idx);
   if (mode === 'bot') {
-    const st = loadStreak();
+    const st = streaks[level];
     if (idx === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
-    saveStreak(st);
+    void repo.saveStreak(level, st);
   }
 }
 
@@ -1415,7 +1416,7 @@ function drawHUD() {
       lines.push(`Längster Ballwechsel: ${stats.longest} Berührungen`);
       lines.push(`Schmetterbälle ${stats.smashes[0]} : ${stats.smashes[1]}   ·   Vierfach-Fehler ${stats.faults[0]} : ${stats.faults[1]}`);
     }
-    if (mode === 'bot') { const st = loadStreak(); if (st.cur || st.best) lines.push(`Siegesserie: ${st.cur}   ·   Beste: ${st.best}   (${DIFF[level].name})`); }
+    if (mode === 'bot') { const st = streaks[level]; if (st.cur || st.best) lines.push(`Siegesserie: ${st.cur}   ·   Beste: ${st.best}   (${DIFF[level].name})`); }
     lines.forEach((l, i) => { ctx.strokeText(l, 0, i * LH2); ctx.fillText(l, 0, i * LH2); });
     if (zoomFx && zoomFx.hold && zoomFx.t > 30) drawContinueHint(0, lines.length * LH2 + 16 * k, 1);
     ctx.restore();
@@ -1819,25 +1820,14 @@ addEventListener('contextmenu', e => { if (!e.target.closest('#menu, #menubtn, #
 // ---------- Profil, Statistiken, Erfolge ----------
 function flagOf(code) { const c = COUNTRIES.find(x => x[0] === code); return c ? c[1].split(' ')[0] : '🏳️'; }
 let profile = null;          // { name, color, device, ball, country, stats, ach }
-let profiles = [];            // alle Profile (localStorage 'bv.profiles'); `profile` ist das aktive
+let profiles = [];            // alle Profile (Repository); `profile` ist das aktive
 let coopProf = ['__active', null];  // Lokal Coop: Profil-IDs je Seite (null = freier Name)
 function newId() { return Math.random().toString(36).slice(2, 10); }
 function normProfile(p) {
   return { id: p.id || newId(), name: String(p.name).slice(0, 18), color: COLORS[p.color] ? p.color : 'Orange', device: p.device || 'auto', ball: p.ball ?? 'random', country: p.country || 'DE', stats: Object.assign(newProfileStats(), p.stats || {}), ach: {} };
 }
 function profileById(id) { return profiles.find(p => p.id === id) || null; }
-function saveProfile() { try { localStorage.setItem('bv.profiles', JSON.stringify(profiles)); localStorage.setItem('bv.activeProfile', profile ? profile.id : ''); } catch (e) {} }
-function loadProfile() {
-  try {
-    let arr = JSON.parse(localStorage.getItem('bv.profiles') || 'null');
-    if (!Array.isArray(arr)) { const p = JSON.parse(localStorage.getItem('bv.profile') || 'null'); arr = p && p.name ? [p] : []; }   // Migration vom Einzelprofil
-    profiles = arr.filter(p => p && p.name).map(normProfile);
-    const aid = localStorage.getItem('bv.activeProfile');
-    profile = profileById(aid) || profiles[0] || null;
-    for (const p of profiles) checkAchievementsFor(p, true);
-    if (profile) saveProfile();
-  } catch (e) {}
-}
+function saveProfile() { void repo.saveProfiles(profiles, profile ? profile.id : null); }
 function setActiveProfile(p) {
   profile = p; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton();
 }
@@ -2013,37 +2003,12 @@ function showProfile(from, tab) {
 }
 let profileFrom = 'step1';
 
-// ---------- Persistenz (localStorage) ----------
-function saveSettings() {
-  try {
-    localStorage.setItem('bv.settings', JSON.stringify({ level, setsMode, turbo, devs, playerColor, botColorChoice, muted, vibration, fx, mode, playerNames, tourFormat: tour.format, ballChoice, coopProf, custom }));
-    localStorage.setItem('bv.tourPlayers', JSON.stringify(tour.players.map(p => ({ name: p.name, color: p.color, device: p.device, profileId: p.profileId || null }))));
-  } catch (e) {}
+// ---------- Persistenz (SaveRepository) ----------
+function collectSettings() {
+  return { level, setsMode, turbo, targetScore, devs: [devs[0], devs[1]], playerColor, botColorChoice, muted, vibration, fx: Object.assign({}, fx), mode, playerNames: [playerNames[0], playerNames[1]], tourFormat: tour.format, ballChoice, coopProf: [coopProf[0], coopProf[1]], custom };
 }
-function loadSettings() {
-  try {
-    const st = JSON.parse(localStorage.getItem('bv.settings') || 'null');
-    if (st) {
-      if (DIFF[st.level]) level = st.level;
-      if ([1, 3].includes(st.setsMode)) setsMode = st.setsMode;
-      turbo = !!st.turbo; targetScore = turbo ? 10 : 15;
-      if (Array.isArray(st.devs) && st.devs.length === 2) { devs[0] = st.devs[0]; devs[1] = st.devs[1]; }
-      if (st.playerColor === 'random' || COLORS[st.playerColor]) playerColor = st.playerColor;
-      if (st.botColorChoice === 'random' || COLORS[st.botColorChoice]) botColorChoice = st.botColorChoice;
-      muted = !!st.muted; vibration = st.vibration !== false;
-      if (st.fx) for (const k of Object.keys(fx)) if (typeof st.fx[k] === 'boolean') fx[k] = st.fx[k];
-      if (['bot', '2p', 'bots', 'tournament'].includes(st.mode)) mode = st.mode;
-      if (st.tourFormat === 'double' || st.tourFormat === 'single') tour.format = st.tourFormat;
-      if (st.custom && typeof st.custom === 'object') custom = Object.assign({}, CUSTOM_DEFAULT, st.custom);
-      if (Array.isArray(st.coopProf)) coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];
-      else if (st.coopUseProfile !== false) coopProf = ['__active', null];   // Migration: altes Flag → aktives Profil
-      if (st.ballChoice === 'random' || (Number.isInteger(st.ballChoice) && BALL_STYLES[st.ballChoice])) applyBallChoice(st.ballChoice);
-      if (Array.isArray(st.playerNames)) st.playerNames.forEach((n, i) => { if (i < 2 && n) playerNames[i] = String(n).slice(0, 18); });
-    }
-    const tp = JSON.parse(localStorage.getItem('bv.tourPlayers') || 'null');
-    if (Array.isArray(tp)) tour.players = tp.filter(p => p && p.name).map(p => ({ name: String(p.name).slice(0, 18), color: COLORS[p.color] ? p.color : 'Orange', device: p.device || 'wasd', stats: newPlayerStats(), profileId: p.profileId || (p.profile ? '__active' : null) }));
-  } catch (e) {}
-}
+function tourSeeds() { return tour.players.map(p => ({ name: p.name, color: p.color, device: p.device, profileId: p.profileId || null })); }
+function saveSettings() { void repo.saveSettings(collectSettings(), tourSeeds()); }
 
 // ---------- Turnier ----------
 const DEV_LABEL = { mouse: '🖱 Maus', wasd: '⌨ WASD', arrows: '⌨ ← ↑ →', touch: '👆 Touch' };
@@ -2623,14 +2588,6 @@ $('ob-go').addEventListener('click', () => {
 });
 $('m-main').addEventListener('click', () => { tour.stage = 'setup'; state = 'menu'; resetPositions(); score = [0, 0]; sets = [0, 0]; zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
 menuBtn.addEventListener('click', () => { if (state === 'menu') openMenu('start'); else pauseGame(); });
-loadSettings();
-loadProfile();
-if (coopProf[0] === '__active') coopProf[0] = profile ? profile.id : null;
-syncTourProfile();
-if (profile) { applyProfileToPlayer1(); updateProfileButton(); }
-applyColors(true);
-openMenu('start');
-
 // ---------- Skalierung ----------
 function resize() {
   const vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -2642,8 +2599,35 @@ function resize() {
   view.x0 = -view.ox / s; view.x1 = (vw - view.ox) / s;
   view.y0 = -view.oy / s; view.y1 = (vh - view.oy) / s;
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
 
-resetPositions();
-if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
-requestAnimationFrame(loop);
+
+async function boot() {
+  const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
+  for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
+  if (st) {
+    level = st.level; setsMode = st.setsMode; turbo = st.turbo; targetScore = st.targetScore;
+    devs[0] = st.devs[0]; devs[1] = st.devs[1];
+    playerColor = st.playerColor; botColorChoice = st.botColorChoice;
+    muted = st.muted; vibration = st.vibration;
+    Object.assign(fx, st.fx);
+    mode = st.mode; tour.format = st.tourFormat; custom = st.custom; coopProf = st.coopProf;
+    applyBallChoice(st.ballChoice);   // 'random' lässt ballStyle unberührt
+    playerNames[0] = st.playerNames[0]; playerNames[1] = st.playerNames[1];
+  }
+  tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
+  profiles = prof.profiles;
+  profile = profileById(prof.activeId);
+  for (const p of profiles) checkAchievementsFor(p, true);
+  if (profile) saveProfile();
+  if (coopProf[0] === '__active') coopProf[0] = profile ? profile.id : null;
+  syncTourProfile();
+  if (profile) { applyProfileToPlayer1(); updateProfileButton(); }
+  applyColors(true);
+  openMenu('start');
+  resize();
+  resetPositions();
+  if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
+  requestAnimationFrame(loop);
+}
+boot();

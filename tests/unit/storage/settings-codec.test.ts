@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from '../../../src/storage/settings-codec';
+import { fixture } from './fixtures';
+
+const D = defaultSettings();
+const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
+
+describe('decodeSettings', () => {
+  it('decodes current settings unchanged (round-trip equals input)', () => {
+    const raw = fixture('settings-current.json');
+    expect(encodeSettings(decodeSettings(raw, D))).toBe(raw);
+  });
+  it('coopUseProfile:false -> coopProf [null,null]', () => {
+    expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual([null, null]);
+  });
+  it('missing coopUseProfile -> [__active, null]', () => {
+    expect(dec({ level: 1 }).coopProf).toEqual(['__active', null]);
+  });
+  it('invalid level keeps default', () => {
+    expect(dec({ level: 99 }).level).toBe(D.level);
+    expect(dec({ level: 'x' }).level).toBe(D.level);
+  });
+  it('names cut to 18 chars', () => {
+    expect(dec({ playerNames: ['x'.repeat(30), 'Bo'] }).playerNames).toEqual(['x'.repeat(18), 'Bo']);
+  });
+  it('empty names keep the defaults', () => {
+    const d = { ...D, playerNames: ['A', 'B'] as [string, string] };
+    expect(decodeSettings(JSON.stringify({ playerNames: ['', 'C'] }), d).playerNames).toEqual(['A', 'C']);
+  });
+  it('targetScore derives from turbo', () => {
+    expect(dec({ turbo: true }).targetScore).toBe(10);
+    expect(dec({ turbo: false }).targetScore).toBe(15);
+  });
+  it('invalid JSON returns defaults', () => {
+    expect(decodeSettings('{nope', D)).toEqual(D);
+    expect(decodeSettings(null, D)).toEqual(D);
+  });
+  it('validates ballChoice, colors, mode, fx', () => {
+    expect(dec({ ballChoice: 6 }).ballChoice).toBe('random');
+    expect(dec({ ballChoice: -1 }).ballChoice).toBe('random');
+    expect(dec({ ballChoice: 5 }).ballChoice).toBe(5);
+    expect(dec({ playerColor: 'Nope' }).playerColor).toBe('Orange');
+    expect(dec({ mode: 'x' }).mode).toBe('bot');
+    expect(dec({ fx: { sun: false, sea: 'no' } }).fx).toEqual({ ...D.fx, sun: false });
+  });
+  it('merges custom rules over CUSTOM_DEFAULT', () => {
+    expect(dec({ custom: { on: true, speed: 2 } }).custom).toMatchObject({ on: true, speed: 2, points: 15 });
+  });
+});
+
+describe('tour players', () => {
+  it('old profile flag -> __active, fallbacks applied', () => {
+    const seeds = decodeTourPlayers(fixture('tourPlayers-old-profile-flag.json'));
+    expect(seeds).toEqual([
+      { name: 'Anna', color: 'Orange', device: 'wasd', profileId: '__active' },
+      { name: 'Ben', color: 'Blau', device: 'arrows', profileId: null },
+    ]);
+  });
+  it('applies fallbacks and drops nameless entries; non-array -> []', () => {
+    expect(decodeTourPlayers(JSON.stringify([{ name: 'A', color: 'zz' }, { color: 'Rot' }, null]))).toEqual([{ name: 'A', color: 'Orange', device: 'wasd', profileId: null }]);
+    expect(decodeTourPlayers('5')).toEqual([]);
+    expect(decodeTourPlayers(null)).toEqual([]);
+  });
+  it('encode round-trips', () => {
+    const raw = JSON.stringify([{ name: 'A', color: 'Rot', device: 'touch', profileId: 'p1' }]);
+    expect(encodeTourPlayers(decodeTourPlayers(raw))).toBe(raw);
+  });
+});
