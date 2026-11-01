@@ -1,7 +1,8 @@
 import type { UiContext } from '../context';
 import type { HiddenHost, ScreenDef } from '../router';
 import type { Match } from '../../tournament/model';
-import { buildBracket, isEliminated, nextMatch, podium, roundName } from '../../tournament/bracket';
+import { isEliminated, nextMatch as upcomingMatch, podium, roundName } from '../../tournament/bracket';
+import { nextMatch, startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS } from '../../data/colors';
 import { $, esc, replay } from '../dom';
@@ -9,7 +10,8 @@ import { menuBtn } from '../context';
 import { chips } from '../components/chips';
 import { flagOf } from '../components/slot';
 import { insertBefore, type ScreenHandle } from './types';
-import { DEV_LABEL, devListTour } from './tournament-setup';
+import { DEV_LABEL } from '../labels';
+import { devListTour } from '../tournament-devices';
 
 const HTML = `<div id="tour" class="hidden">
   <button class="back btn" id="t-abort">✕ Abbrechen</button>
@@ -40,7 +42,6 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
     set hidden(v) { el.classList.toggle('hidden', v); },
   };
 
-  function matchObj(m: Match) { return { a: tour.players[m.a as number], b: tour.players[m.b as number], m }; }
   function pTag(pid: number | null | undefined, cls?: string): string {
     if (pid === null || pid === undefined) return `<span class="p tbd"><span>–</span></span>`;
     const p = tour.players[pid];
@@ -52,7 +53,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       (m.score ? `<div style="text-align:right;font-size:12px;opacity:.7">${esc(m.score)}</div>` : '') + `</div>`;
   }
   function renderTournament(): void {
-    const R = tour.rounds.length, nm = nextMatch(tour);
+    const R = tour.rounds.length, nm = upcomingMatch(tour);
     let html = '';
     tour.rounds.forEach((rd, r) => { html += `<div class="round"><h4>${roundName(r, R)}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>'; });
     if (tour.third) html += `<div class="round"><h4>Platz 3</h4>${matchHtml(tour.third, tour.third === nm)}</div>`;
@@ -78,7 +79,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
         rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div>';
       $('t-next').innerHTML = '';
       go.textContent = 'NEUES TURNIER'; go.title = 'Noch einmal mit denselben Spielern'; go.disabled = false;
-      go.onclick = () => { buildBracket(tour, mathRng); renderTournament(); replay($('tour')); };
+      go.onclick = () => { startRun(tour, mathRng); renderTournament(); replay($('tour')); };
       abort.textContent = '← Hauptmenü'; abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
       return;
     }
@@ -102,7 +103,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
         chips($('t-dev-' + idx), devListTour(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, v => { p.device = v; renderTournament(); });
       });
       go.textContent = 'SPIEL STARTEN'; go.title = ''; go.disabled = false;
-      go.onclick = () => { tour.cur = matchObj(nm); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
+      go.onclick = () => { nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
     }
   }
   function show(): void { ctx.router.show('tour'); renderTournament(); replay($('tour')); }

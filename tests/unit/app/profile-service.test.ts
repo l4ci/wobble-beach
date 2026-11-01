@@ -27,7 +27,8 @@ import { repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/ho
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
 import { createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
-import { buildBracket, nextMatch, podium } from '../../../src/tournament/bracket';
+import { podium } from '../../../src/tournament/bracket';
+import { nextMatch, startRun } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
 import { defaultSettings } from '../../../src/storage/settings-codec';
@@ -85,13 +86,12 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     tour.players.splice(0, tour.players.length,
       { name: 'Bea', color: 'Pink', device: 'wasd', profileId: winner.id, stats: newPlayerStats() },
       { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
-    buildBracket(tour, seededRng(3));
-    const m = nextMatch(tour)!;
+    startRun(tour, seededRng(3));
+    const m = nextMatch(tour)!.m;
     expect(tour.stage).toBe('running');
     // Bea wins whichever side she sits on
     const beaIdx = tour.players.findIndex(pl => pl.profileId === winner.id);
     const winIdx = (m.a === beaIdx ? 0 : 1) as 0 | 1;
-    tour.cur = { a: tour.players[m.a as number], b: tour.players[m.b as number], m };
     S.match.score = winIdx === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
     const goldBefore = S.stats[winner.id].gold;
 
@@ -182,9 +182,8 @@ describe('profile write protocol (save count and order via the service interface
     tour.players.splice(0, tour.players.length,
       { name: 'Ida', color: 'Blau', device: 'wasd', profileId: a.id, stats: newPlayerStats() },
       { name: 'Jan', color: 'Pink', device: 'wasd', profileId: b.id, stats: newPlayerStats() });
-    buildBracket(tour, seededRng(3));
-    const m = nextMatch(tour)!;
-    tour.cur = { a: tour.players[m.a as number], b: tour.players[m.b as number], m };
+    startRun(tour, seededRng(3));
+    const m = nextMatch(tour)!.m;
     S.match.score = [15, 4]; S.match.sets = [1, 0];
     const saveS = vi.spyOn(repo, 'saveStats');
     tourRecord(0, ST);
