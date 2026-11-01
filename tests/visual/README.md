@@ -1,6 +1,6 @@
 # Visual regression harness
 
-26 pixel scenarios (desktop and mobile variants) plus the smoke spec.
+28 pixel scenarios (desktop and mobile variants) plus the smoke spec.
 
 Loads the built app (`dist/index.html`) and, depending on the compare mode, `legacy/Wobble Beach.html` in Chromium with identical
 deterministic stubs (fake clock, constant `Math.random`, preset localStorage) and pixel-compares
@@ -39,7 +39,7 @@ spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.m
 - `query`: optional URL query for the build page, e.g. `?wbdebug=1`.
 - The `wobble-faces` and `wobble-skins` scenarios load with `?wbdebug=1` and call `window.__wbDebug.setFaces([...])` / `setSkins([...])`
   to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
-- Still on `'legacy'`: onboarding, settings, profile-*, setup-2p, setup-tournament. All other scenarios (19, including the 4 `wobble-*` ones) are `'ref'`.
+- Still on `'legacy'`: onboarding, settings, profile-*, setup-2p, setup-tournament. All other scenarios (21, including the 6 `wobble-*` ones) are `'ref'`.
 
 ## Updating refs
 
