@@ -1,7 +1,8 @@
   html,body{margin:0;height:100%;background:#0b1a2a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   canvas{position:fixed;inset:0;display:block}
-  #version{position:fixed;right:10px;bottom:6px;font-size:11px;opacity:.5;z-index:8;pointer-events:none;font-variant-numeric:tabular-nums}
+  #version{position:fixed;left:0;right:0;text-align:center;bottom:max(18px,calc(env(safe-area-inset-bottom) + 4px));font-size:12px;font-weight:600;letter-spacing:.08em;opacity:.45;z-index:8;pointer-events:none;font-variant-numeric:tabular-nums;color:var(--ink)}
+  #menu.hidden ~ #version{display:none}   /* im Spiel steht dort die Hilfezeile */
   #menubtn{position:fixed;top:10px;right:10px;z-index:7;padding:8px 14px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink)}
   #menubtn.hidden{display:none}
   /* ===== Menü-Theme: frei über der Szene, Jelly-Look ===== */
