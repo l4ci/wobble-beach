@@ -6,7 +6,7 @@ import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide } from '../profile/stats';
-import { applyAward, gameAwards, tournamentAwards } from '../profile/economy';
+import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
@@ -24,7 +24,7 @@ const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRn
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
-  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton(S.profile);
+  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton(S.profile, p ? levelOf(p) : 1);
 }
 export function newProfile(): Profile {
   const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: (S.profile as Profile).country });
@@ -79,6 +79,9 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
 }
 
+/** Level des Profils, abgeleitet aus seinen XP. */
+export function levelOf(p: Profile): number { return levelFor(statsOf(p).xp); }
+
 export function secret(key: string, n = 1): void {
   if (!S.profile) return;
   mutateStats(S.profile, false, st => bumpSecret(st, key, n));
@@ -90,7 +93,11 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const awards = gameAwards({ winner: result.winner, score: match.score, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], award = awards[i]; if (!p) continue;
+    const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, result); if (award) applyAward(st, award); });
+    const up = levelUp(xpBefore, statsOf(p).xp);
+    if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name }), 600);
+    if (p === S.profile) updateProfileButton(p, levelOf(p));
   }
 }
 

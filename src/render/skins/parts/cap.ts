@@ -7,9 +7,10 @@ export const cap: SkinPart = {
   id: 'cap',
   anchor: 'head-top',
   draw(ctx, f) {
+    const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = FILL; ctx.strokeStyle = EDGE; ctx.lineWidth = 2.2;
+    ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2.2;
     // Schirm
     ctx.beginPath(); ctx.moveTo(10, 5); ctx.quadraticCurveTo(30, 0, 44, 11); ctx.quadraticCurveTo(26, 12, 10, 9); ctx.closePath();
     ctx.fill(); ctx.stroke();
@@ -18,7 +19,7 @@ export const cap: SkinPart = {
     ctx.quadraticCurveTo(3, 3, -21, 9); ctx.closePath();
     ctx.fill(); ctx.stroke();
     // Knopf
-    ctx.fillStyle = EDGE; ctx.beginPath(); ctx.arc(9, -11, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = edge; ctx.beginPath(); ctx.arc(9, -11, 2.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   },
 };

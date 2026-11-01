@@ -9,7 +9,7 @@ import { audio } from '../audio/context';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, canvas, ctx, fx, streaks, tour, repo, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
-import { profileById, applyProfileToPlayer1 } from './profile-service';
+import { profileById, applyProfileToPlayer1, levelOf } from './profile-service';
 import { step, draw, openMenu, tournamentSetup } from './wiring';
 
 /**
@@ -32,7 +32,7 @@ export async function boot(): Promise<void> {
   // 2. coopProf-Fix, Turnier-Profile abgleichen, aktives Profil auf Spieler 1 anwenden
   if (S.coopProf[0] === '__active') S.coopProf[0] = S.profile ? S.profile.id : null;
   tournamentSetup.syncProfiles();
-  if (S.profile) { applyProfileToPlayer1(); updateProfileButton(S.profile); }
+  if (S.profile) { applyProfileToPlayer1(); updateProfileButton(S.profile, levelOf(S.profile)); }
   // 3. Render-Assets und Audio sind beim Modul-Laden entstanden (host.ts); Audio initialisiert lazy beim ersten Ton
   // 4. Farben, Startmenü (Screens sind in wiring.ts gemountet)
   applyColors(true);

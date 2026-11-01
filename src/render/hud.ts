@@ -17,7 +17,13 @@ export interface HudRules {
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
-  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; streak: Streak | undefined; rng: Rng;
+  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; streak: Streak | undefined; rng: Rng;
+}
+
+/** HUD-Beschriftung je Seite: Profilname mit Level, sonst Name; Bot-Seite `BOT · Stufe`. */
+export function hudLabels(names: [string, string], levels: [number | null, number | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'levelName'>): [string, string] {
+  const human = (i: 0 | 1): string => names[i].toUpperCase() + (levels[i] === null || rules.mode === 'bots' ? '' : ` · LV ${levels[i]}`);
+  return [human(0), rules.twoHumans ? human(1) : (rules.mode === 'bots' ? 'BOT 2' : 'BOT') + ' · ' + rules.levelName];
 }
 
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
@@ -50,7 +56,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     inkText(ctx, `SATZ ${match.sets[0] + match.sets[1] + 1} · SÄTZE ${match.sets[0]} : ${match.sets[1]}`, 0, -18, '#fff');
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
-  const labels = [names[0].toUpperCase(), rules.twoHumans ? names[1].toUpperCase() : (rules.mode === 'bots' ? 'BOT 2' : 'BOT') + ' · ' + rules.levelName];
+  const labels = hudLabels(names, s.levels, rules);
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
     drawFittedLabel(ctx, labels[i], cols[i], 54, 104);
