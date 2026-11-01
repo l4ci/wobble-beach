@@ -41,7 +41,7 @@ export interface MatchConfig {
   /** Legacy globals BALL_R / MAX_TOUCHES (set by applyCustomRules at match start). */
   ballR: number; maxTouches: number;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
-  /** Display names (legacy `nameOf(i)`), used for the HUD reason text. */
+  /** Anzeigenamen (legacy `nameOf(i)`); seit #1 liest die Sim sie nicht mehr, der HUD-Text entsteht in game/hud-text.ts. */
   names: [string, string];
 }
 

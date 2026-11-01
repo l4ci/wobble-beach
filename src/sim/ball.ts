@@ -36,6 +36,6 @@ export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): vo
   if (ball.y > GROUND - BALL_R) {
     ball.y = GROUND - BALL_R;
     const side = ball.x < NET_X ? 0 : 1;
-    pointFor(m, side === 0 ? 1 : 0, cfg, out, cfg.mode !== 'bot' ? 'Ball auf der Seite von ' + cfg.names[side] : (side === 0 ? 'Ball auf deiner Seite' : 'Ball auf Bot-Seite'));
+    pointFor(m, side === 0 ? 1 : 0, cfg, out, 'ground');
   }
 }
