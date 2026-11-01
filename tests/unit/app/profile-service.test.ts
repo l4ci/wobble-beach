@@ -14,6 +14,7 @@ vi.mock('../../../src/app/host', async () => {
     app, S,
     devs: S.devs, playerNames: S.playerNames, tour: S.tour, match: S.match,
     applyColors: vi.fn(), applyBallChoice: vi.fn(),
+    twoHumans: () => S.mode === '2p' || S.mode === 'tournament',
   };
 });
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
@@ -22,9 +23,9 @@ vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }
 vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
 vi.mock('../../../src/game/skins', () => ({ assignMenuSkins: vi.fn() }));
 
-import { repo, S, tour } from '../../../src/app/host';
+import { repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { createProfile, recordProfileGame, tourRecord } from '../../../src/app/profile-service';
+import { createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { buildBracket, nextMatch, podium } from '../../../src/tournament/bracket';
 import { newPlayerStats } from '../../../src/tournament/model';
@@ -123,5 +124,72 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(await repo.loadStats(left.id)).toMatchObject({ games: 1, secret: { owl: 1 } });
     expect(await repo.loadStats(right.id)).toMatchObject({ games: 1 });
     expect((await repo.loadStats(right.id)).secret.owl).toBeUndefined();
+  });
+});
+
+describe('profile write protocol (save count and order via the service interface)', () => {
+  const mk = (name: string, color: string) => createProfile({ name, color, device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+  const order = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder[0];
+
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(applyColors).mockClear(); vi.mocked(applyBallChoice).mockClear(); });
+
+  it('a field mutation saves the profile list once, then applies its consequences', async () => {
+    const p = mk('Dee', 'Blau'); S.mode = 'bot';
+    vi.mocked(applyColors).mockClear();
+    const saveP = vi.spyOn(repo, 'saveProfiles'), saveS = vi.spyOn(repo, 'saveStats');
+    setProfileColor('Pink');
+    expect(S.profile!.color).toBe('Pink');
+    expect(saveP).toHaveBeenCalledTimes(1); expect(saveS).not.toHaveBeenCalled();
+    expect(saveP.mock.invocationCallOrder[0]).toBeLessThan(order(applyColors));
+    expect(S.playerColor).toBe('Pink');
+    expect((await repo.loadProfiles()).profiles.find(q => q.id === p.id)!.color).toBe('Pink');
+  });
+
+  it('name, ball, country and device each persist exactly once', async () => {
+    mk('Eli', 'Blau'); S.mode = 'bot';
+    const saveP = vi.spyOn(repo, 'saveProfiles');
+    setProfileName('Neu'); setProfileBall(2); setProfileCountry('AT'); setProfileDevice('arrows');
+    expect(saveP).toHaveBeenCalledTimes(4);
+    expect(S.profile).toMatchObject({ name: 'Neu', ball: 2, country: 'AT', device: 'arrows' });
+    expect(applyBallChoice).toHaveBeenCalledWith(2);
+    expect(S.playerNames[0]).toBe('Neu');
+    const stored = (await repo.loadProfiles()).profiles.find(q => q.id === S.profile!.id)!;
+    expect(stored).toMatchObject({ name: 'Neu', ball: 2, country: 'AT', device: 'arrows' });
+  });
+
+  it('reset stats writes only the stats document, once', async () => {
+    const p = mk('Fay', 'Blau'); S.stats[p.id].games = 5;
+    const saveP = vi.spyOn(repo, 'saveProfiles'), saveS = vi.spyOn(repo, 'saveStats');
+    resetActiveStats();
+    expect(S.stats[p.id].games).toBe(0);
+    expect(saveS).toHaveBeenCalledTimes(1); expect(saveS).toHaveBeenCalledWith(p.id, S.stats[p.id]);
+    expect(saveP).not.toHaveBeenCalled();
+  });
+
+  it('recordProfileGame saves each participating profile exactly once and never the profile list', async () => {
+    const l = mk('Gus', 'Blau'), r = mk('Hal', 'Pink');
+    S.mode = '2p'; S.setsMode = 1; S.coopProf = [l.id, r.id]; S.match.score = [15, 10]; S.match.sets = [1, 0];
+    const saveP = vi.spyOn(repo, 'saveProfiles'), saveS = vi.spyOn(repo, 'saveStats');
+    recordProfileGame(0, ST);
+    expect(saveS.mock.calls.map(c => c[0]).sort()).toEqual([l.id, r.id].sort());
+    expect(saveP).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(700);
+  });
+
+  it('a finished tournament saves each participating profile exactly once', async () => {
+    const a = mk('Ida', 'Blau'), b = mk('Jan', 'Pink');
+    S.mode = 'tournament'; S.setsMode = 1; tour.format = 'single';
+    tour.players.splice(0, tour.players.length,
+      { name: 'Ida', color: 'Blau', device: 'wasd', profileId: a.id, stats: newPlayerStats() },
+      { name: 'Jan', color: 'Pink', device: 'wasd', profileId: b.id, stats: newPlayerStats() });
+    buildBracket(tour, seededRng(3));
+    const m = nextMatch(tour)!;
+    tour.cur = { a: tour.players[m.a as number], b: tour.players[m.b as number], m };
+    S.match.score = [15, 4]; S.match.sets = [1, 0];
+    const saveS = vi.spyOn(repo, 'saveStats');
+    tourRecord(0, ST);
+    expect(tour.stage).toBe('done');
+    expect(saveS.mock.calls.map(c => c[0]).sort()).toEqual([a.id, b.id].sort());
+    await vi.advanceTimersByTimeAsync(700);
   });
 });

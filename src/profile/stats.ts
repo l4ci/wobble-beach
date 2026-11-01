@@ -42,3 +42,9 @@ export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult)
   if (won && r.setsMode > 1) st.bo3Wins++;
   if (won && r.stats.faults[side] === 0) st.cleanWins++;
 }
+
+/** Records one finished tournament for the profile; `won` = it took first place. No save. */
+export function recordTournament(st: ProfileStats, won: boolean): void {
+  st.tournaments++;
+  if (won) st.tournamentWins++;
+}
