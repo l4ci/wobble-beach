@@ -128,3 +128,42 @@ describe('import direction', () => {
     }
   });
 });
+
+describe('net layer', () => {
+  const NET_ALLOWED = new Set(['net', 'sim', 'config']);
+  const NEVER_NET = ['ui', 'render', 'fx', 'audio', 'input'];
+  /** The one adapter, as `storage/local-storage-repository.ts` is for storage. */
+  const NET_ADAPTER = 'net/channel-broadcast.ts';
+  const NET_BROWSER_API = new RegExp(`${BROWSER_API.source}|\\b(BroadcastChannel|RTCPeerConnection|WebSocket|setInterval|performance|Date)\\b`);
+
+  /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */
+  const layerIn = (file: string, spec: string) => (spec.startsWith('.') ? rel(join(file, '..', spec)).split('/')[0] : spec);
+  const netViolations = (file: string, text: string) => imports(text).map(i => layerIn(file, i.spec)).filter(l => !NET_ALLOWED.has(l!));
+  const importsNet = (file: string, text: string) => imports(text).some(i => layerIn(file, i.spec) === 'net');
+
+  it('the rules see what they must refuse', () => {
+    const inNet = join(SRC, 'net/x.ts');
+    expect(netViolations(inNet, "import { a } from '../ui/a';\nimport type { b } from '../game/b';")).toEqual(['ui', 'game']);
+    expect(netViolations(inNet, "import { a } from './a';\nimport { b } from '../sim/b';\nimport { c } from '../config/c';")).toEqual([]);
+    expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../net/a';")).toBe(true);
+    expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../sim/net';")).toBe(false);
+  });
+  it('scans the layer', () => expect(files(join(SRC, 'net')).length).toBeGreaterThan(0));
+  for (const file of files(join(SRC, 'net'))) {
+    const r = rel(file);
+    const text = readFileSync(file, 'utf8');
+    it(`${r} imports only sim and config`, () => expect(netViolations(file, text), r).toEqual([]));
+    it.skipIf(r === NET_ADAPTER)(`${r} touches no browser API or clock`, () => {
+      expect(stripImports(stripComments(text)).match(NET_BROWSER_API)).toBeNull();
+    });
+    it(`${r} calls no engine-dependent Math function`, () => {
+      expect(stripComments(text).match(ENGINE_DEPENDENT_MATH)).toBeNull();
+    });
+  }
+  it('ui, render, fx, audio and input never import net', () => {
+    for (const f of inDirs(NEVER_NET)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
+  });
+  it('the layers net builds on, and the other pure ones, never import net', () => {
+    for (const f of inDirs(PURE)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
+  });
+});
