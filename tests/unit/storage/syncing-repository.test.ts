@@ -1209,6 +1209,65 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     expect(n).toBe(1000);
   });
 
+  it('seeds an existing document whose mark outlived a failed write-ahead: an older remote does not beat it', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport } = setup({ meta: kv });
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // existing, unstamped
+    fail.set = k => k === 'bv.sync';
+    expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: false, reason: 'local' }); // mark kept, stamp restored
+    fail.set = () => false;
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 500 });
+    await repo.start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 4, best: 4 });
+    const pushed = transport.server.get('streak:2')!;
+    expect(pushed.body).toEqual({ cur: 4, best: 4 });
+    expect(pushed.updatedAt).toBeGreaterThan(500); // the seed's clock reading, not 0
+  });
+
+  it('seeds a marked but unstamped existing profile the same way', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport } = setup({ meta: kv });
+    await inner.saveProfiles([profile('p1', 'local')], 'p1');
+    fail.set = k => k === 'bv.sync';
+    expect(await repo.saveProfiles([profile('p1', 'renamed')], 'p1')).toEqual({ ok: false, reason: 'local' });
+    fail.set = () => false;
+    transport.put({ key: 'profile:p1', body: profile('p1', 'remote'), updatedAt: 500 });
+    await repo.start();
+    expect((await inner.loadProfiles()).profiles[0].name).toBe('local');
+    expect((transport.server.get('profile:p1')!.body as Profile).name).toBe('local');
+  });
+
+  it('a corrupt stats value does not block the seed marker, and the pull runs', async () => {
+    const { repo, inner, meta, transport } = setup();
+    await preload(inner);
+    meta.m.set('bv.stats.p1', '{corrupt');
+    transport.put({ key: 'streak:5', body: { cur: 2, best: 2 }, updatedAt: 500 });
+    await repo.start();
+    const sync = JSON.parse(meta.m.get('bv.sync')!);
+    expect(sync.seeded).toBe(true);
+    expect(sync.stamps['stats:p1']).toBeUndefined(); // never stamped, never pushed
+    expect(transport.pulls[0]).toBe(0);
+    expect(await inner.loadStreak(5)).toEqual({ cur: 2, best: 2 });
+    expect(transport.server.get('stats:p1')).toBeUndefined();
+  });
+
+  it('a readable but corrupt identities list does not block the seed marker', async () => {
+    const { repo, meta, transport } = setup();
+    meta.m.set('bv.identities', '{"not":"a list"}');
+    await repo.start();
+    expect(JSON.parse(meta.m.get('bv.sync')!).seeded).toBe(true);
+    expect(transport.pulls).toEqual([0]);
+  });
+
+  it('a remote version replaces a corrupt local value instead of stalling the cursor', async () => {
+    const { repo, inner, meta, transport } = setup();
+    meta.m.set('bv.streak.2', '{corrupt');
+    transport.put({ key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 500 });
+    await repo.start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 3, best: 3 });
+    expect(JSON.parse(meta.m.get('bv.sync')!).cursor).toBe(1);
+  });
+
   it('a second start() call shares the first', async () => {
     const { repo, transport } = setup();
     await Promise.all([repo.start(), repo.start()]);

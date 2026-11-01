@@ -155,8 +155,8 @@ export class SyncingRepository implements SaveRepository {
 
   /**
    * One-time upload of what already exists locally: every profile, stats and streak document without a stamp or mark gets
-   * one stamp (a single clock reading) and a mark, then the `seeded` marker follows. A crash in between re-seeds, which
-   * skips keys that already carry a mark or stamp, so nothing is stamped newer or pushed twice. The seed stays incomplete
+   * one stamp (a single clock reading) and a mark (an existing mark is kept), then the `seeded` marker follows. A crash
+   * in between re-seeds, which skips keys that already carry a stamp, so nothing is stamped newer or pushed twice. The seed stays incomplete
    * (no marker; returns false) while the profile list or any existing document is unreadable: the readable ones are
    * stamped and marked, the rest are seeded on a later boot.
    */
@@ -165,19 +165,23 @@ export class SyncingRepository implements SaveRepository {
     return this.serial(async () => {
       await this.inner.loadProfiles(); // commits a pending legacy migration so identities and stats are on disk
       const profiles = this.rawProfiles();
-      if (profiles === 'skip') return false;
+      if (profiles === 'skip' && !this.corrupt(KEYS.identities)) return false; // read error or uncommitted migration: retry next boot
+      // A readable but corrupt identities list is final: no profile documents to seed (a remote version may replace it).
+      const ids = profiles === 'skip' ? [] : [...profiles.keys()];
       const keys: DocKey[] = [];
-      for (const id of profiles.keys()) keys.push(`profile:${id}`, `stats:${id}`);
+      for (const id of ids) keys.push(`profile:${id}`, `stats:${id}`);
       for (const level of DIFF.keys()) keys.push(`streak:${level}`);
-      const fresh = keys.filter(k => !this.dirty.has(k) && !this.stamps.has(k));
+      // Every key without a stamp, marked or not: a mark can outlive a failed write-ahead whose stamp was restored, and an
+      // unstamped document would compete at 0. A crash during the seed re-seeds only keys without a stamp.
+      const fresh = keys.filter(k => !this.stamps.has(k));
       const raw = this.readRaw(fresh);
       const t = this.bump();
       let complete = true;
       for (const key of fresh) {
         const r = raw.get(key);
-        if (r === 'skip') { complete = false; continue; } // unreadable: cannot tell whether it exists
+        if (r === 'skip') { if (!this.corrupt(storeKey(key))) complete = false; continue; } // read error: retry; corrupt: final, never pushable
         if (!r || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
-        this.dirty.set(key, ++this.seq);
+        if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq); // an existing mark stays as it is
         this.stamps.set(key, { t, h: docHash(key, r.body) });
       }
       if (!this.writeOutbox() || !complete) return false;
@@ -208,7 +212,13 @@ export class SyncingRepository implements SaveRepository {
     if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
     return this.serial(async () => {
       const raw = this.readRaw([server.key]).get(server.key)!;
-      if (raw === 'skip') return false; // unreadable local state: never overwrite it blind
+      if (raw === 'skip') {
+        if (!this.corrupt(storeKey(server.key))) return false; // read error: never overwrite unknown local state blind
+        // Readable but corrupt: it can never be pushed, so the remote version replaces it instead of stalling the cursor.
+        if (!(await this.adopt(server))) return false;
+        this.dropIfUnchanged(server.key, this.dirty.get(server.key));
+        return this.writeOutbox();
+      }
       const body = raw === null ? null : raw.body;
       const stamp = this.stamps.get(server.key);
       if (!this.seeded && body !== null && !stamp) return false; // unseeded local document: never adopt over it
@@ -219,6 +229,14 @@ export class SyncingRepository implements SaveRepository {
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
       return this.writeOutbox();
     });
+  }
+
+  /**
+   * After a raw read came back unusable: true when the stored value was read fine but is corrupt (unparseable or of the
+   * wrong shape), which is final; false for a read error (transient) or an absent value.
+   */
+  private corrupt(storageKey: string): boolean {
+    try { return this.meta.get(storageKey) !== null; } catch { return false; }
   }
 
   private async knownProfiles(): Promise<Map<string, string>> {
@@ -627,6 +645,12 @@ function readStamp(v: unknown): Stamp | null {
     if (proofs.length) s.proofs = proofs;
   }
   return s;
+}
+
+/** The raw storage key holding a document (profiles share the identities list). */
+function storeKey(key: DocKey): string {
+  const [kind, id] = split(key);
+  return kind === 'profile' ? KEYS.identities : kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id));
 }
 
 const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
