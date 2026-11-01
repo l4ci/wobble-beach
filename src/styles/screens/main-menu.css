@@ -8,7 +8,7 @@
   .sub button{font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:8px 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
   .sub button span{display:inline-block;transform:skewX(8deg)}
   .sub button:hover{background:var(--p);transform:skewX(-8deg) translateY(-2px)}
-  .sub button.dim{opacity:.55;cursor:default}
+  .sub button.dim,.sub button.locked{opacity:.55;cursor:default}
   .dock{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
   .dock button{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;font-size:22px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;display:grid;place-items:center;font-family:inherit}
   .dock button.locked{opacity:.45;box-shadow:0 2px 0 var(--ink);transform:translateY(3px)}

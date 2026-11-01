@@ -2,6 +2,8 @@ import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { GameMode } from '../../config/rules';
 import { $, replay } from '../dom';
+import { toast } from '../components/toast';
+import { twoPlayerLock } from '../device-lock';
 import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-sub" hidden>
@@ -33,6 +35,7 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
   const s = ctx.session;
   el.querySelectorAll<HTMLElement>('.modebtn:not(.soon)').forEach(b => b.addEventListener('click', () => {
     const mode = b.dataset.mode as GameMode;
+    if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
     s.setMode(mode); ctx.actions.saveSettings();
     if (mode === 'tournament') {
       const ts = ctx.screens.tournamentSetup;
@@ -45,5 +48,12 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
     ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
   }));
   $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1')); });
-  return { el, def: MODE_SELECT_DEF, render() {} };
+  /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
+  function render(): void {
+    const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
+    b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
+    if (reason) b.title = reason; else b.removeAttribute('title');
+  }
+  render();
+  return { el, def: MODE_SELECT_DEF, render };
 }

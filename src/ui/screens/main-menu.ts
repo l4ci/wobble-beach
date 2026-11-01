@@ -2,6 +2,7 @@ import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
+import { twoPlayerLock } from '../device-lock';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../storage/types';
 
@@ -37,8 +38,11 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  $('m-playbig').addEventListener('click', () => ctx.router.show('m-sub'));
-  el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => { const t = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (t) t.click(); }));
+  $('m-playbig').addEventListener('click', () => { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); });
+  el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.quick === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
+    const t = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (t) t.click();
+  }));
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
   $('m-ach1').addEventListener('click', () => ctx.actions.showProfile('step1', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
@@ -49,6 +53,9 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     const { locked, title } = inventoryTile(ctx.session.profile), b = $('m-inv1');
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = title;
+    const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
+    q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
+    if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
   }
   $('m-inv1').addEventListener('click', () => {
     if (!ctx.session.profile) { toast('Inventar: erst ein Profil anlegen.'); return; }

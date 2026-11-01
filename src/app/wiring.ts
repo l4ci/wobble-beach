@@ -18,7 +18,7 @@ import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
-import { menuEl, menuBtn, hasFine, hasCoarse, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { createMenuKeyboard } from '../ui/keyboard-nav';
 import { configureChips } from '../ui/components/chips';
@@ -114,7 +114,7 @@ export function draw(): void { drawFrame(ctx, buildScene()); }
 const router = new ScreenRouter();
 // Zugriff der UI auf die Globals: lebende Getter, Primitive nur über typisierte Setter (Task 16 verschiebt den Zustand nach game/)
 const uiCtx: UiContext = {
-  router, hasFine, hasCoarse,
+  router, hasFine, hasCoarse, deviceEnv,
   screens: {
     get mainMenu() { return mainMenu; },
     get matchSetup() { return matchSetup; },
@@ -122,6 +122,7 @@ const uiCtx: UiContext = {
     get gameOver() { return gameOver; },
     get inventory() { return inventory; },
     get shop() { return shop; },
+    get modeSelect() { return modeSelect; },
   },
   session: {
     get profile() { return S.profile; }, get profiles() { return S.profiles; }, get stats() { return S.stats; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
