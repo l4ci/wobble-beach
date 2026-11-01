@@ -39,6 +39,28 @@ describe('buildBracket', () => {
     expect(byes).toHaveLength(3);
     expect(byes.every(m => m.done && m.winner !== null)).toBe(true);
   });
+  it('single 3 players: one bye, third place is the lone semifinal loser', () => {
+    const t = make(3, 'single');
+    expect(t.rounds.map(r => r.length)).toEqual([2, 1]);
+    const byes = t.rounds[0].filter(m => m.score === 'Freilos');
+    expect(byes).toHaveLength(1);
+    const bye = byes[0], real = t.rounds[0].find(m => m !== bye)!;
+    expect(bye.done).toBe(true);
+    expect(bye.winner).toBe(bye.a ?? bye.b);
+    expect(real.done).toBe(false);
+    expect(nextMatch(t)).toBe(real);
+    // play: side a wins; final = bye player vs real winner
+    const m = play(t, 0);
+    expect(m).toBe(real);
+    const fin = t.rounds[1][0];
+    expect([fin.a, fin.b].sort()).toEqual([bye.winner, real.a].sort());
+    play(t, 0);
+    expect(t.stage).toBe('done');
+    const p = podium(t);
+    expect(p.first).toBe(fin.a);
+    expect(p.second).toBe(fin.b);
+    expect(p.third).toBe(real.b);
+  });
   it('double 4 players has lb and gf', () => {
     const t = make(4, 'double');
     expect(t.lb.map(r => r.length)).toEqual([1, 1]);
@@ -129,16 +151,48 @@ describe('podium / elimination', () => {
     expect(p.third).toBe(t.third!.winner);
     expect(new Set([p.first, p.second, p.third]).size).toBe(3);
   });
-  it('isEliminated true after two double-elim losses, not one', () => {
+  it('double 4 players, a always wins: explicit podium order', () => {
     const t = make(4, 'double');
-    const m1 = play(t);   // WB1: a wins
-    const loser = m1.b as number;
-    expect(isEliminated(t, loser)).toBe(false);
-    expect(isEliminated(t, m1.a as number)).toBe(false);
+    playAll(t, 0);
+    const gf = t.gf[0];
+    // WB winner beats LB winner in the grand final -> no decider
+    expect(t.gf).toHaveLength(1);
+    expect(gf.winner).toBe(gf.a);
+    const lbFinal = t.lb[t.lb.length - 1][0];
+    expect(podium(t)).toEqual({ first: gf.a, second: gf.b, third: lbFinal.b });
+    expect(new Set(Object.values(podium(t))).size).toBe(3);
+  });
+  it('double 4 players, b always wins: decider crowns the LB winner', () => {
+    const t = make(4, 'double');
+    playAll(t, 1);
+    expect(t.gf.map(g => g.label)).toEqual(['Grand Final', 'Entscheidungsspiel']);
+    const decider = t.gf[1];
+    expect(decider.winner).toBe(decider.b);
+    const lbFinal = t.lb[t.lb.length - 1][0];
+    expect(podium(t)).toEqual({ first: decider.b, second: decider.a, third: lbFinal.a });
+    expect(new Set(Object.values(podium(t))).size).toBe(3);
+    expect(t.stage).toBe('done');
+  });
+  it('double: eliminated after exactly two losses, with explicit expectations', () => {
+    const t = make(4, 'double');
+    // WB1: both matches, side a wins -> two WB losers (b1, b2) with one loss each
+    const w1 = play(t), w2 = play(t);
+    const [l1, l2] = [w1.b as number, w2.b as number];
+    for (const p of [l1, l2, w1.a as number, w2.a as number]) expect(isEliminated(t, p)).toBe(false);
+    // LB1: l1 vs l2, side a wins -> side b has two losses
+    const lb1 = play(t);
+    expect(lb1.label).toBe('Verlierer-Runde 1');
+    expect(isEliminated(t, lb1.b as number)).toBe(true);
+    expect(isEliminated(t, lb1.a as number)).toBe(false);
+  });
+  it('double: after a full run everyone but the champion is eliminated', () => {
+    const t = make(4, 'double');
     playAll(t);
-    const losses = (p: number) => [...t.order, ...t.gf].filter(m => m.done && m.a !== null && m.b !== null && (m.a === p || m.b === p) && m.winner !== p).length;
-    for (let p = 0; p < 4; p++) expect(isEliminated(t, p)).toBe(losses(p) >= 2);
-    expect(isEliminated(t, podium(t).first!)).toBe(false);
+    const p = podium(t);
+    expect(isEliminated(t, p.first!)).toBe(false);
+    const elim = [0, 1, 2, 3].filter(i => isEliminated(t, i));
+    expect(elim.sort()).toEqual([0, 1, 2, 3].filter(i => i !== p.first));
+    expect(elim).not.toContain(p.first);
   });
   it('single: eliminated after one loss', () => {
     const t = make(4, 'single');

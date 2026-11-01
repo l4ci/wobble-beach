@@ -31,6 +31,7 @@ import { mountGameOver } from '../ui/screens/game-over';
 import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
+import { resolveActiveRef, resolveAutoDevice, separateDevices } from '../profile/player-slots';
 import { mountCredits } from '../ui/screens/credits';
 import { mountInventory } from '../ui/screens/inventory';
 import { mountShop } from '../ui/screens/shop';
@@ -230,10 +231,10 @@ export function openMenu(kind: 'start' | 'pause'): void {
 function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
 function applyModeDefaults(): void {
   const two = twoHumans();
-  if (S.coopProf[0] === '__active') S.coopProf[0] = S.profile ? S.profile.id : null;
+  S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   if (S.profile && S.mode === 'bot') applyProfileToPlayer1();
   if (two) applyCoopProfiles();
-  if (two) { if (devs[0] === 'auto') devs[0] = hasFine ? 'wasd' : 'touch'; if (devs[1] === devs[0] && devs[1] !== 'touch') devs[1] = devs[0] === 'arrows' ? 'wasd' : 'arrows'; }
+  if (two) { devs[0] = resolveAutoDevice(devs[0], 0, hasFine); separateDevices(devs, 0); }
   else if (!hasFine && devs[0] !== 'touch') devs[0] = 'auto';
   const bots2 = S.mode === 'bots';
   $('helpkb').textContent = S.mode === 'tournament' ? 'Turnier: Geräte stehen im Spielplan · Esc = Pause' : bots2 ? 'Bot gegen Bot – lehn dich zurück. Esc oder Menü pausiert.'
