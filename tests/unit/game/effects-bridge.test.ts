@@ -4,13 +4,15 @@ import type { HudState } from '../../../src/render/hud';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
 import type { MatchStats } from '../../../src/sim/types';
+import type { FaceState } from '../../../src/game/faces';
 
 function setup(mode: GameMode = 'bot', rand = () => 0) {
   const calls: unknown[][] = [];
   const rec = (name: string) => (...a: unknown[]) => { calls.push([name, ...a]); };
   const hud: HudState = { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null };
+  const faces: [FaceState, FaceState] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   const sinks: EffectSinks = {
-    hud, mode: () => mode, rand,
+    hud, faces, mode: () => mode, rand,
     thump: rec('thump'), jingle: rec('jingle'), beep: rec('beep'), buzz: rec('buzz'),
     audioCtx: () => ({ currentTime: 1 } as unknown as AudioContext),
     noiseBurst: rec('noiseBurst') as EffectSinks['noiseBurst'],
@@ -19,7 +21,7 @@ function setup(mode: GameMode = 'bot', rand = () => 0) {
     onGameOver: rec('onGameOver'), onNextSet: rec('onNextSet'),
     onMatchRestarted: rec('onMatchRestarted'), onTournamentDue: rec('onTournamentDue'),
   };
-  return { calls, hud, sinks };
+  return { calls, hud, sinks, faces };
 }
 const names = (calls: unknown[][]) => calls.map(c => c[0]);
 
@@ -101,5 +103,47 @@ describe('handleSimEvents', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'jump', idx: 0, x: 7 }, { kind: 'land', idx: 1, x: 8 }, { kind: 'wall' }, { kind: 'net' }], sinks);
     expect(calls).toEqual([['sandSpray', 7, 8, false], ['sandSpray', 8, 16, true], ['beep', 220, 0.04, 'sine'], ['beep', 300, 0.05, 'sine']]);
+  });
+
+  describe('faces', () => {
+    const stats = {} as MatchStats;
+    it('jump sets jump (-1), land clears it', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'jump', idx: 1, x: 0 }], sinks);
+      expect(faces[1]).toEqual({ kind: 'jump', framesLeft: -1 });
+      handleSimEvents([{ kind: 'land', idx: 1, x: 0 }], sinks);
+      expect(faces[1]).toEqual({ kind: 'neutral', framesLeft: 0 });
+    });
+    it('hit smash sets smash 20, non-smash does not', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'hit', idx: 0, smash: false, x: 0, y: 0 }], sinks);
+      expect(faces[0].kind).toBe('neutral');
+      handleSimEvents([{ kind: 'hit', idx: 0, smash: true, x: 0, y: 0 }], sinks);
+      expect(faces[0]).toEqual({ kind: 'smash', framesLeft: 20 });
+    });
+    it('point: winner cheers, loser lost', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      expect(faces[0].kind).toBe('lost');
+      expect(faces[1].kind).toBe('cheer');
+    });
+    it('setEnd: winner cheers only', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'setEnd', winner: 0 }], sinks);
+      expect(faces[0].kind).toBe('cheer');
+      expect(faces[1].kind).toBe('neutral');
+    });
+    it('gameOver: winner cheers, loser lost', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'gameOver', winner: 0, stats }], sinks);
+      expect(faces[0].kind).toBe('cheer');
+      expect(faces[1].kind).toBe('lost');
+    });
+    it.each(['serveStart', 'nextSet', 'matchRestarted'] as const)('%s resets faces', kind => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'point', winner: 0, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind } as never], sinks);
+      expect(faces.map(f => f.kind)).toEqual(['neutral', 'neutral']);
+    });
   });
 });

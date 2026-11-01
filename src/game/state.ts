@@ -4,6 +4,7 @@ import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
 import { createFxState, type FxState } from '../fx/state';
 import type { HudState } from '../render/hud';
+import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { MatchState, Phase } from '../sim/types';
@@ -43,6 +44,8 @@ export interface Session {
   match: MatchState;
   fxState: FxState;
   hud: HudState;
+  /** Blob face per side, derived from sim events (effects-bridge). Mutated in place. */
+  faces: [FaceState, FaceState];
 }
 
 export interface UiState { menuMode: 'start' | 'pause' }
@@ -85,6 +88,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     match: newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']),
     fxState: createFxState(),
     hud: { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null },
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
   };
   return { session, ui: { menuMode: 'start' } };
 }

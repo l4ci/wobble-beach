@@ -3,6 +3,7 @@ import { QUIPS, quip } from '../data/quips';
 import type { HudState } from '../render/hud';
 import type { MatchStats, Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
+import { resetFaces, setFace, clearFace, type FaceState } from './faces';
 
 /**
  * Everything `handleSimEvents` may touch. The host (app wiring) supplies the browser-side functions;
@@ -10,6 +11,7 @@ import type { SimEvent } from '../sim/events';
  */
 export interface EffectSinks {
   hud: HudState;
+  faces: [FaceState, FaceState];
   mode(): GameMode;
   rand(): number;
   blobColor(i: number): string;
@@ -34,10 +36,11 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
   const hud = s.hud;
   for (const e of events) {
     switch (e.kind) {
-      case 'jump': s.sandSpray(e.x, 8, false); break;
-      case 'land': s.sandSpray(e.x, 16, true); break;
+      case 'jump': s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
+      case 'land': s.sandSpray(e.x, 16, true); clearFace(s.faces, e.idx, 'jump'); break;
       case 'hit': {
         const idx = e.idx;
+        if (e.smash) setFace(s.faces, idx, 'smash', 20);
         if (e.smash) { s.thump(idx === 0 ? 200 : 170); const ac = s.audioCtx(); if (ac) s.noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); s.buzz(25); }
         else { s.thump(idx === 0 ? 240 : 200); s.buzz(12); }
         s.spawnParticles(e.x, e.y, s.blobColor(idx), e.smash ? 12 : 6);
@@ -48,6 +51,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'point': {
         const idx = e.winner, greedy = e.greedy;
         s.jingle();
+        setFace(s.faces, idx, 'cheer', -1); setFace(s.faces, (1 - idx) as Side, 'lost', -1);
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);
         hud.scoreFx = { idx, t: 22 };
@@ -58,13 +62,13 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         hud.reason = e.reason; hud.reasonTimer = 110;
         break;
       }
-      case 'setEnd': hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;
-      case 'gameOver': s.onGameOver(e.winner, e.stats); break;
-      case 'nextSet': hud.zoomFx = null; s.onNextSet(); break;
+      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;
+      case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner, e.stats); break;
+      case 'nextSet': resetFaces(s.faces); hud.zoomFx = null; s.onNextSet(); break;
       case 'countdownTick': hud.zoomFx = { text: String(e.n), color: '#ffffff', t: 0 }; s.beep(660, 0.08, 'triangle', 0.1); break;
-      case 'serveStart': hud.zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; s.beep(990, 0.18, 'triangle', 0.12); break;
+      case 'serveStart': resetFaces(s.faces); hud.zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; s.beep(990, 0.18, 'triangle', 0.12); break;
       // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); der Host macht den Rest von newGame()
-      case 'matchRestarted': s.onMatchRestarted(); break;
+      case 'matchRestarted': resetFaces(s.faces); s.onMatchRestarted(); break;
       case 'tournamentDue': s.onTournamentDue(); break;
     }
   }

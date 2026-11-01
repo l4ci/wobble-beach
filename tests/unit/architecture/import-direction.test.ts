@@ -36,6 +36,7 @@ const RUNTIME_ALLOWED: Record<string, string[]> = { 'game/state.ts': ['/fx/'] };
 const TYPE_ONLY_ALLOWED: Record<string, string[]> = {
   'game/state.ts': ['/render/'],
   'game/effects-bridge.ts': ['/render/'],
+  'game/faces.ts': ['/render/'],
   'game/session.ts': ['/render/'],
 };
 

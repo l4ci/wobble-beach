@@ -6,6 +6,7 @@ import type { Rng } from '../sim/rng';
 import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
 import { tourRandomColors } from '../tournament/bracket';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
+import { resetFaces, tickFaces } from './faces';
 import type { AppState, Session } from './state';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -89,6 +90,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
     for (let i = 0; i < 2; i++) { const c = COLORS[cols[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
     devs[0] = m.a.device; devs[1] = m.b.device;
   } else applyColors(app, true, deps.rng);
+  resetFaces(s.faces);
   restartMatch(s.match, matchConfig(app), deps.rng);   // Spielstand, Positionen, Countdown 3-2-1
   newGameFx(app, deps);
 }
@@ -136,6 +138,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   if (hud.reasonTimer > 0) hud.reasonTimer--;
   const z = hud.zoomFx;
   if (z) { z.t++; if (z.hold) z.t = Math.min(z.t, 51); else if (z.t > 102) hud.zoomFx = null; }
+  tickFaces(app.session.faces);
   handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
 }
 
@@ -162,7 +165,7 @@ export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballS
 }
 export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
   const s = app.session;
-  s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0;
+  s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0; resetFaces(s.faces);
   for (const b of s.match.blobs) { b.face = null; b.shrinkT = 0; }
   deps.openMenu('start');
 }
