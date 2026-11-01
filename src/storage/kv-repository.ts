@@ -2,7 +2,7 @@ import { decodeProfiles, encodeProfiles, splitNestedProfiles } from './profile-c
 import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
-import type { SaveRepository } from './repository';
+import type { SaveRepository, SaveResult } from './repository';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
@@ -12,7 +12,10 @@ export interface KeyValueStore {
   remove(key: string): void;
 }
 
-/** Shared repository logic over any string store. Never throws; failed writes are swallowed as in the legacy game. */
+const OK: SaveResult = { ok: true };
+const LOCAL: SaveResult = { ok: false, reason: 'local' };
+
+/** Shared repository logic over any string store. Never throws; failed writes come back as `{ ok: false, reason: 'local' }`. */
 export class KvRepository implements SaveRepository {
   /** Migration split whose commit marker is not written yet; pins generated ids and serves stats until committed. */
   private pending: { profiles: Profile[]; stats: Record<string, ProfileStats> } | null = null;
@@ -30,11 +33,12 @@ export class KvRepository implements SaveRepository {
     try { return decodeTourPlayers(this.kv.get(KEYS.tourPlayers)); } catch { return null; }
   }
 
-  async saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<void> {
+  async saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> {
     try {
       this.kv.set(KEYS.settings, encodeSettings(s));
       this.kv.set(KEYS.tourPlayers, encodeTourPlayers(tourPlayers));
-    } catch { /* ignored */ }
+      return OK;
+    } catch { return LOCAL; }
   }
 
   /**
@@ -68,12 +72,13 @@ export class KvRepository implements SaveRepository {
     } catch { return false; }
   }
 
-  async saveProfiles(profiles: Profile[], activeId: string | null): Promise<void> {
+  async saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
     try {
-      if (!this.commitPending()) return; // marker belongs to the migration: never commit identities over unwritten stats
+      if (!this.commitPending()) return LOCAL; // marker belongs to the migration: never commit identities over unwritten stats
       this.kv.set(KEYS.identities, encodeProfiles(profiles));
       this.kv.set(KEYS.activeProfile, activeId ?? '');
-    } catch { /* ignored */ }
+      return OK;
+    } catch { return LOCAL; }
   }
 
   async loadStats(profileId: string): Promise<ProfileStats> {
@@ -82,20 +87,20 @@ export class KvRepository implements SaveRepository {
     try { return decodeStats(this.kv.get(KEYS.stats(profileId))); } catch { return decodeStats(null); }
   }
 
-  async saveStats(profileId: string, s: ProfileStats): Promise<void> {
+  async saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
     if (this.pending?.stats[profileId]) this.pending.stats[profileId] = s;
-    try { this.kv.set(KEYS.stats(profileId), encodeStats(s)); } catch { /* ignored */ }
+    try { this.kv.set(KEYS.stats(profileId), encodeStats(s)); return OK; } catch { return LOCAL; }
   }
 
-  async deleteStats(profileId: string): Promise<void> {
-    try { this.kv.remove(KEYS.stats(profileId)); } catch { /* ignored */ }
+  async deleteStats(profileId: string): Promise<SaveResult> {
+    try { this.kv.remove(KEYS.stats(profileId)); return OK; } catch { return LOCAL; }
   }
 
   async loadStreak(level: number): Promise<Streak> {
     try { return JSON.parse(this.kv.get(KEYS.streak(level)) ?? 'null') || { cur: 0, best: 0 }; } catch { return { cur: 0, best: 0 }; }
   }
 
-  async saveStreak(level: number, s: Streak): Promise<void> {
-    try { this.kv.set(KEYS.streak(level), JSON.stringify(s)); } catch { /* ignored */ }
+  async saveStreak(level: number, s: Streak): Promise<SaveResult> {
+    try { this.kv.set(KEYS.streak(level), JSON.stringify(s)); return OK; } catch { return LOCAL; }
   }
 }

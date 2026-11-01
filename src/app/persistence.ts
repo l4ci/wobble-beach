@@ -1,10 +1,26 @@
 import { collectSettings as collectSettingsFor } from '../game/settings-store';
 import { audio } from '../audio/context';
+import type { SaveResult } from '../storage/repository';
+import { toast } from '../ui/components/toast';
 import { repo, app, S, tour } from './host';
 
 // ---------- Persistenz (SaveRepository) ----------
-export function saveProfile(): void { void repo.saveProfiles(S.profiles, S.profile ? S.profile.id : null); }
-export function saveStatsOf(id: string): void { const st = S.stats[id]; if (st) void repo.saveStats(id, st); }
+const TOAST_GAP_MS = 10_000;
+/** Success stays silent; a failed save notifies at most once per `TOAST_GAP_MS` (the clock is injected, storage/ stays pure). */
+export function createSaveReporter(now: () => number, notify: () => void): (r: Promise<SaveResult>) => void {
+  let last = -Infinity;
+  return (r) => {
+    void r.then(res => {
+      if (res.ok) return;
+      const t = now();
+      if (t - last < TOAST_GAP_MS) return;
+      last = t; notify();
+    });
+  };
+}
+export const reportSave = createSaveReporter(() => performance.now(), () => toast('Speichern fehlgeschlagen'));
+export function saveProfile(): void { reportSave(repo.saveProfiles(S.profiles, S.profile ? S.profile.id : null)); }
+export function saveStatsOf(id: string): void { const st = S.stats[id]; if (st) reportSave(repo.saveStats(id, st)); }
 export const collectSettings = () => collectSettingsFor(app, audio);
 function tourSeeds() { return tour.players.map(p => ({ name: p.name, color: p.color, device: p.device, profileId: p.profileId || null })); }
-export function saveSettings(): void { void repo.saveSettings(collectSettings(), tourSeeds()); }
+export function saveSettings(): void { reportSave(repo.saveSettings(collectSettings(), tourSeeds())); }
