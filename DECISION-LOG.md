@@ -195,3 +195,9 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Entscheidung:** `assignMenuSkins` läuft in `toMainMenu` und `applyProfileToPlayer1`. Spiel-Skins setzt `assignSkins` in `newGame` über `profileAt`.
 **Prüfen:** Nebenwirkung: `assignMenuSkins` setzt auch Seite 1 zurück, Profilbearbeitung in einem pausierten 2P-Spiel verliert dort den Skin (TODO.md).
 
+
+## D33 ☐ `Skin.name`, `palette?` und `face?` aus Spec §6 entfallen vorerst
+
+**Befund:** Spec §6 sah `Skin.name`, `palette?: Partial<Palette>` und `face?: FaceSet` vor. Die Umsetzung hat sie ohne Beschluss weggelassen.
+**Entscheidung:** Als YAGNI gestrichen, bis das Inventar-/Shop-Projekt sie braucht: `name` für die UI, Palette-Override etwa für weiße Skins, Gesichtssätze pro Skin. Nichts im Code verhindert das Nachrüsten.
+**Prüfen:** Beim Start des Inventar-Projekts die drei Felder in `render/skins/types.ts` ergänzen.
