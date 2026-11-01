@@ -128,6 +128,23 @@ describe('match end through the host path (profile-service + MemoryRepository)',
   });
 });
 
+describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankündigung', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
+
+  it('ein Spiel über die Levelschwelle stellt keinen ⭐-Toast in die Warteschlange', async () => {
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Lea', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.stats[p.id].xp = 99;
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+    recordProfileGame(0, ST);
+    await afterToasts();
+    const [award] = S.lastAwards.filter(a => a !== null);
+    expect(award!.xpBefore).toBe(99);
+    expect(award!.xpAfter).toBeGreaterThanOrEqual(100);
+    expect(vi.mocked(toast).mock.calls.map(c => c[0]).some(m => typeof m === 'object' && m.ic === '⭐')).toBe(false);
+  });
+});
+
 describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
   afterEach(() => { S.purist = false; });

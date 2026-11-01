@@ -12,3 +12,27 @@
   #gameover{position:fixed;inset:0;z-index:8;pointer-events:none}
   #gameover[hidden]{display:none}
   #gameover .plist{pointer-events:auto;right:auto;left:50%;top:auto;bottom:12vh;transform:translateX(-50%);align-items:center}
+  /* Belohnungskarten über den Buttons: Unterkante = Button-Block (12vh + Schrift der zwei Buttons) + Abstand */
+  #gameover .awards{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12vh + clamp(26px,5vw,54px) + clamp(18px,3vw,32px) + 36px);display:flex;flex-direction:column;gap:12px;width:min(300px,90vw)}
+  #gameover.hasawards .plist{bottom:5vh}
+  #gameover.hasawards .awards{bottom:calc(5vh + clamp(26px,5vw,54px) + clamp(18px,3vw,32px) + 30px)}
+  .award{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 16px;box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:5px}
+  .award .row{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+  .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .award .plus.gold{color:#f2a900}
+  /* Schmales Viewport: kompakte Karte, Block tiefer, damit die Canvas-Statistik (zwei Zeilen über den Buttons) frei bleibt */
+  @media (max-width:600px){
+    #gameover.hasawards .plist{bottom:1vh}
+    #gameover.hasawards .awards{bottom:calc(1vh + clamp(26px,5vw,54px) + clamp(18px,3vw,32px) + 30px);gap:8px}
+    .award{padding:3px 12px;gap:2px;border-radius:14px;box-shadow:0 4px 0 var(--ink),0 8px 16px rgba(0,0,0,.25)}
+    .award .row{font-size:12px}
+    .award .plus{font-size:18px}
+    /* Zwei Karten nebeneinander: die Stapelhöhe wächst nicht mit der zweiten Karte */
+    #gameover.twoawards .awards{flex-direction:row;gap:6px;width:min(420px,96vw)}
+    #gameover.twoawards .award{flex:1 1 0;min-width:0;padding:3px 8px}
+    #gameover.twoawards .award .plus{font-size:14px}
+    #gameover.twoawards .award .xpline>span:last-child{display:none}
+  }
+  .award .lvnum{display:inline-grid;color:var(--ink)}
+  .award .lvnum b{grid-area:1/1;display:inline-block}
+  .award .lvnum .old{opacity:0}

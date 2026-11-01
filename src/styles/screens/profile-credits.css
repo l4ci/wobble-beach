@@ -1,6 +1,14 @@
   .credits{font-size:16px;line-height:1.55;color:var(--ink)}
   .credits h3{margin:12px 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
   .credits .big{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .ptitle:has(> #m-title:empty){display:none}
+  .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:20px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* bleibt beim Scrollen stehen wie vorher der Titel (#55) */
+  .pfhead .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .pfhead .name{font-size:19px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .xpbar{height:10px;border-radius:5px;background:#dfe3ec;overflow:hidden;border:1px solid var(--ink)}
+  .xpbar i{display:block;height:100%;background:var(--p)}
+  .xpline{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;color:#6b7390}
+  .xpline b{color:var(--ink)}
   .statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .stat{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink)}
   .stat b{display:block;font-size:34px;font-family:"Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}

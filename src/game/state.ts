@@ -11,6 +11,7 @@ import type { MatchState, Phase } from '../sim/types';
 import { defaultSkinRef } from '../storage/skin';
 import { defaultSettings } from '../storage/settings-codec';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../storage/types';
+import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 
 /**
@@ -22,6 +23,8 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
+  /** Award des letzten Spiels je Seite für das Game-Over-Overlay; null = Seite ohne Profil/Award. Pro Spiel ein NEUES Tupel (Referenzvergleich). Nicht gespeichert. */
+  lastAwards: [GameAwardView | null, GameAwardView | null];
   resolvedColor: [ColorName | null, ColorName | null];
   ballStyle: number;
   /** Legacy globals BALL_R / MAX_TOUCHES, set by applyCustomRules(). */
@@ -60,6 +63,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     ...saved,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
+    lastAwards: [null, null],
     resolvedColor: [null, null],
     ballStyle: Math.floor(rng.next() * ballStyleCount),
     ballR: BALL_R0,

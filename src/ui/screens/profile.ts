@@ -6,18 +6,20 @@ import { COLORS } from '../../data/colors';
 import { COUNTRIES } from '../../data/countries';
 import { ACH, fmtTime } from '../../data/achievements';
 import { achTier } from '../../profile/achievements';
-import { levelFor } from '../../profile/economy';
+import { levelProgress } from '../../profile/economy';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
 import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { flagOf } from '../components/slot';
+import { levelRing } from '../components/level-ring';
 import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
+      <div class="pfhead" id="pf-head"></div>
       <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" id="pf-tab-ach" data-tab="ach">Erfolge</button></div>
       <div class="sect" data-sec="settings">
         <div class="row" id="pf-switchrow"><span class="rl">Profile</span><span class="chips" id="pf-switch"></span></div>
@@ -40,16 +42,24 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       </div>
     </div>`;
 
+/** Kopfzeile über den Tabs: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
+export function profileHeader(profile: Profile, xp: number): string {
+  const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10;
+  return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
+    + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
+    + `<div class="xpline"><span>Level ${level}</span><span>noch <b>${left} XP</b> bis Level ${level + 1}</span></div></div>`;
+}
+
 export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
 
 export function renderCountrySelect(sel: HTMLSelectElement, value: string): void {
   sel.innerHTML = ''; for (const [c, l] of COUNTRIES) sel.add(new Option(l, c, false, c === value));
 }
 
-/** Main-menu profile button and the `--p`/`--pl` accent colours; `level` null = ohne Badge (Puristen-Modus). */
-export function updateProfileButton(profile: Profile | null, level: number | null): void {
+/** Main-menu profile button and the `--p`/`--pl` accent colours; `xp` null = ohne Level-Ring (Puristen-Modus). */
+export function updateProfileButton(profile: Profile | null, xp: number | null): void {
   if (!profile) return;
-  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${level === null ? '' : `<b class="lvbadge">LV ${level}</b>`}`;
+  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${xp === null ? '' : levelRing(xp)}`;
   document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }
@@ -66,6 +76,11 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   let profileFrom: ProfileFrom = 'step1';
 
   function pfBackLabel(): string { return pfTab !== 'settings' ? 'Schließen' : pfDirty ? 'Speichern & schließen' : 'Auswählen'; }
+  function renderHead(): void {
+    const on = ctx.query.features.progression;   // Puristen-Modus: keine Level-Kopfzeile
+    $('pf-head').style.display = on ? '' : 'none';
+    if (on) $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0);
+  }
   function renderProfile(): void {
     const profile = s.profile!;
     // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
@@ -87,13 +102,15 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     chips($('pf-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), profile.color, ctx.profileActions.setColor);
     chips($('pf-ball'), ballOptions(ctx), profile.ball, ctx.profileActions.setBall);
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
-    const st = s.stats[profile.id], q = st.games ? Math.round(100 * st.wins / st.games) : 0;
+    const st = s.stats[profile.id];
+    renderHead();
+    const q = st.games ? Math.round(100 * st.wins / st.games) : 0;
     const cell = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
     $('pf-stats').innerHTML = cell(st.games, 'Spiele') + cell(st.wins, 'Siege') + cell(st.losses, 'Niederlagen') + cell(q + ' %', 'Siegquote') +
       cell(`${st.points} : ${st.pointsAgainst}`, 'Punkte') + cell(st.touches, 'Ballkontakte') + cell(st.smashes, 'Schmetterbälle') + cell(st.faults, 'Vierfach-Fehler') +
       cell(st.longestRally, 'Längster Ballwechsel') + cell(st.bestStreak, 'Beste Serie') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'Bot-Siege L·M·S') +
       cell(`${st.tournamentWins}/${st.tournaments}`, 'Turniersiege') + cell(fmtTime(st.seconds), 'Spielzeit') +
-      (ctx.query.features.progression ? cell(levelFor(st.xp), 'Level') + cell(st.xp, 'XP') + cell(st.gold, 'Gold') : '');
+      (ctx.query.features.progression ? cell(st.gold, 'Gold') : '');
     $('pf-tab-ach').style.display = ctx.query.features.achievements ? '' : 'none';
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
     $('pf-achcount').textContent = `${got} / ${total} Stufen`;
@@ -112,28 +129,30 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   function setProfileTab(t: string): void {
     if (t === 'ach' && !ctx.query.features.achievements) t = 'settings';   // Puristen-Modus: kein Erfolge-Tab
     pfTab = t;
+    // Mit Level-Kopfzeile ersetzt sie den Titel; im Puristen-Modus (keine Kopfzeile) bleibt der Tab-Titel
+    $('m-title').textContent = ctx.query.features.progression ? '' : t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
-    $('m-title').textContent = t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
     $('pf-resetgrp').style.display = t === 'settings' ? 'none' : '';
     $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
     $('pf-back').textContent = pfBackLabel();
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
   }
   function showProfile(from: ProfileFrom, tab?: string): void {
-    profileFrom = from; pfDirty = false; ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab || 'settings');
+    profileFrom = from; pfDirty = false; ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
   }
 
   document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab!)));
   $('pf-back').addEventListener('click', () => {
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
     if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
+    $('m-title').textContent = 'Wobble Beach';   // die Kopfzeile ersetzte den Titel; auf jedem Rückweg wieder setzen
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.syncProfiles(); ctx.screens.tournamentSetup.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
     ctx.profileActions.refreshButton();
   });
-  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
+  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
   setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { ctx.profileActions.resetStats(); renderProfile(); toast(ctx.query.features.achievements ? 'Statistiken und Erfolge zurückgesetzt.' : 'Statistiken zurückgesetzt.'); });

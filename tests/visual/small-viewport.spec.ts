@@ -57,11 +57,11 @@ test.describe('overlays on a small viewport @desktop', () => {
     await page.click('#m-profile1');
     await page.click('#pf-tabs button[data-tab="ach"]');
     await reachable(page, '#pf-ach .ach');
-    await visible(page, '#m-title');
+    await visible(page, '#pf-head');
     await visible(page, '#pf-back');
     await page.locator('#pf-ach .ach').last().scrollIntoViewIfNeeded();
     await visible(page, '#pf-back');
-    await visible(page, '#m-title');
+    await visible(page, '#pf-head');
   });
 
   test('settings: headline and back button reachable', async ({ page }) => {

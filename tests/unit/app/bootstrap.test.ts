@@ -19,7 +19,7 @@ vi.mock('../../../src/app/wiring', () => ({
   menu: { openMenu: vi.fn(() => calls.push('openMenu')) },
 }));
 vi.mock('../../../src/app/persistence', () => ({ collectSettings: () => ({}), saveProfile: vi.fn() }));
-vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, applyProfileToPlayer1: vi.fn(), levelOf: () => 1 }));
+vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() }));
 vi.mock('../../../src/render/view', () => ({ view: {}, resize: vi.fn() }));
 vi.mock('../../../src/render/hud', () => ({ drawFpsOverlay: vi.fn() }));
 vi.mock('../../../src/audio/context', () => ({ audio: {} }));

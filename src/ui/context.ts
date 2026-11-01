@@ -1,6 +1,7 @@
 import type { ScreenRouter } from './router';
 import { $ } from './dom';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../storage/types';
+import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
@@ -27,6 +28,8 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
   tour: Tournament;
   /** Phase vor der Pause (null, wenn nie pausiert). */
   readonly pausedFrom: string | null;
+  /** Award des letzten Spiels je Seite (neues Tupel pro Spiel). */
+  readonly lastAwards: readonly [GameAwardView | null, GameAwardView | null];
 }
 
 /** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardFor, gameAwards, levelFor, levelUp, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { awardFor, gameAwards, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -80,15 +80,28 @@ describe('tournamentAwards', () => {
   });
 });
 
-describe('levelUp (#23 AC-2: Level-Aufstieg toastet genau einmal)', () => {
-  it('meldet das neue Level, wenn der Zuwachs eine Schwelle überschreitet', () => {
-    expect(levelUp(90, 340)).toBe(2);
+describe('levelProgress (#73 AC-6)', () => {
+  it.each([
+    [0, { level: 1, into: 0, span: 100, left: 100 }],
+    [99, { level: 1, into: 99, span: 100, left: 1 }],
+    [100, { level: 2, into: 0, span: 300, left: 300 }],
+    [899, { level: 3, into: 499, span: 500, left: 1 }],
+    [900, { level: 4, into: 0, span: 700, left: 700 }],
+    [1240, { level: 4, into: 340, span: 700, left: 360 }],
+    [1600, { level: 5, into: 0, span: 900, left: 900 }],
+  ])('xp %i', (xp, exp) => { expect(levelProgress(xp)).toEqual(exp); });
+});
+
+describe('levelSegments (#73 AC-4: ein Eintrag je durchlaufenem Level)', () => {
+  it('Level-Up: Rest des alten Levels, dann Anteil im neuen', () => {
+    expect(levelSegments(90, 340)).toEqual([{ level: 1, from: 0.9, to: 1 }, { level: 2, from: 0, to: 0.8 }]);
   });
-  it('meldet nichts ohne Schwellenwechsel', () => {
-    expect(levelUp(100, 150)).toBeNull();
-    expect(levelUp(0, 99)).toBeNull();
+  it('ohne Schwellenwechsel ein Segment', () => {
+    expect(levelSegments(100, 150)).toEqual([{ level: 2, from: 0, to: 50 / 300 }]);
   });
-  it('meldet bei einem Sprung über mehrere Stufen nur das Endlevel', () => {
-    expect(levelUp(0, 1600)).toBe(5);
+  it('Sprung über mehrere Level läuft jedes Level voll', () => {
+    expect(levelSegments(90, 1600)).toEqual([
+      { level: 1, from: 0.9, to: 1 }, { level: 2, from: 0, to: 1 }, { level: 3, from: 0, to: 1 }, { level: 4, from: 0, to: 1 }, { level: 5, from: 0, to: 0 },
+    ]);
   });
 });

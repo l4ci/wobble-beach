@@ -25,3 +25,14 @@ describe('newGame setzt playerLevels aus dem Profil der Seite', () => {
     expect(setup('bots', [null, null])).toEqual([null, null]);
   });
 });
+
+describe('newGame leert lastAwards (#73 AC-5)', () => {
+  it('Award des vorigen Spiels ist beim neuen Spiel weg', () => {
+    const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+    expect(app.session.lastAwards).toEqual([null, null]);
+    const award = { name: 'a', xp: 100, gold: 0, xpBefore: 0, xpAfter: 100 };
+    (app.session as { lastAwards: unknown }).lastAwards = [award, null];
+    newGame(app, { rng: seededRng(1), ballStyleCount: 3, profileOf: () => null });
+    expect(app.session.lastAwards).toEqual([null, null]);
+  });
+});

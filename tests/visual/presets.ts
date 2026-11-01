@@ -56,6 +56,12 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
+  /** Beide Seiten mit Profil: das Spielende zeigt zwei Belohnungskarten. */
+  twoProfiles: {
+    ...withProfile('2p'),
+    'bv.settings': settings('2p').replace('["__active",null]', '["prof0001","prof0002"]'),
+    'bv.profiles': JSON.stringify([profile, { ...profile, id: 'prof0002', name: 'Gast', color: 'Orange', skin: { id: 'plain', parts: [] } }]),
+  },
   tournament: {
     ...withProfile('tournament'),
     'bv.tourPlayers': JSON.stringify([
