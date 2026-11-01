@@ -20,7 +20,7 @@ describe('gimmicks', () => {
   it('updateGimmicks moves gimmicks by their velocity', () => {
     const st = createFxState();
     st.gimmicks.push({ type: 'plane', dir: -1, t: 0, x: 400, y: 80, v: 1.5, done: false });
-    updateGimmicks(st, sequenceRng([]), { fx: flags, view, });
+    updateGimmicks(st, sequenceRng([]), { fx: flags, view });
     expect(st.gimmicks[0]!.x).toBeCloseTo(398.5);
     expect(st.gimmicks[0]!.t).toBe(1);
   });
