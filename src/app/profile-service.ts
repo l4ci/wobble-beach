@@ -8,7 +8,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, levelFor, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { canAdoptDevice } from '../profile/player-slots';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
@@ -29,7 +29,7 @@ const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRn
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
-  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton(S.profile, p ? levelOf(p) : 1);
+  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton(S.profile, p ? xpOf(p) : 0);
 }
 export function newProfile(): Profile {
   const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: (S.profile as Profile).country });
@@ -127,8 +127,8 @@ export function buyItem(id: string): void {
   toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id) });
 }
 
-/** Level des Profils, abgeleitet aus seinen XP. */
-export function levelOf(p: Profile): number { return levelFor(statsOf(p).xp); }
+/** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */
+export function xpOf(p: Profile): number { return statsOf(p).xp; }
 
 export function secret(key: string, n = 1): void {
   if (!S.profile) return;
@@ -145,7 +145,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
     if (award) views[i] = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp };
-    if (p === S.profile) updateProfileButton(p, levelOf(p));
+    if (p === S.profile) updateProfileButton(p, xpOf(p));
   }
   S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz
 }
