@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+dist
+.worktrees
+.git
+legacy
+tests
+.rota
+test-results
+playwright-report
