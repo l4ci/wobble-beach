@@ -40,7 +40,7 @@ const TYPE_ONLY_ALLOWED: Record<string, string[]> = {
 
 describe('import direction', () => {
   it('scans files in every layer', () => {
-    for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input']) expect(files(join(SRC, d)).length, d).toBeGreaterThan(0);
+    for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input', 'app']) expect(files(join(SRC, d)).length, d).toBeGreaterThan(0);
   });
   for (const file of inDirs(BROWSER_FREE)) {
     const r = rel(file);
