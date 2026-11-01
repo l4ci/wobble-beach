@@ -14,6 +14,9 @@ export interface KeyValueStore {
 
 /** Shared repository logic over any string store. Never throws; failed writes are swallowed as in the legacy game. */
 export class KvRepository implements SaveRepository {
+  /** Migration split whose commit marker is not written yet; pins generated ids and serves stats until committed. */
+  private pending: { profiles: Profile[]; stats: Record<string, ProfileStats> } | null = null;
+
   constructor(private readonly kv: KeyValueStore, private readonly genId: () => string) {}
 
   async loadSettings(defaults: Settings = defaultSettings()): Promise<Settings | null> {
@@ -45,27 +48,42 @@ export class KvRepository implements SaveRepository {
       if (rawIdentities !== null) return decodeProfiles(rawIdentities, rawActive, this.genId);
       const rawNested = this.kv.get(KEYS.nestedProfiles), rawLegacy = this.kv.get(KEYS.legacyProfile);
       if (rawNested === null && rawLegacy === null) return { profiles: [], activeId: null };
+      if (this.pending) { const { profiles } = this.pending; this.commitPending(); return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId); }
       const { profiles, stats } = splitNestedProfiles(rawNested, rawLegacy, this.genId);
-      try {
-        for (const p of profiles) this.kv.set(KEYS.stats(p.id), encodeStats(stats[p.id]));
-        this.kv.set(KEYS.identities, encodeProfiles(profiles));
-      } catch { /* marker missing: next load reruns the migration */ }
+      this.pending = { profiles, stats };
+      this.commitPending();
       return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId);
     } catch { return { profiles: [], activeId: null }; }
   }
 
+  /** Writes stats per profile, then the marker. On failure `pending` stays set and the marker absent. */
+  private commitPending(): boolean {
+    const p = this.pending;
+    if (!p) return true;
+    try {
+      for (const pr of p.profiles) this.kv.set(KEYS.stats(pr.id), encodeStats(p.stats[pr.id]));
+      this.kv.set(KEYS.identities, encodeProfiles(p.profiles));
+      this.pending = null;
+      return true;
+    } catch { return false; }
+  }
+
   async saveProfiles(profiles: Profile[], activeId: string | null): Promise<void> {
     try {
+      if (!this.commitPending()) return; // marker belongs to the migration: never commit identities over unwritten stats
       this.kv.set(KEYS.identities, encodeProfiles(profiles));
       this.kv.set(KEYS.activeProfile, activeId ?? '');
     } catch { /* ignored */ }
   }
 
   async loadStats(profileId: string): Promise<ProfileStats> {
+    const pend = this.pending?.stats[profileId];
+    if (pend) return pend;
     try { return decodeStats(this.kv.get(KEYS.stats(profileId))); } catch { return decodeStats(null); }
   }
 
   async saveStats(profileId: string, s: ProfileStats): Promise<void> {
+    if (this.pending?.stats[profileId]) this.pending.stats[profileId] = s;
     try { this.kv.set(KEYS.stats(profileId), encodeStats(s)); } catch { /* ignored */ }
   }
 

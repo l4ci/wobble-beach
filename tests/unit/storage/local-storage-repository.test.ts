@@ -92,6 +92,53 @@ describe('LocalStorageRepository', () => {
     expect(r.profiles.map(p => p.id)).toEqual(['prof0001', 'prof0002']);
     expect(s.getItem('bv.identities')).not.toBeNull();
   });
+  describe('partial stats-write failure during migration', () => {
+    const setup = () => {
+      const s = new FakeStorage();
+      s.setItem('bv.profiles', fixture('profiles-two.json'));
+      const ref = new FakeStorage();
+      ref.setItem('bv.profiles', fixture('profiles-two.json'));
+      const st = { fail: true }; const real = s.setItem.bind(s);
+      s.setItem = (k: string, v: string) => { if (st.fail && k === 'bv.stats.prof0002') throw new Error('quota'); real(k, v); };
+      return { s, ref, st };
+    };
+    it('boot-style saveProfiles does not commit the marker while the migration is pending; reload migrates with original numbers', async () => {
+      const { s, ref, st } = setup();
+      const repo = new LocalStorageRepository(gid, () => s);
+      const { profiles, activeId } = await repo.loadProfiles();
+      await repo.saveProfiles(profiles, activeId);
+      expect(s.getItem('bv.identities')).toBeNull();
+      st.fail = false;
+      const expected = await new LocalStorageRepository(gid, () => ref).loadProfiles().then(() => new LocalStorageRepository(gid, () => ref).loadStats('prof0002'));
+      const again = new LocalStorageRepository(gid, () => s);
+      await again.loadProfiles();
+      expect(await again.loadStats('prof0002')).toEqual(expected);
+      expect(s.getItem('bv.identities')).not.toBeNull();
+    });
+    it('session shows the real stats while pending; saveProfiles commits once the write recovers', async () => {
+      const { s, ref, st } = setup();
+      const repo = new LocalStorageRepository(gid, () => s);
+      const { profiles, activeId } = await repo.loadProfiles();
+      const refRepo = new LocalStorageRepository(gid, () => ref);
+      await refRepo.loadProfiles();
+      expect(await repo.loadStats('prof0002')).toEqual(await refRepo.loadStats('prof0002'));
+      st.fail = false;
+      await repo.saveProfiles(profiles, activeId);
+      expect(s.getItem('bv.identities')).not.toBeNull();
+      expect(await new LocalStorageRepository(gid, () => s).loadStats('prof0002')).toEqual(await refRepo.loadStats('prof0002'));
+    });
+    it('legacy single profile keeps one generated id across a retry in the same session', async () => {
+      const s = new FakeStorage();
+      s.setItem('bv.profile', fixture('legacy-single-profile.json'));
+      let n = 0; const st = { fail: true }; const real = s.setItem.bind(s);
+      s.setItem = (k: string, v: string) => { if (st.fail && k.startsWith('bv.stats.')) throw new Error('quota'); real(k, v); };
+      const repo = new LocalStorageRepository(() => `gen${++n}`, () => s);
+      const { profiles, activeId } = await repo.loadProfiles();
+      st.fail = false;
+      await repo.saveProfiles(profiles, activeId);
+      expect(Object.keys(s.dump()).filter(k => k.startsWith('bv.stats.'))).toEqual(['bv.stats.gen1']);
+    });
+  });
   it('nothing stored: loadProfiles returns empty and writes nothing', async () => {
     const s = new FakeStorage();
     expect(await new LocalStorageRepository(gid, () => s).loadProfiles()).toEqual({ profiles: [], activeId: null });
