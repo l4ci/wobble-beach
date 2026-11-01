@@ -158,3 +158,9 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Befund:** Einzelne Läufe zeigen bei Menü-Szenarien sporadisch eine Abweichung von 0,295 % (identischer Wert auf zwei Szenarien, bei Wiederholung 0). Ursache: `.fly`-Animationen laufen auf Echtzeit, nicht auf der gefälschten Uhr; unter CPU-Last erwischt der Screenshot auf Legacy- und Build-Seite unterschiedliche Frames.
 **Entscheidung:** In Task 17 werden Animationen/Transitions im Harness auf beiden Seiten eingefroren (`animation: none; transition: none`), damit der Vergleich nicht mehr von der Wanduhr abhängt. Tolerance bleibt 0,1 %.
 **Prüfen:** Damit prüft der Test keine Animationen mehr (tat er faktisch auch vorher nicht). Wenn du Animations-Fidelity willst: eigenes Szenario mit kontrollierter Animationszeit (Web Animations API `document.getAnimations()` pausieren und `currentTime` setzen) — als TODO.
+
+## D27 ☐ Loop-Startzeit: erster Frame ohne Aufholschritte
+
+**Befund:** Im Original wurde `last = performance.now()` beim Laden der Datei gesetzt, der Loop aber erst nach dem Laden der Spielstände gestartet. Der erste Frame holte dadurch bis zu 100 ms (max. 6 Sim-Ticks) auf — unsichtbar, weil das Menü offen ist. Außerdem war die erste FPS-Anzeige dadurch zu niedrig.
+**Entscheidung:** `startLoop` setzt die Startzeit beim Start. Erster Frame ohne Aufholschritte; FPS-Anzeige ab dem ersten Fenster korrekt. Einzige bewusste Verhaltensabweichung im Refactor neben D25.
+**Prüfen:** Streng genommen eine Verhaltensänderung; wenn du 1:1 willst, ist der Rückbau eine Zeile (Startzeit beim Modulstart messen und an `startLoop` übergeben).
