@@ -127,6 +127,19 @@ describe('handleSimEvents', () => {
       expect(faces[0].kind).toBe('lost');
       expect(faces[1].kind).toBe('cheer');
     });
+    it('point: reactions last 85 frames like legacy', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      expect(faces[0]).toEqual({ kind: 'lost', framesLeft: 85 });
+      expect(faces[1]).toEqual({ kind: 'cheer', framesLeft: 85 });
+    });
+    it('point: loser turns sad even if a cheer is still active', () => {
+      const { faces, sinks } = setup();
+      faces[0] = { kind: 'cheer', framesLeft: -1 };
+      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      expect(faces[0].kind).toBe('lost');
+      expect(faces[1].kind).toBe('cheer');
+    });
     it('setEnd: winner cheers only', () => {
       const { faces, sinks } = setup();
       handleSimEvents([{ kind: 'setEnd', winner: 0 }], sinks);

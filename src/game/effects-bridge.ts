@@ -3,12 +3,15 @@ import { QUIPS, quip } from '../data/quips';
 import type { HudState } from '../render/hud';
 import type { MatchStats, Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
-import { resetFaces, setFace, clearFace, type FaceState } from './faces';
+import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
 
 /**
  * Everything `handleSimEvents` may touch. The host (app wiring) supplies the browser-side functions;
  * `hud` is the live object the renderer reads and is mutated in place.
  */
+/** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
+const POINT_FACE_FRAMES = 85;
+
 export interface EffectSinks {
   hud: HudState;
   faces: [FaceState, FaceState];
@@ -50,7 +53,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'point': {
         const idx = e.winner, greedy = e.greedy;
         s.jingle();
-        setFace(s.faces, idx, 'cheer', -1); setFace(s.faces, (1 - idx) as Side, 'lost', -1);
+        forceFace(s.faces, idx, 'cheer', POINT_FACE_FRAMES); forceFace(s.faces, (1 - idx) as Side, 'lost', POINT_FACE_FRAMES);
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);
         hud.scoreFx = { idx, t: 22 };
