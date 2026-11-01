@@ -85,6 +85,8 @@ export class SyncingRepository implements SaveRepository {
   private starting: Promise<void> | null = null;
   private seeded = false;
   private cursor = 0;
+  /** What memory and the store agreed on at the last read or write of `bv.sync`: the diff against memory is what this instance changed. */
+  private synced = { stamps: new Map<DocKey, string>(), keys: new Set<DocKey>() };
 
   constructor(
     private readonly inner: SaveRepository,
@@ -626,23 +628,47 @@ export class SyncingRepository implements SaveRepository {
       const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: Record<string, unknown>; seeded?: unknown; cursor?: unknown };
       if (parsed.seeded === true) this.seeded = true;
       if (typeof parsed.cursor === 'number' && Number.isSafeInteger(parsed.cursor) && parsed.cursor > this.cursor) this.cursor = parsed.cursor;
-      if (Array.isArray(parsed.keys)) {
-        for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key) && !this.dirty.has(key as DocKey)) this.dirty.set(key as DocKey, ++this.seq);
+      const { keys, stamps } = storedOutbox(parsed);
+      for (const key of keys) {
+        this.synced.keys.add(key);
+        if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
       }
-      for (const [key, s] of Object.entries(parsed.stamps ?? {})) {
-        const stamp = readStamp(s);
-        if (DOC_KEY.test(key) && stamp && !this.stamps.has(key as DocKey)) this.stamps.set(key as DocKey, stamp);
+      for (const [key, stamp] of stamps) {
+        this.synced.stamps.set(key, JSON.stringify(stamp));
+        if (!this.stamps.has(key)) this.stamps.set(key, stamp);
       }
     } catch { /* corrupt outbox fields: start empty */ }
   }
 
-  /** Persist `keys` and `stamps`. See `update`. */
+  /**
+   * Persist `keys` and `stamps` as a merge: the store is read fresh and only what this instance changed since it last
+   * synced (`synced` against memory) is applied on top, so another instance's stamps and marks for other keys survive.
+   * Afterwards memory takes over the entries it did not change itself. Marks removed by another instance are not
+   * brought back (a redundant push at worst). See `update`.
+   */
   private writeOutbox(): boolean {
-    return this.update(rest => {
+    let merged: ReturnType<typeof storedOutbox> | null = null;
+    const ok = this.update(rest => {
+      const fresh = storedOutbox(rest);
+      for (const [key, stamp] of this.stamps) if (JSON.stringify(stamp) !== this.synced.stamps.get(key)) fresh.stamps.set(key, stamp);
+      for (const key of this.synced.stamps.keys()) if (!this.stamps.has(key)) fresh.stamps.delete(key);
+      for (const key of this.dirty.keys()) if (!this.synced.keys.has(key)) fresh.keys.add(key);
+      for (const key of this.synced.keys) if (!this.dirty.has(key)) fresh.keys.delete(key);
       delete rest.keys; delete rest.stamps;
-      if (this.dirty.size > 0) rest.keys = [...this.dirty.keys()];
-      if (this.stamps.size > 0) rest.stamps = Object.fromEntries(this.stamps);
+      if (fresh.keys.size > 0) rest.keys = [...fresh.keys];
+      if (fresh.stamps.size > 0) rest.stamps = Object.fromEntries(fresh.stamps);
+      merged = fresh;
     });
+    if (ok && merged) {
+      const { keys, stamps } = merged as ReturnType<typeof storedOutbox>;
+      for (const key of keys) if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
+      for (const [key, stamp] of stamps) this.stamps.set(key, stamp);
+      this.synced = {
+        stamps: new Map([...this.stamps].map(([key, stamp]) => [key, JSON.stringify(stamp)])),
+        keys: new Set(this.dirty.keys()),
+      };
+    }
+    return ok;
   }
 
   /**
@@ -750,6 +776,19 @@ function canonical(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(canonical);
   if (!isRecord(v)) return v;
   return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]));
+}
+
+/** The valid marks and stamps in a parsed `bv.sync` value; anything else in it is not this layer's to keep. */
+function storedOutbox(parsed: { keys?: unknown; stamps?: unknown }): { keys: Set<DocKey>; stamps: Map<DocKey, Stamp> } {
+  const keys = new Set<DocKey>(), stamps = new Map<DocKey, Stamp>();
+  if (Array.isArray(parsed.keys)) for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key)) keys.add(key as DocKey);
+  if (isRecord(parsed.stamps)) {
+    for (const [key, s] of Object.entries(parsed.stamps)) {
+      const stamp = readStamp(s);
+      if (DOC_KEY.test(key) && stamp) stamps.set(key as DocKey, stamp);
+    }
+  }
+  return { keys, stamps };
 }
 
 function readStamp(v: unknown): Stamp | null {

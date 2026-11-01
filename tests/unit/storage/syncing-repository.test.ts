@@ -1608,3 +1608,39 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     expect(transport.pulls).toEqual([0]);
   });
 });
+
+describe('SyncingRepository with two instances over one store', () => {
+  const syncOf = (meta: MapKv) => JSON.parse(meta.m.get('bv.sync') ?? '{}') as { keys?: string[]; stamps?: Record<string, unknown>; cursor?: number };
+
+  it("a save in one instance keeps the stamp and mark the other wrote for another key", async () => {
+    const { repo: a, meta, restart } = setup();
+    const b = restart(); // loaded before A wrote anything
+    await a.saveStreak(2, { cur: 1, best: 1 });
+    const stampA = syncOf(meta).stamps!['streak:2'];
+    expect(stampA).toBeDefined();
+    await b.saveStreak(3, { cur: 2, best: 2 });
+    expect(syncOf(meta).keys!.sort()).toEqual(['streak:2', 'streak:3']);
+    expect(Object.keys(syncOf(meta).stamps!).sort()).toEqual(['streak:2', 'streak:3']);
+    expect(syncOf(meta).stamps!['streak:2']).toEqual(stampA);
+  });
+
+  it("reviewer's sequence: A adopts streak:2@5000, B saves streak:1, the server gets 6000: a new instance adopts 6000 and pushes nothing for streak:2", async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    const b = restart(); // second tab, loaded before A's adoption
+    transport.put({ key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 5000 });
+    await a.start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 5, best: 5 });
+    const cursor = syncOf(meta).cursor;
+    expect(cursor).toBeGreaterThan(0);
+    await b.saveStreak(1, { cur: 1, best: 1 }); // unrelated key
+    expect(syncOf(meta).stamps!['streak:2']).toMatchObject({ t: 5000 });
+    expect(syncOf(meta).cursor).toBe(cursor);
+    transport.put({ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 6000 });
+    transport.pushes.length = 0;
+    env.now = 7000;
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(6000);
+    expect(transport.pushes.flat().filter(d => d.key === 'streak:2')).toEqual([]);
+  });
+});
