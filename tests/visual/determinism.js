@@ -49,7 +49,8 @@
   window.clearTimeout = window.clearInterval = (id) => { timers.delete(id); };
 
   function runTimers() {
-    for (;;) {
+    for (let guard = 0; ; guard++) {
+      if (guard > 10000) throw new Error('__tick: >10000 timers in one frame (self-re-arming setTimeout(fn, 0)?)');
       let next = null;
       for (const tm of timers.values()) {
         if (tm.due <= clock.t && (!next || tm.due < next.due || (tm.due === next.due && tm.seq < next.seq))) next = tm;

@@ -18,6 +18,7 @@ const tick = (page: Page, n: number) => page.evaluate((k) => window.__tick(k), n
 // Make CSS animations independent of real time: finite ones jump to their end state, infinite ones
 // freeze at t=0. Otherwise Playwright clicks land on slightly different points (moving the blobs'
 // eyes in the menu) and rotated text rasterises at different sub-pixel phases.
+// Coverage gap: this means animation parity (keyframes, timing) is NOT compared, only end states.
 export const finishAnimations = (page: Page) =>
   page.evaluate(() => {
     for (const a of document.getAnimations()) {

@@ -5,7 +5,7 @@ import { diffPng } from './compare';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
 
-const THRESHOLD = 0.005;
+const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
 const OUT = join(import.meta.dirname, '__out__');
 const LEGACY = '/legacy/Wobble%20Beach.html';
 const BUILD = '/dist/index.html';
@@ -51,14 +51,11 @@ for (const s of SCENARIOS) {
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
     const legacy = await capture(browser, info, s, LEGACY);
     const build = await capture(browser, info, s, BUILD);
-    const { ratio, diff } = await diffPng(legacy, build);
     const dir = join(OUT, s.name);
     await mkdir(dir, { recursive: true });
-    await Promise.all([
-      writeFile(join(dir, 'legacy.png'), legacy),
-      writeFile(join(dir, 'build.png'), build),
-      writeFile(join(dir, 'diff.png'), diff),
-    ]);
+    await Promise.all([writeFile(join(dir, 'legacy.png'), legacy), writeFile(join(dir, 'build.png'), build)]);
+    const { ratio, diff } = await diffPng(legacy, build);
+    await writeFile(join(dir, 'diff.png'), diff);
     console.log(`${s.name}: ratio ${ratio.toFixed(6)}`);
     expect(ratio).toBeLessThanOrEqual(THRESHOLD);
   });
