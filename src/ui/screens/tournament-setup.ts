@@ -85,10 +85,10 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
         onEdit: p === s.profile ? () => ctx.actions.showProfile('tour') : null,
         onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; ctx.actions.saveSettings(); renderTourSetup(); },
         name: pl.name, onName: v => { if (v) { pl.name = v; ctx.actions.saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); ctx.actions.saveSettings(); renderTourSetup(); },
-        colors, color: pl.color, onColor: v => { pl.color = v as TourPlayer['color']; },
+        colors, color: pl.color, onColor: v => { pl.color = v; },
         profiles: s.profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
         onAttach: v => { const q = s.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(tour.players); },
-        devOpts: devl.length > 1 ? devl.map(d => ({ value: d, label: DEV_LABEL[d] })) : undefined, device: pl.device, onDevice: v => { pl.device = v as Device; },
+        devOpts: devl.length > 1 ? devl.map(d => ({ value: d, label: DEV_LABEL[d] })) : undefined, device: pl.device, onDevice: v => { pl.device = v; },
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); } : null
       }));
     });

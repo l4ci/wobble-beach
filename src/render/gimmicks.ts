@@ -152,7 +152,7 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = g.hull; ctx.beginPath(); ctx.moveTo(-22, -2); ctx.lineTo(22, -2); ctx.lineTo(16, 7); ctx.lineTo(-16, 7); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ffcc66'; ctx.beginPath(); ctx.arc(2 - stroke * 3, -13, 4, 0, Math.PI * 2); ctx.fill();                                   // Kopf
       ctx.fillStyle = '#2f8cff'; ctx.beginPath(); ctx.moveTo(-4 - stroke * 3, -9); ctx.lineTo(8 - stroke * 3, -9); ctx.lineTo(10, -2); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill(); // Körper
-      if (g.wave > 0) { ctx.strokeStyle = '#ffcc66'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(12 + Math.sin(g.t * 0.5) * 4, -20); ctx.stroke(); }   // winkt
+      if (g.wave! > 0) { ctx.strokeStyle = '#ffcc66'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(12 + Math.sin(g.t * 0.5) * 4, -20); ctx.stroke(); }   // winkt
       ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-28, 9); ctx.lineTo(-40, 11); ctx.stroke();   // Kielwasser
     } else if (!far && g.type === 'fish') {
       const p = Math.min(1, g.t / 60), h = Math.sin(p * Math.PI) * 55;
@@ -178,9 +178,9 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
         ctx.beginPath(); ctx.moveTo(lx, 2); ctx.lineTo(lx + 6, 8 - ph); ctx.stroke();
       }
       ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
-      const pinch = g.scare > 0 ? -0.9 + Math.sin(g.t * 0.6) * 0.3 : Math.sin(g.t * 0.15) * 0.3;   // erschreckt: Scheren hoch
+      const pinch = g.scare! > 0 ? -0.9 + Math.sin(g.t * 0.6) * 0.3 : Math.sin(g.t * 0.15) * 0.3;   // erschreckt: Scheren hoch
       for (const sd of [-1, 1]) {             // Scheren
-        ctx.save(); ctx.translate(sd * 16, g.scare > 0 ? -10 : -4); ctx.rotate(sd * (-0.6 + pinch));
+        ctx.save(); ctx.translate(sd * 16, g.scare! > 0 ? -10 : -4); ctx.rotate(sd * (-0.6 + pinch));
         ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#f4d58a'; ctx.beginPath(); ctx.moveTo(sd * 3, -1); ctx.lineTo(sd * 7, -3); ctx.lineTo(sd * 5, 0); ctx.closePath(); ctx.fill();
         ctx.restore();

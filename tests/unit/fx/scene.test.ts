@@ -6,7 +6,8 @@ import { hitTestScene, type SceneEnv } from '../../../src/fx/scene';
 const env = (over: Partial<SceneEnv> = {}): SceneEnv => ({
   sunOn: true, viewY0: 0, phase: 'play', ball: { x: 200, y: 300 }, ballR: 24, gimmicks: [], ...over,
 });
-const gim = (g: Partial<Gimmick> & { type: string }): Gimmick => ({ dir: 1, t: 0, x: 0, done: false, ...g });
+const gim = (g: { type: 'turtle'; x: number; y: number } | { type: 'fish'; x: number; y: number }): Gimmick =>
+  g.type === 'turtle' ? { dir: 1, t: 0, done: false, v: 0, ...g } : { dir: 1, t: 0, done: false, ...g };
 
 describe('hitTestScene', () => {
   it('finds the sun at its center', () => {
