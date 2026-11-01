@@ -18,7 +18,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
-    if (tg.closest('#menu, #menubtn, #tour') || host.menuOpen()) {
+    if (tg.closest('#menu, #menubtn, #tour, #gameover') || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
       if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(e.clientX, e.clientY, true);
       return;
@@ -28,7 +28,6 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     if (e.button !== 2) { host.sceneClick(e.clientX, e.clientY); host.sceneFxAt(e.clientX, e.clientY, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots'); }
     const leftHalf = e.clientX < innerWidth / 2;
     if (e.pointerType === 'mouse') {
-      host.startOrRestart();
       const mp = mp0(); if (mp < 0) return;   // kein Spieler auf Maus
       if (e.button === 2) { sides[mp].extra.add(e.pointerId); pressJump(mp, e.clientX, e.clientY); return; }   // Rechtsklick = Springen
       if (mouseLocked) { pressJump(mp, innerWidth / 2, innerHeight / 2); sides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
@@ -38,13 +37,13 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       sides[mp].dragId = e.pointerId; inputs[mp].dragX = (e.clientX - view.ox) / view.s;
       return;
     }
-    if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) { host.startOrRestart(); return; }
+    if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
     if (!twoHumans()) {
-      if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); host.startOrRestart(); }
+      if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
       else { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); }
     } else {
       const si = leftHalf ? 0 : 1;
-      if (sides[si].stickId === null) { beginStick(si, e); host.startOrRestart(); }
+      if (sides[si].stickId === null) { beginStick(si, e); }
       else { sides[si].extra.add(e.pointerId); pressJump(si, e.clientX, e.clientY); }
     }
   }, { passive: false });

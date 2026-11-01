@@ -27,6 +27,7 @@ import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
 import { mountMatchSetup } from '../ui/screens/match-setup';
 import { mountTournamentSetup } from '../ui/screens/tournament-setup';
+import { mountGameOver } from '../ui/screens/game-over';
 import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
@@ -75,6 +76,10 @@ const sinks: EffectSinks = {
 };
 // ---------- Update ----------
 export function step(): void {
+  stepGame();
+  gameOver.render();
+}
+function stepGame(): void {
   G.tickGame(app, {
     rng: mathRng, controls: () => inputApi.controls, sinks,
     updateDecor(tickFrame) {
@@ -107,7 +112,7 @@ const router = new ScreenRouter();
 const uiCtx: UiContext = {
   router, hasFine, hasCoarse, screens: {},
   session: {
-    get profile() { return S.profile; }, get profiles() { return S.profiles; }, get tour() { return S.tour; }, get phase() { return S.match.phase; },
+    get profile() { return S.profile; }, get profiles() { return S.profiles; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
     get mode() { return S.mode; }, get setsMode() { return S.setsMode; }, get turbo() { return S.turbo; }, get level() { return S.level; },
     get playerColor() { return S.playerColor; }, get botColorChoice() { return S.botColorChoice; }, get ballChoice() { return S.ballChoice; },
     get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get fx() { return S.fx; }, get vibration() { return S.vibration; },
@@ -116,7 +121,7 @@ const uiCtx: UiContext = {
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
   actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, resumeGame, startMatch, toMainMenu, showTournament,
-    saveProfile, applyProfileToPlayer1, checkAchievements, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament },
+    saveProfile, applyProfileToPlayer1, checkAchievements, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
 mountTouchSticks();
@@ -134,6 +139,7 @@ const credits = mountCredits(cardwrap, uiCtx);
 const settingsScreen = mountSettings(cardwrap, uiCtx);
 const tournamentOverlay = mountTournamentOverlay(menuEl, uiCtx);
 const controlHint = mountControlHint();
+const gameOver = uiCtx.screens.gameOver = mountGameOver(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
 for (const s of [onboarding, profileScreen, settingsScreen, credits]) router.register(s.def, s.el);
@@ -164,7 +170,7 @@ const inputApi = attachInput({
   mode: () => S.mode,
   blobX: i => blobs[i].x,
   startOrRestart,
-  escape: () => { if (menuOpen()) { menuBack(); kbRefocus(); } else pauseGame(); },   // im Menü: immer eine Ebene zurück (Pause → weiterspielen)
+  escape: () => { if (menuOpen()) { menuBack(); kbRefocus(); } else if (match.phase === 'over' && S.mode !== 'tournament') toMainMenu(); else pauseGame(); },   // im Menü: immer eine Ebene zurück (Pause → weiterspielen)
   menuKey,
   pauseGame,
   sceneClick,
@@ -206,7 +212,7 @@ export function openMenu(kind: 'start' | 'pause'): void {
   app.ui.menuMode = kind; menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none';
   router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
   if (kind !== 'pause' && !S.profile) onboarding.render();
-  if (kind !== 'pause') { $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else replay($('m-pause'));
+  if (kind !== 'pause') { $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else { pauseMenu.render(); replay($('m-pause')); }
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
   inputApi.resetAll();
 }

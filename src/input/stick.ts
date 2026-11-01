@@ -35,7 +35,7 @@ export function createSticks(core: InputCore) {
   }
   function pressJump(si: number, x: number, y: number): void {
     const inp = inputs[si];
-    if (!inp.jump) { inp.jumpPressed = true; host.startOrRestart(); }
+    if (!inp.jump) inp.jumpPressed = true;
     inp.jump = true; jumpFx(x, y);
   }
   return { stickMove, beginStick, stickRelease, pressJump, jumpFx };

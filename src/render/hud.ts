@@ -85,7 +85,6 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     }
     if (rules.mode === 'bot') { const st = s.streak; if (st && (st.cur || st.best)) lines.push(`Siegesserie: ${st.cur}   ·   Beste: ${st.best}   (${rules.levelName})`); }
     lines.forEach((l, i) => { ctx.strokeText(l, 0, i * LH2); ctx.fillText(l, 0, i * LH2); });
-    if (zoomFx && zoomFx.hold && zoomFx.t > 30) drawContinueHint(ctx, s, 0, lines.length * LH2 + 16 * k, 1);
     ctx.restore();
   }
   if (msgTimer > 0) {
@@ -120,21 +119,8 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
     const y = yOff + i * LH;
     inkText(ctx, ln, 0, y, z.color);
   });
-  if (z.hold && t > 30 && match.phase !== 'over') drawContinueHint(ctx, s, 0, yOff + (lines.length - 1) * LH + 40, Math.min(1, (t - 30) / 15));
   ctx.restore();
 }
-function drawContinueHint(ctx: CanvasRenderingContext2D, s: HudScene, x: number, y: number, alpha: number): void {
-  const { view, match, rules } = s;
-  // "Press any key"-Stil: blinkt langsam
-  const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(match.frame * 0.11));
-  ctx.save(); ctx.globalAlpha = alpha * blink; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.font = Math.round(19 * uiK(view)) + 'px "Luckiest Guy", "Arial Black", Impact, sans-serif'; 
-  const touchOnly = matchMedia('(hover:none) and (pointer:coarse)').matches, what = rules.mode === 'tournament' ? 'WEITER ZUM SPIELPLAN' : 'FÜR EIN NEUES SPIEL';
-  const txt = (touchOnly ? 'TIPPEN ' : 'TIPPEN ODER LEERTASTE ') + what;
-  inkText(ctx, txt, x, y, '#fff');
-  ctx.restore();
-}
-
 export function drawFpsOverlay(ctx: CanvasRenderingContext2D, view: View, fpsShown: number, frameMs: number): void {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';

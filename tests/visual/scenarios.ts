@@ -65,6 +65,18 @@ const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'des
   run: (page) => openSetup(page, mode),
 });
 
+// Spielende ohne langes Match: Punktestand knapp vor dem Ziel, dann laufen lassen bis das Overlay erscheint
+const reachGameOver = async (page: Page) => {
+  await startMatch(page, '2p');
+  await tick(page, 100);
+  await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
+  for (let i = 0; i < 40 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); i++) await tick(page, 100);
+  await expectShown(page, '#gameover');
+};
+const expectShown = async (page: Page, sel: string) => {
+  if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
+};
+
 export const SCENARIOS: Scenario[] = [
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'legacy', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
@@ -154,6 +166,30 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 30);
       await page.keyboard.up('ArrowRight');
       await tick(page, 100);
+    },
+  },
+  ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
+    const sfx = viewport === 'mobile' ? '-mobile' : '';
+    return [{
+      name: `game-over${sfx}`, preset: 'twoPlayers', viewport, compare: 'ref', query: '?wbdebug=1',
+      run: async (page) => {
+        await reachGameOver(page);
+        // AC-4: Tipp auf den Canvas außerhalb der Buttons startet nichts, das Overlay bleibt
+        await page.mouse.click(200, 200);
+        await tick(page, 2);
+        await expectShown(page, '#gameover');
+        await tick(page, 100);
+        await finishAnimations(page);
+      },
+    }];
+  }),
+  {
+    name: 'pause-over', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
+    run: async (page) => {
+      await reachGameOver(page);
+      await page.locator('#menubtn').click();
+      await tick(page, 2);
+      await page.locator('#p-main').waitFor();
     },
   },
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
