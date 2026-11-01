@@ -4,6 +4,7 @@ import { SyncingRepository, TransportError, type SyncStatus } from '../../../src
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/storage/types';
+import type { SyncDoc } from '../../../src/storage/sync-protocol';
 import { FakeEnv, MemoryTransport, netError } from './memory-transport';
 import { repositoryContract } from './repository-contract';
 
@@ -722,7 +723,7 @@ describe('SyncingRepository profiles and stats', () => {
     expect(statuses).toEqual([]);
   });
 
-  it('drops the stamp of a tombstone once the server acknowledged it', async () => {
+  it('keeps the stamp of a tombstone as its deletion version once the server acknowledged it', async () => {
     const { repo, meta, env } = setup();
     await repo.saveStats('p', { ...newProfileStats(), games: 3 });
     await repo.flush();
@@ -730,7 +731,7 @@ describe('SyncingRepository profiles and stats', () => {
     await repo.deleteStats('p');
     expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p']).toEqual({ t: 4000, h: 'del' });
     await repo.flush();
-    expect(meta.m.get('bv.sync')).toBeUndefined();
+    expect(JSON.parse(meta.m.get('bv.sync')!)).toEqual({ stamps: { 'stats:p': { t: 4000, h: 'del' } } });
   });
 });
 
@@ -1111,15 +1112,101 @@ describe('SyncingRepository start: seed, pull, merge', () => {
 
   it('does not hold local loads or saves back while the pull is in flight', async () => {
     const { repo, transport } = setup();
-    let release!: () => void;
-    transport.duringPull = () => new Promise<void>(r => { release = r; });
+    let release!: () => void, entered!: () => void;
+    const inFlight = new Promise<void>(r => { entered = r; });
+    transport.duringPull = () => { entered(); return new Promise<void>(r => { release = r; }); };
     const started = repo.start();
-    await new Promise(r => setTimeout(r, 0));
+    await inFlight;
     expect(await repo.loadProfiles()).toEqual({ profiles: [], activeId: null });
     await expect(repo.saveStreak(2, { cur: 1, best: 1 })).resolves.toEqual({ ok: true });
     release();
     await started;
     expect(transport.server.has('streak:2')).toBe(true);
+  });
+
+  it('a transient read failure during the seed keeps it incomplete: no pull, newer local content survives and uploads later', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta: kv });
+    await preload(inner); // local stats p1 games 3, never stamped
+    transport.put({ key: 'stats:p1', body: stats(1), updatedAt: 500 }); // older remote
+    fail.get = k => k === 'bv.stats.p1';
+    await repo.start();
+    expect(JSON.parse(kv.m.get('bv.sync')!).seeded).toBeUndefined();
+    expect(transport.pulls).toEqual([]);
+    expect(transport.server.get('stats:p1')!.updatedAt).toBe(500);
+    fail.get = () => false;
+    env.now = 2000;
+    await restart().start();
+    expect((await inner.loadStats('p1')).games).toBe(3);
+    expect(transport.server.get('stats:p1')).toEqual({ key: 'stats:p1', body: stats(3), updatedAt: 2000 });
+    expect(JSON.parse(kv.m.get('bv.sync')!).seeded).toBe(true);
+  });
+
+  it('an unreadable profile list keeps the seed incomplete and skips the pull', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport } = setup({ meta: kv });
+    await preload(inner);
+    transport.put({ key: 'profile:p1', body: profile('p1', 'remote'), updatedAt: 500 });
+    fail.get = k => k === 'bv.identities';
+    await repo.start();
+    expect(transport.pulls).toEqual([]);
+    fail.get = () => false;
+    expect((await inner.loadProfiles()).profiles[0].name).toBe('p1');
+  });
+
+  it('a delayed page captured before a local delete does not resurrect the acknowledged deletion', async () => {
+    const { repo, inner, transport, env } = setup();
+    await repo.saveProfiles([profile('p1'), profile('p2')], 'p1');
+    await repo.flush(); // pushed at 1000
+    transport.put({ key: 'profile:p2', body: profile('p2', 'edited elsewhere'), updatedAt: 2000 });
+    const realPull = transport.pull.bind(transport);
+    let stale: { docs: SyncDoc[]; cursor: number } | null = null;
+    transport.pull = async since => {
+      stale ??= await realPull(since); // captured now
+      env.now = 3000;
+      await repo.saveProfiles([profile('p1')], 'p1'); // delete p2 locally
+      await repo.flush(); // pushed and acknowledged
+      transport.pull = async () => { throw netError(); }; // the next pull fails
+      return stale;
+    };
+    await repo.start();
+    expect(stale!.docs.map(d => d.key)).toContain('profile:p2');
+    expect((await inner.loadProfiles()).profiles.map(p => p.id)).toEqual(['p1']);
+    expect(transport.server.get('profile:p2')!.body).toBeNull();
+  });
+
+  it('a remote tombstone over an absent document is kept as the deletion version', async () => {
+    const { repo, meta, transport } = setup();
+    transport.put({ key: 'stats:gone', body: null, updatedAt: 7000 });
+    await repo.start();
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:gone']).toEqual({ t: 7000, h: 'del' });
+  });
+
+  it('a failed version write after adoption keeps the cursor: the page is replayed on the next boot', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, restart } = setup({ meta: kv });
+    transport.put({ key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 5000 });
+    let writes = 0; // seed done; only the merge's metadata write fails, the cursor write after it would succeed
+    transport.duringPull = async () => { fail.set = k => k === 'bv.sync' && writes++ === 0; };
+    await repo.start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 5, best: 5 }); // body adopted
+    expect(JSON.parse(kv.m.get('bv.sync')!).cursor).toBeUndefined();
+    fail.set = () => false;
+    transport.duringPull = null;
+    transport.pulls.length = 0;
+    await restart().start();
+    expect(transport.pulls[0]).toBe(0); // replayed
+    const sync = JSON.parse(kv.m.get('bv.sync')!);
+    expect(sync.cursor).toBe(1);
+    expect(sync.stamps['streak:2']).toEqual({ t: 5000, h: expect.any(String) });
+  });
+
+  it('stops after a bounded number of pages when the server cursor never settles', async () => {
+    const { repo, transport } = setup();
+    let n = 0;
+    transport.pull = async () => ({ docs: [{ key: 'streak:1', body: { cur: 1, best: 1 }, updatedAt: 10 }], cursor: ++n });
+    await repo.start();
+    expect(n).toBe(1000);
   });
 
   it('a second start() call shares the first', async () => {

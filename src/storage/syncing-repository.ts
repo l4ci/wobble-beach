@@ -41,6 +41,8 @@ const FAILING_AFTER = 5;
 const DOC_KEY = /^(profile|stats|streak):/;
 const DEL = 'del';
 const MAX_PROOFS = 8;
+/** Hard bound on pull pages per boot, against a server whose cursor keeps moving. */
+const MAX_PAGES = 1000;
 
 /**
  * Writes locally first (the inner repository is the source of truth) and pushes the current local content of every
@@ -129,8 +131,7 @@ export class SyncingRepository implements SaveRepository {
   start(): Promise<void> {
     this.starting ??= (async () => {
       try {
-        await this.seed();
-        await this.pull();
+        if (await this.seed()) await this.pull(); // no pull over unseeded local documents: they would compete at 0
       } catch { /* offline or a local store problem: the local data stays authoritative, the push below backs off */ }
       await this.flush();
     })();
@@ -155,59 +156,68 @@ export class SyncingRepository implements SaveRepository {
   /**
    * One-time upload of what already exists locally: every profile, stats and streak document without a stamp or mark gets
    * one stamp (a single clock reading) and a mark, then the `seeded` marker follows. A crash in between re-seeds, which
-   * skips keys that already carry a mark or stamp, so nothing is stamped newer or pushed twice. Stays unmarked while the
-   * profile list is unreadable.
+   * skips keys that already carry a mark or stamp, so nothing is stamped newer or pushed twice. The seed stays incomplete
+   * (no marker; returns false) while the profile list or any existing document is unreadable: the readable ones are
+   * stamped and marked, the rest are seeded on a later boot.
    */
-  private seed(): Promise<void> {
-    if (this.seeded) return Promise.resolve();
+  private seed(): Promise<boolean> {
+    if (this.seeded) return Promise.resolve(true);
     return this.serial(async () => {
       await this.inner.loadProfiles(); // commits a pending legacy migration so identities and stats are on disk
       const profiles = this.rawProfiles();
-      if (profiles === 'skip') return;
+      if (profiles === 'skip') return false;
       const keys: DocKey[] = [];
       for (const id of profiles.keys()) keys.push(`profile:${id}`, `stats:${id}`);
       for (const level of DIFF.keys()) keys.push(`streak:${level}`);
       const fresh = keys.filter(k => !this.dirty.has(k) && !this.stamps.has(k));
       const raw = this.readRaw(fresh);
       const t = this.bump();
+      let complete = true;
       for (const key of fresh) {
         const r = raw.get(key);
-        if (!r || r === 'skip' || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
+        if (r === 'skip') { complete = false; continue; } // unreadable: cannot tell whether it exists
+        if (!r || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
         this.dirty.set(key, ++this.seq);
         this.stamps.set(key, { t, h: docHash(key, r.body) });
       }
-      if (!this.writeOutbox()) return;
+      if (!this.writeOutbox() || !complete) return false;
       if (this.update(rest => { rest.seeded = true; })) this.seeded = true;
+      return this.seeded;
     });
   }
 
   /** Pull pages until the server has nothing newer; the cursor advances only past pages that were merged completely. */
   private async pull(): Promise<void> {
-    for (;;) {
+    for (let pages = 0; pages < MAX_PAGES; pages++) {
       const page = await this.transport.pull(this.cursor);
       for (const doc of page.docs) if (!(await this.merge(doc))) return;
       if (page.docs.length === 0 || page.cursor <= this.cursor) return;
+      if (!this.update(rest => { rest.cursor = page.cursor; })) return; // not durable: the page is replayed next boot
       this.cursor = page.cursor;
-      this.update(rest => { rest.cursor = page.cursor; });
     }
   }
 
-  /** Last write wins against the local version of the key. Returns false when the local store could not take the result. */
+  /**
+   * Last write wins against the local version of the key. Returns false (the cursor stays) when the result is not durable:
+   * the local store or the winning version in `bv.sync` could not be written. Absent locally with a stamp is a tombstone
+   * at that stamp (acknowledged deletions keep theirs), so a delayed older live document never resurrects it; a newer
+   * remote tombstone over an absent document is recorded as the local version.
+   */
   private merge(candidate: SyncDoc): Promise<boolean> {
     const server = validateDoc(candidate);
     if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
     return this.serial(async () => {
       const raw = this.readRaw([server.key]).get(server.key)!;
       if (raw === 'skip') return false; // unreadable local state: never overwrite it blind
-      if (raw === null && server.body === null) return true; // nothing local to delete
       const body = raw === null ? null : raw.body;
       const stamp = this.stamps.get(server.key);
+      if (!this.seeded && body !== null && !stamp) return false; // unseeded local document: never adopt over it
       const local: SyncDoc = { key: server.key, body, updatedAt: stamp ? pushTime(stamp, docHash(server.key, body)) : 0 };
       if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
-      if (!(await this.adopt(server))) return false;
+      if (body === null && server.body === null) this.stamps.set(server.key, { t: server.updatedAt, h: DEL }); // nothing to delete, keep the version
+      else if (!(await this.adopt(server))) return false;
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
-      this.writeOutbox();
-      return true;
+      return this.writeOutbox();
     });
   }
 
@@ -401,8 +411,7 @@ export class SyncingRepository implements SaveRepository {
     for (const key of reply.accepted) {
       answered.add(key);
       this.dropIfUnchanged(key, sent.get(key));
-      const s = this.stamps.get(key);
-      if (!this.dirty.has(key) && !s?.pending && s?.h === DEL) this.stamps.delete(key); // acknowledged tombstone
+      // An acknowledged tombstone keeps its confirmed 'del' stamp: it is the deletion version a delayed pull is compared to.
     }
     for (const candidate of reply.rejected) {
       const server = validateDoc(candidate);
