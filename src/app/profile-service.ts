@@ -8,7 +8,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, levelUp, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { canAdoptDevice } from '../profile/player-slots';
 import { visibleFeatures } from '../profile/features';
@@ -152,8 +152,6 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
     if (award) views[i] = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp };
-    const up = levelUp(xpBefore, statsOf(p).xp);
-    if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name, show: () => visibleFeatures(S).progression }), 600);
     if (p === S.profile) refreshProfileButton();
   }
   S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz

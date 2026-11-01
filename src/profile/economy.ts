@@ -73,9 +73,3 @@ export function levelSegments(xpBefore: number, xpAfter: number): LevelSegment[]
   }
   return out;
 }
-
-/** Neues Level, wenn der XP-Zuwachs eine Schwelle überschritten hat, sonst null (ein Sprung über mehrere Stufen meldet nur das Endlevel). */
-export function levelUp(xpBefore: number, xpAfter: number): number | null {
-  const after = levelFor(xpAfter);
-  return after > levelFor(xpBefore) ? after : null;
-}
