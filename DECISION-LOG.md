@@ -164,3 +164,9 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Befund:** Im Original wurde `last = performance.now()` beim Laden der Datei gesetzt, der Loop aber erst nach dem Laden der Spielstände gestartet. Der erste Frame holte dadurch bis zu 100 ms (max. 6 Sim-Ticks) auf — unsichtbar, weil das Menü offen ist. Außerdem war die erste FPS-Anzeige dadurch zu niedrig.
 **Entscheidung:** `startLoop` setzt die Startzeit beim Start. Erster Frame ohne Aufholschritte; FPS-Anzeige ab dem ersten Fenster korrekt. Einzige bewusste Verhaltensabweichung im Refactor neben D25.
 **Prüfen:** Streng genommen eine Verhaltensänderung; wenn du 1:1 willst, ist der Rückbau eine Zeile (Startzeit beim Modulstart messen und an `startLoop` übergeben).
+
+## D28 ☐ Screen-lokaler UI-Zustand bleibt im Screen-Modul (Abweichung von Spec §6.4)
+
+**Befund:** Die Spec sah `UiState { menuMode, profileFrom, settingsFrom, pfTab, pfDirty }` in `game/state.ts` vor. Umgesetzt wurde: `menuMode` in `game/state.ts`, aber `profileFrom/pfTab/pfDirty` in `ui/screens/profile.ts`, `settingsFrom` in `ui/screens/settings.ts`, der Onboarding-Entwurf in `ui/screens/onboarding.ts`, `audio.muted` im Audio-Modul.
+**Entscheidung:** So belassen. Diese Werte steuern nur die Navigation innerhalb eines Screens; sie zentral zu halten brächte Kopplung ohne Nutzen. CLAUDE.md/KNOWLEDGE.md werden korrigiert, damit die Doku dem Code entspricht.
+**Prüfen:** Für Online-Multiplayer irrelevant; für ein späteres Routing per URL müsste `profileFrom/settingsFrom` ohnehin anders modelliert werden.
