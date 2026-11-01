@@ -1371,8 +1371,9 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     await repo.start(); // seeded, pushed at 1000
     transport.put({ key: 'profile:a', body: profile('a', 'remote'), updatedAt: 5000 }); // page updates only A
     let reads = 0;
-    // The page holds B (unchanged) then A. Reads: merge B, merge A, then the old adopt's own reload: that third read fails.
-    transport.duringPull = async () => { fail.get = k => k === 'bv.identities' && ++reads === 3; };
+    // The page holds B (unchanged) then A. Read 1 is the merge of B, read 2 the merge of A (the read the adoption uses).
+    // Every later list read fails: the adoption must not depend on one (a reload would see an empty list and drop B).
+    transport.duringPull = async () => { fail.get = k => k === 'bv.identities' && ++reads >= 3; };
     env.now = 6000;
     const again = new SyncingRepository(inner, kv, transport, env);
     await again.start();
@@ -1381,6 +1382,26 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     expect(names).toContain('b:b'); // B never dropped
     expect(names).toContain('a:remote');
     expect(transport.server.get('profile:b')!.body).not.toBeNull();
+  });
+
+  it('the push-time clock version of a pre-sync body is persisted before publication; a failed record skips the key', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, dirty } = setup({ meta: kv });
+    await repo.start(); // seeded
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // pre-sync body on a seeded device
+    fail.set = k => k === 'bv.streak.2';
+    expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: false, reason: 'local' }); // marked, presync
+    fail.set = k => k === 'bv.sync'; // the record of the clock version fails
+    env.now = 4000;
+    await repo.flush();
+    expect(transport.pushes.flat().map(d => d.key)).not.toContain('streak:2');
+    expect(dirty()).toContain('streak:2');
+    fail.set = () => false;
+    env.now = 5000;
+    await repo.flush();
+    const pushed = transport.pushes.flat().find(d => d.key === 'streak:2')!;
+    expect(pushed.body).toEqual({ cur: 4, best: 4 });
+    expect(JSON.parse(kv.m.get('bv.sync')!).stamps['streak:2'].t).toBe(pushed.updatedAt);
   });
 
   it('stops after a bounded number of pages when the server cursor never settles', async () => {

@@ -29,8 +29,9 @@ export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
  */
 interface Proof { t: number; h: string }
 /**
- * `presync` (pending only): the body before this write was pre-sync data (no stamp at all), so there is no `prev` to
- * fall back to; if the write did not land, the stored body is that pre-sync data and gets the seed's semantics.
+ * `presync` (pending only): there is no `prev` to fall back to, because the body before this write had no proven
+ * version (pre-sync data). Set by a save over an unstamped body, by an adoption without `prev`, and on load for a
+ * pre-T5 pending stamp without `prev`. If the write did not land, the stored body gets the seed's semantics.
  */
 interface Stamp extends Proof { pending?: true; prev?: number; proofs?: Proof[]; presync?: true }
 /** `h`: hash of the intended stored body, `'del'` for a deletion. */
@@ -375,6 +376,9 @@ export class SyncingRepository implements SaveRepository {
    * is refused: past MAX_PROOFS unresolved proofs a save returns a `local` failure without touching outbox or document.
    * Every pending stamp (save or adoption) is written with `prev` or `presync`; one loaded with neither is pre-T5
    * metadata and means pre-sync data under it (migrated to `presync` on load).
+   * No push sees an unpersisted stamp: the seed, the merge backstop, the merge's tombstone version, the adoption
+   * write-ahead and the push-time clock version of pre-sync data all go through `record()`, which restores memory when
+   * the bv.sync write fails (the push then skips that key); a save's write-ahead restores its stamps the same way.
    */
 
   /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
@@ -398,6 +402,8 @@ export class SyncingRepository implements SaveRepository {
         // gets the seed's version, a clock reading.
         if (!this.seeded) { this.deferred.add(key); continue; }
         t = this.bump();
+        // Persisted before publication; a failed record skips the key this push (memory restored, mark kept, backoff).
+        if (!this.record(new Map([[key, { t, h }]]), false)) continue;
       }
       this.deferred.delete(key);
       if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
@@ -563,11 +569,8 @@ export class SyncingRepository implements SaveRepository {
     const old = this.stamps.get(doc.key);
     const prev = current === 'corrupt' ? undefined : provenVersion(old, docHash(doc.key, current === null ? null : current.body));
     const presync = prev === undefined; // every pending stamp this version writes carries `prev` or `presync`
-    this.stamps.set(doc.key, { t: doc.updatedAt, h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(presync ? { presync: true as const } : {}) });
-    if (!this.writeOutbox()) {
-      if (old) this.stamps.set(doc.key, old); else this.stamps.delete(doc.key);
-      return false;
-    }
+    const ahead: Stamp = { t: doc.updatedAt, h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(presync ? { presync: true as const } : {}) };
+    if (!this.record(new Map([[doc.key, ahead]]), false)) return false; // write-ahead failed: memory restored, nothing adopted
     let ok: boolean;
     if (kind === 'stats') ok = (await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats))).ok;
     else if (kind === 'streak') ok = (await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak)).ok;
