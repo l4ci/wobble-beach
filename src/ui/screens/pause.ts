@@ -15,6 +15,9 @@ const HTML = `<div id="m-pause" hidden>
     <div class="phint">Esc = Weiter</div>
   </div>`;
 
+/** Nach Spielende gibt es nichts mehr aufzugeben. */
+export function pauseMainLabel(phase: string): string { return phase === 'over' ? 'Verlassen' : 'Aufgeben'; }
+
 export const PAUSE_DEF: ScreenDef = { id: 'm-pause', group: 'menu', primary: 'p-resume' };
 
 export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
@@ -23,5 +26,5 @@ export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('p-setup').addEventListener('click', () => { ctx.router.show('m-step2'); ctx.screens.matchSetup!.render(); replay($('m-step2')); });
   $('p-settings').addEventListener('click', () => ctx.actions.showSettings('pause'));
   $('p-main').addEventListener('click', () => $('m-main').click());
-  return { el, def: PAUSE_DEF, render() {} };
+  return { el, def: PAUSE_DEF, render() { $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.session.phase); } };
 }

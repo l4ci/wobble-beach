@@ -8,3 +8,7 @@
   .phint{position:absolute;left:5vw;bottom:5vh;font-weight:700;color:var(--ink);background:rgba(255,255,255,.85);padding:8px 14px;border-radius:999px;font-size:13px}
   @media (pointer:coarse){.phint{display:none}}
   #menu:not(.hidden) ~ #ctrlhint{display:none}
+  /* Spielende-Overlay: Pause-Stil, aber unten mittig über dem Canvas */
+  #gameover{position:fixed;inset:0;z-index:8;pointer-events:none}
+  #gameover[hidden]{display:none}
+  #gameover .plist{pointer-events:auto;right:auto;left:50%;top:auto;bottom:12vh;transform:translateX(-50%);align-items:center}

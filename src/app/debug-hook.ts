@@ -5,11 +5,14 @@ import type { SkinRef } from '../storage/types';
 export interface DebugApi {
   setFaces(k: [FaceKind, FaceKind]): void;
   setSkins(r: [SkinRef, SkinRef]): void;
+  /** Punktestand setzen, um ein Spielende ohne langes Match zu erreichen. */
+  setScore(s: [number, number]): void;
 }
 
 export function createDebugApi(session: Session): DebugApi {
   return {
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
+    setScore: s => { session.match.score = [s[0], s[1]]; },
     setSkins: r => { for (const i of [0, 1] as const) session.skins[i] = { id: r[i].id, parts: [...r[i].parts] }; },
   };
 }

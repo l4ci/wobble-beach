@@ -22,10 +22,10 @@ export function attachKeyboard(core: InputCore): void {
       return;
     }
     if (host.menuOpen()) { host.menuKey(e); return; }
-    if (e.code === 'Space') host.startOrRestart();   // Leertaste startet (nach Spielende) neu
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') host.startOrRestart();   // Leertaste/Enter: nach Spielende neue Runde
     const t = keyTarget(e.code); if (!t) return; e.preventDefault();
     const [inp, k] = t;
-    if (k === 'jump' && !inp.jump) { inp.jumpPressed = true; host.startOrRestart(); }
+    if (k === 'jump' && !inp.jump) inp.jumpPressed = true;
     inp[k] = true;
   });
   addEventListener('keyup', e => { const t = keyTarget(e.code); if (t) t[0][t[1]] = false; });
