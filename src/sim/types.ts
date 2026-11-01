@@ -5,17 +5,17 @@ export type Phase = 'menu' | 'countdown' | 'serve' | 'play' | 'point' | 'setend'
 
 export interface PlayerInput { left: boolean; right: boolean; axis: number; jump: boolean; jumpPressed: boolean; dragX: number | null }
 
-export interface Face { type: 'happy' | 'sad'; t: number }
-
-/** Fields read only (or mostly) by rendering/fx. Legacy `mkBlob` left face/shrinkT/landT/atWall undefined;
- *  the initial values below behave identically in every legacy comparison (see task-6 report). */
+/** Render cosmetics, kept separate from network state (D21). Updated in the physics pass
+ *  to preserve legacy order. Legacy left shrinkT/landT/atWall undefined in `mkBlob`;
+ *  0/-1/false behave identically in every legacy comparison. */
 export interface BlobCosmetic {
-  wob: number; wobV: number; sway: number; swayV: number; wobT: number;
-  face: Face | null; shrinkT: number; landT: number; atWall: boolean;
+  wob: number; wobT: number; sway: number; shrinkT: number; landT: number; atWall: boolean;
 }
 
-export interface BlobState extends BlobCosmetic {
+export interface BlobState {
   x: number; y: number; vx: number; vy: number; onGround: boolean; cd: number;
+  wobV: number; swayV: number;
+  cos: BlobCosmetic;
   /** Fill colour (hex), as legacy stores it. */
   color: string; light: string; name: string;
 }

@@ -166,7 +166,7 @@ export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'b
 export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint'>): void {
   const s = app.session;
   if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
-  deps.closeMenu(); for (const b of s.match.blobs) b.face = null;
+  deps.closeMenu();
   newGame(app, deps);
   deps.flashControlHint(s.mode !== 'bots');
 }
@@ -178,7 +178,7 @@ function enterMenu(app: AppState): void {
 export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
   const s = app.session;
   s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0;
-  for (const b of s.match.blobs) { b.face = null; b.shrinkT = 0; }
+  for (const b of s.match.blobs) { b.cos.shrinkT = 0; }
   enterMenu(app);
   deps.openMenu('start');
 }

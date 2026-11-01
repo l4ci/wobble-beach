@@ -6,6 +6,8 @@ import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide } from '../profile/stats';
+import { buy } from '../profile/shop';
+import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
@@ -89,6 +91,14 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   mutate(st);
   saveStatsOf(p.id);
   for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
+}
+
+/** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
+export function buyItem(id: string): void {
+  const p = S.profile; if (!p) return;
+  buy(p, statsOf(p), id);
+  saveProfile(); saveStatsOf(p.id);
+  toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id) });
 }
 
 /** Level des Profils, abgeleitet aus seinen XP. */

@@ -19,7 +19,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   if (shadows) { ctx.fillStyle = 'rgba(0,0,0,.18)';
   ctx.beginPath(); ctx.ellipse(b.x, GROUND + 4, 26 * (1 - (GROUND - b.y) / 600), 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
 
-  const g = blobGeometry(b, idx, frame);
+  const g = blobGeometry(b.cos, idx, frame);
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.scale(g.sx * g.shr, g.sy * g.shr);

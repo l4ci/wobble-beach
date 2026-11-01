@@ -27,6 +27,7 @@ const HTML = `<div id="m-step1">
     <div class="dock fly d2">
       <button id="m-settings1" title="Einstellungen"><svg class="gear" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
       <button id="m-inv1" title="Inventar">🎒</button>
+      <button id="m-shop1" title="Shop">🛍️</button>
       <button id="m-ach1" title="Erfolge">🏆</button>
     </div>
   </div>`;
@@ -38,6 +39,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   $('m-playbig').addEventListener('click', () => ctx.router.show('m-sub'));
   el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => { const t = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (t) t.click(); }));
+  $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
   $('m-ach1').addEventListener('click', () => ctx.actions.showProfile('step1', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
   $('m-settings1').addEventListener('click', () => ctx.actions.showSettings('step1'));

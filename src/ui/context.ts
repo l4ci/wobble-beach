@@ -9,6 +9,7 @@ import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { InventoryHandle } from './screens/inventory';
+import type { ShopHandle } from './screens/shop';
 
 /**
  * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
@@ -63,6 +64,9 @@ export interface UiActions {
   showProfile(from: string, tab?: string): void;
   showSettings(from: string): void;
   openCredits(): void;
+  openShop(): void;
+  /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
+  buyItem(id: string): void;
   resumeGame(): void;
   /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
   startMatch(): void;
@@ -102,6 +106,7 @@ export interface ScreenRegistry {
   tournamentSetup?: TournamentSetupHandle;
   gameOver?: ScreenHandle;
   inventory?: InventoryHandle;
+  shop?: ShopHandle;
 }
 
 export interface UiContext {

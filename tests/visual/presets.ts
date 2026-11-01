@@ -48,6 +48,8 @@ export const PRESETS: Record<string, Record<string, string>> = {
     skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
     inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
   }),
+  /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
+  playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
   twoPlayers: withProfile('2p'),
   tournament: {
     ...withProfile('tournament'),
