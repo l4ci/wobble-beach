@@ -1,10 +1,6 @@
-export type DocKey = `profile:${string}` | `stats:${string}` | `streak:${number}`;
+import type { DocKey, PushResult, SyncDoc } from '@wobble/shared';
 
-/** `body: null` is a tombstone. */
-export interface SyncDoc { key: DocKey; body: unknown | null; updatedAt: number }
-
-/** `rejected` carries the server's current version of each doc that lost. */
-export interface PushResult { accepted: DocKey[]; rejected: SyncDoc[] }
+export type { DocKey, PushResult, SyncDoc };
 
 export interface DocStore {
   createDevice(secretHash: string): Promise<string>;

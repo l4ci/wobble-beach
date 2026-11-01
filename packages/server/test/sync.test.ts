@@ -4,9 +4,9 @@ import { decodeStats, newProfileStats } from '@wobble/shared';
 import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 
-function app() {
+async function app() {
   let n = 0;
-  return buildApp({
+  return await buildApp({
     store: memoryStore(),
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => `secret-${++n}`,
@@ -15,7 +15,7 @@ function app() {
 
 describe('sync round trip', () => {
   it('registers a device, pushes streak:2 and stats, pulls them back through the shared codec', async () => {
-    const a = app();
+    const a = await app();
     const reg = await a.inject({ method: 'POST', url: '/devices' });
     expect(reg.statusCode).toBe(201);
     const { secret } = reg.json<{ deviceId: string; secret: string }>();
@@ -30,7 +30,7 @@ describe('sync round trip', () => {
       ] },
     });
     expect(push.statusCode).toBe(200);
-    expect(push.json()).toEqual({ accepted: ['streak:2', 'stats:p1'], rejected: [] });
+    expect(push.json()).toEqual({ accepted: ['streak:2', 'stats:p1'], rejected: [], invalid: [] });
 
     const pull = await a.inject({ method: 'GET', url: '/sync?since=0', headers: auth });
     expect(pull.statusCode).toBe(200);
@@ -41,7 +41,7 @@ describe('sync round trip', () => {
   });
 
   it('rejects requests without a valid device secret', async () => {
-    const r = await app().inject({ method: 'GET', url: '/sync?since=0', headers: { authorization: 'Bearer nope' } });
+    const r = await (await app()).inject({ method: 'GET', url: '/sync?since=0', headers: { authorization: 'Bearer nope' } });
     expect(r.statusCode).toBe(401);
   });
 });
