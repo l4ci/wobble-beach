@@ -56,10 +56,12 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
     q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
     if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
+    const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Shop, Erfolge
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-shop1', f.shop], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }
   $('m-inv1').addEventListener('click', () => {
     if (!ctx.session.profile) { toast('Inventar: erst ein Profil anlegen.'); return; }
-    ctx.screens.inventory.show();
+    ctx.actions.openInventory();
   });
   render();
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };

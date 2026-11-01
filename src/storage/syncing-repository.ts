@@ -1,0 +1,545 @@
+import { KEYS } from './keys';
+import type { KeyValueStore } from './kv-repository';
+import type { SaveRepository, SaveResult } from './repository';
+import { validateDoc, wins } from './sync-docs';
+import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
+
+/** `status` is the HTTP status when the server answered; absent for network errors. */
+export class TransportError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); }
+}
+export interface SyncTransport { push(docs: SyncDoc[]): Promise<PushResult> }
+/** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
+export interface SyncEnv { clock(): number; schedule(ms: number, fn: () => void): void }
+export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
+
+/**
+ * A document's `updatedAt`, written into `bv.sync` together with its mark, before the document itself.
+ * Pending (`pending: true`): the write is announced but not confirmed; `h` is the proof hash (`docHash`) of the
+ * intended body (`'del'` for a deletion), so the stored body proves whether the write happened, whatever later list
+ * rewrites did to its serialisation. `prev` is the last confirmed `t` of the key, if the outbox had one. `proofs` holds
+ * older pending writes, newest first, that were replaced while the stored body could not be read (unresolved: any of
+ * them may be what is stored). Confirmed: `h` is the hash of the body that was written (`'del'` for a removal).
+ */
+interface Proof { t: number; h: string }
+interface Stamp extends Proof { pending?: true; prev?: number; proofs?: Proof[] }
+/** `h`: hash of the intended stored body, `'del'` for a deletion. */
+interface Change { key: DocKey; h: string }
+/** Raw local state of a document: a parsed body, absent (tombstone), or unreadable (skipped this push). */
+type Raw = { body: unknown } | null | 'skip';
+
+const BATCH_MS = 250;
+const BACKOFF_BASE_MS = 1000;
+const BACKOFF_MAX_MS = 5 * 60 * 1000;
+const FAILING_AFTER = 5;
+const DOC_KEY = /^(profile|stats|streak):/;
+const DEL = 'del';
+const MAX_PROOFS = 8;
+
+/**
+ * Writes locally first (the inner repository is the source of truth) and pushes the current local content of every
+ * marked key.
+ *
+ * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; set-union, never rolled back) and `stamps`
+ * (the `updatedAt` per key). One `bv.sync` write marks a key and records its pending stamp before the document is
+ * written; a second one confirms the stamp afterwards. Push reads `meta`, the raw store under the inner repository,
+ * never the decoding loads, which turn absent or corrupt data into defaults.
+ */
+export class SyncingRepository implements SaveRepository {
+  private dirty = new Map<DocKey, number>(); // key -> mark version
+  private blocked = new Set<DocKey>(); // marked keys whose local body is invalid
+  private stamps = new Map<DocKey, Stamp>();
+  private seq = 0;
+  private known: Map<string, string> | null = null; // profile id -> serialized profile, as of the last save/load
+  private running: Promise<void> | null = null;
+  private rerun = false;
+  private armed = false;
+  private failures = 0;
+  private failing = false; // last status reported
+  private netFailing = false;
+  private outboxFailing = false;
+  private lastT = -Infinity;
+  private needsReload = false;
+  private lock: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly inner: SaveRepository,
+    private readonly meta: KeyValueStore,
+    private readonly transport: SyncTransport,
+    private readonly env: SyncEnv,
+    private readonly onStatus: (s: SyncStatus) => void = () => {},
+  ) {
+    this.readOutbox();
+    this.report();
+  }
+
+  loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
+  loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.inner.loadTourPlayers(); }
+  saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.inner.saveSettings(s, tourPlayers); }
+  loadStats(profileId: string): Promise<ProfileStats> { return this.inner.loadStats(profileId); }
+  loadStreak(level: number): Promise<Streak> { return this.inner.loadStreak(level); }
+
+  loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
+    return this.serial(async () => {
+      const r = await this.inner.loadProfiles();
+      this.known = snapshot(r.profiles);
+      return r;
+    });
+  }
+
+  saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
+    return this.serial(async () => {
+      const before = await this.knownProfiles();
+      const after = snapshot(profiles);
+      const changed: Change[] = [];
+      for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: `profile:${p.id}`, h: docHash(`profile:${p.id}`, p) });
+      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, h: DEL });
+      const r = await this.guarded(changed, () => this.inner.saveProfiles(profiles, activeId));
+      if (r.ok) this.known = after;
+      return r;
+    });
+  }
+
+  saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: docHash(`stats:${profileId}`, s) }], () => this.inner.saveStats(profileId, s)));
+  }
+
+  deleteStats(profileId: string): Promise<SaveResult> {
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: DEL }], () => this.inner.deleteStats(profileId)));
+  }
+
+  saveStreak(level: number, s: Streak): Promise<SaveResult> {
+    return this.serial(() => this.guarded([{ key: `streak:${level}`, h: docHash(`streak:${level}`, s) }], () => this.inner.saveStreak(level, s)));
+  }
+
+  /** Push everything marked now. Never rejects; concurrent calls share the running push. */
+  flush(): Promise<void> {
+    if (this.running) { this.rerun = true; return this.running; }
+    const run = this.drain().finally(() => { this.running = null; });
+    this.running = run;
+    return run;
+  }
+
+  /** Local writes, snapshots for a push and adoption of server documents run one at a time. */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(fn);
+    this.lock = run.catch(() => {});
+    return run;
+  }
+
+  private async knownProfiles(): Promise<Map<string, string>> {
+    if (!this.known) this.known = snapshot((await this.inner.loadProfiles()).profiles);
+    return this.known;
+  }
+
+  private bump(): number {
+    // Strictly increasing: a rewrite in the same millisecond must not tie (and lose) against its own earlier push.
+    this.lastT = Math.max(this.env.clock(), this.lastT + 1);
+    return this.lastT;
+  }
+
+  /**
+   * Write-ahead: one `bv.sync` write marks the keys and records their pending stamps before the document is written. If
+   * it cannot be persisted the document is not written (`local` failure), so a reload never holds a change the outbox
+   * does not know. Marks are never taken back. After a successful write the stamps are confirmed.
+   */
+  private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
+    if (changes.length === 0) return write();
+    // Settle a pending stamp before replacing it: the proof the stored body matches becomes the new `prev`. If the body
+    // cannot be read, the old proofs travel along unresolved; if they would not fit, the save is refused untouched.
+    const pendingKeys = changes.map(c => c.key).filter(k => this.stamps.get(k)?.pending);
+    const raw = pendingKeys.length > 0 ? this.readRaw(pendingKeys) : new Map<DocKey, Raw>();
+    const planned: { key: DocKey; h: string; prev?: number; proofs: Proof[] }[] = [];
+    for (const { key, h } of changes) {
+      const old = this.stamps.get(key), r = raw.get(key);
+      let prev = old?.t, proofs: Proof[] = [];
+      if (old?.pending) {
+        if (r === undefined || r === 'skip') { prev = old.prev; proofs = carry(old, h); }
+        else { const s = resolve(key, old, r); prev = s.pending ? s.prev : s.t; }
+      }
+      if (proofs.length > MAX_PROOFS) return { ok: false, reason: 'local' }; // never evict a proof: refuse before any write
+      planned.push({ key, h, prev, proofs });
+    }
+    const oldStamps = new Map(planned.map(({ key }) => [key, this.stamps.get(key)]));
+    for (const { key, h, prev, proofs } of planned) {
+      this.dirty.set(key, ++this.seq);
+      this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}) });
+    }
+    if (!this.writeOutbox()) {
+      // No document write follows, so the new stamps stand for nothing: restore the old ones (the marks stay, harmless).
+      for (const [key, old] of oldStamps) if (old) this.stamps.set(key, old); else this.stamps.delete(key);
+      return { ok: false, reason: 'local' };
+    }
+    const r = await write();
+    if (!r.ok) return r;
+    this.confirm(changes.map(c => c.key));
+    if (this.running) this.rerun = true;
+    else this.arm(BATCH_MS);
+    return r;
+  }
+
+  /**
+   * Resolve pending stamps against what is now stored: a match on the own proof confirms it, a match on an older proof
+   * becomes `prev`, the remaining proofs are dropped. Best effort: an unreadable key stays pending with all its proofs,
+   * which the push resolves the same way.
+   */
+  private confirm(keys: DocKey[]): void {
+    const raw = this.readRaw(keys);
+    for (const key of keys) {
+      const s = this.stamps.get(key), r = raw.get(key);
+      if (s?.pending && r !== undefined && r !== 'skip') this.stamps.set(key, resolve(key, s, r));
+    }
+    this.writeOutbox();
+  }
+
+  private arm(ms: number): void {
+    if (this.armed) return;
+    this.armed = true;
+    this.env.schedule(ms, () => { this.armed = false; void this.flush(); });
+  }
+
+  private async drain(): Promise<void> {
+    try {
+      do {
+        this.rerun = false;
+        const { sent, docs } = await this.serial(async () => this.snapshotDocs());
+        if (sent.size === 0) return;
+        if (docs.length === 0) {
+          const left = [...sent].filter(([k, v]) => this.dirty.get(k) === v).map(([k]) => k);
+          if (left.some(k => !this.blocked.has(k))) { this.fail(null); return; } // unreadable keys: back off
+          if (left.length > 0) { this.fail(null, false); return; } // only invalid keys: no timer, the next save retries
+          continue;
+        }
+        const { reply, error } = await this.send(docs);
+        const settled = await this.settle(sent, reply);
+        if (error) { this.fail(error); return; }
+        if (!settled) { this.fail(null); return; }
+        this.succeed();
+      } while (this.rerun);
+    } catch (e) { this.fail(e); }
+  }
+
+  /*
+   * Recovery invariants (a crash at each point, then a reload and a push):
+   * 1. before the mark write: nothing changed locally or in the cloud.
+   * 2. after the mark, before the document write: the old body does not match the pending hash: previous confirmed `t`, or 0.
+   * 3. after the document write, before confirmation: the stored body matches the pending hash, so it goes out with its `t`.
+   * 4. after confirmation: the body goes out with its save-time `t`; after a removal, the tombstone with its delete-time `t`.
+   * 5. after the push, before the ack is persisted: the same body and `t` again, a server no-op. Unreadable keys are skipped.
+   * A save that cannot read the stored body carries the replaced pending proofs (newest first, one per body) so 2/3
+   * still hold. Proofs are only ever dropped by a successful read that resolves them, or never added because the save
+   * is refused: past MAX_PROOFS unresolved proofs a save returns a `local` failure without touching outbox or document.
+   */
+
+  /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
+  private snapshotDocs(): { sent: Map<DocKey, number>; docs: SyncDoc[] } {
+    const sent = new Map(this.dirty);
+    const docs: SyncDoc[] = [];
+    if (sent.size === 0) return { sent, docs };
+    const raw = this.readRaw([...sent.keys()]);
+    let stampsChanged = false;
+    for (const key of sent.keys()) {
+      const r = raw.get(key)!;
+      if (r === 'skip') continue; // stays marked; settle reports the push failing, so it backs off
+      const body = r === null ? null : r.body;
+      if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
+      this.blocked.delete(key);
+      const h = docHash(key, body);
+      const s = this.stamps.get(key);
+      const t = pushTime(s, h);
+      if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
+      docs.push({ key, body, updatedAt: t });
+    }
+    if (stampsChanged) this.writeOutbox();
+    return { sent, docs };
+  }
+
+  /**
+   * Raw local state per key, read from `meta` (never from the decoding loads). Stats and streaks: absent key = tombstone,
+   * unparseable or non-object = skip. Profiles: `bv.identities` is read once; an id missing from a parsed list is a
+   * tombstone. Without `bv.identities` a legacy `bv.profiles` / `bv.profile` means an uncommitted migration: skip all.
+   * Any read that throws is a skip, never a tombstone.
+   */
+  private readRaw(keys: DocKey[]): Map<DocKey, Raw> {
+    const out = new Map<DocKey, Raw>();
+    let profiles: Map<string, unknown> | 'skip' | undefined;
+    for (const key of keys) {
+      const [kind, id] = split(key);
+      if (kind === 'profile') {
+        profiles ??= this.rawProfiles();
+        out.set(key, profiles === 'skip' ? 'skip' : profiles.has(id) ? { body: profiles.get(id) } : null);
+        continue;
+      }
+      try {
+        const raw = this.meta.get(kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id)));
+        if (raw === null) { out.set(key, null); continue; }
+        const body: unknown = JSON.parse(raw);
+        out.set(key, isRecord(body) ? { body } : 'skip');
+      } catch { out.set(key, 'skip'); }
+    }
+    return out;
+  }
+
+  private rawProfiles(): Map<string, unknown> | 'skip' {
+    try {
+      const raw = this.meta.get(KEYS.identities);
+      if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'skip' : new Map();
+      const list: unknown = JSON.parse(raw);
+      if (!Array.isArray(list)) return 'skip';
+      const byId = new Map<string, unknown>();
+      for (const p of list) if (isRecord(p) && typeof p.id === 'string' && !byId.has(p.id)) byId.set(p.id, p);
+      return byId;
+    } catch { return 'skip'; }
+  }
+
+  /** Push; on 413 halve the batch until the server takes it or a single document is too large. Partial replies are kept. */
+  private async send(docs: SyncDoc[]): Promise<{ reply: PushResult; error: unknown }> {
+    try {
+      return { reply: await this.transport.push(docs), error: null };
+    } catch (e) {
+      if (!(e instanceof TransportError && e.status === 413 && docs.length > 1)) return { reply: { accepted: [], rejected: [] }, error: e };
+      const mid = docs.length >> 1;
+      const a = await this.send(docs.slice(0, mid));
+      const aTooBig = a.error instanceof TransportError && a.error.status === 413;
+      if (a.error && !aTooBig) return a;
+      const b = await this.send(docs.slice(mid));
+      return {
+        reply: { accepted: [...a.reply.accepted, ...b.reply.accepted], rejected: [...a.reply.rejected, ...b.reply.rejected] },
+        error: b.error ?? a.error,
+      };
+    }
+  }
+
+  /** Ack accepted keys, adopt the server version of rejected ones. A key marked again meanwhile stays marked. Returns false when a pushed key went unanswered or a local adoption write failed (the key stays marked). */
+  private async settle(sent: Map<DocKey, number>, reply: PushResult): Promise<boolean> {
+    const answered = new Set<DocKey>();
+    let adoptedAll = true;
+    for (const key of reply.accepted) {
+      answered.add(key);
+      this.dropIfUnchanged(key, sent.get(key));
+      const s = this.stamps.get(key);
+      if (!this.dirty.has(key) && !s?.pending && s?.h === DEL) this.stamps.delete(key); // acknowledged tombstone
+    }
+    for (const candidate of reply.rejected) {
+      const server = validateDoc(candidate);
+      if (!server) continue;
+      answered.add(server.key);
+      const version = sent.get(server.key);
+      if (version === undefined) continue;
+      const ok = await this.serial(async () => {
+        if (this.dirty.get(server.key) !== version) return true; // marked again meanwhile: the next push competes
+        const local = this.provenPending(server.key);
+        if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
+        if (!(await this.adopt(server))) return false;
+        this.dropIfUnchanged(server.key, version);
+        return true;
+      });
+      if (!ok) adoptedAll = false;
+    }
+    this.writeOutbox();
+    if (!adoptedAll) return false;
+    for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && this.dirty.get(key) === v) return false;
+    return true;
+  }
+
+  /** The local document of a key whose pending stamp is proven by the stored body, as a versioned doc; else null. */
+  private provenPending(key: DocKey): SyncDoc | null {
+    const s = this.stamps.get(key);
+    if (!s?.pending) return null;
+    const r = this.readRaw([key]).get(key);
+    if (r === undefined || r === 'skip') return null;
+    const t = provenT(s, docHash(key, r === null ? null : r.body));
+    return t === undefined ? null : { key, body: r === null ? null : r.body, updatedAt: t };
+  }
+
+  /** Marked keys whose local body fails validation: kept marked and skipped by every push until they change. */
+  blockedKeys(): DocKey[] { return [...this.blocked].filter(k => this.dirty.has(k)); }
+
+  private dropIfUnchanged(key: DocKey, version: number | undefined): void {
+    if (version !== undefined && this.dirty.get(key) === version) { this.dirty.delete(key); this.blocked.delete(key); }
+  }
+
+  /** Write a winning server document into the inner store without marking it, and take over its stamp. */
+  private async adopt(doc: SyncDoc): Promise<boolean> {
+    const [kind, id] = split(doc.key);
+    let ok: boolean;
+    if (kind === 'stats') ok = (await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats))).ok;
+    else if (kind === 'streak') ok = (await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak)).ok;
+    else {
+      const { profiles, activeId } = await this.inner.loadProfiles();
+      const rest = profiles.filter(p => p.id !== id);
+      const next = doc.body === null ? rest : [...rest, doc.body as Profile];
+      if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
+      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? null : activeId);
+      if (r.ok) this.known = snapshot(next);
+      ok = r.ok;
+    }
+    if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h: docHash(doc.key, doc.body) });
+    return ok;
+  }
+
+  private succeed(): void {
+    this.failures = 0;
+    this.netFailing = false;
+    this.report();
+  }
+
+  /**
+   * Every failure counts; it backs off unless only invalid keys failed (`backoff` false). 401 and a single document over
+   * the size limit also report `failing` at once.
+   */
+  private fail(e: unknown, backoff = true): void {
+    this.failures++;
+    const status = e instanceof TransportError ? e.status : undefined;
+    if (this.failures >= FAILING_AFTER || status === 401 || status === 413) this.netFailing = true;
+    this.report();
+    if (backoff) this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
+  }
+
+  /** Emit on transitions only: failing once, ok once on recovery. */
+  private report(): void {
+    const want = this.netFailing || this.outboxFailing;
+    if (want === this.failing) return;
+    this.failing = want;
+    this.onStatus({ kind: want ? 'failing' : 'ok' });
+  }
+
+  /** Merge the persisted outbox into memory. An unreadable store (throws) is retried on the next write; corrupt JSON is ignored. */
+  private readOutbox(): void {
+    let raw: string | null;
+    try { raw = this.meta.get(KEYS.sync); } catch { this.needsReload = true; this.outboxFailing = true; return; }
+    this.needsReload = false;
+    if (raw === null) return;
+    try {
+      const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: Record<string, unknown> };
+      if (Array.isArray(parsed.keys)) {
+        for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key) && !this.dirty.has(key as DocKey)) this.dirty.set(key as DocKey, ++this.seq);
+      }
+      for (const [key, s] of Object.entries(parsed.stamps ?? {})) {
+        const stamp = readStamp(s);
+        if (DOC_KEY.test(key) && stamp && !this.stamps.has(key as DocKey)) this.stamps.set(key as DocKey, stamp);
+      }
+    } catch { /* corrupt outbox fields: start empty */ }
+  }
+
+  /**
+   * Persist `keys` and `stamps`, keeping every other field of `bv.sync` (later slices store their own state there).
+   * Returns false when the store cannot be read or written: the in-memory outbox stays, `failing` is reported, and the
+   * next successful write reports `ok`.
+   */
+  private writeOutbox(): boolean {
+    try {
+      if (this.needsReload) { this.readOutbox(); if (this.needsReload) throw new Error('bv.sync unreadable'); }
+      let rest: Record<string, unknown> = {};
+      const raw = this.meta.get(KEYS.sync); // a throwing read must not lead to a write that erases unrelated fields
+      try {
+        const parsed: unknown = JSON.parse(raw ?? 'null');
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rest = { ...parsed };
+      } catch { /* corrupt: only the outbox fields are rebuilt */ }
+      delete rest.keys; delete rest.stamps;
+      if (this.dirty.size > 0) rest.keys = [...this.dirty.keys()];
+      if (this.stamps.size > 0) rest.stamps = Object.fromEntries(this.stamps);
+      if (Object.keys(rest).length === 0) this.meta.remove(KEYS.sync);
+      else this.meta.set(KEYS.sync, JSON.stringify(rest));
+      this.outboxFailing = false;
+    } catch { this.outboxFailing = true; }
+    this.report();
+    return !this.outboxFailing;
+  }
+}
+
+const snapshot = (profiles: Profile[]): Map<string, string> => new Map(profiles.map(p => [p.id, JSON.stringify(p)]));
+const split = (key: DocKey): ['profile' | 'stats' | 'streak', string] => {
+  const i = key.indexOf(':');
+  return [key.slice(0, i) as 'profile' | 'stats' | 'streak', key.slice(i + 1)];
+};
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * `updatedAt` for a push of a body with hash `h`; never a fresh clock value. Confirmed: its `t` (a hash mismatch can
+ * only come from a write outside this layer, and `t` is still the last confirmed time). Pending and the stored body
+ * matches the intended hash (absence for a deletion): the write happened, so its own `t`. Pending without a match: the
+ * write never happened (crash or failed write after the mark), so the previous confirmed `t`, or 0; the stored body is
+ * the old one and goes out with the time it already had.
+ */
+function pushTime(s: Stamp | undefined, h: string): number {
+  if (!s) return 0;
+  if (!s.pending) return s.t;
+  return provenT(s, h) ?? s.prev ?? 0;
+}
+
+/**
+ * Proofs a replacement stamp with intended hash `h` must carry from `old` (unresolved, newest first). Lossless dedupe:
+ * proofs with the new `h` are shadowed by the new stamp (same body, later time), and per hash only the newest is ever
+ * matched, so older duplicates are dropped.
+ */
+function carry(old: Stamp, h: string): Proof[] {
+  const seen = new Set([h]);
+  const out: Proof[] = [];
+  for (const p of [{ t: old.t, h: old.h }, ...(old.proofs ?? [])]) if (!seen.has(p.h)) { seen.add(p.h); out.push(p); }
+  return out;
+}
+
+/** `t` of the newest pending write (own, then unresolved older proofs) whose body hash is `h`. */
+function provenT(s: Stamp, h: string): number | undefined {
+  if (s.h === h) return s.t;
+  return s.proofs?.find(p => p.h === h)?.t;
+}
+
+/** A pending stamp resolved against a readable stored body: confirmed if it proves its own write, else proofs dropped. */
+function resolve(key: DocKey, s: Stamp, r: { body: unknown } | null): Stamp {
+  const h = docHash(key, r === null ? null : r.body);
+  if (s.h === h) return { t: s.t, h };
+  const prev = provenT(s, h) ?? s.prev;
+  return { t: s.t, h: s.h, pending: true, ...(prev !== undefined ? { prev } : {}) };
+}
+
+/**
+ * Proof hash of a document body, independent of serialisation details: the body is normalised the way the codecs load
+ * it (`validateDoc`: profile defaults, stats over defaults, streak fields) and hashed with sorted keys. A body that does
+ * not validate is hashed as is, canonically. `null` (absent) is `'del'`.
+ */
+function docHash(key: DocKey, body: unknown): string {
+  if (body === null) return DEL;
+  return hash(canonical(validateDoc({ key, body, updatedAt: 0 })?.body ?? body));
+}
+
+
+/** JSON value with object keys sorted recursively, so property order never changes the hash. */
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (!isRecord(v)) return v;
+  return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]));
+}
+
+function readStamp(v: unknown): Stamp | null {
+  if (!isRecord(v) || !Number.isFinite(v.t)) return null;
+  const t = v.t as number;
+  if (typeof v.h !== 'string') return null;
+  if (v.pending !== true) return { t, h: v.h };
+  const s: Stamp = { t, h: v.h, pending: true };
+  if (Number.isFinite(v.prev)) s.prev = v.prev as number;
+  if (Array.isArray(v.proofs)) {
+    const proofs = v.proofs.filter((p): p is Proof => isRecord(p) && Number.isFinite(p.t) && typeof p.h === 'string')
+      .map(p => ({ t: p.t, h: p.h }));
+    if (proofs.length) s.proofs = proofs;
+  }
+  return s;
+}
+
+const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
+
+/** Non-cryptographic 53-bit string hash (cyrb53): detects "body changed since it was stamped". */
+function hash(body: unknown): string {
+  const str = JSON.stringify(body);
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}

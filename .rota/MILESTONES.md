@@ -1,9 +1,9 @@
 # Milestones
 
-_(no vision yet — run `/rota-vision` to brainstorm milestones)_
+Wobble Beach soll vom lokalen Browser-Volleyball zum Spiel gegen Menschen im Netz werden. Der Modular-Refactor hat die Sim dafür deterministisch und browserfrei gemacht; der Server aus #10 trägt Identität, Sync und künftig Signaling. Erst das Online-Duell selbst (LAN direkt Peer-zu-Peer, WAN wo STUN reicht), dann eine Rangliste, die Ergebnisse per Replay statt per Vertrauen verifiziert.
 
 ## Active milestones
 
-_(none active — set with `/rota-vision`)_
+- M01 — Online-Duell über WebRTC
 
 ## Milestones
