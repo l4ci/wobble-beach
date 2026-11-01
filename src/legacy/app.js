@@ -4,6 +4,9 @@ import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { mathRng } from '../sim/rng';
+import { newTournament, newPlayerStats } from '../tournament/model';
+import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, roundName, tourRandomColors } from '../tournament/bracket';
+import { tourRecord as tourRecordPure } from '../tournament/record';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { COLORS } from '../data/colors';
 import { randomName } from '../data/names';
@@ -166,7 +169,7 @@ let turbo = false;   // Turbo: 25 % schneller, Satz nur bis 10
 const fx = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false };   // Anzeige-Optionen
 let pausedFrom = null;
 let fpsShown = 0, fpsCount = 0, fpsLast = performance.now(), frameMs = 0, frameMsAcc = 0;
-const tour = { players: [], rounds: [], lb: [], gf: [], third: null, order: [], format: 'single', stage: 'setup', cur: null, lastResult: null };
+const tour = newTournament('single');
 let message = '', msgTimer = 0;
 let zoomFx = null; // { text, color, t }
 let reason = '', reasonTimer = 0;
@@ -208,7 +211,7 @@ function newGame() {
   msgTimer = 0; message = ''; confetti = [];
   if (mode === 'tournament') {
     const m = tour.cur; let cols = [m.a.color, m.b.color];
-    if (tourRandomColors()) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
+    if (tourRandomColors(tour.players)) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
       const keys = Object.keys(COLORS).sort(() => Math.random() - 0.5); cols = [keys[0], keys[1]];
       m.a.color = cols[0]; m.b.color = cols[1];   // damit Spielplan & Anzeige dieselbe Farbe zeigen
     }
@@ -1790,8 +1793,6 @@ function saveSettings() { void repo.saveSettings(collectSettings(), tourSeeds())
 // ---------- Turnier ----------
 const DEV_LABEL = { mouse: '🖱 Maus', wasd: '⌨ WASD', arrows: '⌨ ← ↑ →', touch: '👆 Touch' };
 function devListTour() { const o = []; if (hasFine) o.push('mouse', 'wasd', 'arrows'); if (hasCoarse) o.push('touch'); return o.length ? o : ['touch']; }
-function tourRandomColors() { return tour.players.length > Object.keys(COLORS).length; }
-function newPlayerStats() { return { games: 0, wins: 0, points: 0, touches: 0, smashes: 0, faults: 0 }; }
 function tourProfilePlayer(p) { p = p || profile; return { name: p.name, color: p.color, device: (p.device === 'auto') ? (hasFine ? 'wasd' : 'touch') : p.device, stats: newPlayerStats(), profileId: p.id }; }
 function syncTourProfile() {   // Profil-Slots mit den aktuellen Profildaten abgleichen; gelöschte Profile lösen
   for (const pl of tour.players) {
@@ -1801,7 +1802,7 @@ function syncTourProfile() {   // Profil-Slots mit den aktuellen Profildaten abg
     if (!p) { pl.profileId = null; continue; }
     pl.name = p.name; pl.color = p.color; if (!pl.device) pl.device = tourProfilePlayer(p).device;
   }
-  dedupeTourColors();
+  dedupeTourColors(tour.players);
 }
 function addTourPlayer() {
   const n = tour.players.length, keys = Object.keys(COLORS);
@@ -1811,12 +1812,6 @@ function addTourPlayer() {
   tour.players.push({ name: randomName(Math.random), color, device, stats: newPlayerStats(), profileId: null });
   saveSettings(); renderTourSetup();
 }
-function dedupeTourColors() {
-  if (tourRandomColors()) return;
-  const keys = Object.keys(COLORS), used = new Set();
-  const ordered = [...tour.players].sort((a, b) => (b.profileId ? 1 : 0) - (a.profileId ? 1 : 0));
-  for (const p of ordered) { if (used.has(p.color)) p.color = keys.find(k => !used.has(k)); used.add(p.color); }
-}
 function renderTourSetup() {
   const n = tour.players.length;
   $('t-head').innerHTML = `Turnier<small>${n} Spieler · ${tour.format === 'double' ? 'Double' : 'Single'} Elimination</small>`;
@@ -1825,7 +1820,7 @@ function renderTourSetup() {
   chips($('t-format'), [{ value: 'single', label: 'Single Elimination' }, { value: 'double', label: 'Double Elimination' }], tour.format, v => tour.format = v);
   chips($('t-ball'), ballOptions(), ballChoice, applyBallChoice);
   const box = $('t-players'); box.innerHTML = '';
-  const rnd = tourRandomColors(), devl = devListTour();
+  const rnd = tourRandomColors(tour.players), devl = devListTour();
   tour.players.forEach((pl, i) => {
     const p = profileById(pl.profileId);
     const colors = rnd ? [{ value: pl.color, label: '🎲', title: 'Mehr Spieler als Farben – jeder bekommt pro Spiel eine Zufallsfarbe' }]
@@ -1837,137 +1832,22 @@ function renderTourSetup() {
       name: pl.name, onName: v => { if (v) { pl.name = v; saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); saveSettings(); renderTourSetup(); },
       colors, color: pl.color, onColor: v => { pl.color = v; },
       profiles: profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
-      onAttach: v => { const q = profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(); },
+      onAttach: v => { const q = profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(tour.players); },
       devOpts: devl.length > 1 ? devl.map(d => ({ value: d, label: DEV_LABEL[d] })) : null, device: pl.device, onDevice: v => { pl.device = v; },
-      onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(); saveSettings(); renderTourSetup(); } : null
+      onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); saveSettings(); renderTourSetup(); } : null
     }));
   });
   const add = document.createElement('button'); add.className = 'slot add'; add.textContent = '+ Spieler'; add.addEventListener('click', addTourPlayer); box.appendChild(add);
   $('t-start').disabled = n < 2;
   $('t-start').textContent = n < 2 ? 'MINDESTENS 2 SPIELER' : 'TURNIER STARTEN';
 }
-// Generisches Match-Modell: a/b = Spieler-Index, null = kein Spieler (Freilos), undefined = noch offen.
-// srcA/srcB verweisen auf ein anderes Match ('W' = dessen Sieger, 'L' = dessen Verlierer).
-function mk(a, b, label) { return { a, b, srcA: null, srcB: null, winner: null, done: false, score: '', label }; }
-function src(m, kind) { return { m, kind }; }
-function loserOf(m) { return m.winner === null ? null : (m.winner === m.a ? m.b : m.a); }
-function buildBracket() {
-  const n = tour.players.length; let size = 1, k = 0; while (size < n) { size *= 2; k++; }
-  const seeds = tour.players.map((p, i) => i).sort(() => Math.random() - 0.5);
-  tour.rounds = []; tour.lb = []; tour.gf = []; tour.third = null; tour.order = [];
-  tour.stage = 'running'; tour.cur = null; tour.lastResult = null;
-  for (const p of tour.players) p.stats = newPlayerStats();
-  // Hauptrunde (Winners Bracket)
-  const r1 = [];
-  for (let i = 0; i < size / 2; i++) r1.push(mk(seeds[i] ?? null, seeds[size - 1 - i] ?? null, ''));
-  tour.rounds.push(r1);
-  for (let r = 1; r < k; r++) {
-    const prev = tour.rounds[r - 1], rd = [];
-    for (let i = 0; i < prev.length / 2; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(prev[2 * i], 'W'); m.srcB = src(prev[2 * i + 1], 'W'); rd.push(m); }
-    tour.rounds.push(rd);
-  }
-  tour.rounds.forEach((rd, r) => rd.forEach(m => m.label = roundName(r, k)));
-  if (tour.format === 'single') {
-    if (k >= 2) { const semis = tour.rounds[k - 2]; tour.third = mk(undefined, undefined, 'Spiel um Platz 3'); tour.third.srcA = src(semis[0], 'L'); tour.third.srcB = src(semis[1], 'L'); }
-    tour.rounds.forEach((rd, r) => { if (r === k - 1 && tour.third) tour.order.push(tour.third); tour.order.push(...rd); });
-  } else {
-    // Verlierer-Bracket: abwechselnd "Minor" (LB-Sieger gegen neue WB-Verlierer) und "Major" (LB-Sieger untereinander)
-    let prevLb = null;
-    for (let j = 1; j <= k - 1; j++) {
-      // Runde 2j-1
-      const rdA = [];
-      if (j === 1) { const wb1 = tour.rounds[0]; for (let i = 0; i < wb1.length / 2; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(wb1[2 * i], 'L'); m.srcB = src(wb1[2 * i + 1], 'L'); rdA.push(m); } }
-      else { for (let i = 0; i < prevLb.length / 2; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(prevLb[2 * i], 'W'); m.srcB = src(prevLb[2 * i + 1], 'W'); rdA.push(m); } }
-      tour.lb.push(rdA);
-      // Runde 2j: gegen die Verlierer der WB-Runde j+1 (umgekehrte Reihenfolge, damit sich Gegner nicht sofort wieder treffen)
-      const wbNext = tour.rounds[j], rdB = [];
-      for (let i = 0; i < rdA.length; i++) { const m = mk(undefined, undefined, ''); m.srcA = src(rdA[i], 'W'); m.srcB = src(wbNext[wbNext.length - 1 - i], 'L'); rdB.push(m); }
-      tour.lb.push(rdB); prevLb = rdB;
-    }
-    tour.lb.forEach((rd, r) => rd.forEach(m => m.label = 'Verlierer-Runde ' + (r + 1)));
-    const wbFinal = tour.rounds[k - 1][0];
-    const gf = mk(undefined, undefined, 'Grand Final'); gf.srcA = src(wbFinal, 'W');
-    gf.srcB = prevLb ? src(prevLb[0], 'W') : src(wbFinal, 'L');
-    tour.gf = [gf];
-    // Reihenfolge: WB1, LB1, WB2, LB2, LB3, WB3, LB4, LB5, ..., Grand Final
-    tour.order.push(...tour.rounds[0]);
-    if (tour.lb[0]) tour.order.push(...tour.lb[0]);
-    for (let r = 1; r < k; r++) {
-      tour.order.push(...tour.rounds[r]);
-      const li = 2 * r - 1; if (tour.lb[li]) tour.order.push(...tour.lb[li]);
-      if (tour.lb[li + 1]) tour.order.push(...tour.lb[li + 1]);
-    }
-    tour.order.push(gf);
-  }
-  resolveBracket();
-}
-function resolveBracket() {
-  let changed = true;
-  const all = [...tour.order, ...tour.gf];
-  while (changed) {
-    changed = false;
-    for (const m of all) {
-      for (const [slot, sr] of [['a', m.srcA], ['b', m.srcB]]) {
-        if (m[slot] === undefined && sr && sr.m.done) { m[slot] = sr.kind === 'W' ? sr.m.winner : loserOf(sr.m); changed = true; }
-      }
-      if (!m.done && m.a !== undefined && m.b !== undefined && (m.a === null || m.b === null)) {
-        m.winner = m.a !== null ? m.a : (m.b !== null ? m.b : null); m.done = true; m.score = m.winner === null ? '' : 'Freilos'; changed = true;
-      }
-    }
-  }
-  // Double Elimination: gewinnt die Verlierer-Seite das Grand Final, gibt es ein Entscheidungsspiel
-  if (tour.format === 'double' && tour.gf.length === 1 && tour.gf[0].done && tour.gf[0].winner === tour.gf[0].b && tour.gf[0].a !== tour.gf[0].b) {
-    const rs = mk(tour.gf[0].a, tour.gf[0].b, 'Entscheidungsspiel'); tour.gf.push(rs); tour.order.push(rs);
-  }
-}
-function nextMatch() {
-  for (const m of tour.order) if (!m.done && m.a !== undefined && m.b !== undefined && m.a !== null && m.b !== null) return m;
-  return null;
-}
 function matchObj(m) { return { a: tour.players[m.a], b: tour.players[m.b], m }; }
-function tourRecord(winIdx, ms = stats) {
-  const m = tour.cur.m, ids = [m.a, m.b];
-  const before = tour.stage;
-  m.winner = ids[winIdx]; m.done = true;
-  m.score = setsMode > 1 ? `${match.sets[0]}:${match.sets[1]} (${match.score[0]}:${match.score[1]})` : `${match.score[0]}:${match.score[1]}`;
-  ids.forEach((pid, i) => {
-    const st = tour.players[pid].stats;
-    st.games++; if (i === winIdx) st.wins++;
-    st.points += match.score[i]; st.touches += ms.touches[i]; st.smashes += ms.smashes[i]; st.faults += ms.faults[i];
-  });
-  tour.lastResult = { m, winner: ids[winIdx], loser: ids[1 - winIdx] };
-  resolveBracket();
-  if (!nextMatch()) {
-    tour.stage = 'done';
-    const first = podium().first;
+function tourRecord(winIdx, ms) {
+  tourRecordPure(tour, { winIdx, score: match.score, sets: match.sets, setsMode, stats: ms });
+  if (tour.stage === 'done') {
+    const first = podium(tour).first;
     tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; p.stats.tournaments++; if (first === i) p.stats.tournamentWins++; saveProfile(); checkAchievementsFor(p, false, true); });
   }
-}
-function podium() {
-  const k = tour.rounds.length;
-  if (tour.format === 'double') {
-    const last = tour.gf[tour.gf.length - 1];
-    const first = last.winner, second = loserOf(last);
-    const lbLast = tour.lb.length ? tour.lb[tour.lb.length - 1][0] : null;
-    const third = lbLast ? loserOf(lbLast) : null;
-    return { first, second, third };
-  }
-  const fin = tour.rounds[k - 1][0];
-  const first = fin.winner, second = loserOf(fin);
-  let third = null;
-  if (tour.third) third = tour.third.winner;
-  else if (k >= 2) { const l = tour.rounds[k - 2].filter(m => m.a !== null && m.b !== null).map(loserOf); if (l.length === 1) third = l[0]; }
-  return { first, second, third };
-}
-function isEliminated(pid) {
-  // Single: ein verlorenes Spiel · Double: zwei verlorene Spiele
-  let losses = 0;
-  for (const m of [...tour.order, ...tour.gf]) if (m.done && m.a !== null && m.b !== null && (m.a === pid || m.b === pid) && m.winner !== pid) losses++;
-  return losses >= (tour.format === 'double' ? 2 : 1);
-}
-function roundName(r, R) {
-  const left = R - 1 - r;
-  return left === 0 ? 'Finale' : left === 1 ? 'Halbfinale' : left === 2 ? 'Viertelfinale' : 'Runde ' + (r + 1);
 }
 function pTag(pid, cls) {
   if (pid === null || pid === undefined) return `<span class="p tbd"><span>–</span></span>`;
@@ -1987,7 +1867,7 @@ function showTournament() {
   $('tour').classList.remove('hidden'); renderTournament(); replay($('tour'));
 }
 function renderTournament() {
-  const R = tour.rounds.length, nm = nextMatch();
+  const R = tour.rounds.length, nm = nextMatch(tour);
   let html = '';
   tour.rounds.forEach((rd, r) => { html += `<div class="round"><h4>${roundName(r, R)}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>'; });
   if (tour.third) html += `<div class="round"><h4>Platz 3</h4>${matchHtml(tour.third, tour.third === nm)}</div>`;
@@ -1997,14 +1877,14 @@ function renderTournament() {
       tour.lb.map((rd, r) => `<div class="round"><h4>Runde ${r + 1}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>').join('') + '</div>';
     $('t-bracket').className = ''; $('t-bracket').innerHTML = html;
   } else { $('t-bracket').className = 'bracket'; $('t-bracket').innerHTML = html; }
-  const out = tour.players.map((p, i) => i).filter(isEliminated);
+  const out = tour.players.map((p, i) => i).filter(i => isEliminated(tour, i));
   const played = tour.players.reduce((x, p) => x + p.stats.games, 0) / 2;
   $('t-podium').innerHTML = ''; $('t-statsbox').innerHTML = '';
   const go = $('t-go'), abort = $('t-abort');
   go.onclick = null; abort.onclick = null;
   if (tour.stage === 'done') {
     $('t-title').innerHTML = `Turnier beendet<small>${tour.players.length} Spieler · ${Math.round(played)} Spiele</small>`;
-    const { first, second, third } = podium();
+    const { first, second, third } = podium(tour);
     const pod = (pid, place) => pid === null || pid === undefined ? '' : `<div class="pod p${place}"><div class="place">${place}.</div><div><i class="dot" style="background:${COLORS[tour.players[pid].color][0]}"></i>${esc(tour.players[pid].name)}</div></div>`;
     $('t-podium').innerHTML = `<div class="podium">${pod(second, 2)}${pod(first, 1)}${pod(third, 3)}</div>`;
     const rank = p => p === tour.players[first] ? 0 : p === tour.players[second] ? 1 : (third !== null && p === tour.players[third]) ? 2 : 3;
@@ -2013,7 +1893,7 @@ function renderTournament() {
       rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div>';
     $('t-next').innerHTML = '';
     go.textContent = 'NEUES TURNIER'; go.title = 'Noch einmal mit denselben Spielern'; go.disabled = false;
-    go.onclick = () => { buildBracket(); renderTournament(); replay($('tour')); };
+    go.onclick = () => { buildBracket(tour, mathRng); renderTournament(); replay($('tour')); };
     abort.textContent = '← Hauptmenü'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
     return;
   }
@@ -2021,7 +1901,7 @@ function renderTournament() {
   abort.textContent = '✕ Abbrechen'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
   if (tour.lastResult) {
     const lr = tour.lastResult;
-    const elimTxt = isEliminated(lr.loser) ? 'scheidet aus' : (tour.format === 'double' ? 'wechselt ins Verlierer-Bracket' : 'wird Vierter');
+    const elimTxt = isEliminated(tour, lr.loser) ? 'scheidet aus' : (tour.format === 'double' ? 'wechselt ins Verlierer-Bracket' : 'wird Vierter');
     $('t-next').innerHTML = `<div class="elims"><span class="elim">Letztes Spiel: <b>${esc(tour.players[lr.winner].name)}</b> gewinnt ${esc(lr.m.score)} – <b>${esc(tour.players[lr.loser].name)}</b> ${elimTxt}.</span></div>`;
   } else $('t-next').innerHTML = '';
   if (out.length) $('t-next').innerHTML += `<div class="elims"><span class="elim">Ausgeschieden: ${out.map(pid => esc(tour.players[pid].name)).join(', ')}</span></div>`;
@@ -2279,7 +2159,7 @@ $('p-main').addEventListener('click', () => $('m-main').click());
 $('t-back').addEventListener('click', () => { $('m-tour').hidden = true; $('m-sub').hidden = false; });
 $('t-start').addEventListener('click', () => {
   if (tour.players.length < 2) return;
-  $('m-tour').hidden = true; applyModeDefaults(); buildBracket(); showTournament();
+  $('m-tour').hidden = true; applyModeDefaults(); buildBracket(tour, mathRng); showTournament();
 });
 $('m-back').addEventListener('click', () => { $('m-step2').hidden = true; if (match.phase === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); } else $('m-sub').hidden = false; });
 let settingsFrom = 'step1';
