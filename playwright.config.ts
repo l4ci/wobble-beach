@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const PORT = Number(process.env.PORT ?? 4173);
+
 export default defineConfig({
   testDir: 'tests/visual',
   testMatch: '**/*.spec.ts',
@@ -9,10 +11,10 @@ export default defineConfig({
   reporter: 'list',
   webServer: {
     command: 'node tests/visual/serve.mjs',
-    port: 4173,
-    reuseExistingServer: true,
+    port: PORT,
+    reuseExistingServer: false,
   },
-  use: { baseURL: 'http://localhost:4173', deviceScaleFactor: 1 },
+  use: { baseURL: `http://localhost:${PORT}`, deviceScaleFactor: 1 },
   projects: [
     {
       name: 'desktop',

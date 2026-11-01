@@ -1,11 +1,10 @@
-// Static file server for the visual harness: project root on port 4173.
+// Static file server for the visual harness: current working directory (the checkout under test) on PORT (default 4173).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extname, join, normalize, sep } from 'node:path';
 
-const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
-const PORT = 4173;
+const ROOT = process.cwd();
+const PORT = Number(process.env.PORT ?? 4173);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

@@ -94,4 +94,5 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - Toleranz: Anteil abweichender Pixel höchstens 0.001 (gemessener Rauschpegel höchstens 3e-4). Nicht erhöhen.
 - `ballChoice` ist in den Presets festgelegt: `pickBallStyle` schleift bei konstantem Zufall und `'random'` endlos (`do…while (n === ballStyle)`). Der Fake-Takt bricht Frames über 2 s ab (D14).
 - Golden-Fixtures für `tests/unit` stammen aus einer instrumentierten Kopie des Originals: `pnpm gen:golden` (D11).
+- Server: `serve.mjs` bedient `process.cwd()` auf `PORT` (Default 4173); Playwright startet ihn immer selbst (`reuseExistingServer: false`) und bricht ab, wenn der Port belegt ist. Zwei Suites parallel: `PORT=4174 pnpm test:visual` im zweiten Checkout.
 - `tests/visual/smoke.spec.ts` läuft mit echter Uhr gegen den Build. Ablauf: Onboarding, Bot-Match, Pause, Einstellungen, Profil-Statistik; dazu ein Touch-Drag auf `#stick` (Mobile). Fehler: jeder `pageerror` oder `console.error`.
