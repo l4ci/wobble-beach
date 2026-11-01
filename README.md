@@ -62,7 +62,7 @@ Update:
 git pull && docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Zertifikate liegen im Volume `caddy_data` und überstehen Rebuilds.
+Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD. Zertifikate liegen im Volume `caddy_data` und überstehen Rebuilds.
 
 ## Doku
 
