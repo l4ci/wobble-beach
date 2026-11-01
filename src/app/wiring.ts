@@ -50,7 +50,7 @@ import {
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
 const newGame = () => G.newGame(app, deps);
 const pauseGame = () => G.pauseGame(app, deps);
-const autoPause = () => { if (!menuOpen() && shouldAutoPause(S.mode, app.session.match.phase)) pauseGame(); };
+const autoPause = () => { if (!menu.menuOpen() && shouldAutoPause(S.mode, app.session.match.phase)) pauseGame(); };
 const resumeGame = () => G.resumeGame(app, deps);
 const startOrRestart = () => G.startOrRestart(app, deps);
 const startMatch = () => G.startMatch(app, deps);
