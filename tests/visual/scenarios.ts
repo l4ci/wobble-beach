@@ -213,7 +213,7 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 100);
           await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
           await page.evaluate(() => {
-            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['cap', 'sunglasses'] }, { id: 'plain', parts: ['headband', 'lei'] }]);
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['headband', 'sunglasses'] }, { id: 'plain', parts: ['cap', 'lei'] }]);
             window.__wbDebug!.setFaces(['cheer', 'jump']);
           });
           await tick(page, 1);
@@ -226,7 +226,7 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 100);
           await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
           await page.evaluate(() => {
-            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['cap:rot', 'sunglasses:rosa'] }, { id: 'plain', parts: ['headband:gelb', 'lei:lila'] }]);
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['headband:gelb', 'sunglasses:rosa'] }, { id: 'plain', parts: ['cap:rot', 'lei:lila'] }]);
             window.__wbDebug!.setFaces(['cheer', 'jump']);
           });
           await tick(page, 1);
