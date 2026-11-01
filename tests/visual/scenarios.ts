@@ -211,11 +211,12 @@ export const SCENARIOS: Scenario[] = [
     name: 'game-over-mobile-2p', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
       await reachGameOver(page);
+      await page.mouse.click(200, 200);   // Maus weg von den Buttons: sonst hängt der Hover-Zustand vom Klick auf Spielen ab
+      await tick(page, 2);
+      await expectShown(page, '#gameover');
+      await page.evaluate(() => document.getElementById('help')?.remove());   // Touch-Hinweis liegt sonst über den Buttons
       await tick(page, 100);
       await finishAnimations(page);
-      await page.evaluate(() => document.getElementById('help')?.remove());
-      await tick(page, 2);
-      await finishAnimations(page);   // Touch-Hinweis liegt sonst über den Buttons
     },
   },
   {
