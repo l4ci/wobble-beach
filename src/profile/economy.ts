@@ -52,6 +52,28 @@ export function levelFor(xp: number): number {
   return l;
 }
 
+/** Anzeigewerte eines Spiels für das Game-Over-Overlay (Profilseite mit Award). */
+export interface GameAwardView { name: string; xp: number; gold: number; xpBefore: number; xpAfter: number }
+
+export interface LevelProgress { level: number; into: number; span: number; left: number }
+export interface LevelSegment { level: number; from: number; to: number }
+
+/** Fortschritt zum nächsten Level: `into` XP seit Levelbeginn, `span` Länge des Levels, `left` Rest. */
+export function levelProgress(xp: number): LevelProgress {
+  const level = levelFor(xp), start = thresholdFor(level), span = thresholdFor(level + 1) - start, into = Math.max(0, xp) - start;
+  return { level, into, span, left: span - into };
+}
+
+/** Balkenabschnitte eines XP-Zuwachses (Bruchteile 0..1): ein Eintrag je durchlaufenem Level, auch bei Sprüngen über mehrere. */
+export function levelSegments(xpBefore: number, xpAfter: number): LevelSegment[] {
+  const a = levelProgress(xpBefore), b = levelFor(xpAfter), out: LevelSegment[] = [];
+  for (let l = a.level; l <= b; l++) {
+    const start = thresholdFor(l), span = thresholdFor(l + 1) - start;
+    out.push({ level: l, from: l === a.level ? a.into / span : 0, to: l === b ? (xpAfter - start) / span : 1 });
+  }
+  return out;
+}
+
 /** Neues Level, wenn der XP-Zuwachs eine Schwelle überschritten hat, sonst null (ein Sprung über mehrere Stufen meldet nur das Endlevel). */
 export function levelUp(xpBefore: number, xpAfter: number): number | null {
   const after = levelFor(xpAfter);
