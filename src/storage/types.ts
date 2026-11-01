@@ -19,6 +19,8 @@ export interface Settings {
   botColorChoice: ColorName | 'random';
   muted: boolean;
   vibration: boolean;
+  /** Puristen-Modus (#81): blendet Skins, Shop, Inventar, Erfolge und Fortschritt lokal aus; Werte laufen weiter. */
+  purist: boolean;
   fx: FxFlags;
   mode: GameMode;
   playerNames: [string, string];

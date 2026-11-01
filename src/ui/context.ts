@@ -6,8 +6,8 @@ import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
-import type { InventoryHandle } from './screens/inventory';
 import type { ShopHandle } from './screens/shop';
+import type { VisibleFeatures } from '../profile/features';
 
 /**
  * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
@@ -18,7 +18,7 @@ import type { ShopHandle } from './screens/shop';
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
-  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration'> {
+  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'purist'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Statistik je Profil-ID (live). */
@@ -32,6 +32,8 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
 export interface SessionQuery {
   readonly phase: string;
   readonly menuMode: 'start' | 'pause';
+  /** Was der Puristen-Modus sichtbar lässt (live, aus `profile/features`). */
+  readonly features: VisibleFeatures;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
@@ -52,6 +54,10 @@ export interface UiActions {
   showSettings(from: SettingsFrom): void;
   openCredits(): void;
   openShop(): void;
+  /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
+  openInventory(): void;
+  /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
+  setPurist(v: boolean): void;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
   buyItem(id: string): void;
   resumeGame(): void;
@@ -89,6 +95,8 @@ export interface ProfileActions {
   deleteActive(): Profile;
   /** Onboarding finished: creates and activates the profile (the screen switches the view). */
   createFromDraft(draft: OnboardDraft): Profile;
+  /** Profil-Button (Farbe, Name, Flagge, Level-Badge) neu zeichnen; ohne Level im Puristen-Modus. */
+  refreshButton(): void;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
   /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
@@ -101,7 +109,6 @@ export interface ScreenRegistry {
   readonly matchSetup: ScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
   readonly gameOver: ScreenHandle;
-  readonly inventory: InventoryHandle;
   readonly shop: ShopHandle;
 }
 
