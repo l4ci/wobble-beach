@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XP / Level-Indikator · Vorschläge</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb27a;--mute:#6b7390;--card:#f1f3f8;--track:#dfe3ec;--gold:#ffd21f}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;padding:24px;background:#f6f3ea;color:#222;max-width:1180px;margin:auto}
+h2{margin:0 0 4px}.subtitle{color:#555;margin:0 0 18px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.section{margin-top:28px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden;cursor:pointer}
+.card.selected{outline:3px solid #ff7a1a}
+.card-image{border-bottom:1px solid #eee;padding:22px 18px;display:flex;align-items:center;justify-content:center;min-height:120px}
+.card-image.sky{background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%)}
+.card-image.menu{background:#dfe6f2}
+.card-body{padding:10px 14px 14px}.card-body h3{margin:0 0 6px;font-size:16px}.card-body p{margin:0;color:#444;font-size:14px}
+.card-body .pro{color:#2a7a3b}.card-body .con{color:#a33}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.rec{background:#ff7a1a;color:#fff}
+table{border-collapse:collapse;font-size:14px}td,th{padding:4px 12px;text-align:right;border-bottom:1px solid #e3e3e3}th{color:#666;font-weight:600}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333}
+.note ul{margin:6px 0 0;padding-left:18px}
+
+/* ---- Spiel-Look ---- */
+.g{font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:var(--ink)}
+.pfpill{position:relative;display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 12px;border-radius:999px;border:3px solid var(--ink);background:#fff;font-weight:700;font-size:17px;color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;transform:rotate(-4deg)}
+.pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}
+.lvbadge{flex:none;padding:2px 8px;border-radius:999px;background:var(--ink);color:#fff;font-size:13px;line-height:1.3}
+/* A1 Unterkante */
+.pfpill.a1{padding-bottom:13px}
+.pfpill.a1 .rail{position:absolute;left:14px;right:14px;bottom:4px;height:5px;border-radius:3px;background:var(--track)}
+.pfpill.a1 .rail i{position:absolute;left:0;top:0;bottom:0;width:49%;border-radius:3px;background:var(--p);border:0}
+/* A2 Ring */
+.ring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring b{font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
+/* A3 zweizeilig */
+.pfpill.a3{align-items:stretch;gap:10px;padding:8px 18px 8px 12px}
+.pfpill.a3 .col{display:flex;flex-direction:column;gap:3px;line-height:1.15}
+.pfpill.a3 .col small{font-size:12px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px}
+.pfpill.a3 .bar{width:80px;height:6px;border-radius:3px;background:var(--track);overflow:hidden;border:1px solid var(--ink)}
+.pfpill.a3 .bar i{display:block;height:100%;width:49%;background:var(--p);border:0;border-radius:0}
+/* Statistik-Karten */
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.stat{background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink)}
+.stat b{display:block;font-size:34px;line-height:1.1;font-family:"Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.stat span{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.stat.lv{grid-column:span 3;display:flex;gap:16px;align-items:center}
+.stat.lv .big{font-size:52px}
+.stat.lv .meta{flex:1;display:flex;flex-direction:column;gap:6px}
+.bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;border:1px solid var(--ink)}
+.bar i{display:block;height:100%;background:var(--p)}
+.xpline{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--mute)}
+.xpline b{color:var(--ink);font-family:Fredoka;font-size:13px;-webkit-text-stroke:0;text-shadow:none;display:inline}
+/* B2 Kopfzeile */
+.pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:20px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%}
+.pfhead .ring{width:56px;height:56px}.pfhead .ring b{width:40px;height:40px;font-size:17px}
+.pfhead .meta{flex:1;display:flex;flex-direction:column;gap:5px}
+.pfhead .name{font-size:19px}
+.tabs{display:flex;gap:6px;margin-top:10px}.chip{font:inherit;font-weight:700;font-size:13px;padding:6px 12px;border-radius:999px;border:2px solid var(--ink);background:#fff;color:var(--ink)}.chip.on{background:var(--ink);color:#fff}
+/* C Spielende */
+.go{display:flex;flex-direction:column;align-items:center;gap:10px}
+.go .win{font-family:"Luckiest Guy",Impact,sans-serif;font-size:40px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .3em rgba(0,0,0,.35);transform:rotate(-4deg);line-height:1}
+.award{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:12px 18px;box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:7px;min-width:280px}
+.award .row{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.award .plus.gold{color:var(--gold)}
+.award .bar i{width:17%;animation:fill 1.4s .6s cubic-bezier(.3,1,.4,1) forwards}
+@keyframes fill{to{width:49%}}
+.award.lvup .bar i{width:70%;animation:fillup 1.6s .6s cubic-bezier(.3,1,.4,1) forwards}
+@keyframes fillup{0%{width:70%}55%{width:100%}56%{width:0}100%{width:14%}}
+.award .pop{display:inline-block;animation:pop .5s 1.5s cubic-bezier(.3,1.6,.6,1) both}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.goBtns{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:4px}
+.goBtns span{font-family:"Luckiest Guy",Impact,sans-serif;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);transform:rotate(-4deg);font-size:30px;line-height:1}
+.goBtns span.dim{font-size:20px;opacity:.9}
+/* Toast */
+.toast{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 16px;box-shadow:0 4px 0 var(--ink);min-width:280px}
+.toast .ic{font-size:28px}.toast .t{display:flex;flex-direction:column;gap:3px;flex:1}
+.toast .t b{font-size:16px}.toast .t small{font-size:12px;color:var(--mute);font-weight:600}
+.toast .bar{height:7px}
+/* Kurve */
+.curve{display:flex;align-items:flex-end;gap:10px;height:120px;padding:0 4px}
+.curve div{flex:1;background:var(--p);border:2px solid var(--ink);border-radius:6px 6px 0 0;position:relative}
+.curve div span{position:absolute;left:0;right:0;top:-20px;text-align:center;font-size:12px;font-weight:700;color:var(--ink)}
+.curve div small{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:11px;color:var(--mute);font-weight:600}
+</style>
+<script>function toggleSelect(el){el.classList.toggle("selected")}</script></head><body>
+<h2>XP- und Level-Fortschritt sichtbar machen</h2>
+<p class="subtitle">Beispielprofil überall gleich: <b>Malik</b>, 1240 XP → Level 4 (ab 900), Level 5 ab 1600. Noch 360 XP, Balken 49 %. Karten sind anklickbar (Markierung = Favorit).</p>
+
+<div class="note">
+  <b>Ist-Zustand.</b> Level nur als Badge „LV 4“ in der Profil-Pill des Hauptmenüs. Im Statistik-Tab drei getrennte Zellen „Level / XP / Gold“ ohne Bezug zueinander. Nach dem Spiel kein Hinweis auf verdiente XP, nur bei Level-Up ein Toast „⭐ Level 4!“. Die Kurve (100·(L−1)²) heißt: pro Spiel 100–350 XP, Level 2 nach einem Spiel, Level 5 nach etwa 6, Level 10 nach etwa 35.
+</div>
+
+<!-- ===================== A: Hauptmenü ===================== -->
+<div class="section">
+  <div class="label">A · Hauptmenü, Profil-Pill (immer sichtbar, kleiner Platz)</div>
+  <div class="cards">
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image sky">
+        <div class="pfpill a1 g"><i></i><span>Malik 🇩🇪</span><b class="lvbadge">LV 4</b><span class="rail"><i></i></span></div>
+      </div>
+      <div class="card-body"><h3>A1 · Fortschrittslinie an der Unterkante <span class="tag">Minimal</span></h3>
+        <p>Pill bleibt wie heute, bekommt eine 5-px-Schiene unten. Füllung in Spielerfarbe. Keine Zahlen, kein Platzbedarf.</p>
+        <p class="pro">+ Fast kein Layout-Eingriff, bricht nicht bei langen Namen.</p>
+        <p class="con">− Fehlende XP nicht ablesbar, Linie wirkt leicht „geladen wird“.</p></div>
+    </div>
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image sky">
+        <div class="pfpill g"><i></i><span>Malik 🇩🇪</span>
+          <span class="ring"><svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="14.5" fill="none" stroke="#dfe3ec" stroke-width="4"/><circle cx="17" cy="17" r="14.5" fill="none" stroke="#ff7a1a" stroke-width="4" stroke-linecap="round" stroke-dasharray="91.1" stroke-dashoffset="46.5"/></svg><b>4</b></span>
+        </div>
+      </div>
+      <div class="card-body"><h3>A2 · Level-Ring statt Badge <span class="tag rec">Gewählt</span></h3>
+        <p>Die Level-Zahl sitzt in einem Kreis, der Ring drumherum ist der Fortschritt. Das „LV“ entfällt; der Ring erklärt sich beim ersten Level-Up.</p>
+        <p class="pro">+ Kompakter als heute, wiederverwendbar im Profil-Kopf (B2) und später bei Online-Gegnern.</p>
+        <p class="con">− Bei 49 % gut lesbar, bei 5 % oder 95 % kaum. Zahl ohne „LV“ muss erlernt werden.</p></div>
+    </div>
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image sky">
+        <div class="pfpill a3 g"><i style="align-self:center"></i>
+          <span class="col"><span>Malik 🇩🇪</span><small><span class="bar"><i></i></span>360 XP bis LV 5</small></span>
+          <b class="lvbadge" style="align-self:center">LV 4</b></div>
+      </div>
+      <div class="card-body"><h3>A3 · Zweizeilige Pill mit Restzahl</h3>
+        <p>Zweite Zeile unter dem Namen: Mini-Balken plus „360 XP bis LV 5“. Antwortet direkt auf die Frage „wie weit noch?“.</p>
+        <p class="pro">+ Vollständig informativ ohne Klick.</p>
+        <p class="con">− Pill wird höher, konkurriert mit dem SPIELEN-Schriftzug; auf 360 px Breite eng.</p></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== B: Profil-Screen ===================== -->
+<div class="section">
+  <div class="label">B · Profil-Screen (Platz für Zahlen)</div>
+  <div class="cards">
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image menu">
+        <div class="statgrid g">
+          <div class="stat lv"><b class="big">4</b>
+            <div class="meta"><span>Level</span>
+              <div class="bar"><i style="width:49%"></i></div>
+              <div class="xpline"><span><b>1240</b> / 1600 XP</span><span>noch <b>360</b></span></div>
+            </div>
+          </div>
+          <div class="stat"><b>31</b><span>Spiele</span></div>
+          <div class="stat"><b>19</b><span>Siege</span></div>
+          <div class="stat"><b>140</b><span>Gold</span></div>
+        </div>
+      </div>
+      <div class="card-body"><h3>B1 · Level-Karte oben im Statistik-Tab</h3>
+        <p>Die Zellen „Level“ und „XP“ verschmelzen zu einer breiten Karte: große Levelzahl, Balken, „1240 / 1600 XP · noch 360“. Gold bleibt eigene Zelle.</p>
+        <p class="pro">+ Nutzt bestehendes Karten- und Balken-CSS (Erfolge-Balken). Eine Zelle weniger, mehr Aussage.</p>
+        <p class="con">− Nur sichtbar, wenn man den Statistik-Tab öffnet.</p></div>
+    </div>
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image menu" style="flex-direction:column;align-items:stretch">
+        <div class="pfhead g">
+          <span class="ring"><svg viewBox="0 0 56 56" width="56" height="56"><circle cx="28" cy="28" r="24" fill="none" stroke="#dfe3ec" stroke-width="6"/><circle cx="28" cy="28" r="24" fill="none" stroke="#ff7a1a" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="76.9"/></svg><b>4</b></span>
+          <div class="meta"><span class="name">Malik 🇩🇪</span>
+            <div class="bar"><i style="width:49%"></i></div>
+            <div class="xpline"><span>Level 4</span><span>noch <b>360 XP</b> bis Level 5</span></div>
+          </div>
+        </div>
+        <div class="tabs g"><span class="chip on">Profil</span><span class="chip">Statistik</span><span class="chip">Erfolge</span></div>
+      </div>
+      <div class="card-body"><h3>B2 · Kopfzeile über den Tabs <span class="tag rec">Gewählt</span></h3>
+        <p>Ring, Name und Balken als Header, der auf allen drei Tabs stehen bleibt. Ersetzt den Screen-Titel „Profil / Statistik / Erfolge“.</p>
+        <p class="pro">+ Immer sichtbar, sobald man im Profil ist. Ring identisch mit A2.</p>
+        <p class="con">− Kostet 70–80 px Höhe; auf dem Handy wird die Karte scrollbar. Titel-Logik im Screen muss weichen.</p></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== C: Spielende ===================== -->
+<div class="section">
+  <div class="label">C · Nach dem Spiel (der Moment, in dem XP entstehen)</div>
+  <div class="cards">
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image sky">
+        <div class="go g"><div class="win">Malik gewinnt!</div>
+          <div class="award">
+            <div class="row"><span class="plus">+230 XP</span><span class="plus gold">+20 Gold</span></div>
+            <div class="bar"><i></i></div>
+            <div class="xpline"><span>LV 4</span><span>noch <b>360</b> bis LV 5</span></div>
+          </div>
+          <div class="goBtns"><span>Neue Runde</span><span class="dim">Exit</span></div>
+        </div>
+      </div>
+      <div class="card-body"><h3>C1 · Belohnungskarte mit Balkenanimation <span class="tag rec">Gewählt</span></h3>
+        <p>Über den Buttons erscheint eine Karte: „+230 XP“ links, „+20 Gold“ rechts, keine Beschriftung (die Balkenanimation darunter erklärt die XP). Der Balken läuft von alt (17 %) auf neu (49 %). Zahlen kommen aus <code>awardFor</code>, das heute schon rechnet.</p>
+        <p class="pro">+ Verknüpft Leistung und Fortschritt im selben Augenblick. Bot-vs-Bot und 2P ohne Profil zeigen nichts.</p>
+        <p class="con">− Overlay wird höher; bei zwei Profilen (2P) zwei Karten oder abwechselnd.</p></div>
+    </div>
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image sky">
+        <div class="go g"><div class="win">Malik gewinnt!</div>
+          <div class="award lvup">
+            <div class="row"><span>Erfahrung</span><span class="plus">+350 XP</span></div>
+            <div class="bar"><i></i></div>
+            <div class="xpline"><span><b class="pop" style="color:#ff7a1a">⭐ Level 5!</b></span><span>noch <b>800</b> bis LV 6</span></div>
+          </div>
+          <div class="goBtns"><span>Neue Runde</span><span class="dim">Exit</span></div>
+        </div>
+      </div>
+      <div class="card-body"><h3>C2 · Level-Up in derselben Karte</h3>
+        <p>Variante von C1 für den Aufstieg: Balken läuft voll, springt auf 0 und füllt den Rest; die Levelzahl ploppt. Der heutige ⭐-Toast entfällt oder bleibt als Echo im Menü.</p>
+        <p class="pro">+ Ein Mechanismus für beide Fälle, kein zweites Element.</p>
+        <p class="con">− Animation muss nach Rückkehr ins Menü nicht wiederholt werden; Zustand „schon gezeigt“ nötig.</p></div>
+    </div>
+
+    <div class="card" onclick="toggleSelect(this)">
+      <div class="card-image sky">
+        <div class="toast g"><span class="ic">⭐</span>
+          <div class="t"><b>+230 XP · +20 Gold</b><div class="bar"><i style="width:49%"></i></div><small>Malik · noch 360 XP bis Level 5</small></div>
+        </div>
+      </div>
+      <div class="card-body"><h3>C3 · Nur Toast erweitern <span class="tag">Kleinster Eingriff</span></h3>
+        <p>Der bestehende Toast bekommt eine Mini-Balkenzeile und wird nach jedem Spiel mit Profil gezeigt, nicht nur beim Level-Up.</p>
+        <p class="pro">+ Keine neue Komponente, wiederverwendet <code>toast()</code>.</p>
+        <p class="con">− Toast verschwindet nach Sekunden; wer wegschaut, verpasst es. Zwei Profile → zwei Toasts hintereinander.</p></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================== Kurve ===================== -->
+<div class="section">
+  <div class="label">Zur Einordnung · XP pro Level-Schritt (LEVEL_STEP = 100)</div>
+  <div class="note">
+    <div class="curve" style="margin:28px 0 30px">
+      <div style="height:6%"><span>100</span><small>1→2</small></div>
+      <div style="height:18%"><span>300</span><small>2→3</small></div>
+      <div style="height:29%"><span>500</span><small>3→4</small></div>
+      <div style="height:41%"><span>700</span><small>4→5</small></div>
+      <div style="height:53%"><span>900</span><small>5→6</small></div>
+      <div style="height:65%"><span>1100</span><small>6→7</small></div>
+      <div style="height:76%"><span>1300</span><small>7→8</small></div>
+      <div style="height:88%"><span>1500</span><small>8→9</small></div>
+      <div style="height:100%"><span>1700</span><small>9→10</small></div>
+    </div>
+    Schritt wächst linear, Gesamt-XP quadratisch. Bei 150–350 XP pro Spiel: Level 2 sofort, Level 5 nach ~6 Spielen, Level 10 nach ~35. Ein Balken „noch X XP“ ist also ab Level 4 mehrere Spiele lang sichtbar sinnvoll; davor springt er fast pro Spiel. Darstellung als „Spiele bis zum nächsten Level“ wäre nur eine Schätzung (Bot-Faktor 0,5–1,5) und ist nicht empfohlen.
+  </div>
+</div>
+
+<!-- ===================== Recherche ===================== -->
+<div class="section" id="research">
+  <div class="label">Recherche · Wie machen es andere Casual-Games</div>
+  <div class="note" id="research-body">
+    Ergebnis eines Haiku-Subagenten (Websuche, 4 Abfragen). Zu konkreten Spielen (Mario Kart Tour, Brawl Stars, Fall Guys, Rocket League) fand sich nichts Belastbares; nur Clash Royale ist belegt: XP-Balken oben links im Home-Screen, mit dem Update vom Mai 2026 durch Sammel-Level ersetzt (<a href="https://www.pocketgamer.com/clash-royale/progression-update/">PocketGamer</a>). Die Richtlinien stammen aus allgemeinen Game-UX-Quellen, nicht aus Studien.
+    <ul>
+      <li><b>Balken dauerhaft sichtbar</b> mit klaren Level-Marken, nicht nur im Ergebnis-Screen (<a href="https://evilmartians.com/chronicles/level-up-for-ux-design-lessons-from-videogames">Evil Martians</a>, <a href="https://uxdesign.cc/5-ux-tips-i-learned-working-in-gamedev-5f68285bf72d">UX Design CC</a>). Spricht für A1/A2 zusätzlich zu C.</li>
+      <li><b>Füllung animieren statt springen</b>; der Zuwachs wirkt sonst nicht als Belohnung (<a href="https://gamejuice.pages.dev/articles/ui-feedback-design">GameJuice</a>). Spricht für C1 statt C3.</li>
+      <li><b>Level-Up als eigener Moment</b> (Puls, Sound, Blitz), nicht nur überlaufender Balken (GameJuice). C2 plus bestehender ⭐-Sound-Hook.</li>
+      <li><b>XP-Kurve gegen Ertrag prüfen</b>: wächst der Bedarf schneller als der Ertrag, fühlt sich Fortschritt gebremst an (<a href="https://uxdesign.cc/from-rpgs-to-ux-how-progress-indicators-affect-user-engagement-8748f02d766a">UX Design CC</a>). Siehe Kurve oben; ab Level 8 dauert ein Schritt 5–10 Spiele.</li>
+      <li><b>Mehrfach-Level-Ups aus einem Gewinn</b> sauber behandeln (<a href="https://www.wayline.io/blog/scalable-xp-system-unity-scriptableobjects-events">Wayline</a>). <code>levelUp()</code> meldet heute nur das Endlevel; C2 müsste den Balken dann mehrfach durchlaufen oder abkürzen.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="section">
+  <div class="label">Entscheidung (User, 2026-11-01)</div>
+  <div class="note">
+    <b>A2 + B2 + C1.</b> Level-Ring in der Hauptmenü-Pill und im Profil-Kopf (derselbe Ring), Belohnungskarte am Spielende mit „+XP“ links und „+Gold“ rechts ohne Beschriftung, darunter die Balkenanimation. Level-Up läuft wie C2 in derselben Karte. Ein neuer reiner Helfer <code>levelProgress(xp) → { level, into, span, remaining }</code> in <code>profile/economy.ts</code> speist alle drei Stellen. Nichts davon berührt <code>sim/</code> oder die Persistenz.
+  </div>
+</div>
+</body></html>
