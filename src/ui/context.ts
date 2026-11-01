@@ -1,8 +1,6 @@
 import type { ScreenRouter } from './router';
 import { $ } from './dom';
-import type { ColorName } from '../data/colors';
-import type { CustomRules, GameMode } from '../config/rules';
-import type { Device, FxFlags, Profile, ProfileRef, ProfileStats } from '../storage/types';
+import type { Profile, ProfileRef, ProfileStats, Settings } from '../storage/types';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
@@ -12,46 +10,32 @@ import type { InventoryHandle } from './screens/inventory';
 import type { ShopHandle } from './screens/shop';
 
 /**
- * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
- * (`devs`, `playerNames`, `coopProf`, `custom`, `tour`) are the live originals and are mutated in
- * place; primitives are written through the typed setters. Task 16 moves this state into game/.
+ * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
+ * Felder sind live und werden direkt gelesen und geschrieben, Arrays und Objekte (`devs`, `playerNames`,
+ * `coopProf`, `custom`, `fx`, `tour`) werden an Ort und Stelle mutiert. Ein neues Settings-Feld ist ohne Änderung
+ * hier und im Wiring sichtbar, sobald es im Pick unten steht.
+ * Invariante (geprüft in tests/unit/ui/session-view.test.ts): `Session` ist dem Typ zuweisbar. Abgeleitete Werte
+ * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
-export interface SessionView {
-  readonly profile: Profile | null;
-  readonly profiles: readonly Profile[];
+export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
+  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration'> {
+  profile: Profile | null;
+  profiles: Profile[];
   /** Statistik je Profil-ID (live). */
-  readonly stats: Record<string, ProfileStats>;
-  readonly tour: Tournament;
-  readonly phase: string;
+  stats: Record<string, ProfileStats>;
+  tour: Tournament;
   /** Phase vor der Pause (null, wenn nie pausiert). */
   readonly pausedFrom: string | null;
-  readonly mode: GameMode;
-  readonly setsMode: 1 | 3;
-  readonly turbo: boolean;
-  readonly level: number;
-  readonly playerColor: ColorName | 'random';
-  readonly botColorChoice: ColorName | 'random';
-  readonly ballChoice: number | 'random';
+}
+
+/** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
+export interface SessionQuery {
+  readonly phase: string;
   readonly menuMode: 'start' | 'pause';
-  readonly custom: CustomRules;
-  readonly devs: [Device, Device];
-  readonly playerNames: [string, string];
-  readonly coopProf: [ProfileRef, ProfileRef];
-  /** Live display flags, toggled in place by the settings screen. */
-  readonly fx: FxFlags;
-  readonly vibration: boolean;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
   blobColor(i: number): string;
-  setMode(m: GameMode): void;
-  setSetsMode(v: 1 | 3): void;
-  /** Also derives the target score (10 with turbo, else 15). */
-  setTurbo(v: boolean): void;
-  setLevel(v: number): void;
-  setPlayerColor(v: ColorName | 'random'): void;
-  setBotColorChoice(v: ColorName | 'random'): void;
-  setVibration(v: boolean): void;
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
@@ -120,6 +104,7 @@ export interface ScreenRegistry {
 export interface UiContext {
   router: ScreenRouter;
   session: SessionView;
+  query: SessionQuery;
   actions: UiActions;
   screens: ScreenRegistry;
   hasFine: boolean;

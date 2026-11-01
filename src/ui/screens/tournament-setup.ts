@@ -53,7 +53,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     for (const pl of tour.players) {
       pl.profileId = resolveActiveRef(pl.profileId, s.profile ? s.profile.id : null);
       if (!pl.profileId) continue;
-      const p = s.profileById(pl.profileId);
+      const p = ctx.query.profileById(pl.profileId);
       if (!p) { pl.profileId = null; continue; }
       pl.name = p.name; pl.color = p.color; if (!pl.device) pl.device = tourProfilePlayer(p).device;
     }
@@ -70,14 +70,14 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
   function renderTourSetup(): void {
     const n = tour.players.length;
     $('t-head').innerHTML = `Turnier<small>${n} Spieler · ${tour.format === 'double' ? 'Double' : 'Single'} Elimination</small>`;
-    chips($('t-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setSetsMode(v));
-    chips($('t-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.setTurbo(v));
+    chips($('t-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setsMode = v);
+    chips($('t-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: 'Single Elimination' }, { value: 'double', label: 'Double Elimination' }], tour.format, v => tour.format = v);
     chips($('t-ball'), ballOptions(ctx), s.ballChoice, ctx.actions.applyBallChoice);
     const box = $('t-players'); box.innerHTML = '';
     const rnd = tourRandomColors(tour.players), devl = devListTour(ctx);
     tour.players.forEach((pl, i) => {
-      const p = s.profileById(pl.profileId);
+      const p = ctx.query.profileById(pl.profileId);
       const colors = rnd ? [{ value: pl.color, label: '🎲', title: 'Mehr Spieler als Farben – jeder bekommt pro Spiel eine Zufallsfarbe' }]
         : COLOR_NAMES.map(k => ({ value: k, label: '', color: COLORS[k][0], title: k, disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
       box.appendChild(renderSlot(ctx, {
@@ -87,7 +87,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
         name: pl.name, onName: v => { if (v) { pl.name = v; ctx.actions.saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); ctx.actions.saveSettings(); renderTourSetup(); },
         colors, color: pl.color, onColor: v => { pl.color = v; },
         profiles: s.profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
-        onAttach: v => { const q = s.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(tour.players); },
+        onAttach: v => { const q = ctx.query.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(tour.players); },
         devOpts: devl.length > 1 ? devl.map(d => ({ value: d, label: DEV_LABEL[d] })) : undefined, device: pl.device, onDevice: v => { pl.device = v; },
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); } : null
       }));

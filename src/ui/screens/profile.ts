@@ -69,7 +69,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   function renderProfile(): void {
     const profile = s.profile!;
     // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
-    const canSwitch = s.phase !== 'paused';
+    const canSwitch = ctx.query.phase !== 'paused';
     $('pf-switchrow').style.display = canSwitch ? '' : 'none';
     if (canSwitch) {
       const opts = s.profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: '__new', label: '+ Neu' }]);
@@ -114,7 +114,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
     $('m-title').textContent = t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
     $('pf-resetgrp').style.display = t === 'settings' ? 'none' : '';
-    $('pf-delgrp').style.display = (t === 'settings' && s.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
+    $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
     $('pf-back').textContent = pfBackLabel();
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
   }

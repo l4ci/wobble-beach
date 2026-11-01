@@ -93,7 +93,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
     if (nm) {
       const side = (pid: number | null | undefined, idx: number) => {
         const p = tour.players[pid as number];
-        const pr = s.profileById(p.profileId);
+        const pr = ctx.query.profileById(p.profileId);
         return `<div class="mini"><div class="pfchip"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? '👤 ' : ''}${esc(p.name)}${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">Eingabe · ${idx === 0 ? 'links' : 'rechts'}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
       };
       $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">Nächstes Spiel · ${esc(nm.label)}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
