@@ -8,7 +8,7 @@ import { chips, type ChipOption } from '../components/chips';
 import { toast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
-import { renderCountrySelect, updateProfileButton } from './profile';
+import { renderCountrySelect } from './profile';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div class="label">Willkommen! Wie sollen wir dich nennen?</div>
@@ -42,7 +42,7 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle
   $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; });
   $('ob-go').addEventListener('click', () => {
     const profile = ctx.profileActions.createFromDraft(draft!);
-    ctx.router.show('m-step1'); updateProfileButton(profile); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
+    ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
   });
   return { el, def: ONBOARDING_DEF, render: renderOnboard };
