@@ -97,6 +97,7 @@ export interface UiActions {
 
 /** Handles of the mounted screens, filled by each `mount*` so screens can call each other lazily. */
 export interface ScreenRegistry {
+  mainMenu?: ScreenHandle;
   matchSetup?: ScreenHandle;
   tournamentSetup?: TournamentSetupHandle;
   gameOver?: ScreenHandle;

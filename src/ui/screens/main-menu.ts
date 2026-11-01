@@ -3,6 +3,13 @@ import type { ScreenDef } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
 import { insertScreen, type ScreenHandle } from './types';
+import type { Profile } from '../../storage/types';
+
+/** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
+export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
+  const locked = !profile;
+  return { locked, title: locked ? 'Inventar: erst ein Profil anlegen' : 'Inventar' };
+}
 
 const HTML = `<div id="m-step1">
     <div class="logo head fly">Wobble<br>Beach<small>BEACH VOLLEY · v0.1.0</small></div>
@@ -37,14 +44,16 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
-    const locked = !ctx.session.profile, b = $('m-inv1');
+    const { locked, title } = inventoryTile(ctx.session.profile), b = $('m-inv1');
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
-    b.title = locked ? 'Inventar: erst ein Profil anlegen' : 'Inventar';
+    b.title = title;
   }
   $('m-inv1').addEventListener('click', () => {
     if (!ctx.session.profile) { toast('Inventar: erst ein Profil anlegen.'); return; }
     ctx.screens.inventory!.show();
   });
   render();
-  return { el, def: MAIN_MENU_DEF, render };
+  const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
+  ctx.screens.mainMenu = handle;
+  return handle;
 }
