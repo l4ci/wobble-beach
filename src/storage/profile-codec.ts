@@ -6,6 +6,7 @@ export { newProfileStats };
 
 /** Returns null for entries without a name (legacy filtered those out). `newId` is injected. */
 export function normProfile(p: unknown, newId: () => string): Profile | null {
+  // legacy: stored profiles are untyped JSON; every field is validated below
   const o = p as Record<string, any> | null;
   if (!o || !o.name) return null;
   return {

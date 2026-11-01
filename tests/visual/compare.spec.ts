@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { diffPng } from './compare';
+import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
 
@@ -26,6 +27,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
   });
   try {
     const page: Page = await context.newPage();
+    const errors = collectErrors(page);
     await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
@@ -43,6 +45,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     }, FONTS);
     await finishAnimations(page); // so text is rasterised at its final position
     await page.waitForTimeout(150); // real time: let the compositor rasterise the final state
+    expect(errors, `${s.name} ${url}`).toEqual([]);
     return await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
   } finally {
     await context.close();

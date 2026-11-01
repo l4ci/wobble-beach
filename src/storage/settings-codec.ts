@@ -32,6 +32,7 @@ function parse(raw: string | null): unknown {
 
 /** Field-by-field validation as the legacy loadSettings did; invalid JSON or fields yield `defaults`. */
 export function decodeSettings(raw: string | null, defaults: Settings): Settings {
+  // legacy: stored settings are untyped JSON; every field is validated below
   const st = parse(raw) as Record<string, any> | null;
   const out: Settings = { ...defaults, devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
   if (!st || typeof st !== 'object') return out;

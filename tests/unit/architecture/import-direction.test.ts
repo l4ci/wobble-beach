@@ -10,11 +10,12 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
 const rel = (p: string) => relative(SRC, p).replaceAll('\\', '/');
 const inDirs = (dirs: string[]) => dirs.flatMap(d => files(join(SRC, d)));
 
-/** Import statements as { specifier, typeOnly } (single- and multi-line, side-effect imports, re-exports). */
+/** Import statements and dynamic imports as { specifier, typeOnly } (single- and multi-line, side-effect imports, re-exports). */
 function imports(text: string): { spec: string; typeOnly: boolean }[] {
   const out: { spec: string; typeOnly: boolean }[] = [];
   const re = /\b(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g;
   for (const m of text.matchAll(re)) out.push({ spec: m[3], typeOnly: !!m[2] });
+  for (const m of text.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) out.push({ spec: m[1], typeOnly: false }); // dynamic import('…')
   return out;
 }
 const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
@@ -25,7 +26,7 @@ const BROWSER_FREE = [...PURE, 'game'];
 const FORBIDDEN_DIRS = ['/render/', '/ui/', '/audio/', '/fx/', '/input/', '/app/'];
 const LAYER = /\/(ui|game|render|audio|fx|input|app)(\/|$)/;
 const layerOf = (spec: string) => { const m = LAYER.exec(spec); return m ? `/${m[1]}/` : null; };
-const BROWSER_API = /\b(document|window|localStorage|Math\.random|new Date|setTimeout|requestAnimationFrame|CanvasRenderingContext2D)\b/;
+const BROWSER_API = /\b(document|window|localStorage|Math\.random|new Date|setTimeout|navigator|matchMedia|addEventListener|Date\.now|requestAnimationFrame|CanvasRenderingContext2D)\b/;
 
 /** The two designated adapters: the one Math.random source and the one localStorage binding. */
 const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts']);
@@ -66,6 +67,9 @@ describe('import direction', () => {
     for (const f of inDirs([...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input'])) {
       for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/app/');
     }
+  });
+  it('pure layers (config, data, sim, storage, tournament, profile) never import game', () => {
+    for (const f of inDirs(PURE)) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });
   it('ui never imports game', () => {
     for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');

@@ -1,7 +1,6 @@
 import { GROUND } from '../config/constants';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { FxState } from '../fx/state';
-import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../storage/types';
 import { drawBackground } from './background';
 import type { BallStyle } from './ball-styles';

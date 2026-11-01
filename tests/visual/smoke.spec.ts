@@ -1,16 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { diffPng } from './compare';
+import { collectErrors } from './errors';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
 const BUILD = '/dist/index.html';
-
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.stack ?? e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
-  return errors;
-}
 
 // Screens are zero-size containers, so Playwright visibility is unreliable: check the router's `hidden` flag.
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);

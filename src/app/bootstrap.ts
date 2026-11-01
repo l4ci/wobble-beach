@@ -23,10 +23,12 @@ export async function boot(): Promise<void> {
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
   if (st) applySettings(app, st, audio);
   if (tp) tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
-  S.profiles = prof.profiles;
-  S.profile = profileById(prof.activeId);
-  for (const p of S.profiles) checkAchievementsFor(p, true);
-  if (S.profile) saveProfile();
+  try {
+    S.profiles = prof.profiles;
+    S.profile = profileById(prof.activeId);
+    for (const p of S.profiles) checkAchievementsFor(p, true);
+    if (S.profile) saveProfile();
+  } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
   // 2. coopProf-Fix, Turnier-Profile abgleichen, aktives Profil auf Spieler 1 anwenden
   if (S.coopProf[0] === '__active') S.coopProf[0] = S.profile ? S.profile.id : null;
   tournamentSetup.syncProfiles();
