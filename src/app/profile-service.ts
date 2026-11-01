@@ -13,7 +13,7 @@ import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { canAdoptDevice } from '../profile/player-slots';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
-import { hasFine } from '../ui/context';
+import { hasFine, type ProfileActions } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
@@ -157,3 +157,10 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
     tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); applyAward(st, awards[i]); }); });
   }
 }
+
+/** Die Profil-Operationen, die die UI über den Kontext erreicht (UiContext.profileActions). */
+export const profileActions: ProfileActions = {
+  setName: setProfileName, setColor: setProfileColor, setBall: setProfileBall, setCountry: setProfileCountry, setDevice: setProfileDevice,
+  resetStats: resetActiveStats, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
+  equip: equipItem, unequip: unequipSlot,
+};
