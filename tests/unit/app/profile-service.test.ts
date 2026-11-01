@@ -1,37 +1,127 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Profile, ProfileStats } from '../../../src/storage/types';
-import { newProfileStats } from '../../../src/profile/model';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../../src/app/host', () => ({
-  S: { mode: '2p', profiles: [], coopProf: [], stats: {}, level: 0, turbo: false, setsMode: 1 },
-  match: { score: [15, 10], sets: [1, 0], maxDeficit: [0, 0], playSeconds: 90 },
-}));
-vi.mock('../../../src/app/persistence', () => ({ saveStatsOf: vi.fn() }));
-vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
+// host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
+// Same technique as save-reporter.test.ts: only the DOM-bound leaves are mocked, profile-service itself is real.
+vi.mock('../../../src/app/host', async () => {
+  const { createAppState } = await import('../../../src/game/state');
+  const { seededRng } = await import('../../../src/sim/rng');
+  const { MemoryRepository } = await import('../../../src/storage/memory-repository');
+  const rng = seededRng(1);
+  const app = createAppState({ rng, ballStyleCount: 4 });
+  const S = app.session;
+  return {
+    repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
+    app, S,
+    devs: S.devs, playerNames: S.playerNames, tour: S.tour, match: S.match,
+    applyColors: vi.fn(), applyBallChoice: vi.fn(),
+  };
+});
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
+vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
+vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
 vi.mock('../../../src/game/skins', () => ({ assignMenuSkins: vi.fn() }));
 
-import { S } from '../../../src/app/host';
-import { recordProfileGame } from '../../../src/app/profile-service';
-import { saveStatsOf } from '../../../src/app/persistence';
+import { repo, S, tour } from '../../../src/app/host';
+import { collectSettings, saveSettings } from '../../../src/app/persistence';
+import { createProfile, recordProfileGame, tourRecord } from '../../../src/app/profile-service';
+import { toast } from '../../../src/ui/components/toast';
+import { buildBracket, nextMatch, podium } from '../../../src/tournament/bracket';
+import { newPlayerStats } from '../../../src/tournament/model';
+import { seededRng } from '../../../src/sim/rng';
+import { defaultSettings } from '../../../src/storage/settings-codec';
+import type { MatchStats } from '../../../src/sim/types';
 
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.clearAllMocks(); });
+const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
+/** Lets the 600 ms toast timers run. */
+const afterToasts = () => vi.advanceTimersByTimeAsync(700);
 
-describe('recordProfileGame', () => {
-  it('reads each profile side’s local hour independently across the owl cutoff', () => {
+afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('match end through the host path (profile-service + MemoryRepository)', () => {
+  beforeEach(() => {
     vi.useFakeTimers();
+    vi.mocked(toast).mockClear();
+  });
+
+  it('bot game win: stats saved, first achievement tier toasted, settings reload', async () => {
+    S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Ada', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+
+    recordProfileGame(0, ST);
+
+    // statistic is live and persisted through the repository, not just in memory
+    const live = S.stats[p.id];
+    expect(live).toMatchObject({ games: 1, wins: 1, losses: 0, points: 15, pointsAgainst: 9, smashes: 2 });
+    const stored = await repo.loadStats(p.id);
+    expect(stored).toMatchObject({ games: 1, wins: 1, points: 15, pointsAgainst: 9 });
+    expect(stored.xp).toBeGreaterThan(0);
+
+    // achievement: first win unlocks a tier, toasted after 600 ms with its title
+    expect(toast).not.toHaveBeenCalled();
+    await afterToasts();
+    const calls = vi.mocked(toast).mock.calls.map(c => c[0]);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toMatchObject({ ic: expect.any(String), title: expect.any(String), sub: expect.stringContaining('·') });
+    expect(calls.some(c => typeof c === 'object' && 'sub' in c && String(c.sub).includes('1'))).toBe(true);
+
+    // profile list saved, settings round-trip through the same repository
+    const { profiles, activeId } = await repo.loadProfiles();
+    expect(profiles.map(q => q.id)).toContain(p.id);
+    expect(activeId).toBe(p.id);
+    S.setsMode = 3;
+    saveSettings();
+    const reloaded = await repo.loadSettings(defaultSettings());
+    expect(reloaded).toEqual(collectSettings());
+    expect(reloaded!.setsMode).toBe(3);
+  });
+
+  it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {
+    const winner = createProfile({ name: 'Bea', color: 'Pink', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'tournament'; S.setsMode = 1;
+    tour.format = 'single';
+    tour.players.splice(0, tour.players.length,
+      { name: 'Bea', color: 'Pink', device: 'wasd', profileId: winner.id, stats: newPlayerStats() },
+      { name: 'Cy', color: 'Gelb', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    buildBracket(tour, seededRng(3));
+    const m = nextMatch(tour)!;
+    expect(tour.stage).toBe('running');
+    // Bea wins whichever side she sits on
+    const beaIdx = tour.players.findIndex(pl => pl.profileId === winner.id);
+    const winIdx = (m.a === beaIdx ? 0 : 1) as 0 | 1;
+    tour.cur = { a: tour.players[m.a as number], b: tour.players[m.b as number], m };
+    S.match.score = winIdx === 0 ? [15, 4] : [4, 15]; S.match.sets = [1, 0];
+    const goldBefore = S.stats[winner.id].gold;
+
+    tourRecord(winIdx, ST);
+
+    expect(m.done).toBe(true);
+    expect(m.winner).toBe(beaIdx);
+    expect(nextMatch(tour)).toBeNull();
+    expect(tour.stage).toBe('done');
+    expect(podium(tour).first).toBe(beaIdx);
+    const stats = S.stats[winner.id];
+    expect(stats.tournaments).toBe(1);
+    expect(stats.tournamentWins).toBe(1);
+    expect(stats.gold).toBeGreaterThan(goldBefore);
+    expect(await repo.loadStats(winner.id)).toMatchObject({ tournaments: 1, tournamentWins: 1 });
+    await afterToasts();
+  });
+
+  it('reads each profile side’s local hour independently across the owl cutoff', async () => {
+    const left = createProfile({ name: 'Left', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const right = createProfile({ name: 'Right', color: 'Pink', device: 'arrows', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = '2p'; S.setsMode = 1; S.coopProf = [left.id, right.id];
+    S.match.score = [15, 10]; S.match.sets = [1, 0];
     vi.spyOn(Date.prototype, 'getHours').mockReturnValueOnce(4).mockReturnValueOnce(5);
-    S.profiles = [{ id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }] as Profile[];
-    S.coopProf = ['left', 'right'];
-    const stats: Record<string, ProfileStats> = { left: newProfileStats(), right: newProfileStats() };
-    S.stats = stats;
 
-    recordProfileGame(0, { longest: 7, rally: 0, smashes: [3, 1], faults: [2, 0], touches: [40, 30] });
+    recordProfileGame(0, ST);
 
-    expect(stats.left.secret.owl).toBe(1);
-    expect(stats.right.secret.owl).toBeUndefined();
-    expect(saveStatsOf).toHaveBeenCalledWith('left');
-    expect(saveStatsOf).toHaveBeenCalledWith('right');
+    expect(S.stats[left.id].secret.owl).toBe(1);
+    expect(S.stats[right.id].secret.owl).toBeUndefined();
+    expect(await repo.loadStats(left.id)).toMatchObject({ games: 1, secret: { owl: 1 } });
+    expect(await repo.loadStats(right.id)).toMatchObject({ games: 1 });
+    expect((await repo.loadStats(right.id)).secret.owl).toBeUndefined();
   });
 });
