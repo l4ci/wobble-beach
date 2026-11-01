@@ -47,6 +47,18 @@ describe('gimmicks', () => {
       tick(st, false);
       expect(st.particles).toHaveLength(0);
     });
+    it('checks the snort after its decrement, like the old draw path that ran after the tick', () => {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      st.gimmicks.push(seal(1, 2)); // last snort tick: 1 -> 0, no puff
+      tick(st);
+      expect(st.particles).toHaveLength(0);
+      expect(st.gimmicks[0]!.snort).toBe(0);
+      st.gimmicks.length = 0;
+      st.gimmicks.push(seal(2, 2)); // 2 -> 1, still snorting: one puff
+      tick(st);
+      expect(st.particles).toHaveLength(1);
+    });
   });
   describe('reactToLanding', () => {
     const castle = (x: number, fall = 0) => ({ type: 'castle', dir: 1, t: 0, x, y: 570, fall, done: false });

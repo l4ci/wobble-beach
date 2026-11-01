@@ -97,9 +97,10 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
       if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
     }
     if (g.type === 'seal') {
-      // Schnauf-Partikel im Tick (60 Hz), nicht beim Zeichnen: unabhängig von der Bildrate
-      if (g.snort > 0 && fx.particles && g.t % 3 === 0) st.particles.push({ x: g.x + g.dir * 32, y: g.y - 4, vx: g.dir * rnd(rng, 1, 2), vy: -rnd(rng, 0.5, 1.5), life: 14, color: 'rgba(200,210,220,.6)' });
       if (g.snort > 0) g.snort--;
+      // Schnauf-Partikel im Tick (60 Hz), nicht beim Zeichnen: unabhängig von der Bildrate.
+      // Nach dem Dekrement wie im alten Zeichenpfad, der erst nach dem Tick lief: kein Puff mehr beim letzten Schnauf-Tick.
+      if (g.snort > 0 && fx.particles && g.t % 3 === 0) st.particles.push({ x: g.x + g.dir * 32, y: g.y - 4, vx: g.dir * rnd(rng, 1, 2), vy: -rnd(rng, 0.5, 1.5), life: 14, color: 'rgba(200,210,220,.6)' });
       if (g.t > 60 * 40) { g.x += 0.6 * g.dir; if (g.x < view.x0 - 80 || g.x > view.x1 + 80) g.done = true; }
     }
   }
