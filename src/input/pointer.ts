@@ -103,8 +103,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   // Doppeltippen soll nichts markieren oder zoomen
   addEventListener('dblclick', e => e.preventDefault(), { passive: false });
   addEventListener('selectstart', e => e.preventDefault());
-  addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour')) e.preventDefault(); }, { passive: false });
-  addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour')) e.preventDefault(); }, { passive: false });
+  addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover')) e.preventDefault(); }, { passive: false });
+  addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover')) e.preventDefault(); }, { passive: false });
   addEventListener('gesturestart', e => e.preventDefault());
-  addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour')) e.preventDefault(); });
+  addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover')) e.preventDefault(); });
 }

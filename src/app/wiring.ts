@@ -69,7 +69,7 @@ const sinks: EffectSinks = {
   thump, jingle, beep, audioCtx, noiseBurst, buzz,
   spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, mathRng, fx.particles, x, y, color, n),
   sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
-  onGameOver: (winner, stats) => G.gameOver(app, winner, stats, deps),
+  onGameOver: (winner, stats) => { G.gameOver(app, winner, stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
   onNextSet: () => G.pickBallStyle(app, mathRng, BALL_STYLES.length),
   onMatchRestarted: () => G.onMatchRestarted(app, deps),
   onTournamentDue: () => showTournament(),
@@ -188,10 +188,14 @@ function sceneClick(clientX: number, clientY: number): void {
   secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
 }
 
+// Mauszeiger freigeben, damit Menü, Spielende-Overlay und Spielplan klickbar sind
+function releasePointerLock(): void {
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+}
 function showTournament(): void {
   match.phase = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
   resetPositions(); hud.zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; }
-  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+  releasePointerLock();
   tournamentOverlay.show();
 }
 // ---------- Menü (Start & Pause) ----------
@@ -213,7 +217,7 @@ export function openMenu(kind: 'start' | 'pause'): void {
   router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
   if (kind !== 'pause' && !S.profile) onboarding.render();
   if (kind !== 'pause') { $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else { pauseMenu.render(); replay($('m-pause')); }
-  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+  releasePointerLock();
   inputApi.resetAll();
 }
 function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
