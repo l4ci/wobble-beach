@@ -21,6 +21,9 @@ const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
   ]),
 );
 
+/** Zeichenbares Teil eines Items (mit Variantenfarbe); Kopfformen und unbekannte IDs haben keins. */
+export function partForItem(id: string): SkinPart | undefined { return ITEM_PARTS[id]; }
+
 /** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Unbekannte Kopfform → bumps, unbekannte Items fallen weg. */
 export function resolveSkin(ref: SkinRef): Skin {
   const headShape = HEAD_SHAPES[ref.id] ?? HEAD_SHAPES.bumps;

@@ -10,6 +10,7 @@ import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { clearMessage, clearReason, clearZoom, showZoom, tickHud } from './hud-state';
+import { resetCamera } from './camera';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 
@@ -99,6 +100,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
   } else applyColors(app, true, deps.rng);
   resetFaces(s.faces);
+  resetCamera(s.camera);   // kein Umkleide-Zoom (auch kein Rück-Tween) im Match
   restartMatch(s.match, matchConfig(app), deps.rng);   // Spielstand, Positionen, Countdown 3-2-1
   assignSkins(app, deps.profileOf);
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; }

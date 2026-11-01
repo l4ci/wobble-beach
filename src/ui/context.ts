@@ -60,10 +60,12 @@ export interface UiActions {
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
+  /** Inventar: Kamera auf die Menü-Figur fahren (`true`) bzw. zurück (`false`). */
+  focusMenuFigure(on: boolean): void;
   /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
   setPurist(v: boolean): void;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
-  buyItem(id: string): void;
+  buyItem(id: string): boolean;
   resumeGame(): void;
   /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
   startMatch(): void;
@@ -103,6 +105,10 @@ export interface ProfileActions {
   refreshButton(): void;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
+  /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */
+  preview(id: string): void;
+  /** Inventar: Vorschau verwerfen, die Figur trägt wieder den gespeicherten Skin. */
+  clearPreview(): void;
   /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
   unequip(slot: ItemSlot): void;
 }

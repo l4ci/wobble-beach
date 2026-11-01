@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
-import { assignMenuSkins, assignSkins, equipSkin } from '../../../src/game/skins';
+import { assignMenuSkins, assignSkins, clearPreview, equipSkin, previewSkin } from '../../../src/game/skins';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { defaultSkinRef } from '../../../src/storage/skin';
 import { seededRng } from '../../../src/sim/rng';
@@ -62,5 +62,26 @@ describe('equipSkin', () => {
     const repo = new MemoryRepository(() => 'id1');
     await repo.saveProfiles([p], p.id);
     expect((await repo.loadProfiles()).profiles[0].skin.parts).toEqual(['cap']);
+  });
+});
+
+describe('Vorschau im Inventar', () => {
+  const owned = () => ({ skin: { id: 'bumps', parts: ['lei'] }, inventory: ['bumps', 'lei'] }) as Profile;
+  it('previewSkin ändert nur die Menüfigur, nicht das Profil, und braucht keinen Besitz', () => {
+    const app = mk(), p = owned();
+    previewSkin(app, p, 'cap:rot');
+    expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot'] });
+    expect(p.skin).toEqual({ id: 'bumps', parts: ['lei'] });
+    expect(app.session.skins[1]).toEqual(defaultSkinRef());
+  });
+  it('eine zweite Vorschau baut auf dem gespeicherten Skin auf, nicht auf der ersten', () => {
+    const app = mk(), p = owned();
+    previewSkin(app, p, 'cap:rot'); previewSkin(app, p, 'headband:gelb');
+    expect(app.session.skins[0].parts).toEqual(['lei', 'headband:gelb']);
+  });
+  it('clearPreview stellt das Profil wieder her', () => {
+    const app = mk(), p = owned();
+    previewSkin(app, p, 'plain'); clearPreview(app, p);
+    expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['lei'] });
   });
 });

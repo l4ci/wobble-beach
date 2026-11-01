@@ -1,3 +1,4 @@
+import { ITEMS } from '../../../src/data/items';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
@@ -21,11 +22,11 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
 vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
-vi.mock('../../../src/game/skins', () => ({ assignMenuSkins: vi.fn() }));
+vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
 import { nextMatch, startRun } from '../../../src/tournament/run';
@@ -251,5 +252,44 @@ describe('profile write protocol (save count and order via the service interface
     expect(tour.stage).toBe('done');
     expect(saveS.mock.calls.map(c => c[0]).sort()).toEqual([a.id, b.id].sort());
     await vi.advanceTimersByTimeAsync(700);
+  });
+});
+
+describe('Inventar: Vorschau und Direktkauf (#96)', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  const setup = () => {
+    const p = createProfile({ name: 'Ada', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.stats[p.id].gold = 500;
+    return p;
+  };
+  it('preview schreibt nur die Menüfigur: kein Save, Profil-Skin unverändert', async () => {
+    const p = setup();
+    const save = vi.spyOn(repo, 'saveProfiles');
+    profileActions.preview('cap:rot');
+    expect(S.skins[0].parts).toContain('cap:rot');
+    expect(p.skin.parts).not.toContain('cap:rot');
+    expect(save).not.toHaveBeenCalled();
+    profileActions.clearPreview();
+    expect(S.skins[0]).toEqual(p.skin);
+  });
+  it('Kauf + equip speichert Profil und Statistik, das Profil trägt das Item', async () => {
+    const p = setup();
+    profileActions.preview('cap:rot');
+    buyItem('cap:rot'); profileActions.equip('cap:rot');
+    expect(p.inventory).toContain('cap:rot');
+    expect(p.skin.parts).toContain('cap:rot');
+    expect(S.stats[p.id].gold).toBe(440);
+    expect((await repo.loadStats(p.id))?.gold).toBe(440);
+    expect(S.skins[0].parts).toContain('cap:rot');
+  });
+  it('buyItem wirft nicht bei zu wenig Gold oder Besitz, sondern meldet false ohne Änderung', () => {
+    const p = setup();
+    expect(buyItem('cap:rot')).toBe(true);
+    expect(buyItem('cap:rot')).toBe(false);   // schon besessen
+    const other = ITEMS.find(i => i.price > 0 && !p.inventory.includes(i.id))!;
+    S.stats[p.id].gold = 0;
+    expect(buyItem(other.id)).toBe(false);   // zu wenig Gold
+    expect(p.inventory).not.toContain(other.id);
+    expect(S.stats[p.id].gold).toBe(0);
   });
 });
