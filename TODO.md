@@ -30,4 +30,19 @@ Nach dem Refactor offen. Decision-Nummern verweisen auf `DECISION-LOG.md`.
 - [ ] Optionale `ScreenRegistry`-Felder zu Pflichtfeldern machen
 - [ ] Ungenutztes `_root` in `mountTournamentOverlay` entfernen
 - [ ] Ungenutzten `sticks`-Rückgabewert entfernen
-- [ ] `hour` pro Spiel statt pro Seite lesen in `recordProfileGame` (vernachlässigbar)
+- [ ] `hour` pro Seite lesen in `recordProfileGame` für exakte Parität (Code liest es einmal pro Spiel, Legacy pro Seite; vernachlässigbar)
+- [ ] `AchievementUnlock.profileName` ist ungenutzt
+- [ ] Router `back`/`backOf` und Gruppe `'card'` sind ungenutzt: `menuBack` über den Router verdrahten oder entfernen
+
+## Tests und Harness (Review-Funde)
+
+- [ ] `gen-golden.mjs` wirft im `pageerror`-Callback, dadurch scheitert der Lauf nie
+- [ ] `isEliminated`-Test ist tautologisch; Double-Elimination-Podium und 3-Spieler-Freilos fehlen
+- [ ] Kein automatisierter Test beendet ein Match (Profilstatistik, Erfolge, Toasts, Bracket Ende-zu-Ende, Settings-Reload ungetestet): geseedeter Smoke-Test oder `profile-service`-Test gegen `MemoryRepository`
+
+## Architektur-Kleinkram (Review-Funde)
+
+- [ ] `UiActions` hat 10+ Einträge: Kandidat für einen Profil-Service
+- [ ] `menu.ts` aus `app/wiring.ts` herauslösen
+- [ ] Speichern ist fire-and-forget (`void repo.save*`): `CloudRepository` braucht Fehlerbehandlung und Reihenfolge
+- [ ] Boot hat über Schritt 1 hinaus keine Fehlergrenze

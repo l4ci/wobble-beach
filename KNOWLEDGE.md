@@ -17,13 +17,13 @@ Schichten und Import-Richtung. Durchgesetzt von `tests/unit/architecture/import-
 | `ui` | Router, Tastaturnavigation, Komponenten, Screens. Importiert nie `game`; Aktionen kommen über den `UiContext`. |
 | `app` | Verdrahtung: Host, Persistenz, Profil-Service, Bootstrap. Nur `src/main.ts` importiert `app/`. |
 
-Sim-Reinheit: In `src/sim` ziehen genau drei Stellen Zufall über den injizierten `Rng` (`bot.ts` zweimal, `match.ts` einmal). Die einzige `Math.random`-Quelle in `src/sim` ist `sim/rng.ts` (`mathRng`). Alle anderen Schichten beziehen Zufall über einen injizierten `Rng`/`rand` oder über `mathRng` an der App-Grenze. Die einzige localStorage-Bindung ist `storage/local-storage-repository.ts`.
+Sim-Reinheit: `src/sim` zieht Zufall nur über den injizierten `Rng` (drei Stellen: `bot.ts` zweimal, `match.ts` einmal). Die einzige `Math.random`-Quelle in `src/sim` ist `sim/rng.ts` (`mathRng`). `game/`, `fx/` und `render/` erhalten `rand`/`Rng` von `app/`. `ui/screens/*`, `audio/context.ts` und `app/` rufen `Math.random` direkt auf (nach den Architekturregeln erlaubt). Die einzige localStorage-Bindung ist `storage/local-storage-repository.ts`.
 
 Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10).
 
 UI: Router + Screens + Komponenten. Ein Screen ist Template + Handler + `render()`, Full-Re-Render wie im Original (D03).
 
-## Entscheidungen D01–D27
+## Entscheidungen D01–D28
 
 Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 
@@ -54,6 +54,7 @@ Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 - D25 Tote Landungsreaktion der Gimmicks bleibt tot.
 - D26 CSS-Animationen im visuellen Harness eingefroren.
 - D27 Bewusste Abweichung, siehe Abschnitt unten.
+- D28 Screen-lokaler Navigationszustand bleibt im Screen-Modul, nicht in `game/state.ts`.
 
 ## Legacy-Eigenheiten, bewusst erhalten
 

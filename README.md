@@ -22,7 +22,7 @@ src/main.ts                Einstiegspunkt, ruft app/ auf
 src/config/                Konstanten, Schwierigkeit, Regeln
 src/data/                  Farben, Namen, Sprüche, Länder, Erfolge
 src/sim/                   deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot)
-src/storage/               SaveRepository, localStorage, Memory, Codecs, Migrationen
+src/storage/               SaveRepository, localStorage, Memory, Codecs (Migration und Normalisierung liegen in `*-codec.ts`, es gibt kein eigenes Migrationsmodul)
 src/tournament/            Turniermodell, Bracket, Records
 src/profile/               Profilmodell, Erfolge, Statistik
 src/audio/                 AudioContext, SFX

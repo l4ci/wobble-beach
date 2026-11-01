@@ -25,8 +25,8 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toler
 - `Math.random`, `new Date`, `setTimeout` u. ä. sind verboten in `src/{config,data,sim,storage,tournament,profile,game}`. Ausnahmen: `sim/rng.ts` (Zufallsquelle), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Erlaubt in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (z. B. `new Date().getHours()` in `app/profile-service.ts`). Die Sim zieht Zufall nur über den injizierten `Rng`.
 - Persistenz nur über `SaveRepository` (`storage/`); Validierung und Migration liegen in den Codecs.
 - `any` nur mit Kommentar `// legacy:` und Grund.
-- Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. Kein Zustand im Screen.
-- Veränderlicher App-Zustand lebt in `game/state.ts`.
+- Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. 
+- Geteilter Spiel-/Session-Zustand lebt in `game/state.ts` und wird über Live-Getter gelesen. Screen-lokaler Navigationszustand (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, Onboarding-Entwurf) lebt im Screen-Modul (D28 in `DECISION-LOG.md`).
 - `app/` verdrahtet alle Schichten (Host, Persistenz, Profil-Service, Bootstrap).
 
 ## Zeiger
