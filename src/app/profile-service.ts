@@ -88,13 +88,13 @@ export function secret(key: string, n = 1): void {
 }
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
-  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, turbo: S.turbo, setsMode: S.setsMode, hour: new Date().getHours() };
+  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, turbo: S.turbo, setsMode: S.setsMode };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = gameAwards({ winner: result.winner, score: match.score, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], award = awards[i]; if (!p) continue;
     const xpBefore = statsOf(p).xp;
-    mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, result); if (award) applyAward(st, award); });
+    mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
     const up = levelUp(xpBefore, statsOf(p).xp);
     if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name }), 600);
     if (p === S.profile) updateProfileButton(p, levelOf(p));
