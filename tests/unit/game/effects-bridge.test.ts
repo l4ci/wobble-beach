@@ -4,7 +4,7 @@ import type { HudState } from '../../../src/render/hud';
 import type { GameMode } from '../../../src/config/rules';
 import { QUIPS } from '../../../src/data/quips';
 import type { MatchStats } from '../../../src/sim/types';
-import type { FaceState } from '../../../src/game/faces';
+import { tickFaces, type FaceState } from '../../../src/game/faces';
 
 function setup(mode: GameMode = 'bot', rand = () => 0) {
   const calls: unknown[][] = [];
@@ -140,11 +140,28 @@ describe('handleSimEvents', () => {
       expect(faces[0].kind).toBe('lost');
       expect(faces[1].kind).toBe('cheer');
     });
-    it('setEnd: winner cheers only', () => {
+    it('point: faces are neutral again after 85 ticks, before the 100-frame point timer ends', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      for (let i = 0; i < 84; i++) tickFaces(faces);
+      expect(faces[0].kind).toBe('lost');
+      expect(faces[1].kind).toBe('cheer');
+      tickFaces(faces);
+      expect(faces[0].kind).toBe('neutral');
+      expect(faces[1].kind).toBe('neutral');
+    });
+    it('setEnd: winner cheers, loser stays lost until reset', () => {
       const { faces, sinks } = setup();
       handleSimEvents([{ kind: 'setEnd', winner: 0 }], sinks);
+      expect(faces[0]).toEqual({ kind: 'cheer', framesLeft: -1 });
+      expect(faces[1]).toEqual({ kind: 'lost', framesLeft: -1 });
+    });
+    it('point then setEnd: both faces hold through the 160-frame set end (AC-3)', () => {
+      const { faces, sinks } = setup();
+      handleSimEvents([{ kind: 'point', winner: 0, reason: '', greedy: false, x: 0, y: 0 }, { kind: 'setEnd', winner: 0 }], sinks);
+      for (let i = 0; i < 160; i++) tickFaces(faces);
       expect(faces[0].kind).toBe('cheer');
-      expect(faces[1].kind).toBe('neutral');
+      expect(faces[1].kind).toBe('lost');
     });
     it('gameOver: winner cheers, loser lost', () => {
       const { faces, sinks } = setup();
