@@ -54,10 +54,11 @@ const BAR_MS = 1600, BAR_DELAY_MS = 500, POP_MS = 320;
 /** Anteil der Dauer für das Balkenfüllen bei Level-Up; der Rest ist der Pop. */
 const FILL_SHARE = 1 - POP_MS / BAR_MS;
 
-function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
+export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
   const { level, left } = levelProgress(a.xpAfter), before = segs[0].level;
   const num = segs.length > 1 ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
   return `<div class="award" aria-label="${esc(a.name)}"><div class="row"><span class="plus">+${a.xp} XP</span><span class="plus gold">+${a.gold} Gold</span></div>`
+    + (a.seriesBonus ? `<div class="seriesbonus">davon Serienbonus +${a.seriesBonus} Gold</div>` : '')
     + `<div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div>`
     + `<div class="xpline"><span>LV <span class="lvnum">${num}</span></span><span>noch <b>${left}</b> bis LV ${level + 1}</span></div></div>`;
 }

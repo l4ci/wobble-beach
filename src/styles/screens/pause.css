@@ -20,6 +20,7 @@
   .award .row{display:flex;justify-content:space-between;align-items:center;font-size:15px}
   .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .plus.gold{color:#f2a900}
+  .award .seriesbonus{font-size:13px;font-weight:600;color:#6b7390;text-align:right}
   /* Schmales Viewport: kompakte Karte, Block tiefer, damit die Canvas-Statistik (zwei Zeilen über den Buttons) frei bleibt */
   @media (max-width:600px){
     #gameover.hasawards .plist{bottom:1vh}
