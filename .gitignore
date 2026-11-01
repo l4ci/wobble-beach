@@ -10,3 +10,27 @@ tests/fixtures/legacy-harness.html
 
 # Scratch workspaces of Claude skills (ledgers, mockups, research)
 .superpowers/
+
+# ── rota ──
+.rota/status.json
+.rota/repos.json
+.rota/config.local.json
+.rota/handoff/
+.rota/debug/
+.rota/review/
+.rota/qa-runs/
+.rota/verdicts.json
+.rota/gate-audit.jsonl
+.rota/ledger.jsonl
+.rota/flakes.jsonl
+.rota/bugreports.jsonl
+.rota/train-cache.json
+.rota/workers.json
+.rota/receipts.json
+.rota/**/knowledge-hits.jsonl*
+.rota/**/*.lock
+.rota/**/*.proof
+.codex/
+
+# Worker worktrees (rota worker pool, parallel rounds)
+.worktrees/

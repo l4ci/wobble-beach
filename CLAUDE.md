@@ -45,3 +45,5 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toler
 - Pfade explizit stagen, kein `git add .` oder `-A`.
 - Kein `Co-Authored-By`-Trailer.
 - Kein `--force` auf geteilten Branches.
+
+@AGENTS.md
