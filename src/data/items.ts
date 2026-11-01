@@ -3,7 +3,7 @@ import type { SkinRef } from '../storage/types';
 
 export interface Tint { fill: string; edge: string }
 
-export type ItemSlot = 'headShape' | 'head-top' | 'eye-line' | 'waist';
+export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'waist';
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }
@@ -11,7 +11,7 @@ export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; p
 const PRICE = { headShape: 150, base: 100, variant: 60 } as const;
 
 /** Variantenfarben stammen aus den Paletten in colors.ts. */
-const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink' };
+const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink', blau: 'Blau', grau: 'Grau', braun: 'Braun' };
 
 const tintOf = (variant: string): Tint => {
   const p = PALETTES[VARIANT_COLORS[variant]];
@@ -29,6 +29,12 @@ export const ITEMS: readonly Item[] = [
   ...partItems('sunglasses', 'eye-line', ['gelb', 'weiß', 'rosa']),
   ...partItems('cap', 'head-top', ['rot', 'gelb', 'lila']),
   ...partItems('headband', 'head-top', ['rot', 'gelb', 'lila']),
+  ...partItems('napoleon', 'head-top', ['rot', 'blau', 'weiß']),
+  ...partItems('crown', 'head-top', ['weiß', 'rosa']),
+  ...partItems('pirate', 'head-top', ['rot', 'blau', 'lila']),
+  ...partItems('bikehelmet', 'head-top', ['rot', 'gelb', 'lila']),
+  ...partItems('soldierhelmet', 'head-top', ['grau', 'braun']),
+  ...partItems('wizard', 'head-top', ['blau', 'rot', 'gelb']),
   ...partItems('lei', 'waist', ['rot', 'gelb', 'lila']),
 ];
 

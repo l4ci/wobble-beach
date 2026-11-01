@@ -10,12 +10,18 @@ export function equippedIn(skin: SkinRef, slot: ItemSlot): string | null {
   return skin.parts.find((id) => slotOf(id) === slot) ?? null;
 }
 
-/** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Wirft bei nicht besessenem oder unbekanntem Item. */
-export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): SkinRef {
+/** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Prüft keinen Besitz (Vorschau); wirft bei unbekanntem Item. */
+export function withItem(skin: SkinRef, itemId: string): SkinRef {
   const item = itemById(itemId);
-  if (!item || !p.inventory.includes(itemId)) throw new Error(`not owned: ${itemId}`);
-  if (item.slot === 'headShape') return { id: item.id, parts: [...p.skin.parts] };
-  return { id: p.skin.id, parts: [...p.skin.parts.filter((id) => slotOf(id) !== item.slot), item.id] };
+  if (!item) throw new Error(`unknown item: ${itemId}`);
+  if (item.slot === 'headShape') return { id: item.id, parts: [...skin.parts] };
+  return { id: skin.id, parts: [...skin.parts.filter((id) => slotOf(id) !== item.slot), item.id] };
+}
+
+/** Wie `withItem`, aber nur für besessene Items. Wirft bei nicht besessenem oder unbekanntem Item. */
+export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): SkinRef {
+  if (!itemById(itemId) || !p.inventory.includes(itemId)) throw new Error(`not owned: ${itemId}`);
+  return withItem(p.skin, itemId);
 }
 
 /** Neuer Skin ohne Item im Slot. Die Kopfform fällt auf den freien Standard zurück. */

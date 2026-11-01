@@ -37,7 +37,7 @@ turbo (target 10), custom `points: 7`/`deuce: false`/`sets: 3`/`touches`, custom
 ## bots-vs-bots.json
 `{ seed, config, init, ticks, full }`. `mode='bots'`, `level=1`, `newGame()`; the harness page has no `AudioContext`
 (legacy's 48000-draw noise buffer would otherwise pollute the RNG count). After `newGame()` `Math.random` becomes
-mulberry32(`seed`, env `BOTS_SEED`, default 1) with a draw counter. `init` = full snapshot after `newGame()` (incl. `bots`,
+mulberry32(`seed`, env `BOTS_SEED`, default 3 (#130: seed 1 no longer scores for both sides at -14.2)) with a draw counter. `init` = full snapshot after `newGame()` (incl. `bots`,
 whose noise/plan were drawn before the seeded stream). `ticks[f]` (3000, one per `step()`): `frame, state, score, draws`
 (cumulative), ball `[x,y,vx,vy]`, blobs `[[x,y,vx,vy] x2]`. `full[f]` every 100 ticks: rally-style snapshot plus `bots`.
 Legacy's `pointFor` draws one value for the zoom quip (host side in the port), so the test draws one extra per `point`
@@ -45,7 +45,13 @@ event. Run: 3 points for side 0, 1 for side 1. Legacy has no events: the test ch
 
 
 ## Physics override (#51/#52)
-`legacy/` is frozen, so `make-legacy-harness.mjs` rewrites three constants in the instrumented copy only:
-`BALL_R0` 24 → 28 (#89; was 26.4), `BLOB_SPEED` 5.2 → 5.46 and `BLOB_JUMP` -14.2 → -14.91 (+5 %). The fixtures
+`legacy/` is frozen, so `make-legacy-harness.mjs` rewrites two constants in the instrumented copy only:
+`BALL_R0` 24 → 28 (#89; was 26.4), `BLOB_SPEED` 5.2 → 5.46 (+5 %). `BLOB_JUMP` stays at legacy -14.2 (#130; the +5 % of #52 made jumps ~10 % higher). The fixtures
 therefore describe the new physics; the "3 points for side 0, 1 for side 1" figure under bots-vs-bots is the
 pre-change run and no longer holds (the test checks events against score changes, not those counts).
+
+## Auto-Repeat beim Springen (#128)
+Bewusste Abweichung von Legacy: `controlFrom` setzt `Control.jump` aus `jumpPressed || jump`, ein gehaltenes `jump`
+springt also bei jeder Landung erneut. Die Fixtures bleiben byte-gleich: `rally-2p` setzt `jump` nur in Frames, in
+denen die Figur springen will (nahe am Ball), und die Bots-Fixtures nutzen eigene `Control`s ohne `controlFrom`.
+Ein Fixture mit gehaltenem Sprung am Boden müsste neu erzeugt werden (eigener Commit).

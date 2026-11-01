@@ -1,0 +1,70 @@
+<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->
+
+# Erfolge
+
+24 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+
+| Erfolg | Versteckt | Stufe | Schwelle | Titel |
+| --- | --- | --- | --- | --- |
+| 🏖 Spiele | nein | 1 | 10 | Warmgespielt |
+|  |  | 2 | 50 | Stammgast |
+|  |  | 3 | 200 | Strandläufer |
+|  |  | 4 | 1000 | Sandlegende |
+| 🏅 Siege | nein | 1 | 1 | Erster Sieg |
+|  |  | 2 | 20 | Siegertyp |
+|  |  | 3 | 100 | Dominator |
+|  |  | 4 | 500 | Strandkönig |
+| 🎯 Punkte | nein | 1 | 100 | Punktesammler |
+|  |  | 2 | 1000 | Punktemaschine |
+|  |  | 3 | 5000 | Punktelawine |
+| 🖐 Ballkontakte | nein | 1 | 100 | Fingerspitzengefühl |
+|  |  | 2 | 1000 | Tausendsassa |
+|  |  | 3 | 10000 | Ballmagnet |
+|  |  | 4 | 50000 | Ballflüsterer |
+| 💥 Schmetterbälle | nein | 1 | 25 | Hammerhand |
+|  |  | 2 | 100 | Vorschlaghammer |
+|  |  | 3 | 500 | Presslufthammer |
+|  |  | 4 | 2000 | Thor |
+| 🌋 Schmetterbälle in einem Spiel | nein | 1 | 5 | Heißer Tag |
+|  |  | 2 | 10 | Gewitter |
+|  |  | 3 | 20 | Vulkan |
+| 🏐 Längster Ballwechsel | nein | 1 | 10 | Ausdauernd |
+|  |  | 2 | 20 | Marathon |
+|  |  | 3 | 30 | Ultramarathon |
+|  |  | 4 | 50 | Unendlich |
+| 🔥 Siege in Folge | nein | 1 | 3 | Lauf |
+|  |  | 2 | 5 | Heiße Serie |
+|  |  | 3 | 10 | Unaufhaltsam |
+|  |  | 4 | 20 | Unsterblich |
+| 🤖 Siege gegen schweren Bot | nein | 1 | 1 | Bot-Bezwinger |
+|  |  | 2 | 10 | Bot-Schreck |
+|  |  | 3 | 50 | Bot-Flüsterer |
+| 🧹 Zu-null-Siege | nein | 1 | 1 | Zu null |
+|  |  | 2 | 5 | Mauer |
+|  |  | 3 | 25 | Festung |
+| 🔄 Comebacks (5 Punkte aufgeholt) | nein | 1 | 1 | Comeback |
+|  |  | 2 | 5 | Stehaufmännchen |
+|  |  | 3 | 20 | Nie aufgeben |
+| ⚡ Turbo-Siege | nein | 1 | 1 | Turbo-Sieger |
+|  |  | 2 | 10 | Blitz |
+|  |  | 3 | 50 | Lichtgeschwindigkeit |
+| 🥇 Best-of-3-Siege | nein | 1 | 1 | Satzkönig |
+|  |  | 2 | 10 | Satzkaiser |
+|  |  | 3 | 50 | Satzgott |
+| 🧊 Siege ohne Vierfach-Fehler | nein | 1 | 1 | Kühler Kopf |
+|  |  | 2 | 25 | Eiskalt |
+|  |  | 3 | 100 | Absolute Null |
+| 🏆 Turniersiege | nein | 1 | 1 | Turniersieger |
+|  |  | 2 | 5 | Seriensieger |
+|  |  | 3 | 20 | Dynastie |
+| 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
+| 🐢 Die Schildkröte angetippt | ja | 1 | 1 | Langsam, aber stetig |
+| 🐟 Den springenden Fisch angetippt | ja | 1 | 1 | Petri Heil |
+| 🪵 Fünfmal gegen den Pfosten geklopft | ja | 1 | 5 | Klopf, klopf |
+| 🫧 Den ausrollenden Ball angetippt | ja | 1 | 1 | Rollt noch |
+| 🦉 Zwischen 0 und 5 Uhr gespielt | ja | 1 | 1 | Nachteule |
+| 🫠 Ein Spiel zu null verloren | ja | 1 | 1 | Charakterbildung |
+| 🎬 Die Credits gelesen | ja | 1 | 1 | Abspann-Gucker |
+| ⏱ Spielzeit | nein | 1 | 1 h 0 min | Eine Stunde Sand |
+|  |  | 2 | 5 h 0 min | Strandurlaub |
+|  |  | 3 | 24 h 0 min | Ein ganzer Tag |

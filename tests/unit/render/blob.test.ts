@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { paletteFor } from '../../../src/data/colors';
 import { drawBlob } from '../../../src/render/blob';
 import { DEFAULT_SKIN_REF, resolveSkin } from '../../../src/render/skins/registry';
+import type { Anchor, SkinPart } from '../../../src/render/skins/types';
 import type { BlobState } from '../../../src/sim/types';
 
 beforeAll(() => {
@@ -57,5 +58,24 @@ describe('drawBlob', () => {
     expect(r.strokes[0]).toEqual({ lineWidth: 2.6, scaled: false });
     expect(r.depth()).toBe(0);
     expect(r.minDepth()).toBe(0);
+  });
+
+  it('Zeichenreihenfolge der Slots: Haar < Kopf < Taille < Mund < Augenlinie', () => {
+    const b = {
+      x: 300, y: 400, vx: 0, vy: 0, onGround: true, cd: 0, color: '#e8a', light: '#fcd', name: 'x',
+      wobV: 0, swayV: 0,
+      cos: { wob: 0, sway: 0, wobT: 0, shrinkT: 0, landT: 0, atWall: false },
+    } as BlobState;
+    const ball = { x: 400, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: 0, grounded: false };
+    const order: string[] = [];
+    const mk = (id: string, anchor: Anchor): SkinPart => ({ id, anchor, draw: () => { order.push(id); } });
+    const base = resolveSkin(DEFAULT_SKIN_REF);
+    // Absichtlich in umgekehrter Reihenfolge der Slots, damit nur PART_ORDER sortiert
+    const skin = { ...base, parts: [mk('brille', 'eye-line'), mk('bart', 'mouth'), mk('kette', 'waist'), mk('hut', 'head-top'), mk('haar', 'hair')] };
+    drawBlob(record().ctx, b, 0, {
+      shadows: false, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },
+      palette: paletteFor('#e8a'), skin, face: 'neutral',
+    });
+    expect(order).toEqual(['haar', 'hut', 'kette', 'bart', 'brille']);
   });
 });

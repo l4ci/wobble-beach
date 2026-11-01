@@ -2,6 +2,7 @@ import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from '../config/rules';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'gamepad';
+export type TouchJump = 'button' | 'stick';
 /** Profile id, '__active' (= whoever is active at boot) or no profile. */
 export type ProfileRef = string | '__active' | null;
 
@@ -19,6 +20,8 @@ export interface Settings {
   botColorChoice: ColorName | 'random';
   muted: boolean;
   vibration: boolean;
+  /** Sprung per Touch (#131): Extra-Taste (Tipp auf der anderen Hälfte) oder Stick nach oben. Gilt gerätweit. */
+  touchJump: TouchJump;
   /** Puristen-Modus (#81): blendet Skins, Shop, Inventar, Erfolge und Fortschritt lokal aus; Werte laufen weiter. */
   purist: boolean;
   fx: FxFlags;

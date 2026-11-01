@@ -1,3 +1,5 @@
+import { TICK_HZ } from '../config/constants';
+
 export interface FpsInfo { fpsShown: number; frameMs: number }
 
 /**
@@ -9,7 +11,7 @@ export function startLoop(tick: () => void, draw: () => void, speedFactor: () =>
   let last = performance.now(), acc = 0;
   function loop(now: number): void {
     const t0 = performance.now();
-    const DT = 1000 / 60 / speedFactor();   // Turbo: Simulation läuft 25 % schneller; eigener Modus: frei
+    const DT = 1000 / TICK_HZ / speedFactor();   // Turbo: Simulation läuft 25 % schneller; eigener Modus: frei
     acc += Math.min(100, now - last); last = now;
     while (acc >= DT) { tick(); acc -= DT; }
     draw();

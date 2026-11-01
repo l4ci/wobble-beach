@@ -1,10 +1,14 @@
-export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß';
+export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
+  | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz';
 
 // [Füllfarbe, helle Farbe]
 export const COLORS: Record<ColorName, readonly [string, string]> = {
   Orange: ['#ff7a1a', '#ffb066'], Blau: ['#2f8cff', '#8ac2ff'], Grün: ['#2ecc71', '#8ff0b4'],
   Pink: ['#ff4fa3', '#ffa3d1'], Gelb: ['#ffd21f', '#fff09a'], Lila: ['#9b5cff', '#cdb0ff'],
   Rot: ['#e63946', '#ff8a94'], Türkis: ['#1fc8c8', '#8af0f0'], Weiß: ['#e8e8e8', '#ffffff'],
+  Hellblau: ['#7fd3ff', '#c6ecff'], Mint: ['#6ff2c4', '#c4fde8'], Rosa: ['#ffa6c9', '#ffd6e6'], Koralle: ['#ff6f59', '#ffb0a3'],
+  Gold: ['#d9a400', '#ffd95c'], Dunkelgrün: ['#1e7a46', '#5fbf85'], Oliv: ['#8a9a2b', '#c9d66b'], Navy: ['#1d3f8f', '#6f8fd8'],
+  Beere: ['#8e2a6b', '#d070b4'], Braun: ['#8a5a2a', '#c9955c'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
 };
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
@@ -12,7 +16,7 @@ export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
 export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean }
 
 // Comic-Paletten. line = HSL-Lightness von base −20 Punkte, Sättigung +8 (max 100); shade = Lightness −12 Punkte.
-// Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
+// Von Hand berechnet und als Literale abgelegt. Weiß hat feste graue Kontur, Schwarz eine feste helle; Hellblau und Mint haben Lightness −30 statt −20, weil −20 unter dem Minimum bleibt. Pink-line liegt mit 1.61 knapp über dem Kontrastminimum 1.6.
 export const PALETTES: Record<ColorName, Palette> = {
   Orange: { base: '#ff7a1a', line: '#b34b00', shade: '#dc5c00', patch: '#ffb066', gloss: true },
   Blau: { base: '#2f8cff', line: '#0059c8', shade: '#006cf1', patch: '#8ac2ff', gloss: true },
@@ -23,6 +27,18 @@ export const PALETTES: Record<ColorName, Palette> = {
   Rot: { base: '#e63946', line: '#ac0d19', shade: '#c81926', patch: '#ff8a94', gloss: true },
   Türkis: { base: '#1fc8c8', line: '#0c7575', shade: '#179393', patch: '#8af0f0', gloss: true },
   Weiß: { base: '#e8e8e8', line: '#9aa3ad', shade: '#d6dde4', patch: '#ffffff', gloss: false },
+  Hellblau: { base: '#7fd3ff', line: '#0096e5', shade: '#42beff', patch: '#c6ecff', gloss: true },
+  Mint: { base: '#6ff2c4', line: '#09bf7f', shade: '#37edad', patch: '#c4fde8', gloss: true },
+  Rosa: { base: '#ffa6c9', line: '#ff408b', shade: '#ff69a4', patch: '#ffd6e6', gloss: true },
+  Koralle: { base: '#ff6f59', line: '#f22000', shade: '#ff3a1c', patch: '#ffb0a3', gloss: true },
+  Gold: { base: '#d9a400', line: '#735700', shade: '#9c7600', patch: '#ffd95c', gloss: true },
+  Dunkelgrün: { base: '#1e7a46', line: '#082a17', shade: '#12492a', patch: '#5fbf85', gloss: true },
+  Oliv: { base: '#8a9a2b', line: '#454e11', shade: '#5f6a1e', patch: '#c9d66b', gloss: true },
+  Navy: { base: '#1d3f8f', line: '#09193d', shade: '#13295c', patch: '#6f8fd8', gloss: true },
+  Beere: { base: '#8e2a6b', line: '#430f31', shade: '#5f1c47', patch: '#d070b4', gloss: true },
+  Braun: { base: '#8a5a2a', line: '#3f270f', shade: '#5b3b1c', patch: '#c9955c', gloss: true },
+  Grau: { base: '#8e9aa8', line: '#52667e', shade: '#6c7b8d', patch: '#c9ced4', gloss: true },
+  Schwarz: { base: '#2a2d3a', line: '#d8dce6', shade: '#1a1c26', patch: '#5c6070', gloss: false },
 };
 
 export function paletteFor(fill: string): Palette {

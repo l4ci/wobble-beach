@@ -30,7 +30,9 @@ export interface MatchStats { longest: number; rally: number; smashes: [number, 
 
 export interface MatchState {
   phase: Phase; frame: number; timer: number; countdownN: number;
-  score: [number, number]; sets: [number, number]; touches: [number, number]; server: 0 | 1; hitStop: number;
+  score: [number, number]; sets: [number, number];
+  /** Endstand jedes beendeten Satzes (auch des letzten); `score` wird je Satz zurückgesetzt. */
+  setScores: [number, number][]; touches: [number, number]; server: 0 | 1; hitStop: number;
   blobs: [BlobState, BlobState]; ball: BallState; bots: [BotState, BotState]; stats: MatchStats;
   maxDeficit: [number, number]; playSeconds: number; autoRestart: number; trail: { x: number; y: number }[];
 }

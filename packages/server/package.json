@@ -1,18 +1,24 @@
 {
   "name": "@wobble/server",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "start": "tsx src/main.ts"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^11.2.1",
     "@wobble/shared": "workspace:*",
-    "fastify": "^5.0.0"
+    "fastify": "^5.0.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }

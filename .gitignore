@@ -4,7 +4,6 @@ test-results/
 playwright-report/
 .DS_Store
 *.log
-Archiv/
 tests/visual/__out__/
 tests/fixtures/legacy-harness.html
 

@@ -14,7 +14,7 @@ const CHANGED: Settings = {
   level: 2, setsMode: 3, turbo: true,
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
-  muted: true, vibration: false, purist: true,
+  muted: true, vibration: false, touchJump: 'stick', purist: true,
   fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
   mode: 'tournament',
   playerNames: ['Anna', 'Bob'],

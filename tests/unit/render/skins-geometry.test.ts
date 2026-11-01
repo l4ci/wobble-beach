@@ -4,6 +4,7 @@ import { PALETTES } from '../../../src/data/colors';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
 import { cap } from '../../../src/render/skins/parts/cap';
 import { headband } from '../../../src/render/skins/parts/headband';
+import { sunglasses } from '../../../src/render/skins/parts/sunglasses';
 import type { PartFrame } from '../../../src/render/skins/types';
 
 const neutral = { wob: 0, wobT: 0, sway: 0, shrinkT: 0 };
@@ -50,6 +51,32 @@ describe('anchorFrames', () => {
   });
 });
 
+describe('Anker hair und mouth', () => {
+  const pal = PALETTES.Orange;
+  const b = { wob: 0.3, wobT: 0, sway: 12, shrinkT: 100 };
+  const g = blobGeometry(b, 0, 0);
+
+  it('hair liegt wie head-top, aber als eigener Frame', () => {
+    const f = anchorFrames(g, 100, 400, 0, pal, 0.5);
+    expect(f.hair).toEqual(f['head-top']);
+    expect(f.hair).not.toBe(f['head-top']);
+  });
+
+  it('mouth liegt unter der Augenlinie, auf der Blickseite, und folgt Stauchung und Neigung', () => {
+    for (const idx of [0, 1]) {
+      const f = anchorFrames(g, 100, 400, idx, pal, 0.5);
+      expect(f.mouth.y).toBeGreaterThan(f['eye-line'].y);
+      expect(f.mouth.x).toBeCloseTo(f['eye-line'].x, 9);
+      expect(f.mouth.scale).toBe(f['eye-line'].scale);
+      expect(f.mouth.rot).toBe(f['eye-line'].rot);
+      expect(f.mouth.facing).toBe(idx === 0 ? 1 : -1);
+    }
+    const rest = blobGeometry(neutral, 0, 0);
+    const dy = (gg: typeof g) => { const f = anchorFrames(gg, 0, 0, 0, pal, 0); return f.mouth.y - f['eye-line'].y; };
+    expect(dy(g)).toBeCloseTo(dy(rest) * g.sy * g.shr, 9);
+  });
+});
+
 describe('facing', () => {
   const pal = PALETTES.Orange;
   const g0 = blobGeometry(neutral, 0, 0);
@@ -59,30 +86,47 @@ describe('facing', () => {
     for (const a of Object.values(anchorFrames(g0, 0, 0, 1, pal, 0))) expect(a.facing).toBe(-1);
   });
 
-  /** Zeichnet Aufrufe samt aktueller x-Skalierung mit. */
+  /** Zeichnet Aufrufe samt aktueller x-Skalierung mit; `xs` sind die x-Werte aller moveTo/lineTo-Punkte nach der Skalierung (gerätenah). */
   function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1) {
     const calls: string[] = [];
+    const xs: number[] = [];
     let sx = 1; const stack: number[] = [];
     const ctx = new Proxy({}, {
       get: (_t, op: string) => (...args: number[]) => {
         if (op === 'save') stack.push(sx);
         if (op === 'restore') sx = stack.pop() ?? 1;
         if (op === 'scale') sx *= args[0];
+        if (op === 'moveTo' || op === 'lineTo') xs.push(args[0] * sx);
         calls.push(`${op}(${args.join(',')})`);
       },
       set: () => true,
     }) as unknown as CanvasRenderingContext2D;
     draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: pal, gaze: 0, facing });
-    return calls;
+    return { calls, xs };
   }
 
+  /** Punkt mit größtem |x|: bei beiden Teilen der hintere Fortsatz (Bügel, Knoten). */
+  const outermost = (xs: number[]) => xs.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
+
   it('cap: Schirm wird für facing −1 nach −x gespiegelt', () => {
-    expect(record(cap.draw, -1)).not.toEqual(record(cap.draw, 1));
-    expect(record(cap.draw, 1).some((c) => c.startsWith('scale(-1'))).toBe(false);
-    expect(record(cap.draw, -1).some((c) => c.startsWith('scale(-1'))).toBe(true);
+    expect(record(cap.draw, -1).calls).not.toEqual(record(cap.draw, 1).calls);
+    expect(record(cap.draw, 1).calls.some((c) => c.startsWith('scale(-1'))).toBe(false);
+    expect(record(cap.draw, -1).calls.some((c) => c.startsWith('scale(-1'))).toBe(true);
   });
 
-  it('headband zeichnet für beide facing identisch', () => {
-    expect(record(headband.draw, -1)).toEqual(record(headband.draw, 1));
+  it('headband: Knoten (äußerster Punkt) sitzt hinten, also −x auf Seite 0 und +x auf Seite 1', () => {
+    expect(outermost(record(headband.draw, 1).xs)).toBeLessThan(0);
+    expect(outermost(record(headband.draw, -1).xs)).toBeGreaterThan(0);
+  });
+
+  it('sunglasses: Bügel zeigt nach hinten, also −x auf Seite 0 und +x auf Seite 1', () => {
+    expect(outermost(record(sunglasses.draw, 1).xs)).toBeLessThan(0);
+    expect(outermost(record(sunglasses.draw, -1).xs)).toBeGreaterThan(0);
+  });
+
+  it('sunglasses: Glanzstrich (zuletzt gezeichnet, im Entwurf −12…−9) spiegelt mit', () => {
+    // Gewollt: Glanz wandert mit dem ganzen Teil auf die andere Seite (kein eigener Gegenzug zu `facing`).
+    expect(record(sunglasses.draw, 1).xs.slice(-2)).toEqual([-12, -9]);
+    expect(record(sunglasses.draw, -1).xs.slice(-2)).toEqual([12, 9]);
   });
 });

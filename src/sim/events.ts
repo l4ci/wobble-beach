@@ -10,7 +10,8 @@ export type SimEvent =
   | { kind: 'jump'; idx: Side; x: number }
   | { kind: 'land'; idx: Side; x: number }
   | { kind: 'hit'; idx: Side; smash: boolean; x: number; y: number }
-  | { kind: 'point'; winner: Side; reason: PointWhy; greedy: boolean; x: number; y: number }
+  /** `ends` = this point decided a set (more sets to play) or the whole game; absent = rally only. */
+  | { kind: 'point'; winner: Side; reason: PointWhy; greedy: boolean; ends?: 'set' | 'game'; x: number; y: number }
   | { kind: 'setEnd'; winner: Side }
   /** `stats` = copy at game-over time (a same-tick hit by the other blob may still bump the live stats). */
   | { kind: 'gameOver'; winner: Side }

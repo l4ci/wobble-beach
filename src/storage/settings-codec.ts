@@ -13,7 +13,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, vibration: true, purist: false,
+    muted: false, vibration: true, touchJump: 'button', purist: false,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playerNames: ['', ''],
@@ -45,6 +45,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.playerColor === 'random' || isColor(st.playerColor)) out.playerColor = st.playerColor;
   if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
+  out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';
   out.purist = st.purist === true;
   if (st.fx) for (const k of Object.keys(out.fx) as (keyof FxFlags)[]) if (typeof st.fx[k] === 'boolean') out.fx[k] = st.fx[k];
   if (MODES.includes(st.mode)) out.mode = st.mode;
