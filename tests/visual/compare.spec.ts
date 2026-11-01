@@ -15,9 +15,9 @@ const FONT_DIR = join(import.meta.dirname, 'fonts');
 const DETERMINISM = join(import.meta.dirname, 'determinism.js');
 
 async function capture(browser: Browser, info: TestInfo, s: Scenario, url: string): Promise<Buffer> {
-  const { viewport, userAgent, isMobile, hasTouch } = info.project.use;
+  const { baseURL, viewport, userAgent, isMobile, hasTouch } = info.project.use;
   const context = await browser.newContext({
-    baseURL: 'http://localhost:4173',
+    baseURL,
     viewport,
     userAgent,
     isMobile,
