@@ -1,0 +1,47 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { decodeStats, newProfileStats } from '@wobble/shared';
+import { buildApp } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+
+function app() {
+  let n = 0;
+  return buildApp({
+    store: memoryStore(),
+    hashSecret: s => createHash('sha256').update(s).digest('hex'),
+    newSecret: () => `secret-${++n}`,
+  });
+}
+
+describe('sync round trip', () => {
+  it('registers a device, pushes streak:2 and stats, pulls them back through the shared codec', async () => {
+    const a = app();
+    const reg = await a.inject({ method: 'POST', url: '/devices' });
+    expect(reg.statusCode).toBe(201);
+    const { secret } = reg.json<{ deviceId: string; secret: string }>();
+    const auth = { authorization: `Bearer ${secret}` };
+
+    const stats = { ...newProfileStats(), games: 7 };
+    const push = await a.inject({
+      method: 'POST', url: '/sync', headers: auth,
+      payload: { docs: [
+        { key: 'streak:2', body: { cur: 3, best: 5 }, updatedAt: 100 },
+        { key: 'stats:p1', body: stats, updatedAt: 101 },
+      ] },
+    });
+    expect(push.statusCode).toBe(200);
+    expect(push.json()).toEqual({ accepted: ['streak:2', 'stats:p1'], rejected: [] });
+
+    const pull = await a.inject({ method: 'GET', url: '/sync?since=0', headers: auth });
+    expect(pull.statusCode).toBe(200);
+    const { docs, cursor } = pull.json<{ docs: { key: string; body: unknown }[]; cursor: number }>();
+    expect(cursor).toBeGreaterThan(0);
+    expect(docs.find(d => d.key === 'streak:2')?.body).toEqual({ cur: 3, best: 5 });
+    expect(decodeStats(JSON.stringify(docs.find(d => d.key === 'stats:p1')?.body))).toEqual(stats);
+  });
+
+  it('rejects requests without a valid device secret', async () => {
+    const r = await app().inject({ method: 'GET', url: '/sync?since=0', headers: { authorization: 'Bearer nope' } });
+    expect(r.statusCode).toBe(401);
+  });
+});
