@@ -1,0 +1,49 @@
+import type { MatchState } from './types';
+
+/** -0, NaN and ±Infinity, which JSON would turn into 0 or null. A wrapper and not a bare string: names are strings too. */
+interface BoxedNumber { float: string }
+type Wire<T> = T extends number ? number | BoxedNumber : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
+
+/** A `MatchState` that survives `JSON.stringify` bit for bit. Does not hold the rng: see `SeededRng.state`. */
+export type MatchSnapshot = Wire<MatchState>;
+
+type Tree = Record<string, unknown>;
+const isTree = (v: unknown): v is Tree => typeof v === 'object' && v !== null;
+const isBoxed = (v: Tree): boolean => typeof v.float === 'string';
+
+function encode(v: unknown): unknown {
+  if (typeof v === 'number') {
+    if (Object.is(v, -0)) return { float: '-0' };
+    return Number.isFinite(v) ? v : { float: String(v) };
+  }
+  if (Array.isArray(v)) return v.map(encode);
+  if (isTree(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, encode(x)]));
+  return v;
+}
+
+function decode(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(decode);
+  if (!isTree(v)) return v;
+  if (isBoxed(v)) return Number(v.float);
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, decode(x)]));
+}
+
+/** Writes `from` into `to`, keeping every object and array that exists on both sides. */
+function writeInto(to: Tree, from: Tree): void {
+  if (Array.isArray(to) && Array.isArray(from)) to.length = from.length;
+  for (const [k, v] of Object.entries(from)) {
+    const held = to[k];
+    if (isTree(v) && isTree(held)) writeInto(held, v);
+    else to[k] = v;
+  }
+}
+
+/** Deep, JSON-able copy of `m`, cosmetics and trail included. */
+export function snapshotMatch(m: MatchState): MatchSnapshot {
+  return encode(m) as MatchSnapshot;
+}
+
+/** Puts `s` back into `m` in place: `blobs`, `ball` and `trail` stay the objects the live getters hold. */
+export function restoreMatch(m: MatchState, s: MatchSnapshot): void {
+  writeInto(m as unknown as Tree, decode(s) as Tree);
+}

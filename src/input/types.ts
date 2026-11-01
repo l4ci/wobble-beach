@@ -1,8 +1,8 @@
 import type { DeviceEnv } from './devices';
-import type { PlayerInput } from '../sim/types';
-export type { PlayerInput } from '../sim/types';
+import type { InputFrame } from '../sim/types';
 
-// Steuerobjekt je Spieler, wird jeden Frame an stepMatch gereicht
+// Mutierbarer Sammler je Spieler: die Listener schreiben hinein, `sample()` macht daraus pro Tick einen InputFrame
+export type PlayerInput = { -readonly [K in keyof InputFrame]: InputFrame[K] };
 export function newPlayerInput(): PlayerInput { return { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }; }
 
 // Alles, was die Eingabeschicht von der Spiel-App braucht
@@ -37,7 +37,8 @@ export interface InputCore {
 }
 
 export interface InputApi {
-  controls: [PlayerInput, PlayerInput];
+  /** Einmal pro Tick: Snapshot beider Seiten, setzt die Flanke `jumpPressed` zurück. */
+  sample(): readonly [InputFrame, InputFrame];
   look: { x: number; y: number };
   poll(): void;
   resetAll(): void;

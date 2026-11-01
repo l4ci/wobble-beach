@@ -2,10 +2,15 @@ export interface Rng { next(): number }
 
 export const mathRng: Rng = { next: () => Math.random() };
 
+/** `state()` is a plain integer: it belongs next to a `MatchSnapshot`, because a restore does not rewind the rng. */
+export interface SeededRng extends Rng { state(): number; seek(state: number): void }
+
 /** mulberry32 */
-export function seededRng(seed: number): Rng {
+export function seededRng(seed: number): SeededRng {
   let s = seed | 0;
   return {
+    state: () => s,
+    seek(state) { s = state; },
     next() {
       s = (s + 0x6d2b79f5) | 0;
       let t = Math.imul(s ^ (s >>> 15), 1 | s);

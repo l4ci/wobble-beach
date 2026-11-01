@@ -3,7 +3,8 @@ import type { GameMode } from '../config/rules';
 
 export type Phase = 'menu' | 'countdown' | 'serve' | 'play' | 'point' | 'setend' | 'over' | 'paused' | 'tourney';
 
-export interface PlayerInput { left: boolean; right: boolean; axis: number; jump: boolean; jumpPressed: boolean; dragX: number | null }
+/** One side's input for one tick. Plain booleans and numbers: a log can hold it and a channel can carry it. */
+export type InputFrame = Readonly<{ left: boolean; right: boolean; axis: number; jump: boolean; jumpPressed: boolean; dragX: number | null }>;
 
 /** Render cosmetics, kept separate from network state (D21). Updated in the physics pass
  *  to preserve legacy order. Legacy left shrinkT/landT/atWall undefined in `mkBlob`;

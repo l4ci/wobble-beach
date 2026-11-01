@@ -95,6 +95,9 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - `hypot` ist V8s Algorithmus für zwei Argumente. V8s Kahan-Kompensation wirkt bei zwei Summanden nie aufs Ergebnis, darum steht dort eine einfache Summe.
 - `rally-2p` taugt nicht als Nachweis: Auf nativem `Math` weicht in WebKit keiner der 3000 Ticks ab, obwohl 2388 von 10724 `hypot`-Aufrufen um 1 ulp verschieden sind. Rot wird der Harness erst mit dem zweiten Lauf (Seed und Regeln von `bots-vs-bots`, Idle-Inputs). Dieser Lauf ist nicht die Tick-Liste der Fixture: Deren Start-Bot-Werte und die Quip-Ziehungen des Hosts liegen außerhalb eines `InputLog`.
 - `pnpm test:engines` braucht `PORT`, wenn parallel ein anderer Server läuft (Vorgabe 4175).
+- `stepMatch` liest eingefrorene `InputFrame`s und mutiert nichts. Die Flanke `jumpPressed` setzt `sample()` in `input/` zurück, darum genau ein `sample()` pro Tick: ein zweiter Aufruf verschluckt den Sprung.
+- `snapshotMatch`/`restoreMatch` decken nur den `MatchState` ab. Der Rng läuft daneben: wer bitgleich fortsetzen will, sichert auch `rng.state()` und ruft nach dem Restore `rng.seek()`. `rally-2p` zieht zwischen Tick 300 und 600 keinen Zufall und würde das Fehlen nicht zeigen, der Bots-Lauf zieht 11-mal.
+- JSON macht aus `-0` eine `0` und aus `NaN`/`±Infinity` ein `null`. Der Snapshot verpackt diese Werte deshalb als `{ float: '-0' }`. In `rally-2p` und im Bots-Lauf kommt `-0` nie vor, nur der eigene Test in `snapshot.test.ts` deckt den Fall ab.
 
 ## Visueller Test (`tests/visual`)
 
