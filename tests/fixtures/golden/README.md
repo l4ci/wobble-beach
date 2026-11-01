@@ -1,0 +1,35 @@
+# Golden sim fixtures
+
+Recorded from the original game (`legacy/Wobble Beach.html`) through an instrumented copy
+(`tests/fixtures/legacy-harness.html`, generated, git-ignored). Regenerate with `pnpm gen:golden`
+(output is deterministic; running it twice yields identical files). The `src/sim` port must
+reproduce these values exactly (JS doubles, no rounding).
+
+Harness: `make-legacy-harness.mjs` inserts `window.__wb` (getters/setters over the IIFE's bindings) before
+the final `})();`, sets `fx.particles = fx.gimmicks = fx.clouds = false`. `gen-golden.mjs` stubs
+`requestAnimationFrame` (no background loop) and seeds `Math.random` (mulberry32) so decor/names/colors are stable.
+
+## rally-2p.json
+`{ config, inputs, snapshots }`. Setup: `mode='2p'`, `devs=['wasd','arrows']`, `ballChoice=0`, `newGame()`.
+`config` holds the effective values then (`level, setsMode, turbo, targetScore, custom, MAX_TOUCHES, BALL_R, devs`).
+`inputs[f]` = `[input, input2]` written into `__wb.input/input2` right before the f-th `step()` (3000 frames).
+`snapshots[0]` is taken right after `newGame()`; then one every 10 frames (301 total). Snapshot: `frame, state,
+score, sets, touches, server, hitStop, timer, countdownN, trailLen, ball, blobs (all numeric/boolean fields plus
+face {type,t}|null; color/light/name omitted), stats, maxDeficit, playSeconds`.
+
+Input policy (per frame, from pre-step state): player i tracks `ball.x` clamped to its half (P1 31..369,
+P2 431..769) with a 6px deadband (`left`/`right`, `axis` 0); it presses jump (`jump` and `jumpPressed` both true)
+when `|ball.x - blob.x| < 40 && ball.y < 420`. `dragX` is always null. Yields 6 score changes in 3000 frames.
+
+## bot-control.json
+60 cases (levels 0..2 x 20 states). `Math.random` is replaced by a function popping from `randoms`; `consumed` is
+the number of values popped (0 or 1: only the jump decision draws). `state` = ball, both blobs, both bots, `score`,
+`frame`, `gameState` (set as `state`; `mode='bots'`). `out` = returned ctl, `botsAfter` = both `bots` entries after
+the call. Covers both idx, all plans (flat/lob/wall), hitCd 0/>0, reaction gate open/closed
+(`(frame + idx*3) % react === 0`), ground and air blobs, ball on either half, lead/trail/tie scores.
+
+## rules.json
+25 cases calling `pointFor(idx, why, greedy)` with `state='play'`. `before`: `mode, setsMode, turbo, targetScore,
+custom, server, touches, sets, score`. `after`: `score, sets, state, server, touches, autoRestart, reason` and
+`winner` when `state === 'over'`. Covers normal points, 14-x, deuce (14-14, 15-14), set win vs match win in bo3,
+turbo (target 10), custom `points: 7`/`deuce: false`/`sets: 3`/`touches`, custom ignored outside 2p, bot mode.

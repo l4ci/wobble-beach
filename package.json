@@ -11,6 +11,7 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:visual": "pnpm build && playwright test",
+    "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",
     "check": "pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
