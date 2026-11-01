@@ -59,7 +59,8 @@ export function applyCoopProfiles(): void {
   if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor]);
 }
 export function applyProfileToPlayer1(): void {
-  assignMenuSkins(app, S.profile);
+  // Nur im Menü: in einem pausierten Spiel würde das die Skins beider Seiten überschreiben.
+  if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
   if (hasFine || S.profile.device === 'touch' || S.profile.device === 'auto') devs[0] = S.profile.device;

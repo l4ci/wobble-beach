@@ -168,13 +168,18 @@ export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballS
   newGame(app, deps);
   deps.flashControlHint(s.mode !== 'bots');
 }
+/** Menü-Figur zurücksetzen: neutrales Gesicht, Skin des aktiven Profils auf Seite 0, Standard auf Seite 1. */
+function enterMenu(app: AppState): void {
+  resetFaces(app.session.faces);
+  assignMenuSkins(app, app.session.profile);
+}
 export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
   const s = app.session;
-  s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0; resetFaces(s.faces);
+  s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0;
   for (const b of s.match.blobs) { b.face = null; b.shrinkT = 0; }
-  assignMenuSkins(app, s.profile);
+  enterMenu(app);
   deps.openMenu('start');
 }
 export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {
-  app.session.tour.stage = 'setup'; app.session.match.phase = 'menu'; deps.openMenu('start');
+  app.session.tour.stage = 'setup'; app.session.match.phase = 'menu'; enterMenu(app); deps.openMenu('start');
 }
