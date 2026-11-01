@@ -105,6 +105,10 @@ export interface ProfileActions {
   refreshButton(): void;
   /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
   equip(id: string): void;
+  /** Inventar: Item probeweise an der Menüfigur zeigen (nur Session, nie gespeichert, kein Besitz nötig). */
+  preview(id: string): void;
+  /** Inventar: Vorschau verwerfen, die Figur trägt wieder den gespeicherten Skin. */
+  clearPreview(): void;
   /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
   unequip(slot: ItemSlot): void;
 }

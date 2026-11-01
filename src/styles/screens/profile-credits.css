@@ -65,3 +65,12 @@
     .inv-cat{flex:1;min-width:0}
     .inv-grid{width:100%}
   }
+
+  /* Kauf-Leiste der Vorprobe: links unten über der Szene, die Figur bleibt frei */
+  .inv-buybar{position:fixed;left:14px;bottom:14px;z-index:21;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:0 4px 0 var(--ink);font-weight:700}
+  .inv-buybar[hidden]{display:none}
+  .inv-buybar .bp{color:#6b7390;font-size:14px}
+  .inv-buybar button{font:inherit;font-weight:700;font-size:15px;padding:7px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
+  .inv-buybar button:disabled{opacity:.55;cursor:default}
+  @media (orientation:portrait){.inv-buybar{left:10px;right:10px;bottom:auto;top:10px;flex-wrap:wrap}}

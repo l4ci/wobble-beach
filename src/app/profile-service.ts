@@ -18,7 +18,7 @@ import { hasFine, type ProfileActions } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
-import { assignMenuSkins, equipSkin } from '../game/skins';
+import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { equip, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
@@ -114,6 +114,10 @@ export function unequipSlot(slot: ItemSlot): void {
   equipSkin(app, S.profile, unequip(S.profile, slot)); saveProfile();
 }
 
+/** Inventar-Vorschau: nur die Menüfigur, nie gespeichert. */
+export function previewItem(id: string): void { if (S.profile) previewSkin(app, S.profile, id); }
+export function clearItemPreview(): void { clearPreview(app, S.profile); }
+
 /** Per-profile stats (live); a profile without a stored entry starts from defaults. */
 function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.id] = newProfileStats()); }
 /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
@@ -170,5 +174,5 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
 export const profileActions: ProfileActions = {
   setName: setProfileName, setColor: setProfileColor, setBall: setProfileBall, setCountry: setProfileCountry, setDevice: setProfileDevice,
   resetStats: resetActiveStats, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
-  equip: equipItem, unequip: unequipSlot, refreshButton: refreshProfileButton,
+  equip: equipItem, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
 };

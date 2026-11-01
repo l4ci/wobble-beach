@@ -1,6 +1,7 @@
 import { defaultSkinRef } from '../storage/skin';
 import type { Profile, SkinRef } from '../storage/types';
 import type { Side } from '../sim/types';
+import { withItem } from '../profile/inventory';
 import { visibleFeatures } from '../profile/features';
 import type { AppState } from './state';
 
@@ -17,6 +18,14 @@ export function assignMenuSkins(app: AppState, profile: Profile | null): void {
   app.session.skins[0] = visibleFeatures(app.session).skins ? copy(profile?.skin) : defaultSkinRef();
   app.session.skins[1] = defaultSkinRef();
 }
+
+/** Vorschau im Inventar: die Menüfigur trägt das Item (auch ohne Besitz) auf dem gespeicherten Skin; das Profil bleibt unberührt. */
+export function previewSkin(app: AppState, profile: Profile, itemId: string): void {
+  app.session.skins[0] = copy(withItem(profile.skin, itemId));
+}
+
+/** Vorschau verwerfen: die Menüfigur trägt wieder den gespeicherten Skin. */
+export function clearPreview(app: AppState, profile: Profile | null): void { assignMenuSkins(app, profile); }
 
 /** Ausrüsten im Menü: das Profil trägt den neuen Skin und die Menüfigur wechselt sofort. Speichern ruft der Aufrufer. */
 export function equipSkin(app: AppState, profile: Profile, skin: SkinRef): void {

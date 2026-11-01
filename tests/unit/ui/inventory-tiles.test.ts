@@ -6,6 +6,16 @@ const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const bare: SkinRef = { id: 'bumps', parts: [] };
 const tile = (slot: Parameters<typeof tilesFor>[0], p: ReturnType<typeof prof>, part: string) => tilesFor(slot, p).find(t => t.part === part)!;
 
+describe('Vorschau', () => {
+  it('Tipp auf die Vorschau-Kachel oder ihren Punkt verwirft die Vorschau', () => {
+    const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:rot'] }, ['bumps']), 'cap');
+    expect(t).toMatchObject({ owned: false, worn: true });
+    expect(tapTarget(t)).toEqual({ kind: 'clear' });
+    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'clear' });
+    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:gelb'))).toEqual({ kind: 'locked', id: 'cap:gelb', price: 60 });
+  });
+});
+
 describe('tilesFor', () => {
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');
