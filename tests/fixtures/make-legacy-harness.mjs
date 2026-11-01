@@ -10,9 +10,9 @@ const src = resolve(root, 'legacy/Wobble Beach.html');
 const out = resolve(root, 'tests/fixtures/legacy-harness.html');
 
 // Physics override (#51/#52): legacy/ stays frozen, so the instrumented COPY gets the new base constants
-// (ball radius +10 %, blob run speed/jump +5 %). Golden fixtures then keep proving sim parity.
+// (ball radius 28 (#89), blob run speed/jump +5 %). Golden fixtures then keep proving sim parity.
 const OVERRIDES = [
-  ['let BALL_R = 24; const BALL_R0 = 24,', 'let BALL_R = 26.4; const BALL_R0 = 26.4,'],
+  ['let BALL_R = 24; const BALL_R0 = 24,', 'let BALL_R = 28; const BALL_R0 = 28,'],
   ['const BLOB_SPEED = 5.2, BLOB_JUMP = -14.2,', 'const BLOB_SPEED = 5.46, BLOB_JUMP = -14.91,'],
 ];
 
