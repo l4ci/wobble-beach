@@ -42,7 +42,7 @@ describe('bots-vs-bots golden', () => {
   const g = loadGolden<BotsRun>('bots-vs-bots.json');
   it('replays a seeded bots-vs-bots run tick by tick (state, RNG draws, point events)', () => {
     const c = g.config;
-    const cfg = cfgFrom({ mode: c.mode, custom: c.custom, turbo: c.turbo, targetScore: c.targetScore, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
+    const cfg = cfgFrom({ mode: c.mode, custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
     const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
     // The legacy draws for the initial bot noise/plan happen before the seeded stream starts: take them from the fixture.
     restartMatch(m, cfg, seededRng(0));

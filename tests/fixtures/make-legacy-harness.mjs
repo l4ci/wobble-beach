@@ -9,8 +9,19 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const src = resolve(root, 'legacy/Wobble Beach.html');
 const out = resolve(root, 'tests/fixtures/legacy-harness.html');
 
+// Physics override (#51/#52): legacy/ stays frozen, so the instrumented COPY gets the new base constants
+// (ball radius +10 %, blob run speed/jump +5 %). Golden fixtures then keep proving sim parity.
+const OVERRIDES = [
+  ['let BALL_R = 24; const BALL_R0 = 24,', 'let BALL_R = 26.4; const BALL_R0 = 26.4,'],
+  ['const BLOB_SPEED = 5.2, BLOB_JUMP = -14.2,', 'const BLOB_SPEED = 5.46, BLOB_JUMP = -14.91,'],
+];
+
 const MARKER = '})();\n</script>';
-const html = readFileSync(src, 'utf8');
+let html = readFileSync(src, 'utf8');
+for (const [from, to] of OVERRIDES) {
+  if (html.split(from).length !== 2) throw new Error(`expected exactly one ${JSON.stringify(from)}`);
+  html = html.replace(from, to);
+}
 const count = html.split(MARKER).length - 1;
 if (count !== 1) throw new Error(`expected exactly one ${JSON.stringify(MARKER)}, found ${count}`);
 

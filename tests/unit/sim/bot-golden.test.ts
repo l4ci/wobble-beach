@@ -15,7 +15,7 @@ interface BotCase {
 describe('bot-control golden', () => {
   const cases = loadGolden<BotCase[]>('bot-control.json');
   it.each(cases.map((c, n) => [n, c] as const))('case %i', (_n, c) => {
-    const cfg = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, targetScore: 15, setsMode: 1, level: c.level });
+    const cfg = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: c.level });
     const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
     m.phase = c.state.gameState; m.frame = c.state.frame; m.score = [...c.state.score];
     Object.assign(m.ball, c.state.ball);
