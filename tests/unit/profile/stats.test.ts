@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seededRng } from '../../../src/sim/rng';
 import { COLORS } from '../../../src/data/colors';
-import { bumpSecret, recordProfileSide } from '../../../src/profile/stats';
+import { bumpSecret, recordProfileSide, recordTournament } from '../../../src/profile/stats';
 import type { MatchResult } from '../../../src/profile/stats';
 import { freeColor, newId, newProfileStats } from '../../../src/profile/model';
 import type { ProfileStats } from '../../../src/storage/types';
@@ -50,5 +50,13 @@ describe('model', () => {
     const keys = Object.keys(COLORS);
     for (let s = 0; s < 20; s++) expect(freeColor(['Orange'], seededRng(s))).not.toBe('Orange');
     expect(freeColor(keys, seededRng(1))).toBe('Orange');
+  });
+});
+
+describe('recordTournament', () => {
+  it('counts a played tournament, and a win only for the champion', () => {
+    const a = mk(), b = mk(); recordTournament(a, true); recordTournament(b, false);
+    expect(a).toMatchObject({ tournaments: 1, tournamentWins: 1 });
+    expect(b).toMatchObject({ tournaments: 1, tournamentWins: 0 });
   });
 });

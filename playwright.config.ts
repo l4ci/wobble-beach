@@ -26,5 +26,15 @@ export default defineConfig({
       grep: /@mobile/,
       use: { ...devices['Pixel 5'], deviceScaleFactor: 1 },
     },
+    {
+      name: 'webkit',
+      grep: /@desktop/,
+      use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 }, hasTouch: false, deviceScaleFactor: 1 },
+    },
+    {
+      name: 'webkit-mobile',
+      grep: /@mobile/,
+      use: { ...devices['iPhone 13'], deviceScaleFactor: 1 },
+    },
   ],
 });

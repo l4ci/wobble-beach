@@ -33,11 +33,13 @@ const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts
 /** Exact runtime exceptions (pure data modules): state.ts builds the decor state. */
 const RUNTIME_ALLOWED: Record<string, string[]> = { 'game/state.ts': ['/fx/'] };
 /** Exact exceptions: type-only imports erased at build time. Nothing at runtime. */
-const TYPE_ONLY_ALLOWED: Record<string, string[]> = {
-  'game/state.ts': ['/render/'],
-  'game/effects-bridge.ts': ['/render/'],
-  'game/faces.ts': ['/render/'],
-  'game/session.ts': ['/render/'],
+const TYPE_ONLY_ALLOWED: Record<string, string[]> = {};
+/** Exact exceptions render → game: the Typen `FaceKind`/`HudState` gehören game/ (Zustand), der Renderer liest sie. Type-only. */
+const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
+  'render/hud.ts': ['game/hud-state'],
+  'render/draw.ts': ['game/faces'],
+  'render/blob.ts': ['game/faces'],
+  'render/skins/face.ts': ['game/faces'],
 };
 
 describe('import direction', () => {
@@ -75,11 +77,13 @@ describe('import direction', () => {
   it('ui never imports game', () => {
     for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });
-  it('render, fx, audio, input never import ui or game', () => {
+  it('render, fx, audio, input never import ui; game only via the exact type-only exceptions', () => {
     for (const f of inDirs(['render', 'fx', 'audio', 'input'])) {
-      for (const { spec } of imports(readFileSync(f, 'utf8'))) {
+      for (const { spec, typeOnly } of imports(readFileSync(f, 'utf8'))) {
         expect(layerOf(spec), rel(f)).not.toBe('/ui/');
-        expect(layerOf(spec), rel(f)).not.toBe('/game/');
+        if (layerOf(spec) === '/game/') {
+          expect(typeOnly && (RENDER_TYPE_ONLY_GAME[rel(f)] ?? []).some(t => spec.endsWith('/' + t)), `${rel(f)} imports ${spec}`).toBe(true);
+        }
       }
     }
   });

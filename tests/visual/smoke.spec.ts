@@ -71,14 +71,26 @@ test.describe('smoke', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  test('touch stick drag moves the blob @mobile', async ({ page }) => {
+  test('touch stick drag moves the blob @mobile', async ({ page, browserName }) => {
     const errors = collectErrors(page);
     await playThroughMenus(page);
     await page.waitForTimeout(1500); // countdown / serve
 
-    const cdp = await page.context().newCDPSession(page);
+    // Chromium: real touch input through CDP. WebKit has no CDP and no touch-drag API, so it gets the same
+    // gesture as synthetic touch pointer events (the stick listens to pointer events, see src/input/pointer.ts).
+    const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
-      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y!, id: 1 }] });
+      cdp
+        ? cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y!, id: 1 }] })
+        : page.evaluate(([t, px, py]) => {
+            const name = { touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[t as string]!;
+            const at = px === undefined ? { x: 0, y: 0 } : { x: px, y: py };
+            const target = (px === undefined ? document.body : document.elementFromPoint(at.x as number, at.y as number)) ?? document.body;
+            target.dispatchEvent(new PointerEvent(name, {
+              bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'touch', isPrimary: true,
+              clientX: at.x as number, clientY: at.y as number, button: name === 'pointermove' ? -1 : 0,
+            }));
+          }, [type, x, y] as const);
 
     const before = await page.screenshot();
     // left half of the screen = stick for player 1; drag to the right

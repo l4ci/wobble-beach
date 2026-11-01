@@ -1,10 +1,25 @@
 # Visual regression harness
 
-28 pixel scenarios (desktop and mobile variants) plus the smoke spec.
+28 pixel scenarios (desktop and mobile variants) plus the smoke spec, in four Playwright projects (see Projects).
 
-Loads the built app (`dist/index.html`) and, depending on the compare mode, `legacy/Wobble Beach.html` in Chromium with identical
+Loads the built app (`dist/index.html`) and, depending on the compare mode, `legacy/Wobble Beach.html` in the project's browser with identical
 deterministic stubs (fake clock, constant `Math.random`, preset localStorage) and pixel-compares
 screenshots per scenario (pixelmatch threshold 0.1, max differing ratio 0.001).
+
+## Projects
+
+| Project | Browser | Viewport | Scenarios |
+| --- | --- | --- | --- |
+| `desktop` | Chromium | 1280x800 | `@desktop` |
+| `mobile` | Chromium, Pixel 5 | 393x727 | `@mobile` |
+| `webkit` | WebKit (Playwright), `Desktop Safari` | 1280x800 | `@desktop` |
+| `webkit-mobile` | WebKit, `iPhone 13` | 390x664 | `@mobile` |
+
+`pnpm test:visual` runs all four. One project: `pnpm test:visual --project=webkit` (also `desktop`, `mobile`, `webkit-mobile`).
+Install the WebKit browser once: `pnpm exec playwright install webkit`.
+The Chromium projects (D06) stay the primary ones; their ref names (`-desktop`, `-mobile`) did not change.
+`legacy` scenarios compare build and legacy in the same browser, so under WebKit they still prove parity.
+Note: WebKit has no CDP, so the touch-drag smoke test sends synthetic touch pointer events there instead of CDP touch input.
 
 Run: `pnpm test:visual` (rebuilds first). Inspect `tests/visual/__out__/<scenario>/`
 (`build.png`, `diff.png`, plus `legacy.png` or `ref.png` depending on the mode; written on every run, git-ignored).
@@ -19,11 +34,12 @@ frozen at t=0 before each click and screenshot, so only end states are compared,
 Each scenario sets `compare`:
 
 - `'legacy'`: build vs. legacy HTML, as described above.
-- `'ref'`: build vs. stored PNG `tests/visual/__refs__/<scenario>-<project>.png` (project = `desktop`/`mobile`).
+- `'ref'`: build vs. stored PNG `tests/visual/__refs__/<scenario>-<project>.png` (project = `desktop`/`mobile`/`webkit`/`webkit-mobile`).
   Writes `build.png`, `ref.png`, `diff.png` to `__out__/<scenario>/`. A missing ref fails with
   `missing ref <path>; run pnpm test:visual:refs`.
 
 Regenerate refs with `pnpm test:visual:refs` (builds, then runs Playwright with `UPDATE_REFS=1`).
+Per project: `pnpm test:visual:refs --project=webkit` (or `webkit-mobile`, `desktop`, `mobile`).
 With `UPDATE_REFS` set, `'ref'` scenarios write their ref and pass without comparing; `'legacy'`
 scenarios are unaffected. Review the PNG diff before committing refs.
 
@@ -54,3 +70,9 @@ drifted by a ratio of 0.005889 against the stored refs. The font-loading wait wa
 already handled late and failed fonts. `compare.spec.ts` therefore serves the pinned copies in `fonts/` for the
 Google Fonts CSS and font requests, in legacy and build alike. To refresh them, fetch the CSS with the
 Playwright Chromium user agent, keep the build the refs were made with, and regenerate all refs.
+
+## WebKit determinism
+
+Refs were generated twice in a row for `webkit` and `webkit-mobile`: all 26 PNGs byte-identical. Font pinning and the
+determinism script work unchanged under WebKit. No scenario is excluded for WebKit. If one turns flaky, add a per-scenario
+skip with a written reason; never raise the tolerance.
