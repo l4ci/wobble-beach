@@ -119,7 +119,7 @@ const uiCtx: UiContext = {
     get playerColor() { return S.playerColor; }, get botColorChoice() { return S.botColorChoice; }, get ballChoice() { return S.ballChoice; },
     get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get fx() { return S.fx; }, get vibration() { return S.vibration; },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
-    setMode: v => { S.mode = v; }, setSetsMode: v => { S.setsMode = v; }, setTurbo: v => { S.turbo = v; S.targetScore = v ? 10 : 15; },
+    setMode: v => { S.mode = v; }, setSetsMode: v => { S.setsMode = v; }, setTurbo: v => { S.turbo = v; },
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
   actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, openShop, buyItem, resumeGame, startMatch, toMainMenu, showTournament,

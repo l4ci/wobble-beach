@@ -32,7 +32,7 @@ export interface SessionDeps {
 }
 
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
-function rules(s: Session): R.RuleInputs { return { mode: s.mode, custom: s.custom, turbo: s.turbo, targetScore: s.targetScore, setsMode: s.setsMode }; }
+function rules(s: Session): R.RuleInputs { return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
 export function customOn(app: AppState): boolean { return R.customOn(rules(app.session)); }
 export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
 export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }

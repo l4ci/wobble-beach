@@ -7,9 +7,10 @@ import type { Device, FxFlags, Settings, TourPlayerSeed } from './types';
 
 const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
 
+/** The single source of defaults and of the field list: Session init, collect/apply and encode derive from it. */
 export function defaultSettings(): Settings {
   return {
-    level: 1, setsMode: 1, turbo: false, targetScore: 15,
+    level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
     muted: false, vibration: true,
@@ -38,7 +39,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (!st || typeof st !== 'object') return out;
   if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
   if (st.setsMode === 1 || st.setsMode === 3) out.setsMode = st.setsMode;
-  out.turbo = !!st.turbo; out.targetScore = out.turbo ? 10 : 15;
+  out.turbo = !!st.turbo;
   // legacy: devs not whitelisted
   if (Array.isArray(st.devs) && st.devs.length === 2) out.devs = [st.devs[0] as Device, st.devs[1] as Device];
   if (st.playerColor === 'random' || isColor(st.playerColor)) out.playerColor = st.playerColor;
@@ -56,12 +57,11 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   return out;
 }
 
+/** Writes exactly the fields of `defaultSettings()`, in its order; a new field needs no edit here. */
 export function encodeSettings(s: Settings): string {
-  return JSON.stringify({
-    level: s.level, setsMode: s.setsMode, turbo: s.turbo, devs: s.devs, playerColor: s.playerColor, botColorChoice: s.botColorChoice,
-    muted: s.muted, vibration: s.vibration, fx: s.fx, mode: s.mode, playerNames: s.playerNames, tourFormat: s.tourFormat,
-    ballChoice: s.ballChoice, coopProf: s.coopProf, custom: s.custom,
-  });
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(defaultSettings()) as (keyof Settings)[]) out[k] = s[k];
+  return JSON.stringify(out);
 }
 
 /** Seeds without per-tournament stats; the caller adds those. */

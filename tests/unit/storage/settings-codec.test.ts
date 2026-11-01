@@ -27,10 +27,6 @@ describe('decodeSettings', () => {
     const d = { ...D, playerNames: ['A', 'B'] as [string, string] };
     expect(decodeSettings(JSON.stringify({ playerNames: ['', 'C'] }), d).playerNames).toEqual(['A', 'C']);
   });
-  it('targetScore derives from turbo', () => {
-    expect(dec({ turbo: true }).targetScore).toBe(10);
-    expect(dec({ turbo: false }).targetScore).toBe(15);
-  });
   it('invalid JSON returns defaults', () => {
     expect(decodeSettings('{nope', D)).toEqual(D);
     expect(decodeSettings(null, D)).toEqual(D);

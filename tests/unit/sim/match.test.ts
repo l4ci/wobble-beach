@@ -7,7 +7,7 @@ import type { SimEvent } from '../../../src/sim/events';
 import { cfgFrom } from './helpers';
 
 const idle = (): PlayerInput => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
-const cfgFor = (mode: GameMode) => cfgFrom({ mode, custom: { ...CUSTOM_DEFAULT }, turbo: false, targetScore: 15, setsMode: 1 });
+const cfgFor = (mode: GameMode) => cfgFrom({ mode, custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
 const fresh = () => newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
 
 describe('stepMatch', () => {

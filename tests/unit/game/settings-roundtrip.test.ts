@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { createAppState } from '../../../src/game/state';
+import { applySettings, collectSettings, type MuteFlag } from '../../../src/game/settings-store';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { defaultSettings } from '../../../src/storage/settings-codec';
+import { seededRng } from '../../../src/sim/rng';
+import { CUSTOM_DEFAULT, effTarget, targetScore } from '../../../src/config/rules';
+import type { Settings } from '../../../src/storage/types';
+
+const newApp = () => createAppState({ rng: seededRng(7), ballStyleCount: 6 });
+
+/** Every field differs from its default, so a field missing in any mirror breaks the round-trip. */
+const CHANGED: Settings = {
+  level: 2, setsMode: 3, turbo: true,
+  devs: ['wasd', 'mouse'],
+  playerColor: 'Blau', botColorChoice: 'Rot',
+  muted: true, vibration: false,
+  fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
+  mode: 'tournament',
+  playerNames: ['Anna', 'Bob'],
+  tourFormat: 'double',
+  ballChoice: 4,
+  coopProf: ['p1', 'p2'],
+  custom: { ...CUSTOM_DEFAULT, on: true, points: 7 },
+};
+
+describe('Settings: eine Quelle, Round-Trip collect → encode → decode → apply', () => {
+  it('CHANGED weicht in jedem Feld vom Default ab', () => {
+    const d = defaultSettings() as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(CHANGED)) expect(v, k).not.toEqual(d[k]);
+  });
+
+  it('collectSettings liefert genau die Felder von defaultSettings (targetScore ist abgeleitet, kein Feld)', () => {
+    const app = newApp();
+    expect(Object.keys(collectSettings(app, { muted: false })).sort()).toEqual(Object.keys(defaultSettings()).sort());
+    expect('targetScore' in defaultSettings()).toBe(false);
+  });
+
+  it('frische Session entspricht den Defaults (außer den Zufallsnamen)', () => {
+    const app = newApp();
+    const audio: MuteFlag = { muted: false };
+    expect({ ...collectSettings(app, audio), playerNames: ['', ''] }).toEqual(defaultSettings());
+  });
+
+  it('jedes Feld überlebt den Weg über das MemoryRepository', async () => {
+    const src = newApp(); const srcAudio: MuteFlag = { muted: false };
+    applySettings(src, CHANGED, srcAudio);
+    expect(srcAudio.muted).toBe(true);
+    expect(src.session.tour.format).toBe('double');
+
+    const repo = new MemoryRepository(() => 'id');
+    await repo.saveSettings(collectSettings(src, srcAudio), []);
+    const loaded = await repo.loadSettings(collectSettings(newApp(), { muted: false }));
+
+    const dst = newApp(); const dstAudio: MuteFlag = { muted: false };
+    applySettings(dst, loaded!, dstAudio);
+    expect(collectSettings(dst, dstAudio)).toEqual(CHANGED);
+    expect(dst.session.ballStyle).toBe(4);   // applyBallChoice-Seiteneffekt bleibt
+  });
+
+  it('apply mutiert devs/fx/playerNames in place (Screens halten die Objekte)', () => {
+    const app = newApp(); const { devs, fx, playerNames } = app.session;
+    applySettings(app, CHANGED, { muted: false });
+    expect(app.session.devs).toBe(devs); expect(app.session.fx).toBe(fx); expect(app.session.playerNames).toBe(playerNames);
+    expect(devs).toEqual(['wasd', 'mouse']);
+  });
+});
+
+describe('targetScore ist eine Ableitung aus turbo', () => {
+  it('10 im Turbo, sonst 15; effTarget nutzt sie, Custom überschreibt', () => {
+    expect(targetScore(true)).toBe(10);
+    expect(targetScore(false)).toBe(15);
+    const r = { mode: 'bot' as const, custom: { ...CUSTOM_DEFAULT, points: 7 }, setsMode: 1 as const };
+    expect(effTarget({ ...r, turbo: true })).toBe(10);
+    expect(effTarget({ ...r, turbo: false })).toBe(15);
+    expect(effTarget({ ...r, mode: '2p', custom: { ...r.custom, on: true }, turbo: false })).toBe(7);
+  });
+});
