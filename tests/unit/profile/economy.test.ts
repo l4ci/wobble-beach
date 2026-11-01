@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { awardFor, gameAwards, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
-import { buildBracket, nextMatch } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
-import { tourRecord } from '../../../src/tournament/record';
+import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 
 const noSmash: [number, number] = [0, 0];
 
@@ -69,13 +68,11 @@ describe('tournamentAwards', () => {
   it('pays place 1 once, only when the tournament is done', () => {
     const t = newTournament('single');
     for (let i = 0; i < 4; i++) t.players.push({ name: 'P' + i, color: 'Orange', device: 'wasd', profileId: 'x' + i, stats: newPlayerStats() });
-    buildBracket(t, seededRng(1));
+    startRun(t, seededRng(1));
     let guard = 0;
     while (nextMatch(t) && guard++ < 20) {
       expect(tournamentAwards(t).every(a => a.gold === 0)).toBe(true);
-      const m = nextMatch(t)!;
-      t.cur = { a: t.players[m.a as number], b: t.players[m.b as number], m };
-      tourRecord(t, { winIdx: 0, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
+      recordResult(t, { winIdx: 0, score: [15, 7], sets: [1, 0], setsMode: 1, stats: ST });
     }
     expect(t.stage).toBe('done');
     const awards = tournamentAwards(t);

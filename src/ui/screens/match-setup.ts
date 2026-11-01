@@ -68,12 +68,12 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
   const input = (id: string) => $(id) as HTMLInputElement;
 
   function renderStep2(): void {
-    const two = s.twoHumans(), botsM = s.mode === 'bots', locked = s.menuMode === 'pause';
+    const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn0 = s.mode === 'tournament' && s.tour.cur;
     if (two && !tn0) a.applyCoopProfiles();
     const n0 = tn0 ? tn0.a.name : (s.mode === 'bots' ? 'Bot 1' : (s.profile && s.mode === 'bot') ? s.profile.name : s.playerNames[0]);
     const n1 = tn0 ? tn0.b.name : s.mode === 'bot' ? 'Bot' : s.mode === 'bots' ? 'Bot 2' : s.playerNames[1];
-    const c0 = tn0 ? COLORS[tn0.a.color][0] : s.blobColor(0), c1 = tn0 ? COLORS[tn0.b.color][0] : s.blobColor(1);
+    const c0 = tn0 ? COLORS[tn0.a.color][0] : ctx.query.blobColor(0), c1 = tn0 ? COLORS[tn0.b.color][0] : ctx.query.blobColor(1);
     $('m-vs').innerHTML = `<i style="color:${c0}">${esc(n0)}</i> vs <em style="color:${c1}">${esc(n1)}</em><small>${locked ? 'MATCH-SETUP · PAUSE' : 'MATCH-SETUP'}</small>`;
     $('m-play').textContent = locked ? 'WEITER' : 'ANPFIFF!';
     // Eigener Modus (nur Lokal Coop)
@@ -93,11 +93,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       chips($('cu-ball'), [{ value: 1, label: 'Normal' }, { value: 1.6, label: '🏀 Riesig' }, { value: 0.7, label: '🫧 Mini' }], custom.ball, v => custom.ball = v, locked);
       chips($('cu-touch'), [{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 99, label: '∞' }], custom.touches, v => custom.touches = v, locked);
     }
-    chips($('c-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setSetsMode(v), locked);
-    chips($('c-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.setTurbo(v), locked);
+    chips($('c-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setsMode = v, locked);
+    chips($('c-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.turbo = v, locked);
     chips($('c-ball'), ballOptions(ctx), s.ballChoice, a.applyBallChoice);   // auch im laufenden Spiel änderbar
     $('r-diff').style.display = two ? 'none' : '';
-    chips($('c-diff'), DIFF.map((d, i) => ({ value: i, label: d.name })), s.level, v => s.setLevel(v), locked);
+    chips($('c-diff'), DIFF.map((d, i) => ({ value: i, label: d.name })), s.level, v => s.level = v, locked);
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
     const inputChoice = two && hasFine && !!(s.mode === 'tournament' && s.tour.cur);
     $('m-input').style.display = inputChoice ? '' : 'none';
@@ -105,7 +105,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('m-names').style.display = (botsM || tn || two) ? 'none' : '';
     const coop = two && !tn;
     const pr = [s.mode === 'bot' ? s.profile : null, null];
-    if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.setPlayerColor(s.profile.color); }   // Gerät nur beim Moduswechsel/Profiländerung übernehmen
+    if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }   // Gerät nur beim Moduswechsel/Profiländerung übernehmen
     // Solo: eine Spieler-Zeile (Profil oder Name)
     const p0 = pr[0];
     $('r-prof1').hidden = coop || botsM || !p0; $('r-name1').hidden = coop || botsM || !!p0;
@@ -120,17 +120,17 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     if (coop) {
       const box = $('m-slots'); box.innerHTML = '';
       for (let i = 0; i < 2; i++) {
-        const p = s.profileAt(i), side = i as 0 | 1;
+        const p = ctx.query.profileAt(i), side = i as 0 | 1;
         box.appendChild(renderSlot(ctx, {
           label: 'Spieler ' + (i + 1), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
-          onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.setBotColorChoice('random'); else s.setPlayerColor('random'); a.applyColors(true); a.saveSettings(); renderStep2(); },
+          onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); },
           name: s.playerNames[i], onName: v => { if (v) { s.playerNames[i] = v; a.saveSettings(); } }, onRnd: () => { s.playerNames[i] = randomName(Math.random); a.saveSettings(); renderStep2(); },
           colors: colorOptions(ctx, i ? s.playerColor : s.botColorChoice), color: i ? s.botColorChoice : s.playerColor,
-          onColor: v => { if (i) s.setBotColorChoice(v); else s.setPlayerColor(v); a.applyColors(false); },
+          onColor: v => { if (i) s.botColorChoice = v; else s.playerColor = v; a.applyColors(false); },
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
-            s.coopProf[i] = v; const q = s.profileById(v);
+            s.coopProf[i] = v; const q = ctx.query.profileById(v);
             if (q) attachProfileDevice(s.devs, side, q.device, hasFine); else separateDevices(s.devs, side);
             a.applyCoopProfiles(); a.applyColors(false);
           },
@@ -148,24 +148,24 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], v => { s.devs[0] = v; if (two) separateDevices(s.devs, 0); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
     chips($('c-dev2'), deviceOptions(ctx, 1), s.devs[1], v => { s.devs[1] = v; separateDevices(s.devs, 1); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
     // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
-    if (s.mode === 'bot' || botsM) s.setBotColorChoice('random');
+    if (s.mode === 'bot' || botsM) s.botColorChoice = 'random';
     $('c-col1').parentElement!.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
     $('c-col2').parentElement!.style.display = (tn || s.mode === 'bot' || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
     $('c-col1').parentElement!.parentElement!.style.display = (tn || s.mode === 'bot' || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)
     $('m-step2').style.display = '';
-    chips($('c-col1'), colorOptions(ctx, s.botColorChoice), s.playerColor, v => { s.setPlayerColor(v); a.applyColors(false); });
-    chips($('c-col2'), colorOptions(ctx, s.playerColor), s.botColorChoice, v => { s.setBotColorChoice(v); a.applyColors(false); });
+    chips($('c-col1'), colorOptions(ctx, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
+    chips($('c-col2'), colorOptions(ctx, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
     ($('m-back') as HTMLElement).hidden = false; $('m-play').hidden = false;
   }
 
-  $('m-back').addEventListener('click', () => { if (s.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause')); } else ctx.router.show('m-sub'); });
+  $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause')); } else ctx.router.show('m-sub'); });
   $('m-settings2').addEventListener('click', () => a.showSettings('step2'));
   $('m-play').addEventListener('click', () => a.startMatch());
   $('m-resume').addEventListener('click', () => a.resumeGame());
   $('m-main').addEventListener('click', () => a.toMainMenu());
   [1, 2].forEach(i => {
     $('pf-edit' + i).addEventListener('click', () => a.showProfile('step2'));
-    $('pf-detach' + i).addEventListener('click', () => { s.coopProf[i - 1] = null; s.playerNames[i - 1] = randomName(Math.random); if (i === 2) s.setBotColorChoice('random'); else s.setPlayerColor('random'); a.applyColors(true); a.saveSettings(); renderStep2(); });
+    $('pf-detach' + i).addEventListener('click', () => { s.coopProf[i - 1] = null; s.playerNames[i - 1] = randomName(Math.random); if (i === 2) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); });
   });
   [1, 2].forEach(i => {
     $('n-name' + i).addEventListener('input', e => { s.playerNames[i - 1] = (e.target as HTMLInputElement).value.trim() || s.playerNames[i - 1]; a.saveSettings(); });

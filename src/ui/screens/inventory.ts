@@ -48,8 +48,8 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   }
   $('inv-slots').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button.chip'); if (!b) return;
-    if (b.dataset.item && itemById(b.dataset.item)) a.equipItem(b.dataset.item);
-    else if (b.dataset.slot) a.unequipSlot(b.dataset.slot as ItemSlot);
+    if (b.dataset.item && itemById(b.dataset.item)) ctx.profileActions.equip(b.dataset.item);
+    else if (b.dataset.slot) ctx.profileActions.unequip(b.dataset.slot as ItemSlot);
     render();
   });
   $('inv-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });

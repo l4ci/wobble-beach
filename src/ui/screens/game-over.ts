@@ -100,7 +100,7 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
     el, def,
     /** Pro Frame aufgerufen: Sichtbarkeit aus Phase/Modus ableiten, Buttons nur bei Moduswechsel neu bauen. */
     render() {
-      const { phase, mode } = ctx.session;
+      const { mode } = ctx.session, { phase } = ctx.query;
       const show = gameOverVisible(phase, mode);
       if (el.hidden === show) el.hidden = !show;
       if (!show) return;

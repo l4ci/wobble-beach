@@ -1,8 +1,6 @@
 import type { ScreenRouter } from './router';
 import { $ } from './dom';
-import type { ColorName } from '../data/colors';
-import type { CustomRules, GameMode } from '../config/rules';
-import type { Device, FxFlags, Profile, ProfileRef, ProfileStats } from '../storage/types';
+import type { Profile, ProfileRef, ProfileStats, Settings } from '../storage/types';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
@@ -13,54 +11,40 @@ import type { InventoryHandle } from './screens/inventory';
 import type { ShopHandle } from './screens/shop';
 
 /**
- * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
- * (`devs`, `playerNames`, `coopProf`, `custom`, `tour`) are the live originals and are mutated in
- * place; primitives are written through the typed setters. Task 16 moves this state into game/.
+ * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
+ * Felder sind live und werden direkt gelesen und geschrieben, Arrays und Objekte (`devs`, `playerNames`,
+ * `coopProf`, `custom`, `fx`, `tour`) werden an Ort und Stelle mutiert. Ein neues Settings-Feld ist ohne Änderung
+ * hier und im Wiring sichtbar, sobald es im Pick unten steht.
+ * Invariante (geprüft in tests/unit/ui/session-view.test.ts): `Session` ist dem Typ zuweisbar. Abgeleitete Werte
+ * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
-export interface SessionView {
-  readonly profile: Profile | null;
-  readonly profiles: readonly Profile[];
+export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
+  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration'> {
+  profile: Profile | null;
+  profiles: Profile[];
   /** Statistik je Profil-ID (live). */
-  readonly stats: Record<string, ProfileStats>;
-  readonly tour: Tournament;
-  readonly phase: string;
+  stats: Record<string, ProfileStats>;
+  tour: Tournament;
   /** Phase vor der Pause (null, wenn nie pausiert). */
   readonly pausedFrom: string | null;
-  readonly mode: GameMode;
-  readonly setsMode: 1 | 3;
-  readonly turbo: boolean;
-  readonly level: number;
-  readonly playerColor: ColorName | 'random';
-  readonly botColorChoice: ColorName | 'random';
-  readonly ballChoice: number | 'random';
-  readonly menuMode: 'start' | 'pause';
-  readonly custom: CustomRules;
-  readonly devs: [Device, Device];
-  readonly playerNames: [string, string];
   /** Award des letzten Spiels je Seite (neues Tupel pro Spiel). */
   readonly lastAwards: readonly [GameAwardView | null, GameAwardView | null];
-  readonly coopProf: [ProfileRef, ProfileRef];
-  /** Live display flags, toggled in place by the settings screen. */
-  readonly fx: FxFlags;
-  readonly vibration: boolean;
+}
+
+/** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
+export interface SessionQuery {
+  readonly phase: string;
+  readonly menuMode: 'start' | 'pause';
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
   blobColor(i: number): string;
-  setMode(m: GameMode): void;
-  setSetsMode(v: 1 | 3): void;
-  /** Also derives the target score (10 with turbo, else 15). */
-  setTurbo(v: boolean): void;
-  setLevel(v: number): void;
-  setPlayerColor(v: ColorName | 'random'): void;
-  setBotColorChoice(v: ColorName | 'random'): void;
-  setVibration(v: boolean): void;
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
 export type SettingsFrom = 'step1' | 'step2' | 'pause';
 
-/** Commands the screens trigger that still live in app.js (game flow, profile and settings views). */
+/** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
   saveSettings(): void;
   applyColors(reroll: boolean): void;
@@ -80,34 +64,38 @@ export interface UiActions {
   toMainMenu(): void;
   showTournament(): void;
   applyProfileToPlayer1(): void;
-  /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
-  setProfileName(name: string): void;
-  setProfileColor(color: Profile['color']): void;
-  setProfileBall(ball: Profile['ball']): void;
-  setProfileCountry(country: string): void;
-  setProfileDevice(device: Profile['device']): void;
-  /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
-  resetActiveStats(): void;
   /** Bumps a hidden-achievement counter on the active profile. */
   secret(key: string): void;
-  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
-  newProfile(): Profile;
-  switchProfile(id: string): void;
-  /** Removes the active profile (callers check there is more than one), activates the first remaining one. */
-  deleteActiveProfile(): Profile;
-  /** Onboarding finished: creates and activates the profile (the screen switches the view). */
-  createProfile(draft: OnboardDraft): Profile;
   newGame(): void;
   /** Spielende: neue Runde mit gleichem Setup (Turnier: zurück zum Spielplan). */
   newRound(): void;
   /** Spielende: Hauptmenü. */
   exitToMenu(): void;
-  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
-  equipItem(id: string): void;
-  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
-  unequipSlot(slot: ItemSlot): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
+}
+
+/** Profil-Operationen (bereitgestellt von app/profile-service.ts): ändern, anlegen, wechseln, ausrüsten; speichern und wenden die Folgen an. */
+export interface ProfileActions {
+  /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
+  setName(name: string): void;
+  setColor(color: Profile['color']): void;
+  setBall(ball: Profile['ball']): void;
+  setCountry(country: string): void;
+  setDevice(device: Profile['device']): void;
+  /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
+  resetStats(): void;
+  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
+  create(): Profile;
+  switchTo(id: string): void;
+  /** Removes the active profile (callers check there is more than one), activates the first remaining one. */
+  deleteActive(): Profile;
+  /** Onboarding finished: creates and activates the profile (the screen switches the view). */
+  createFromDraft(draft: OnboardDraft): Profile;
+  /** Inventar: besessenes Item ausrüsten; Menüfigur wechselt sofort, Profil wird gespeichert. */
+  equip(id: string): void;
+  /** Inventar: Slot leeren (Kopfform fällt auf den Standard zurück). */
+  unequip(slot: ItemSlot): void;
 }
 
 /** Lazy handles of mounted screens; callbacks access them after all screens have mounted. */
@@ -123,7 +111,9 @@ export interface ScreenRegistry {
 export interface UiContext {
   router: ScreenRouter;
   session: SessionView;
+  query: SessionQuery;
   actions: UiActions;
+  profileActions: ProfileActions;
   screens: ScreenRegistry;
   hasFine: boolean;
   hasCoarse: boolean;
