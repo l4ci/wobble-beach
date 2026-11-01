@@ -18,7 +18,7 @@ describe('blob cosmetics', () => {
 
   it('never adds sim faces when scoring, ending or restarting a match', () => {
     const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
-    const cfg = cfgFrom({ mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, targetScore: 2, setsMode: 1 });
+    const cfg = cfgFrom({ mode: '2p', custom: { ...CUSTOM_DEFAULT, on: true, points: 2 }, turbo: false, setsMode: 1 });   // Ziel 2 über Custom-Regeln, targetScore ist seit #37 abgeleitet
     m.phase = 'play'; m.score = [0, 1];
     pointFor(m, 1, cfg, [], 'Boden');
     expect(m.phase).toBe('over');

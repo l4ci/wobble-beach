@@ -1,7 +1,7 @@
 import type { GameMode } from '../config/rules';
 import { QUIPS, quip } from '../data/quips';
 import type { HudState } from '../render/hud';
-import type { MatchStats, Side } from '../sim/types';
+import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
 
@@ -29,7 +29,7 @@ export interface EffectSinks {
   sandSpray(x: number, n: number, big: boolean): void;
   /** A blob touched the ground at x: nearby gimmicks (sandcastle) react in the same tick. */
   landNear(x: number): void;
-  onGameOver(winner: Side, stats: MatchStats): void;
+  onGameOver(winner: Side): void;
   /** After `hud.zoomFx = null`: the host picks the next ball style. */
   onNextSet(): void;
   onMatchRestarted(): void;
@@ -67,7 +67,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         break;
       }
       case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;
-      case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner, e.stats); break;
+      case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
       case 'nextSet': resetFaces(s.faces); hud.zoomFx = null; s.onNextSet(); break;
       case 'countdownTick': hud.zoomFx = { text: String(e.n), color: '#ffffff', t: 0 }; s.beep(660, 0.08, 'triangle', 0.1); break;
       case 'serveStart': resetFaces(s.faces); hud.zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; s.beep(990, 0.18, 'triangle', 0.12); break;

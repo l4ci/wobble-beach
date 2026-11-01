@@ -7,7 +7,7 @@ import type { SimEvent } from '../../../src/sim/events';
 import { cfgFrom } from './helpers';
 
 const idle = (): PlayerInput => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
-const cfgFor = (mode: GameMode) => cfgFrom({ mode, custom: { ...CUSTOM_DEFAULT }, turbo: false, targetScore: 15, setsMode: 1 });
+const cfgFor = (mode: GameMode) => cfgFrom({ mode, custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
 const fresh = () => newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
 
 describe('stepMatch', () => {
@@ -62,5 +62,19 @@ describe('stepMatch', () => {
     for (let i = 0; i < 180; i++) ev.push(...stepMatch(m, cfg, [idle(), idle()], rng).filter(e => e.kind === 'countdownTick' || e.kind === 'serveStart'));
     expect(ev).toEqual([{ kind: 'countdownTick', n: 2 }, { kind: 'countdownTick', n: 1 }, { kind: 'serveStart' }]);
     expect(m.phase).toBe('serve');
+  });
+  it('#14: a touch in the game-over tick counts nowhere (HUD stats stay equal to the stats of the ending)', () => {
+    const m = fresh(), cfg = cfgFor('2p');
+    // Blob 0 fouls (too many touches) and ends the game; blob 1 overlaps the ball in the same tick.
+    m.phase = 'play'; m.score = [3, 14]; m.sets = [0, 0];
+    m.blobs[0].x = 362; m.blobs[1].x = 438;   // innermost positions beside the net
+    m.ball.x = 380; m.ball.y = m.blobs[0].y - 60; m.ball.vx = 0; m.ball.vy = 0; m.ball.lastHitBy = 0;
+    m.touches = [cfg.maxTouches, 0];
+    const ev = stepMatch(m, cfg, [idle(), idle()], seededRng(1));
+    expect(ev.filter(e => e.kind === 'gameOver')).toEqual([{ kind: 'gameOver', winner: 1 }]);   // no stats copy (AC-2)
+    expect(m.phase).toBe('over');
+    expect(ev.filter(e => e.kind === 'hit').map(e => (e as { idx: number }).idx)).toEqual([0]);
+    expect(m.stats.touches).toEqual([1, 0]);
+    expect(m.stats.rally).toBe(1);
   });
 });

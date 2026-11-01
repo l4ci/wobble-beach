@@ -86,7 +86,11 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput,
   if (m.phase === 'play') {
     m.playSeconds += 1 / 60;
     updateBall(m, cfg, out);
-    if (m.phase === 'play') { blobBallCollision(m, 0, cfg, rng, out); blobBallCollision(m, 1, cfg, rng, out); }
+    if (m.phase === 'play') {
+      blobBallCollision(m, 0, cfg, rng, out);
+      // A touch by blob 0 can end the game (foul on match point); a touch in the game-over tick counts nowhere (#14).
+      if ((m.phase as MatchState['phase']) !== 'over') blobBallCollision(m, 1, cfg, rng, out);   // cast: TS keeps the 'play' narrowing across the call
+    }
   } else if (m.phase === 'point' || m.phase === 'setend' || m.phase === 'over') {
     // Abgepfiffener Ball rollt aus (auch nach Spielende; die Spieler stehen dann still)
     ball.vy = Math.min(ball.vy + ballG(cfg), MAX_FALL); ball.x += ball.vx * 0.3; ball.y += ball.vy;

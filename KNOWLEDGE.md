@@ -21,6 +21,8 @@ Sim-Reinheit: `src/sim` zieht Zufall nur über den injizierten `Rng` (drei Stell
 
 Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10). Profile sind reine Identität (`bv.identities`), Statistik liegt je Profil in `bv.stats.<id>` (`stats-codec`), Erfolge werden nur aus der Statistik abgeleitet (`achTiers`/`unlocksBetween`). `bv.profiles` und `bv.profile` sind eingefrorene Migrationsquellen: `KvRepository.loadProfiles` migriert einmalig, `bv.identities` ist der Commit-Marker, die Quellen werden nie geschrieben (ein Revert liest sie weiter).
 
+Settings: `defaultSettings()` (`storage/settings-codec`) ist die einzige Quelle für Feldliste und Defaults. `Session` erbt die Felder von `Settings` (ohne `muted`, `tourFormat`), `encodeSettings`, `collectSettings` und `applySettings` laufen über die Feldliste; neu pro Feld: Typ, Default, Validierung im Decoder. `targetScore` ist `config/rules.targetScore(turbo)`, kein Feld.
+
 UI: Router + Screens + Komponenten. Ein Screen ist Template + Handler + `render()`, Full-Re-Render wie im Original (D03).
 
 ## Entscheidungen D01–D28
@@ -96,3 +98,4 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - Golden-Fixtures für `tests/unit` stammen aus einer instrumentierten Kopie des Originals: `pnpm gen:golden` (D11).
 - Server: `serve.mjs` bedient `process.cwd()` auf `PORT` (Default 4173); Playwright startet ihn immer selbst (`reuseExistingServer: false`) und bricht ab, wenn der Port belegt ist. Zwei Suites parallel: `PORT=4174 pnpm test:visual` im zweiten Checkout.
 - `tests/visual/smoke.spec.ts` läuft mit echter Uhr gegen den Build. Ablauf: Onboarding, Bot-Match, Pause, Einstellungen, Profil-Statistik; dazu ein Touch-Drag auf `#stick` (Mobile). Fehler: jeder `pageerror` oder `console.error`.
+- Physik-Override (#51/#52): `make-legacy-harness.mjs` setzt in der instrumentierten Kopie `BALL_R0` 26.4, `BLOB_SPEED` 5.46, `BLOB_JUMP` -14.91 (legacy/ bleibt unverändert); Golden-Fixtures und Pixel-Szenarien mit Ball/Blob-Bewegung beschreiben die neue Physik.
