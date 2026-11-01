@@ -1292,6 +1292,45 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     expect(await inner.loadStreak(2)).toEqual({ cur: 1, best: 1 });
   });
 
+  /** Rewrite the persisted stamp of `key` as T4 wrote it: pending, no `prev`, no `presync`. */
+  const asT4 = (kv: MapKv, key: string) => {
+    const sync = JSON.parse(kv.m.get('bv.sync')!);
+    const { t, h } = sync.stamps[key];
+    sync.stamps[key] = { t, h, pending: true };
+    kv.m.set('bv.sync', JSON.stringify(sync));
+  };
+
+  it('pre-T5 metadata: an unproven pending stamp without prev or presync is pre-sync data; the seed keeps A over an older remote', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta: kv });
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // A, unstamped
+    fail.set = k => k === 'bv.streak.2';
+    expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: false, reason: 'local' }); // C never landed
+    fail.set = () => false;
+    asT4(kv, 'streak:2');
+    expect(JSON.parse(kv.m.get('bv.sync')!).stamps['streak:2']).toEqual({ t: 1000, h: expect.any(String), pending: true });
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 500 }); // older B
+    env.now = 3000;
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 4, best: 4 });
+    expect(transport.server.get('streak:2')).toEqual({ key: 'streak:2', body: { cur: 4, best: 4 }, updatedAt: 3000 }); // seed stamp
+  });
+
+  it('pre-T5 metadata: a proven pending stamp keeps its own version', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta: kv });
+    await inner.saveStreak(2, { cur: 4, best: 4 });
+    fail.get = k => k === 'bv.streak.2'; // C lands, its confirmation read fails
+    expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: true });
+    fail.get = () => false;
+    asT4(kv, 'streak:2');
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 500 });
+    env.now = 3000;
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+    expect(transport.server.get('streak:2')).toEqual({ key: 'streak:2', body: { cur: 9, best: 9 }, updatedAt: 1000 }); // its own t
+  });
+
   it('stops after a bounded number of pages when the server cursor never settles', async () => {
     const { repo, transport } = setup();
     let n = 0;

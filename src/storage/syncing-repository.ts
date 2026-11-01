@@ -166,11 +166,12 @@ export class SyncingRepository implements SaveRepository {
   }
 
   /**
-   * One-time upload of what already exists locally: every profile, stats and streak document without a stamp or mark gets
-   * one stamp (a single clock reading) and a mark (an existing mark is kept), then the `seeded` marker follows. A crash
-   * in between re-seeds, which skips keys that already carry a stamp, so nothing is stamped newer or pushed twice. The seed stays incomplete
-   * (no marker; returns false) while the profile list or any existing document is unreadable: the readable ones are
-   * stamped and marked, the rest are seeded on a later boot.
+   * One-time upload of what already exists locally: every existing profile, stats and streak body that is pre-sync data
+   * (`isPresync`: no stamp, or a pending stamp over pre-sync data whose write did not land) gets one stamp (a single
+   * clock reading) and a mark (an existing mark is kept), then the `seeded` marker follows. A crash in between re-seeds,
+   * which skips keys that already carry a proven version, so nothing is stamped newer or pushed twice. The seed stays
+   * incomplete (no marker; returns false) while the metadata, the profile list or any existing document is unreadable:
+   * the readable ones are stamped and marked, the rest are seeded on a later boot.
    */
   private seed(): Promise<boolean> {
     if (this.seeded) return Promise.resolve(true);
@@ -372,6 +373,8 @@ export class SyncingRepository implements SaveRepository {
    * A save that cannot read the stored body carries the replaced pending proofs (newest first, one per body) so 2/3
    * still hold. Proofs are only ever dropped by a successful read that resolves them, or never added because the save
    * is refused: past MAX_PROOFS unresolved proofs a save returns a `local` failure without touching outbox or document.
+   * Every pending stamp (save or adoption) is written with `prev` or `presync`; one loaded with neither is pre-T5
+   * metadata and means pre-sync data under it (migrated to `presync` on load).
    */
 
   /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
@@ -510,12 +513,12 @@ export class SyncingRepository implements SaveRepository {
     if (version !== undefined && this.dirty.get(key) === version) { this.dirty.delete(key); this.blocked.delete(key); }
   }
 
-  /** Write a winning server document into the inner store without marking it, and take over its stamp. */
   /**
    * Write-ahead like a save: the remote version is recorded as a pending stamp (hash of what will be stored, `prev` = the
    * proven version of the current body) before the body is written. Stamp write fails: nothing is adopted. Body write
    * fails: the hash does not match and the old body keeps its version via `prev`. Body written: the hash proves the
-   * remote version without any further metadata write. `current` is the raw local state read under the same lock.
+   * remote version without any further metadata write. `current` is the raw local state read under the same lock. The
+   * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
   private async adopt(doc: SyncDoc, current: { body: unknown } | null | 'corrupt'): Promise<boolean> {
     const [kind, id] = split(doc.key);
@@ -523,7 +526,7 @@ export class SyncingRepository implements SaveRepository {
     const h = docHash(doc.key, stored);
     const old = this.stamps.get(doc.key);
     const prev = current === 'corrupt' ? undefined : provenVersion(old, docHash(doc.key, current === null ? null : current.body));
-    const presync = prev === undefined && current !== null && current !== 'corrupt' && (!old || !!old.presync);
+    const presync = prev === undefined; // every pending stamp this version writes carries `prev` or `presync`
     this.stamps.set(doc.key, { t: doc.updatedAt, h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(presync ? { presync: true as const } : {}) });
     if (!this.writeOutbox()) {
       if (old) this.stamps.set(doc.key, old); else this.stamps.delete(doc.key);
@@ -644,19 +647,19 @@ function pushTime(s: Stamp | undefined, h: string): number {
 }
 
 /**
- * The version proven for a stored body with hash `h`: a confirmed stamp's `t`, a pending stamp's own or carried proof
- * that matches, else its `prev` (the stored body is the previously confirmed one). `undefined` when there is none: no
- * stamp, or a pending stamp with neither a matching proof nor a `prev`, so the body was never versioned here.
- */
-/**
  * Pre-sync data: a body with no proven version whose stamp is absent or records that the body under it was pre-sync. It
- * gets the seed's semantics (a clock reading). An unproven stamp without `prev` and without `presync` cannot arise from
- * this layer (saves and adoptions record `prev` whenever a versioned body existed); it falls back to 0 as in T4.
+ * gets the seed's semantics (a clock reading). Every pending stamp this version writes carries `prev` or `presync`, and
+ * one loaded without either is pre-T5 metadata that `readStamp` migrates to `presync`.
  */
 function isPresync(s: Stamp | undefined, h: string): boolean {
   return provenVersion(s, h) === undefined && (!s || !!s.presync);
 }
 
+/**
+ * The version proven for a stored body with hash `h`: a confirmed stamp's `t`, a pending stamp's own or carried proof
+ * that matches, else its `prev` (the stored body is the previously confirmed one). `undefined` when there is none: no
+ * stamp, or a pending stamp with neither a matching proof nor a `prev`, so the body was never versioned here.
+ */
 function provenVersion(s: Stamp | undefined, h: string): number | undefined {
   if (!s) return undefined;
   if (!s.pending) return s.t;
@@ -714,7 +717,9 @@ function readStamp(v: unknown): Stamp | null {
   if (v.pending !== true) return { t, h: v.h };
   const s: Stamp = { t, h: v.h, pending: true };
   if (Number.isFinite(v.prev)) s.prev = v.prev as number;
-  if (v.presync === true) s.presync = true;
+  // Pre-T5 metadata: T4 wrote pending stamps over unstamped bodies with neither `prev` nor `presync`. This version always
+  // writes one of them, so such a stamp means pre-sync data under it. A proven write is unaffected: its hash matches first.
+  if (v.presync === true || s.prev === undefined) s.presync = true;
   if (Array.isArray(v.proofs)) {
     const proofs = v.proofs.filter((p): p is Proof => isRecord(p) && Number.isFinite(p.t) && typeof p.h === 'string')
       .map(p => ({ t: p.t, h: p.h }));
