@@ -12,7 +12,8 @@ export interface BlobEnv {
   palette: Palette; skin: Skin; face: FaceKind;
 }
 
-const PART_ORDER = ['head-top', 'waist', 'eye-line'] as const;   // eye-line-Teile liegen über dem Gesicht
+/** Haar unter Kopf-Teilen (Hut deckt Haar); Mund-Teile nach dem Gesicht und vor der Augenlinie (Bart und Brille überdecken sich nicht); eye-line-Teile liegen über dem Gesicht. */
+const PART_ORDER = ['hair', 'head-top', 'waist', 'mouth', 'eye-line'] as const;
 
 export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: number, env: BlobEnv): void {
   const { shadows, frame, phase, ball, look, palette, skin } = env;

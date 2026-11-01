@@ -3,7 +3,7 @@ import type { SkinRef } from '../storage/types';
 
 export interface Tint { fill: string; edge: string }
 
-export type ItemSlot = 'headShape' | 'head-top' | 'eye-line' | 'waist';
+export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'waist';
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }

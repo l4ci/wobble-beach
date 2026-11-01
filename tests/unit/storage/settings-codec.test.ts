@@ -38,6 +38,11 @@ describe('decodeSettings', () => {
     expect(decodeSettings('{nope', D)).toEqual(D);
     expect(decodeSettings(null, D)).toEqual(D);
   });
+  it('accepts the 12 newer colour names and rejects unknown ones', () => {
+    expect(dec({ playerColor: 'Schwarz', botColorChoice: 'Hellblau' })!).toMatchObject({ playerColor: 'Schwarz', botColorChoice: 'Hellblau' });
+    expect(dec({ botColorChoice: 'Magenta' })!.botColorChoice).toBe(D.botColorChoice);
+    expect(decodeTourPlayers(JSON.stringify([{ name: 'A', color: 'Navy' }, { name: 'B', color: 'Magenta' }]))!.map(p => p.color)).toEqual(['Navy', 'Orange']);
+  });
   it('validates ballChoice, colors, mode, fx', () => {
     expect(dec({ ballChoice: 14 }).ballChoice).toBe('random');
     expect(dec({ ballChoice: 1.5 }).ballChoice).toBe('random');

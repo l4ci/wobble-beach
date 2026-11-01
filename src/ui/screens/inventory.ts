@@ -22,10 +22,13 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
+/** Tabs ohne Items blendet render() aus (Haar und Mund haben noch keine). */
 const SLOTS: readonly { slot: ItemSlot; label: string; ic: string }[] = [
   { slot: 'headShape', label: 'Kopfform', ic: '🥚' },
+  { slot: 'hair', label: 'Haar', ic: '💇' },
   { slot: 'head-top', label: 'Kopf', ic: '🧢' },
   { slot: 'eye-line', label: 'Augen', ic: '🕶️' },
+  { slot: 'mouth', label: 'Mund', ic: '👄' },
   { slot: 'waist', label: 'Hüfte', ic: '🌺' },
 ];
 
@@ -93,7 +96,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = `${itemById(preview)!.price} Gold`;
       const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled;
     }
-    $('inv-cats').innerHTML = SLOTS.map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}"><span class="ic">${c.ic}</span>${c.label}</button>`).join('');
+    $('inv-cats').innerHTML = SLOTS.filter(c => ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}"><span class="ic">${c.ic}</span>${c.label}</button>`).join('');
     const none = cat === 'headShape' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>Keins</b></button></div>`;
     $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory }).map(tileHtml).join('');

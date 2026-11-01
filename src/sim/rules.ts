@@ -1,4 +1,5 @@
 import type { PointWhy, SimEvent } from './events';
+import { DEUCE_MARGIN } from '../config/constants';
 import { opp } from './side';
 import type { MatchConfig, MatchState, Side } from './types';
 
@@ -8,7 +9,7 @@ export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEve
   m.score[idx]++;
   m.server = idx;
   const lead = Math.abs(m.score[0] - m.score[1]);
-  const setWon = (m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? 2 : 1);
+  const setWon = (m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? DEUCE_MARGIN : 1);
   const need = Math.floor(cfg.sets / 2) + 1;
   const ends = setWon ? (m.sets[idx] + 1 >= need ? 'game' : 'set') : undefined;
   out.push({ kind: 'point', winner: idx, reason: why, greedy, ...(ends && { ends }), x: m.ball.x, y: m.ball.y });

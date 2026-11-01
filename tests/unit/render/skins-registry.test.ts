@@ -38,7 +38,7 @@ describe('PARTS', () => {
     expect(Object.keys(PARTS).sort()).toEqual(['cap', 'headband', 'lei', 'sunglasses']);
     for (const [id, part] of Object.entries(PARTS)) {
       expect(part.id).toBe(id);
-      expect(['head-top', 'eye-line', 'waist']).toContain(part.anchor);
+      expect(['hair', 'head-top', 'eye-line', 'mouth', 'waist']).toContain(part.anchor);
     }
     expect(PARTS.sunglasses.anchor).toBe('eye-line');
     expect(PARTS.cap.anchor).toBe('head-top');
