@@ -42,6 +42,8 @@ export interface ProfileStats {
   shutouts: number; comebacks: number; turboWins: number; bo3Wins: number; cleanWins: number; maxSmashGame: number;
   /** Geheimerfolg-Zähler, Schlüssel = Erfolgs-ID (sun, turtle, fish, ...). */
   secret: Record<string, number>;
+  /** Economy: ganze Zahlen >= 0. Level wird aus `xp` abgeleitet (profile/economy), nie gespeichert. */
+  gold: number; xp: number;
 }
 
 export interface Profile {
@@ -52,4 +54,6 @@ export interface Profile {
   ball: number | 'random';
   country: string;
   skin: SkinRef;
+  /** Besessene Item-IDs (Katalog folgt mit dem Shop); unbekannte IDs filtert erst der Katalog. */
+  inventory: string[];
 }

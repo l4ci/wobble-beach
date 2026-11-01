@@ -1,6 +1,7 @@
 import { COLORS } from '../data/colors';
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from './skin';
+import { normStats } from './stats-codec';
 import type { Device, Profile, ProfileStats, SkinRef } from './types';
 
 export { newProfileStats };
@@ -25,6 +26,7 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     ball: o.ball ?? 'random',
     country: o.country || 'DE',
     skin: normSkin(o.skin),
+    inventory: Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : [],
   };
 }
 
@@ -54,7 +56,7 @@ export function splitNestedProfiles(rawNested: string | null, rawLegacyProfile: 
       const p = normProfile(raw, newId);
       if (!p) continue;
       profiles.push(p);
-      stats[p.id] = Object.assign(newProfileStats(), raw.stats || {});
+      stats[p.id] = normStats(raw.stats);
     }
     return { profiles, stats };
   } catch {

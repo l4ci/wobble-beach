@@ -6,6 +6,7 @@ import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide } from '../profile/stats';
+import { applyAward, gameAwards, tournamentAwards } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
@@ -85,9 +86,11 @@ export function secret(key: string, n = 1): void {
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, turbo: S.turbo, setsMode: S.setsMode, hour: new Date().getHours() };
+  const profiles = [profileAt(0), profileAt(1)] as const;
+  const awards = gameAwards({ winner: result.winner, score: match.score, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
   for (let i = 0; i < 2; i++) {
-    const p = profileAt(i); if (!p) continue;
-    mutateStats(p, S.mode === '2p', st => recordProfileSide(st, i as 0 | 1, result));
+    const p = profiles[i], award = awards[i]; if (!p) continue;
+    mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, result); if (award) applyAward(st, award); });
   }
 }
 
@@ -95,7 +98,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
 export function tourRecord(winIdx: number, ms: MatchStats): void {
   tourRecordPure(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
   if (tour.stage === 'done') {
-    const first = podium(tour).first;
-    tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { st.tournaments++; if (first === i) st.tournamentWins++; }); });
+    const first = podium(tour).first, awards = tournamentAwards(tour);
+    tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { st.tournaments++; if (first === i) st.tournamentWins++; applyAward(st, awards[i]); }); });
   }
 }

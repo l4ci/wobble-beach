@@ -37,7 +37,7 @@ describe('profile codec', () => {
     const p = normProfile({ name: 'X'.repeat(30), color: 'Nope', stats: { games: 4 }, ach: { games: 2 }, junk: 1 }, id)!;
     expect(p.color).toBe('Orange');
     expect(p.name).toHaveLength(18);
-    expect(Object.keys(p).sort()).toEqual(['ball', 'color', 'country', 'device', 'id', 'name', 'skin']);
+    expect(Object.keys(p).sort()).toEqual(['ball', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']);
     expect(p).toMatchObject({ device: 'auto', ball: 'random', country: 'DE' });
     expect(p.id).toMatch(/^gen/);
   });
@@ -60,5 +60,10 @@ describe('profile codec', () => {
     expect(p.skin).toEqual({ id: 'plain', parts: ['cap'] });
     const r = decodeProfiles(encodeProfiles([p]), null, id);
     expect(r.profiles[0].skin).toEqual({ id: 'plain', parts: ['cap'] });
+  });
+  it('normProfile: inventory defaults to [] and keeps only strings', () => {
+    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual([]);
+    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['cap', 'lei']);
+    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual([]);
   });
 });
