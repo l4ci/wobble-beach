@@ -6,7 +6,7 @@ import type { BotState, MatchState, PlayerInput } from '../../../src/sim/types';
 import { cfgFrom, loadGolden } from './helpers';
 
 type Tick = { frame: number; state: string; score: [number, number]; draws: number; ball: number[]; blobs: number[][] };
-type Full = Record<string, unknown> & Tick & { bots: BotState[]; blobs: Record<string, unknown>[] };
+type Full = Record<string, unknown> & { frame: number; score: [number, number]; bots: BotState[]; blobs: Record<string, unknown>[] };
 interface BotsRun {
   seed: number;
   config: { mode: 'bots'; level: number; setsMode: 1 | 3; turbo: boolean; targetScore: number; custom: CustomRules; MAX_TOUCHES: number; BALL_R: number };
@@ -26,11 +26,11 @@ function tick(m: MatchState, draws: number): Tick {
 /** Same projection as `snap(true)`. */
 function full(m: MatchState, draws: number): Full {
   return {
-    ...tick(m, draws), sets: [...m.sets], touches: [...m.touches], server: m.server, hitStop: m.hitStop, timer: m.timer, countdownN: m.countdownN,
+    frame: m.frame, state: m.phase, score: [...m.score], draws, sets: [...m.sets], touches: [...m.touches], server: m.server, hitStop: m.hitStop, timer: m.timer, countdownN: m.countdownN,
     trailLen: m.trail.length, ball: { ...m.ball },
     blobs: m.blobs.map(b => Object.fromEntries(BLOB_KEYS.map(k => [k, k === 'face' && b.face ? { type: b.face.type, t: b.face.t } : b[k]]))),
     bots: m.bots.map(o => ({ ...o })), stats: JSON.parse(JSON.stringify(m.stats)), maxDeficit: [...m.maxDeficit], playSeconds: m.playSeconds,
-  } as Full;
+  };
 }
 
 /** Legacy left landT/atWall undefined (recorded as null) until first written; the port starts them at -1/false. */
