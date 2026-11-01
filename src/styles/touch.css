@@ -31,3 +31,4 @@
   #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;opacity:.6;pointer-events:none}
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
+  #gameover:not([hidden]) ~ #help{visibility:hidden}
