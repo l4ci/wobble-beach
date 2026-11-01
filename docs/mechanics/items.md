@@ -18,3 +18,5 @@ Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten 
 | soldierhelmet | head-top | 100 | grau, braun | 60 |
 | wizard | head-top | 100 | blau, rot, gelb | 60 |
 | lei | waist | 100 | rot, gelb, lila | 60 |
+| piratebelt | waist | 100 | blau, lila, gelb | 60 |
+| leatherbelt | waist | 100 | schwarz, braun | 60 |
