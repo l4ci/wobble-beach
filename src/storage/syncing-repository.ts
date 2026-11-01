@@ -60,8 +60,8 @@ const MAX_PAGES = 1000;
  * Writes locally first (the inner repository is the source of truth) and pushes the current local content of every
  * marked key.
  *
- * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; instances share the value, see `mergeOutbox`) and `stamps`
- * (the `updatedAt` per key). One `bv.sync` write marks a key and records its pending stamp before the document is
+ * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; instances share the value, see
+ * `mergeOutbox`) and `stamps` (the `updatedAt` per key). One `bv.sync` write marks a key and records its pending stamp before the document is
  * written; a second one confirms the stamp afterwards. Push reads `meta`, the raw store under the inner repository,
  * never the decoding loads, which turn absent or corrupt data into defaults.
  */
