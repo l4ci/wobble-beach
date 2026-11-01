@@ -1,8 +1,6 @@
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
-import { encodeProfiles } from './profile-codec';
-import { encodeStats } from './stats-codec';
 import { validateDoc, wins } from './sync-docs';
 import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
@@ -18,9 +16,9 @@ export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
 
 /**
  * A document's `updatedAt`, written into `bv.sync` together with its mark, before the document itself.
- * Pending (`pending: true`): the write is announced but not confirmed; `h` is the hash of the intended body, computed
- * from the exact string the write stores (`'del'` for a deletion), so the stored body proves whether the write
- * happened. `prev` is the last confirmed `t` of the key, if the outbox had one. Confirmed: `h` is the hash of the body
+ * Pending (`pending: true`): the write is announced but not confirmed; `h` is the proof hash (`docHash`) of the
+ * intended body (`'del'` for a deletion), so the stored body proves whether the write happened, whatever later list
+ * rewrites did to its serialisation. `prev` is the last confirmed `t` of the key, if the outbox had one. Confirmed: `h` is the hash of the body
  * that was written (`'del'` for a removal).
  */
 interface Stamp { t: number; h: string; pending?: true; prev?: number }
@@ -91,9 +89,8 @@ export class SyncingRepository implements SaveRepository {
     return this.serial(async () => {
       const before = await this.knownProfiles();
       const after = snapshot(profiles);
-      const stored = new Map((JSON.parse(encodeProfiles(profiles)) as Profile[]).map(p => [p.id, p])); // as bv.identities will hold it
       const changed: Change[] = [];
-      for (const [id, raw] of after) if (before.get(id) !== raw) changed.push({ key: `profile:${id}`, h: hash(stored.get(id)) });
+      for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: `profile:${p.id}`, h: docHash(`profile:${p.id}`, p) });
       for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, h: DEL });
       const r = await this.guarded(changed, () => this.inner.saveProfiles(profiles, activeId));
       if (r.ok) this.known = after;
@@ -102,7 +99,7 @@ export class SyncingRepository implements SaveRepository {
   }
 
   saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: hashOf(encodeStats(s)) }], () => this.inner.saveStats(profileId, s)));
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: docHash(`stats:${profileId}`, s) }], () => this.inner.saveStats(profileId, s)));
   }
 
   deleteStats(profileId: string): Promise<SaveResult> {
@@ -110,7 +107,7 @@ export class SyncingRepository implements SaveRepository {
   }
 
   saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `streak:${level}`, h: hashOf(JSON.stringify(s)) }], () => this.inner.saveStreak(level, s)));
+    return this.serial(() => this.guarded([{ key: `streak:${level}`, h: docHash(`streak:${level}`, s) }], () => this.inner.saveStreak(level, s)));
   }
 
   /** Push everything marked now. Never rejects; concurrent calls share the running push. */
@@ -146,10 +143,14 @@ export class SyncingRepository implements SaveRepository {
    */
   private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
     if (changes.length === 0) return write();
+    // Settle a pending stamp before replacing it: if the stored body proves its write, its `t` becomes the new `prev`.
+    const pendingKeys = changes.map(c => c.key).filter(k => this.stamps.get(k)?.pending);
+    const raw = pendingKeys.length > 0 ? this.readRaw(pendingKeys) : new Map<DocKey, Raw>();
     for (const { key, h } of changes) {
       this.dirty.set(key, ++this.seq);
       const old = this.stamps.get(key);
-      const prev = old?.pending ? old.prev : old?.t;
+      const proven = !!old?.pending && proves(key, raw.get(key), old.h);
+      const prev = old?.pending && !proven ? old.prev : old?.t;
       this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}) });
     }
     if (!this.writeOutbox()) return { ok: false, reason: 'local' };
@@ -169,7 +170,7 @@ export class SyncingRepository implements SaveRepository {
     const raw = this.readRaw(keys);
     for (const key of keys) {
       const s = this.stamps.get(key), r = raw.get(key);
-      if (s?.pending && r !== undefined && r !== 'skip' && rawHash(r) === s.h) this.stamps.set(key, { t: s.t, h: s.h });
+      if (s?.pending && proves(key, r, s.h)) this.stamps.set(key, { t: s.t, h: s.h });
     }
     this.writeOutbox();
   }
@@ -223,7 +224,7 @@ export class SyncingRepository implements SaveRepository {
       const body = r === null ? null : r.body;
       if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
       this.blocked.delete(key);
-      const h = body === null ? DEL : hash(body);
+      const h = docHash(key, body);
       const s = this.stamps.get(key);
       const t = pushTime(s, h);
       if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
@@ -326,7 +327,7 @@ export class SyncingRepository implements SaveRepository {
     const s = this.stamps.get(key);
     if (!s?.pending) return null;
     const r = this.readRaw([key]).get(key);
-    if (r === undefined || r === 'skip' || rawHash(r) !== s.h) return null;
+    if (r === undefined || r === 'skip' || !proves(key, r, s.h)) return null;
     return { key, body: r === null ? null : r.body, updatedAt: s.t };
   }
 
@@ -352,7 +353,7 @@ export class SyncingRepository implements SaveRepository {
       if (r.ok) this.known = snapshot(next);
       ok = r.ok;
     }
-    if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h: doc.body === null ? DEL : hash(doc.body) });
+    if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h: docHash(doc.key, doc.body) });
     return ok;
   }
 
@@ -446,9 +447,25 @@ function pushTime(s: Stamp | undefined, h: string): number {
   return s.prev ?? 0;
 }
 
-const rawHash = (r: { body: unknown } | null): string => r === null ? DEL : hash(r.body);
-/** Hash of the body a stored string parses to (what the raw read will see). */
-const hashOf = (stored: string): string => hash(JSON.parse(stored));
+/**
+ * Proof hash of a document body, independent of serialisation details: the body is normalised the way the codecs load
+ * it (`validateDoc`: profile defaults, stats over defaults, streak fields) and hashed with sorted keys. A body that does
+ * not validate is hashed as is, canonically. `null` (absent) is `'del'`.
+ */
+function docHash(key: DocKey, body: unknown): string {
+  if (body === null) return DEL;
+  return hash(canonical(validateDoc({ key, body, updatedAt: 0 })?.body ?? body));
+}
+
+/** Whether a raw read shows the body a pending stamp announced (absence for a deletion). */
+const proves = (key: DocKey, r: Raw | undefined, h: string): boolean => r !== undefined && r !== 'skip' && docHash(key, r === null ? null : r.body) === h;
+
+/** JSON value with object keys sorted recursively, so property order never changes the hash. */
+function canonical(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (!isRecord(v)) return v;
+  return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]));
+}
 
 function readStamp(v: unknown): Stamp | null {
   if (!isRecord(v) || !Number.isFinite(v.t)) return null;

@@ -341,6 +341,65 @@ describe('SyncingRepository profiles and stats', () => {
     expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
   });
 
+  it('a proven pending stamp survives being replaced by a save whose document write fails', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, inner, transport, env } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed 1000
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 5000 });
+    env.now = 9000;
+    fail.get = k => k === 'bv.streak.2'; // the confirmation read fails, the write succeeded
+    expect(await repo.saveStreak(2, { cur: 6, best: 6 })).toEqual({ ok: true });
+    fail.get = () => false;
+    env.now = 9500;
+    fail.set = k => k === 'bv.streak.2';
+    expect(await repo.saveStreak(2, { cur: 7, best: 7 })).toEqual({ ok: false, reason: 'local' });
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toMatchObject({ t: 9500, pending: true, prev: 9000 });
+    fail.set = () => false;
+    await repo.flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(9000);
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('a pending profile write still proves after another profile save rewrites the list with normalised entries', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env } = setup({ meta });
+    await repo.loadProfiles();
+    transport.server.set('profile:a', { key: 'profile:a', body: profile('a', 'cloud'), updatedAt: 5000 });
+    env.now = 9000;
+    const { inventory, skin, country, ball, device, color, name, id } = profile('a', 'local');
+    const reordered = { inventory, skin, country, ball, device, color, name, id, extra: 'dropped on load' } as Profile; // not the codec's shape
+    fail.get = k => k === 'bv.identities';
+    expect(await repo.saveProfiles([reordered], 'a')).toEqual({ ok: true });
+    fail.get = () => false;
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['profile:a']).toMatchObject({ t: 9000, pending: true });
+    const loaded = await repo.loadProfiles(); // normalises and resets the baseline
+    env.now = 9500;
+    await repo.saveProfiles([...loaded.profiles, profile('b')], 'a'); // whole list rewritten
+    expect(Object.keys(JSON.parse(meta.m.get('bv.identities')!)[0])[0]).toBe('id');
+    await repo.flush();
+    const pushedA = transport.pushes.at(-1)!.find(d => d.key === 'profile:a')!;
+    expect(pushedA.updatedAt).toBe(9000);
+    expect((transport.server.get('profile:a')!.body as Profile).name).toBe('local');
+  });
+
+  it('a pending stats stamp proves regardless of property order in the stored body', async () => {
+    const { meta, inner, transport, env, restart } = setup();
+    const repo = restart();
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    const stored = JSON.parse(meta.m.get('bv.stats.p')!) as Record<string, unknown>;
+    const reversed = Object.fromEntries(Object.entries(stored).reverse());
+    meta.m.set('bv.stats.p', JSON.stringify(reversed));
+    const sync = JSON.parse(meta.m.get('bv.sync')!);
+    sync.stamps['stats:p'] = { ...sync.stamps['stats:p'], pending: true, prev: 0 }; // as if the confirmation was lost
+    meta.m.set('bv.sync', JSON.stringify(sync));
+    env.now = 20000;
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'stats:p', body: reversed, updatedAt: 1000 }]);
+    expect((await inner.loadStats('p')).games).toBe(3);
+  });
+
   it('crash between mark and document write: the old body does not prove the pending stamp and keeps its time', async () => {
     const { meta, transport, env, restart } = setup();
     meta.m.set('bv.streak.2', JSON.stringify({ cur: 1, best: 1 }));
