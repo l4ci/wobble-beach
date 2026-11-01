@@ -1,0 +1,105 @@
+import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, MAX_FALL, W } from '../config/constants';
+import { ballG, updateBall } from './ball';
+import { mkBlob, updateBlob } from './blob';
+import { botControl, pickPlan, rubber } from './bot';
+import { blobBallCollision } from './collision';
+import type { SimEvent } from './events';
+import type { Rng } from './rng';
+import type { BlobState, Control, MatchConfig, MatchState, PlayerInput } from './types';
+
+export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
+  return {
+    phase: 'menu', frame: 0, timer: 0, countdownN: 0,
+    score: [0, 0], sets: [0, 0], touches: [0, 0], server: 0, hitStop: 0,
+    blobs: [mkBlob(200, colors[0][0], colors[0][1], names[0]), mkBlob(600, colors[1][0], colors[1][1], names[1])],
+    ball: { x: 200, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+    bots: [{ target: 180, noise: 0, hitCd: 0, plan: 'flat' }, { target: 620, noise: 0, hitCd: 0, plan: 'flat' }],
+    stats: { longest: 0, rally: 0, smashes: [0, 0], faults: [0, 0], touches: [0, 0] },
+    maxDeficit: [0, 0], playSeconds: 0, autoRestart: 0, trail: [],
+  };
+}
+
+export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void {
+  const { blobs, ball } = m;
+  blobs[0].x = 200; blobs[1].x = 600;
+  for (const b of blobs) { b.y = GROUND; b.vx = 0; b.vy = 0; b.onGround = true; b.cd = 0; }
+  ball.x = m.server === 0 ? 200 : 600;
+  ball.y = 200; ball.vx = 0; ball.vy = 0; ball.lastHitBy = -1; ball.grounded = false;
+  m.touches = [0, 0];
+  for (const i of [0, 1] as const) { m.bots[i].noise = (rng.next() - 0.5) * 2 * cfg.difficulty[cfg.level].err * rubber(m, i); pickPlan(m, i, rng); }
+  m.stats.rally = 0; m.trail.length = 0; m.hitStop = 0;
+  for (const b of blobs) { b.face = null; }
+}
+
+/** MatchState part of legacy `newGame()` (host does applyCustomRules, colours, ball style, messages, zoomFx). */
+export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
+  m.score = [0, 0]; m.sets = [0, 0]; m.server = 0;
+  m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];
+  for (const b of m.blobs) { b.shrinkT = 0; }
+  resetPositions(m, cfg, rng);
+  m.maxDeficit = [0, 0]; m.playSeconds = 0;
+  m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
+}
+
+/** Legacy `ctlFrom` (step-local); consumes `jumpPressed`. */
+export function controlFrom(inp: PlayerInput, b: BlobState): Control {
+  let axis = inp.axis;
+  if (inp.left) axis = -1; else if (inp.right) axis = 1;
+  else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
+  const c = { axis, jump: inp.jumpPressed, jumpHold: inp.jump, speed: 1 }; inp.jumpPressed = false; return c;
+}
+
+/** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. */
+export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput, PlayerInput], rng: Rng): SimEvent[] {
+  m.frame++;
+  const playerCtl = controlFrom(inputs[0], m.blobs[0]), player2Ctl = controlFrom(inputs[1], m.blobs[1]);
+  if (m.phase === 'menu' || m.phase === 'paused' || m.phase === 'tourney') return [];
+  const out: SimEvent[] = [];
+  const { blobs, ball } = m, BALL_R = cfg.ballR;
+
+  if (m.hitStop > 0) { m.hitStop--; return out; }   // Hit-Stop: kurzes Einfrieren bei Schmetterbällen
+  if (m.phase === 'countdown' || m.phase === 'serve' || m.phase === 'play' || m.phase === 'point' || m.phase === 'setend') {
+    updateBlob(blobs[0], 0, cfg.isBot[0] ? botControl(m, 0, cfg, rng) : playerCtl, cfg, m.frame, out);
+    updateBlob(blobs[1], 1, cfg.isBot[1] ? botControl(m, 1, cfg, rng) : player2Ctl, cfg, m.frame, out);
+  }
+  if (m.phase === 'over' && --m.autoRestart <= 0) {
+    if (cfg.mode === 'bots') { restartMatch(m, cfg, rng); out.push({ kind: 'matchRestarted' }); }
+    else if (cfg.mode === 'tournament') { m.phase = 'tourney'; out.push({ kind: 'tournamentDue' }); }
+  }
+
+  if (m.phase === 'countdown') {
+    ball.y = 200 + Math.sin(m.frame * 0.1) * 4;
+    if (++m.timer >= 60) {
+      m.timer = 0; m.countdownN--;
+      if (m.countdownN > 0) out.push({ kind: 'countdownTick', n: m.countdownN });
+      else { m.phase = 'serve'; m.timer = 30; out.push({ kind: 'serveStart' }); }
+    }
+  }
+  if (m.phase === 'serve') {
+    // Ball schwebt über dem Aufschläger, bis der Timer abläuft –
+    // oder bis ihn ein Blob berührt, dann geht es sofort los
+    ball.y = 200 + Math.sin(m.frame * 0.1) * 4;
+    const touching = blobs.some(b =>
+      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
+      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
+    if (--m.timer <= 0 || touching) { m.phase = 'play'; ball.vy = 0; }
+  }
+  if (m.phase === 'play') {
+    m.playSeconds += 1 / 60;
+    updateBall(m, cfg, out);
+    if (m.phase === 'play') { blobBallCollision(m, 0, cfg, rng, out); blobBallCollision(m, 1, cfg, rng, out); }
+  } else if (m.phase === 'point' || m.phase === 'setend' || m.phase === 'over') {
+    // Abgepfiffener Ball rollt aus (auch nach Spielende; die Spieler stehen dann still)
+    ball.vy = Math.min(ball.vy + ballG(cfg), MAX_FALL); ball.x += ball.vx * 0.3; ball.y += ball.vy;
+    ball.ang += ball.vx * 0.3 / BALL_R;   // Rollen: Drehung passend zur Bodenbewegung
+    if (ball.y > GROUND - BALL_R) { ball.y = GROUND - BALL_R; ball.vy = Math.abs(ball.vy) < 1 ? 0 : -ball.vy * 0.4; ball.vx *= 0.8; ball.grounded = true; }
+    if (ball.x < BALL_R) { ball.x = BALL_R; ball.vx = -ball.vx * 0.6; }
+    if (ball.x > W - BALL_R) { ball.x = W - BALL_R; ball.vx = -ball.vx * 0.6; }
+    if (m.phase === 'over') return out;
+    if (--m.timer <= 0) {
+      if (m.phase === 'setend') { m.score = [0, 0]; out.push({ kind: 'nextSet' }); }
+      resetPositions(m, cfg, rng); m.phase = 'serve'; m.timer = 45;
+    }
+  }
+  return out;
+}
