@@ -176,3 +176,22 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Befund:** Die Comic-Spec (§7) erwartete, dass reine Menü-Szenen weiter gegen Legacy verglichen werden. Hinter jedem Menü steht aber die Menü-Figur auf dem Canvas; mit dem neuen Renderer weichen damit 11 von 19 Szenarien ab, darunter alle Menü-Szenen mit sichtbarer Figur.
 **Entscheidung:** Genau die abweichenden Szenarien stehen auf `compare: 'ref'`. Szenarien ohne sichtbare Figur bleiben auf `'legacy'`.
 **Prüfen:** Für diese Menü-Szenen prüft der Test DOM-Layout und CSS nicht mehr gegen das Original, nur noch gegen den eigenen Stand. Alternative wäre, die Figur im Harness auszublenden; das würde aber das Comic-Rendering im Menü ungetestet lassen.
+
+## D30 ☐ Referenzbilder per `UPDATE_REFS=1` und `pnpm test:visual:refs`
+
+**Befund:** Die Comic-Spec nannte ein Flag `--update-refs`. Playwright lehnt unbekannte CLI-Flags ab.
+**Entscheidung:** Env-Variable `UPDATE_REFS=1`, gebündelt im Script `pnpm test:visual:refs` (build + Playwright). Mit gesetzter Variable schreiben `ref`-Szenarien ihr Bild und bestehen ohne Vergleich.
+**Prüfen:** Refs nur in einem eigenen Commit erneuern und die PNG-Diffs vorher ansehen; sonst wäre ein Regress per Regenerieren versteckbar.
+
+## D31 ☐ Skin-Codec prüft nur die Form; `resolveSkin` verwirft unbekannte IDs
+
+**Befund:** Der Profil-Codec müsste für eine ID-Prüfung die Registry kennen (`HEAD_SHAPES`, `PARTS`), die in `render/` liegt. `storage` darf `render` nicht importieren.
+**Entscheidung:** Der Codec normalisiert `Profile.skin` nur strukturell (Typen, Länge). Unbekannte IDs filtert `resolveSkin` in `render/skins/registry.ts` beim Zeichnen heraus.
+**Prüfen:** Ein Profil mit veralteter Skin-ID bleibt gespeichert und wird nicht bereinigt, nur unsichtbar übergangen. Bei Bedarf später Bereinigung im Profil-Service.
+
+## D32 ☐ Menü-Figur trägt den Skin des aktiven Profils
+
+**Befund:** Die Figur hinter dem Menü sollte nicht nackt sein, sobald ein Profil einen Skin hat.
+**Entscheidung:** `assignMenuSkins` läuft in `toMainMenu` und `applyProfileToPlayer1`. Spiel-Skins setzt `assignSkins` in `newGame` über `profileAt`.
+**Prüfen:** Nebenwirkung: `assignMenuSkins` setzt auch Seite 1 zurück, Profilbearbeitung in einem pausierten 2P-Spiel verliert dort den Skin (TODO.md).
+

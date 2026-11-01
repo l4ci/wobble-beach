@@ -46,3 +46,9 @@ Nach dem Refactor offen. Decision-Nummern verweisen auf `DECISION-LOG.md`.
 - [ ] `menu.ts` aus `app/wiring.ts` herauslösen
 - [ ] Speichern ist fire-and-forget (`void repo.save*`): `CloudRepository` braucht Fehlerbehandlung und Reihenfolge
 - [ ] Boot hat über Schritt 1 hinaus keine Fehlergrenze
+
+## Comic-Skins (Review-Funde)
+
+- [ ] BlobCosmetic-Split: `face` aus `sim/types.ts` entfernen (Renderer liest es nicht mehr)
+- [ ] Cap-Schirm zeigt immer nach +x (`PartFrame` braucht `facing`)
+- [ ] `assignMenuSkins` setzt auch Seite 1 zurück: Profilbearbeitung in pausiertem 2P-Spiel verliert den Skin von Seite 1 (Seite 1 nur in `toMainMenu` zurücksetzen)

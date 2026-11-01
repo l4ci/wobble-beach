@@ -8,7 +8,8 @@ Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus eine
 pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm test         # Vitest (Unit-Tests)
-pnpm test:visual  # Playwright: legacy vs. build + Smoke-Spec
+pnpm test:visual  # Playwright: 23 Pixel-Szenarien (Legacy oder Referenzbilder) + Smoke-Spec
+pnpm test:visual:refs  # Referenzbilder neu erzeugen (eigener Commit)
 pnpm typecheck    # tsc --noEmit
 pnpm check        # typecheck + test + build
 pnpm gen:golden   # Golden-Fixtures neu erzeugen

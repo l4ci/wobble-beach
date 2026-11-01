@@ -1,5 +1,7 @@
 # Visual regression harness
 
+23 pixel scenarios (desktop and mobile variants) plus the smoke spec.
+
 Loads `legacy/Wobble Beach.html` and the built app (`dist/index.html`) in Chromium with identical
 deterministic stubs (fake clock, constant `Math.random`, preset localStorage) and pixel-compares
 screenshots per scenario (pixelmatch threshold 0.1, max differing ratio 0.001).
@@ -31,3 +33,15 @@ so an env var plus its own script is used instead.
 Since the comic renderer (Wobbles im Comicstil), every scenario with a visible Wobble compares against
 a stored ref. That includes the menu scenes, because the menu Wobble stands behind each menu. The
 spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.md`).
+
+## Scenario options
+
+- `query`: optional URL query for the build page, e.g. `?wbdebug=1`.
+- The `wobble-faces` and `wobble-skins` scenarios load with `?wbdebug=1` and call `window.__wbDebug.setFaces([...])` / `setSkins([...])`
+  to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
+- Still on `'legacy'`: onboarding, settings, profile-* (canvas hidden behind the screen). Everything else is `'ref'`.
+
+## Updating refs
+
+Refs change only after an intended look change, and only in a dedicated commit: run `pnpm test:visual:refs`,
+inspect the PNGs, then commit `tests/visual/__refs__` on its own. Never raise the 0.001 tolerance.

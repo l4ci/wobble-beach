@@ -9,14 +9,15 @@ pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
-pnpm test:visual  # build + Playwright: 19 Pixel-Szenarien (legacy vs. build) + Smoke-Spec
+pnpm test:visual  # build + Playwright: 23 Pixel-Szenarien (je Szenario gegen Legacy oder gespeicherte Referenzbilder) + Smoke-Spec
+pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm check        # typecheck + test + build
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```
 
 ## Verifikation
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test.
+Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
 
 ## Modulregeln
 
@@ -28,6 +29,7 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toler
 - Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. 
 - Geteilter Spiel-/Session-Zustand lebt in `game/state.ts` und wird über Live-Getter gelesen. Screen-lokaler Navigationszustand (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, Onboarding-Entwurf) lebt im Screen-Modul (D28 in `DECISION-LOG.md`).
 - `app/` verdrahtet alle Schichten (Host, Persistenz, Profil-Service, Bootstrap).
+- Skins und Gesichter sind reine Render-Daten (`render/skins/`); `sim/` kennt sie nicht. Teile dürfen über die Kollisionskreise ragen.
 
 ## Zeiger
 
