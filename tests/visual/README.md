@@ -45,3 +45,12 @@ spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.m
 
 Refs change only after an intended look change, and only in a dedicated commit: run `pnpm test:visual:refs`,
 inspect the PNGs, then commit `tests/visual/__refs__` on its own. Never raise the 0.001 tolerance.
+
+## Pinned web fonts
+
+Google Fonts answers the same CSS request with different Fredoka builds (a different stylesheet and a different
+woff2 file, roughly 1 in 10 requests). The glyph advances differ slightly, so text-heavy screens such as `credits`
+drifted by a ratio of 0.005889 against the stored refs. The font-loading wait was not at fault: the harness
+already handled late and failed fonts. `compare.spec.ts` therefore serves the pinned copies in `fonts/` for the
+Google Fonts CSS and font requests, in legacy and build alike. To refresh them, fetch the CSS with the
+Playwright Chromium user agent, keep the build the refs were made with, and regenerate all refs.
