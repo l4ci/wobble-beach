@@ -227,7 +227,9 @@ export const SCENARIOS: Scenario[] = [
       await page.mouse.click(200, 200);   // Maus weg von den Buttons: sonst hängt der Hover-Zustand vom Klick auf Spielen ab
       await tick(page, 2);
       await expectShown(page, '#gameover');
-      await page.evaluate(() => document.getElementById('help')?.remove());   // Touch-Hinweis liegt sonst über den Buttons
+      // Der Tipp blendet den Hinweis per Inline-Opacity aus; ohne Tipp (z. B. nach Reload) muss das Overlay ihn selbst verbergen
+      await page.evaluate(() => { document.getElementById('help')!.style.opacity = ''; });
+      if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help ist auf dem Game-Over-Screen sichtbar');
       await tick(page, 100);
       await finishAnimations(page);
     },
