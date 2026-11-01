@@ -1,0 +1,89 @@
+# Entscheidungs-Log (autonomer Lauf, Nacht 2026-11-01 → 02)
+
+Jede Entscheidung, die ich dir sonst als Frage gestellt hätte. Format: Frage, was ich entschieden habe, warum, was du morgen prüfen solltest. Reihenfolge = Zeitpunkt der Entscheidung.
+
+Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir verworfen (→ Nacharbeit)
+
+---
+
+## D01 ☐ Originaldatei nach `legacy/` verschieben
+
+**Frage:** Wo bleibt `Wobble Beach.html`?
+**Entscheidung:** Nach `legacy/Wobble Beach.html` verschoben. Sie bleibt die Referenz für den visuellen Regressionstest. `Archiv/` unberührt.
+**Warum:** Im Root würde sie mit `index.html` konkurrieren und Vite verwirren.
+**Prüfen:** Ob du sie lieber unter `Archiv/` haben willst.
+
+## D02 ☐ Build-Stack: Vite + Vitest + Playwright, kein ESLint
+
+**Entscheidung:** Vite (vanilla-ts), Vitest (Node, ohne jsdom für Sim/Storage), Playwright nur für den visuellen Vergleich. Kein ESLint; Import-Richtungs-Regel als Vitest-Test.
+**Warum:** Minimaler Tooling-Fußabdruck. ESLint-Konfiguration kostet Zeit und bringt für den Refactor nichts, was `tsc --strict` nicht abdeckt.
+**Prüfen:** Ob du ESLint/Prettier willst (schnell nachrüstbar).
+
+## D03 ☐ Kein UI-Framework
+
+**Entscheidung:** Screens als Funktionen mit Template-Literalen, Full-Re-Render pro Änderung wie heute.
+**Warum:** Siehe Design-Dokument §3. Optik-Risiko und Nutzen für Multiplayer = null.
+
+## D04 ☐ Design-Dokument ohne deine Freigabe als Basis genommen
+
+**Entscheidung:** `docs/superpowers/specs/2026-11-01-modular-refactor-design.md` gilt als freigegeben, ergänzt um die Antworten des Builder-Checks (siehe D05 ff.).
+**Prüfen:** Das Dokument ganz lesen. Es ist die Grundlage für alles Weitere.
+
+## D05 ☐ Paketmanager pnpm
+
+**Entscheidung:** pnpm (war auf dem Rechner installiert, v11). Lockfile `pnpm-lock.yaml`.
+**Prüfen:** Falls du npm willst: Lockfile löschen, `npm install`.
+
+## D06 ☐ Chromium für Playwright heruntergeladen (~150 MB)
+
+**Entscheidung:** `npx playwright install chromium` ausgeführt, damit der visuelle Regressionstest lokal läuft. Nur Chromium, kein Firefox/WebKit.
+**Prüfen:** Ob WebKit (Safari-Verhalten, iOS-Touch) als zweiter Browser rein soll. Für den Refactor-Vergleich reicht ein Browser, weil beide Seiten im selben Browser verglichen werden.
+
+## D07 ☐ TypeScript-Konfiguration
+
+**Entscheidung:** `strict: true`, `noUncheckedIndexedAccess: false` (sonst müsste jeder `blobs[i]`-Zugriff im 1:1 übertragenen Code mit `!` versehen werden, was den Code verschlechtert statt verbessert), Target ES2022, `moduleResolution: bundler`.
+**Prüfen:** Ob `noUncheckedIndexedAccess` später für `sim/` aktiviert werden soll.
+
+## D08 ☐ Zufalls-Reihenfolge wird nicht erhalten; Test nutzt konstanten Zufall
+
+**Frage (vom Builder-Check):** Muss der `Math.random`-Strom gegenüber der Legacy-Datei bit-genau gleich bleiben, damit der Pixel-Vergleich funktioniert?
+**Entscheidung:** Nein. Modul-Init und Dekor ziehen in anderer Reihenfolge. Der visuelle Test ersetzt `Math.random` in beiden Seiten durch die Konstante 0.5. Die Sim selbst bekommt einen injizierten RNG für ihre drei Zufallsstellen.
+**Warum:** Bit-genaue Reihenfolge würde die Modulstruktur diktieren (alle Assets in exakt der Legacy-Reihenfolge erzeugen). Das widerspricht dem Ziel sauberer Module.
+**Prüfen:** Ob du den Pixel-Vergleich für ausreichend hältst, wenn Zufall „eingefroren" ist. Partikel/Gimmicks sehen dann in beiden Versionen gleich, aber nicht „echt" aus.
+
+## D09 ☐ `stepMatch` enthält Frame-Zähler, Input-Verbrauch und Menü-Early-Return
+
+**Frage:** Wem gehören `frame++`, das Zurücksetzen von `jumpPressed` und der Early-Return für `menu/paused/tourney`?
+**Entscheidung:** Alle drei in `stepMatch`. Es läuft jeden Tick, auch im Menü, genau wie heute. Auto-Restart wird als Event `autoRestartDue` gemeldet; `session.ts` entscheidet zwischen `newGame` und `showTournament`.
+**Warum:** Sonst Verhaltensdrift: gepufferter Sprung feuert beim Spielstart; `frame` steuert das Ball-Schweben im Countdown.
+
+## D10 ☐ Repository liefert normalisierte Daten, Validierung in Codecs
+
+**Frage:** Liefert `SaveRepository` Rohdaten oder validierte `Settings`/`Profile`?
+**Entscheidung:** Validiert und migriert. Die Feld-Prüfungen aus `loadSettings` und `normProfile` wandern in `storage/settings-codec.ts` und `storage/profile-codec.ts`. Diese dürfen `data/` und `config/` importieren. Die Zahl der Ballmuster wird als Konstante `BALL_STYLE_COUNT` geführt (Test prüft Gleichheit mit dem Array).
+**Warum:** Eine Cloud-Implementierung soll denselben Codec nutzen und nicht die Validierung duplizieren. Aufrufer bekommen immer gültige Daten.
+**Prüfen:** Ob dir die Kopplung `storage → data/config` recht ist. Alternative wäre Validierung in `game/`, dann müsste jede Repository-Implementierung Rohdaten liefern.
+
+## D11 ☐ Instrumentierte Kopie der Legacy-Datei für Golden-Werte
+
+**Frage:** Darf eine gepatchte Kopie der Originaldatei existieren, um Referenzwerte der Physik zu gewinnen?
+**Entscheidung:** Ja, erzeugt per Skript `tests/fixtures/make-legacy-harness.mjs` aus `legacy/Wobble Beach.html` (String-Ersetzung, reicht Zustand auf `window.__wb` heraus). `legacy/` selbst bleibt unverändert. Die erzeugte Datei wird nicht committed.
+**Warum:** Die IIFE exportiert nichts; ohne Instrumentierung gibt es keine Referenzwerte für die Sim-Tests.
+
+## D12 ☐ Strangler-Vorgehen statt Big-Bang
+
+**Frage:** Alles neu aufbauen und am Ende vergleichen, oder den Legacy-Code zuerst unverändert über Vite laufen lassen und Modul für Modul herauslösen?
+**Entscheidung:** Strangler. Task 1 serviert das Original-Script unverändert über Vite, Task 2 baut den Pixel-Vergleich Legacy vs. Build, ab Task 4 wird je ein Subsystem extrahiert und jeder Task endet mit grünem Vergleich. `src/legacy/app.js` schrumpft bis Task 17 und wird dann gelöscht.
+**Warum:** Jeder Schritt wird gegen das Original geprüft statt erst am Ende. Fehler werden dort gefunden, wo sie entstehen.
+**Prüfen:** Plan unter `docs/superpowers/plans/2026-11-01-modular-refactor.md`.
+
+## D13 ☐ Ausführung subagent-getrieben
+
+**Entscheidung:** Jeder Task wird von einem frischen Implementierungs-Subagent (Sonnet) umgesetzt und von einem frischen Reviewer geprüft, bevor der nächste startet. Sim-Extraktion (Task 6) bekommt Opus, weil dort das Drift-Risiko am höchsten ist.
+**Warum:** 17 Tasks, viele Schnittstellen, ein durchgerutschter Physik-Fehler wäre teuer. Kosten: ein Kontext pro Task plus Review.
+
+## D14 ☐ Visueller Test mit konstantem Zufall und festem Ballmuster
+
+**Entscheidung:** `Math.random = () => 0.5` in beiden Seiten. Presets setzen `ballChoice` auf einen festen Index, weil `pickBallStyle` bei konstantem Zufall und `ballChoice: 'random'` endlos schleift (`do…while (n === ballStyle)`). Der Fake-Takt erkennt Endlosschleifen (>2 s pro Frame) und bricht ab.
+**Prüfen:** Ob dir ein Szenario mit `ballChoice: 'random'` fehlt (müsste dann mit zyklischem Zufall laufen und würde die Dekor-Pixel verrauschen).
+
