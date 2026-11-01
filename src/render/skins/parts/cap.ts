@@ -2,13 +2,13 @@ import type { SkinPart } from '../types';
 
 const FILL = '#2f8cff', EDGE = '#143f85';
 
-/** Kappe am Kopfscheitel; der Schirm zeigt immer nach +x (Teile kennen den Spieler-Index nicht). */
+/** Kappe am Kopfscheitel; der Schirm zeigt über `PartFrame.facing` zum Netz (+x auf Seite 0, −x auf Seite 1). */
 export const cap: SkinPart = {
   id: 'cap',
   anchor: 'head-top',
   draw(ctx, f) {
     const fill = f.tint?.fill ?? FILL, edge = f.tint?.edge ?? EDGE;
-    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale * f.facing, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.fillStyle = fill; ctx.strokeStyle = edge; ctx.lineWidth = 2.2;
     // Schirm

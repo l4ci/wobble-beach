@@ -6,6 +6,8 @@ export type FaceKind = 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer';
 export type Anchor = 'head-top' | 'eye-line' | 'waist';
 
 export interface PartFrame { x: number; y: number; scale: number; rot: number; palette: Palette; gaze: number;
+  /** Blickrichtung der Spielerseite: +1 nach rechts (Seite 0), −1 nach links (Seite 1); gerichtete Teile spiegeln sich daran. */
+  facing: 1 | -1;
   /** Variantenfarbe eines Items; fehlt sie, zeichnet das Teil seine Standardfarben. */
   tint?: Tint }
 

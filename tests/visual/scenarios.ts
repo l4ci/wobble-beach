@@ -77,6 +77,12 @@ const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
 };
 
+const openShop = async (page: Page) => {
+  await click(page, '#m-shop1');
+  await tick(page, 2);
+  await expectShown(page, '#m-shop');
+};
+
 export const SCENARIOS: Scenario[] = [
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'legacy', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
@@ -213,7 +219,7 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 100);
           await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
           await page.evaluate(() => {
-            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['cap', 'sunglasses'] }, { id: 'plain', parts: ['headband', 'lei'] }]);
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['headband', 'sunglasses'] }, { id: 'plain', parts: ['cap', 'lei'] }]);
             window.__wbDebug!.setFaces(['cheer', 'jump']);
           });
           await tick(page, 1);
@@ -226,7 +232,7 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 100);
           await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
           await page.evaluate(() => {
-            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['cap:rot', 'sunglasses:rosa'] }, { id: 'plain', parts: ['headband:gelb', 'lei:lila'] }]);
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['headband:gelb', 'sunglasses:rosa'] }, { id: 'plain', parts: ['cap:rot', 'lei:lila'] }]);
             window.__wbDebug!.setFaces(['cheer', 'jump']);
           });
           await tick(page, 1);
@@ -234,6 +240,15 @@ export const SCENARIOS: Scenario[] = [
       },
     ];
   }),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
+    run: async (page) => {
+      await click(page, '#m-inv1');
+      await tick(page, 2);
+    },
+  })),
+  { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
+  { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];

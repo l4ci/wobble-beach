@@ -43,3 +43,9 @@ whose noise/plan were drawn before the seeded stream). `ticks[f]` (3000, one per
 Legacy's `pointFor` draws one value for the zoom quip (host side in the port), so the test draws one extra per `point`
 event. Run: 3 points for side 0, 1 for side 1. Legacy has no events: the test checks `point` events against score changes.
 
+
+## Physics override (#51/#52)
+`legacy/` is frozen, so `make-legacy-harness.mjs` rewrites three constants in the instrumented copy only:
+`BALL_R0` 24 → 26.4 (+10 %), `BLOB_SPEED` 5.2 → 5.46 and `BLOB_JUMP` -14.2 → -14.91 (+5 %). The fixtures
+therefore describe the new physics; the "3 points for side 0, 1 for side 1" figure under bots-vs-bots is the
+pre-change run and no longer holds (the test checks events against score changes, not those counts).

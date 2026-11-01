@@ -27,7 +27,7 @@ describe('rules golden (pointFor)', () => {
   const cases = loadGolden<RulesCase[]>('rules.json');
   it.each(cases.map(c => [c.note, c] as const))('%s', (_note, c) => {
     const b = c.before;
-    const cfg = cfgFrom({ mode: b.mode, custom: b.custom, turbo: b.turbo, targetScore: b.targetScore, setsMode: b.setsMode });
+    const cfg = cfgFrom({ mode: b.mode, custom: b.custom, turbo: b.turbo, setsMode: b.setsMode });
     const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
     m.score = [...b.score]; m.sets = [...b.sets]; m.server = b.server; m.touches = [...b.touches];
     m.phase = 'play'; m.autoRestart = 0;

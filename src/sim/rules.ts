@@ -25,6 +25,5 @@ export function gameOverSim(m: MatchState, winner: Side, cfg: MatchConfig, out: 
   m.phase = 'over';
   m.blobs[loser].cos.shrinkT = 110;
   m.autoRestart = cfg.mode === 'tournament' ? 60 * 4 : 60 * 7;
-  const s = m.stats;
-  out.push({ kind: 'gameOver', winner, stats: { longest: s.longest, rally: s.rally, smashes: [...s.smashes], faults: [...s.faults], touches: [...s.touches] } });
+  out.push({ kind: 'gameOver', winner });
 }

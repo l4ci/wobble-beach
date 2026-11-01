@@ -6,6 +6,8 @@ import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide } from '../profile/stats';
+import { buy } from '../profile/shop';
+import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
@@ -14,7 +16,9 @@ import { hasFine } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice } from './host';
-import { assignMenuSkins } from '../game/skins';
+import { assignMenuSkins, equipSkin } from '../game/skins';
+import { equip, unequip } from '../profile/inventory';
+import type { ItemSlot } from '../data/items';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
@@ -69,6 +73,16 @@ export function applyProfileToPlayer1(): void {
   if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
 }
 
+/** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
+export function equipItem(id: string): void {
+  if (!S.profile) return;
+  equipSkin(app, S.profile, equip(S.profile, id)); saveProfile();
+}
+export function unequipSlot(slot: ItemSlot): void {
+  if (!S.profile) return;
+  equipSkin(app, S.profile, unequip(S.profile, slot)); saveProfile();
+}
+
 /** Per-profile stats (live); a profile without a stored entry starts from defaults. */
 function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.id] = newProfileStats()); }
 /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
@@ -77,6 +91,14 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   mutate(st);
   saveStatsOf(p.id);
   for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
+}
+
+/** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
+export function buyItem(id: string): void {
+  const p = S.profile; if (!p) return;
+  buy(p, statsOf(p), id);
+  saveProfile(); saveStatsOf(p.id);
+  toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id) });
 }
 
 /** Level des Profils, abgeleitet aus seinen XP. */
