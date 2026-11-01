@@ -5,8 +5,14 @@ import { newProfileStats } from '../../../src/profile/model';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import type { SaveRepository } from '../../../src/storage/repository';
 import { FakeStorage, fixture } from './fixtures';
+import { repositoryContract } from './repository-contract';
 
 const gid = () => 'id1';
+
+repositoryContract('LocalStorageRepository', (s) => new LocalStorageRepository(gid, () => s));
+repositoryContract('MemoryRepository', (s) => new MemoryRepository(gid, {
+  get: (k) => s.getItem(k), set: (k, v) => s.setItem(k, v), remove: (k) => s.removeItem(k),
+}));
 
 describe('LocalStorageRepository', () => {
   it('corrupt settings JSON yields defaults and leaves profiles intact', async () => {
@@ -174,15 +180,15 @@ describe('LocalStorageRepository', () => {
     expect(await repo.loadSettings()).toBeNull();
     expect(await repo.loadProfiles()).toEqual({ profiles: [], activeId: null });
     expect(await repo.loadStreak(1)).toEqual({ cur: 0, best: 0 });
-    await expect(repo.saveStreak(1, { cur: 1, best: 1 })).resolves.toBeUndefined();
+    await expect(repo.saveStreak(1, { cur: 1, best: 1 })).resolves.toEqual({ ok: false, reason: 'local' });
     expect(await repo.loadStats('a')).toEqual(newProfileStats());
-    await expect(repo.saveStats('a', newProfileStats())).resolves.toBeUndefined();
-    await expect(repo.deleteStats('a')).resolves.toBeUndefined();
+    await expect(repo.saveStats('a', newProfileStats())).resolves.toEqual({ ok: false, reason: 'local' });
+    await expect(repo.deleteStats('a')).resolves.toEqual({ ok: false, reason: 'local' });
   });
   it('survives a storage lookup that throws (blocked site storage)', async () => {
     const repo = new LocalStorageRepository(gid, () => { throw new DOMException('denied', 'SecurityError'); });
     expect(await repo.loadSettings()).toBeNull();
-    await expect(repo.saveProfiles([], null)).resolves.toBeUndefined();
+    await expect(repo.saveProfiles([], null)).resolves.toEqual({ ok: false, reason: 'local' });
     expect(await repo.loadProfiles()).toEqual({ profiles: [], activeId: null });
   });
   it('MemoryRepository and LocalStorageRepository produce identical dumps for same inputs', async () => {

@@ -10,7 +10,7 @@ Schichten und Import-Richtung. Durchgesetzt von `tests/unit/architecture/import-
 |---|---|
 | `config`, `data` | Konstanten, Regeln, Farben, Namen, Sprüche, Erfolge. Reine Daten. |
 | `sim` | Deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot). Kein DOM, kein Browser-API. |
-| `storage` | `SaveRepository` (10 Methoden), localStorage- und Memory-Implementierung, Codecs mit Validierung und Migration. |
+| `storage` | `SaveRepository` (10 Methoden; `save*`/`deleteStats` liefern `SaveResult`, `app/persistence.ts#reportSave` zeigt einen Toast, höchstens alle 10 s), localStorage- und Memory-Implementierung, Codecs mit Validierung und Migration. |
 | `tournament`, `profile` | Turnier- und Profilmodell, Bracket, Erfolge, Statistik. Browserfrei. |
 | `game` | `state.ts` (App-Zustand), `session.ts`, `effects-bridge.ts`, `loop.ts`, `settings-store.ts`. Browserfrei, nur `loop.ts` darf `requestAnimationFrame`. |
 | `render`, `fx`, `audio`, `input` | Canvas, Partikel/Gimmicks, WebAudio, Tastatur/Zeiger/Sticks. Kennen weder `ui` noch `game`. |

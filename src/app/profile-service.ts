@@ -14,7 +14,7 @@ import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice } from './host';
 import { assignMenuSkins } from '../game/skins';
-import { saveProfile, saveStatsOf } from './persistence';
+import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -32,7 +32,7 @@ export function newProfile(): Profile {
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
 export function deleteActiveProfile(): Profile {
   const gone = S.profile as Profile; S.profiles = S.profiles.filter(p => p !== gone);
-  delete S.stats[gone.id]; void repo.deleteStats(gone.id);
+  delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
   S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
   setActiveProfile(S.profiles[0]); return gone;
 }

@@ -40,7 +40,7 @@ import {
   confetti, particles, puffs, ripples, flagFlapT, gimmicks, repo, buzz, twoHumans, isBot, nameOf,
   applyColors, applyBallChoice, resetPositions, GLITTER, CLOUDS, sandTex,
 } from './host';
-import { saveProfile, saveSettings, saveStatsOf } from './persistence';
+import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, newProfile, switchProfile,
   deleteActiveProfile, createProfile, tourRecord, recordProfileGame,
@@ -58,7 +58,7 @@ const deps: SessionDeps = {
   rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
   burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
   buzz, tourRecord, recordProfileGame,
-  saveStreak: (l, st) => { void repo.saveStreak(l, st); },
+  saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
   openMenu, closeMenu, showTournament,
   flashControlHint: humans => controlHint.flash(humans),
 };
