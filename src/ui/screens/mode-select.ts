@@ -35,14 +35,14 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
     const mode = b.dataset.mode as GameMode;
     s.setMode(mode); ctx.actions.saveSettings();
     if (mode === 'tournament') {
-      const ts = ctx.screens.tournamentSetup!;
+      const ts = ctx.screens.tournamentSetup;
       ctx.router.show('m-tour');
       if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(); if (s.tour.players.length < 2) ts.addPlayer(); } else { ts.syncProfiles(); ts.render(); }
       replay($('m-tour'));
       return;
     }
     ctx.actions.applyModeDefaults();
-    ctx.router.show('m-step2'); ctx.screens.matchSetup!.render(); replay($('m-step2'));
+    ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
   }));
   $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1')); });
   return { el, def: MODE_SELECT_DEF, render() {} };
