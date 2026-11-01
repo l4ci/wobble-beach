@@ -88,23 +88,54 @@ describe('SyncingRepository outbox', () => {
     expect(meta.m.has('bv.sync')).toBe(false);
   });
 
-  it('keeps the dirty set in memory when bv.sync cannot be written', async () => {
-    const meta = mapKv(); meta.set = () => { throw new Error('quota'); };
-    const { repo, transport, statuses } = setup({ meta });
-    expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: true });
-    expect(statuses).toEqual([{ kind: 'failing' }]);
-    await repo.flush();
-    expect([...transport.server.keys()]).toEqual(['streak:2']);
-  });
-
-  it('reports ok again once bv.sync can be written', async () => {
+  it('write-ahead: when bv.sync cannot be written the document is not written and the save reports local', async () => {
     const meta = mapKv(); const realSet = meta.set; let broken = true;
     meta.set = (k, v) => { if (broken) throw new Error('quota'); realSet(k, v); };
-    const { repo, statuses, dirty } = setup({ meta });
-    await repo.saveStreak(2, { cur: 1, best: 1 });
+    const { repo, inner, transport, statuses, dirty } = setup({ meta });
+    expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: false, reason: 'local' });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 0, best: 0 });
+    expect(await repo.saveProfiles([profile('a')], 'a')).toEqual({ ok: false, reason: 'local' });
+    expect((await inner.loadProfiles()).profiles).toEqual([]);
+    expect(statuses).toEqual([{ kind: 'failing' }]);
+    await repo.flush();
+    expect(transport.pushes).toEqual([]);
     broken = false;
-    await repo.saveStreak(2, { cur: 2, best: 2 });
+    expect(await repo.saveStreak(2, { cur: 2, best: 2 })).toEqual({ ok: true });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 2, best: 2 });
+    expect(dirty()).toEqual(['streak:2']);
     expect(statuses).toEqual([{ kind: 'failing' }, { kind: 'ok' }]);
+  });
+
+  it('a failed document write takes its mark back', async () => {
+    const m = new Map<string, string>();
+    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: () => { throw new Error('quota'); }, remove: () => {} });
+    const { repo, dirty } = setup({ inner });
+    expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: false, reason: 'local' });
+    expect(dirty()).toEqual([]);
+  });
+
+  it('a read that throws is not treated as corrupt JSON: no write, other fields survive, failing is reported', async () => {
+    const meta = mapKv(); meta.m.set('bv.sync', JSON.stringify({ seeded: true, dirty: { 'streak:1': { t: 5 } } }));
+    const realGet = meta.get; let broken = true;
+    meta.get = k => { if (broken) throw new Error('denied'); return realGet(k); };
+    const { repo, inner, statuses, transport } = setup({ meta });
+    expect(statuses).toEqual([{ kind: 'failing' }]);
+    expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: false, reason: 'local' });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 0, best: 0 });
+    expect(JSON.parse(meta.m.get('bv.sync')!)).toEqual({ seeded: true, dirty: { 'streak:1': { t: 5 } } });
+    broken = false;
+    expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: true });
+    expect(Object.keys(JSON.parse(meta.m.get('bv.sync')!).dirty).sort()).toEqual(['streak:1', 'streak:2']); // persisted entry reloaded, not erased
+    expect(JSON.parse(meta.m.get('bv.sync')!).seeded).toBe(true);
+    expect(statuses).toEqual([{ kind: 'failing' }, { kind: 'ok' }]);
+    await repo.flush();
+    expect(transport.server.has('streak:1')).toBe(true);
+  });
+
+  it('corrupt JSON resets only the outbox field', async () => {
+    const meta = mapKv(); meta.m.set('bv.sync', '{nope');
+    const { repo, dirty } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
     expect(dirty()).toEqual(['streak:2']);
   });
 

@@ -16,6 +16,7 @@ export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
 
 /** One dirty document: `t` is its version (strictly increasing per repository instance), `del` marks a tombstone. */
 interface Dirty { t: number; del?: true }
+interface Change { key: DocKey; del?: true }
 
 const BATCH_MS = 250;
 const BACKOFF_BASE_MS = 1000;
@@ -39,6 +40,7 @@ export class SyncingRepository implements SaveRepository {
   private netFailing = false;
   private outboxFailing = false;
   private lastT = -Infinity;
+  private needsReload = false;
   private lock: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -49,6 +51,7 @@ export class SyncingRepository implements SaveRepository {
     private readonly onStatus: (s: SyncStatus) => void = () => {},
   ) {
     this.readOutbox();
+    this.report();
   }
 
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
@@ -68,40 +71,26 @@ export class SyncingRepository implements SaveRepository {
   saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
     return this.serial(async () => {
       const before = await this.knownProfiles();
-      const r = await this.inner.saveProfiles(profiles, activeId);
-      if (!r.ok) return r;
       const after = snapshot(profiles);
-      const changed: { key: DocKey; del?: true }[] = [];
+      const changed: Change[] = [];
       for (const [id, raw] of after) if (before.get(id) !== raw) changed.push({ key: `profile:${id}` });
       for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, del: true });
-      this.known = after;
-      this.mark(changed);
+      const r = await this.guarded(changed, () => this.inner.saveProfiles(profiles, activeId));
+      if (r.ok) this.known = after;
       return r;
     });
   }
 
   saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    return this.serial(async () => {
-      const r = await this.inner.saveStats(profileId, s);
-      if (r.ok) this.mark([{ key: `stats:${profileId}` }]);
-      return r;
-    });
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}` }], () => this.inner.saveStats(profileId, s)));
   }
 
   deleteStats(profileId: string): Promise<SaveResult> {
-    return this.serial(async () => {
-      const r = await this.inner.deleteStats(profileId);
-      if (r.ok) this.mark([{ key: `stats:${profileId}`, del: true }]);
-      return r;
-    });
+    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, del: true }], () => this.inner.deleteStats(profileId)));
   }
 
   saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    return this.serial(async () => {
-      const r = await this.inner.saveStreak(level, s);
-      if (r.ok) this.mark([{ key: `streak:${level}` }]);
-      return r;
-    });
+    return this.serial(() => this.guarded([{ key: `streak:${level}` }], () => this.inner.saveStreak(level, s)));
   }
 
   /** Push everything dirty now. Never rejects; concurrent calls share the running push. */
@@ -124,16 +113,36 @@ export class SyncingRepository implements SaveRepository {
     return this.known;
   }
 
-  private mark(changes: { key: DocKey; del?: true }[]): void {
-    if (changes.length === 0) return;
+  /**
+   * Write-ahead: the dirty marks reach `bv.sync` before the document is written. If the marks cannot be persisted the
+   * document is not written either (`local` failure), so a reload can never hold a change the outbox does not know.
+   * If the document write fails the marks are taken back; a pushed stale mark would be harmless but pointless.
+   */
+  private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
+    if (changes.length === 0) return write();
+    const prev = new Map<DocKey, Dirty | undefined>();
+    const mine = new Map<DocKey, number>();
     for (const { key, del } of changes) {
       // Strictly increasing across all keys: a rewrite in the same millisecond must not tie (and lose) against its own earlier push.
       this.lastT = Math.max(this.env.clock(), this.lastT + 1);
+      prev.set(key, this.dirty.get(key));
+      mine.set(key, this.lastT);
       this.dirty.set(key, del ? { t: this.lastT, del: true } : { t: this.lastT });
     }
-    this.writeOutbox();
+    const undo = (persist: boolean) => {
+      for (const [key, t] of mine) {
+        if (this.dirty.get(key)?.t !== t) continue;
+        const old = prev.get(key);
+        if (old) this.dirty.set(key, old); else this.dirty.delete(key);
+      }
+      if (persist) this.writeOutbox();
+    };
+    if (!this.writeOutbox()) { undo(false); return { ok: false, reason: 'local' }; }
+    const r = await write();
+    if (!r.ok) { undo(true); return r; }
     if (this.running) this.rerun = true;
     else this.arm(BATCH_MS);
+    return r;
   }
 
   private arm(ms: number): void {
@@ -148,7 +157,7 @@ export class SyncingRepository implements SaveRepository {
         this.rerun = false;
         if (this.dirty.size === 0) return;
         const sent = new Map(this.dirty);
-        const docs = await this.materialize(sent);
+        const docs = await this.serial(() => this.materialize(sent)); // not between a mark and its document write
         if (docs.length === 0) { this.writeOutbox(); continue; }
         const { reply, error } = await this.send(docs);
         const settled = await this.settle(sent, reply);
@@ -265,29 +274,35 @@ export class SyncingRepository implements SaveRepository {
     this.onStatus({ kind: want ? 'failing' : 'ok' });
   }
 
+  /** Merge the persisted outbox into memory. An unreadable store (throws) is retried on the next write; corrupt JSON is ignored. */
   private readOutbox(): void {
+    let raw: string | null;
+    try { raw = this.meta.get(KEYS.sync); } catch { this.needsReload = true; this.outboxFailing = true; return; }
+    this.needsReload = false;
+    if (raw === null) return;
     try {
-      const raw = this.meta.get(KEYS.sync);
-      if (raw === null) return;
       const dirty = (JSON.parse(raw) as { dirty?: Record<string, unknown> }).dirty ?? {};
       for (const [key, v] of Object.entries(dirty)) {
         const d = v as Partial<Dirty> | null;
-        if (DOC_KEY.test(key) && d && Number.isFinite(d.t)) this.dirty.set(key as DocKey, d.del ? { t: d.t!, del: true } : { t: d.t! });
+        if (DOC_KEY.test(key) && d && Number.isFinite(d.t) && !this.dirty.has(key as DocKey)) this.dirty.set(key as DocKey, d.del ? { t: d.t!, del: true } : { t: d.t! });
       }
-    } catch { /* corrupt outbox: start empty */ }
+    } catch { /* corrupt outbox field: start empty */ }
   }
 
   /**
    * Persist the `dirty` field and keep every other field of `bv.sync` (later slices store their own state there).
-   * On failure the in-memory outbox stays and `failing` is reported; the next successful write clears it.
+   * Returns false when the store cannot be read or written: the in-memory outbox stays, `failing` is reported, and the
+   * next successful write reports `ok`.
    */
-  private writeOutbox(): void {
+  private writeOutbox(): boolean {
     try {
+      if (this.needsReload) { this.readOutbox(); if (this.needsReload) throw new Error('bv.sync unreadable'); }
       let rest: Record<string, unknown> = {};
+      const raw = this.meta.get(KEYS.sync); // a throwing read must not lead to a write that erases unrelated fields
       try {
-        const parsed: unknown = JSON.parse(this.meta.get(KEYS.sync) ?? 'null');
+        const parsed: unknown = JSON.parse(raw ?? 'null');
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rest = { ...parsed };
-      } catch { /* corrupt: overwrite */ }
+      } catch { /* corrupt: only the outbox field is rebuilt */ }
       delete rest.dirty;
       if (this.dirty.size > 0) rest.dirty = Object.fromEntries(this.dirty);
       if (Object.keys(rest).length === 0) this.meta.remove(KEYS.sync);
@@ -295,6 +310,7 @@ export class SyncingRepository implements SaveRepository {
       this.outboxFailing = false;
     } catch { this.outboxFailing = true; }
     this.report();
+    return !this.outboxFailing;
   }
 }
 
