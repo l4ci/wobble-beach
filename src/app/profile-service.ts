@@ -6,7 +6,7 @@ import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide } from '../profile/stats';
-import { applyAward, gameAwards, levelFor, tournamentAwards } from '../profile/economy';
+import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
@@ -93,11 +93,11 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const awards = gameAwards({ winner: result.winner, score: match.score, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], award = awards[i]; if (!p) continue;
-    const levelBefore = levelOf(p);
+    const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, result); if (award) applyAward(st, award); });
-    const levelAfter = levelOf(p);
-    if (levelAfter > levelBefore) setTimeout(() => toast({ ic: '⭐', title: `Level ${levelAfter}!`, sub: p.name }), 600);
-    if (p === S.profile) updateProfileButton(p, levelAfter);
+    const up = levelUp(xpBefore, statsOf(p).xp);
+    if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name }), 600);
+    if (p === S.profile) updateProfileButton(p, levelOf(p));
   }
 }
 
