@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
+import { type Gimmick, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
 import { sequenceRng } from '../../../src/sim/rng';
 
@@ -15,6 +15,7 @@ describe('gimmicks', () => {
     const g = st.gimmicks[0]!;
     expect(g).toMatchObject({ type: 'plane', dir: 1, x: -120 });
     expect(g.y).toBeCloseTo(90);
+    if (g.type !== 'plane') throw new Error('expected a plane');
     expect(g.v).toBeCloseTo(1.35);
   });
   it('updateGimmicks moves gimmicks by their velocity', () => {
@@ -25,7 +26,7 @@ describe('gimmicks', () => {
     expect(st.gimmicks[0]!.t).toBe(1);
   });
   describe('seal snort puffs', () => {
-    const seal = (snort: number, t: number) => ({ type: 'seal', dir: 1, t, x: 100, y: 580, snort, done: false });
+    const seal = (snort: number, t: number): Extract<Gimmick, { type: 'seal' }> => ({ type: 'seal', dir: 1, t, x: 100, y: 580, snort, done: false });
     const tick = (st: ReturnType<typeof createFxState>, particles = true) =>
       updateGimmicks(st, sequenceRng([0.5, 0.5, 0.5, 0.5]), { fx: { ...flags, particles }, view });
     it('spawns a puff in the tick when the snort is active and t hits a multiple of 3', () => {
@@ -53,7 +54,7 @@ describe('gimmicks', () => {
       st.gimmicks.push(seal(1, 2)); // last snort tick: 1 -> 0, no puff
       tick(st);
       expect(st.particles).toHaveLength(0);
-      expect(st.gimmicks[0]!.snort).toBe(0);
+      expect(st.gimmicks[0]).toMatchObject({ type: 'seal', snort: 0 });
       st.gimmicks.length = 0;
       st.gimmicks.push(seal(2, 2)); // 2 -> 1, still snorting: one puff
       tick(st);
@@ -61,12 +62,12 @@ describe('gimmicks', () => {
     });
   });
   describe('reactToLanding', () => {
-    const castle = (x: number, fall = 0) => ({ type: 'castle', dir: 1, t: 0, x, y: 570, fall, done: false });
+    const castle = (x: number, fall = 0): Extract<Gimmick, { type: 'castle' }> => ({ type: 'castle', dir: 1, t: 0, x, y: 570, fall, done: false });
     it('topples a standing castle within 90px and sprays sand', () => {
       const st = createFxState();
       st.gimmicks.push(castle(300));
       reactToLanding(st, sequenceRng(new Array(400).fill(0.5)), true, 220);
-      expect(st.gimmicks[0]!.fall).toBe(1);
+      expect(st.gimmicks[0]).toMatchObject({ type: 'castle', fall: 1 });
       expect(st.particles.length).toBeGreaterThan(0);
     });
     it('ignores landings out of range and already fallen castles', () => {
@@ -74,7 +75,7 @@ describe('gimmicks', () => {
       st.gimmicks.push(castle(300), castle(500, 10));
       reactToLanding(st, sequenceRng([]), true, 100);
       reactToLanding(st, sequenceRng([]), true, 500);
-      expect(st.gimmicks.map(g => g.fall)).toEqual([0, 10]);
+      expect(st.gimmicks).toMatchObject([{ type: 'castle', fall: 0 }, { type: 'castle', fall: 10 }]);
     });
     it('a castle then collapses over updateGimmicks ticks', () => {
       const st = createFxState();

@@ -1,15 +1,16 @@
-import type { SimEvent } from './events';
+import type { PointWhy, SimEvent } from './events';
+import { opp } from './side';
 import type { MatchConfig, MatchState, Side } from './types';
 
 /** Legacy `pointFor(idx, why, greedy)`. HUD/audio/fx parts are emitted as `point` (then `setEnd` or `gameOver`). */
-export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEvent[], why: string, greedy = false): void {
+export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEvent[], why: PointWhy, greedy = false): void {
   if (m.phase !== 'play') return;
   m.score[idx]++;
   m.server = idx;
   out.push({ kind: 'point', winner: idx, reason: why, greedy, x: m.ball.x, y: m.ball.y });
   m.phase = 'point'; m.timer = 100;
   m.stats.longest = Math.max(m.stats.longest, m.stats.rally);
-  for (let i = 0; i < 2; i++) m.maxDeficit[i] = Math.max(m.maxDeficit[i], m.score[1 - i] - m.score[i]);
+  for (const i of [0, 1] as const) m.maxDeficit[i] = Math.max(m.maxDeficit[i], m.score[opp(i)] - m.score[i]);
   const lead = Math.abs(m.score[0] - m.score[1]);
   if ((m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? 2 : 1)) {
     m.sets[idx]++;

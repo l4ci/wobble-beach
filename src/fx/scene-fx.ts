@@ -40,14 +40,14 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
   // Gimmicks
   for (const g of st.gimmicks) {
-    if (['gulls', 'swallows', 'heron'].includes(g.type) && !(g.scare > 0)) {
+    if ((g.type === 'gulls' || g.type === 'swallows' || g.type === 'heron') && !(g.scare! > 0)) {
       const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
       if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
     }
     if (g.type === 'crab' && near(g.x, g.y, 26)) { g.scare = 90; g.dir = wx < g.x ? 1 : -1; crabClack(); return; }
     if (g.type === 'sail' && near(g.x, g.y - 14, 34)) { bellDing(); return; }
     if (g.type === 'cruise' && Math.abs(wx - g.x) < 95 && wy > g.y - 50 && wy < g.y + 12) { shipHorn(); return; }
-    if (g.type === 'row' && near(g.x, g.y - 4, 30) && !(g.wave > 0)) { g.wave = 70; whistle(); return; }
+    if (g.type === 'row' && near(g.x, g.y - 4, 30) && !(g.wave! > 0)) { g.wave = 70; whistle(); return; }
     if (g.type === 'seal' && near(g.x + g.dir * 8, g.y - 2, 40) && !g.snort) { g.snort = 40; sealSnort(); return; }
     if (g.type === 'dolphin' && Math.abs(wx - g.x) < 60 && wy > g.y - 70 && wy < g.y + 10) { dolphinSplash(); spawnSplash(st, rng, fx.particles, g.x, 460); return; }
     if (g.type === 'whale' && Math.abs(wx - g.x) < 50 && wy > g.y - 24 && wy < g.y + 12) { whaleBlow(); if (fx.particles) for (let i = 0; i < 12; i++) whaleBlowParticle(st, rng, g.x, g.y); return; }

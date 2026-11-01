@@ -142,10 +142,17 @@ async function genBot() {
 }
 
 // ---------- rules ----------
+/** Legacy writes German strings; the port emits codes (D23). Fixtures store the code. */
+function whyCode(text) {
+  if (/den Ball zu oft berührt$/.test(text)) return 'touches';
+  if (/^Ball auf /.test(text)) return 'ground';
+  if (text === '') return '';
+  throw new Error('unmapped legacy point reason: ' + text);
+}
 async function genRules() {
   const page = await freshPage();
   const D = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
-  const mk = (note, b, idx, why = 'test', greedy = false) => ({ note, before: { mode: '2p', setsMode: 1, turbo: false, targetScore: 15, custom: D, server: 0, touches: [0, 0], sets: [0, 0], ...b }, idx, why, greedy });
+  const mk = (note, b, idx, why = 'Ball auf der Seite von Bot', greedy = false) => ({ note, before: { mode: '2p', setsMode: 1, turbo: false, targetScore: 15, custom: D, server: 0, touches: [0, 0], sets: [0, 0], ...b }, idx, why, greedy });
   const T = { targetScore: 10, turbo: true };
   const cases = [
     mk('normal point', { score: [5, 3] }, 0),
@@ -184,7 +191,7 @@ async function genRules() {
   }), cases);
   const data = cases.map((c, n) => {
     const after = results[n];
-    return { note: c.note, before: c.before, idx: c.idx, why: c.why, greedy: c.greedy, after: { ...after, ...(after.state === 'over' ? { winner: c.idx } : {}) } };
+    return { note: c.note, before: c.before, idx: c.idx, why: whyCode(c.why), greedy: c.greedy, after: { ...after, reason: whyCode(after.reason), ...(after.state === 'over' ? { winner: c.idx } : {}) } };
   });
   console.log(`rules: ${data.length} cases; states ${[...new Set(data.map(d => d.after.state))]}`);
   write('rules.json', data);

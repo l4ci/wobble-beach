@@ -135,11 +135,11 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 **Entscheidung:** Punkt 1 erhalten. Punkt 2 mit #14 behoben: `stepMatch` ruft die Kollision des zweiten Blobs nach Spielende nicht mehr auf (`sim/match.ts`), ein Treffer im Spielende-Tick zählt nirgends. Die Statistik-Kopie im `gameOver`-Event entfällt; `game/session.gameOver` liest `match.stats`.
 **Golden-Fixtures:** keine abweichend (`bot-control`, `bots-vs-bots`, `rally-2p`, `rules`: kein Tick mit Berührung im Spielende-Tick), nichts neu erzeugt. Test: `tests/unit/sim/match.test.ts` („#14 …").
 
-## D23 ✅ Deutsche Begründungs-Texte („Netz", „Aus" …) liegen vorerst in der Simulation → #1
+## D23 ✅ Punkt-Gründe sind Codes in der Simulation, der deutsche Text liegt im Host → #1
 
-**Entscheidung:** `pointFor` liefert den Grund als deutschen String im Event (wie Legacy). Für Multiplayer müsste das ein strukturierter Code werden (`{side, why}`), den der Client übersetzt.
-**Warum:** Jetzt umzubauen hätte den Golden-Vergleich mit dem Original verkompliziert (die Strings sind Teil des Fixtures).
-**Prüfen:** Kommt als Punkt in TODO.md.
+**Entscheidung:** `point.reason` ist ein `PointWhy` (`'ground' | 'touches'`, `sim/events.ts`). Der Text entsteht einmal in `game/hud-text.ts` (`pointReasonText`) aus Code, Verlierer-Seite (`1 - winner`), Modus und Namen; `effects-bridge` schreibt ihn in `hud.reason`. HUD-Text zeichengleich zu Legacy.
+**Warum:** Multiplayer-Clients müssen den Grund selbst übersetzen; die Sim kennt keine Sprache.
+**Golden:** Die instrumentierte Legacy-Kopie liefert weiter Strings; `gen-golden.mjs` bildet sie auf Codes ab (`whyCode`). In `rules.json` ändern sich nur `why` und `after.reason`.
 
 ## D24 ✅ Golden-Tests decken den Bots-Modus nicht ab → #6
 

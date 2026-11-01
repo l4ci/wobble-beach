@@ -14,7 +14,7 @@ const profile = {
   skin: { id: 'bumps', parts: ['sunglasses'] },
 };
 
-function settings(mode: 'bot' | '2p' | 'bots' | 'tournament'): string {
+function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2): string {
   return JSON.stringify({
     level: 1,
     setsMode: 1,
@@ -28,14 +28,14 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament'): string {
     mode,
     playerNames: ['Volker', 'Gast'],
     tourFormat: 'single',
-    ballChoice: 2,
+    ballChoice,
     coopProf: ['__active', null],
     custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 },
   });
 }
 
-const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = profile): Record<string, string> => ({
-  'bv.settings': settings(mode),
+const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = profile, ballChoice = 2): Record<string, string> => ({
+  'bv.settings': settings(mode, ballChoice),
   'bv.profiles': JSON.stringify([p]),
   'bv.activeProfile': profile.id,
 });
@@ -50,6 +50,8 @@ export const PRESETS: Record<string, Record<string, string>> = {
   }),
   /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
+  /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
+  playerDonut: withProfile('bot', profile, 13),
   twoPlayers: withProfile('2p'),
   tournament: {
     ...withProfile('tournament'),

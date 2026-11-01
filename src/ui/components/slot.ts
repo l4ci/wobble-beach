@@ -1,5 +1,5 @@
+import type { Device } from '../../storage/types';
 import type { UiContext } from '../context';
-import type { ColorName } from '../../data/colors';
 import { COLORS } from '../../data/colors';
 import { COUNTRIES } from '../../data/countries';
 import { esc } from '../dom';
@@ -8,15 +8,15 @@ import { chips, mkChip, type ChipOption } from './chips';
 const COLORS_BY_KEY: Record<string, readonly [string, string]> = COLORS;
 export function flagOf(code: string): string { const c = COUNTRIES.find(x => x[0] === code); return c ? c[1].split(' ')[0] : '🏳️'; }
 
-export interface SlotOpts {
-  label: string; profile?: { name: string; color: string; country: string } | null; color: string; name: string;
-  colors: ChipOption[]; profiles?: { id: string; name: string }[]; devOpts?: ChipOption[]; device?: string;
+export interface SlotOpts<C extends string> {
+  label: string; profile?: { name: string; color: string; country: string } | null; color: C; name: string;
+  colors: ChipOption<C>[]; profiles?: { id: string; name: string }[]; devOpts?: ChipOption<Device>[]; device?: Device;
   onEdit?: (() => void) | null; onDetach: () => void; onName: (v: string) => void; onRnd: () => void;
-  onColor: (v: ColorName | 'random') => void; onAttach: (v: string) => void; onDevice: (v: string) => void; onRemove?: (() => void) | null;
+  onColor: (v: C) => void; onAttach: (v: string) => void; onDevice: (v: Device) => void; onRemove?: (() => void) | null;
 }
 
 // Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät
-export function renderSlot(_ctx: UiContext, o: SlotOpts): HTMLElement {
+export function renderSlot<C extends string>(_ctx: UiContext, o: SlotOpts<C>): HTMLElement {
   const el = document.createElement('div'); el.className = 'slot';
   el.innerHTML = `<div class="sh">${esc(o.label)}</div>`;
   if (o.profile) {
