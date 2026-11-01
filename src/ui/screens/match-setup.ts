@@ -11,7 +11,7 @@ import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
-import { deviceOptions } from '../components/device-options';
+import { deviceOptions, onDevicePick } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { insertScreen, type ScreenHandle } from './types';
 
@@ -152,7 +152,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : 'Du';
     $('l-col2').textContent = two ? s.playerNames[1] : botsM ? 'Bot 2' : 'Bot';
     $('r-dev2').style.display = two ? '' : 'none';
-    chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], v => { s.devs[0] = v; if (two) separateDevices(s.devs, 0); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
+    chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], onDevicePick(ctx, v => { s.devs[0] = v; if (two) separateDevices(s.devs, 0); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } }));
     chips($('c-dev2'), deviceOptions(ctx, 1), s.devs[1], v => { s.devs[1] = v; separateDevices(s.devs, 1); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
     // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
     if (s.mode === 'bot' || botsM) s.botColorChoice = 'random';

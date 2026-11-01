@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Device } from '../../../src/storage/types';
-import { devOf, mousePlayer, pointerControlled, usesKeys, usesTouch, type DeviceEnv } from '../../../src/input/devices';
+import { devOf, mousePlayer, pointerControlled, usesKeys, usesTilt, usesTouch, type DeviceEnv } from '../../../src/input/devices';
 
 function env(devs: [Device, Device], bots: [boolean, boolean], two: boolean): DeviceEnv {
   return { devs, isBot: i => bots[i], twoHumans: () => two };
@@ -68,5 +68,28 @@ describe('devices: gamepad overlay', () => {
     it('a bot on a pointer device does not count', () => {
       expect(pointerControlled(env(['wasd', 'mouse'], [false, true], false))).toBe(false);
     });
+  });
+});
+
+describe('devices: tilt (#132)', () => {
+  it('usesTilt wahr, usesTouch falsch für eine Tilt-Seite', () => {
+    const e = env(['tilt', 'auto'], [false, true], false);
+    expect(usesTilt(e, 0)).toBe(true);
+    expect(usesTouch(e, 0)).toBe(false);
+    expect(pointerControlled(e)).toBe(true);
+  });
+  it('Bots nutzen nie Tilt', () => {
+    expect(usesTilt(env(['tilt', 'tilt'], [false, true], false), 1)).toBe(false);
+  });
+  it('2-Spieler-Modus: tilt verhält sich wie touch', () => {
+    const e = env(['tilt', 'touch'], [false, false], true);
+    expect(devOf(e, 0)).toBe('touch');
+    expect(usesTilt(e, 0)).toBe(false);
+    expect(usesTouch(e, 0)).toBe(true);
+  });
+  it('verweigerte Berechtigung: tilt fällt auf touch zurück', () => {
+    const e = { ...env(['tilt', 'auto'], [false, true], false), tiltDenied: () => true };
+    expect(devOf(e, 0)).toBe('touch');
+    expect(usesTouch(e, 0)).toBe(true);
   });
 });

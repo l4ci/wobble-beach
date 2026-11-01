@@ -5,6 +5,7 @@ import type { Device } from '../../storage/types';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
+import { onDevicePick, touchOptions } from '../components/device-options';
 import { toast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
@@ -34,7 +35,7 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle
     ($('ob-name') as HTMLInputElement).value = d.name;
     chips($('ob-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), d.color, v => d.color = v);
     $('ob-devrow').style.display = ctx.hasFine ? '' : 'none';
-    chips<Device>($('ob-dev'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }, ...(ctx.hasCoarse ? [{ value: 'touch', label: '👆 Touch' } satisfies ChipOption<Device>] : [])], d.device, v => d.device = v);
+    chips<Device>($('ob-dev'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }, ...touchOptions(ctx)], d.device, onDevicePick(ctx, v => d.device = v));
     renderCountrySelect($('ob-country') as HTMLSelectElement, d.country);
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); ($('ob-name') as HTMLInputElement).value = draft!.name; });

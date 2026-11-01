@@ -24,12 +24,12 @@ export function resolveAutoDevice(device: Device, side: 0 | 1, hasFine: boolean)
 /** Rule 1: two humans never share a keyboard. `devs[changed]` wins; the other side swaps wasd/arrows. Touch may be shared. */
 export function separateDevices(devs: Device[], changed: 0 | 1): void {
   const other = 1 - changed;
-  if (devs[other] === devs[changed] && devs[changed] !== 'touch') devs[other] = devs[changed] === 'arrows' ? 'wasd' : 'arrows';
+  if (devs[other] === devs[changed] && devs[changed] !== 'touch' && devs[changed] !== 'tilt') devs[other] = devs[changed] === 'arrows' ? 'wasd' : 'arrows';
 }
 
 /** A profile device is adopted unless it needs a keyboard/mouse the hardware lacks. */
 export function canAdoptDevice(device: Device, hasFine: boolean): boolean {
-  return hasFine || device === 'touch' || device === 'auto';
+  return hasFine || device === 'touch' || device === 'tilt' || device === 'auto';
 }
 
 /** Attaching a profile to a side in a two-human game: adopt its device (auto concretized per side), then separate. */

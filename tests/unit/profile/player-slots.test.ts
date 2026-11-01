@@ -45,6 +45,11 @@ describe('separateDevices (two humans never share a keyboard)', () => {
     separateDevices(d, 0);
     expect(d).toEqual(['touch', 'touch']);
   });
+  it('lets two tilt sides coexist (fall back to touch with two humans)', () => {
+    const d: Device[] = ['tilt', 'tilt'];
+    separateDevices(d, 0);
+    expect(d).toEqual(['tilt', 'tilt']);
+  });
   it('leaves distinct devices alone', () => {
     const d: Device[] = ['mouse', 'arrows'];
     separateDevices(d, 1);
@@ -74,6 +79,7 @@ describe('canAdoptDevice', () => {
   it('rejects fine-input devices on touch-only hardware', () => {
     expect(canAdoptDevice('wasd', false)).toBe(false);
     expect(canAdoptDevice('touch', false)).toBe(true);
+    expect(canAdoptDevice('tilt', false)).toBe(true);
     expect(canAdoptDevice('auto', false)).toBe(true);
     expect(canAdoptDevice('mouse', true)).toBe(true);
   });

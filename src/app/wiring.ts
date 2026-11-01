@@ -21,7 +21,7 @@ import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $ } from '../ui/dom';
-import { menuEl, menuBtn, hasFine, hasCoarse, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -40,6 +40,7 @@ import { mountSettings } from '../ui/screens/settings';
 import { mountTournamentOverlay } from '../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../ui/screens/touch-sticks';
 import { mountControlHint } from '../ui/screens/control-hint';
+import { mountTiltHud } from '../ui/screens/tilt-hud';
 import {
   app, S, canvas, ctx, devs, fx, streaks, match, fxState, hud, blobs, ball,
   confetti, particles, puffs, ripples, flagFlapT, gimmicks, repo, buzz, twoHumans, isBot, nameOf,
@@ -95,7 +96,7 @@ export function step(): void {
 }
 function stepGame(): void {
   G.tickGame(app, {
-    rng: mathRng, controls: () => { inputApi.poll(); return inputApi.controls; }, sinks,
+    rng: mathRng, controls: () => { inputApi.poll(); syncTiltUi(); return inputApi.controls; }, sinks,
     updateDecor(tickFrame) {
       updateClouds(CLOUDS, mathRng, view);
       updateGimmicks(fxState, mathRng, { fx, view });
@@ -125,7 +126,7 @@ const router = new ScreenRouter();
 router.onShow = id => cameraForScreen(S.camera, id);
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
 const uiCtx: UiContext = {
-  router, hasFine, hasCoarse, deviceEnv,
+  router, hasFine, hasCoarse, hasTilt, deviceEnv,
   screens: {
     get mainMenu() { return mainMenu; },
     get matchSetup() { return matchSetup; },
@@ -139,7 +140,7 @@ const uiCtx: UiContext = {
     get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
   profileActions,
 };
@@ -161,6 +162,13 @@ const settingsScreen = mountSettings(cardwrap, uiCtx);
 const shop = mountShop(cardwrap, uiCtx);
 const tournamentOverlay = mountTournamentOverlay(uiCtx);
 const controlHint = mountControlHint();
+const tiltHud = mountTiltHud(() => inputApi.tilt.recalibrate(), () => { void inputApi.tilt.request(); });
+// Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
+function syncTiltUi(): void {
+  const wanted = inputApi.tilt.wanted();
+  controlHint.setTilt(wanted);
+  tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
+}
 const gameOver = mountGameOver(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
@@ -186,6 +194,7 @@ const inputApi = attachInput({
   pauseGame,
   autoPause,
   gamepadActive: a => controlHint.setGamepad(a),
+  tiltPermission: s => { if (s === 'denied') (document.querySelector('#help .touch') as HTMLElement).textContent = 'Neigung nicht erlaubt – Touch: Linke Hälfte Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen'; },
   sceneClick,
   sceneFxAt,
 });

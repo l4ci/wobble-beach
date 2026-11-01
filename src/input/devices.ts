@@ -1,10 +1,15 @@
 import type { Device } from '../storage/types';
 
 // Eingabegerät-Auflösung: rein, alle Laufzeitwerte kommen über DeviceEnv
-export interface DeviceEnv { devs: readonly [Device, Device]; isBot(i: number): boolean; twoHumans(): boolean; /** Seite wird gerade von einem Gamepad gesteuert (überlagert das gespeicherte Gerät) */ pad?(i: number): boolean }
+export interface DeviceEnv { devs: readonly [Device, Device]; isBot(i: number): boolean; twoHumans(): boolean; /** Seite wird gerade von einem Gamepad gesteuert (überlagert das gespeicherte Gerät) */ pad?(i: number): boolean; /** Neigung wurde verweigert (iOS): 'tilt'-Seiten fallen auf Touch zurück */ tiltDenied?(): boolean }
 export type KeySet = 'wasd' | 'arrows';
 
-export function devOf(env: DeviceEnv, i: number): Device { return !env.isBot(i) && env.pad?.(i) ? 'gamepad' : env.devs[i]; }
+export function devOf(env: DeviceEnv, i: number): Device {
+  if (!env.isBot(i) && env.pad?.(i)) return 'gamepad';
+  const d = env.devs[i];
+  // Neigung braucht eine ganze Bildschirmhälfte fürs Tippen: im 2-Spieler-Modus oder nach verweigerter Berechtigung gilt Touch
+  return d === 'tilt' && (env.twoHumans() || env.tiltDenied?.()) ? 'touch' : d;
+}
 export function usesKeys(env: DeviceEnv, i: number, set: KeySet): boolean {
   const d = devOf(env, i);
   return !env.isBot(i) && (d === set || (d === 'auto' && (!env.twoHumans() || i === 0)));
@@ -13,6 +18,8 @@ export function usesTouch(env: DeviceEnv, i: number): boolean {
   const d = devOf(env, i);
   return !env.isBot(i) && (d === 'touch' || d === 'auto');
 }
+/** Seite wird per Gerätekipp gesteuert; kein Stick (`usesTouch` bleibt falsch), Tippen aufs Feld springt. */
+export function usesTilt(env: DeviceEnv, i: number): boolean { return !env.isBot(i) && devOf(env, i) === 'tilt'; }
 export function mousePlayer(env: DeviceEnv): number {
   for (let i = 0; i < 2; i++) {
     const d = devOf(env, i);
@@ -21,5 +28,5 @@ export function mousePlayer(env: DeviceEnv): number {
   return -1;
 }
 /** Ein menschlicher Spieler steuert per Zeiger (Maus, Touch, Alle Geräte): der Klick ist Steuereingabe */
-export function pointerControlled(env: DeviceEnv): boolean { return mousePlayer(env) >= 0 || usesTouch(env, 0) || usesTouch(env, 1); }
+export function pointerControlled(env: DeviceEnv): boolean { return mousePlayer(env) >= 0 || usesTouch(env, 0) || usesTouch(env, 1) || usesTilt(env, 0) || usesTilt(env, 1); }
 export function withPads(env: DeviceEnv, pad: (i: number) => boolean): DeviceEnv { return { ...env, pad }; }
