@@ -10,6 +10,13 @@ import { tourRecord as tourRecordPure } from '../tournament/record';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { COLORS } from '../data/colors';
 import { randomName } from '../data/names';
+import { createFxState } from '../fx/state';
+import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray, updateParticles } from '../fx/particles';
+import { burstConfetti as fxBurstConfetti, updateConfetti } from '../fx/confetti';
+import { createClouds, createGlitter, updateClouds } from '../fx/clouds';
+import { updateGimmicks } from '../fx/gimmicks';
+import { hitTestScene } from '../fx/scene';
+import { sceneFx } from '../fx/scene-fx';
 import { audio, audioCtx, beep, noiseBurst } from '../audio/context';
 import { sandCrunch, splash, thump, sunDing, flagFlap, gullCry, tweet, heronCroak, crabClack, bellDing, shipHorn, whistle, sealSnort, whaleBlow, dolphinSplash, postKnock, jingle, cloudFwump } from '../audio/sfx';
 import { QUIPS, quip } from '../data/quips';
@@ -51,7 +58,6 @@ function usesTouch(i) { const d = devOf(i); return !isBot(i) && (d === 'touch' |
 function mousePlayer() { for (let i = 0; i < 2; i++) { const d = devOf(i); if (!isBot(i) && (d === 'mouse' || (d === 'auto' && !twoHumans() && i === 0))) return i; } return -1; }
 let setsMode = 1;        // 1 | 3 (Best of)
 let scoreFx = null;      // { idx, t }
-let confetti = [];
 // ---------- Zufällige, nerdige Spielernamen ----------
 const playerNames = [randomName(Math.random), randomName(Math.random)];
 function twoHumans() { return mode === '2p' || mode === 'tournament'; }
@@ -68,13 +74,15 @@ const tour = newTournament('single');
 let message = '', msgTimer = 0;
 let zoomFx = null; // { text, color, t }
 let reason = '', reasonTimer = 0;
-let particles = [];
 
 let playerColor = 'Orange', botColorChoice = 'random';
 
 // Match-Zustand (Physik, Regeln, Bots) lebt in src/sim; die Aliase zeigen auf dieselben Objekte (sim mutiert sie nur)
 const match = newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']);
 const blobs = match.blobs, ball = match.ball, bots = match.bots, stats = match.stats, trail = match.trail;
+// Deko-Zustand (Partikel, Konfetti, Gimmicks, ...) lebt in src/fx; die Aliase zeigen auf dieselben (in place mutierten) Arrays
+const fxState = createFxState();
+const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
 // Aufgelöste Farben (bei "Zufall" wird nur bei Spielstart neu gewürfelt, nie dieselbe Farbe für beide)
 const resolvedColor = [null, null];
 function applyColors(reroll) {
@@ -103,7 +111,7 @@ function resetPositions() { simResetPositions(match, matchConfig(), mathRng); }
 
 function newGame() {
   applyCustomRules();
-  msgTimer = 0; message = ''; confetti = [];
+  msgTimer = 0; message = ''; confetti.length = 0;
   if (mode === 'tournament') {
     const m = tour.cur; let cols = [m.a.color, m.b.color];
     if (tourRandomColors(tour.players)) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
@@ -128,7 +136,7 @@ function gameOver(idx, ms) {
   const txt = (mode !== 'bot' || idx === 0) ? nameOf(idx).toUpperCase() + '\nGEWINNT!' : 'BOT\nGEWINNT!';
   zoomFx = { text: txt, color: blobs[idx].color, t: 0, hold: true };
   reason = ''; reasonTimer = 0;
-  burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
+  fxBurstConfetti(fxState, mathRng, fx.particles, blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
   buzz([60, 40, 60]);
   if (mode === 'tournament') tourRecord(idx, ms);
   recordProfileGame(idx, ms);
@@ -143,13 +151,13 @@ function gameOver(idx, ms) {
 function handleEvents(events) {
   for (const e of events) {
     switch (e.kind) {
-      case 'jump': sandSpray(e.x, 8, false); break;
-      case 'land': sandSpray(e.x, 16, true); break;
+      case 'jump': fxSandSpray(fxState, mathRng, fx.particles, e.x, 8, false); break;
+      case 'land': fxSandSpray(fxState, mathRng, fx.particles, e.x, 16, true); break;
       case 'hit': {
         const idx = e.idx;
         if (e.smash) { thump(idx === 0 ? 200 : 170); const ac = audioCtx(); if (ac) noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); buzz(25); }
         else { thump(idx === 0 ? 240 : 200); buzz(12); }
-        spawnParticles(e.x, e.y, blobs[idx].color, e.smash ? 12 : 6);
+        fxSpawnParticles(fxState, mathRng, fx.particles, e.x, e.y, blobs[idx].color, e.smash ? 12 : 6);
         break;
       }
       case 'wall': beep(220, 0.04, 'sine'); break;
@@ -158,7 +166,7 @@ function handleEvents(events) {
         const idx = e.winner, greedy = e.greedy;
         jingle();
         buzz(40);
-        spawnParticles(e.x, e.y, '#fff', 14);
+        fxSpawnParticles(fxState, mathRng, fx.particles, e.x, e.y, '#fff', 14);
         scoreFx = { idx, t: 22 };
         let list;
         if (mode !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
@@ -173,119 +181,21 @@ function handleEvents(events) {
       case 'countdownTick': zoomFx = { text: String(e.n), color: '#ffffff', t: 0 }; beep(660, 0.08, 'triangle', 0.1); break;
       case 'serveStart': zoomFx = { text: 'LOS GEHT\'S!', color: '#ffffff', t: 0 }; beep(990, 0.18, 'triangle', 0.12); break;
       // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame()
-      case 'matchRestarted': applyCustomRules(); msgTimer = 0; message = ''; confetti = []; applyColors(true); newGameFx(); break;
+      case 'matchRestarted': applyCustomRules(); msgTimer = 0; message = ''; confetti.length = 0; applyColors(true); newGameFx(); break;
       case 'tournamentDue': showTournament(); break;
     }
   }
 }
 // ---------- Partikel ----------
-function spawnParticles(x, y, color, n) {
-  if (!fx.particles) return;
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
-    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 30 + Math.random() * 20, color });
-  }
-}
-function burstConfetti(x, y, colors, n) {
-  if (!fx.particles) return;
-  for (let i = 0; i < n; i++) confetti.push({ x, y, vx: rnd(-7, 7), vy: rnd(-13, -4), rot: rnd(0, 6.3), vr: rnd(-0.25, 0.25), w: rnd(5, 9), h: rnd(2.5, 4.5),
-    color: colors[Math.floor(Math.random() * colors.length)], life: rnd(140, 220) });
-}
-function updateConfetti(tickFrame) {   // tickFrame: Framenummer dieses Ticks (stepMatch erhöht sie erst danach)
-  for (const c of confetti) { c.x += c.vx; c.y += c.vy; c.vy += 0.14; c.vx *= 0.985; c.vy *= 0.99; c.rot += c.vr; c.life--; }
-  confetti = confetti.filter(c => c.life > 0 && c.y < view.y1 + 20);
-  if (fx.particles && match.phase === 'over' && tickFrame % 4 === 0 && zoomFx) {   // Nachregnen in Siegerfarbe
-    const win = blobs.find(b => b.face && b.face.type === 'happy');
-    if (win) confetti.push({ x: rnd(view.x0, view.x1), y: view.y0 - 10, vx: rnd(-1, 1), vy: rnd(1, 2.5), rot: rnd(0, 6.3), vr: rnd(-0.2, 0.2), w: rnd(5, 9), h: rnd(2.5, 4.5),
-      color: [win.color, win.light, '#ffffff'][Math.floor(Math.random() * 3)], life: 400 });
-  }
-}
-let puffs = [], ripples = [], flagFlapT = [0, 0], sunFlash = 0;
-const SEA_TOP = 440, SEA_BOTTOM = 472;   // Meeresstreifen zwischen Horizont und Strand
-// Klick-Effekte in der Szene: Sand staubt, Wasser spritzt – rein kosmetisch
-function sceneFx(wx, wy, ground) {
-  const near = (x, y, r) => Math.hypot(wx - x, wy - y) < r;
-  // Sonne
-  if (fx.sun && near(660, 110 + Math.min(0, view.y0) * 0.85, 60)) { sunFlash = 30; sunDing(); return; }
-  // Netzmast klopfen (immer, auch im Menü) – Erfolg zählt sceneClick
-  if (Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) { postKnock(); return; }
-  // Toter Ball, Schildkröte, Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
-  if ((match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && near(ball.x, ball.y, BALL_R + 6)) return;
-  if (gimmicks.some(g => (g.type === 'turtle' && near(g.x, g.y, 26)) || (g.type === 'fish' && near(g.x, g.y - 30, 40)))) return;
-  // Blobs und Außenpfosten: kein Durchklicken auf Sand/Wasser
-  if (blobs.some(b => near(b.x, b.y - BLOB_LOW_Y, BLOB_R_LOW + 4) || near(b.x, b.y - BLOB_UP_Y, BLOB_R_UP + 4))) return;
-  if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
-  // Wimpel an den Außenpfosten
-  for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { flagFlapT[i] = 50; flagFlap(); return; } }
-  // Gimmicks
-  for (const g of gimmicks) {
-    if (['gulls', 'swallows', 'heron'].includes(g.type) && !(g.scare > 0)) {
-      const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
-      if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
-    }
-    if (g.type === 'crab' && near(g.x, g.y, 26)) { g.scare = 90; g.dir = wx < g.x ? 1 : -1; crabClack(); return; }
-    if (g.type === 'sail' && near(g.x, g.y - 14, 34)) { bellDing(); return; }
-    if (g.type === 'cruise' && Math.abs(wx - g.x) < 95 && wy > g.y - 50 && wy < g.y + 12) { shipHorn(); return; }
-    if (g.type === 'row' && near(g.x, g.y - 4, 30) && !(g.wave > 0)) { g.wave = 70; whistle(); return; }
-    if (g.type === 'seal' && near(g.x + g.dir * 8, g.y - 2, 40) && !g.snort) { g.snort = 40; sealSnort(); return; }
-    if (g.type === 'dolphin' && Math.abs(wx - g.x) < 60 && wy > g.y - 70 && wy < g.y + 10) { dolphinSplash(); spawnSplash(g.x, 460); return; }
-    if (g.type === 'whale' && Math.abs(wx - g.x) < 50 && wy > g.y - 24 && wy < g.y + 12) { whaleBlow(); if (fx.particles) for (let i = 0; i < 12; i++) particles.push({ x: g.x + 6 + rnd(-3, 3), y: g.y - 14, vx: rnd(-0.6, 0.6), vy: -rnd(2.5, 4), life: 24, color: 'rgba(230,245,255,.85)' }); return; }
-  }
-  if (fx.clouds) {
-    const lift = Math.min(0, view.y0) * 0.75;
-    const c = CLOUDS.find(c => Math.abs(wx - c.x) < 120 * c.s && Math.abs(wy - (c.y + lift - 35 * c.s)) < 55 * c.s);
-    if (c) { pokeCloud(c); return; }
-  }
-  if (!ground) return;
-  if (wy >= SEA_TOP && wy < SEA_BOTTOM && fx.sea) {
-    if (fx.particles) for (let i = 0; i < 14; i++) {
-      const a = -Math.PI / 2 + rnd(-0.9, 0.9), sp = rnd(1.5, 4.5);
-      particles.push({ x: wx + rnd(-6, 6), y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: rnd(18, 34), size: rnd(2, 3.5), sand: true, drop: true, floor: wy + rnd(0, 3),
-                       color: ['#dff6ff', '#ffffff', '#8fd6f2', '#bfe9fb'][Math.floor(Math.random() * 4)] });
-    }
-    ripples.push({ x: wx, y: wy, t: 0 }); ripples.push({ x: wx, y: wy, t: -8 });
-    splash();
-  } else if (wy >= SEA_BOTTOM) {
-    if (fx.particles) for (let i = 0; i < 12; i++) {
-      const sd = Math.random() < 0.5 ? -1 : 1;
-      particles.push({ x: wx + sd * rnd(2, 14), y: wy - rnd(0, 4), vx: sd * rnd(0.8, 3.2), vy: -rnd(1.5, 4.2), life: rnd(18, 30), size: rnd(2, 4), sand: true, floor: wy + rnd(0, 2),
-                       color: ['#a9742c', '#c9953f', '#fff1c2', '#8a5a1e'][Math.floor(Math.random() * 4)] });
-    }
-    sandCrunch();
-  }
-}
-function sandSpray(x, n, big) {
-  if (!fx.particles) return;
-  for (let i = 0; i < n; i++) {
-    const sd = Math.random() < 0.5 ? -1 : 1;
-    particles.push({ x: x + sd * rnd(10, 30), y: GROUND - rnd(0, 6), vx: sd * rnd(1.5, 4.5), vy: -rnd(2, 5.5), life: rnd(22, 36),
-                     color: ['#a9742c', '#c9953f', '#fff1c2', '#8a5a1e'][Math.floor(Math.random() * 4)], size: rnd(2.5, 4.5), sand: true });
-  }
-  if (big) puffs.push({ x, t: 0 });
-}
-function updateParticles() {
-  for (const p of particles) {
-    p.x += p.vx; p.y += p.vy; p.vy += 0.2; p.life--;
-    const fl = p.floor ?? GROUND + 2;
-    if (p.size && p.y > fl) { p.y = fl; p.vy = 0; p.vx *= 0.6; if (p.drop) p.life = Math.min(p.life, 4); }   // Wassertropfen verschwinden beim Auftreffen
-  }
-  particles = particles.filter(p => p.life > 0);
-  for (const r of ripples) r.t++;
-  ripples = ripples.filter(r => r.t < 40);
-  for (let i = 0; i < 2; i++) if (flagFlapT[i] > 0) flagFlapT[i]--;
-  if (sunFlash > 0) sunFlash--;
-  for (const q of puffs) q.t++;
-  puffs = puffs.filter(q => q.t < 24);
-}
-
 // ---------- Update ----------
 function step() {
   // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
   // die Deko läuft vorher und bekommt deshalb schon die neue Framenummer.
   const tickFrame = match.frame + 1;
-  updateClouds();
-  updateGimmicks(tickFrame);
-  updateParticles(); updateConfetti(tickFrame);
+  updateClouds(CLOUDS, mathRng, view);
+  updateGimmicks(fxState, mathRng, { fx, view, blobs, tickFrame });
+  updateParticles(fxState);
+  updateConfetti(fxState, mathRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!zoomFx, view, blobs });
   if (scoreFx && --scoreFx.t <= 0) scoreFx = null;
   if (msgTimer > 0) msgTimer--;
   if (reasonTimer > 0) reasonTimer--;
@@ -300,49 +210,8 @@ const SKY_TOP = '#1b4fa8', SKY_BOTTOM = '#cfeeff';
 function lerp(a, b, t) { return a + (b - a) * t; }
 
 
-const GLITTER = Array.from({ length: 60 }, () => ({ dx: (Math.random() - 0.5) * 360, dy: Math.random() * 18, w: 2 + Math.random() * 4, p: Math.random() * 6.3 }));
-// Wolken als vorgerenderte Sprites: weiche Quellwolken mit flacher, leicht abgeschatteter Unterseite
-function makeCloud() {
-  const cw = 320, ch = 150, c = document.createElement('canvas'); c.width = cw; c.height = ch;
-  const g = c.getContext('2d');
-  const base = ch * 0.72, n = 7 + Math.floor(Math.random() * 5);
-  const puffs = [];
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1), x = 50 + t * (cw - 100) + (Math.random() - 0.5) * 20;
-    const peak = Math.sin(t * Math.PI);                          // Mitte höher als die Ränder
-    const r = 22 + peak * 34 + Math.random() * 14;
-    puffs.push({ x, y: base - r * 0.55 - peak * 12, r });
-  }
-  // Körper: weiche Kugeln
-  for (const q of puffs) {
-    const rg = g.createRadialGradient(q.x, q.y, q.r * 0.2, q.x, q.y, q.r);
-    rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.75, 'rgba(255,255,255,.95)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(q.x, q.y, q.r, 0, Math.PI * 2); g.fill();
-  }
-  // flache Unterseite
-  g.globalCompositeOperation = 'destination-out';
-  g.fillStyle = '#000'; g.fillRect(0, base + 6, cw, ch - base);
-  const soft = g.createLinearGradient(0, base - 6, 0, base + 6); soft.addColorStop(0, 'rgba(0,0,0,0)'); soft.addColorStop(1, 'rgba(0,0,0,1)');
-  g.fillStyle = soft; g.fillRect(0, base - 6, cw, 12);
-  // Schattierung: unten bläulich-grau, oben hell
-  g.globalCompositeOperation = 'source-atop';
-  const sh = g.createLinearGradient(0, 10, 0, base + 6);
-  sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.55, 'rgba(190,205,230,.25)'); sh.addColorStop(1, 'rgba(140,160,200,.6)');
-  g.fillStyle = sh; g.fillRect(0, 0, cw, ch);
-  // Glanz von oben rechts (Sonne)
-  const hl = g.createRadialGradient(cw * 0.62, base - 70, 5, cw * 0.62, base - 70, 160);
-  hl.addColorStop(0, 'rgba(255,255,250,.55)'); hl.addColorStop(1, 'rgba(255,255,250,0)');
-  g.fillStyle = hl; g.fillRect(0, 0, cw, ch);
-  g.globalCompositeOperation = 'source-over';
-  return c;
-}
-const CLOUDS = Array.from({ length: 4 }, (_, i) => ({ x: (i + Math.random()) * W / 4, y: 40 + Math.random() * 110, s: 0.45 + Math.random() * 0.5, v: 0.03 + Math.random() * 0.05, img: makeCloud(), a: 0.8 + Math.random() * 0.2 }));
-function updateClouds() { for (const c of CLOUDS) { c.x += c.v * (0.6 + c.s); if (c.wob > 0) c.wob--; if (c.x > view.x1 + 200) { c.x = view.x0 - 200; c.img = makeCloud(); } } }
-// Wolke angetippt: Jelly-Wabbeln (gedämpfte Schwingung) + weiches "Fwump"
-function pokeCloud(c) {
-  c.wob = 40;
-  cloudFwump();
-}
+const GLITTER = createGlitter(mathRng);
+const CLOUDS = createClouds(mathRng);
 function drawCloud(x, y, s, alpha, dark) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = alpha;
   ctx.fillStyle = dark;
@@ -351,81 +220,7 @@ function drawCloud(x, y, s, alpha, dark) {
 }
 
 // Gimmicks
-let gimmicks = [], nextGimmick = 60 * 10;
 function rnd(a, b) { return a + Math.random() * (b - a); }
-const SAIL_COLORS = ['#ffffff', '#ff5a5a', '#ffd21f', '#2f8cff', '#2ecc71', '#ff8c42'];
-const HULL_COLORS = ['#6b3e1e', '#2a2a2a', '#1d4e89', '#8b1e1e', '#f0f0f0'];
-const MOVING = new Set(['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'crab', 'turtle', 'kite', 'dolphin']);
-const KITE_COLORS = [['#ff5a5a', '#ffd21f'], ['#2f8cff', '#ffffff'], ['#2ecc71', '#ffd21f'], ['#b36bff', '#ff8cc8']];
-function spawnGimmick(force) {
-  const types = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal'];
-  const t = force || types[Math.floor(Math.random() * types.length)];
-  if (gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
-  if (!fx.sea && ['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(t)) return;   // ohne Meer keine Wasser-Gimmicks
-  const dir = Math.random() < 0.5 ? 1 : -1;
-  const g = { type: t, dir, t: 0, x: dir > 0 ? view.x0 - 120 : view.x1 + 120, done: false };
-  if (t === 'gulls') { g.y = rnd(60, 200); g.v = rnd(1.0, 1.6); g.n = 2 + Math.floor(Math.random() * 3); }
-  if (t === 'swallows') { g.y = rnd(90, 260); g.v = rnd(2.6, 3.4); g.n = 4 + Math.floor(Math.random() * 4); }
-  if (t === 'heron') { g.y = rnd(110, 230); g.v = rnd(0.8, 1.1); }
-  if (t === 'plane') { g.y = rnd(50, 130); g.v = rnd(1.1, 1.6); }
-  if (t === 'ufo') { g.y = rnd(60, 160); g.v = rnd(1.4, 2.2); }
-  if (t === 'rocket') { g.y = 420; g.v = rnd(1.6, 2.2); g.vy = -rnd(1.0, 1.4); g.trail = []; }
-  if (t === 'satellite') { g.y = rnd(30, 90) + Math.min(0, view.y0) * 0.8; g.v = rnd(0.35, 0.55); }
-  if (t === 'meteor') { g.y = rnd(-40, 60) + Math.min(0, view.y0); g.v = rnd(5, 7); g.vy = rnd(2.2, 3.2); g.trail = []; }
-  if (t === 'sail') { g.y = 452; g.v = rnd(0.35, 0.6); g.sail = SAIL_COLORS[Math.floor(Math.random() * SAIL_COLORS.length)]; g.hull = HULL_COLORS[Math.floor(Math.random() * HULL_COLORS.length)]; g.size = rnd(0.8, 1.2); }
-  if (t === 'row') { g.y = 456; g.v = rnd(0.25, 0.4); g.hull = HULL_COLORS[Math.floor(Math.random() * HULL_COLORS.length)]; }
-  if (t === 'cruise') { g.y = 446; g.v = rnd(0.18, 0.28); g.x = dir > 0 ? view.x0 - 200 : view.x1 + 200; }
-  if (t === 'fish') { g.x = rnd(60, W - 60); g.y = 462; }
-  if (t === 'crab') { g.y = rnd(535, 585); g.v = rnd(1.2, 1.8); }
-  if (t === 'turtle') { g.y = rnd(530, 580); g.v = rnd(0.22, 0.32); }
-  if (t === 'worm') { g.x = Math.random() < 0.5 ? rnd(60, 330) : rnd(470, 740); g.y = 548; }
-  if (t === 'kite') { g.y = rnd(70, 170); g.v = rnd(0.5, 0.8); g.col = KITE_COLORS[Math.floor(Math.random() * KITE_COLORS.length)]; }
-  if (t === 'dolphin') { g.x = dir > 0 ? rnd(40, 200) : rnd(W - 200, W - 40); g.y = 458; g.v = 1.6; g.jumps = 2 + Math.floor(Math.random() * 2); }
-  if (t === 'whale') { g.x = rnd(120, W - 120); g.y = 444; }
-  if (t === 'castle') { g.x = Math.random() < 0.5 ? rnd(70, 300) : rnd(500, 730); g.y = rnd(560, 590); g.fall = 0; }
-  if (t === 'seal') { g.x = Math.random() < 0.5 ? rnd(80, 300) : rnd(500, 720); g.y = rnd(565, 590); g.snort = 0; g.dir = g.x < W / 2 ? 1 : -1; }
-  gimmicks.push(g);
-}
-function updateGimmicks(tickFrame) {   // tickFrame: Framenummer dieses Ticks (stepMatch erhöht sie erst danach)
-  if (!fx.gimmicks) { gimmicks = []; return; }
-  if (!fx.sea) gimmicks = gimmicks.filter(g => !['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(g.type));
-  if (--nextGimmick <= 0) {
-    // meist nur eins auf einmal; ein zweites nur selten, nie ein drittes
-    if (gimmicks.length === 0 || (gimmicks.length === 1 && Math.random() < 0.2)) spawnGimmick();
-    nextGimmick = 60 * rnd(14, 28);
-  }
-  for (const g of gimmicks) {
-    g.t++;
-    if (g.scare > 0) g.scare--;
-    if (g.wave > 0) g.wave--;
-    if (MOVING.has(g.type)) {
-      // Krabbe läuft in Schüben mit Pausen – erschreckt rennt sie durch
-      const run = g.type === 'crab' ? (g.scare > 0 ? 3 : (Math.sin(g.t * 0.05) > -0.2 ? 1 : 0)) : (g.scare > 0 && ['gulls', 'swallows', 'heron'].includes(g.type)) ? 2 : 1;
-      g.x += g.v * g.dir * run;
-      if (g.scare > 0 && ['gulls', 'swallows', 'heron'].includes(g.type)) g.y -= 1.2 * (g.scare / 60);   // Vögel: aufgeschreckt nach oben weg
-      if (g.type === 'dolphin') { if (g.t > 80 * g.jumps) g.done = true; const ph = g.t % 80; if (ph === 1 || ph === 70) spawnSplash(g.x, 460); }
-      if (g.type === 'rocket') { g.y += g.vy; g.vy -= 0.006; if (g.t % 2 === 0) g.trail.push({ x: g.x, y: g.y, t: 0 }); }
-      if (g.type === 'meteor') { g.y += g.vy; if (g.t > 140 || g.y > 330) g.done = true; }
-      if (g.trail) { for (const q of g.trail) q.t++; g.trail = g.trail.filter(q => q.t < 50); }
-      if (g.type === 'rocket' && g.y < view.y0 - 80) g.done = true;
-      if (g.x < view.x0 - 220 || g.x > view.x1 + 220) g.done = true;
-    }
-    if (g.type === 'fish') { if (g.t > 70) g.done = true; if (g.t === 2 || g.t === 62) spawnSplash(g.x, 462); }
-    if (g.type === 'worm') { if (g.t > 240) g.done = true; }
-    if (g.type === 'whale') { if (g.t > 60 && g.t < 110 && g.t % 2 === 0 && fx.particles) particles.push({ x: g.x + 6 + rnd(-3, 3), y: g.y - 14, vx: rnd(-0.6, 0.6), vy: -rnd(2.5, 4), life: 24, color: 'rgba(230,245,255,.85)' }); if (g.t > 260) g.done = true; }
-    if (g.type === 'castle') {
-      if (g.fall === 0 && blobs.some(b => b.onGround && b.landT === tickFrame && Math.abs(b.x - g.x) < 90)) { g.fall = 1; sandSpray(g.x, 14, false); }
-      if (g.fall > 0 && g.fall < 40) g.fall++;
-      if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
-    }
-    if (g.type === 'seal') { if (g.snort > 0) g.snort--; if (g.t > 60 * 40) { g.x += 0.6 * g.dir; if (g.x < view.x0 - 80 || g.x > view.x1 + 80) g.done = true; } }
-  }
-  gimmicks = gimmicks.filter(g => !g.done);
-}
-function spawnSplash(x, y) {
-  if (!fx.particles) return;
-  for (let i = 0; i < 10; i++) particles.push({ x, y, vx: rnd(-2.5, 2.5), vy: rnd(-5, -1), life: 25, color: '#bfe8ff' });
-}
 function drawSkyGimmicks(dark) {
   for (const g of gimmicks) {
     ctx.save();
@@ -712,8 +507,8 @@ function drawBackground() {
     const sun = ctx.createRadialGradient(sx, sy, 10, sx, sy, 90);
     sun.addColorStop(0, 'rgba(255,245,200,1)'); sun.addColorStop(0.3, 'rgba(255,225,130,.9)'); sun.addColorStop(1, 'rgba(255,200,120,0)');
     ctx.fillStyle = sun; ctx.fillRect(sx - 100, sy - 100, 200, 200);
-    if (sunFlash > 0) {   // angetippt: Strahlenkranz blitzt auf
-      const p = sunFlash / 30;
+    if (fxState.sunFlash > 0) {   // angetippt: Strahlenkranz blitzt auf
+      const p = fxState.sunFlash / 30;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(match.frame * 0.02); ctx.strokeStyle = `rgba(255,240,170,${0.8 * p})`; ctx.lineWidth = 3; ctx.lineCap = 'round';
       for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, -60 - (1 - p) * 20); ctx.lineTo(0, -85 - (1 - p) * 50); ctx.stroke(); }
       ctx.restore();
@@ -1394,7 +1189,7 @@ function jumpFx(x, y) {
   document.body.appendChild(d); setTimeout(() => d.remove(), 400);
 }
 function sceneFxAt(clientX, clientY, ground) {
-  sceneFx((clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
+  sceneFx(fxState, mathRng, { fx, viewY0: view.y0, phase: match.phase, ball, ballR: BALL_R, blobs, clouds: CLOUDS }, (clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
 }
 addEventListener('pointerdown', e => {
   if (e.target.closest('#menu, #menubtn, #tour') || menuOpen()) {
@@ -1532,14 +1327,9 @@ function secret(key, n = 1) {
 function sceneClick(clientX, clientY) {
   if (!profile || menuOpen()) return;
   const wx = (clientX - view.ox) / view.s, wy = (clientY - view.oy) / view.s;
-  const near = (x, y, r) => Math.hypot(wx - x, wy - y) < r;
-  if (fx.sun && near(660, 110 + Math.min(0, view.y0) * 0.85, 60)) { secret('sun'); return; }
-  if (Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) { secret('post'); return; }   // Klopf-Sound kommt aus sceneFx
-  if ((match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && near(ball.x, ball.y, BALL_R + 6)) { secret('deadball'); return; }
-  for (const g of gimmicks) {
-    const hit = g.type === 'turtle' ? near(g.x, g.y, 26) : g.type === 'fish' ? near(g.x, g.y - 30, 40) : false;
-    if (hit) { secret(g.type); return; }
-  }
+  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, viewY0: view.y0, phase: match.phase, ball, ballR: BALL_R, gimmicks });
+  if (!hit) return;
+  secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
 }
 function checkAchievements(silent) { checkAchievementsFor(profile, silent); }
 function checkAchievementsFor(p, silent, withName) {
@@ -1726,7 +1516,7 @@ function matchHtml(m, isNext) {
 }
 function showTournament() {
   match.phase = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
-  resetPositions(); zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; }
+  resetPositions(); zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; }
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
   $('tour').classList.remove('hidden'); renderTournament(); replay($('tour'));
 }
@@ -2107,7 +1897,7 @@ $('ob-go').addEventListener('click', () => {
   $('n-name' + i).addEventListener('blur', () => { if (!$('n-name' + i).value.trim()) $('n-name' + i).value = playerNames[i - 1]; });
   $('n-rnd' + i).addEventListener('click', () => { playerNames[i - 1] = randomName(Math.random); $('n-name' + i).value = playerNames[i - 1]; saveSettings(); renderStep2(); });
 });
-$('m-main').addEventListener('click', () => { tour.stage = 'setup'; match.phase = 'menu'; resetPositions(); match.score = [0, 0]; match.sets = [0, 0]; zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
+$('m-main').addEventListener('click', () => { tour.stage = 'setup'; match.phase = 'menu'; resetPositions(); match.score = [0, 0]; match.sets = [0, 0]; zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
 menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else pauseGame(); });
 // ---------- Skalierung ----------
 function resize() {

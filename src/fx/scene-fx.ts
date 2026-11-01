@@ -1,0 +1,77 @@
+import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, W } from '../config/constants';
+import {
+  bellDing, crabClack, dolphinSplash, flagFlap, gullCry, heronCroak, postKnock, sandCrunch, shipHorn, sealSnort, splash, sunDing,
+  tweet, whaleBlow, whistle,
+} from '../audio/sfx';
+import type { Rng } from '../sim/rng';
+import type { FxFlags } from '../storage/types';
+import { pokeCloud, type Cloud } from './clouds';
+import { spawnSplash, whaleBlowParticle } from './particles';
+import { hitTestScene } from './scene';
+import { rnd, type FxState } from './state';
+
+const SEA_TOP = 440, SEA_BOTTOM = 472;   // Meeresstreifen zwischen Horizont und Strand
+
+export interface SceneFxEnv {
+  fx: FxFlags;
+  viewY0: number;
+  phase: string;
+  ball: { x: number; y: number };
+  ballR: number;
+  blobs: readonly { x: number; y: number }[];
+  clouds: readonly Cloud[];
+}
+
+// Klick-Effekte in der Szene: Sand staubt, Wasser spritzt – rein kosmetisch
+export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean): void {
+  const { fx } = env;
+  const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
+  // Sonne, Netzmast (immer, auch im Menü; Erfolg zählt sceneClick), toter Ball / Schildkröte / Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
+  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
+  if (hit) {
+    if (hit.target === 'sun') { st.sunFlash = 30; sunDing(); }
+    else if (hit.target === 'post') postKnock();
+    return;
+  }
+  // Blobs und Außenpfosten: kein Durchklicken auf Sand/Wasser
+  if (env.blobs.some(b => near(b.x, b.y - BLOB_LOW_Y, BLOB_R_LOW + 4) || near(b.x, b.y - BLOB_UP_Y, BLOB_R_UP + 4))) return;
+  if ((Math.abs(wx) < 8 || Math.abs(wx - W) < 8) && wy > GROUND - 236 && wy < GROUND + 4) return;
+  // Wimpel an den Außenpfosten
+  for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
+  // Gimmicks
+  for (const g of st.gimmicks) {
+    if (['gulls', 'swallows', 'heron'].includes(g.type) && !(g.scare > 0)) {
+      const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
+      if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
+    }
+    if (g.type === 'crab' && near(g.x, g.y, 26)) { g.scare = 90; g.dir = wx < g.x ? 1 : -1; crabClack(); return; }
+    if (g.type === 'sail' && near(g.x, g.y - 14, 34)) { bellDing(); return; }
+    if (g.type === 'cruise' && Math.abs(wx - g.x) < 95 && wy > g.y - 50 && wy < g.y + 12) { shipHorn(); return; }
+    if (g.type === 'row' && near(g.x, g.y - 4, 30) && !(g.wave > 0)) { g.wave = 70; whistle(); return; }
+    if (g.type === 'seal' && near(g.x + g.dir * 8, g.y - 2, 40) && !g.snort) { g.snort = 40; sealSnort(); return; }
+    if (g.type === 'dolphin' && Math.abs(wx - g.x) < 60 && wy > g.y - 70 && wy < g.y + 10) { dolphinSplash(); spawnSplash(st, rng, fx.particles, g.x, 460); return; }
+    if (g.type === 'whale' && Math.abs(wx - g.x) < 50 && wy > g.y - 24 && wy < g.y + 12) { whaleBlow(); if (fx.particles) for (let i = 0; i < 12; i++) whaleBlowParticle(st, rng, g.x, g.y); return; }
+  }
+  if (fx.clouds) {
+    const lift = Math.min(0, env.viewY0) * 0.75;
+    const c = env.clouds.find(c => Math.abs(wx - c.x) < 120 * c.s && Math.abs(wy - (c.y + lift - 35 * c.s)) < 55 * c.s);
+    if (c) { pokeCloud(c); return; }
+  }
+  if (!ground) return;
+  if (wy >= SEA_TOP && wy < SEA_BOTTOM && fx.sea) {
+    if (fx.particles) for (let i = 0; i < 14; i++) {
+      const a = -Math.PI / 2 + rnd(rng, -0.9, 0.9), sp = rnd(rng, 1.5, 4.5);
+      st.particles.push({ x: wx + rnd(rng, -6, 6), y: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: rnd(rng, 18, 34), size: rnd(rng, 2, 3.5), sand: true, drop: true, floor: wy + rnd(rng, 0, 3),
+                       color: ['#dff6ff', '#ffffff', '#8fd6f2', '#bfe9fb'][Math.floor(rng.next() * 4)] });
+    }
+    st.ripples.push({ x: wx, y: wy, t: 0 }); st.ripples.push({ x: wx, y: wy, t: -8 });
+    splash();
+  } else if (wy >= SEA_BOTTOM) {
+    if (fx.particles) for (let i = 0; i < 12; i++) {
+      const sd = rng.next() < 0.5 ? -1 : 1;
+      st.particles.push({ x: wx + sd * rnd(rng, 2, 14), y: wy - rnd(rng, 0, 4), vx: sd * rnd(rng, 0.8, 3.2), vy: -rnd(rng, 1.5, 4.2), life: rnd(rng, 18, 30), size: rnd(rng, 2, 4), sand: true, floor: wy + rnd(rng, 0, 2),
+                       color: ['#a9742c', '#c9953f', '#fff1c2', '#8a5a1e'][Math.floor(rng.next() * 4)] });
+    }
+    sandCrunch();
+  }
+}

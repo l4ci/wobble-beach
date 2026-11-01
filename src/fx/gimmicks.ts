@@ -1,0 +1,97 @@
+import { W } from '../config/constants';
+import type { Rng } from '../sim/rng';
+import type { FxFlags } from '../storage/types';
+import { sandSpray, spawnSplash, whaleBlowParticle } from './particles';
+import { retain, rnd, type FxState } from './state';
+
+/** Loose by design: the per-type fields (n, trail, fall, snort, ...) are ported 1:1 from legacy. */
+export interface Gimmick {
+  type: string; dir: number; t: number; x: number; done: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  [extra: string]: any;
+}
+
+export interface GimmickEnv {
+  fx: Pick<FxFlags, 'gimmicks' | 'sea' | 'particles'>;
+  view: { x0: number; x1: number; y0: number };
+}
+
+export const SAIL_COLORS = ['#ffffff', '#ff5a5a', '#ffd21f', '#2f8cff', '#2ecc71', '#ff8c42'];
+export const HULL_COLORS = ['#6b3e1e', '#2a2a2a', '#1d4e89', '#8b1e1e', '#f0f0f0'];
+const MOVING = new Set(['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'crab', 'turtle', 'kite', 'dolphin']);
+export const KITE_COLORS = [['#ff5a5a', '#ffd21f'], ['#2f8cff', '#ffffff'], ['#2ecc71', '#ffd21f'], ['#b36bff', '#ff8cc8']];
+
+export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: string): void {
+  const types = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal'];
+  const t = force || types[Math.floor(rng.next() * types.length)];
+  if (st.gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
+  if (!env.fx.sea && ['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(t)) return;   // ohne Meer keine Wasser-Gimmicks
+  const dir = rng.next() < 0.5 ? 1 : -1;
+  const g: Gimmick = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
+  if (t === 'gulls') { g.y = rnd(rng, 60, 200); g.v = rnd(rng, 1.0, 1.6); g.n = 2 + Math.floor(rng.next() * 3); }
+  if (t === 'swallows') { g.y = rnd(rng, 90, 260); g.v = rnd(rng, 2.6, 3.4); g.n = 4 + Math.floor(rng.next() * 4); }
+  if (t === 'heron') { g.y = rnd(rng, 110, 230); g.v = rnd(rng, 0.8, 1.1); }
+  if (t === 'plane') { g.y = rnd(rng, 50, 130); g.v = rnd(rng, 1.1, 1.6); }
+  if (t === 'ufo') { g.y = rnd(rng, 60, 160); g.v = rnd(rng, 1.4, 2.2); }
+  if (t === 'rocket') { g.y = 420; g.v = rnd(rng, 1.6, 2.2); g.vy = -rnd(rng, 1.0, 1.4); g.trail = []; }
+  if (t === 'satellite') { g.y = rnd(rng, 30, 90) + Math.min(0, env.view.y0) * 0.8; g.v = rnd(rng, 0.35, 0.55); }
+  if (t === 'meteor') { g.y = rnd(rng, -40, 60) + Math.min(0, env.view.y0); g.v = rnd(rng, 5, 7); g.vy = rnd(rng, 2.2, 3.2); g.trail = []; }
+  if (t === 'sail') { g.y = 452; g.v = rnd(rng, 0.35, 0.6); g.sail = SAIL_COLORS[Math.floor(rng.next() * SAIL_COLORS.length)]; g.hull = HULL_COLORS[Math.floor(rng.next() * HULL_COLORS.length)]; g.size = rnd(rng, 0.8, 1.2); }
+  if (t === 'row') { g.y = 456; g.v = rnd(rng, 0.25, 0.4); g.hull = HULL_COLORS[Math.floor(rng.next() * HULL_COLORS.length)]; }
+  if (t === 'cruise') { g.y = 446; g.v = rnd(rng, 0.18, 0.28); g.x = dir > 0 ? env.view.x0 - 200 : env.view.x1 + 200; }
+  if (t === 'fish') { g.x = rnd(rng, 60, W - 60); g.y = 462; }
+  if (t === 'crab') { g.y = rnd(rng, 535, 585); g.v = rnd(rng, 1.2, 1.8); }
+  if (t === 'turtle') { g.y = rnd(rng, 530, 580); g.v = rnd(rng, 0.22, 0.32); }
+  if (t === 'worm') { g.x = rng.next() < 0.5 ? rnd(rng, 60, 330) : rnd(rng, 470, 740); g.y = 548; }
+  if (t === 'kite') { g.y = rnd(rng, 70, 170); g.v = rnd(rng, 0.5, 0.8); g.col = KITE_COLORS[Math.floor(rng.next() * KITE_COLORS.length)]; }
+  if (t === 'dolphin') { g.x = dir > 0 ? rnd(rng, 40, 200) : rnd(rng, W - 200, W - 40); g.y = 458; g.v = 1.6; g.jumps = 2 + Math.floor(rng.next() * 2); }
+  if (t === 'whale') { g.x = rnd(rng, 120, W - 120); g.y = 444; }
+  if (t === 'castle') { g.x = rng.next() < 0.5 ? rnd(rng, 70, 300) : rnd(rng, 500, 730); g.y = rnd(rng, 560, 590); g.fall = 0; }
+  if (t === 'seal') { g.x = rng.next() < 0.5 ? rnd(rng, 80, 300) : rnd(rng, 500, 720); g.y = rnd(rng, 565, 590); g.snort = 0; g.dir = g.x < W / 2 ? 1 : -1; }
+  st.gimmicks.push(g);
+}
+
+export interface GimmickTickEnv extends GimmickEnv {
+  /** Frame number of this tick (stepMatch increments it afterwards). */
+  tickFrame: number;
+  blobs: readonly { x: number; onGround: boolean; landT: number }[];
+  view: { x0: number; x1: number; y0: number };
+}
+export function updateGimmicks(st: FxState, rng: Rng, env: GimmickTickEnv): void {
+  const { fx, view, tickFrame } = env;
+  if (!fx.gimmicks) { st.gimmicks.length = 0; return; }
+  if (!fx.sea) retain(st.gimmicks, g => !['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(g.type));
+  if (--st.nextGimmick <= 0) {
+    // meist nur eins auf einmal; ein zweites nur selten, nie ein drittes
+    if (st.gimmicks.length === 0 || (st.gimmicks.length === 1 && rng.next() < 0.2)) spawnGimmick(st, rng, env);
+    st.nextGimmick = 60 * rnd(rng, 14, 28);
+  }
+  for (const g of st.gimmicks) {
+    g.t++;
+    if (g.scare > 0) g.scare--;
+    if (g.wave > 0) g.wave--;
+    if (MOVING.has(g.type)) {
+      // Krabbe läuft in Schüben mit Pausen – erschreckt rennt sie durch
+      const run = g.type === 'crab' ? (g.scare > 0 ? 3 : (Math.sin(g.t * 0.05) > -0.2 ? 1 : 0)) : (g.scare > 0 && ['gulls', 'swallows', 'heron'].includes(g.type)) ? 2 : 1;
+      g.x += g.v * g.dir * run;
+      if (g.scare > 0 && ['gulls', 'swallows', 'heron'].includes(g.type)) g.y -= 1.2 * (g.scare / 60);   // Vögel: aufgeschreckt nach oben weg
+      if (g.type === 'dolphin') { if (g.t > 80 * g.jumps) g.done = true; const ph = g.t % 80; if (ph === 1 || ph === 70) spawnSplash(st, rng, fx.particles, g.x, 460); }
+      if (g.type === 'rocket') { g.y += g.vy; g.vy -= 0.006; if (g.t % 2 === 0) g.trail.push({ x: g.x, y: g.y, t: 0 }); }
+      if (g.type === 'meteor') { g.y += g.vy; if (g.t > 140 || g.y > 330) g.done = true; }
+      if (g.trail) { for (const q of g.trail) q.t++; g.trail = g.trail.filter((q: { t: number }) => q.t < 50); }
+      if (g.type === 'rocket' && g.y < view.y0 - 80) g.done = true;
+      if (g.x < view.x0 - 220 || g.x > view.x1 + 220) g.done = true;
+    }
+    if (g.type === 'fish') { if (g.t > 70) g.done = true; if (g.t === 2 || g.t === 62) spawnSplash(st, rng, fx.particles, g.x, 462); }
+    if (g.type === 'worm') { if (g.t > 240) g.done = true; }
+    if (g.type === 'whale') { if (g.t > 60 && g.t < 110 && g.t % 2 === 0 && fx.particles) whaleBlowParticle(st, rng, g.x, g.y); if (g.t > 260) g.done = true; }
+    if (g.type === 'castle') {
+      // legacy quirk: landT is written after decor runs, so this never fires (kept 1:1)
+      if (g.fall === 0 && env.blobs.some(b => b.onGround && b.landT === tickFrame && Math.abs(b.x - g.x) < 90)) { g.fall = 1; sandSpray(st, rng, fx.particles, g.x, 14, false); }
+      if (g.fall > 0 && g.fall < 40) g.fall++;
+      if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
+    }
+    if (g.type === 'seal') { if (g.snort > 0) g.snort--; if (g.t > 60 * 40) { g.x += 0.6 * g.dir; if (g.x < view.x0 - 80 || g.x > view.x1 + 80) g.done = true; } }
+  }
+  retain(st.gimmicks, g => !g.done);
+}
