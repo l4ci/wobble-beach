@@ -39,8 +39,7 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     if (cfg.isBot[idx]) pickPlan(m, idx, rng);
     if (m.touches[idx] > cfg.maxTouches) {
       m.stats.faults[idx]++;
-      const who = cfg.mode !== 'bot' ? cfg.names[idx] + ' hat' : (idx === 0 ? 'Du hast' : 'Bot hat');
-      pointFor(m, (1 - idx) as Side, cfg, out, who + ' den Ball zu oft berührt', true);
+      pointFor(m, (1 - idx) as Side, cfg, out, 'touches', true);
     }
   }
 }

@@ -3,6 +3,7 @@ import { QUIPS, quip } from '../data/quips';
 import type { HudState } from '../render/hud';
 import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
+import { pointReasonText } from './hud-text';
 import { resetFaces, setFace, forceFace, clearFace, type FaceState } from './faces';
 
 /** Point reaction length; legacy `t: 85`, shorter than the 100-frame point timer. */
@@ -63,7 +64,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         if (s.mode() !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
         else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
         hud.zoomFx = { text: quip(list, s.rand), color: s.blobColor(idx), t: 0 };
-        hud.reason = e.reason; hud.reasonTimer = 110;
+        hud.reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf); hud.reasonTimer = 110;
         break;
       }
       case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); hud.zoomFx = { text: 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', color: s.blobColor(e.winner), t: 0, hold: true }; hud.reason = ''; hud.reasonTimer = 0; break;

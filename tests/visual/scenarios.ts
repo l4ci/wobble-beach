@@ -88,9 +88,9 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: openModes },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
-  setup('setup-2p', '2p'),
+  { ...setup('setup-2p', '2p'), compare: 'ref' },
   { ...setup('setup-bots', 'bots'), compare: 'ref' },
-  setup('setup-tournament', 'tournament'),
+  { ...setup('setup-tournament', 'tournament'), compare: 'ref' },
   {
     name: 'settings',
     preset: 'player',
@@ -106,8 +106,8 @@ export const SCENARIOS: Scenario[] = [
       name: `profile-${tab}`,
       preset: 'player',
       viewport: 'desktop',
-      // 'ach': the card overflows 800px and is no longer clipped (#55), so it differs from legacy
-      compare: tab === 'settings' ? 'legacy' : 'ref',
+      // 'ach' overflowed 800px and was clipped; now fits (#55), so it no longer matches legacy
+      compare: 'ref',
       run: (page) => openProfileTab(page, tab),
     }),
   ),
@@ -119,6 +119,23 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => {
       await click(page, '#m-credits1');
       await tick(page, 2);
+    },
+  },
+  {
+    name: 'setup-ball-thumbs',
+    preset: 'playerDonut',
+    viewport: 'desktop',
+    compare: 'ref',
+    run: (page) => openSetup(page, 'bot'),
+  },
+  {
+    name: 'play-ball-donut',
+    preset: 'playerDonut',
+    viewport: 'desktop',
+    compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 30);
     },
   },
   {
