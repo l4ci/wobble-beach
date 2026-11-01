@@ -138,7 +138,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   if (hud.reasonTimer > 0) hud.reasonTimer--;
   const z = hud.zoomFx;
   if (z) { z.t++; if (z.hold) z.t = Math.min(z.t, 51); else if (z.t > 102) hud.zoomFx = null; }
-  tickFaces(app.session.faces);
+  if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
   handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
 }
 

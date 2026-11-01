@@ -40,8 +40,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'land': s.sandSpray(e.x, 16, true); clearFace(s.faces, e.idx, 'jump'); break;
       case 'hit': {
         const idx = e.idx;
-        if (e.smash) setFace(s.faces, idx, 'smash', 20);
-        if (e.smash) { s.thump(idx === 0 ? 200 : 170); const ac = s.audioCtx(); if (ac) s.noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); s.buzz(25); }
+        if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.thump(idx === 0 ? 200 : 170); const ac = s.audioCtx(); if (ac) s.noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); s.buzz(25); }
         else { s.thump(idx === 0 ? 240 : 200); s.buzz(12); }
         s.spawnParticles(e.x, e.y, s.blobColor(idx), e.smash ? 12 : 6);
         break;
