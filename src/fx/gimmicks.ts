@@ -42,15 +42,40 @@ export interface GimmickEnv {
 
 export const SAIL_COLORS = ['#ffffff', '#ff5a5a', '#ffd21f', '#2f8cff', '#2ecc71', '#ff8c42'];
 export const HULL_COLORS = ['#6b3e1e', '#2a2a2a', '#1d4e89', '#8b1e1e', '#f0f0f0'];
-const MOVING = new Set(['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'crab', 'turtle', 'kite', 'dolphin']);
-function isMoving(g: Gimmick): g is MovingGimmick { return MOVING.has(g.type); }
+/**
+ * One row per type: spawn weight (entries in the random draw), whether it travels along x (`v`), whether it needs the sea.
+ * Key order is the legacy spawn-list order: it fixes which type a given `rng.next()` picks, so keep it.
+ */
+const TRAITS: Record<GimmickType, { weight: number; moving: boolean; sea: boolean }> = {
+  gulls: { weight: 1, moving: true, sea: false },
+  swallows: { weight: 1, moving: true, sea: false },
+  heron: { weight: 1, moving: true, sea: false },
+  plane: { weight: 1, moving: true, sea: false },
+  ufo: { weight: 1, moving: true, sea: false },
+  rocket: { weight: 1, moving: true, sea: false },
+  satellite: { weight: 1, moving: true, sea: false },
+  meteor: { weight: 1, moving: true, sea: false },
+  sail: { weight: 2, moving: true, sea: true },
+  row: { weight: 1, moving: true, sea: true },
+  cruise: { weight: 1, moving: true, sea: true },
+  fish: { weight: 1, moving: false, sea: true },
+  worm: { weight: 1, moving: false, sea: false },
+  crab: { weight: 1, moving: true, sea: false },
+  turtle: { weight: 1, moving: true, sea: false },
+  kite: { weight: 1, moving: true, sea: false },
+  dolphin: { weight: 1, moving: true, sea: true },
+  whale: { weight: 1, moving: false, sea: true },
+  castle: { weight: 1, moving: false, sea: false },
+  seal: { weight: 1, moving: false, sea: false },
+};
+const SPAWN_POOL = (Object.keys(TRAITS) as GimmickType[]).flatMap(t => Array<GimmickType>(TRAITS[t].weight).fill(t));
+function isMoving(g: Gimmick): g is MovingGimmick { return TRAITS[g.type].moving; }
 export const KITE_COLORS = [['#ff5a5a', '#ffd21f'], ['#2f8cff', '#ffffff'], ['#2ecc71', '#ffd21f'], ['#b36bff', '#ff8cc8']];
 
 export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: GimmickType): void {
-  const types = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal'] as const;
-  const t = force || types[Math.floor(rng.next() * types.length)];
+  const t = force || SPAWN_POOL[Math.floor(rng.next() * SPAWN_POOL.length)];
   if (st.gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
-  if (!env.fx.sea && ['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(t)) return;   // ohne Meer keine Wasser-Gimmicks
+  if (!env.fx.sea && TRAITS[t].sea) return;   // ohne Meer keine Wasser-Gimmicks
   const dir = rng.next() < 0.5 ? 1 : -1;
   const base = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
   let g: Gimmick;
@@ -95,7 +120,7 @@ export function reactToLanding(st: FxState, rng: Rng, particles: boolean, x: num
 export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
   const { fx, view } = env;
   if (!fx.gimmicks) { st.gimmicks.length = 0; return; }
-  if (!fx.sea) retain(st.gimmicks, g => !['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(g.type));
+  if (!fx.sea) retain(st.gimmicks, g => !TRAITS[g.type].sea);
   if (--st.nextGimmick <= 0) {
     // meist nur eins auf einmal; ein zweites nur selten, nie ein drittes
     if (st.gimmicks.length === 0 || (st.gimmicks.length === 1 && rng.next() < 0.2)) spawnGimmick(st, rng, env);
