@@ -32,6 +32,7 @@ import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
 import { mountCredits } from '../ui/screens/credits';
+import { mountShop } from '../ui/screens/shop';
 import { mountSettings } from '../ui/screens/settings';
 import { mountTournamentOverlay } from '../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../ui/screens/touch-sticks';
@@ -44,7 +45,7 @@ import {
 import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, newProfile, switchProfile,
-  deleteActiveProfile, createProfile, tourRecord, recordProfileGame,
+  deleteActiveProfile, createProfile, buyItem, tourRecord, recordProfileGame,
 } from './profile-service';
 
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
@@ -116,6 +117,7 @@ const uiCtx: UiContext = {
     get matchSetup() { return matchSetup; },
     get tournamentSetup() { return tournamentSetup; },
     get gameOver() { return gameOver; },
+    get shop() { return shop; },
   },
   session: {
     get profile() { return S.profile; }, get profiles() { return S.profiles; }, get stats() { return S.stats; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
@@ -126,7 +128,7 @@ const uiCtx: UiContext = {
     setMode: v => { S.mode = v; }, setSetsMode: v => { S.setsMode = v; }, setTurbo: v => { S.turbo = v; S.targetScore = v ? 10 : 15; },
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, openShop, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     saveProfile, applyProfileToPlayer1, saveStats: saveStatsOf, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
@@ -143,12 +145,13 @@ const onboarding = mountOnboarding(cardwrap, uiCtx);
 const profileScreen = mountProfile(cardwrap, uiCtx);
 const credits = mountCredits(cardwrap, uiCtx);
 const settingsScreen = mountSettings(cardwrap, uiCtx);
+const shop = mountShop(cardwrap, uiCtx);
 const tournamentOverlay = mountTournamentOverlay(uiCtx);
 const controlHint = mountControlHint();
 const gameOver = mountGameOver(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
-for (const s of [onboarding, profileScreen, settingsScreen, credits]) router.register(s.def, s.el);
+for (const s of [onboarding, profileScreen, settingsScreen, credits, shop]) router.register(s.def, s.el);
 for (const s of [tournamentSetup, matchSetup, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
 // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
 function menuBack(): void {
@@ -160,6 +163,7 @@ function menuBack(): void {
     case 'm-settings': click('m-settings-back'); break;
     case 'm-profile': click('pf-back'); break;
     case 'm-credits': click('m-credits-back'); break;
+    case 'm-shop': click('shop-back'); break;
     case 'm-tour': click('t-back'); break;
     case 'm-pause': resumeGame(); break;
     case 'tour': if (tour.stage === 'done') $('t-abort').click(); break;   // laufendes Turnier: Esc bricht nicht ab
@@ -244,6 +248,7 @@ function applyModeDefaults(): void {
   $('help').style.opacity = '';
 }
 function openCredits(): void { credits.open(); }
+function openShop(): void { shop.open(); }
 function showProfile(from: ProfileFrom, tab?: string): void { profileScreen.show(from, tab); }
 function showSettings(from: SettingsFrom): void { settingsScreen.show(from); }
 menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else pauseGame(); });
