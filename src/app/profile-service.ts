@@ -1,0 +1,97 @@
+import { podium } from '../tournament/bracket';
+import { tourRecord as tourRecordPure } from '../tournament/record';
+import { randomName } from '../data/names';
+import { mathRng } from '../sim/rng';
+import type { MatchStats } from '../sim/types';
+import { newId, freeColor as pickFreeColor } from '../profile/model';
+import { checkAchievements as unlocksFor } from '../profile/achievements';
+import { bumpSecret, recordProfileSide } from '../profile/stats';
+import { normProfile as decodeProfile } from '../storage/profile-codec';
+import type { Profile, ProfileRef } from '../storage/types';
+import type { OnboardDraft } from '../ui/screens/onboarding';
+import { hasFine } from '../ui/context';
+import { toast } from '../ui/components/toast';
+import { updateProfileButton } from '../ui/screens/profile';
+import { S, devs, playerNames, tour, match, applyColors, applyBallChoice } from './host';
+import { saveProfile } from './persistence';
+
+// ---------- Profil, Statistiken, Erfolge ----------
+// Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
+// legacy: decodeProfile returns null for garbage, but every caller here passes a well-formed object
+const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRng)) as Profile;
+export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
+function setActiveProfile(p: Profile | null): void {
+  // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
+  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton(S.profile);
+}
+export function newProfile(): Profile {
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: (S.profile as Profile).country });
+  S.profiles.push(np); setActiveProfile(np); return np;
+}
+export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
+export function deleteActiveProfile(): Profile {
+  const gone = S.profile as Profile; S.profiles = S.profiles.filter(p => p !== gone);
+  S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
+  setActiveProfile(S.profiles[0]); return gone;
+}
+// Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
+export function createProfile(d: OnboardDraft): Profile {
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, device: d.device, ball: 'random', country: d.country });
+  S.profiles.push(S.profile); saveProfile(); applyProfileToPlayer1(); applyColors(true);
+  return S.profile;
+}
+export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);
+// Welches Profil spielt auf Seite i? (null = keins → keine Statistik für diese Seite)
+export function profileAt(i: number): Profile | null {
+  if (S.mode === 'bot') return i === 0 ? S.profile : null;
+  if (S.mode === '2p') return profileById(S.coopProf[i]);
+  if (S.mode === 'tournament' && tour.cur) { const pl = i === 0 ? tour.cur.a : tour.cur.b; return profileById(pl.profileId); }
+  return null;
+}
+// Lokal Coop: Name, Farbe (und beim Anheften das Gerät) aus den gewählten Profilen übernehmen
+export function applyCoopProfiles(): void {
+  for (let i = 0; i < 2; i++) {
+    const p = profileAt(i); if (!p) continue;
+    playerNames[i] = p.name;
+    if (i === 0) S.playerColor = p.color; else S.botColorChoice = p.color;
+  }
+  if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor]);
+}
+export function applyProfileToPlayer1(): void {
+  if (!S.profile) return;
+  playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
+  if (hasFine || S.profile.device === 'touch' || S.profile.device === 'auto') devs[0] = S.profile.device;
+  if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
+}
+
+export function secret(key: string, n = 1): void {
+  if (!S.profile) return;
+  bumpSecret(S.profile, key, n);
+  checkAchievements(false);
+}
+export function checkAchievements(silent: boolean): void { checkAchievementsFor(S.profile, silent); }
+export function checkAchievementsFor(p: Profile | null, silent: boolean, withName?: boolean): void {
+  if (!p) return;
+  const unlocks = unlocksFor(p, !!withName);
+  if (!silent) for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
+  saveProfile();
+}
+
+export function recordProfileGame(winIdx: number, ms: MatchStats): void {
+  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, turbo: S.turbo, setsMode: S.setsMode, hour: new Date().getHours() };
+  for (let i = 0; i < 2; i++) {
+    const p = profileAt(i); if (!p) continue;
+    recordProfileSide(p, i as 0 | 1, result);
+    saveProfile();
+    checkAchievementsFor(p, false, S.mode === '2p');
+  }
+}
+
+// ---------- Turnier ----------
+export function tourRecord(winIdx: number, ms: MatchStats): void {
+  tourRecordPure(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
+  if (tour.stage === 'done') {
+    const first = podium(tour).first;
+    tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; p.stats.tournaments++; if (first === i) p.stats.tournamentWins++; saveProfile(); checkAchievementsFor(p, false, true); });
+  }
+}

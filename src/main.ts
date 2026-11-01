@@ -1,2 +1,4 @@
 import './styles/index.css';
-import './legacy/app.js';
+import { boot } from './app/bootstrap';
+
+void boot();

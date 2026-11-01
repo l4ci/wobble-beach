@@ -22,8 +22,8 @@ const stripImports = (t: string) => t.replace(/^\s*import\s+type\b[^;]*;?/gm, ''
 
 const PURE = ['config', 'data', 'sim', 'storage', 'tournament', 'profile'];
 const BROWSER_FREE = [...PURE, 'game'];
-const FORBIDDEN_DIRS = ['/render/', '/ui/', '/audio/', '/fx/', '/input/', '/legacy/'];
-const LAYER = /\/(ui|game|render|audio|fx|input|legacy)(\/|$)/;
+const FORBIDDEN_DIRS = ['/render/', '/ui/', '/audio/', '/fx/', '/input/', '/app/'];
+const LAYER = /\/(ui|game|render|audio|fx|input|app)(\/|$)/;
 const layerOf = (spec: string) => { const m = LAYER.exec(spec); return m ? `/${m[1]}/` : null; };
 const BROWSER_API = /\b(document|window|localStorage|Math\.random|new Date|setTimeout|requestAnimationFrame|CanvasRenderingContext2D)\b/;
 
@@ -45,7 +45,7 @@ describe('import direction', () => {
   for (const file of inDirs(BROWSER_FREE)) {
     const r = rel(file);
     const text = readFileSync(file, 'utf8');
-    it(`${r} has no runtime import of render/ui/audio/fx/input/legacy`, () => {
+    it(`${r} has no runtime import of render/ui/audio/fx/input/app`, () => {
       for (const { spec, typeOnly } of imports(text)) {
         const dir = layerOf(spec);
         if (dir && FORBIDDEN_DIRS.includes(dir)) {
@@ -62,6 +62,11 @@ describe('import direction', () => {
       if (game && !allowLoop) expect(body).not.toMatch(/\b(requestAnimationFrame|performance\.now)\b/);
     });
   }
+  it('no layer imports app (only main.ts does)', () => {
+    for (const f of inDirs([...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input'])) {
+      for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/app/');
+    }
+  });
   it('ui never imports game', () => {
     for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(layerOf(spec), rel(f)).not.toBe('/game/');
   });

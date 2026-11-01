@@ -1,0 +1,36 @@
+import { createAppState } from '../game/state';
+import * as G from '../game/session';
+import { mathRng } from '../sim/rng';
+import { newId } from '../profile/model';
+import { createClouds, createGlitter } from '../fx/clouds';
+import { BALL_STYLES } from '../render/ball-styles';
+import { createSandTexture } from '../render/background';
+import { LocalStorageRepository } from '../storage/local-storage-repository';
+
+// Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
+export const repo = new LocalStorageRepository(() => newId(mathRng));
+
+export const canvas = document.getElementById('c') as HTMLCanvasElement;
+export const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+
+// ---------- Zustand (lebt in src/game/state.ts; hier nur Aliase auf dieselben Objekte) ----------
+export const app = createAppState({ rng: mathRng, ballStyleCount: BALL_STYLES.length });
+export const S = app.session;
+export const { devs, playerNames, fx, streaks, tour, match, fxState, hud } = S;
+export const blobs = match.blobs, ball = match.ball;
+export const { confetti, particles, puffs, ripples, flagFlapT, gimmicks } = fxState;
+
+export function buzz(ms: number | number[]): void { if (!S.vibration) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+// Dünne Wrapper: Session-Logik lebt in src/game/session.ts (Wrapper ohne Host-deps; die mit deps stehen in wiring.ts)
+export const twoHumans = () => G.twoHumans(app);
+export const isBot = (idx: number) => G.isBot(app, idx);
+export const nameOf = (i: number) => G.nameOf(app, i);
+export const applyColors = (reroll: boolean) => G.applyColors(app, reroll, mathRng);
+export const applyBallChoice = (v: number | 'random') => G.applyBallChoice(app, v);
+export const resetPositions = () => G.resetPositions(app, mathRng);
+
+// Rendering lebt in src/render; hier nur Modul-Init der Zufallsobjekte (Reihenfolge wie im Original)
+export const GLITTER = createGlitter(mathRng);
+export const CLOUDS = createClouds(mathRng);
+export const sandTex = createSandTexture(mathRng);
