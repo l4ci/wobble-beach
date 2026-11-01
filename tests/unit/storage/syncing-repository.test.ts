@@ -1663,6 +1663,29 @@ describe('SyncingRepository with two instances over one store', () => {
     expect(transport.server.get('streak:2')!.body).toEqual({ cur: 9, best: 9 });
   });
 
+  it("A saves another key during its held push: the ack still keeps B's mark for streak:2", async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    await a.saveStreak(2, { cur: 1, best: 1 });
+    const b = restart();
+    let once = true;
+    transport.duringPush = async () => {
+      if (!once) return;
+      once = false;
+      env.now = 2000;
+      await b.saveStreak(2, { cur: 9, best: 9 });
+      await a.saveStreak(3, { cur: 1, best: 1 }); // copies B's stamp for streak:2 into A's baseline
+      transport.failWith = netError(); // A's re-push fails: only the stored mark can still carry B's body
+    };
+    await a.flush();
+    transport.duringPush = null;
+    transport.failWith = null;
+    expect(syncOf(meta).keys).toContain('streak:2');
+    env.now = 3000;
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+    expect(transport.server.get('streak:2')!.body).toEqual({ cur: 9, best: 9 });
+  });
+
   it('the cursor never regresses across instances', async () => {
     const { repo: a, meta, transport, restart } = setup();
     transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 5000 });
