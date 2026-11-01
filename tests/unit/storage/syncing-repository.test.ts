@@ -1686,6 +1686,142 @@ describe('SyncingRepository with two instances over one store', () => {
     expect(transport.server.get('streak:2')!.body).toEqual({ cur: 9, best: 9 });
   });
 
+  it("B opened while streak:2 was marked; A's ack removes the mark; B's later save re-marks it with B's stamp", async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    await a.saveStreak(2, { cur: 1, best: 1 }); // streak:2 marked in the store
+    const b = restart(); // B's baseline lists the mark
+    await a.flush(); // A pushes, the ack removes the mark
+    expect(syncOf(meta).keys ?? []).toEqual([]);
+    env.now = 2000;
+    await b.saveStreak(2, { cur: 9, best: 9 }); // B's tab closes before its push
+    expect(syncOf(meta).keys).toEqual(['streak:2']);
+    expect(syncOf(meta).stamps!['streak:2']).toMatchObject({ t: 2000 });
+    transport.pushes.length = 0;
+    env.now = 3000;
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 9, best: 9 }, updatedAt: 2000 });
+  });
+
+  it('the same with B opened while A\'s push is held', async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    await a.saveStreak(2, { cur: 1, best: 1 });
+    let b: SyncingRepository | null = null;
+    transport.duringPush = async () => { b ??= restart(); };
+    await a.flush();
+    transport.duringPush = null;
+    expect(syncOf(meta).keys ?? []).toEqual([]);
+    env.now = 2000;
+    await b!.saveStreak(2, { cur: 9, best: 9 });
+    expect(syncOf(meta).keys).toEqual(['streak:2']);
+    env.now = 3000;
+    await restart().start();
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 9, best: 9 }, updatedAt: 2000 });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+  });
+
+  it('A and B save streak:2 alternately with acks in between: every save leaves a mark until its own ack', async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    const b = restart();
+    let n = 0;
+    for (const tab of [a, b, a, b, a, b]) {
+      env.now = 1000 * ++n;
+      await tab.saveStreak(2, { cur: n, best: n });
+      expect(syncOf(meta).keys).toEqual(['streak:2']);
+      expect(syncOf(meta).stamps!['streak:2']).toMatchObject({ t: env.now });
+      if (n < 6) {
+        await tab.flush();
+        expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: n, best: n }, updatedAt: env.now });
+        expect(syncOf(meta).keys ?? []).toEqual([]);
+      }
+    }
+    env.now = 9000;
+    await restart().start(); // the last save never pushed: the next boot uploads it
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 6, best: 6 }, updatedAt: 6000 });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('A and B save streak:2 alternately while the other tab pushes and acks: every save leaves a mark', async () => {
+    const { repo: a, inner, meta, transport, env, restart } = setup();
+    const b = restart();
+    let n = 0;
+    for (const [saver, pusher] of [[a, b], [b, a], [a, b], [b, a], [a, b]] as const) {
+      env.now = 1000 * ++n;
+      await saver.saveStreak(2, { cur: n, best: n });
+      expect(syncOf(meta).keys).toEqual(['streak:2']);
+      expect(syncOf(meta).stamps!['streak:2']).toMatchObject({ t: env.now });
+      await pusher.flush(); // may or may not know the mark; either way the stored mark must survive until an ack covers it
+    }
+    env.now = 9000;
+    await restart().start();
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 5, best: 5 }, updatedAt: 5000 });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 5, best: 5 });
+  });
+
+  it("B pushes A's newer save of streak:2 at A's version, not B's stale one, so it is not rejected and adopted away", async () => {
+    const { repo: a, inner, transport, env, restart } = setup();
+    const b = restart();
+    env.now = 4000;
+    await a.saveStreak(2, { cur: 4, best: 4 });
+    await b.saveStreak(1, { cur: 1, best: 1 }); // B takes over the mark and A's stamp (4000) for streak:2
+    transport.put({ key: 'streak:2', body: { cur: 7, best: 7 }, updatedAt: 5500 }); // another device, not yet pulled
+    env.now = 6000;
+    await a.saveStreak(2, { cur: 6, best: 6 }); // A: newer than the server; B's memory still holds 4000
+    await b.flush(); // B pushes A's body
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 6, best: 6 }, updatedAt: 6000 });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('a push whose metadata merge fails sends nothing and keeps the mark', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, meta, transport } = setup({ meta: kv });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    fail.set = k => k === 'bv.sync';
+    await repo.flush();
+    expect(transport.pushes).toEqual([]);
+    fail.set = () => false;
+    expect(syncOf(meta).keys).toEqual(['streak:2']);
+    await repo.flush();
+    expect(transport.server.get('streak:2')!.body).toEqual({ cur: 1, best: 1 });
+  });
+
+  it("B's baseline refreshed by a read after A's ack: B's save still marks streak:2", async () => {
+    const { kv, fail } = brittleKv();
+    const { repo: a, inner, meta, transport, env, restart } = setup({ meta: kv });
+    await a.saveStreak(2, { cur: 1, best: 1 });
+    fail.get = k => k === 'bv.sync';
+    const b = restart(); // bv.sync unreadable at load: B reloads it before its first save
+    fail.get = () => false;
+    await a.flush();
+    env.now = 2000;
+    await b.saveStreak(2, { cur: 9, best: 9 });
+    expect(syncOf(meta).keys).toEqual(['streak:2']);
+    env.now = 3000;
+    await restart().start();
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 9, best: 9 }, updatedAt: 2000 });
+    expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+  });
+
+  it("a failed bv.sync write in B does not advance its baseline: B's later save still marks streak:2", async () => {
+    const { kv, fail } = brittleKv();
+    const { repo: a, inner, meta, transport, env, restart } = setup({ meta: kv });
+    await a.saveStreak(2, { cur: 1, best: 1 });
+    const b = restart();
+    await a.flush();
+    fail.set = k => k === 'bv.sync';
+    expect(await b.saveStreak(3, { cur: 1, best: 1 })).toEqual({ ok: false, reason: 'local' });
+    expect(await b.saveStreak(2, { cur: 5, best: 5 })).toEqual({ ok: false, reason: 'local' });
+    fail.set = () => false;
+    expect(await inner.loadStreak(2)).toEqual({ cur: 1, best: 1 }); // refused saves wrote nothing
+    env.now = 2000;
+    await b.saveStreak(2, { cur: 9, best: 9 });
+    expect(syncOf(meta).keys).toContain('streak:2');
+    expect(syncOf(meta).stamps!['streak:2']).toMatchObject({ t: 2000 });
+    env.now = 3000;
+    await restart().start();
+    expect(transport.server.get('streak:2')).toMatchObject({ body: { cur: 9, best: 9 }, updatedAt: 2000 });
+  });
+
   it('the cursor never regresses across instances', async () => {
     const { repo: a, meta, transport, restart } = setup();
     transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 5000 });
