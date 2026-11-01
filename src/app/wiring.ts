@@ -41,9 +41,9 @@ import {
   confetti, particles, puffs, ripples, flagFlapT, gimmicks, repo, buzz, twoHumans, isBot, nameOf,
   applyColors, applyBallChoice, resetPositions, GLITTER, CLOUDS, sandTex,
 } from './host';
-import { saveProfile, saveSettings } from './persistence';
+import { saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, checkAchievements, newProfile, switchProfile,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, newProfile, switchProfile,
   deleteActiveProfile, createProfile, tourRecord, recordProfileGame,
 } from './profile-service';
 
@@ -113,7 +113,7 @@ const router = new ScreenRouter();
 const uiCtx: UiContext = {
   router, hasFine, hasCoarse, screens: {},
   session: {
-    get profile() { return S.profile; }, get profiles() { return S.profiles; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
+    get profile() { return S.profile; }, get profiles() { return S.profiles; }, get stats() { return S.stats; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
     get mode() { return S.mode; }, get setsMode() { return S.setsMode; }, get turbo() { return S.turbo; }, get level() { return S.level; },
     get playerColor() { return S.playerColor; }, get botColorChoice() { return S.botColorChoice; }, get ballChoice() { return S.ballChoice; },
     get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get fx() { return S.fx; }, get vibration() { return S.vibration; },
@@ -122,7 +122,7 @@ const uiCtx: UiContext = {
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
   actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, resumeGame, startMatch, toMainMenu, showTournament,
-    saveProfile, applyProfileToPlayer1, checkAchievements, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
+    saveProfile, applyProfileToPlayer1, saveStats: saveStatsOf, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
 mountTouchSticks();

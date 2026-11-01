@@ -9,7 +9,7 @@ import { audio } from '../audio/context';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, canvas, ctx, fx, streaks, tour, repo, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
-import { profileById, checkAchievementsFor, applyProfileToPlayer1 } from './profile-service';
+import { profileById, applyProfileToPlayer1 } from './profile-service';
 import { step, draw, openMenu, tournamentSetup } from './wiring';
 
 /**
@@ -18,7 +18,7 @@ import { step, draw, openMenu, tournamentSetup } from './wiring';
  * The statement order below is the observable order of the former app.js and must not change.
  */
 export async function boot(): Promise<void> {
-  // 1. Repository, settings/profiles/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings), Erfolge nachziehen
+  // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
   if (st) applySettings(app, st, audio);
@@ -26,7 +26,7 @@ export async function boot(): Promise<void> {
   try {
     S.profiles = prof.profiles;
     S.profile = profileById(prof.activeId);
-    for (const p of S.profiles) checkAchievementsFor(p, true);
+    S.stats = Object.fromEntries(await Promise.all(S.profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)));
     if (S.profile) saveProfile();
   } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
   // 2. coopProf-Fix, Turnier-Profile abgleichen, aktives Profil auf Spieler 1 anwenden

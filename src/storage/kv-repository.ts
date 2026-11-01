@@ -1,17 +1,22 @@
-import { decodeProfiles, encodeProfiles } from './profile-codec';
+import { decodeProfiles, encodeProfiles, splitNestedProfiles } from './profile-codec';
+import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
 import type { SaveRepository } from './repository';
-import type { Profile, Settings, Streak, TourPlayerSeed } from './types';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
 export interface KeyValueStore {
   get(key: string): string | null;
   set(key: string, value: string): void;
+  remove(key: string): void;
 }
 
 /** Shared repository logic over any string store. Never throws; failed writes are swallowed as in the legacy game. */
 export class KvRepository implements SaveRepository {
+  /** Migration split whose commit marker is not written yet; pins generated ids and serves stats until committed. */
+  private pending: { profiles: Profile[]; stats: Record<string, ProfileStats> } | null = null;
+
   constructor(private readonly kv: KeyValueStore, private readonly genId: () => string) {}
 
   async loadSettings(defaults: Settings = defaultSettings()): Promise<Settings | null> {
@@ -32,17 +37,58 @@ export class KvRepository implements SaveRepository {
     } catch { /* ignored */ }
   }
 
+  /**
+   * `bv.identities` present: decode, no writes. Otherwise migrate the nested `bv.profiles` / `bv.profile` (never touched again):
+   * write `bv.stats.<id>` per profile, then `bv.identities` last as commit marker, so a partial failure reruns from the same source.
+   */
   async loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
     try {
-      return decodeProfiles(this.kv.get(KEYS.profiles), this.kv.get(KEYS.legacyProfile), this.kv.get(KEYS.activeProfile), this.genId);
+      const rawActive = this.kv.get(KEYS.activeProfile);
+      const rawIdentities = this.kv.get(KEYS.identities);
+      if (rawIdentities !== null) return decodeProfiles(rawIdentities, rawActive, this.genId);
+      const rawNested = this.kv.get(KEYS.nestedProfiles), rawLegacy = this.kv.get(KEYS.legacyProfile);
+      if (rawNested === null && rawLegacy === null) return { profiles: [], activeId: null };
+      if (this.pending) { const { profiles } = this.pending; this.commitPending(); return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId); }
+      const { profiles, stats } = splitNestedProfiles(rawNested, rawLegacy, this.genId);
+      this.pending = { profiles, stats };
+      this.commitPending();
+      return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId);
     } catch { return { profiles: [], activeId: null }; }
+  }
+
+  /** Writes stats per profile, then the marker. On failure `pending` stays set and the marker absent. */
+  private commitPending(): boolean {
+    const p = this.pending;
+    if (!p) return true;
+    try {
+      for (const pr of p.profiles) this.kv.set(KEYS.stats(pr.id), encodeStats(p.stats[pr.id]));
+      this.kv.set(KEYS.identities, encodeProfiles(p.profiles));
+      this.pending = null;
+      return true;
+    } catch { return false; }
   }
 
   async saveProfiles(profiles: Profile[], activeId: string | null): Promise<void> {
     try {
-      this.kv.set(KEYS.profiles, encodeProfiles(profiles));
+      if (!this.commitPending()) return; // marker belongs to the migration: never commit identities over unwritten stats
+      this.kv.set(KEYS.identities, encodeProfiles(profiles));
       this.kv.set(KEYS.activeProfile, activeId ?? '');
     } catch { /* ignored */ }
+  }
+
+  async loadStats(profileId: string): Promise<ProfileStats> {
+    const pend = this.pending?.stats[profileId];
+    if (pend) return pend;
+    try { return decodeStats(this.kv.get(KEYS.stats(profileId))); } catch { return decodeStats(null); }
+  }
+
+  async saveStats(profileId: string, s: ProfileStats): Promise<void> {
+    if (this.pending?.stats[profileId]) this.pending.stats[profileId] = s;
+    try { this.kv.set(KEYS.stats(profileId), encodeStats(s)); } catch { /* ignored */ }
+  }
+
+  async deleteStats(profileId: string): Promise<void> {
+    try { this.kv.remove(KEYS.stats(profileId)); } catch { /* ignored */ }
   }
 
   async loadStreak(level: number): Promise<Streak> {
