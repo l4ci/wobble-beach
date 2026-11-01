@@ -39,7 +39,7 @@ import { mountControlHint } from '../ui/screens/control-hint';
 import {
   app, S, canvas, ctx, devs, fx, streaks, tour, match, fxState, hud, blobs, ball,
   confetti, particles, puffs, ripples, flagFlapT, gimmicks, repo, buzz, twoHumans, isBot, nameOf,
-  applyColors, applyBallChoice, resetPositions, GLITTER, CLOUDS, sandTex,
+  applyColors, applyBallChoice, GLITTER, CLOUDS, sandTex,
 } from './host';
 import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
@@ -54,13 +54,14 @@ const resumeGame = () => G.resumeGame(app, deps);
 const startOrRestart = () => G.startOrRestart(app, deps);
 const startMatch = () => G.startMatch(app, deps);
 const toMainMenu = () => G.toMainMenu(app, deps);
+const showTournament = () => G.showTournament(app, deps);
 const leaveTournament = () => G.leaveTournament(app, deps);
 const deps: SessionDeps = {
   rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
   burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
   buzz, tourRecord, recordProfileGame,
   saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
-  openMenu, closeMenu, showTournament,
+  openMenu, closeMenu, showTournamentUi,
   flashControlHint: humans => controlHint.flash(humans),
 };
 // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
@@ -193,9 +194,8 @@ function sceneClick(clientX: number, clientY: number): void {
 function releasePointerLock(): void {
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
 }
-function showTournament(): void {
-  match.phase = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
-  resetPositions(); hud.zoomFx = null; confetti.length = 0; for (const b of blobs) { b.cos.shrinkT = 0; }
+function showTournamentUi(): void {
+  closeMenu(); menuBtn.classList.add('hidden');
   releasePointerLock();
   tournamentOverlay.show();
 }

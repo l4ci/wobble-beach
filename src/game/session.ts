@@ -24,7 +24,8 @@ export interface SessionDeps {
   saveStreak(level: number, st: { cur: number; best: number }): void;
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
-  showTournament(): void;
+  /** Host-Teil von showTournament: Menü schließen, Menü-Button verstecken, Pointer-Lock lösen, Spielplan zeigen. */
+  showTournamentUi(): void;
   /** Steuerungs-Einblendung kurz zeigen (nur wenn Menschen spielen). */
   flashControlHint(humans: boolean): void;
   /** Profil, das auf dieser Seite spielt (null = keins). */
@@ -82,10 +83,15 @@ export function pickBallStyle(app: AppState, rng: Rng, count: number): void {
   let n: number; do { n = Math.floor(rng.next() * count); } while (n === s.ballStyle && count > 1); s.ballStyle = n;
 }
 
+/** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
+function resetMatchHud(app: AppState): void {
+  const s = app.session;
+  applyCustomRules(app); s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0;
+}
+
 export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf'>): void {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
-  applyCustomRules(app);
-  s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0;
+  resetMatchHud(app);
   if (s.mode === 'tournament') {
     const m = tour.cur!; let cols: string[] = [m.a.color, m.b.color];
     if (tourRandomColors(tour.players)) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
@@ -107,8 +113,7 @@ export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballSt
 }
 /** Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame(). */
 export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
-  const s = app.session;
-  applyCustomRules(app); s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0; applyColors(app, true, deps.rng); newGameFx(app, deps);
+  resetMatchHud(app); applyColors(app, true, deps.rng); newGameFx(app, deps);
 }
 
 // Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Statistik zum Zeitpunkt des Spielendes.
@@ -160,8 +165,8 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }
 
-export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournament'>): void {
-  if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') deps.showTournament(); else newGame(app, deps); }
+export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournamentUi'>): void {
+  if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
 export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint'>): void {
   const s = app.session;
@@ -175,13 +180,21 @@ function enterMenu(app: AppState): void {
   resetFaces(app.session.faces);
   assignMenuSkins(app, app.session.profile);
 }
-export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
+/** Der eine Reset nach idle: Phase setzen, Positionen/Stände/Effekte zurück. */
+function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
-  s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0;
+  s.match.phase = phase; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
+  s.hud.zoomFx = null; s.fxState.confetti.length = 0;
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; }
+}
+export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
+  app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
   deps.openMenu('start');
 }
-export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {
-  app.session.tour.stage = 'setup'; app.session.match.phase = 'menu'; enterMenu(app); deps.openMenu('start');
+export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void { toMainMenu(app, deps); }
+/** Spielplan zeigen (nach Turnier-Match oder Spielende im Turnier). */
+export function showTournament(app: AppState, deps: Pick<SessionDeps, 'rng' | 'showTournamentUi'>): void {
+  resetToIdle(app, 'tourney', deps.rng);
+  deps.showTournamentUi();
 }
