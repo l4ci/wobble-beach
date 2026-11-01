@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import type { Device } from '../../../src/storage/types';
+import { devOf, mousePlayer, usesKeys, usesTouch, type DeviceEnv } from '../../../src/input/devices';
+
+function env(devs: [Device, Device], bots: [boolean, boolean], two: boolean): DeviceEnv {
+  return { devs, isBot: i => bots[i], twoHumans: () => two };
+}
+
+describe('devices', () => {
+  it('devOf returns the configured device', () => {
+    expect(devOf(env(['auto', 'arrows'], [false, true], false), 1)).toBe('arrows');
+  });
+  it('usesKeys: auto shares keys for both sets with one human', () => {
+    const e = env(['auto', 'arrows'], [false, true], false);
+    expect(usesKeys(e, 0, 'wasd')).toBe(true);
+    expect(usesKeys(e, 0, 'arrows')).toBe(true);
+    expect(usesKeys(e, 1, 'arrows')).toBe(false); // bot
+  });
+  it('usesKeys: auto only claims keys for player 0 with two humans', () => {
+    const e = env(['auto', 'auto'], [false, false], true);
+    expect(usesKeys(e, 0, 'wasd')).toBe(true);
+    expect(usesKeys(e, 1, 'wasd')).toBe(false);
+  });
+  it('usesKeys: explicit set matches only that set', () => {
+    const e = env(['wasd', 'arrows'], [false, false], true);
+    expect(usesKeys(e, 0, 'wasd')).toBe(true);
+    expect(usesKeys(e, 0, 'arrows')).toBe(false);
+    expect(usesKeys(e, 1, 'arrows')).toBe(true);
+  });
+  it('usesTouch: true for touch or auto, false for bots', () => {
+    expect(usesTouch(env(['touch', 'auto'], [false, false], true), 0)).toBe(true);
+    expect(usesTouch(env(['wasd', 'auto'], [false, false], true), 0)).toBe(false);
+    expect(usesTouch(env(['auto', 'auto'], [false, true], false), 1)).toBe(false);
+  });
+  it('mousePlayer: -1 when none, index otherwise', () => {
+    expect(mousePlayer(env(['wasd', 'arrows'], [false, false], true))).toBe(-1);
+    expect(mousePlayer(env(['auto', 'arrows'], [false, true], false))).toBe(0);
+    expect(mousePlayer(env(['auto', 'auto'], [false, false], true))).toBe(-1);
+    expect(mousePlayer(env(['wasd', 'mouse'], [false, false], true))).toBe(1);
+    expect(mousePlayer(env(['mouse', 'mouse'], [true, false], true))).toBe(1);
+  });
+});
