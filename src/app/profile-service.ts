@@ -8,9 +8,10 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, gameAwards, levelUp, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { canAdoptDevice } from '../profile/player-slots';
+import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
 import { hasFine, type ProfileActions } from '../ui/context';
@@ -29,7 +30,11 @@ const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRn
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
-  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); updateProfileButton(S.profile, p ? xpOf(p) : 0);
+  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
+}
+/** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
+export function refreshProfileButton(): void {
+  updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
   const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: (S.profile as Profile).country });
@@ -116,7 +121,9 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   const st = statsOf(p), before = achTiers(st);
   mutate(st);
   saveStatsOf(p.id);
-  for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
+  // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`)
+  const show = () => visibleFeatures(S).achievements;
+  for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
 }
 
 /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
@@ -124,7 +131,7 @@ export function buyItem(id: string): void {
   const p = S.profile; if (!p) return;
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
-  toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id) });
+  toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id), show: () => visibleFeatures(S).shop });
 }
 
 /** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */
@@ -145,7 +152,9 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
     if (award) views[i] = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp };
-    if (p === S.profile) updateProfileButton(p, xpOf(p));
+    const up = levelUp(xpBefore, statsOf(p).xp);
+    if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name, show: () => visibleFeatures(S).progression }), 600);
+    if (p === S.profile) refreshProfileButton();
   }
   S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz
 }
@@ -163,5 +172,5 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
 export const profileActions: ProfileActions = {
   setName: setProfileName, setColor: setProfileColor, setBall: setProfileBall, setCountry: setProfileCountry, setDevice: setProfileDevice,
   resetStats: resetActiveStats, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
-  equip: equipItem, unequip: unequipSlot,
+  equip: equipItem, unequip: unequipSlot, refreshButton: refreshProfileButton,
 };

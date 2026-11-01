@@ -94,6 +94,9 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
     'go-exit': () => ctx.actions.exitToMenu(),
     'go-plan': () => ctx.actions.showTournament(),
   };
+  const NO_AWARDS: [null, null] = [null, null];
+  // Puristen-Modus: ohne sichtbaren Fortschritt keine Belohnungskarten
+  const awardsNow = () => ctx.query.features.progression ? ctx.session.lastAwards : NO_AWARDS;
   let shownMode: GameMode | null = null, shownAwards: unknown = null;
   const def = { id: 'gameover', group: 'overlay' as const };
   return {
@@ -105,10 +108,10 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
       if (el.hidden === show) el.hidden = !show;
       if (!show) return;
       // Karten nur bei neuem Award-Tupel bauen (pro Spiel ein neues): render() läuft jeden Frame, die Animation darf nicht neu starten
-      if (shownAwards !== ctx.session.lastAwards) {
-        shownAwards = ctx.session.lastAwards;
-        awards.replaceChildren(); el.classList.toggle('hasawards', awardCards(ctx.session.lastAwards).length > 0); el.classList.toggle('twoawards', awardCards(ctx.session.lastAwards).length > 1);
-        for (const a of awardCards(ctx.session.lastAwards)) {
+      if (shownAwards !== awardsNow()) {
+        shownAwards = awardsNow();
+        awards.replaceChildren(); el.classList.toggle('hasawards', awardCards(awardsNow()).length > 0); el.classList.toggle('twoawards', awardCards(awardsNow()).length > 1);
+        for (const a of awardCards(awardsNow())) {
           awards.insertAdjacentHTML('beforeend', cardHtml(a, levelSegments(a.xpBefore, a.xpAfter)));
           animateCard(awards.lastElementChild as HTMLElement, levelSegments(a.xpBefore, a.xpAfter));
         }

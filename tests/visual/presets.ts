@@ -14,7 +14,7 @@ const profile = {
   skin: { id: 'bumps', parts: ['sunglasses'] },
 };
 
-function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2): string {
+function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, purist = false): string {
   return JSON.stringify({
     level: 1,
     setsMode: 1,
@@ -24,6 +24,7 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2): s
     botColorChoice: 'Blau',
     muted: true,
     vibration: false,
+    purist,
     fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: false },
     mode,
     playerNames: ['Volker', 'Gast'],
@@ -34,8 +35,8 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2): s
   });
 }
 
-const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = profile, ballChoice = 2): Record<string, string> => ({
-  'bv.settings': settings(mode, ballChoice),
+const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = profile, ballChoice = 2, purist = false): Record<string, string> => ({
+  'bv.settings': settings(mode, ballChoice, purist),
   'bv.profiles': JSON.stringify([p]),
   'bv.activeProfile': profile.id,
 });
@@ -52,6 +53,8 @@ export const PRESETS: Record<string, Record<string, string>> = {
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
   /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
   playerDonut: withProfile('bot', profile, 13),
+  /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
+  playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
   /** Beide Seiten mit Profil: das Spielende zeigt zwei Belohnungskarten. */
   twoProfiles: {

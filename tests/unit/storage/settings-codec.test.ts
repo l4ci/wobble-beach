@@ -6,6 +6,13 @@ const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
 
 describe('decodeSettings', () => {
+  it('purist: Standard aus, alter Datensatz ohne Feld lädt aus, true überlebt Encode/Decode', () => {
+    expect(D.purist).toBe(false);
+    expect(dec({ level: 1 }).purist).toBe(false);
+    expect(dec({ purist: true }).purist).toBe(true);
+    expect(dec({ purist: 'ja' }).purist).toBe(false);
+    expect(decodeSettings(encodeSettings({ ...D, purist: true }), D).purist).toBe(true);
+  });
   it('decodes current settings unchanged (round-trip equals input)', () => {
     const raw = fixture('settings-current.json');
     expect(encodeSettings(decodeSettings(raw, D))).toBe(raw);

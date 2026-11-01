@@ -29,6 +29,8 @@ import { mountGameOver } from '../ui/screens/game-over';
 import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
+import { visibleFeatures, shownLevels } from '../profile/features';
+import { assignMenuSkins, assignSkins } from '../game/skins';
 import { mountCredits } from '../ui/screens/credits';
 import { mountInventory } from '../ui/screens/inventory';
 import { mountShop } from '../ui/screens/shop';
@@ -44,7 +46,7 @@ import {
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, refreshProfileButton,
 } from './profile-service';
 
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
@@ -104,7 +106,7 @@ function buildScene(): Scene {
     faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
-    names: [nameOf(0), nameOf(1)], levels: S.playerLevels, streak: streaks[S.level],
+    names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: streaks[S.level],
     decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
   };
 }
@@ -119,15 +121,14 @@ const uiCtx: UiContext = {
     get matchSetup() { return matchSetup; },
     get tournamentSetup() { return tournamentSetup; },
     get gameOver() { return gameOver; },
-    get inventory() { return inventory; },
     get shop() { return shop; },
   },
   session: S,
   query: {
-    get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; },
+    get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
   profileActions,
 };
@@ -198,7 +199,16 @@ function showTournamentUi(): void {
   tournamentOverlay.show();
 }
 function openCredits(): void { credits.open(); }
-function openShop(): void { shop.open(); }
+/** Shop und Inventar sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
+function backToMainMenu(): void { router.show('m-step1'); mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; }
+function openShop(): void { if (visibleFeatures(S).shop) shop.open(); else backToMainMenu(); }
+function openInventory(): void { if (visibleFeatures(S).inventory) inventory.show(); else backToMainMenu(); }
+/** Puristen-Modus umschalten: Werte bleiben, nur die Sicht wechselt sofort (Skins, Profil-Button, Hauptmenü). */
+function setPurist(v: boolean): void {
+  S.purist = v; saveSettings();
+  if (match.phase === 'menu') assignMenuSkins(app, S.profile); else assignSkins(app, profileAt);
+  refreshProfileButton(); mainMenu.render();
+}
 function showProfile(from: ProfileFrom, tab?: string): void { profileScreen.show(from, tab); }
 function showSettings(from: SettingsFrom): void { settingsScreen.show(from); }
 // ---------- Skalierung ----------
