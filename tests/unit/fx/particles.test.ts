@@ -5,6 +5,7 @@ import { drawFrame, type Scene } from '../../../src/render/draw';
 import { BALL_STYLES } from '../../../src/render/ball-styles';
 import { DEFAULT_SKIN_REF, resolveSkin } from '../../../src/render/skins/registry';
 import { newMatchState } from '../../../src/sim/match';
+import { createHud } from '../../../src/game/hud-state';
 import { seededRng } from '../../../src/sim/rng';
 import { recordingCanvas, type Call } from './recording-canvas';
 
@@ -20,7 +21,7 @@ function frame(st: FxState): Call[] {
     fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: true, fps: false },
     decor: { ...st, clouds: [], glitter: [], sandTex: recordingCanvas('sand').canvas },
     ballStyle: BALL_STYLES[0], look: { x: 0, y: 0 }, faces: ['neutral', 'neutral'], skins: [skin, skin],
-    hud: { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null },
+    hud: createHud(),
     names: ['A', 'B'], levels: [null, null], streak: undefined, rng: seededRng(99),
   };
   const { ctx, calls } = recordingCanvas();

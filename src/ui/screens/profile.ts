@@ -1,3 +1,4 @@
+import type { ColorName } from '../../data/colors';
 import type { UiContext, ProfileFrom } from '../context';
 import type { ScreenDef } from '../router';
 import type { Profile } from '../../storage/types';
@@ -9,7 +10,7 @@ import { newProfileStats } from '../../profile/model';
 import { levelFor } from '../../profile/economy';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
-import { chips } from '../components/chips';
+import { chips, type ChipOption } from '../components/chips';
 import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { flagOf } from '../components/slot';
@@ -84,7 +85,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('pf-delgrp').style.display = (canSwitch && s.profiles.length > 1 && pfTab === 'settings') ? '' : 'none';
     $('pf-back').textContent = pfBackLabel();
     if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
-    chips($('pf-color'), colorOptions(ctx, null).filter(o => o.value !== 'random'), profile.color, v => { profile.color = v; a.saveProfile(); a.applyProfileToPlayer1(); a.applyColors(false); });
+    chips($('pf-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), profile.color, v => { profile.color = v; a.saveProfile(); a.applyProfileToPlayer1(); a.applyColors(false); });
     chips($('pf-ball'), ballOptions(ctx), profile.ball, v => { profile.ball = v; a.saveProfile(); a.applyBallChoice(v); });
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
     const st = s.stats[profile.id], q = st.games ? Math.round(100 * st.wins / st.games) : 0;

@@ -3,7 +3,7 @@ import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
 import { createFxState, type FxState } from '../fx/state';
-import type { HudState } from '../render/hud';
+import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
@@ -73,7 +73,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     // Match-Zustand (Physik, Regeln, Bots) lebt in src/sim; Deko-Zustand (Partikel, Konfetti, ...) in src/fx
     match: newMatchState([[COLORS.Orange[0], COLORS.Orange[1]], [COLORS.Blau[0], COLORS.Blau[1]]], ['Du', 'Bot']),
     fxState: createFxState(),
-    hud: { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null },
+    hud: createHud(),
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
     skins: [defaultSkinRef(), defaultSkinRef()],
   };

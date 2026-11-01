@@ -1,7 +1,8 @@
 import type { DeviceEnv } from './devices';
+import type { PlayerInput } from '../sim/types';
+export type { PlayerInput } from '../sim/types';
 
 // Steuerobjekt je Spieler, wird jeden Frame an stepMatch gereicht
-export interface PlayerInput { left: boolean; right: boolean; axis: number; jump: boolean; jumpPressed: boolean; dragX: number | null }
 export function newPlayerInput(): PlayerInput { return { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }; }
 
 // Alles, was die Eingabeschicht von der Spiel-App braucht

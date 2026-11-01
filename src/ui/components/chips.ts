@@ -1,13 +1,12 @@
-export interface ChipOption {
-  value: unknown; label: string; cls?: string; color?: string; img?: string; title?: string; disabled?: boolean;
+export interface ChipOption<T> {
+  value: T; label: string; cls?: string; color?: string; img?: string; title?: string; disabled?: boolean;
 }
 
 // Wird einmal von app.js gesetzt: läuft nach jedem Klick NACH onPick (saveSettings + passende Ansicht neu zeichnen)
 let afterPick: (el: HTMLElement) => void = () => {};
 export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): void { afterPick = cfg.afterPick; }
 
-// legacy: callers pass heterogeneous picker values (bool/number/string); typing them per call site is out of scope
-export function chips(el: HTMLElement, options: ChipOption[], value: unknown, onPick: (v: any) => void, locked?: boolean): void {
+export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[], value: unknown, onPick: (v: T) => void, locked?: boolean): void {
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);
   for (const o of options) {
     const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');

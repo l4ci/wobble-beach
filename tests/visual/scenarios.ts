@@ -106,7 +106,8 @@ export const SCENARIOS: Scenario[] = [
       name: `profile-${tab}`,
       preset: 'player',
       viewport: 'desktop',
-      compare: tab === 'stats' || tab === 'settings' ? 'ref' : 'legacy',
+      // 'ach' overflowed 800px and was clipped; now fits (#55), so it no longer matches legacy
+      compare: 'ref',
       run: (page) => openProfileTab(page, tab),
     }),
   ),
