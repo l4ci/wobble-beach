@@ -3,6 +3,7 @@ import { $ } from './dom';
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from '../config/rules';
 import type { Device, FxFlags, Profile, ProfileRef, ProfileStats } from '../storage/types';
+import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
@@ -36,6 +37,8 @@ export interface SessionView {
   readonly custom: CustomRules;
   readonly devs: [Device, Device];
   readonly playerNames: [string, string];
+  /** Award des letzten Spiels je Seite (neues Tupel pro Spiel). */
+  readonly lastAwards: readonly [GameAwardView | null, GameAwardView | null];
   readonly coopProf: [ProfileRef, ProfileRef];
   /** Live display flags, toggled in place by the settings screen. */
   readonly fx: FxFlags;

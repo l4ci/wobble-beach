@@ -127,7 +127,7 @@ const uiCtx: UiContext = {
     get profile() { return S.profile; }, get profiles() { return S.profiles; }, get stats() { return S.stats; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
     get mode() { return S.mode; }, get setsMode() { return S.setsMode; }, get turbo() { return S.turbo; }, get level() { return S.level; },
     get playerColor() { return S.playerColor; }, get botColorChoice() { return S.botColorChoice; }, get ballChoice() { return S.ballChoice; },
-    get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get fx() { return S.fx; }, get vibration() { return S.vibration; },
+    get menuMode() { return app.ui.menuMode; }, get custom() { return S.custom; }, get devs() { return S.devs; }, get playerNames() { return S.playerNames; }, get coopProf() { return S.coopProf; }, get lastAwards() { return S.lastAwards; }, get fx() { return S.fx; }, get vibration() { return S.vibration; },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
     setMode: v => { S.mode = v; }, setSetsMode: v => { S.setsMode = v; }, setTurbo: v => { S.turbo = v; },
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },

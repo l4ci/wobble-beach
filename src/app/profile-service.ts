@@ -8,7 +8,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
+import { applyAward, gameAwards, levelFor, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { canAdoptDevice } from '../profile/player-slots';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
@@ -139,14 +139,15 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, turbo: S.turbo, setsMode: S.setsMode };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = gameAwards({ winner: result.winner, score: match.score, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
+  const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], award = awards[i]; if (!p) continue;
     const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
-    const up = levelUp(xpBefore, statsOf(p).xp);
-    if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name }), 600);
+    if (award) views[i] = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp };
     if (p === S.profile) updateProfileButton(p, levelOf(p));
   }
+  S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz
 }
 
 // ---------- Turnier ----------
