@@ -132,7 +132,10 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   });
   $('inv-buy').addEventListener('click', () => {
     const id = preview; if (!id) return;
-    a.buyItem(id); preview = null; ctx.profileActions.equip(id); render();   // Kauf, dann anziehen (equip setzt auch die Figur zurück auf den gespeicherten Skin)
+    a.buyItem(id); preview = null;
+    if (s.profile?.inventory.includes(id)) ctx.profileActions.equip(id);   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
+    else ctx.profileActions.clearPreview();
+    render();
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); });
   $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });

@@ -7,8 +7,7 @@ import { H, W } from '../config/constants';
 export interface Camera { x: number; y: number; zoom: number; ax: number; ay: number }
 export interface CameraState { cur: Camera; from: Camera; to: Camera; t: number; dur: number }
 
-export const IDENTITY_ZOOM = 1;
-const IDENTITY: Camera = { x: W / 2, y: H / 2, zoom: IDENTITY_ZOOM, ax: 0.5, ay: 0.5 };
+const IDENTITY: Camera = { x: W / 2, y: H / 2, zoom: 1, ax: 0.5, ay: 0.5 };
 
 export function createCameraState(): CameraState {
   return { cur: { ...IDENTITY }, from: { ...IDENTITY }, to: { ...IDENTITY }, t: 0, dur: 0 };
@@ -30,4 +29,26 @@ export function stepCamera(st: CameraState, dtMs: number): void {
   if (st.t >= st.dur) { st.cur = { ...st.to }; return; }
   const k = easeOut(st.t / st.dur), a = st.from, b = st.to;
   st.cur = { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), zoom: mix(a.zoom, b.zoom, k), ax: mix(a.ax, b.ax, k), ay: mix(a.ay, b.ay, k) };
+}
+
+/** Umkleide-Kamera: Zoom, Dauer des Tweens, Abstand des Fokus (Kopf) über dem Boden und Bildschirm-Anker je Ausrichtung. */
+export const WARDROBE_ZOOM = 5.5;
+export const WARDROBE_TWEEN_MS = 350;
+export const WARDROBE_HEAD_ABOVE_GROUND = 93;
+export const WARDROBE_ANCHOR = { landscape: { ax: 0.28, ay: 0.36 }, portrait: { ax: 0.5, ay: 0.25 } } as const;
+
+/** Ziel der Umkleide-Kamera für die aktuelle Ausrichtung: Figur links vom Panel (Querformat) bzw. oben über dem Sheet (Hochformat). */
+export function wardrobeTarget(portrait: boolean, x: number, y: number): Camera {
+  return { x, y, zoom: WARDROBE_ZOOM, ...(portrait ? WARDROBE_ANCHOR.portrait : WARDROBE_ANCHOR.landscape) };
+}
+
+/** Ausrichtung hat sich geändert (Resize/Rotation) bei offener Umkleide: ohne Tween auf das Ziel der neuen Ausrichtung. */
+export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number): void {
+  setCameraTarget(st, wardrobeTarget(portrait, x, y), 0);
+}
+
+/** Harter Reset auf Zoom 1, ohne Tween: für jede Ansicht, die nicht Umkleide oder Hauptmenü ist, und für den Matchstart. */
+export function resetCamera(st: CameraState): void {
+  if (st.cur.zoom === 1 && st.to.zoom === 1) return;   // Normalfall im Match: nichts allozieren
+  setCameraTarget(st, { ...IDENTITY }, 0);
 }

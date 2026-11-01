@@ -11,7 +11,7 @@ import { reactToLanding, updateGimmicks } from '../fx/gimmicks';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
 import { view, resize, applyCamera, naturalAnchor } from '../render/view';
-import { setCameraTarget, stepCamera, type Camera } from '../game/camera';
+import { setCameraTarget, stepCamera, resetCamera, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera } from '../game/camera';
 import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
@@ -84,7 +84,11 @@ const sinks: EffectSinks = {
 // ---------- Update ----------
 const TICK_MS = 1000 / 60;
 export function step(): void {
-  stepCamera(S.camera, TICK_MS); applyCamera(S.camera.cur);
+  // Zoom gehört nur der Umkleide (und dem Rück-Tween im Hauptmenü); jede andere Ansicht und das Match sehen Zoom 1.
+  // Ungeskalierte Zeit: Turbo/eigene Geschwindigkeit ändern die Tween-Dauer nicht.
+  const screen = router.visible();
+  if (screen !== 'm-inventory' && screen !== 'm-step1') resetCamera(S.camera);
+  stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
   stepGame();
   gameOver.render();
 }
@@ -208,12 +212,13 @@ function openCredits(): void { credits.open(); }
 function backToMainMenu(): void { router.show('m-step1'); mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; }
 function openShop(): void { if (visibleFeatures(S).shop) shop.open(); else backToMainMenu(); }
 function openInventory(): void { if (visibleFeatures(S).inventory) inventory.show(); else backToMainMenu(); }
-/** Zielwerte der Umkleide-Kamera: Fokus auf den Kopf von Blob 0, Figur links (Querformat) bzw. oben (Hochformat) vom Panel. */
+const isPortrait = (): boolean => innerHeight > innerWidth;
+/** Umkleide-Kamera ein/aus: Fokus auf den Kopf von Blob 0. Aus = zurück zum natürlichen Bild (Tween). */
 function focusMenuFigure(on: boolean): void {
-  const cam = S.camera, x = blobs[0].x, y = GROUND - 93, portrait = innerHeight > innerWidth;
+  const cam = S.camera, x = blobs[0].x, y = GROUND - WARDROBE_HEAD_ABOVE_GROUND;
   const natural: Camera = { x, y, zoom: 1, ...naturalAnchor(x, y) };
-  const to: Camera = !on ? natural : portrait ? { x, y, zoom: 5.5, ax: 0.5, ay: 0.25 } : { x, y, zoom: 5.5, ax: 0.28, ay: 0.36 };
-  const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350;
+  const to = on ? wardrobeTarget(isPortrait(), x, y) : natural;
+  const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : WARDROBE_TWEEN_MS;
   setCameraTarget(cam, to, dur, cam.cur.zoom === 1 ? natural : cam.cur);
 }
 /** Puristen-Modus umschalten: Werte bleiben, nur die Sicht wechselt sofort (Skins, Profil-Button, Hauptmenü). */
@@ -225,4 +230,8 @@ function setPurist(v: boolean): void {
 function showProfile(from: ProfileFrom, tab?: string): void { profileScreen.show(from, tab); }
 function showSettings(from: SettingsFrom): void { settingsScreen.show(from); }
 // ---------- Skalierung ----------
-addEventListener('resize', () => resize(canvas));
+addEventListener('resize', () => {
+  resize(canvas);
+  // Rotation bei offener Umkleide: Ziel aus der neuen Ausrichtung ableiten statt das alte zu behalten
+  if (router.visible() === 'm-inventory') retargetWardrobe(S.camera, isPortrait(), blobs[0].x, GROUND - WARDROBE_HEAD_ABOVE_GROUND);
+});

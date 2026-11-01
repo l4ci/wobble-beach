@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCameraState, setCameraTarget, stepCamera, type Camera } from '../../../src/game/camera';
+import { createCameraState, resetCamera, retargetWardrobe, setCameraTarget, stepCamera, wardrobeTarget, WARDROBE_ANCHOR, type Camera } from '../../../src/game/camera';
 
 const A: Camera = { x: 200, y: 407, zoom: 1, ax: 0.3, ay: 0.7 };
 const B: Camera = { x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 };
@@ -37,5 +37,33 @@ describe('camera tween', () => {
     expect(st.cur).toStrictEqual(mid);
     for (let i = 0; i < 40; i++) stepCamera(st, 1000 / 60);
     expect(st.cur).toStrictEqual(A);
+  });
+});
+
+describe('wardrobe camera', () => {
+  it('Ziel hängt an der Ausrichtung: Querformat links, Hochformat oben', () => {
+    expect(wardrobeTarget(false, 200, 407)).toMatchObject(WARDROBE_ANCHOR.landscape);
+    expect(wardrobeTarget(true, 200, 407)).toMatchObject({ ax: 0.5, ay: 0.25 });
+  });
+  it('Rotation Quer → Hoch: Retarget springt auf die Hochformat-Anker', () => {
+    const st = createCameraState();
+    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
+    retargetWardrobe(st, true, 200, 407);
+    expect(st.cur).toStrictEqual(wardrobeTarget(true, 200, 407));
+  });
+  it('Rotation Hoch → Quer: Retarget springt auf die Querformat-Anker', () => {
+    const st = createCameraState();
+    setCameraTarget(st, wardrobeTarget(true, 200, 407), 0);
+    retargetWardrobe(st, false, 200, 407);
+    expect(st.cur).toStrictEqual(wardrobeTarget(false, 200, 407));
+  });
+  it('resetCamera setzt mitten im Tween hart auf Zoom 1, ohne Resttween', () => {
+    const st = createCameraState();
+    setCameraTarget(st, wardrobeTarget(false, 200, 407), 350, A);
+    stepCamera(st, 100);
+    resetCamera(st);
+    expect(st.cur.zoom).toBe(1);
+    stepCamera(st, 16);
+    expect(st.cur.zoom).toBe(1);
   });
 });
