@@ -1,5 +1,6 @@
 import { BALL_G0, GROUND, MAX_FALL, NET_TOP, NET_W, NET_X, W } from '../config/constants';
 import type { SimEvent } from './events';
+import { hypot } from './math';
 import { pointFor } from './rules';
 import type { MatchConfig, MatchState } from './types';
 
@@ -19,7 +20,7 @@ export function updateBall(m: MatchState, cfg: MatchConfig, out: SimEvent[]): vo
   // Netz (Pfosten als Rechteck + runde Kappe)
   const hw = NET_W / 2;
   const dxTop = ball.x - NET_X, dyTop = ball.y - NET_TOP;
-  const dTop = Math.hypot(dxTop, dyTop);
+  const dTop = hypot(dxTop, dyTop);
   if (ball.y < NET_TOP && dTop < BALL_R + hw) {
     const nx = dxTop / dTop, ny = dyTop / dTop;
     const dot = ball.vx * nx + ball.vy * ny;

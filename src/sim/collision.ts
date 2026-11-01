@@ -3,13 +3,14 @@ import { wobble } from './blob';
 import { pickPlan } from './bot';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
+import { hypot } from './math';
 import { pointFor } from './rules';
 import type { BallState, BlobState, MatchConfig, MatchState, Side } from './types';
 
 /** Legacy `circleHit(cx, cy, r, b)`; `ball`/`ballR` were globals. */
 export function circleHit(ball: BallState, ballR: number, cx: number, cy: number, r: number, b: BlobState): boolean {
   const dx = ball.x - cx, dy = ball.y - cy;
-  const d = Math.hypot(dx, dy), min = r + ballR;
+  const d = hypot(dx, dy), min = r + ballR;
   if (d < min && d > 0.001) {
     const nx = dx / d, ny = dy / d;
     ball.x = cx + nx * min; ball.y = cy + ny * min;
@@ -31,7 +32,7 @@ export function blobBallCollision(m: MatchState, idx: Side, cfg: MatchConfig, rn
     m.touches[idx]++;
     ball.lastHitBy = idx;
     m.stats.rally++; m.stats.touches[idx]++;
-    const speed = Math.hypot(ball.vx, ball.vy);
+    const speed = hypot(ball.vx, ball.vy);
     const smash = speed > HIT_SPEED + 1.5;
     if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
     out.push({ kind: 'hit', idx, smash, x: ball.x, y: ball.y });

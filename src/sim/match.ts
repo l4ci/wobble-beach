@@ -5,6 +5,7 @@ import { botControl, pickPlan, rubber } from './bot';
 import { blobBallCollision } from './collision';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
+import { hypot, sin } from './math';
 import { difficultyOf } from './side';
 import type { BlobState, Control, MatchConfig, MatchState, PlayerInput } from './types';
 
@@ -68,7 +69,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput,
   }
 
   if (m.phase === 'countdown') {
-    ball.y = 200 + Math.sin(m.frame * 0.1) * 4;
+    ball.y = 200 + sin(m.frame * 0.1) * 4;
     if (++m.timer >= 60) {
       m.timer = 0; m.countdownN--;
       if (m.countdownN > 0) out.push({ kind: 'countdownTick', n: m.countdownN });
@@ -78,10 +79,10 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput,
   if (m.phase === 'serve') {
     // Ball schwebt über dem Aufschläger, bis der Timer abläuft –
     // oder bis ihn ein Blob berührt, dann geht es sofort los
-    ball.y = 200 + Math.sin(m.frame * 0.1) * 4;
+    ball.y = 200 + sin(m.frame * 0.1) * 4;
     const touching = blobs.some(b =>
-      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
-      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
+      hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
+      hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
     if (--m.timer <= 0 || touching) { m.phase = 'play'; ball.vy = 0; }
   }
   if (m.phase === 'play') {

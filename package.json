@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "test:visual": "pnpm build && playwright test",
     "test:visual:refs": "pnpm build && UPDATE_REFS=1 playwright test",
+    "test:engines": "vite build --config tests/engines/vite.config.ts && playwright test -c tests/engines/playwright.config.ts",
     "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",
     "check": "pnpm typecheck && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test"
   },
