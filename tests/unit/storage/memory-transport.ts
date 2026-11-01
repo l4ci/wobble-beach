@@ -8,12 +8,15 @@ export class MemoryTransport implements SyncTransport {
   readonly pushes: SyncDoc[][] = [];
   /** Thrown by the next pushes while set. */
   failWith: Error | null = null;
+  /** Pushes with more documents get a 413. */
+  maxDocs = Infinity;
   /** Runs inside push, before the reply (simulates a write during the request). */
   duringPush: (() => Promise<void>) | null = null;
 
   async push(docs: SyncDoc[]): Promise<PushResult> {
     this.pushes.push(docs.map(d => ({ ...d })));
     if (this.failWith) throw this.failWith;
+    if (docs.length > this.maxDocs) throw new TransportError('too large', 413);
     await this.duringPush?.();
     const accepted: DocKey[] = [], rejected: SyncDoc[] = [];
     for (const d of docs) {

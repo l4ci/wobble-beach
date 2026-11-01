@@ -90,10 +90,32 @@ describe('SyncingRepository outbox', () => {
 
   it('keeps the dirty set in memory when bv.sync cannot be written', async () => {
     const meta = mapKv(); meta.set = () => { throw new Error('quota'); };
-    const { repo, transport } = setup({ meta });
+    const { repo, transport, statuses } = setup({ meta });
     expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: true });
+    expect(statuses).toEqual([{ kind: 'failing' }]);
     await repo.flush();
     expect([...transport.server.keys()]).toEqual(['streak:2']);
+  });
+
+  it('reports ok again once bv.sync can be written', async () => {
+    const meta = mapKv(); const realSet = meta.set; let broken = true;
+    meta.set = (k, v) => { if (broken) throw new Error('quota'); realSet(k, v); };
+    const { repo, statuses, dirty } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    broken = false;
+    await repo.saveStreak(2, { cur: 2, best: 2 });
+    expect(statuses).toEqual([{ kind: 'failing' }, { kind: 'ok' }]);
+    expect(dirty()).toEqual(['streak:2']);
+  });
+
+  it('keeps other fields of bv.sync when it writes the outbox', async () => {
+    const meta = mapKv(); meta.m.set('bv.sync', JSON.stringify({ seeded: true, cursor: 7 }));
+    const { repo, transport } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    expect(JSON.parse(meta.m.get('bv.sync')!)).toMatchObject({ seeded: true, cursor: 7, dirty: { 'streak:2': {} } });
+    await repo.flush();
+    expect(transport.server.has('streak:2')).toBe(true);
+    expect(JSON.parse(meta.m.get('bv.sync')!)).toEqual({ seeded: true, cursor: 7 });
   });
 
   it('ignores a corrupt bv.sync', async () => {
@@ -218,9 +240,11 @@ describe('SyncingRepository scheduling and backoff', () => {
     const { repo, env, transport, statuses } = setup();
     transport.failWith = netError();
     await repo.saveStreak(2, { cur: 1, best: 1 });
-    for (let i = 0; i < 4; i++) await env.fire();
+    for (let i = 0; i < 4; i++) await env.fire(); // failures 1..4
     expect(statuses).toEqual([]);
-    for (let i = 0; i < 4; i++) await env.fire();
+    await env.fire(); // failure 5
+    expect(statuses).toEqual([{ kind: 'failing' }]);
+    for (let i = 0; i < 3; i++) await env.fire();
     expect(statuses).toEqual([{ kind: 'failing' }]);
     transport.failWith = null;
     await env.fire();
@@ -250,5 +274,106 @@ describe('SyncingRepository scheduling and backoff', () => {
     await repo.saveStreak(2, { cur: 1, best: 1 });
     await Promise.all([repo.flush(), repo.flush()]);
     expect(transport.pushes).toHaveLength(1);
+  });
+});
+
+describe('SyncingRepository oversized pushes (413)', () => {
+  it('halves the batch until the server accepts it', async () => {
+    const { repo, transport, dirty, statuses } = setup();
+    transport.maxDocs = 1;
+    for (const l of [1, 2, 3]) await repo.saveStreak(l, { cur: l, best: l });
+    await repo.flush();
+    expect([...transport.server.keys()].sort()).toEqual(['streak:1', 'streak:2', 'streak:3']);
+    expect(dirty()).toEqual([]);
+    expect(statuses).toEqual([]);
+  });
+
+  it('a single oversized document reports failing, stays dirty and backs off', async () => {
+    const { repo, transport, dirty, statuses, env } = setup();
+    transport.maxDocs = 0;
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await env.fire();
+    expect(statuses).toEqual([{ kind: 'failing' }]);
+    expect(dirty()).toEqual(['streak:2']);
+    expect(await env.fire()).toBe(1000);
+    expect(await env.fire()).toBe(2000);
+  });
+
+  it('keeps the part of a split batch that went through when the other part is too large', async () => {
+    const { repo, transport, dirty } = setup();
+    const real = transport.push.bind(transport);
+    transport.push = async docs => {
+      if (docs.some(d => d.key === 'streak:3')) { transport.pushes.push(docs); throw new TransportError('big', 413); }
+      return real(docs);
+    };
+    for (const l of [1, 2, 3]) await repo.saveStreak(l, { cur: l, best: l });
+    await repo.flush();
+    expect([...transport.server.keys()].sort()).toEqual(['streak:1', 'streak:2']);
+    expect(dirty()).toEqual(['streak:3']);
+  });
+});
+
+describe('SyncingRepository races and failed adoption', () => {
+  it('overlapping saveProfiles calls do not leave a stale tombstone for a restored profile', async () => {
+    const { repo, transport, dirty } = setup();
+    await repo.saveProfiles([profile('a'), profile('b')], 'a');
+    await repo.flush();
+    await Promise.all([repo.saveProfiles([profile('a')], 'a'), repo.saveProfiles([profile('a'), profile('b')], 'a')]);
+    expect(dirty()).toEqual(['profile:b']);
+    await repo.flush();
+    expect(transport.server.get('profile:b')!.body).not.toBeNull();
+  });
+
+  it('a local save during adoption of a server document is not overwritten', async () => {
+    class HookRepo extends MemoryRepository {
+      hook: (() => void) | null = null;
+      override async loadProfiles() { const r = await super.loadProfiles(); const h = this.hook; this.hook = null; h?.(); return r; }
+    }
+    const inner = new HookRepo(gid);
+    const { repo, transport, env } = setup({ inner });
+    transport.server.set('profile:b', { key: 'profile:b', body: profile('b', 'remote'), updatedAt: 3000 });
+    await repo.saveProfiles([profile('a'), profile('b', 'old')], 'a');
+    let local: Promise<unknown> = Promise.resolve();
+    transport.duringPush = async () => {
+      transport.duringPush = null;
+      inner.hook = () => { env.now = 9999; local = repo.saveProfiles([profile('a'), profile('b', 'local')], 'a'); };
+    };
+    await repo.flush();
+    await local;
+    await repo.flush();
+    expect((await inner.loadProfiles()).profiles.map(p => `${p.id}:${p.name}`)).toEqual(['a:a', 'b:local']);
+    expect((transport.server.get('profile:b')!.body as Profile).name).toBe('local');
+  });
+
+  it('a failed adoption write keeps the key dirty, counts as a failure and never reports recovery', async () => {
+    const m = new Map<string, string>(); let broken = false;
+    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: (k, v) => { if (broken) throw new Error('quota'); m.set(k, v); }, remove: k => { m.delete(k); } });
+    const { repo, transport, statuses, dirty, env } = setup({ inner });
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 7, best: 8 }, updatedAt: 99999 });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    broken = true;
+    await env.fire();
+    expect(dirty()).toEqual(['streak:2']);
+    expect(statuses).toEqual([]);
+    expect(env.timers.map(t => t.ms)).toEqual([1000]);
+    broken = false;
+    await env.fire();
+    expect(dirty()).toEqual([]);
+    expect(await inner.loadStreak(2)).toEqual({ cur: 7, best: 8 });
+    expect(statuses).toEqual([]);
+  });
+
+  it('a failed adoption write does not clear an earlier failing status', async () => {
+    const m = new Map<string, string>(); let broken = false;
+    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: (k, v) => { if (broken) throw new Error('quota'); m.set(k, v); }, remove: k => { m.delete(k); } });
+    const { repo, transport, statuses, env } = setup({ inner });
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 7, best: 8 }, updatedAt: 99999 });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    transport.failWith = new TransportError('x', 401);
+    await env.fire();
+    expect(statuses).toEqual([{ kind: 'failing' }]);
+    transport.failWith = null; broken = true;
+    await env.fire();
+    expect(statuses).toEqual([{ kind: 'failing' }]);
   });
 });

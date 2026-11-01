@@ -35,8 +35,11 @@ export class SyncingRepository implements SaveRepository {
   private rerun = false;
   private armed = false;
   private failures = 0;
-  private failing = false;
+  private failing = false; // last status reported
+  private netFailing = false;
+  private outboxFailing = false;
   private lastT = -Infinity;
+  private lock: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly inner: SaveRepository,
@@ -54,41 +57,51 @@ export class SyncingRepository implements SaveRepository {
   loadStats(profileId: string): Promise<ProfileStats> { return this.inner.loadStats(profileId); }
   loadStreak(level: number): Promise<Streak> { return this.inner.loadStreak(level); }
 
-  async loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
-    const r = await this.inner.loadProfiles();
-    this.known = snapshot(r.profiles);
-    return r;
+  loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
+    return this.serial(async () => {
+      const r = await this.inner.loadProfiles();
+      this.known = snapshot(r.profiles);
+      return r;
+    });
   }
 
-  async saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
-    const before = await this.knownProfiles();
-    const r = await this.inner.saveProfiles(profiles, activeId);
-    if (!r.ok) return r;
-    const after = snapshot(profiles);
-    const changed: { key: DocKey; del?: true }[] = [];
-    for (const [id, raw] of after) if (before.get(id) !== raw) changed.push({ key: `profile:${id}` });
-    for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, del: true });
-    this.known = after;
-    this.mark(changed);
-    return r;
+  saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
+    return this.serial(async () => {
+      const before = await this.knownProfiles();
+      const r = await this.inner.saveProfiles(profiles, activeId);
+      if (!r.ok) return r;
+      const after = snapshot(profiles);
+      const changed: { key: DocKey; del?: true }[] = [];
+      for (const [id, raw] of after) if (before.get(id) !== raw) changed.push({ key: `profile:${id}` });
+      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, del: true });
+      this.known = after;
+      this.mark(changed);
+      return r;
+    });
   }
 
-  async saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    const r = await this.inner.saveStats(profileId, s);
-    if (r.ok) this.mark([{ key: `stats:${profileId}` }]);
-    return r;
+  saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
+    return this.serial(async () => {
+      const r = await this.inner.saveStats(profileId, s);
+      if (r.ok) this.mark([{ key: `stats:${profileId}` }]);
+      return r;
+    });
   }
 
-  async deleteStats(profileId: string): Promise<SaveResult> {
-    const r = await this.inner.deleteStats(profileId);
-    if (r.ok) this.mark([{ key: `stats:${profileId}`, del: true }]);
-    return r;
+  deleteStats(profileId: string): Promise<SaveResult> {
+    return this.serial(async () => {
+      const r = await this.inner.deleteStats(profileId);
+      if (r.ok) this.mark([{ key: `stats:${profileId}`, del: true }]);
+      return r;
+    });
   }
 
-  async saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    const r = await this.inner.saveStreak(level, s);
-    if (r.ok) this.mark([{ key: `streak:${level}` }]);
-    return r;
+  saveStreak(level: number, s: Streak): Promise<SaveResult> {
+    return this.serial(async () => {
+      const r = await this.inner.saveStreak(level, s);
+      if (r.ok) this.mark([{ key: `streak:${level}` }]);
+      return r;
+    });
   }
 
   /** Push everything dirty now. Never rejects; concurrent calls share the running push. */
@@ -96,6 +109,13 @@ export class SyncingRepository implements SaveRepository {
     if (this.running) { this.rerun = true; return this.running; }
     const run = this.drain().finally(() => { this.running = null; });
     this.running = run;
+    return run;
+  }
+
+  /** Local writes (snapshot, inner write, outbox update) and adoption of server documents run one at a time. */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(fn);
+    this.lock = run.catch(() => {});
     return run;
   }
 
@@ -130,13 +150,31 @@ export class SyncingRepository implements SaveRepository {
         const sent = new Map(this.dirty);
         const docs = await this.materialize(sent);
         if (docs.length === 0) { this.writeOutbox(); continue; }
-        let reply: PushResult;
-        try { reply = await this.transport.push(docs); } catch (e) { this.fail(e); return; }
+        const { reply, error } = await this.send(docs);
         const settled = await this.settle(sent, reply);
+        if (error) { this.fail(error); return; }
         if (!settled) { this.fail(null); return; }
         this.succeed();
       } while (this.rerun);
     } catch (e) { this.fail(e); }
+  }
+
+  /** Push; on 413 halve the batch until the server takes it or a single document is too large. Partial replies are kept. */
+  private async send(docs: SyncDoc[]): Promise<{ reply: PushResult; error: unknown }> {
+    try {
+      return { reply: await this.transport.push(docs), error: null };
+    } catch (e) {
+      if (!(e instanceof TransportError && e.status === 413 && docs.length > 1)) return { reply: { accepted: [], rejected: [] }, error: e };
+      const mid = docs.length >> 1;
+      const a = await this.send(docs.slice(0, mid));
+      const aTooBig = a.error instanceof TransportError && a.error.status === 413;
+      if (a.error && !aTooBig) return a;
+      const b = await this.send(docs.slice(mid));
+      return {
+        reply: { accepted: [...a.reply.accepted, ...b.reply.accepted], rejected: [...a.reply.rejected, ...b.reply.rejected] },
+        error: b.error ?? a.error,
+      };
+    }
   }
 
   /** Current local content for each sent key; documents that fail validation are dropped from the outbox. */
@@ -160,20 +198,28 @@ export class SyncingRepository implements SaveRepository {
     return docs;
   }
 
-  /** Ack accepted keys, adopt the server version of rejected ones. A key written again meanwhile stays dirty. Returns false when the reply left a pushed key unanswered. */
+  /** Ack accepted keys, adopt the server version of rejected ones. A key written again meanwhile stays dirty. Returns false when the reply left a pushed key unanswered or a local adoption write failed (the key stays dirty). */
   private async settle(sent: Map<DocKey, Dirty>, reply: PushResult): Promise<boolean> {
     const answered = new Set<DocKey>();
+    let adoptedAll = true;
     for (const key of reply.accepted) { answered.add(key); this.dropIfUnchanged(key, sent.get(key)?.t); }
     for (const candidate of reply.rejected) {
       const server = validateDoc(candidate);
       if (!server) continue;
       answered.add(server.key);
       const pushed = sent.get(server.key);
-      if (!pushed || this.dirty.get(server.key)?.t !== pushed.t) continue; // written again meanwhile: the next push competes
-      await this.adopt(server);
-      this.dropIfUnchanged(server.key, pushed.t);
+      if (!pushed) continue;
+      // The version check and the write happen under the same lock as local saves: nothing can slip in between.
+      const ok = await this.serial(async () => {
+        if (this.dirty.get(server.key)?.t !== pushed.t) return true; // written again meanwhile: the next push competes
+        if (!(await this.adopt(server))) return false;
+        this.dropIfUnchanged(server.key, pushed.t);
+        return true;
+      });
+      if (!ok) adoptedAll = false;
     }
     this.writeOutbox();
+    if (!adoptedAll) return false;
     for (const [key, d] of sent) if (!answered.has(key) && this.dirty.get(key)?.t === d.t) return false;
     return true;
   }
@@ -183,32 +229,40 @@ export class SyncingRepository implements SaveRepository {
   }
 
   /** Write a winning server document into the inner store without marking it dirty. */
-  private async adopt(doc: SyncDoc): Promise<void> {
+  private async adopt(doc: SyncDoc): Promise<boolean> {
     const [kind, id] = split(doc.key);
-    if (kind === 'stats') { await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats)); return; }
-    if (kind === 'streak') { await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak); return; }
+    if (kind === 'stats') return (await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats))).ok;
+    if (kind === 'streak') return (await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak)).ok;
     const { profiles, activeId } = await this.inner.loadProfiles();
     const rest = profiles.filter(p => p.id !== id);
     const next = doc.body === null ? rest : [...rest, doc.body as Profile];
     if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
     const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? null : activeId);
     if (r.ok) this.known = snapshot(next);
+    return r.ok;
   }
 
   private succeed(): void {
     this.failures = 0;
-    if (this.failing) { this.failing = false; this.onStatus({ kind: 'ok' }); }
+    this.netFailing = false;
+    this.report();
   }
 
+  /** Every failure backs off; 401 and a single document over the size limit also report `failing` at once. */
   private fail(e: unknown): void {
     this.failures++;
     const status = e instanceof TransportError ? e.status : undefined;
-    if (!this.failing && (this.failures >= FAILING_AFTER || status === 401 || status === 413)) {
-      this.failing = true;
-      this.onStatus({ kind: 'failing' });
-    }
-    if (status === 401 || status === 413) return; // retrying cannot fix these; the next save or boot tries again
+    if (this.failures >= FAILING_AFTER || status === 401 || status === 413) this.netFailing = true;
+    this.report();
     this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
+  }
+
+  /** Emit on transitions only: failing once, ok once on recovery. */
+  private report(): void {
+    const want = this.netFailing || this.outboxFailing;
+    if (want === this.failing) return;
+    this.failing = want;
+    this.onStatus({ kind: want ? 'failing' : 'ok' });
   }
 
   private readOutbox(): void {
@@ -223,12 +277,24 @@ export class SyncingRepository implements SaveRepository {
     } catch { /* corrupt outbox: start empty */ }
   }
 
-  /** A failed write keeps the dirty set in memory; the next successful write persists it. */
+  /**
+   * Persist the `dirty` field and keep every other field of `bv.sync` (later slices store their own state there).
+   * On failure the in-memory outbox stays and `failing` is reported; the next successful write clears it.
+   */
   private writeOutbox(): void {
     try {
-      if (this.dirty.size === 0) this.meta.remove(KEYS.sync);
-      else this.meta.set(KEYS.sync, JSON.stringify({ dirty: Object.fromEntries(this.dirty) }));
-    } catch { /* quota */ }
+      let rest: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(this.meta.get(KEYS.sync) ?? 'null');
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rest = { ...parsed };
+      } catch { /* corrupt: overwrite */ }
+      delete rest.dirty;
+      if (this.dirty.size > 0) rest.dirty = Object.fromEntries(this.dirty);
+      if (Object.keys(rest).length === 0) this.meta.remove(KEYS.sync);
+      else this.meta.set(KEYS.sync, JSON.stringify(rest));
+      this.outboxFailing = false;
+    } catch { this.outboxFailing = true; }
+    this.report();
   }
 }
 
