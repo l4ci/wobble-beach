@@ -199,7 +199,7 @@ describe('LocalStorageRepository', () => {
     const s = new FakeStorage();
     const mem = new MemoryRepository(gid);
     for (const r of [new LocalStorageRepository(gid, () => s), mem] as SaveRepository[]) {
-      await r.saveSettings({ ...defaultSettings(), level: 2, turbo: true, targetScore: 10 }, [{ name: 'A', color: 'Rot', device: 'wasd', profileId: null }]);
+      await r.saveSettings({ ...defaultSettings(), level: 2, turbo: true }, [{ name: 'A', color: 'Rot', device: 'wasd', profileId: null }]);
       await r.saveProfiles(profiles, 'prof0001');
       await r.saveStreak(2, { cur: 1, best: 4 });
       await r.saveStats('prof0002', stats);

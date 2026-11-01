@@ -21,6 +21,8 @@ Sim-Reinheit: `src/sim` zieht Zufall nur über den injizierten `Rng` (drei Stell
 
 Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10). Profile sind reine Identität (`bv.identities`), Statistik liegt je Profil in `bv.stats.<id>` (`stats-codec`), Erfolge werden nur aus der Statistik abgeleitet (`achTiers`/`unlocksBetween`). `bv.profiles` und `bv.profile` sind eingefrorene Migrationsquellen: `KvRepository.loadProfiles` migriert einmalig, `bv.identities` ist der Commit-Marker, die Quellen werden nie geschrieben (ein Revert liest sie weiter).
 
+Settings: `defaultSettings()` (`storage/settings-codec`) ist die einzige Quelle für Feldliste und Defaults. `Session` erbt die Felder von `Settings` (ohne `muted`, `tourFormat`), `encodeSettings`, `collectSettings` und `applySettings` laufen über die Feldliste; neu pro Feld: Typ, Default, Validierung im Decoder. `targetScore` ist `config/rules.targetScore(turbo)`, kein Feld.
+
 UI: Router + Screens + Komponenten. Ein Screen ist Template + Handler + `render()`, Full-Re-Render wie im Original (D03).
 
 ## Entscheidungen D01–D28

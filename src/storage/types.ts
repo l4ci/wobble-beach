@@ -14,8 +14,6 @@ export interface Settings {
   level: number;
   setsMode: 1 | 3;
   turbo: boolean;
-  /** Derived from `turbo` on load; never stored. */
-  targetScore: number;
   devs: [Device, Device];
   playerColor: ColorName | 'random';
   botColorChoice: ColorName | 'random';
