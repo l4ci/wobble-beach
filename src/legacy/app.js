@@ -22,6 +22,7 @@ import { BALL_STYLES, ballThumb } from '../render/ball-styles';
 import { createSandTexture } from '../render/background';
 import { drawFrame } from '../render/draw';
 import { drawFpsOverlay } from '../render/hud';
+import { attachInput } from '../input';
 import { audio, audioCtx, beep, noiseBurst } from '../audio/context';
 import { sandCrunch, splash, thump, sunDing, flagFlap, gullCry, tweet, heronCroak, crabClack, bellDing, shipHorn, whistle, sealSnort, whaleBlow, dolphinSplash, postKnock, jingle, cloudFwump } from '../audio/sfx';
 import { QUIPS, quip } from '../data/quips';
@@ -51,14 +52,8 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 
 // ---------- Zustand ----------
-const input = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-const input2 = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 let mode = 'bot';        // 'bot' | '2p' | 'bots'
 const devs = ['auto', 'arrows'];   // Eingabegerät je Spieler: auto | mouse | wasd | arrows | touch
-function devOf(i) { return devs[i]; }
-function usesKeys(i, set) { const d = devOf(i); return !isBot(i) && (d === set || (d === 'auto' && (!twoHumans() || i === 0))); }
-function usesTouch(i) { const d = devOf(i); return !isBot(i) && (d === 'touch' || d === 'auto'); }
-function mousePlayer() { for (let i = 0; i < 2; i++) { const d = devOf(i); if (!isBot(i) && (d === 'mouse' || (d === 'auto' && !twoHumans() && i === 0))) return i; } return -1; }
 let setsMode = 1;        // 1 | 3 (Best of)
 let scoreFx = null;      // { idx, t }
 // ---------- Zufällige, nerdige Spielernamen ----------
@@ -204,7 +199,7 @@ function step() {
   if (reasonTimer > 0) reasonTimer--;
   if (zoomFx) { zoomFx.t++; if (zoomFx.hold) zoomFx.t = Math.min(zoomFx.t, 51); else if (zoomFx.t > 102) zoomFx = null; }
 
-  handleEvents(stepMatch(match, matchConfig(), [input, input2], mathRng));
+  handleEvents(stepMatch(match, matchConfig(), inputApi.controls, mathRng));
 }
 
 // ---------- Zeichnen ----------
@@ -219,7 +214,7 @@ function pickBallStyle() {
 }
 function buildScene() {
   return {
-    view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[ballStyle], look: { x: lookX, y: lookY },
+    view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[ballStyle], look: inputApi.look,
     rules: { mode, ballR: BALL_R, maxTouches: MAX_TOUCHES, sets: effSets(), twoHumans: twoHumans(), levelName: DIFF[level].name },
     hud: { message, msgTimer, reason, reasonTimer, scoreFx, zoomFx },
     names: [nameOf(0), nameOf(1)], streak: streaks[level],
@@ -247,34 +242,6 @@ function loop(now) {
 function startOrRestart() {
   if (match.phase === 'over') { if (mode === 'tournament') showTournament(); else newGame(); }
 }
-// Solo: Pfeile, WASD und Leertaste steuern dich. 2 Spieler: P1 = A/D/W (+ Leertaste), P2 = Pfeiltasten
-const KEYS1 = { KeyA: 'left', KeyD: 'right', KeyW: 'jump', Space: 'jump' };
-const KEYS2 = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump' };
-function keyTarget(code) {
-  const set = KEYS1[code] ? 'wasd' : KEYS2[code] ? 'arrows' : null; if (!set) return null;
-  const k = set === 'wasd' ? KEYS1[code] : KEYS2[code];
-  for (let i = 0; i < 2; i++) if (usesKeys(i, set)) return [inputs[i], k];
-  return null;
-}
-addEventListener('keydown', e => {
-  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (e.code === 'Escape') {
-    e.preventDefault();
-    if (menuOpen()) { menuBack(); kbRefocus(); }   // im Menü: immer eine Ebene zurück (Pause → weiterspielen)
-    else pauseGame();
-    return;
-  }
-  if (menuOpen()) { menuKey(e); return; }
-  if (e.code === 'Space') startOrRestart();   // Leertaste startet (nach Spielende) neu
-  const t = keyTarget(e.code); if (!t) return; e.preventDefault();
-  const [inp, k] = t;
-  if (k === 'jump' && !inp.jump) { inp.jumpPressed = true; startOrRestart(); }
-  inp[k] = true;
-});
-addEventListener('keyup', e => { const t = keyTarget(e.code); if (t) t[0][t[1]] = false; });
-// Escape in Eingabefeldern: Feld verlassen statt Menü zu schließen
-addEventListener('keydown', e => { if (e.code === 'Escape' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); e.target.blur(); } });
-
 // ---------- Tastatur-Navigation im Menü ----------
 // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
 function visibleView() {
@@ -345,145 +312,25 @@ function menuKey(e) {
   }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
 }
-canvas.addEventListener('pointerdown', () => { beep(0.001, 0.01); });
-
-// Schwebende Touch-Steuerung
-// Solo: linke Hälfte = Stick am Fingerpunkt, rechte Hälfte = Springen.
-// 2 Spieler: jede Hälfte gehört einem Spieler – erster Finger = Stick, zweiter Finger oder kurzes Tippen = Springen.
-const sticks = [document.getElementById('stick'), document.getElementById('stick2')];
-const knobs = sticks.map(el => el.querySelector('.knob'));
-const inputs = [input, input2];
-const sides = [mkSide(), mkSide()];
-function mkSide() { return { stickId: null, ox: 0, extra: new Set(), downT: 0, downX: 0, moved: false, dragId: null }; }
-const STICK_HALF = 51; // max. Auslenkung des Knaufs in px
-
-function stickMove(si, e) {
-  const sd = sides[si];
-  let dx = Math.max(-STICK_HALF, Math.min(STICK_HALF, e.clientX - sd.ox));
-  let v = dx / STICK_HALF;
-  const dead = 0.15;
-  v = Math.abs(v) < dead ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - dead) / (0.7 - dead));
-  inputs[si].axis = v;
-  knobs[si].style.left = `calc(50% + ${dx}px)`;
-  if (Math.abs(e.clientX - sd.downX) > 12) sd.moved = true;
-
-  // Stick wandert mit, wenn der Finger weiter zieht als der Ausschlag
-  const over = (e.clientX - sd.ox) - dx;
-  if (over !== 0) { sd.ox += over; sticks[si].style.left = sd.ox + 'px'; }
-}
-function beginStick(si, e) {
-  const sd = sides[si];
-  sd.stickId = e.pointerId; sd.ox = e.clientX; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
-  sticks[si].style.left = e.clientX + 'px'; sticks[si].style.top = e.clientY + 'px';
-  sticks[si].classList.add('active'); stickMove(si, e);
-}
-function stickRelease(si) {
-  sides[si].stickId = null; inputs[si].axis = 0; sticks[si].classList.remove('active'); knobs[si].style.left = '50%';
-}
-function pressJump(si, x, y) {
-  const inp = inputs[si];
-  if (!inp.jump) { inp.jumpPressed = true; startOrRestart(); }
-  inp.jump = true; jumpFx(x, y);
-}
-function jumpFx(x, y) {
-  const d = document.createElement('div'); d.className = 'jumpfx';
-  d.style.left = x + 'px'; d.style.top = y + 'px';
-  document.body.appendChild(d); setTimeout(() => d.remove(), 400);
-}
+const inputApi = attachInput({
+  env: { devs, isBot, twoHumans },
+  canvas,
+  menuOpen,
+  tourHidden: () => $('tour').classList.contains('hidden'),
+  phase: () => match.phase,
+  mode: () => mode,
+  blobX: i => blobs[i].x,
+  startOrRestart,
+  escape: () => { if (menuOpen()) { menuBack(); kbRefocus(); } else pauseGame(); },   // im Menü: immer eine Ebene zurück (Pause → weiterspielen)
+  menuKey,
+  pauseGame,
+  sceneClick,
+  sceneFxAt,
+});
 function sceneFxAt(clientX, clientY, ground) {
   sceneFx(fxState, mathRng, { fx, viewY0: view.y0, phase: match.phase, ball, ballR: BALL_R, blobs, clouds: CLOUDS }, (clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
 }
-addEventListener('pointerdown', e => {
-  if (e.target.closest('#menu, #menubtn, #tour') || menuOpen()) {
-    // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
-    if (e.button !== 2 && $('tour').classList.contains('hidden') && !e.target.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) sceneFxAt(e.clientX, e.clientY, true);
-    return;
-  }
-  e.preventDefault();
-  document.getElementById('help').style.opacity = '0';
-  if (e.button !== 2) { sceneClick(e.clientX, e.clientY); sceneFxAt(e.clientX, e.clientY, match.phase === 'over' || match.phase === 'tourney' || mode === 'bots'); }
-  const leftHalf = e.clientX < innerWidth / 2;
-  if (e.pointerType === 'mouse') {
-    startOrRestart();
-    const mp = mousePlayer(); if (mp < 0) return;   // kein Spieler auf Maus
-    if (e.button === 2) { sides[mp].extra.add(e.pointerId); pressJump(mp, e.clientX, e.clientY); return; }   // Rechtsklick = Springen
-    if (mouseLocked) { pressJump(mp, innerWidth / 2, innerHeight / 2); sides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
-    // Maus einfangen: Cursor verschwindet, Figur folgt der Mausbewegung, Klick = Sprung, Esc = freigeben
-    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {}
-    // Fallback (falls der Lock verweigert wird): linke Taste halten = Figur folgt dem Cursor
-    sides[mp].dragId = e.pointerId; inputs[mp].dragX = (e.clientX - view.ox) / view.s;
-    return;
-  }
-  if (e.pointerType !== 'mouse' && !usesTouch(twoHumans() ? (leftHalf ? 0 : 1) : 0)) { startOrRestart(); return; }
-  if (!twoHumans()) {
-    if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); startOrRestart(); }
-    else { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); }
-  } else {
-    const si = leftHalf ? 0 : 1;
-    if (sides[si].stickId === null) { beginStick(si, e); startOrRestart(); }
-    else { sides[si].extra.add(e.pointerId); pressJump(si, e.clientX, e.clientY); }
-  }
-}, { passive: false });
-// Pointer-Lock: Maus gecaptured
-let mouseLocked = false, lockX = 200, lockRightDown = false;
-document.addEventListener('pointerlockchange', () => {
-  mouseLocked = document.pointerLockElement === canvas;
-  const mp = Math.max(0, mousePlayer());
-  if (mouseLocked) {
-    lockX = blobs[mp].x; inputs[mp].dragX = lockX;
-    for (const sd of sides) { sd.dragId = null; }
-    document.getElementById('help').style.opacity = '';
-    document.getElementById('helpkb').textContent = 'Maus gecaptured: bewegen = laufen, Klick = springen · Esc gibt die Maus frei';
-  } else {
-    for (let i = 0; i < 2; i++) { inputs[i].dragX = null; sides[i].extra.delete('lock'); if (sides[i].extra.size === 0) inputs[i].jump = false; }
-    if (!menuOpen() && ['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) pauseGame();
-  }
-});
-addEventListener('mousemove', e => {
-  if (!mouseLocked) return;
-  const mp = Math.max(0, mousePlayer());
-  lockX = Math.max(BLOB_R_LOW, Math.min(W - BLOB_R_LOW, lockX + e.movementX / view.s));
-  inputs[mp].dragX = lockX;
-});
-addEventListener('mouseup', e => { if (mouseLocked) { const mp = Math.max(0, mousePlayer()); sides[mp].extra.delete('lock'); if (sides[mp].extra.size === 0) inputs[mp].jump = false; } });
-let lookX = 400, lookY = 200;
-addEventListener('pointermove', e => {
-  lookX = (e.clientX - view.ox) / view.s; lookY = (e.clientY - view.oy) / view.s;
-  for (let si = 0; si < 2; si++) {
-    if (e.pointerId === sides[si].stickId) { e.preventDefault(); stickMove(si, e); }
-    if (e.pointerId === sides[si].dragId) {
-      inputs[si].dragX = (e.clientX - view.ox) / view.s;
-      // Rechte Taste während gehaltener linker Taste: kommt als pointermove mit gesetztem Button-Bit
-      const rightNow = (e.buttons & 2) !== 0;
-      if (rightNow && !lockRightDown) { sides[si].extra.add('r'); pressJump(si, e.clientX, e.clientY); }
-      if (!rightNow && lockRightDown) { sides[si].extra.delete('r'); if (sides[si].extra.size === 0) inputs[si].jump = false; }
-      lockRightDown = rightNow;
-    }
-  }
-}, { passive: false });
-function pointerEnd(e) {
-  for (let si = 0; si < 2; si++) {
-    const sd = sides[si];
-    if (e.pointerId === sd.stickId) {
-      // kurzes Tippen ohne Ziehen = Sprung (im 2-Spieler-Modus)
-      if (twoHumans() && !sd.moved && performance.now() - sd.downT < 180) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
-      stickRelease(si);
-    }
-    if (sd.extra.delete(e.pointerId) && sd.extra.size === 0) inputs[si].jump = false;
-    if (e.pointerId === sd.dragId) { sd.dragId = null; inputs[si].dragX = null; }
-  }
-}
-addEventListener('pointerup', pointerEnd);
-addEventListener('pointercancel', pointerEnd);
-addEventListener('blur', () => { for (let si = 0; si < 2; si++) { stickRelease(si); sides[si].extra.clear(); sides[si].dragId = null; inputs[si].dragX = null; inputs[si].jump = false; } });
 
-// Doppeltippen soll nichts markieren oder zoomen
-addEventListener('dblclick', e => e.preventDefault(), { passive: false });
-addEventListener('selectstart', e => e.preventDefault());
-addEventListener('touchstart', e => { if (!e.target.closest('#menu, #menubtn, #tour')) e.preventDefault(); }, { passive: false });
-addEventListener('touchend', e => { if (!e.target.closest('#menu, #menubtn, #tour')) e.preventDefault(); }, { passive: false });
-addEventListener('gesturestart', e => e.preventDefault());
-addEventListener('contextmenu', e => { if (!e.target.closest('#menu, #menubtn, #tour')) e.preventDefault(); });
 
 // ---------- Profil, Statistiken, Erfolge ----------
 function flagOf(code) { const c = COUNTRIES.find(x => x[0] === code); return c ? c[1].split(' ')[0] : '🏳️'; }
@@ -968,7 +815,7 @@ function openMenu(kind) {
   if (kind !== 'pause' && !profile) { $('m-step1').hidden = true; $('m-onboard').hidden = false; renderOnboard(); }
   if (kind !== 'pause') { $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else replay($('m-pause'));
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
-  for (let i = 0; i < 2; i++) { inputs[i].jump = false; inputs[i].left = inputs[i].right = false; inputs[i].axis = 0; inputs[i].dragX = null; stickRelease(i); sides[i].extra.clear(); sides[i].dragId = null; }
+  inputApi.resetAll();
 }
 function closeMenu() { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
 function pauseGame() {
