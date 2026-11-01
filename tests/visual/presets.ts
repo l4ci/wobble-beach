@@ -43,6 +43,11 @@ const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = pro
 export const PRESETS: Record<string, Record<string, string>> = {
   empty: {},
   player: withProfile('bot'),
+  playerInventory: withProfile('bot', {
+    ...profile,
+    skin: { id: 'bumps', parts: ['cap:rot', 'sunglasses'] },
+    inventory: ['bumps', 'plain', 'cap', 'cap:rot', 'cap:gelb', 'headband', 'sunglasses', 'sunglasses:rosa', 'lei:lila'],
+  }),
   /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
   twoPlayers: withProfile('2p'),

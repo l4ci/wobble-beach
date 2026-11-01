@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
-import { assignMenuSkins, assignSkins } from '../../../src/game/skins';
+import { assignMenuSkins, assignSkins, equipSkin } from '../../../src/game/skins';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { defaultSkinRef } from '../../../src/storage/skin';
 import { seededRng } from '../../../src/sim/rng';
 import type { Profile } from '../../../src/storage/types';
@@ -30,5 +31,18 @@ describe('skins', () => {
     const app = mk();
     expect(app.session.skins).toEqual([defaultSkinRef(), defaultSkinRef()]);
     expect(app.session.skins[0]).not.toBe(app.session.skins[1]);
+  });
+});
+
+describe('equipSkin', () => {
+  it('Profil und Menüfigur tragen den neuen Skin sofort, das gespeicherte Profil danach ebenfalls', async () => {
+    const app = mk();
+    const p = { id: 'p1', name: 'A', color: 'Blau', device: 'auto', ball: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'cap'] } as Profile;
+    equipSkin(app, p, { id: 'bumps', parts: ['cap'] });
+    expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['cap'] });
+    expect(p.skin.parts).toEqual(['cap']);
+    const repo = new MemoryRepository(() => 'id1');
+    await repo.saveProfiles([p], p.id);
+    expect((await repo.loadProfiles()).profiles[0].skin.parts).toEqual(['cap']);
   });
 });

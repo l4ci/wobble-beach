@@ -1,0 +1,25 @@
+import { itemById, type ItemSlot } from '../data/items';
+import { defaultSkinRef } from '../storage/skin';
+import type { Profile, SkinRef } from '../storage/types';
+
+const slotOf = (id: string): ItemSlot | undefined => itemById(id)?.slot;
+
+/** Item-ID im Slot, den das Profil gerade trägt (Kopfform immer, Teile nur wenn gesetzt). */
+export function equippedIn(skin: SkinRef, slot: ItemSlot): string | null {
+  if (slot === 'headShape') return skin.id;
+  return skin.parts.find((id) => slotOf(id) === slot) ?? null;
+}
+
+/** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Wirft bei nicht besessenem oder unbekanntem Item. */
+export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): SkinRef {
+  const item = itemById(itemId);
+  if (!item || !p.inventory.includes(itemId)) throw new Error(`not owned: ${itemId}`);
+  if (item.slot === 'headShape') return { id: item.id, parts: [...p.skin.parts] };
+  return { id: p.skin.id, parts: [...p.skin.parts.filter((id) => slotOf(id) !== item.slot), item.id] };
+}
+
+/** Neuer Skin ohne Item im Slot. Die Kopfform fällt auf den freien Standard zurück. */
+export function unequip(p: Pick<Profile, 'skin'>, slot: ItemSlot): SkinRef {
+  if (slot === 'headShape') return { id: defaultSkinRef().id, parts: [...p.skin.parts] };
+  return { id: p.skin.id, parts: p.skin.parts.filter((id) => slotOf(id) !== slot) };
+}
