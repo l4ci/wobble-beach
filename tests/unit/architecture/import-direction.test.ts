@@ -42,8 +42,11 @@ const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
   'render/skins/face.ts': ['game/faces'],
 };
 
-/** Results of these differ by 1 ulp between engines (spike engine-math-divergence), which desyncs a lockstep match. */
-const ENGINE_DEPENDENT_MATH = /\bMath\.(sin|cos|tan|atan2|hypot|pow|exp|log|cbrt)\b/g;
+/**
+ * Results of these can differ by 1 ulp between engines (spike engine-math-divergence), which desyncs a lockstep match.
+ * A text match: destructuring (`const { sin } = Math`) and aliasing (`const m = Math`) are out of scope.
+ */
+const ENGINE_DEPENDENT_MATH = /\bMath(?:\.|\[\s*['"`])(?:a?(?:sin|cos|tan)h?|atan2|hypot|pow|exp|expm1|log|log2|log10|log1p|cbrt)\b(?:['"`]\s*\])?/g;
 /** sim/math.ts builds on what IEEE 754 or ECMAScript define exactly. */
 const EXACT_MATH = new Set(['Math.sqrt', 'Math.floor', 'Math.abs', 'Math.imul']);
 
@@ -51,8 +54,15 @@ describe('sim math is engine-independent', () => {
   it('finds a forbidden call in code but not in a comment', () => {
     expect(stripComments('// Math.sin(1)\nconst a = Math.hypot(1, 2);').match(ENGINE_DEPENDENT_MATH)).toEqual(['Math.hypot']);
   });
+  it('finds every engine-dependent name, also in bracket access, and leaves exact operations alone', () => {
+    for (const name of ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'hypot', 'pow', 'exp', 'expm1', 'log', 'log2', 'log10', 'log1p', 'cbrt']) {
+      expect(`Math.${name}(1)`.match(ENGINE_DEPENDENT_MATH), name).toEqual([`Math.${name}`]);
+      expect(`Math['${name}'](1)`.match(ENGINE_DEPENDENT_MATH), name).toEqual([`Math['${name}']`]);
+    }
+    expect('Math.sqrt(1) + Math.floor(1) + Math.abs(1) + Math.imul(1, 1) + Math.min(1, 2)'.match(ENGINE_DEPENDENT_MATH)).toBeNull();
+  });
   it('sim/math.ts is the only sim file allowed its own math, and it uses only exact operations', () => {
-    const used = stripComments(readFileSync(join(SRC, 'sim/math.ts'), 'utf8')).match(/\bMath\.\w+/g) ?? [];
+    const used = stripComments(readFileSync(join(SRC, 'sim/math.ts'), 'utf8')).match(/\bMath(?:\.\w+|\[[^\]]*\])/g) ?? [];
     expect(used.filter(u => !EXACT_MATH.has(u))).toEqual([]);
   });
   for (const file of files(join(SRC, 'sim')).filter(f => rel(f) !== 'sim/math.ts')) {

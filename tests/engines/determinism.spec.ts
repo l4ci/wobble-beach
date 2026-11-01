@@ -7,7 +7,7 @@ import { botsLog, rallyLog } from './golden-logs';
 const HARNESS = '/tests/visual/__out__/engines/index.html';
 const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;
 
-for (const [name, makeLog] of [['rally-2p', rallyLog], ['bots-vs-bots', botsLog]] as const) {
+for (const [name, makeLog] of [['rally-2p', rallyLog], ['bots run (seed and rules of bots-vs-bots, idle inputs)', botsLog]] as const) {
   test(`${name}: 3000 ticks end in the same checksum as Node`, async ({ page, browserName }) => {
     const log = makeLog();
     const final = replayMatch(log);

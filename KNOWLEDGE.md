@@ -91,10 +91,10 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 
 `Math.sin` und `Math.hypot` liefern in Chromium, WebKit und Node um 1 ulp verschiedene Werte (Spike `engine-math-divergence`). `src/sim` ruft deshalb nur `sin` und `hypot` aus `sim/math.ts` auf; der Architektur-Test verbietet die engine-abhängigen `Math`-Funktionen in `src/sim` und hält `sim/math.ts` selbst auf `sqrt`, `floor`, `abs`, `imul`.
 
-- `sin` ist ein Port von fdlibm 5.3. Er wurde einmalig gegen das kompilierte C-Original verglichen: 2,5 Mio. Eingaben, 0 Bit-Abweichungen. Zu `Math.sin` ist er bewusst nicht bitgleich; die Sim definiert ihren Sinus selbst. Die 64 Referenzwerte in `tests/unit/sim/math.test.ts` kommen aus `tests/unit/sim/gen-sin-reference.mjs` (300-Bit-BigInt, ohne `Math`-Funktionen).
+- `sin` ist ein Port von fdlibm 5.3. Er wurde einmalig gegen das kompilierte C-Original verglichen: 2,5 Mio. Eingaben, 0 Bit-Abweichungen. Zu `Math.sin` ist er bewusst nicht bitgleich; die Sim definiert ihren Sinus selbst. Die 64 Referenzwerte in `tests/unit/sim/math.test.ts` kommen aus `tests/unit/sim/gen-sin-reference.mjs` (300-Bit-BigInt, ohne transzendente `Math`-Funktionen).
 - `hypot` ist V8s Algorithmus für zwei Argumente. V8s Kahan-Kompensation wirkt bei zwei Summanden nie aufs Ergebnis, darum steht dort eine einfache Summe.
 - `rally-2p` taugt nicht als Nachweis: Auf nativem `Math` weicht in WebKit keiner der 3000 Ticks ab, obwohl 2388 von 10724 `hypot`-Aufrufen um 1 ulp verschieden sind. Rot wird der Harness erst mit dem zweiten Lauf (Seed und Regeln von `bots-vs-bots`, Idle-Inputs). Dieser Lauf ist nicht die Tick-Liste der Fixture: Deren Start-Bot-Werte und die Quip-Ziehungen des Hosts liegen außerhalb eines `InputLog`.
-- `pnpm test:engines` braucht `PORT`, wenn parallel ein anderer Server läuft (Vorgabe 4174).
+- `pnpm test:engines` braucht `PORT`, wenn parallel ein anderer Server läuft (Vorgabe 4175).
 
 ## Visueller Test (`tests/visual`)
 
