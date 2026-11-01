@@ -115,3 +115,15 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Warum:** Kein Storage-Zugriff im Zeichenpfad; Cloud-Repository wäre async.
 **Prüfen:** Der Zwei-Tabs-Fall ist der einzige sichtbare Unterschied. Akzeptabel?
 
+## D20 ☐ Auto-Neustart (Bots-Modus, Turnier) bleibt in der Simulation
+
+**Frage:** Der Plan sah vor, dass die Sim ein Event `autoRestartDue` meldet und die Spielsitzung dann `newGame()`/`showTournament()` aufruft.
+**Entscheidung:** Verworfen. Legacy ruft `newGame()` synchron im selben Tick auf und lässt den Countdown-Block noch im selben Tick laufen. Ein verzögertes Event hätte einen Frame Drift erzeugt. Die Sim macht den Zustands-Teil des Neustarts selbst (`restartMatch`) und meldet `matchRestarted` bzw. `tournamentDue`; Farben, Ballmuster, Zoom-Text, Konfetti-Reset und das Turnier-Overlay erledigt der Host auf diese Events hin, noch vor dem Zeichnen.
+**Warum:** Verhalten identisch; Sim bleibt frei von DOM/Zufall außerhalb des injizierten RNG.
+**Prüfen:** Ob das für dich nachvollziehbar dokumentiert ist (`src/sim/match.ts`).
+
+## D21 ☐ Kosmetische Blob-Felder bleiben im Sim-Zustand
+
+**Entscheidung:** `wob, wobV, sway, swayV, wobT, face, shrinkT, landT, atWall` bleiben im `BlobState`, getypt als `BlobCosmetic`. Legacy initialisiert `face/shrinkT/landT/atWall` nicht in `mkBlob`; der Implementierer prüft pro Feld, dass ein expliziter Startwert keine Verzweigung ändert.
+**Warum:** `updateBlob` schreibt sie im selben Durchlauf wie die Physik; eine Trennung jetzt würde die Reihenfolge riskieren. Für Multiplayer-Netzwerkpakete können sie später herausgenommen werden (TODO).
+
