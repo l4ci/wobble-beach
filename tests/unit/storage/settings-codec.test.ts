@@ -32,7 +32,9 @@ describe('decodeSettings', () => {
     expect(decodeSettings(null, D)).toEqual(D);
   });
   it('validates ballChoice, colors, mode, fx', () => {
-    expect(dec({ ballChoice: 6 }).ballChoice).toBe('random');
+    expect(dec({ ballChoice: 14 }).ballChoice).toBe('random');
+    expect(dec({ ballChoice: 1.5 }).ballChoice).toBe('random');
+    for (const i of [6, 13]) expect(dec({ ballChoice: i }).ballChoice).toBe(i);
     expect(dec({ ballChoice: -1 }).ballChoice).toBe('random');
     expect(dec({ ballChoice: 5 }).ballChoice).toBe(5);
     expect(dec({ playerColor: 'Nope' }).playerColor).toBe('Orange');

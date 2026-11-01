@@ -73,6 +73,68 @@ export const BALL_STYLES: readonly BallStyle[] = [
       ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1.2;
       for (const y of [-0.45, -0.15, 0.2, 0.5]) { ctx.beginPath(); ctx.moveTo(-R, R * y); ctx.quadraticCurveTo(0, R * y + R * 0.3, R, R * y); ctx.stroke(); }
     } },
+  { name: 'Fußball', draw: (ctx, R) => {                        // weiß mit schwarzen Fünfecken
+      ctx.fillStyle = '#f7f7f7'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      const pent = (cx: number, cy: number, r: number, rot: number) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * 2 * Math.PI / 5; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.closePath(); };
+      ctx.fillStyle = '#1d1d22'; pent(0, 0, R * 0.3, -Math.PI / 2); ctx.fill();
+      for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; pent(Math.cos(a) * R * 0.78, Math.sin(a) * R * 0.78, R * 0.26, a); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.2;
+      for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3); ctx.lineTo(Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55); ctx.stroke(); }
+    } },
+  { name: 'Basketball', draw: (ctx, R) => {                     // orange mit schwarzen Nähten
+      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#ff9a3c'); g.addColorStop(1, '#d9601a');
+      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-R, 0); ctx.lineTo(R, 0); ctx.moveTo(0, -R); ctx.lineTo(0, R); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-R * 0.75, -R); ctx.quadraticCurveTo(-R * 0.2, 0, -R * 0.75, R); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(R * 0.75, -R); ctx.quadraticCurveTo(R * 0.2, 0, R * 0.75, R); ctx.stroke();
+    } },
+  { name: 'Tennisball', draw: (ctx, R) => {                     // gelbgrün mit weißer Naht
+      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#e8ff5c'); g.addColorStop(1, '#a8c414');
+      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.strokeStyle = '#fafafa'; ctx.lineWidth = R * 0.14; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-R * 0.85, -R * 0.55); ctx.quadraticCurveTo(R * 0.1, -R * 0.1, -R * 0.1, R * 0.95); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(R * 0.85, R * 0.55); ctx.quadraticCurveTo(-R * 0.1, R * 0.1, R * 0.1, -R * 0.95); ctx.stroke();
+    } },
+  { name: 'Wassermelone', draw: (ctx, R) => {                   // grün mit dunklen Streifen
+      ctx.fillStyle = '#5fcf5a'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.strokeStyle = '#1f7a2e'; ctx.lineWidth = R * 0.16; ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -R * 1.1); ctx.quadraticCurveTo(R * 0.25, 0, 0, R * 1.1); ctx.stroke(); ctx.restore(); }
+      ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.arc(0, 0, R * 0.09, 0, Math.PI * 2); ctx.fill();
+    } },
+  { name: 'Regenbogen', draw: (ctx, R) => {                     // sechs bunte Segmente
+      const cols = ['#e63946', '#ff8c42', '#ffd21f', '#2ecc71', '#2f8cff', '#9b5cff'];
+      for (let k = 0; k < 6; k++) { ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.3, k * Math.PI / 3, (k + 1) * Math.PI / 3); ctx.closePath(); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2;
+      for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, R * 0.18, 0, Math.PI * 2); ctx.fill();
+    } },
+  { name: 'Planet Erde', draw: (ctx, R) => {                    // blau mit grünen Kontinenten
+      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#5fb8ff'); g.addColorStop(1, '#1d5fb4');
+      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#3cb043';
+      const land = (cx: number, cy: number, pts: number[][]) => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(cx + x * R, cy + y * R) : ctx.moveTo(cx + x * R, cy + y * R)); ctx.closePath(); ctx.fill(); };
+      land(-R * 0.35, -R * 0.3, [[-0.25, -0.2], [0.1, -0.35], [0.3, -0.1], [0.15, 0.25], [-0.1, 0.4], [-0.3, 0.1]]);
+      land(R * 0.4, R * 0.1, [[-0.2, -0.3], [0.15, -0.4], [0.3, 0.0], [0.1, 0.35], [-0.15, 0.2]]);
+      land(-R * 0.1, R * 0.6, [[-0.2, -0.1], [0.2, -0.15], [0.25, 0.1], [-0.1, 0.2]]);
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(R * 0.1, -R * 0.75, R * 0.35, R * 0.1, 0.3, 0, Math.PI * 2); ctx.fill();   // Wolke
+    } },
+  { name: 'Smiley', draw: (ctx, R) => {                         // gelb mit Gesicht
+      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#f2b800');
+      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.ellipse(-R * 0.3, -R * 0.2, R * 0.1, R * 0.16, 0, 0, Math.PI * 2); ctx.ellipse(R * 0.3, -R * 0.2, R * 0.1, R * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = R * 0.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.5, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,120,120,.45)'; ctx.beginPath(); ctx.arc(-R * 0.55, R * 0.2, R * 0.14, 0, Math.PI * 2); ctx.arc(R * 0.55, R * 0.2, R * 0.14, 0, Math.PI * 2); ctx.fill();
+    } },
+  { name: 'Donut', draw: (ctx, R) => {                          // rosa Glasur mit Streuseln
+      ctx.fillStyle = '#e0a060'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#ff7fb0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffb3d0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff7fb0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, Math.PI * 2); ctx.fill();
+      const sp = ['#ffd21f', '#2ecc71', '#2f8cff', '#fff', '#e63946'];
+      for (let k = 0; k < 14; k++) { const a = k * 2.4, r = R * (0.35 + (k % 3) * 0.14); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a); ctx.fillStyle = sp[k % 5]; ctx.fillRect(-R * 0.09, -R * 0.03, R * 0.18, R * 0.06); ctx.restore(); }
+      ctx.fillStyle = '#e0a060'; ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();   // Loch (Teig)
+    } },
 ];
 
 // Kleine Vorschau-Bilder für das Menü: eigenes Offscreen-Canvas, kein globaler ctx
