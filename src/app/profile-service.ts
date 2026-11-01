@@ -8,6 +8,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide } from '../profile/stats';
 import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
+import { canAdoptDevice } from '../profile/player-slots';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
 import { hasFine } from '../ui/context';
@@ -65,7 +66,7 @@ export function applyProfileToPlayer1(): void {
   if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
-  if (hasFine || S.profile.device === 'touch' || S.profile.device === 'auto') devs[0] = S.profile.device;
+  if (canAdoptDevice(S.profile.device, hasFine)) devs[0] = S.profile.device;   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
   if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
 }
 

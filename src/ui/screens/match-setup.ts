@@ -4,6 +4,7 @@ import type { Device } from '../../storage/types';
 import { DIFF } from '../../config/difficulty';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
+import { attachProfileDevice, separateDevices } from '../../profile/player-slots';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
@@ -119,7 +120,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     if (coop) {
       const box = $('m-slots'); box.innerHTML = '';
       for (let i = 0; i < 2; i++) {
-        const p = s.profileAt(i);
+        const p = s.profileAt(i), side = i as 0 | 1;
         box.appendChild(renderSlot(ctx, {
           label: 'Spieler ' + (i + 1), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
@@ -130,12 +131,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
             s.coopProf[i] = v; const q = s.profileById(v);
-            if (q && (hasFine || q.device === 'touch' || q.device === 'auto')) s.devs[i] = q.device === 'auto' ? (hasFine ? (i === 0 ? 'wasd' : 'arrows') : 'touch') : q.device;
-            if (s.devs[0] === s.devs[1] && s.devs[0] !== 'touch') s.devs[1 - i] = s.devs[i] === 'arrows' ? 'wasd' : 'arrows';
+            if (q) attachProfileDevice(s.devs, side, q.device, hasFine); else separateDevices(s.devs, side);
             a.applyCoopProfiles(); a.applyColors(false);
           },
           devOpts: hasFine ? deviceOptions(ctx, i) : undefined, device: s.devs[i],
-          onDevice: v => { s.devs[i] = v as Device; if (s.devs[1 - i] === v && v !== 'touch') s.devs[1 - i] = v === 'arrows' ? 'wasd' : 'arrows'; }
+          onDevice: v => { s.devs[i] = v as Device; separateDevices(s.devs, side); }
         }));
       }
     }
@@ -145,8 +145,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : 'Du';
     $('l-col2').textContent = two ? s.playerNames[1] : botsM ? 'Bot 2' : 'Bot';
     $('r-dev2').style.display = two ? '' : 'none';
-    chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], v => { s.devs[0] = v; if (two && s.devs[1] === v && v !== 'touch') s.devs[1] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
-    chips($('c-dev2'), deviceOptions(ctx, 1), s.devs[1], v => { s.devs[1] = v; if (s.devs[0] === v && v !== 'touch') s.devs[0] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
+    chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], v => { s.devs[0] = v; if (two) separateDevices(s.devs, 0); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
+    chips($('c-dev2'), deviceOptions(ctx, 1), s.devs[1], v => { s.devs[1] = v; separateDevices(s.devs, 1); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } });
     // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
     if (s.mode === 'bot' || botsM) s.setBotColorChoice('random');
     $('c-col1').parentElement!.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1

@@ -7,6 +7,7 @@ import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/hud';
 import { audio } from '../audio/context';
 import { updateProfileButton } from '../ui/screens/profile';
+import { resolveActiveRef } from '../profile/player-slots';
 import { app, S, canvas, ctx, fx, streaks, tour, repo, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
 import { profileById, applyProfileToPlayer1, levelOf } from './profile-service';
@@ -30,7 +31,7 @@ export async function boot(): Promise<void> {
     if (S.profile) saveProfile();
   } catch { S.profiles = []; S.profile = null; } // legacy: corrupt profile data falls back to empty
   // 2. coopProf-Fix, Turnier-Profile abgleichen, aktives Profil auf Spieler 1 anwenden
-  if (S.coopProf[0] === '__active') S.coopProf[0] = S.profile ? S.profile.id : null;
+  S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();
   if (S.profile) { applyProfileToPlayer1(); updateProfileButton(S.profile, levelOf(S.profile)); }
   // 3. Render-Assets und Audio sind beim Modul-Laden entstanden (host.ts); Audio initialisiert lazy beim ersten Ton
