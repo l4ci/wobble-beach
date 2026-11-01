@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
+import { newProfileStats } from '../../../src/profile/model';
+import { ITEMS, FREE_ITEMS, itemById } from '../../../src/data/items';
+import type { Profile } from '../../../src/storage/types';
+
+const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
+  id: 'p1', name: 'T', color: 'Blau', device: 'auto', ball: 'random', country: 'DE',
+  skin: { id: 'bumps', parts: [] }, inventory,
+});
+const withGold = (gold: number) => ({ ...newProfileStats(), gold });
+
+describe('shopItems', () => {
+  it('lists every item except the free ones', () => {
+    expect(shopItems().map(i => i.id)).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id));
+    expect(shopItems().every(i => i.price > 0)).toBe(true);
+  });
+});
+
+describe('buyStatus', () => {
+  it('buyable when gold covers the price (exactly too)', () => {
+    expect(buyStatus(profile(), withGold(100), 'cap')).toEqual({ kind: 'buyable' });
+  });
+  it('short reports the missing gold', () => {
+    expect(buyStatus(profile(), withGold(40), 'cap')).toEqual({ kind: 'short', missing: 60 });
+  });
+  it('owned wins over gold', () => {
+    expect(buyStatus(profile(['bumps', 'cap']), withGold(999), 'cap')).toEqual({ kind: 'owned' });
+  });
+});
+
+describe('buy', () => {
+  it('deducts the price and adds the item to the inventory', () => {
+    const p = profile(), st = withGold(250);
+    buy(p, st, 'plain');
+    expect(st.gold).toBe(100);
+    expect(p.inventory).toEqual(['bumps', 'plain']);
+  });
+  it('throws and changes nothing when gold is short', () => {
+    const p = profile(), st = withGold(99);
+    expect(() => buy(p, st, 'cap')).toThrow();
+    expect(st.gold).toBe(99);
+    expect(p.inventory).toEqual(['bumps']);
+  });
+  it('throws when the item is already owned', () => {
+    const p = profile(['bumps', 'cap']), st = withGold(500);
+    expect(() => buy(p, st, 'cap')).toThrow();
+    expect(st.gold).toBe(500);
+  });
+  it('throws for an unknown item', () => {
+    expect(() => buy(profile(), withGold(500), 'nope')).toThrow();
+  });
+  it('price comes from the catalog', () => {
+    const p = profile(), st = withGold(1000);
+    buy(p, st, 'cap:rot');
+    expect(st.gold).toBe(1000 - itemById('cap:rot')!.price);
+  });
+});

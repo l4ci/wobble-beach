@@ -77,6 +77,12 @@ const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
 };
 
+const openShop = async (page: Page) => {
+  await click(page, '#m-shop1');
+  await tick(page, 2);
+  await expectShown(page, '#m-shop');
+};
+
 export const SCENARIOS: Scenario[] = [
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'legacy', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
@@ -234,6 +240,8 @@ export const SCENARIOS: Scenario[] = [
       },
     ];
   }),
+  { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
+  { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];

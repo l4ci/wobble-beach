@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { shopButton, itemLabel } from '../../../src/ui/screens/shop';
+
+describe('shopButton', () => {
+  it('buyable: active "Kaufen"', () => {
+    expect(shopButton({ kind: 'buyable' })).toEqual({ label: 'Kaufen', disabled: false });
+  });
+  it('short: disabled with the missing gold', () => {
+    expect(shopButton({ kind: 'short', missing: 60 })).toEqual({ label: 'Noch 60 Gold', disabled: true });
+  });
+  it('owned: disabled "Besitzt du"', () => {
+    expect(shopButton({ kind: 'owned' })).toEqual({ label: 'Im Besitz', disabled: true });
+  });
+});
+
+describe('itemLabel', () => {
+  it('names base and variant items', () => {
+    expect(itemLabel('cap')).toBe('Kappe');
+    expect(itemLabel('cap:rot')).toBe('Kappe (Rot)');
+    expect(itemLabel('plain')).toBe('Glatzkopf');
+  });
+});
