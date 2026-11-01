@@ -106,6 +106,5 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     el, def: TOURNAMENT_SETUP_DEF, render: renderTourSetup,
     addPlayer: addTourPlayer, syncProfiles: syncTourProfile, profilePlayer: tourProfilePlayer,
   };
-  ctx.screens.tournamentSetup = handle;
   return handle;
 }

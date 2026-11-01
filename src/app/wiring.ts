@@ -19,7 +19,7 @@ import { attachInput } from '../input';
 import { beep, noiseBurst, audioCtx } from '../audio/context';
 import { thump, jingle } from '../audio/sfx';
 import { $, replay } from '../ui/dom';
-import { menuEl, menuBtn, hasFine, hasCoarse, type UiContext } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { createMenuKeyboard } from '../ui/keyboard-nav';
 import { configureChips } from '../ui/components/chips';
@@ -111,7 +111,12 @@ export function draw(): void { drawFrame(ctx, buildScene()); }
 const router = new ScreenRouter();
 // Zugriff der UI auf die Globals: lebende Getter, Primitive nur über typisierte Setter (Task 16 verschiebt den Zustand nach game/)
 const uiCtx: UiContext = {
-  router, hasFine, hasCoarse, screens: {},
+  router, hasFine, hasCoarse,
+  screens: {
+    get matchSetup() { return matchSetup; },
+    get tournamentSetup() { return tournamentSetup; },
+    get gameOver() { return gameOver; },
+  },
   session: {
     get profile() { return S.profile; }, get profiles() { return S.profiles; }, get stats() { return S.stats; }, get tour() { return S.tour; }, get phase() { return S.match.phase; }, get pausedFrom() { return S.pausedFrom; },
     get mode() { return S.mode; }, get setsMode() { return S.setsMode; }, get turbo() { return S.turbo; }, get level() { return S.level; },
@@ -138,9 +143,9 @@ const onboarding = mountOnboarding(cardwrap, uiCtx);
 const profileScreen = mountProfile(cardwrap, uiCtx);
 const credits = mountCredits(cardwrap, uiCtx);
 const settingsScreen = mountSettings(cardwrap, uiCtx);
-const tournamentOverlay = mountTournamentOverlay(menuEl, uiCtx);
+const tournamentOverlay = mountTournamentOverlay(uiCtx);
 const controlHint = mountControlHint();
-const gameOver = uiCtx.screens.gameOver = mountGameOver(uiCtx);
+const gameOver = mountGameOver(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
 for (const s of [onboarding, profileScreen, settingsScreen, credits]) router.register(s.def, s.el);
@@ -239,8 +244,8 @@ function applyModeDefaults(): void {
   $('help').style.opacity = '';
 }
 function openCredits(): void { credits.open(); }
-function showProfile(from: string, tab?: string): void { profileScreen.show(from, tab); }
-function showSettings(from: string): void { settingsScreen.show(from); }
+function showProfile(from: ProfileFrom, tab?: string): void { profileScreen.show(from, tab); }
+function showSettings(from: SettingsFrom): void { settingsScreen.show(from); }
 menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else pauseGame(); });
 // ---------- Skalierung ----------
 addEventListener('resize', () => resize(canvas));

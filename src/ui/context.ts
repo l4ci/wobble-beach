@@ -51,6 +51,9 @@ export interface SessionView {
   setVibration(v: boolean): void;
 }
 
+export type ProfileFrom = 'step1' | 'step2' | 'tour';
+export type SettingsFrom = 'step1' | 'step2' | 'pause';
+
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views). */
 export interface UiActions {
   saveSettings(): void;
@@ -58,8 +61,8 @@ export interface UiActions {
   applyCoopProfiles(): void;
   applyBallChoice(v: number | 'random'): void;
   applyModeDefaults(): void;
-  showProfile(from: string, tab?: string): void;
-  showSettings(from: string): void;
+  showProfile(from: ProfileFrom, tab?: string): void;
+  showSettings(from: SettingsFrom): void;
   openCredits(): void;
   resumeGame(): void;
   /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
@@ -89,11 +92,11 @@ export interface UiActions {
   leaveTournament(): void;
 }
 
-/** Handles of the mounted screens, filled by each `mount*` so screens can call each other lazily. */
+/** Lazy handles of mounted screens; callbacks access them after all screens have mounted. */
 export interface ScreenRegistry {
-  matchSetup?: ScreenHandle;
-  tournamentSetup?: TournamentSetupHandle;
-  gameOver?: ScreenHandle;
+  readonly matchSetup: ScreenHandle;
+  readonly tournamentSetup: TournamentSetupHandle;
+  readonly gameOver: ScreenHandle;
 }
 
 export interface UiContext {

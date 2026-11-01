@@ -126,7 +126,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
           onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.setBotColorChoice('random'); else s.setPlayerColor('random'); a.applyColors(true); a.saveSettings(); renderStep2(); },
           name: s.playerNames[i], onName: v => { if (v) { s.playerNames[i] = v; a.saveSettings(); } }, onRnd: () => { s.playerNames[i] = randomName(Math.random); a.saveSettings(); renderStep2(); },
           colors: colorOptions(ctx, i ? s.playerColor : s.botColorChoice), color: i ? s.botColorChoice : s.playerColor,
-          onColor: v => { if (i) s.setBotColorChoice(v as 'random'); else s.setPlayerColor(v as 'random'); a.applyColors(false); },
+          onColor: v => { if (i) s.setBotColorChoice(v); else s.setPlayerColor(v); a.applyColors(false); },
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
             s.coopProf[i] = v; const q = s.profileById(v);
@@ -174,6 +174,5 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
   });
 
   const handle: ScreenHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2 };
-  ctx.screens.matchSetup = handle;
   return handle;
 }
