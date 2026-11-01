@@ -87,7 +87,7 @@ function stepGame(): void {
       updateClouds(CLOUDS, mathRng, view);
       updateGimmicks(fxState, mathRng, { fx, view });
       updateParticles(fxState);
-      updateConfetti(fxState, mathRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs });
+      updateConfetti(fxState, mathRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs, faces: S.faces });
     },
   });
 }
@@ -195,7 +195,7 @@ function releasePointerLock(): void {
 }
 function showTournament(): void {
   match.phase = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
-  resetPositions(); hud.zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; }
+  resetPositions(); hud.zoomFx = null; confetti.length = 0; for (const b of blobs) { b.cos.shrinkT = 0; }
   releasePointerLock();
   tournamentOverlay.show();
 }

@@ -4,8 +4,8 @@ import type { BlobState, Control, MatchConfig, Side } from './types';
 
 export function mkBlob(x: number, color: string, light: string, name: string): BlobState {
   return { x, y: GROUND, vx: 0, vy: 0, onGround: true, color, light, name, cd: 0,
-           wob: 0, wobV: 0, sway: 0, swayV: 0, wobT: 0,
-           face: null, shrinkT: 0, landT: -1, atWall: false };
+           wobV: 0, swayV: 0,
+           cos: { wob: 0, wobT: 0, sway: 0, shrinkT: 0, landT: -1, atWall: false } };
 }
 
 export function wobble(b: BlobState, amount: number): void { b.wobV += amount; }
@@ -20,25 +20,24 @@ export function updateBlob(b: BlobState, idx: Side, ctl: Control, cfg: MatchConf
   if (ctl.jump && b.onGround) { b.vy = BLOB_JUMP; b.onGround = false; wobble(b, -0.09); out.push({ kind: 'jump', idx, x: b.x }); }
   b.vy += blobG(cfg, ctl.jumpHold && b.vy < 0);
   b.x += b.vx; b.y += b.vy;
-  if (b.y >= GROUND) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', idx, x: b.x }); b.landT = frame; } b.y = GROUND; b.vy = 0; b.onGround = true; }
+  if (b.y >= GROUND) { if (!b.onGround) { wobble(b, 0.225); out.push({ kind: 'land', idx, x: b.x }); b.cos.landT = frame; } b.y = GROUND; b.vy = 0; b.onGround = true; }
   const minX = idx === 0 ? BLOB_R_LOW : NET_X + NET_W / 2 + BLOB_R_LOW;
   const maxX = idx === 0 ? NET_X - NET_W / 2 - BLOB_R_LOW : W - BLOB_R_LOW;
   const nx = Math.max(minX, Math.min(maxX, b.x));
   const atWall = nx !== b.x;
-  if (atWall && !b.atWall) wobble(b, 0.1);   // nur beim ersten Anstoßen, nicht dauerhaft
-  b.atWall = atWall; b.x = nx;
+  if (atWall && !b.cos.atWall) wobble(b, 0.1);   // nur beim ersten Anstoßen, nicht dauerhaft
+  b.cos.atWall = atWall; b.x = nx;
   if (atWall) b.vx = 0;                       // kein Neigen, wenn man gegen die Wand drückt
   // Richtungswechsel/Anfahren lässt den Blob wackeln
   if (Math.sign(prevVx) !== Math.sign(b.vx)) wobble(b, 0.08 * Math.abs(prevVx - b.vx) / BLOB_SPEED);
   // Feder: Quetsch/Streck-Wabbeln
-  b.wobV += -b.wob * 0.22; b.wobV *= 0.86; b.wob += b.wobV;
+  b.wobV += -b.cos.wob * 0.22; b.wobV *= 0.86; b.cos.wob += b.wobV;
   // Feder: Oberkörper hängt der Bewegung hinterher
   // In der Luft deutlich weniger Neigung, damit Laufen+Springen nicht verzerrt
   const swayTarget = b.onGround ? -b.vx * 1.7 : -b.vx * 0.45 - b.vy * 0.09;
-  b.swayV += (swayTarget - b.sway) * 0.1; b.swayV *= 0.76; b.sway += b.swayV;
+  b.swayV += (swayTarget - b.cos.sway) * 0.1; b.swayV *= 0.76; b.cos.sway += b.swayV;
   // leichtes Dauer-Wabbeln beim Laufen
-  b.wobT += Math.abs(b.vx) * 0.08;
+  b.cos.wobT += Math.abs(b.vx) * 0.08;
   if (b.cd > 0) b.cd--;
-  if (b.face && --b.face.t <= 0) b.face = null;
-  if (b.shrinkT > 0) b.shrinkT--;
+  if (b.cos.shrinkT > 0) b.cos.shrinkT--;
 }

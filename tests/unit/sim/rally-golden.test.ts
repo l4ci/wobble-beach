@@ -12,22 +12,22 @@ interface Rally {
 }
 type Snapshot = Record<string, unknown> & { frame: number; blobs: Record<string, unknown>[] };
 
-const BLOB_KEYS = ['x', 'y', 'vx', 'vy', 'onGround', 'cd', 'wob', 'wobV', 'sway', 'swayV', 'wobT', 'face', 'shrinkT', 'landT', 'atWall'] as const;
+const BLOB_KEYS = ['x', 'y', 'vx', 'vy', 'onGround', 'cd', 'wobV', 'swayV'] as const;
 
-/** Same projection as tests/fixtures/gen-golden.mjs `snap()`. */
+/** Legacy projection, with cosmetics flattened and obsolete sim faces omitted (#2). */
 function snap(m: MatchState): Snapshot {
   return {
     frame: m.frame, state: m.phase, score: [...m.score], sets: [...m.sets], touches: [...m.touches], server: m.server,
     hitStop: m.hitStop, timer: m.timer, countdownN: m.countdownN, trailLen: m.trail.length,
     ball: { ...m.ball },
-    blobs: m.blobs.map(b => Object.fromEntries(BLOB_KEYS.map(k => [k, k === 'face' && b.face ? { type: b.face.type, t: b.face.t } : b[k]]))),
+    blobs: m.blobs.map(b => ({ ...Object.fromEntries(BLOB_KEYS.map(k => [k, b[k]])), ...b.cos })),
     stats: JSON.parse(JSON.stringify(m.stats)), maxDeficit: [...m.maxDeficit], playSeconds: m.playSeconds,
   };
 }
 
 /** Legacy left landT/atWall undefined (recorded as null) until first written; the port starts them at -1/false. */
 function normalize(s: Snapshot): Snapshot {
-  return { ...s, blobs: s.blobs.map(b => ({ ...b, landT: b.landT ?? -1, atWall: b.atWall ?? false })) };
+  return { ...s, blobs: s.blobs.map(({ face: _face, ...b }) => ({ ...b, landT: b.landT ?? -1, atWall: b.atWall ?? false })) };
 }
 
 describe('rally-2p golden', () => {

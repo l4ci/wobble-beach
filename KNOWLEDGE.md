@@ -49,7 +49,7 @@ Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 - D18 `SaveRepository` hat 7 Methoden (`loadTourPlayers`, `loadSettings(defaults?)`).
 - D19 Streak-Cache im Speicher; zweiter Tab sieht Änderungen nicht live.
 - D20 Auto-Neustart bleibt in der Sim (`matchRestarted`, `tournamentDue`).
-- D21 Kosmetische Blob-Felder bleiben im Sim-Zustand als `BlobCosmetic`.
+- D21 `BlobState.cos: BlobCosmetic` ist reine Render-Kosmetik und wird nicht Teil des Netz-Zustands; Sim-`face` ist entfernt (#2).
 - D22 Dekor liest `frame + 1`; das `gameOver`-Event trägt eine Kopie (Snapshot) der Spielstatistik, damit eine Kollision im selben Tick nicht ändert, was Profil und Turnier verbuchen.
 - D23 Deutsche Grund-Strings in der Sim.
 - D24 Kein Golden-Fixture für den Bots-Modus.
@@ -64,7 +64,7 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 
 - **D17:** `coopUseProfile: false` behält `['__active', null]`. Das Flag hat keine Wirkung.
 - **D20:** Auto-Neustart läuft in der Sim im selben Tick. Der Host reagiert auf `matchRestarted`/`tournamentDue` vor dem Zeichnen.
-- **D21:** Kosmetische Blob-Felder (`wob`, `sway`, `face`, `shrinkT`, `landT`, `atWall` …) stehen im Sim-Zustand. `face`, `shrinkT`, `landT`, `atWall` initialisiert Legacy in `mkBlob` nicht.
+- **D21:** `updateBlob` aktualisiert `cos` weiter im selben Physik-Durchlauf und in derselben Reihenfolge. Die Startwerte `shrinkT: 0`, `landT: -1`, `atWall: false` sind zu den von Legacy ausgelassenen Feldern gleichwertig.
 - **D22:** Dekor sieht `frame + 1`. Im Tick des Spielendes kann der zweite Blob den Ball noch berühren; das Profil verbucht die Statistik vorher, das HUD zeigt sie danach.
 - **D23:** Grund-Strings („Netz", „Aus" …) sind deutsch und Teil der Sim-Events.
 - **Predict-Duplizierung:** `sim/predict.ts` rechnet Wand- und Netzabprall des Balls neu, statt die Ballphysik wiederzuverwenden. Wie im Original; die Bot-Vorhersage soll die echte Physik nur nähern.
@@ -82,7 +82,7 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - **Anker:** Teile (Sonnenbrille, Cap, Stirnband, Lei) hängen an `head-top`, `eye-line` oder `waist` (`render/skins/geometry.ts`, `anchorFrames`). Sie werden unverformt am transformierten Anker gezeichnet. Skalierung gleichmäßig √(sx·sy)·shr, Rotation = Kopfneigung. Teile dürfen über die Kollisionskreise ragen; die Sim weiß nichts davon.
 - **Konstante Kontur:** `render/blob.ts` füllt Körper, Schattenband und Glanz als Path2D, geclippt auf den Körperpfad (ein Pfad aus `body.ts`, Kopfbogen aus der `HeadShape`). Die Kontur (2.6 px) wird nach `restore` des Transforms gestrichen und bleibt dadurch bei jeder Squash-/Stretch-Verformung gleich dick. Alles in eigenem save/restore.
 - **Palette:** `data/colors.ts`, `PALETTES` ist eine Literal-Tabelle. Linie = HSL L −20/S +8, Schatten = L −12. Weiß ist fest (`#9aa3ad`/`#d6dde4`, kein Glanz). `paletteFor(fill)`.
-- **Gesichts-Zustandsmaschine:** `game/faces.ts`, Arten neutral/jump/smash/lost/cheer, Priorität cheer > lost > smash > jump > neutral. `framesLeft` −1 heißt „bis Reset". Ticks laufen in `tickGame`, außer bei `phase === 'paused'` (Gesicht friert in der Pause ein). Die Brücke (`effects-bridge`) setzt Zustände bei Sprung, Landung, Treffer (smash 20 Ticks), Punkt, Satzende, Spielende, Aufschlag, nächstem Satz, Neustart. Das Sim-Feld `face` liest der Renderer nicht mehr (TODO: entfernen).
+- **Gesichts-Zustandsmaschine:** `game/faces.ts`, Arten neutral/jump/smash/lost/cheer, Priorität cheer > lost > smash > jump > neutral. `framesLeft` −1 heißt „bis Reset". Ticks laufen in `tickGame`, außer bei `phase === 'paused'` (Gesicht friert in der Pause ein). Die Brücke (`effects-bridge`) setzt Zustände bei Sprung, Landung, Treffer (smash 20 Ticks), Punkt, Satzende, Spielende, Aufschlag, nächstem Satz, Neustart. Renderer und Sieger-Konfetti lesen die Host-Gesichter; die Sim kennt kein `face` mehr (#2).
 - **Skin-Datenfluss:** `Profile.skin` (`SkinRef`, Codec prüft nur die Form, D31) → `game/skins.ts` (`assignSkins` in `newGame`, `assignMenuSkins` in `toMainMenu` und `applyProfileToPlayer1`, D32) → `Session.skins` → Host → Renderer. `resolveSkin` in `render/skins/registry.ts` verwirft unbekannte IDs und fällt auf `DEFAULT_SKIN_REF` zurück.
 - **Debug-Hook:** `?wbdebug=1` setzt `window.__wbDebug = { setFaces, setSkins }` (`app/debug-hook.ts`). Ohne den Parameter ist nichts installiert. Die Szenarien `wobble-faces` und `wobble-skins` nutzen ihn über `Scenario.query`, um feste Gesichter und Skins zu erzwingen.
 - **Referenz-Harness:** siehe „Visueller Test". Refs liegen in `tests/visual/__refs__/<name>-<project>.png`.

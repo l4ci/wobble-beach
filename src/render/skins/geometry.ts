@@ -1,12 +1,12 @@
 import { BLOB_R_UP, BLOB_UP_Y } from '../../config/constants';
 import type { Palette } from '../../data/colors';
-import type { BlobState } from '../../sim/types';
+import type { BlobCosmetic } from '../../sim/types';
 import type { Anchor, PartFrame } from './types';
 
 export interface BlobGeom { sx: number; sy: number; shr: number; ux: number; uy: number; mx: number }
 
 /** Verformung des Blobs, identisch zur bisherigen Rechnung in blob.ts. */
-export function blobGeometry(b: Pick<BlobState, 'wob' | 'wobT' | 'sway' | 'shrinkT'>, idx: number, frame: number): BlobGeom {
+export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'shrinkT'>, idx: number, frame: number): BlobGeom {
   const idle = Math.sin(b.wobT) * 0.035 + Math.sin(frame * 0.07 + idx) * 0.012;
   const wob = Math.max(-0.28, Math.min(0.3, b.wob + idle));
   const sway = Math.max(-12, Math.min(12, b.sway));
