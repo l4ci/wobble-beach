@@ -16,7 +16,7 @@ const write = (name, data) => {
 };
 
 const browser = await chromium.launch();
-async function freshPage() {
+async function freshPage({ noAudio = false } = {}) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   page.on('pageerror', e => { throw e; });
@@ -25,6 +25,8 @@ async function freshPage() {
     let s = 0x9e3779b9;                               // deterministic Math.random (mulberry32)
     Math.random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   });
+  // Without an AudioContext legacy audioCtx() returns null: its 48000-draw noise buffer would pollute the RNG count.
+  if (noAudio) await page.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
   await page.goto(harness);
   await page.waitForFunction(() => !!window.__wb);
   return page;
@@ -185,4 +187,50 @@ async function genRules() {
   await page.context().close();
 }
 
-try { await genRally(); await genBot(); await genRules(); } finally { await browser.close(); }
+// ---------- bots-vs-bots ----------
+const BOTS_SEED = Number(process.env.BOTS_SEED ?? 1);
+const BOTS_TICKS = 3000;
+async function genBots() {
+  const page = await freshPage({ noAudio: true });
+  const setup = await page.evaluate(() => {
+    const w = window.__wb;
+    w.mode = 'bots'; w.level = 1; w.ballChoice = 0;
+    w.newGame();
+    return { mode: w.mode, level: w.level, setsMode: w.setsMode, turbo: w.turbo, targetScore: w.targetScore,
+      custom: { ...w.custom }, MAX_TOUCHES: w.MAX_TOUCHES, BALL_R: w.BALL_R };
+  });
+  const BLOB_KEYS = ['x', 'y', 'vx', 'vy', 'onGround', 'cd', 'wob', 'wobV', 'sway', 'swayV', 'wobT', 'face', 'shrinkT', 'landT', 'atWall'];
+  // From here on Math.random is the run's seeded stream; the page counts draws so the test can check RNG consumption per tick.
+  await page.evaluate((seed) => {
+    let s = seed | 0;
+    window.__draws = 0;
+    Math.random = () => { window.__draws++; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }, BOTS_SEED);
+  const snap = (full) => page.evaluate(({ BLOB_KEYS, full }) => {
+    const w = window.__wb, b = w.ball;
+    const tick = { frame: w.frame, state: w.state, score: [...w.score], draws: window.__draws,
+      ball: [b.x, b.y, b.vx, b.vy], blobs: w.blobs.map(o => [o.x, o.y, o.vx, o.vy]) };
+    if (!full) return tick;
+    return { ...tick, sets: [...w.sets], touches: [...w.touches], server: w.server, hitStop: w.hitStop, timer: w.timer, countdownN: w.countdownN,
+      trailLen: w.trail.length, ball: { x: b.x, y: b.y, vx: b.vx, vy: b.vy, ang: b.ang, lastHitBy: b.lastHitBy, grounded: b.grounded },
+      blobs: w.blobs.map(o => Object.fromEntries(BLOB_KEYS.map(k => [k, o[k] === undefined ? null : (k === 'face' && o.face ? { type: o.face.type, t: o.face.t } : o[k])]))),
+      bots: w.bots.map(o => ({ ...o })), stats: JSON.parse(JSON.stringify(w.stats)), maxDeficit: [...w.maxDeficit], playSeconds: w.playSeconds };
+  }, { BLOB_KEYS, full });
+
+  const init = await snap(true);
+  const ticks = [];
+  const full = {};   // full snapshots every 100 ticks, keyed by frame
+  for (let f = 0; f < BOTS_TICKS; f++) {
+    await page.evaluate(() => window.__wb.step());
+    ticks.push(await snap(false));
+    if ((f + 1) % 100 === 0) full[f + 1] = await snap(true);
+  }
+  const pts = [0, 0];
+  ticks.forEach((t, i) => { const p = i ? ticks[i - 1].score : init.score; if (t.score[0] > p[0]) pts[0]++; if (t.score[1] > p[1]) pts[1]++; });
+  console.log(`bots: seed ${BOTS_SEED}, ${ticks.length} ticks, points ${pts}, final ${JSON.stringify(ticks.at(-1).score)} ${ticks.at(-1).state}`);
+  if (!pts[0] || !pts[1]) throw new Error('bots run lacks a point for each side; pick another BOTS_SEED');
+  write('bots-vs-bots.json', { seed: BOTS_SEED, config: setup, init, ticks, full });
+  await page.context().close();
+}
+
+try { await genRally(); await genBot(); await genRules(); await genBots(); } finally { await browser.close(); }

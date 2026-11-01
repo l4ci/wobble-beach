@@ -33,3 +33,13 @@ the call. Covers both idx, all plans (flat/lob/wall), hitCd 0/>0, reaction gate 
 custom, server, touches, sets, score`. `after`: `score, sets, state, server, touches, autoRestart, reason` and
 `winner` when `state === 'over'`. Covers normal points, 14-x, deuce (14-14, 15-14), set win vs match win in bo3,
 turbo (target 10), custom `points: 7`/`deuce: false`/`sets: 3`/`touches`, custom ignored outside 2p, bot mode.
+
+## bots-vs-bots.json
+`{ seed, config, init, ticks, full }`. `mode='bots'`, `level=1`, `newGame()`; the harness page has no `AudioContext`
+(legacy's 48000-draw noise buffer would otherwise pollute the RNG count). After `newGame()` `Math.random` becomes
+mulberry32(`seed`, env `BOTS_SEED`, default 1) with a draw counter. `init` = full snapshot after `newGame()` (incl. `bots`,
+whose noise/plan were drawn before the seeded stream). `ticks[f]` (3000, one per `step()`): `frame, state, score, draws`
+(cumulative), ball `[x,y,vx,vy]`, blobs `[[x,y,vx,vy] x2]`. `full[f]` every 100 ticks: rally-style snapshot plus `bots`.
+Legacy's `pointFor` draws one value for the zoom quip (host side in the port), so the test draws one extra per `point`
+event. Run: 3 points for side 0, 1 for side 1. Legacy has no events: the test checks `point` events against score changes.
+
