@@ -14,7 +14,7 @@ const HTML = `<div id="m-sub" hidden>
         <button class="modebtn" data-mode="bot"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b>Gegen Bot</b><small>Leicht · Mittel · Schwer</small></div></button>
         <button class="modebtn" data-mode="bots"><div class="pic"><div class="blob" style="left:18%;background:#8e9aa8"></div><div class="blob" style="right:18%;background:#c9ced4"></div></div><div class="txt"><b>Bot vs Bot</b><small>Zuschauen</small></div></button>
       </div></div>
-      <div class="group"><div class="label">Lokal Coop</div><div class="gcards">
+      <div class="group"><div class="label">Lokaler Multiplayer</div><div class="gcards">
         <button class="modebtn" data-mode="2p"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b>2 Spieler</b><small>An einem Gerät</small></div></button>
         <button class="modebtn" data-mode="tournament"><div class="pic"><div class="blob" style="left:8%;background:var(--p);width:18%"></div><div class="blob" style="left:34%;background:#2ecc71;width:18%"></div><div class="blob" style="left:60%;background:#ff4fa3;width:18%"></div><div class="blob" style="left:82%;background:#ffd21f;width:18%"></div></div><div class="txt"><b>Turnier</b><small>Single / Double Elimination</small></div></button>
       </div></div>
