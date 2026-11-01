@@ -1,9 +1,8 @@
 import { GROUND } from '../config/constants';
 import type { Gimmick } from '../fx/gimmicks';
-import type { Particle } from '../fx/state';
 import type { Rng } from '../sim/rng';
 
-export interface SandEnv { frame: number; particlesOn: boolean; particles: Particle[]; rng: Rng }
+export interface SandEnv { frame: number }
 
 export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], dark: string, rng: Rng): void {
   for (const g of gimmicks) {
@@ -166,8 +165,7 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
   }
 }
 export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], env: SandEnv): void {
-  const { frame, particlesOn, particles, rng } = env;
-  const rnd = (a: number, b: number) => a + rng.next() * (b - a);
+  const { frame } = env;
   for (const g of gimmicks) {
     if (g.type === 'crab') {
       const moving = Math.sin(g.t * 0.05) > -0.2;
@@ -232,7 +230,6 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       if (g.snort > 0) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(22, -7 - lift, 1.6, 0, Math.PI * 2); ctx.fill(); }            // Auge auf
       else { ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(22, -7, 2.2, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); }   // Auge zu
       ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; for (const wy of [-3, -1, 1]) { ctx.beginPath(); ctx.moveTo(26, wy - lift); ctx.lineTo(34, wy - 1 - lift); ctx.stroke(); }   // Schnurrhaare
-      if (g.snort > 0 && particlesOn && g.t % 3 === 0) particles.push({ x: g.x + g.dir * 32, y: g.y - 4, vx: g.dir * rnd(1, 2), vy: -rnd(0.5, 1.5), life: 14, color: 'rgba(200,210,220,.6)' });
       if (!g.snort) { ctx.scale(g.dir, 1); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = 'bold 11px system-ui, sans-serif'; const z = (g.t * 0.03) % 1; ctx.globalAlpha = 1 - z; ctx.fillText('z', g.dir * 24 + z * 10, -16 - z * 16); ctx.font = 'bold 8px system-ui, sans-serif'; ctx.fillText('z', g.dir * 30 + z * 10, -24 - z * 16); }   // schnarcht
       ctx.restore(); continue;
     }

@@ -13,11 +13,11 @@ import { drawNet } from './net';
 import type { FaceKind, Skin } from './skins/types';
 
 export interface SceneRules extends HudRules { maxTouches: number }
-/** Decor state (fx/state arrays, mutated in place) plus the static sprites the background needs. */
+/** Decor state (fx/state arrays, owned and mutated only by fx/ in the tick; render reads them) plus the static sprites the background needs. */
 export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' | 'ripples' | 'flagFlapT' | 'sunFlash' | 'gimmicks'> {
   clouds: Cloud[]; glitter: Glitter[]; sandTex: HTMLCanvasElement;
 }
-/** Complete read-only input of one rendered frame; the host assembles it each frame. */
+/** Complete read-only input of one rendered frame; the host assembles it each frame. `rng` is only for per-frame visual flicker (rocket flame, HUD shake), never for spawning state. */
 export interface Scene extends HudScene {
   rules: SceneRules; fx: FxFlags; decor: Decor; ballStyle: BallStyle; look: { x: number; y: number };
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
@@ -82,6 +82,6 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
-  drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, particlesOn: fx.particles, particles, rng: scene.rng });
+  drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame });
   drawHUD(ctx, scene);
 }

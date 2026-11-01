@@ -24,6 +24,30 @@ describe('gimmicks', () => {
     expect(st.gimmicks[0]!.x).toBeCloseTo(398.5);
     expect(st.gimmicks[0]!.t).toBe(1);
   });
+  describe('seal snort puffs', () => {
+    const seal = (snort: number, t: number) => ({ type: 'seal', dir: 1, t, x: 100, y: 580, snort, done: false });
+    const tick = (st: ReturnType<typeof createFxState>, particles = true) =>
+      updateGimmicks(st, sequenceRng([0.5, 0.5, 0.5, 0.5]), { fx: { ...flags, particles }, view });
+    it('spawns a puff in the tick when the snort is active and t hits a multiple of 3', () => {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      st.gimmicks.push(seal(40, 2)); // t becomes 3 in this tick
+      tick(st);
+      expect(st.particles).toHaveLength(1);
+      expect(st.particles[0]).toMatchObject({ x: 132, y: 576, vx: 1.5, vy: -1, life: 14 });
+    });
+    it('spawns nothing off the 3-tick beat, without snort or with particles off', () => {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      st.gimmicks.push(seal(40, 0), seal(0, 2));
+      tick(st);
+      expect(st.particles).toHaveLength(0);
+      st.gimmicks.length = 0;
+      st.gimmicks.push(seal(40, 2));
+      tick(st, false);
+      expect(st.particles).toHaveLength(0);
+    });
+  });
   describe('reactToLanding', () => {
     const castle = (x: number, fall = 0) => ({ type: 'castle', dir: 1, t: 0, x, y: 570, fall, done: false });
     it('topples a standing castle within 90px and sprays sand', () => {
