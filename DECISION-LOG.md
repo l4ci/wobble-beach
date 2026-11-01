@@ -145,6 +145,7 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 
 **Befund:** Die Fixtures aus dem Original decken 2-Spieler-Rallye, Bot-Steuerung auf festen Zuständen und Regelübergänge ab. Ein kompletter Bots-gegen-Bots-Lauf (Zufall innerhalb eines Ticks) ist nicht als Golden-Fixture vorhanden; der Implementierer hat ihn nur über einen temporären Screenshot-Langlauf (24.000 Ticks) gegen das Original geprüft, Ergebnis 0 Unterschiede.
 **Entscheidung:** Für diesen Lauf akzeptiert; Fixture als TODO.
+**Erledigt:** #6 — Fixture `tests/fixtures/golden/bots-vs-bots.json` (Seed 1, 3000 Ticks, aus der instrumentierten Legacy-Kopie) und Test `tests/unit/sim/bots-golden.test.ts` (Zustand, RNG-Verbrauch und Punkt-Ereignisse tickweise, ohne Abweichung).
 
 ## D25 ✅ Toter Legacy-Code bewusst tot gelassen: Sandburg-Reaktion auf Landung → Nacharbeit #15
 
