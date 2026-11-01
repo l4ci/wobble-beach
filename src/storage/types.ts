@@ -6,6 +6,9 @@ export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch';
 /** Profile id, '__active' (= whoever is active at boot) or no profile. */
 export type ProfileRef = string | '__active' | null;
 
+/** Gespeicherte Skin-Auswahl: Kopfform-ID plus Teil-IDs; Auflösung in render/skins/registry. */
+export interface SkinRef { id: string; parts: string[] }
+
 export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea: boolean; shadows: boolean; particles: boolean; fps: boolean }
 
 export interface Settings {

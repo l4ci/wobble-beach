@@ -170,3 +170,9 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Befund:** Die Spec sah `UiState { menuMode, profileFrom, settingsFrom, pfTab, pfDirty }` in `game/state.ts` vor. Umgesetzt wurde: `menuMode` in `game/state.ts`, aber `profileFrom/pfTab/pfDirty` in `ui/screens/profile.ts`, `settingsFrom` in `ui/screens/settings.ts`, der Onboarding-Entwurf in `ui/screens/onboarding.ts`, `audio.muted` im Audio-Modul.
 **Entscheidung:** So belassen. Diese Werte steuern nur die Navigation innerhalb eines Screens; sie zentral zu halten brächte Kopplung ohne Nutzen. CLAUDE.md/KNOWLEDGE.md werden korrigiert, damit die Doku dem Code entspricht.
 **Prüfen:** Für Online-Multiplayer irrelevant; für ein späteres Routing per URL müsste `profileFrom/settingsFrom` ohnehin anders modelliert werden.
+
+## D29 ☐ Auch Menü-Szenarien vergleichen gegen gespeicherte Referenzbilder
+
+**Befund:** Die Comic-Spec (§7) erwartete, dass reine Menü-Szenen weiter gegen Legacy verglichen werden. Hinter jedem Menü steht aber die Menü-Figur auf dem Canvas; mit dem neuen Renderer weichen damit 11 von 19 Szenarien ab, darunter alle Menü-Szenen mit sichtbarer Figur.
+**Entscheidung:** Genau die abweichenden Szenarien stehen auf `compare: 'ref'`. Szenarien ohne sichtbare Figur bleiben auf `'legacy'`.
+**Prüfen:** Für diese Menü-Szenen prüft der Test DOM-Layout und CSS nicht mehr gegen das Original, nur noch gegen den eigenen Stand. Alternative wäre, die Figur im Harness auszublenden; das würde aber das Comic-Rendering im Menü ungetestet lassen.

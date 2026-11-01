@@ -1,0 +1,79 @@
+import type { FaceKind, PartFrame } from './types';
+
+// Geometrie aus docs/design/2026-11-01-wobble-style-round2.html, Ursprung = Augenlinien-Anker (Mitte zwischen den Augen).
+const EYE_X = 8, GAZE = 1.5;
+const ALMOND = '#241a14', MOUTH = '#5a2a0a', TEETH = '#fff8ee', TONGUE = '#ff8aa0';
+
+type Ctx = CanvasRenderingContext2D;
+
+function line(ctx: Ctx, color: string, w: number): void {
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+}
+
+/** Zeichnet ein Auge; s = −1 links, +1 rechts; (gx, gy) = Blickversatz der Mandel. */
+function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: PartFrame): void {
+  const { patch, line: ink } = f.palette;
+  ctx.save(); ctx.translate(s * EYE_X, 0);
+  if (kind !== 'cheer') { ctx.fillStyle = patch; ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = ALMOND;
+  switch (kind) {
+    case 'neutral':
+      ctx.beginPath(); ctx.moveTo(-4 + gx, 1 + gy); ctx.quadraticCurveTo(gx, -5 + gy, 4 + gx, 1 + gy); ctx.quadraticCurveTo(gx, 5 + gy, -4 + gx, 1 + gy); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(1 + gx, -1 + gy, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, -4); ctx.quadraticCurveTo(0, -7, 5, -4); line(ctx, ink, 1.6);
+      break;
+    case 'jump':
+      ctx.beginPath(); ctx.arc(gx, gy, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(1.5 + gx, -2 + gy, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-6, -8); ctx.quadraticCurveTo(0, -11, 6, -8); line(ctx, ink, 1.6);
+      break;
+    case 'smash':
+      ctx.beginPath(); ctx.moveTo(-5 + gx, gy); ctx.lineTo(5 + gx, gy); ctx.lineTo(5 + gx, 3 + gy); ctx.quadraticCurveTo(gx, 6 + gy, -5 + gx, 3 + gy); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(s * 6, -5); ctx.lineTo(-s * 6, -2); line(ctx, ink, 2);   // Braue: außen hoch, innen tief
+      break;
+    case 'lost':
+      ctx.beginPath(); ctx.moveTo(-4 + gx, 2 + gy); ctx.quadraticCurveTo(gx, -3 + gy, 4 + gx, 2 + gy); ctx.quadraticCurveTo(gx, 5 + gy, -4 + gx, 2 + gy); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(s * 6, -4); ctx.quadraticCurveTo(0, -10, -s * 6, -7); line(ctx, ink, 1.6);   // innen hoch
+      break;
+    case 'cheer':
+      ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(0, -5, 5, 2); line(ctx, ALMOND, 2.6);   // ^
+      break;
+  }
+  ctx.restore();
+}
+
+function mouth(ctx: Ctx, kind: FaceKind, ink: string): void {
+  switch (kind) {
+    case 'neutral':
+      ctx.beginPath(); ctx.moveTo(-5, 14); ctx.quadraticCurveTo(0, 19, 5, 14); line(ctx, ink, 2);
+      break;
+    case 'jump':
+      ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.ellipse(0, 16, 3.2, 4, 0, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'smash':
+      ctx.fillStyle = TEETH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6);
+      ctx.beginPath(); ctx.moveTo(-3, 14); ctx.lineTo(-3, 19); ctx.moveTo(3, 14); ctx.lineTo(3, 19); line(ctx, ink, 1);
+      break;
+    case 'lost':
+      ctx.beginPath(); ctx.moveTo(-5, 18); ctx.quadraticCurveTo(0, 13, 5, 18); line(ctx, ink, 2);
+      break;
+    case 'cheer':
+      ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-7, 12); ctx.quadraticCurveTo(0, 24, 7, 12); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.4);
+      ctx.fillStyle = TONGUE; ctx.beginPath(); ctx.moveTo(-5, 17); ctx.quadraticCurveTo(0, 22, 5, 17); ctx.fill();
+      break;
+  }
+}
+
+/**
+ * Gesicht im unverformten Kontext am Augenlinien-Anker. Die Augen schauen in Bildschirmrichtung
+ * f.gaze; die Kopfneigung f.rot wird dafür herausgerechnet. idx wird nicht gebraucht, weil das Set
+ * symmetrisch ist und der Anker die Blickseite schon enthält.
+ */
+export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number): void {
+  const a = f.gaze - f.rot, gx = Math.cos(a) * GAZE, gy = Math.sin(a) * GAZE;
+  ctx.save();
+  ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+  for (const s of [-1, 1]) eye(ctx, kind, s, gx, gy, f);
+  mouth(ctx, kind, f.palette.line);
+  ctx.restore();
+}

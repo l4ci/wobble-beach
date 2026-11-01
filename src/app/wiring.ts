@@ -12,6 +12,8 @@ import { sceneFx } from '../fx/scene-fx';
 import { view, resize } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
+import { DEFAULT_SKIN_REF, resolveSkin } from '../render/skins/registry';
+import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { beep, noiseBurst, audioCtx } from '../audio/context';
 import { thump, jingle } from '../audio/sfx';
@@ -84,9 +86,12 @@ export function step(): void {
 }
 
 // ---------- Zeichnen ----------
+// Bis Task 7 tragen beide Figuren den Standard-Skin; einmal auflösen, nicht pro Frame
+const skins: [Skin, Skin] = [resolveSkin(DEFAULT_SKIN_REF), resolveSkin(DEFAULT_SKIN_REF)];
 function buildScene(): Scene {
   return {
     view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
+    faces: [S.faces[0].kind, S.faces[1].kind], skins,
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
     names: [nameOf(0), nameOf(1)], streak: streaks[S.level],

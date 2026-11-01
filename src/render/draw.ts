@@ -1,4 +1,5 @@
 import { GROUND } from '../config/constants';
+import { paletteFor } from '../data/colors';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { FxState } from '../fx/state';
 import type { FxFlags } from '../storage/types';
@@ -9,6 +10,7 @@ import { drawBlob } from './blob';
 import { drawSandGimmicks } from './gimmicks';
 import { drawHUD, type HudRules, type HudScene } from './hud';
 import { drawNet } from './net';
+import type { FaceKind, Skin } from './skins/types';
 
 export interface SceneRules extends HudRules { maxTouches: number }
 /** Decor state (fx/state arrays, mutated in place) plus the static sprites the background needs. */
@@ -18,6 +20,7 @@ export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' 
 /** Complete read-only input of one rendered frame; the host assembles it each frame. */
 export interface Scene extends HudScene {
   rules: SceneRules; fx: FxFlags; decor: Decor; ballStyle: BallStyle; look: { x: number; y: number };
+  faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
@@ -34,8 +37,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
-  const blobEnv = { shadows: fx.shadows, frame: match.frame, phase: match.phase, ball, look: scene.look };
-  drawBlob(ctx, blobs[0], 0, blobEnv); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv);
+  const blobEnv = (i: 0 | 1) => ({ shadows: fx.shadows, frame: match.frame, phase: match.phase, ball, look: scene.look,
+    palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
+  drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
   if (['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) {
     for (let s2 = 0; s2 < 2; s2++) {

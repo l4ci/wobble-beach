@@ -27,3 +27,7 @@ scenarios are unaffected. Review the PNG diff before committing refs.
 
 Deviation from the spec: it names a `--update-refs` flag. Playwright rejects unknown CLI flags,
 so an env var plus its own script is used instead.
+
+Since the comic renderer (Wobbles im Comicstil), every scenario with a visible Wobble compares against
+a stored ref. That includes the menu scenes, because the menu Wobble stands behind each menu. The
+spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.md`).
