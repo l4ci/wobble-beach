@@ -45,7 +45,7 @@ event. Run: 3 points for side 0, 1 for side 1. Legacy has no events: the test ch
 
 
 ## Physics override (#51/#52)
-`legacy/` is frozen, so `make-legacy-harness.mjs` rewrites three constants in the instrumented copy only:
-`BALL_R0` 24 → 28 (#89; was 26.4), `BLOB_SPEED` 5.2 → 5.46 and `BLOB_JUMP` -14.2 → -14.91 (+5 %). The fixtures
+`legacy/` is frozen, so `make-legacy-harness.mjs` rewrites two constants in the instrumented copy only:
+`BALL_R0` 24 → 28 (#89; was 26.4), `BLOB_SPEED` 5.2 → 5.46 (+5 %). `BLOB_JUMP` stays at legacy -14.2 (#130; the +5 % of #52 made jumps ~10 % higher). The fixtures
 therefore describe the new physics; the "3 points for side 0, 1 for side 1" figure under bots-vs-bots is the
 pre-change run and no longer holds (the test checks events against score changes, not those counts).
