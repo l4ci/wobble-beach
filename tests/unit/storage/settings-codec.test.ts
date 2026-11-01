@@ -56,13 +56,13 @@ describe('tour players', () => {
       { name: 'Ben', color: 'Blau', device: 'arrows', profileId: null },
     ]);
   });
-  it('applies fallbacks and drops nameless entries; non-array -> []', () => {
+  it('applies fallbacks and drops nameless entries; non-array -> null', () => {
     expect(decodeTourPlayers(JSON.stringify([{ name: 'A', color: 'zz' }, { color: 'Rot' }, null]))).toEqual([{ name: 'A', color: 'Orange', device: 'wasd', profileId: null }]);
-    expect(decodeTourPlayers('5')).toEqual([]);
-    expect(decodeTourPlayers(null)).toEqual([]);
+    expect(decodeTourPlayers('5')).toBeNull();
+    expect(decodeTourPlayers(null)).toBeNull();
   });
   it('encode round-trips', () => {
     const raw = JSON.stringify([{ name: 'A', color: 'Rot', device: 'touch', profileId: 'p1' }]);
-    expect(encodeTourPlayers(decodeTourPlayers(raw))).toBe(raw);
+    expect(encodeTourPlayers(decodeTourPlayers(raw)!)).toBe(raw);
   });
 });

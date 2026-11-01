@@ -64,9 +64,9 @@ export function encodeSettings(s: Settings): string {
 }
 
 /** Seeds without per-tournament stats; the caller adds those. */
-export function decodeTourPlayers(raw: string | null): TourPlayerSeed[] {
+export function decodeTourPlayers(raw: string | null): TourPlayerSeed[] | null {
   const tp = parse(raw);
-  if (!Array.isArray(tp)) return [];
+  if (!Array.isArray(tp)) return null;
   return tp.filter((p) => p && p.name).map((p) => ({
     name: String(p.name).slice(0, 18),
     color: isColor(p.color) ? p.color : 'Orange',

@@ -10,11 +10,9 @@ export interface KeyValueStore {
   set(key: string, value: string): void;
 }
 
-const newId = (): string => Math.random().toString(36).slice(2, 10);
-
 /** Shared repository logic over any string store. Never throws; failed writes are swallowed as in the legacy game. */
 export class KvRepository implements SaveRepository {
-  constructor(private readonly kv: KeyValueStore, private readonly genId: () => string = newId) {}
+  constructor(private readonly kv: KeyValueStore, private readonly genId: () => string) {}
 
   async loadSettings(defaults: Settings = defaultSettings()): Promise<Settings | null> {
     try {
@@ -23,8 +21,8 @@ export class KvRepository implements SaveRepository {
     } catch { return null; }
   }
 
-  async loadTourPlayers(): Promise<TourPlayerSeed[]> {
-    try { return decodeTourPlayers(this.kv.get(KEYS.tourPlayers)); } catch { return []; }
+  async loadTourPlayers(): Promise<TourPlayerSeed[] | null> {
+    try { return decodeTourPlayers(this.kv.get(KEYS.tourPlayers)); } catch { return null; }
   }
 
   async saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<void> {
@@ -48,7 +46,7 @@ export class KvRepository implements SaveRepository {
   }
 
   async loadStreak(level: number): Promise<Streak> {
-    try { return JSON.parse(this.kv.get(KEYS.streak(level)) as string) || { cur: 0, best: 0 }; } catch { return { cur: 0, best: 0 }; }
+    try { return JSON.parse(this.kv.get(KEYS.streak(level)) ?? 'null') || { cur: 0, best: 0 }; } catch { return { cur: 0, best: 0 }; }
   }
 
   async saveStreak(level: number, s: Streak): Promise<void> {

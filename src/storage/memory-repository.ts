@@ -3,7 +3,7 @@ import { KvRepository } from './kv-repository';
 export class MemoryRepository extends KvRepository {
   private readonly map: Map<string, string>;
 
-  constructor(genId?: () => string) {
+  constructor(genId: () => string) {
     const map = new Map<string, string>();
     super({ get: (k) => map.get(k) ?? null, set: (k, v) => { map.set(k, v); } }, genId);
     this.map = map;

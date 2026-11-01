@@ -9,7 +9,7 @@ import { QUIPS, quip } from '../data/quips';
 import { COUNTRIES } from '../data/countries';
 import { ACH, newProfileStats, fmtTime } from '../data/achievements';
 import { LocalStorageRepository } from '../storage/local-storage-repository';
-const repo = new LocalStorageRepository();
+const repo = new LocalStorageRepository(() => Math.random().toString(36).slice(2, 10));
 // ---------- Konstanten ----------
 let BALL_R = 24;   // mutable: applyCustomRules()
 let MAX_TOUCHES = 3;
@@ -2615,7 +2615,7 @@ async function boot() {
     applyBallChoice(st.ballChoice);   // 'random' lässt ballStyle unberührt
     playerNames[0] = st.playerNames[0]; playerNames[1] = st.playerNames[1];
   }
-  tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
+  if (tp) tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
   profiles = prof.profiles;
   profile = profileById(prof.activeId);
   for (const p of profiles) checkAchievementsFor(p, true);

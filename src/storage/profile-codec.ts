@@ -4,7 +4,7 @@ import type { Device, Profile } from './types';
 
 export { newProfileStats };
 
-/** Returns null for entries without a name (legacy filtered those out). `newId` is injected to keep this module free of Math.random. */
+/** Returns null for entries without a name (legacy filtered those out). `newId` is injected. */
 export function normProfile(p: unknown, newId: () => string): Profile | null {
   const o = p as Record<string, any> | null;
   if (!o || !o.name) return null;
