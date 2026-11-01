@@ -6,7 +6,7 @@ import { resetPositions as simResetPositions, restartMatch, stepMatch } from '..
 import type { Rng } from '../sim/rng';
 import type { Profile } from '../storage/types';
 import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
-import { tourRandomColors } from '../tournament/bracket';
+import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { clearMessage, clearReason, clearZoom, showZoom, tickHud } from './hud-state';
@@ -94,13 +94,9 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   resetMatchHud(app);
   if (s.mode === 'tournament') {
-    const m = tour.cur!; let cols: string[] = [m.a.color, m.b.color];
-    if (tourRandomColors(tour.players)) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
-      const keys = Object.keys(COLORS).sort(() => deps.rng.next() - 0.5); cols = [keys[0], keys[1]];
-      m.a.color = cols[0] as ColorName; m.b.color = cols[1] as ColorName;   // damit Spielplan & Anzeige dieselbe Farbe zeigen
-    }
-    for (let i = 0; i < 2; i++) { const c = COLORS[cols[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
-    devs[0] = m.a.device; devs[1] = m.b.device;
+    const p = matchParams(tour, deps.rng);
+    for (let i = 0; i < 2; i++) { const c = COLORS[p.colors[i]]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
+    devs[0] = p.devices[0]; devs[1] = p.devices[1];
   } else applyColors(app, true, deps.rng);
   resetFaces(s.faces);
   restartMatch(s.match, matchConfig(app), deps.rng);   // Spielstand, Positionen, Countdown 3-2-1

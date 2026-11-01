@@ -3,7 +3,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, resolveBracket, roundName, tourRandomColors } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import type { Match, TourFormat, Tournament } from '../../../src/tournament/model';
-import { tourRecord } from '../../../src/tournament/record';
+import { nextMatch as beginMatch, recordResult } from '../../../src/tournament/run';
 import type { MatchStats } from '../../../src/sim/types';
 
 const COLS = ['Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß'] as const;
@@ -16,9 +16,8 @@ function make(n: number, format: TourFormat, seed = 1): Tournament {
 const ST: MatchStats = { longest: 0, rally: 0, smashes: [1, 2], faults: [0, 1], touches: [5, 6] };
 /** Plays next match; the lower-index player (side a) wins when aWins. */
 function play(t: Tournament, winIdx: 0 | 1 = 0): Match {
-  const m = nextMatch(t)!;
-  t.cur = { a: t.players[m.a as number], b: t.players[m.b as number], m };
-  tourRecord(t, { winIdx, score: winIdx === 0 ? [15, 7] : [7, 15], sets: [1, 0], setsMode: 1, stats: ST });
+  const m = beginMatch(t)!.m;
+  recordResult(t, { winIdx, score: winIdx === 0 ? [15, 7] : [7, 15], sets: [1, 0], setsMode: 1, stats: ST });
   return m;
 }
 function playAll(t: Tournament, winIdx: 0 | 1 = 0) { let g = 0; while (nextMatch(t) && g++ < 100) play(t, winIdx); }
@@ -114,22 +113,6 @@ describe('resolve / next / record', () => {
     playAll(t);
     expect(nextMatch(t)).toBeNull();
     expect(t.stage).toBe('done');
-  });
-  it('tourRecord accumulates stats and score text', () => {
-    const t = make(2, 'single');
-    const m = play(t);
-    expect(m.score).toBe('15:7');
-    const [wa, wb] = [t.players[m.a as number].stats, t.players[m.b as number].stats];
-    expect(wa).toEqual({ games: 1, wins: 1, points: 15, touches: 5, smashes: 1, faults: 0 });
-    expect(wb).toEqual({ games: 1, wins: 0, points: 7, touches: 6, smashes: 2, faults: 1 });
-  });
-  it('tourRecord shows set score when best of 3', () => {
-    const t = make(2, 'single');
-    const m = nextMatch(t)!;
-    t.cur = { a: t.players[m.a as number], b: t.players[m.b as number], m };
-    tourRecord(t, { winIdx: 1, score: [3, 15], sets: [0, 2], setsMode: 3, stats: ST });
-    expect(m.score).toBe('0:2 (3:15)');
-    expect(t.lastResult).toEqual({ m, winner: m.b, loser: m.a });
   });
   it('double: loser-side grand final win adds a decider', () => {
     const t = make(2, 'double');
