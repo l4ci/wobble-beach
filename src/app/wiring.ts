@@ -1,5 +1,6 @@
 import { DIFF } from '../config/difficulty';
 import * as G from '../game/session';
+import { shouldAutoPause } from '../game/auto-pause';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
 import { mathRng } from '../sim/rng';
@@ -49,6 +50,7 @@ import {
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
 const newGame = () => G.newGame(app, deps);
 const pauseGame = () => G.pauseGame(app, deps);
+const autoPause = () => { if (!menu.menuOpen() && shouldAutoPause(S.mode, app.session.match.phase)) pauseGame(); };
 const resumeGame = () => G.resumeGame(app, deps);
 const startOrRestart = () => G.startOrRestart(app, deps);
 const startMatch = () => G.startMatch(app, deps);
@@ -170,6 +172,7 @@ const inputApi = attachInput({
   escape: () => { if (menu.menuOpen()) { menu.menuBack(); menu.kbRefocus(); } else if (match.phase === 'over' && S.mode !== 'tournament') toMainMenu(); else pauseGame(); },   // im Menü: immer eine Ebene zurück (Pause → weiterspielen)
   menuKey: menu.menuKey,
   pauseGame,
+  autoPause,
   gamepadActive: a => controlHint.setGamepad(a),
   sceneClick,
   sceneFxAt,
