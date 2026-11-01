@@ -181,7 +181,8 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
   s.match.phase = phase; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
-  for (const b of s.match.blobs) { b.cos.shrinkT = 0; }
+  // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.
+  for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
 export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
