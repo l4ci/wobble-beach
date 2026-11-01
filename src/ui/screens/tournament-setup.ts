@@ -1,10 +1,11 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import type { Device, Profile } from '../../storage/types';
+import type { Profile } from '../../storage/types';
 import { resolveActiveRef, resolveAutoDevice } from '../../profile/player-slots';
 import type { TourPlayer } from '../../tournament/model';
 import { newPlayerStats } from '../../tournament/model';
-import { buildBracket, dedupeTourColors, tourRandomColors } from '../../tournament/bracket';
+import { dedupeTourColors, tourRandomColors } from '../../tournament/bracket';
+import { startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS, COLOR_NAMES } from '../../data/colors';
 import { randomName } from '../../data/names';
@@ -12,6 +13,8 @@ import { $ } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
 import { renderSlot } from '../components/slot';
+import { DEV_LABEL } from '../labels';
+import { devListTour } from '../tournament-devices';
 import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-tour" hidden>
@@ -34,11 +37,6 @@ export interface TournamentSetupHandle extends ScreenHandle {
   /** Syncs profile slots with the current profile data; deleted profiles are detached. */
   syncProfiles(): void;
   profilePlayer(p?: Profile): TourPlayer;
-}
-
-export const DEV_LABEL: Record<string, string> = { mouse: '🖱 Maus', wasd: '⌨ WASD', arrows: '⌨ ← ↑ →', touch: '👆 Touch' };
-export function devListTour(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse'>): Device[] {
-  const o: Device[] = []; if (ctx.hasFine) o.push('mouse', 'wasd', 'arrows'); if (ctx.hasCoarse) o.push('touch'); return o.length ? o : ['touch'];
 }
 
 export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): TournamentSetupHandle {
@@ -100,7 +98,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
   $('t-back').addEventListener('click', () => ctx.router.show('m-sub'));
   $('t-start').addEventListener('click', () => {
     if (tour.players.length < 2) return;
-    ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); buildBracket(tour, mathRng); ctx.actions.showTournament();
+    ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();
   });
 
   const handle: TournamentSetupHandle = {

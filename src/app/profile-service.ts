@@ -1,5 +1,5 @@
 import { podium } from '../tournament/bracket';
-import { tourRecord as tourRecordPure } from '../tournament/record';
+import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
@@ -157,7 +157,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
 
 // ---------- Turnier ----------
 export function tourRecord(winIdx: number, ms: MatchStats): void {
-  tourRecordPure(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
+  recordResult(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
   if (tour.stage === 'done') {
     const first = podium(tour).first, awards = tournamentAwards(tour);
     tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); applyAward(st, awards[i]); }); });
