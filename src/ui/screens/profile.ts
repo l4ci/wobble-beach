@@ -1,0 +1,143 @@
+import type { UiContext } from '../context';
+import type { ScreenDef } from '../router';
+import type { Profile } from '../../storage/types';
+import { COLORS } from '../../data/colors';
+import { COUNTRIES } from '../../data/countries';
+import { ACH, fmtTime } from '../../data/achievements';
+import { achTier } from '../../profile/achievements';
+import { newProfileStats } from '../../profile/model';
+import { randomName } from '../../data/names';
+import { $, esc, replay } from '../dom';
+import { chips } from '../components/chips';
+import { toast } from '../components/toast';
+import { setupConfirm, resetConfirmIdle } from '../components/confirm';
+import { flagOf } from '../components/slot';
+import { ballOptions } from '../components/ball-options';
+import { colorOptions } from '../components/color-options';
+import { insertCard, type ScreenHandle } from './types';
+
+const HTML = `<div id="m-profile" class="cv" hidden>
+      <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" data-tab="ach">Erfolge</button></div>
+      <div class="sect" data-sec="settings">
+        <div class="row" id="pf-switchrow"><span class="rl">Profile</span><span class="chips" id="pf-switch"></span></div>
+        <div class="row prow"><span class="rl">Name</span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" title="Zufallsname">🎲</button></div>
+        <div class="row"><span class="rl">Farbe</span><span class="chips sw" id="pf-color"></span></div>
+        <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="pf-ball"></span></div>
+        <div class="row"><span class="rl">Land</span><select id="pf-country"></select></div>
+      </div>
+      <div class="sect" data-sec="stats" hidden>
+        <div id="pf-stats" class="statgrid"></div>
+      </div>
+      <div class="sect" data-sec="ach" hidden>
+        <div class="label">Erfolge <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
+        <div id="pf-ach" class="achgrid"></div>
+      </div>
+      <div class="actions">
+        <span class="left" id="pf-resetgrp"><button id="pf-reset" class="danger">Zurücksetzen</button><button id="pf-reset-cancel" hidden>Abbrechen</button><button id="pf-reset-go" class="danger" hidden disabled>Wirklich zurücksetzen</button></span>
+        <span class="left" id="pf-delgrp"><button id="pf-del" class="danger">Profil löschen</button><button id="pf-del-cancel" hidden>Abbrechen</button><button id="pf-del-go" class="danger" hidden disabled>Wirklich löschen</button></span>
+        <button id="pf-back" class="primary">Speichern</button>
+      </div>
+    </div>`;
+
+export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
+
+export function renderCountrySelect(sel: HTMLSelectElement, value: string): void {
+  sel.innerHTML = ''; for (const [c, l] of COUNTRIES) sel.add(new Option(l, c, false, c === value));
+}
+
+/** Main-menu profile button and the `--p`/`--pl` accent colours. */
+export function updateProfileButton(profile: Profile | null): void {
+  if (!profile) return;
+  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>`;
+  document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);
+  document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
+}
+
+export interface ProfileHandle extends ScreenHandle {
+  show(from: string, tab?: string): void;
+  setTab(t: string): void;
+}
+
+export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
+  const el = insertCard(root, PROFILE_DEF.id, HTML);
+  const s = ctx.session, a = ctx.actions;
+  let pfTab = 'settings', pfDirty = false;
+  let profileFrom = 'step1';
+
+  function pfBackLabel(): string { return pfTab !== 'settings' ? 'Schließen' : pfDirty ? 'Speichern & schließen' : 'Auswählen'; }
+  function renderProfile(): void {
+    const profile = s.profile!;
+    // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
+    const canSwitch = s.phase !== 'paused';
+    $('pf-switchrow').style.display = canSwitch ? '' : 'none';
+    if (canSwitch) {
+      const opts = s.profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: '__new', label: '+ Neu' }]);
+      chips($('pf-switch'), opts, profile.id, v => {
+        if (v === '__new') {
+          const np = a.newProfile();
+          toast(`Neues Profil „${np.name}“ angelegt.`);
+        } else a.switchProfile(v);
+        resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+      });
+    }
+    $('pf-delgrp').style.display = (canSwitch && s.profiles.length > 1 && pfTab === 'settings') ? '' : 'none';
+    $('pf-back').textContent = pfBackLabel();
+    if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
+    chips($('pf-color'), colorOptions(ctx, null).filter(o => o.value !== 'random'), profile.color, v => { profile.color = v; a.saveProfile(); a.applyProfileToPlayer1(); a.applyColors(false); });
+    chips($('pf-ball'), ballOptions(ctx), profile.ball, v => { profile.ball = v; a.saveProfile(); a.applyBallChoice(v); });
+    renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
+    const st = profile.stats, q = st.games ? Math.round(100 * st.wins / st.games) : 0;
+    const cell = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+    $('pf-stats').innerHTML = cell(st.games, 'Spiele') + cell(st.wins, 'Siege') + cell(st.losses, 'Niederlagen') + cell(q + ' %', 'Siegquote') +
+      cell(`${st.points} : ${st.pointsAgainst}`, 'Punkte') + cell(st.touches, 'Ballkontakte') + cell(st.smashes, 'Schmetterbälle') + cell(st.faults, 'Vierfach-Fehler') +
+      cell(st.longestRally, 'Längster Ballwechsel') + cell(st.bestStreak, 'Beste Serie') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'Bot-Siege L·M·S') +
+      cell(`${st.tournamentWins}/${st.tournaments}`, 'Turniersiege') + cell(fmtTime(st.seconds), 'Spielzeit');
+    a.checkAchievements(true);
+    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, profile.stats), 0);
+    $('pf-achcount').textContent = `${got} / ${total} Stufen`;
+    $('pf-ach').innerHTML = ACH.map(ac => {
+      const t = achTier(ac, profile.stats), v = ac.val(profile.stats), maxed = t >= ac.tiers.length;
+      const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[t][0], prevN = t > 0 ? ac.tiers[t - 1][0] : 0;
+      const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
+      const f = ac.fmt || ((x: number) => x);
+      const title = t > 0 ? ac.tiers[t - 1][1] : ac.tiers[0][1];
+      const sub = maxed ? `Maximal · ${f(v)}` : `${f(v)} / ${f(nextN)} → ${ac.tiers[t][1]}`;
+      const stars = ac.tiers.map((_, k) => k < t ? '★' : '☆').join('');
+      if (ac.hidden && t === 0) return `<div class="ach locked"><span class="ic">❓</span><div style="flex:1"><b>Versteckt oder unentdeckt</b><small>Finde heraus, was es auslöst</small></div></div>`;
+      return `<div class="ach ${t > 0 ? '' : 'locked'}"><span class="ic">${ac.ic}</span><div style="flex:1"><b>${title} <span style="opacity:.6;font-weight:400;font-size:11px">${stars}</span></b><small>${ac.name} · ${sub}</small><div class="bar"><i style="width:${pct}%"></i></div></div></div>`;
+    }).join('');
+  }
+  function setProfileTab(t: string): void {
+    pfTab = t;
+    document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
+    $('m-title').textContent = t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
+    $('pf-resetgrp').style.display = t === 'settings' ? 'none' : '';
+    $('pf-delgrp').style.display = (t === 'settings' && s.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
+    $('pf-back').textContent = pfBackLabel();
+    resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+  }
+  function showProfile(from: string, tab?: string): void {
+    profileFrom = from; pfDirty = false; ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab || 'settings');
+  }
+
+  document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab!)));
+  $('pf-back').addEventListener('click', () => {
+    resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+    if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
+    if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup!.render(); }
+    else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup!.syncProfiles(); ctx.screens.tournamentSetup!.render(); }
+    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
+    updateProfileButton(s.profile);
+  });
+  $('pf-name').addEventListener('input', e => { const profile = s.profile!; const v = (e.target as HTMLInputElement).value.trim(); if (v) { profile.name = v.slice(0, 18); a.saveProfile(); if (s.mode !== '2p') a.applyProfileToPlayer1(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + profile.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
+  $('pf-rnd').addEventListener('click', () => { pfDirty = true; s.profile!.name = randomName(Math.random); a.saveProfile(); a.applyProfileToPlayer1(); renderProfile(); });
+  $('pf-country').addEventListener('change', e => { s.profile!.country = (e.target as HTMLSelectElement).value; a.saveProfile(); });
+  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { const profile = s.profile!; profile.stats = newProfileStats(); profile.ach = {}; a.saveProfile(); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
+  setupConfirm('pf-del', 'Wirklich löschen', () => {
+    if (s.profiles.length < 2) return;
+    const gone = a.deleteActiveProfile();
+    renderProfile(); toast(`Profil „${gone.name}“ gelöscht.`);
+  });
+  return { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab };
+}

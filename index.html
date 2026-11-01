@@ -15,97 +15,10 @@
   <!-- Ruhige Bereiche als Karte -->
   <div class="cardwrap" id="cardwrap">
     <div class="ptitle"><span id="m-title">Wobble Beach</span></div>
-<div id="m-onboard" class="cv" hidden>
-      <div class="label">Willkommen! Wie sollen wir dich nennen?</div>
-      <div class="row prow"><input id="ob-name" maxlength="18" placeholder="Dein Name" spellcheck="false"><button class="chip" id="ob-rnd" title="Zufallsname">🎲</button></div>
-      <div class="row"><span class="rl">Farbe</span><span class="chips sw" id="ob-color"></span></div>
-      <div class="row" id="ob-devrow"><span class="rl">Eingabe</span><span class="chips" id="ob-dev"></span></div>
-      <div class="row"><span class="rl">Land</span><select id="ob-country"></select></div>
-      <p style="font-size:12px;opacity:.6;margin:8px 0 0">Dein Profil ist immer Spieler 1. Statistiken und Erfolge werden darauf gezählt. Ein Login kommt später – alles bleibt lokal auf diesem Gerät.</p>
-      <div class="actions"><button id="ob-go" class="primary">Los geht's</button></div>
-    </div>
-    <div id="m-profile" class="cv" hidden>
-      <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" data-tab="ach">Erfolge</button></div>
-      <div class="sect" data-sec="settings">
-        <div class="row" id="pf-switchrow"><span class="rl">Profile</span><span class="chips" id="pf-switch"></span></div>
-        <div class="row prow"><span class="rl">Name</span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" title="Zufallsname">🎲</button></div>
-        <div class="row"><span class="rl">Farbe</span><span class="chips sw" id="pf-color"></span></div>
-        <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="pf-ball"></span></div>
-        <div class="row"><span class="rl">Land</span><select id="pf-country"></select></div>
-      </div>
-      <div class="sect" data-sec="stats" hidden>
-        <div id="pf-stats" class="statgrid"></div>
-      </div>
-      <div class="sect" data-sec="ach" hidden>
-        <div class="label">Erfolge <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
-        <div id="pf-ach" class="achgrid"></div>
-      </div>
-      <div class="actions">
-        <span class="left" id="pf-resetgrp"><button id="pf-reset" class="danger">Zurücksetzen</button><button id="pf-reset-cancel" hidden>Abbrechen</button><button id="pf-reset-go" class="danger" hidden disabled>Wirklich zurücksetzen</button></span>
-        <span class="left" id="pf-delgrp"><button id="pf-del" class="danger">Profil löschen</button><button id="pf-del-cancel" hidden>Abbrechen</button><button id="pf-del-go" class="danger" hidden disabled>Wirklich löschen</button></span>
-        <button id="pf-back" class="primary">Speichern</button>
-      </div>
-    </div>
-<div id="m-credits" class="cv" hidden>
-      <div class="credits">
-        <p class="big">Wobble Beach <span style="font-size:13px;opacity:.6;font-family:system-ui">v0.1.0</span></p>
-        <p>Ein Beachvolleyball-Spiel mit wabbeligen Blobs – komplett eigenständig entwickelt.</p>
-        <h3>Hommage</h3>
-        <p>Das Spielprinzip ist eine Verbeugung vor dem Klassiker <b>Blobby Volley</b> (Daniel Skoraszewsky, 2000) und dessen Fortsetzung <b>Blobby Volley 2</b> (Daniel Knobe, Jonathan Sieber u. a., GPL). Wobble Beach ist ein unabhängiges Projekt: Es verwendet weder Code noch Grafiken, Sounds oder Namen der Originale und steht in keiner Verbindung zu deren Entwicklern.</p>
-        <h3>Technik</h3>
-        <p>Eine einzige HTML-Datei ohne Frameworks. Rendering per <b>Canvas 2D</b> mit Device-Pixel-Ratio-Skalierung; Spielschleife mit festem Zeitschritt (60 Hz, Turbo 75 Hz) über <code>requestAnimationFrame</code>. Physik aus Kreis-Kollisionen (Blob = zwei Kreise, Ball, Netzkante) mit Schlagkontrolle, Hit-Stop und Federmodellen für das Wabbeln. Bot-KI mit Flugbahn-Vorhersage, Schlagplänen und Rubber-Banding. Sound synthetisiert mit der <b>Web Audio API</b> (Oszillatoren, gefiltertes Rauschen) – keine Audiodateien. Eingabe über <b>Pointer Events</b> (Touch-Stick, Maus mit Pointer Lock, Tastatur), Haptik via Vibration API. Hintergrund mit vorgerenderten Wolken- und Sandtexturen, prozeduralem Meer und Gimmicks. Turniere als Single/Double Elimination. Einstellungen und Spieler im <code>localStorage</code>. Schrift: „Luckiest Guy“ (Google Fonts, OFL).</p>
-        <h3>Entstehung</h3>
-        <p>Konzept, Feedback und Feinschliff: Volker. Umsetzung in Zusammenarbeit mit Claude (Anthropic).</p>
-      </div>
-      <div class="actions"><button id="m-credits-back" class="primary">Zurück</button></div>
-    </div>
-<div id="m-settings" class="cv" hidden>
-      <div class="sect" id="s-input">
-        <div class="label">Eingabe</div>
-        <div class="row"><span class="rl">Gerät</span><span class="chips" id="c-devs"></span></div>
-      </div>
-      <div class="sect">
-        <div class="label">Anzeige</div>
-        <div class="row"><span class="rl">Extras</span><span class="chips" id="c-fx"></span></div>
-      </div>
-      <div class="sect">
-        <div class="label">Ton</div>
-        <div class="row"><span class="rl">Ton</span><span class="chips" id="c-sound"></span></div>
-        <div class="row" id="r-vib"><span class="rl">Haptik</span><span class="chips" id="c-vib"></span></div>
-      </div>
-      <div class="actions">
-        <button id="m-settings-back" class="primary">Zurück</button>
-      </div>
-    </div>
   </div>
-</div>
-<div id="stick" class="stickbox"><div class="knob"></div></div>
-<div id="stick2" class="stickbox"><div class="knob"></div></div>
-<div id="tour" class="hidden">
-  <button class="back btn" id="t-abort">✕ Abbrechen</button>
-  <div class="vs head fly" id="t-title"></div>
-  <div class="setup fly d1">
-    <div id="t-podium"></div>
-    <div id="t-next"></div>
-    <div id="t-bracket"></div>
-    <div id="t-statsbox"></div>
-  </div>
-  <button class="go fly d2" id="t-go">SPIEL STARTEN</button>
 </div>
 <div id="version">v0.1.0</div>
 <div id="toast"></div>
-<div id="ctrlhint" class="off">
-  <div class="hintbox" id="hintL">
-    <div class="ghoststick touchonly"><div class="ghostknob"></div></div>
-    <div class="keys kbonly"><div class="key">←</div><div class="key">→</div><div class="key" title="Linke Maustaste halten">🖱 halten</div></div>
-    <span>Bewegen</span>
-  </div>
-  <div class="hintbox" id="hintR">
-    <div class="ghostjump touchonly">⤒</div>
-    <div class="keys kbonly"><div class="key">↑</div><div class="key">Leertaste</div><div class="key" title="Rechtsklick">🖱 rechts</div></div>
-    <span>Springen</span>
-  </div>
-</div>
 <div id="help"><span class="kb" id="helpkb">Tastatur: ← → bewegen, ↑ / Leertaste springen (auch A/D/W) · Maus: Klick ins Bild fängt die Maus ein – bewegen = laufen, Klick = springen, Esc = freigeben</span><span class="touch">Linke Hälfte: Finger auflegen &amp; ziehen = Stick · Rechte Hälfte: Tippen = Springen</span></div>
 
 <script type="module" src="/src/main.ts"></script>

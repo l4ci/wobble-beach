@@ -1,0 +1,64 @@
+import type { UiContext } from '../context';
+import type { ScreenDef } from '../router';
+import type { FxFlags } from '../../storage/types';
+import { audio } from '../../audio/context';
+import { $, replay } from '../dom';
+import { chips } from '../components/chips';
+import { insertCard, type ScreenHandle } from './types';
+
+const HTML = `<div id="m-settings" class="cv" hidden>
+      <div class="sect" id="s-input">
+        <div class="label">Eingabe</div>
+        <div class="row"><span class="rl">Gerät</span><span class="chips" id="c-devs"></span></div>
+      </div>
+      <div class="sect">
+        <div class="label">Anzeige</div>
+        <div class="row"><span class="rl">Extras</span><span class="chips" id="c-fx"></span></div>
+      </div>
+      <div class="sect">
+        <div class="label">Ton</div>
+        <div class="row"><span class="rl">Ton</span><span class="chips" id="c-sound"></span></div>
+        <div class="row" id="r-vib"><span class="rl">Haptik</span><span class="chips" id="c-vib"></span></div>
+      </div>
+      <div class="actions">
+        <button id="m-settings-back" class="primary">Zurück</button>
+      </div>
+    </div>`;
+
+export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
+
+export interface SettingsHandle extends ScreenHandle { show(from: string): void }
+
+export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
+  const el = insertCard(root, SETTINGS_DEF.id, HTML);
+  const s = ctx.session, a = ctx.actions;
+  let settingsFrom = 'step1';
+
+  function renderSettings(): void {
+    $('m-title').textContent = 'Einstellungen';
+    // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
+    $('s-input').style.display = ctx.hasFine && s.profile ? '' : 'none';
+    const profile = s.profile;
+    if (profile) chips($('c-devs'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }].concat(ctx.hasCoarse ? [{ value: 'touch', label: '👆 Touch' }] : []), profile.device, v => { profile.device = v; a.saveProfile(); if (!s.twoHumans()) a.applyProfileToPlayer1(); });
+    chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
+    $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
+    chips($('c-vib'), [{ value: true, label: '📳 An' }, { value: false, label: 'Aus' }], s.vibration, v => s.setVibration(v));
+    // Mehrfach-Schalter: jeder Chip an/aus
+    const fxEl = $('c-fx'); fxEl.innerHTML = '';
+    const fx = s.fx;
+    for (const [k, label] of [['gimmicks', 'Gimmicks'], ['clouds', 'Wolken'], ['sun', 'Sonne'], ['sea', 'Meer'], ['shadows', 'Schatten'], ['particles', 'Partikel'], ['fps', 'FPS-Anzeige']] as [keyof FxFlags, string][]) {
+      const b = document.createElement('button'); b.className = 'chip' + (fx[k] ? ' on' : ''); b.textContent = (fx[k] ? '✓ ' : '') + label;
+      b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
+    }
+  }
+  function show(from: string): void {
+    settingsFrom = from; ctx.router.show('m-settings'); renderSettings();
+  }
+  function settingsBack(): void {
+    if (s.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause')); }
+    else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup!.render(); }
+    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
+  }
+  $('m-settings-back').addEventListener('click', settingsBack);
+  return { el, def: SETTINGS_DEF, render: renderSettings, show };
+}

@@ -2,10 +2,11 @@ import type { ScreenRouter } from './router';
 import { $ } from './dom';
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from '../config/rules';
-import type { Device, Profile, ProfileRef } from '../storage/types';
+import type { Device, FxFlags, Profile, ProfileRef } from '../storage/types';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
+import type { OnboardDraft } from './screens/onboarding';
 
 /**
  * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
@@ -29,6 +30,9 @@ export interface SessionView {
   readonly devs: [Device, Device];
   readonly playerNames: [string, string];
   readonly coopProf: [ProfileRef, ProfileRef];
+  /** Live display flags, toggled in place by the settings screen. */
+  readonly fx: FxFlags;
+  readonly vibration: boolean;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
@@ -40,6 +44,7 @@ export interface SessionView {
   setLevel(v: number): void;
   setPlayerColor(v: ColorName | 'random'): void;
   setBotColorChoice(v: ColorName | 'random'): void;
+  setVibration(v: boolean): void;
 }
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views). */
@@ -58,6 +63,21 @@ export interface UiActions {
   /** Back to the main menu and reset the running match. */
   toMainMenu(): void;
   showTournament(): void;
+  saveProfile(): void;
+  applyProfileToPlayer1(): void;
+  checkAchievements(silent: boolean): void;
+  /** Bumps a hidden-achievement counter on the active profile. */
+  secret(key: string): void;
+  /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
+  newProfile(): Profile;
+  switchProfile(id: string): void;
+  /** Removes the active profile (callers check there is more than one), activates the first remaining one. */
+  deleteActiveProfile(): Profile;
+  /** Onboarding finished: creates and activates the profile (the screen switches the view). */
+  createProfile(draft: OnboardDraft): Profile;
+  newGame(): void;
+  /** Tournament overlay aborted: back to the start menu. */
+  leaveTournament(): void;
 }
 
 /** Handles of the mounted screens, filled by each `mount*` so screens can call each other lazily. */
