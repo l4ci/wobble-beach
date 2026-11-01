@@ -1,4 +1,6 @@
 import type { GameMode } from '../../config/rules';
+import { levelProgress, levelSegments, type GameAwardView, type LevelSegment } from '../../profile/economy';
+import { esc } from '../dom';
 import type { UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
@@ -14,25 +16,80 @@ export function gameOverButtons(mode: GameMode): GameOverButton[] {
   ];
 }
 
+/** Karten am Spielende: nur Seiten mit Award. */
+export function awardCards(awards: readonly [GameAwardView | null, GameAwardView | null]): GameAwardView[] {
+  return awards.filter((a): a is GameAwardView => a !== null);
+}
+
+/**
+ * Keyframes für die Balkenbreite über alle durchlaufenen Level. Ein Level-Wechsel ist ein Sprung
+ * (zwei Keyframes, gleicher Offset: 100 % dann 0 %), damit EINE Animation Füllen, Sprung und Weiterfüllen trägt.
+ * Offsets folgen der zurückgelegten Strecke; die Easing steht je Keyframe, damit der Sprung zeitlich festliegt.
+ */
+export function barKeyframes(segs: readonly LevelSegment[]): Keyframe[] {
+  const total = segs.reduce((n, s) => n + (s.to - s.from), 0) || 1, easing = BAR_EASING;
+  const kf: Keyframe[] = [{ offset: 0, width: `${segs[0].from * 100}%`, easing }];
+  let done = 0;
+  segs.forEach((s, i) => {
+    done += s.to - s.from;
+    const offset = i === segs.length - 1 ? 1 : done / total;
+    kf.push({ offset, width: `${s.to * 100}%`, easing });
+    if (i < segs.length - 1) kf.push({ offset, width: '0%', easing });
+  });
+  return kf;
+}
+
+/** Offset des ersten Level-Sprungs (0..1) oder null ohne Level-Up. */
+export function jumpOffset(segs: readonly LevelSegment[]): number | null {
+  if (segs.length < 2) return null;
+  const total = segs.reduce((n, s) => n + (s.to - s.from), 0) || 1;
+  return (segs[0].to - segs[0].from) / total;
+}
+
+const BAR_EASING = 'cubic-bezier(.3,1,.4,1)';
+const BAR_MS = 1600, BAR_DELAY_MS = 500, POP_MS = 320;
+
+function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
+  const { level, left } = levelProgress(a.xpAfter), before = segs[0].level;
+  const num = segs.length > 1 ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
+  return `<div class="award" aria-label="${esc(a.name)}"><div class="row"><span class="plus">+${a.xp} XP</span><span class="plus gold">+${a.gold} Gold</span></div>`
+    + `<div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div>`
+    + `<div class="xpline"><span>LV <span class="lvnum">${num}</span></span><span>noch <b>${left}</b> bis LV ${level + 1}</span></div></div>`;
+}
+
+/** Startet je Karte genau eine Animation pro Element (Web Animations API; `fill: both` hält den Endzustand, `finish()` springt dorthin). */
+function animateCard(card: HTMLElement, segs: readonly LevelSegment[]): void {
+  const timing: KeyframeAnimationOptions = { duration: BAR_MS, delay: BAR_DELAY_MS, fill: 'both', easing: 'linear' };
+  card.querySelector('.xpbar i')!.animate(barKeyframes(segs), timing);
+  const j = jumpOffset(segs); if (j === null) return;
+  const end = Math.min(1, j + POP_MS / BAR_MS), start = Math.min(j, end);
+  card.querySelector('.lvnum .old')!.animate([{ offset: 0, opacity: 1 }, { offset: start, opacity: 1 }, { offset: end, opacity: 0 }, { offset: 1, opacity: 0 }], timing);
+  card.querySelector('.lvnum .new')!.animate([
+    { offset: 0, opacity: 0, transform: 'scale(.6)' }, { offset: start, opacity: 0, transform: 'scale(.6)' },
+    { offset: end, opacity: 1, transform: 'scale(1.35)', easing: 'cubic-bezier(.3,1.6,.6,1)' }, { offset: 1, opacity: 1, transform: 'scale(1)' },
+  ], timing);
+}
+
 /** Bot gegen Bot startet selbst neu, dort gibt es nichts zu bestätigen. */
 export function gameOverVisible(phase: string, mode: GameMode): boolean {
   return phase === 'over' && mode !== 'bots';
 }
 
 const HTML = `<div id="gameover" hidden>
+    <div class="awards"></div>
     <div class="plist"></div>
   </div>`;
 
 /** Overlay über dem Canvas; kein Router-Screen (das Menü bleibt zu, die Eingabe läuft weiter). */
 export function mountGameOver(ctx: UiContext): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
-  const list = el.querySelector<HTMLElement>('.plist')!;
+  const list = el.querySelector<HTMLElement>('.plist')!, awards = el.querySelector<HTMLElement>('.awards')!;
   const act: Record<string, () => void> = {
     'go-new': () => ctx.actions.newRound(),
     'go-exit': () => ctx.actions.exitToMenu(),
     'go-plan': () => ctx.actions.showTournament(),
   };
-  let shownMode: GameMode | null = null;
+  let shownMode: GameMode | null = null, shownAwards: unknown = null;
   const def = { id: 'gameover', group: 'overlay' as const };
   return {
     el, def,
@@ -41,7 +98,17 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
       const { phase, mode } = ctx.session;
       const show = gameOverVisible(phase, mode);
       if (el.hidden === show) el.hidden = !show;
-      if (!show || shownMode === mode) return;
+      if (!show) return;
+      // Karten nur bei neuem Award-Tupel bauen (pro Spiel ein neues): render() läuft jeden Frame, die Animation darf nicht neu starten
+      if (shownAwards !== ctx.session.lastAwards) {
+        shownAwards = ctx.session.lastAwards;
+        awards.replaceChildren();
+        for (const a of awardCards(ctx.session.lastAwards)) {
+          awards.insertAdjacentHTML('beforeend', cardHtml(a, levelSegments(a.xpBefore, a.xpAfter)));
+          animateCard(awards.lastElementChild as HTMLElement, levelSegments(a.xpBefore, a.xpAfter));
+        }
+      }
+      if (shownMode === mode) return;
       shownMode = mode;
       list.replaceChildren();
       for (const b of gameOverButtons(mode)) {

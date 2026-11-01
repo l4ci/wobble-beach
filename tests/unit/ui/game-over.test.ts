@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { awardCards, barKeyframes, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { levelSegments } from '../../../src/profile/economy';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';
 
 describe('gameOverButtons', () => {
@@ -31,5 +32,36 @@ describe('pauseMainLabel', () => {
     expect(pauseMainLabel('play')).toBe('Aufgeben');
     expect(pauseMainLabel('paused')).toBe('Aufgeben');
     expect(pauseMainLabel('over')).toBe('Verlassen');
+  });
+});
+
+describe('awardCards (#73 AC-5)', () => {
+  const a = { name: 'Anna', xp: 250, gold: 20, xpBefore: 0, xpAfter: 250 };
+  it('nur Seiten mit Award bekommen eine Karte', () => {
+    expect(awardCards([a, null])).toEqual([a]);
+    expect(awardCards([null, a])).toEqual([a]);
+    expect(awardCards([a, { ...a, name: 'Ben' }])).toHaveLength(2);
+    expect(awardCards([null, null])).toHaveLength(0);
+  });
+});
+
+describe('barKeyframes (#73 AC-3/AC-4)', () => {
+  const widths = (kf: Keyframe[]) => kf.map(k => k.width);
+  it('ohne Level-Up: von alt nach neu, ohne Sprung', () => {
+    const kf = barKeyframes(levelSegments(100, 150));
+    expect(kf).toHaveLength(2);
+    expect(kf[0].width).toBe('0%');
+    expect(parseFloat(kf[1].width as string)).toBeCloseTo(100 / 6, 5);
+  });
+  it('Level-Up: voll, Sprung auf 0, dann Rest; endet bei 80 %', () => {
+    const kf = barKeyframes(levelSegments(90, 340));
+    expect(widths(kf)).toEqual(['90%', '100%', '0%', '80%']);
+    expect(kf[1].offset).toBe(kf[2].offset);
+    expect(kf.at(-1)!.offset).toBe(1);
+  });
+  it('Mehrfach-Level-Up bleibt EINE Folge mit je einem Sprung pro Level', () => {
+    const w = widths(barKeyframes(levelSegments(90, 1600)));
+    expect(w.filter((x, i) => x === '100%' && w[i + 1] === '0%')).toHaveLength(4);
+    expect(w.at(-1)).toBe('0%');
   });
 });
