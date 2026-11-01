@@ -65,7 +65,7 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - **D21:** Kosmetische Blob-Felder (`wob`, `sway`, `face`, `shrinkT`, `landT`, `atWall` …) stehen im Sim-Zustand. `face`, `shrinkT`, `landT`, `atWall` initialisiert Legacy in `mkBlob` nicht.
 - **D22:** Dekor sieht `frame + 1`. Im Tick des Spielendes kann der zweite Blob den Ball noch berühren; das Profil verbucht die Statistik vorher, das HUD zeigt sie danach.
 - **D23:** Grund-Strings („Netz", „Aus" …) sind deutsch und Teil der Sim-Events.
-- **D25:** `updateGimmicks` prüft `landT === frame`, aber `landT` wird erst nach dem Dekor-Update geschrieben. Die Reaktion feuert nie.
+- **D25:** Legacy prüfte `landT === frame` vor dem Schreiben von `landT`, die Reaktion feuerte nie. Jetzt speist das Sim-Event `land` über die Senke `landNear` → `reactToLanding` (`fx/gimmicks.ts`) die Sandburg im selben Tick (#15). Der Wurm hat keine Landungs-Reaktion.
 - **Predict-Duplizierung:** `sim/predict.ts` rechnet Wand- und Netzabprall des Balls neu, statt die Ballphysik wiederzuverwenden. Wie im Original; die Bot-Vorhersage soll die echte Physik nur nähern.
 - **`pickPlan` in `resetPositions`** läuft ohne `isBot`-Prüfung.
 - **`playSeconds`** zählt Sim-Zeit, nicht Wanduhr.
