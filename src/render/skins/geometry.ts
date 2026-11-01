@@ -17,12 +17,12 @@ export function blobGeometry(b: Pick<BlobState, 'wob' | 'wobT' | 'sway' | 'shrin
   return { sx, sy, shr, ux, uy, mx };
 }
 
-/** Bildschirm-Frames der Ankerpunkte für Skin-Teile. */
+/** Bildschirm-Frames der Ankerpunkte für Skin-Teile; `idx` ist die Spielerseite (0 links, 1 rechts). */
 export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, palette: Palette, gaze: number): Record<Anchor, PartFrame> {
   const scale = Math.sqrt(g.sx * g.sy) * g.shr;
   const rot = Math.atan2(g.ux, -g.uy);
   const at = (lx: number, ly: number): PartFrame => ({
-    x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze,
+    x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze, facing: idx === 0 ? 1 : -1,
   });
   return {
     'head-top': at(g.ux, g.uy - BLOB_R_UP),

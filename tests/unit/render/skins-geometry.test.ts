@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BLOB_R_UP, BLOB_UP_Y } from '../../../src/config/constants';
 import { PALETTES } from '../../../src/data/colors';
 import { anchorFrames, blobGeometry } from '../../../src/render/skins/geometry';
+import { cap } from '../../../src/render/skins/parts/cap';
+import { headband } from '../../../src/render/skins/parts/headband';
+import type { PartFrame } from '../../../src/render/skins/types';
 
 const neutral = { wob: 0, wobT: 0, sway: 0, shrinkT: 0 };
 
@@ -44,5 +47,42 @@ describe('anchorFrames', () => {
     expect(c.x).toBeCloseTo(-9, 9);
     expect(a.palette).toBe(pal);
     expect(a.gaze).toBe(0.2);
+  });
+});
+
+describe('facing', () => {
+  const pal = PALETTES.Orange;
+  const g0 = blobGeometry(neutral, 0, 0);
+
+  it('Seite 0 schaut nach +x, Seite 1 nach −x, für alle Anker', () => {
+    for (const a of Object.values(anchorFrames(g0, 0, 0, 0, pal, 0))) expect(a.facing).toBe(1);
+    for (const a of Object.values(anchorFrames(g0, 0, 0, 1, pal, 0))) expect(a.facing).toBe(-1);
+  });
+
+  /** Zeichnet Aufrufe samt aktueller x-Skalierung mit. */
+  function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1) {
+    const calls: string[] = [];
+    let sx = 1; const stack: number[] = [];
+    const ctx = new Proxy({}, {
+      get: (_t, op: string) => (...args: number[]) => {
+        if (op === 'save') stack.push(sx);
+        if (op === 'restore') sx = stack.pop() ?? 1;
+        if (op === 'scale') sx *= args[0];
+        calls.push(`${op}(${args.join(',')})`);
+      },
+      set: () => true,
+    }) as unknown as CanvasRenderingContext2D;
+    draw(ctx, { x: 0, y: 0, scale: 1, rot: 0, palette: pal, gaze: 0, facing });
+    return calls;
+  }
+
+  it('cap: Schirm wird für facing −1 nach −x gespiegelt', () => {
+    expect(record(cap.draw, -1)).not.toEqual(record(cap.draw, 1));
+    expect(record(cap.draw, 1).some((c) => c.startsWith('scale(-1'))).toBe(false);
+    expect(record(cap.draw, -1).some((c) => c.startsWith('scale(-1'))).toBe(true);
+  });
+
+  it('headband zeichnet für beide facing identisch', () => {
+    expect(record(headband.draw, -1)).toEqual(record(headband.draw, 1));
   });
 });
