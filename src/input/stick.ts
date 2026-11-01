@@ -1,6 +1,17 @@
 import type { InputCore } from './types';
 
 const STICK_HALF = 51; // max. Auslenkung des Knaufs in px
+/** Sprung per Stick nach oben (#131): Schwelle als Anteil der maximalen Auslenkung; Re-Arm-Grenze = vertikale Totzone */
+export const JUMP_ON = 0.6;
+export const JUMP_REARM = 0.3;
+
+/** Flankenlogik: genau ein Sprung je Überschreiten der Schwelle; erst unterhalb von JUMP_REARM wieder scharf. `held` = oberhalb der Schwelle. */
+export function stickJumpStep(up: number, armed: boolean): { armed: boolean; press: boolean; held: boolean } {
+  const held = up >= JUMP_ON;
+  if (up < JUMP_REARM) return { armed: true, press: false, held };
+  if (held && armed) return { armed: false, press: true, held };
+  return { armed, press: false, held };
+}
 
 // Schwebende Touch-Steuerung (Zustand je Seite liegt in core.sides)
 export function createSticks(core: InputCore) {
@@ -15,18 +26,33 @@ export function createSticks(core: InputCore) {
     knobs[si].style.left = `calc(50% + ${dx}px)`;
     if (Math.abs(e.clientX - sd.downX) > 12) sd.moved = true;
 
+    // Sprung per Stick nach oben: nur im Modus „stick“; Knauf zeigt die vertikale Auslenkung
+    if (host.touchJump() === 'stick') {
+      const dy = Math.max(-STICK_HALF, Math.min(STICK_HALF, e.clientY - sd.oy));
+      knobs[si].style.top = `calc(50% + ${Math.min(0, dy)}px)`;
+      const j = stickJumpStep(-dy / STICK_HALF, sd.jumpArmed);
+      sd.jumpArmed = j.armed;
+      if (j.press) pressJump(si, e.clientX, e.clientY);
+      if (j.held) inputs[si].jump = true;
+      else if (sd.stickHeld && sd.extra.size === 0) inputs[si].jump = false;   // Loslassen nach oben, kein Tipp hält den Sprung
+      sd.stickHeld = j.held;
+    }
+
     // Stick wandert mit, wenn der Finger weiter zieht als der Ausschlag
     const over = (e.clientX - sd.ox) - dx;
     if (over !== 0) { sd.ox += over; sticks[si].style.left = sd.ox + 'px'; }
   }
   function beginStick(si: number, e: PointerEvent): void {
     const sd = sides[si];
-    sd.stickId = e.pointerId; sd.ox = e.clientX; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
+    sd.stickId = e.pointerId; sd.ox = e.clientX; sd.oy = e.clientY; sd.jumpArmed = true; sd.stickHeld = false; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
     sticks[si].style.left = e.clientX + 'px'; sticks[si].style.top = e.clientY + 'px';
     sticks[si].classList.add('active'); stickMove(si, e);
   }
   function stickRelease(si: number): void {
-    sides[si].stickId = null; inputs[si].axis = 0; sticks[si].classList.remove('active'); knobs[si].style.left = '50%';
+    const sd = sides[si];
+    if (sd.stickHeld && sd.extra.size === 0) inputs[si].jump = false;
+    sd.stickHeld = false; sd.jumpArmed = true;
+    sd.stickId = null; inputs[si].axis = 0; sticks[si].classList.remove('active'); knobs[si].style.left = '50%'; knobs[si].style.top = '50%';
   }
   function jumpFx(x: number, y: number): void {
     const d = document.createElement('div'); d.className = 'jumpfx';

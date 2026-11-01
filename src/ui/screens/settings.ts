@@ -1,6 +1,6 @@
 import type { UiContext, SettingsFrom } from '../context';
 import type { ScreenDef } from '../router';
-import type { Device, FxFlags } from '../../storage/types';
+import type { Device, FxFlags, TouchJump } from '../../storage/types';
 import { audio } from '../../audio/context';
 import { $, replay } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
@@ -21,6 +21,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="label">Ton</div>
         <div class="row"><span class="rl">Ton</span><span class="chips" id="c-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl">Haptik</span><span class="chips" id="c-vib"></span></div>
+        <div class="row" id="r-tj"><span class="rl">Sprung per Touch</span><span class="chips" id="c-tj"></span></div>
       </div>
       <div class="actions">
         <button id="m-settings-back" class="primary">Zurück</button>
@@ -49,6 +50,8 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
     chips($('c-vib'), [{ value: true, label: '📳 An' }, { value: false, label: 'Aus' }], s.vibration, v => s.vibration = v);
+    $('r-tj').style.display = ctx.hasCoarse ? '' : 'none';   // nur auf Geräten mit Touch
+    chips<TouchJump>($('c-tj'), [{ value: 'button', label: 'Extra-Taste' }, { value: 'stick', label: 'Stick nach oben' }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
     // Mehrfach-Schalter: jeder Chip an/aus
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
