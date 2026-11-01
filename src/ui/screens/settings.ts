@@ -3,6 +3,7 @@ import type { ScreenDef } from '../router';
 import type { Device, FxFlags } from '../../storage/types';
 import { audio } from '../../audio/context';
 import { $, replay } from '../dom';
+import { mountHelpTip } from '../components/help-tip';
 import { chips, type ChipOption } from '../components/chips';
 import { insertCard, type ScreenHandle } from './types';
 
@@ -14,7 +15,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect">
         <div class="label">Anzeige</div>
         <div class="row"><span class="rl">Extras</span><span class="chips" id="c-fx"></span></div>
-        <div class="row"><span class="rl">Puristen-Modus</span><span class="chips" id="c-purist"></span></div>
+        <div class="row tipped"><span class="rl">Puristen-Modus</span><span id="h-purist"></span><span class="chips" id="c-purist"></span></div>
       </div>
       <div class="sect">
         <div class="label">Ton</div>
@@ -26,6 +27,8 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       </div>
     </div>`;
 
+const PURIST_HELP = 'Blobby-Volley-Gefühl ohne Meta-Spiel: alle Figuren im Standard-Skin, keine Shop-, Inventar- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät. XP, Gold und Erfolge laufen im Hintergrund weiter und sind nach dem Ausschalten wieder da.';
+
 export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
 
 export interface SettingsHandle extends ScreenHandle { show(from: SettingsFrom): void }
@@ -34,6 +37,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsFrom = 'step1';
+  mountHelpTip($('h-purist'), { label: 'Was macht der Puristen-Modus?', text: PURIST_HELP });
 
   function renderSettings(): void {
     $('m-title').textContent = 'Einstellungen';
