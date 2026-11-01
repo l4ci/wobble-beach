@@ -147,20 +147,30 @@ export class SyncingRepository implements SaveRepository {
   private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
     if (changes.length === 0) return write();
     // Settle a pending stamp before replacing it: the proof the stored body matches becomes the new `prev`. If the body
-    // cannot be read, the old proofs travel along unresolved.
+    // cannot be read, the old proofs travel along unresolved; if they would not fit, the save is refused untouched.
     const pendingKeys = changes.map(c => c.key).filter(k => this.stamps.get(k)?.pending);
     const raw = pendingKeys.length > 0 ? this.readRaw(pendingKeys) : new Map<DocKey, Raw>();
+    const planned: { key: DocKey; h: string; prev?: number; proofs: Proof[] }[] = [];
     for (const { key, h } of changes) {
-      this.dirty.set(key, ++this.seq);
       const old = this.stamps.get(key), r = raw.get(key);
       let prev = old?.t, proofs: Proof[] = [];
       if (old?.pending) {
-        if (r === undefined || r === 'skip') { prev = old.prev; proofs = [{ t: old.t, h: old.h }, ...(old.proofs ?? [])].slice(0, MAX_PROOFS); }
+        if (r === undefined || r === 'skip') { prev = old.prev; proofs = carry(old, h); }
         else { const s = resolve(key, old, r); prev = s.pending ? s.prev : s.t; }
       }
+      if (proofs.length > MAX_PROOFS) return { ok: false, reason: 'local' }; // never evict a proof: refuse before any write
+      planned.push({ key, h, prev, proofs });
+    }
+    const oldStamps = new Map(planned.map(({ key }) => [key, this.stamps.get(key)]));
+    for (const { key, h, prev, proofs } of planned) {
+      this.dirty.set(key, ++this.seq);
       this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}) });
     }
-    if (!this.writeOutbox()) return { ok: false, reason: 'local' };
+    if (!this.writeOutbox()) {
+      // No document write follows, so the new stamps stand for nothing: restore the old ones (the marks stay, harmless).
+      for (const [key, old] of oldStamps) if (old) this.stamps.set(key, old); else this.stamps.delete(key);
+      return { ok: false, reason: 'local' };
+    }
     const r = await write();
     if (!r.ok) return r;
     this.confirm(changes.map(c => c.key));
@@ -217,8 +227,9 @@ export class SyncingRepository implements SaveRepository {
    * 3. after the document write, before confirmation: the stored body matches the pending hash, so it goes out with its `t`.
    * 4. after confirmation: the body goes out with its save-time `t`; after a removal, the tombstone with its delete-time `t`.
    * 5. after the push, before the ack is persisted: the same body and `t` again, a server no-op. Unreadable keys are skipped.
-   * A save that cannot read the stored body keeps the replaced pending proofs (newest first) so 2/3 still hold. The list
-   * is capped at MAX_PROOFS: storage that repeatedly cannot be read cannot be written either, so the chain stays short.
+   * A save that cannot read the stored body carries the replaced pending proofs (newest first, one per body) so 2/3
+   * still hold. Proofs are only ever dropped by a successful read that resolves them, or never added because the save
+   * is refused: past MAX_PROOFS unresolved proofs a save returns a `local` failure without touching outbox or document.
    */
 
   /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
@@ -458,6 +469,18 @@ function pushTime(s: Stamp | undefined, h: string): number {
   return provenT(s, h) ?? s.prev ?? 0;
 }
 
+/**
+ * Proofs a replacement stamp with intended hash `h` must carry from `old` (unresolved, newest first). Lossless dedupe:
+ * proofs with the new `h` are shadowed by the new stamp (same body, later time), and per hash only the newest is ever
+ * matched, so older duplicates are dropped.
+ */
+function carry(old: Stamp, h: string): Proof[] {
+  const seen = new Set([h]);
+  const out: Proof[] = [];
+  for (const p of [{ t: old.t, h: old.h }, ...(old.proofs ?? [])]) if (!seen.has(p.h)) { seen.add(p.h); out.push(p); }
+  return out;
+}
+
 /** `t` of the newest pending write (own, then unresolved older proofs) whose body hash is `h`. */
 function provenT(s: Stamp, h: string): number | undefined {
   if (s.h === h) return s.t;
@@ -499,7 +522,7 @@ function readStamp(v: unknown): Stamp | null {
   if (Number.isFinite(v.prev)) s.prev = v.prev as number;
   if (Array.isArray(v.proofs)) {
     const proofs = v.proofs.filter((p): p is Proof => isRecord(p) && Number.isFinite(p.t) && typeof p.h === 'string')
-      .slice(0, MAX_PROOFS).map(p => ({ t: p.t, h: p.h }));
+      .map(p => ({ t: p.t, h: p.h }));
     if (proofs.length) s.proofs = proofs;
   }
   return s;

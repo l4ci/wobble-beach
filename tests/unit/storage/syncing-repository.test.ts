@@ -418,6 +418,97 @@ describe('SyncingRepository profiles and stats', () => {
     expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
   });
 
+  it('past the proof cap a save is refused untouched instead of evicting the proof that matches the stored body', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, inner, transport, env } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed 1000
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 5000 });
+    fail.get = k => k === 'bv.streak.2'; // document reads fail from here on, outbox writes succeed
+    env.now = 9000;
+    expect(await repo.saveStreak(2, { cur: 6, best: 6 })).toEqual({ ok: true }); // stored, unconfirmed
+    fail.set = k => k === 'bv.streak.2';
+    for (let i = 1; i <= 8; i++) {
+      env.now = 9000 + i * 100;
+      expect(await repo.saveStreak(2, { cur: 10 + i, best: 10 + i })).toEqual({ ok: false, reason: 'local' });
+    }
+    const stamp = () => JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2'];
+    expect(stamp().proofs).toHaveLength(8);
+    expect(stamp().proofs.at(-1)).toMatchObject({ t: 9000 });
+    const before = meta.m.get('bv.sync');
+    env.now = 10000;
+    expect(await repo.saveStreak(2, { cur: 99, best: 99 })).toEqual({ ok: false, reason: 'local' }); // refused: would evict
+    expect(meta.m.get('bv.sync')).toBe(before);
+    fail.get = () => false; fail.set = () => false;
+    await repo.flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(9000);
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('past the proof cap a deletion proof is kept: the tombstone goes out at its delete time', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env } = setup({ meta });
+    await repo.saveStats('p', { ...newProfileStats(), games: 1 });
+    await repo.flush(); // confirmed 1000
+    transport.server.set('stats:p', { key: 'stats:p', body: { ...newProfileStats(), games: 5 }, updatedAt: 5000 });
+    fail.get = k => k === 'bv.stats.p';
+    env.now = 9000;
+    expect(await repo.deleteStats('p')).toEqual({ ok: true }); // removed, unconfirmed
+    fail.set = k => k === 'bv.stats.p';
+    for (let i = 1; i <= 8; i++) {
+      env.now = 9000 + i * 100;
+      expect(await repo.saveStats('p', { ...newProfileStats(), games: 10 + i })).toEqual({ ok: false, reason: 'local' });
+    }
+    const before = meta.m.get('bv.sync');
+    expect(await repo.saveStats('p', { ...newProfileStats(), games: 99 })).toEqual({ ok: false, reason: 'local' });
+    expect(meta.m.get('bv.sync')).toBe(before);
+    fail.get = () => false; fail.set = () => false;
+    await repo.flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'stats:p', body: null, updatedAt: 9000 }]);
+    expect(transport.server.get('stats:p')!.body).toBeNull();
+    expect(meta.m.has('bv.stats.p')).toBe(false);
+  });
+
+  it('a failing outbox write leaves the stamp and the proof chain untouched', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env, restart } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed 1000
+    fail.get = k => k === 'bv.streak.2';
+    env.now = 9000; await repo.saveStreak(2, { cur: 6, best: 6 }); // stored, unconfirmed
+    const stamp = () => JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2'];
+    const before = stamp();
+    fail.set = k => k === 'bv.sync';
+    for (let i = 1; i <= 12; i++) {
+      env.now = 9000 + i * 100;
+      expect(await repo.saveStreak(2, { cur: 10 + i, best: 10 + i })).toEqual({ ok: false, reason: 'local' });
+    }
+    fail.set = () => false;
+    env.now = 20000; await repo.saveStreak(1, { cur: 1, best: 1 }); // a later outbox write persists memory
+    expect(stamp()).toEqual(before);
+    expect(before.proofs).toBeUndefined();
+    fail.get = () => false;
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toContainEqual({ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 });
+  });
+
+  it('re-saving a body already in the proof chain adds no duplicate proof', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, env } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    fail.get = k => k === 'bv.streak.2';
+    env.now = 9000; await repo.saveStreak(2, { cur: 6, best: 6 }); // A, stored
+    fail.set = k => k === 'bv.streak.2';
+    const proofs = () => (JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2'].proofs ?? []).map((p: { t: number }) => p.t);
+    env.now = 9100; await repo.saveStreak(2, { cur: 7, best: 7 }); // B
+    expect(proofs()).toEqual([9000]);
+    env.now = 9200; await repo.saveStreak(2, { cur: 7, best: 7 }); // B again
+    expect(proofs()).toEqual([9000]);
+    env.now = 9300; await repo.saveStreak(2, { cur: 6, best: 6 }); // A again: the new stamp shadows the old A proof
+    expect(proofs()).toEqual([9200]);
+  });
+
   it('a pending profile write still proves after another profile save rewrites the list with normalised entries', async () => {
     const { kv: meta, fail } = brittleKv();
     const { repo, transport, env } = setup({ meta });
