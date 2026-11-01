@@ -8,7 +8,7 @@ import { tickFaces, type FaceState } from '../../../src/game/faces';
 function setup(mode: GameMode = 'bot', rand = () => 0) {
   const calls: unknown[][] = [];
   const rec = (name: string) => (...a: unknown[]) => { calls.push([name, ...a]); };
-  const hud: HudState = { message: '', msgTimer: 0, reason: 'ground', reasonTimer: 0, scoreFx: null, zoomFx: null };
+  const hud: HudState = { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null };
   const faces: [FaceState, FaceState] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   const sinks: EffectSinks = {
     hud, faces, mode: () => mode, rand,
