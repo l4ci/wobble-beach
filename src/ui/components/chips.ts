@@ -6,6 +6,7 @@ export interface ChipOption {
 let afterPick: (el: HTMLElement) => void = () => {};
 export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): void { afterPick = cfg.afterPick; }
 
+// legacy: callers pass heterogeneous picker values (bool/number/string); typing them per call site is out of scope
 export function chips(el: HTMLElement, options: ChipOption[], value: unknown, onPick: (v: any) => void, locked?: boolean): void {
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);
   for (const o of options) {

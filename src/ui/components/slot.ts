@@ -4,6 +4,7 @@ import { COUNTRIES } from '../../data/countries';
 import { esc } from '../dom';
 import { chips, mkChip, type ChipOption } from './chips';
 
+const COLORS_BY_KEY: Record<string, readonly [string, string]> = COLORS;
 export function flagOf(code: string): string { const c = COUNTRIES.find(x => x[0] === code); return c ? c[1].split(' ')[0] : '🏳️'; }
 
 export interface SlotOpts {
@@ -19,8 +20,8 @@ export function renderSlot(_ctx: UiContext, o: SlotOpts): HTMLElement {
   el.innerHTML = `<div class="sh">${esc(o.label)}</div>`;
   if (o.profile) {
     const p = o.profile;
-    const col = (COLORS as any)[o.color] ? o.color : p.color;   // tatsächliche Spielfarbe (kann bei Farbkollision abweichen)
-    el.insertAdjacentHTML('beforeend', `<div class="pfchip"><i class="dot" style="background:${(COLORS as any)[col][0]}"></i>👤 ${esc(p.name)} ${flagOf(p.country)}</div>`);
+    const col = COLORS_BY_KEY[o.color] ? o.color : p.color;   // tatsächliche Spielfarbe (kann bei Farbkollision abweichen)
+    el.insertAdjacentHTML('beforeend', `<div class="pfchip"><i class="dot" style="background:${COLORS_BY_KEY[col][0]}"></i>👤 ${esc(p.name)} ${flagOf(p.country)}</div>`);
     const acts = document.createElement('div'); acts.className = 'chips';
     if (o.onEdit) acts.appendChild(mkChip('Bearbeiten', o.onEdit));
     acts.appendChild(mkChip('Profil lösen', o.onDetach, 'Ohne Profil spielen – keine Statistik'));
