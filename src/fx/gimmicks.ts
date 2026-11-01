@@ -7,7 +7,7 @@ import { retain, rnd, type FxState } from './state';
 /** Loose by design: the per-type fields (n, trail, fall, snort, ...) are ported 1:1 from legacy. */
 export interface Gimmick {
   type: string; dir: number; t: number; x: number; done: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // legacy: per-type gimmick fields are untyped
   [extra: string]: any;
 }
 

@@ -1,0 +1,84 @@
+import { GROUND } from '../config/constants';
+import type { Cloud, Glitter } from '../fx/clouds';
+import type { FxState } from '../fx/state';
+import type { Rng } from '../sim/rng';
+import type { FxFlags } from '../storage/types';
+import { drawBackground } from './background';
+import type { BallStyle } from './ball-styles';
+import { drawBall } from './ball';
+import { drawBlob } from './blob';
+import { drawSandGimmicks } from './gimmicks';
+import { drawHUD, type HudRules, type HudScene } from './hud';
+import { drawNet } from './net';
+
+export interface SceneRules extends HudRules { maxTouches: number }
+/** Decor state (fx/state arrays, mutated in place) plus the static sprites the background needs. */
+export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' | 'ripples' | 'flagFlapT' | 'sunFlash' | 'gimmicks'> {
+  clouds: Cloud[]; glitter: Glitter[]; sandTex: HTMLCanvasElement;
+}
+/** Complete read-only input of one rendered frame; the host assembles it each frame. */
+export interface Scene extends HudScene {
+  rules: SceneRules; fx: FxFlags; decor: Decor; ballStyle: BallStyle; look: { x: number; y: number };
+}
+
+export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
+  const { view, match, rules, fx, decor } = scene;
+  const { ball, blobs, trail } = match;
+  const { particles, confetti, puffs, ripples } = decor;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
+  drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, sandTex: decor.sandTex, rng: scene.rng });
+  // Abgepfiffener Ball, der am Boden rollt, läuft hinter dem Netzpfosten durch – dafür wird der Mast später noch einmal über ihn gezeichnet
+  const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
+  drawNet(ctx, fx.shadows, false);
+  for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  ctx.globalAlpha = 1;
+  const menuScene = match.phase === 'menu';
+  const blobEnv = { shadows: fx.shadows, frame: match.frame, phase: match.phase, ball, look: scene.look };
+  drawBlob(ctx, blobs[0], 0, blobEnv); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv);
+  // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
+  if (['countdown', 'serve', 'play', 'point', 'setend'].includes(match.phase)) {
+    for (let s2 = 0; s2 < 2; s2++) {
+      const b = blobs[s2];
+      for (let i = 0; i < rules.maxTouches && rules.maxTouches <= 5; i++) {
+        const x = b.x - 7 * (rules.maxTouches - 1) + i * 14, y = GROUND + 16;
+        const on = i < match.touches[s2];
+        ctx.fillStyle = on ? (match.touches[s2] >= rules.maxTouches ? '#ff3b3b' : '#fff') : 'rgba(255,255,255,.35)';
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+  // Bewegungsschweif bei schnellen Bällen
+  if (fx.particles && match.phase === 'play' && Math.hypot(ball.vx, ball.vy) > 10.5 && trail.length > 2) {
+    for (let i = 0; i < trail.length - 1; i++) {
+      const f = i / trail.length;
+      ctx.globalAlpha = 0.28 * f; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, rules.ballR * (0.45 + 0.5 * f), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (!menuScene) drawBall(ctx, ball, rules.ballR, fx.shadows, scene.ballStyle);
+  if (ballBehind) drawNet(ctx, fx.shadows, true);
+  for (const c of confetti) {
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
+    ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
+  }
+  // Staubwolke & Sandkörner vor den Figuren
+  for (const q of puffs) {
+    const p = q.t / 24;
+    ctx.fillStyle = `rgba(222,190,120,${0.45 * (1 - p)})`;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(q.x + sd * (18 + p * 30), GROUND - 4 - p * 10, 12 + p * 16, 6 + p * 8, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+  for (const r of ripples) {
+    if (r.t < 0) continue;
+    const q = r.t / 40;
+    ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(r.x, r.y, 4 + q * 42, 1.5 + q * 9, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
+  ctx.globalAlpha = 1;
+  drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, particlesOn: fx.particles, particles, rng: scene.rng });
+  drawHUD(ctx, scene);
+}

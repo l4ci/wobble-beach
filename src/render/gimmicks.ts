@@ -1,0 +1,259 @@
+import { GROUND } from '../config/constants';
+import type { Gimmick } from '../fx/gimmicks';
+import type { Particle } from '../fx/state';
+import type { Rng } from '../sim/rng';
+
+export interface SandEnv { frame: number; particlesOn: boolean; particles: Particle[]; rng: Rng }
+
+export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], dark: string, rng: Rng): void {
+  for (const g of gimmicks) {
+    ctx.save();
+    if (g.type === 'gulls') {
+      // Möwen: groß, weiß, gleiten mit langsamem Flügelschlag
+      ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      for (let i = 0; i < g.n; i++) {
+        const bx = g.x - i * 40 * g.dir, by = g.y + (i % 2) * 18 + Math.sin(g.t * 0.05 + i) * 4;
+        const f = Math.sin(g.t * 0.1 + i * 1.3) * 6;
+        ctx.strokeStyle = '#f4f4f4';
+        ctx.beginPath(); ctx.moveTo(bx - 16, by + f); ctx.quadraticCurveTo(bx - 4, by - 4, bx, by); ctx.quadraticCurveTo(bx + 4, by - 4, bx + 16, by + f); ctx.stroke();
+        ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bx - 16, by + f); ctx.lineTo(bx - 12, by + f * 0.75); ctx.moveTo(bx + 16, by + f); ctx.lineTo(bx + 12, by + f * 0.75); ctx.stroke();
+        ctx.lineWidth = 2.5;
+      }
+    } else if (g.type === 'swallows') {
+      // Schwalben: klein, dunkel, schnell und zackig
+      ctx.strokeStyle = dark; ctx.lineWidth = 1.6;
+      for (let i = 0; i < g.n; i++) {
+        const bx = g.x - i * 18 * g.dir + Math.sin(g.t * 0.07 + i * 2) * 6, by = g.y + Math.sin(g.t * 0.09 + i * 1.7) * 14 + (i % 3) * 8;
+        const f = Math.sin(g.t * 0.45 + i) * 4;
+        ctx.beginPath(); ctx.moveTo(bx - 6, by + f); ctx.lineTo(bx, by - 1); ctx.lineTo(bx + 6, by + f); ctx.stroke();
+      }
+    } else if (g.type === 'heron') {
+      // Reiher: einzeln, langsam, langer Hals, Beine nach hinten
+      ctx.translate(g.x, g.y + Math.sin(g.t * 0.04) * 3); ctx.scale(g.dir, 1);
+      const f = Math.sin(g.t * 0.07) * 14;
+      ctx.strokeStyle = '#d8dde5'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.quadraticCurveTo(0, -2, 14, -1); ctx.stroke();           // Körper
+      ctx.beginPath(); ctx.moveTo(14, -1); ctx.quadraticCurveTo(22, -8, 30, -2); ctx.stroke();           // Hals
+      ctx.strokeStyle = '#f4b400'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(30, -2); ctx.lineTo(40, 0); ctx.stroke(); // Schnabel
+      ctx.strokeStyle = '#d8dde5'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(-10, f - 12, -28, f); ctx.stroke();      // Flügel
+      ctx.beginPath(); ctx.moveTo(-4, 0); ctx.quadraticCurveTo(2, f - 12, 20, f - 2); ctx.stroke();
+      ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-12, 1); ctx.lineTo(-30, 6); ctx.stroke(); // Beine
+        } else if (g.type === 'plane') {
+      ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      // Rumpf
+      ctx.fillStyle = '#f3f3f3'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2); ctx.fill();
+      // Tragfläche: breite Wurzel am Rumpf, schmale Spitze nach hinten unten gepfeilt
+      ctx.fillStyle = '#d9d9d9'; ctx.beginPath(); ctx.moveTo(4, 1); ctx.lineTo(-8, 1); ctx.lineTo(-20, 11); ctx.lineTo(-14, 11); ctx.closePath(); ctx.fill();
+      // Seitenleitwerk hinten oben, nach hinten gepfeilt
+      ctx.beginPath(); ctx.moveTo(-14, -3); ctx.lineTo(-22, -3); ctx.lineTo(-30, -15); ctx.lineTo(-25, -15); ctx.closePath(); ctx.fill();
+      // Höhenleitwerk
+      ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(-27, 0); ctx.lineTo(-30, 4); ctx.lineTo(-22, 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2f8cff'; for (let i = 0; i < 5; i++) ctx.fillRect(-10 + i * 6, -3, 3, 2.5);      // Fenster
+      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(22, -3); ctx.lineTo(27, 0); ctx.lineTo(22, 3); ctx.closePath(); ctx.fill();
+    } else if (g.type === 'ufo') {
+      const bob = Math.sin(g.t * 0.08) * 6;
+      ctx.translate(g.x, g.y + bob);
+      ctx.fillStyle = 'rgba(140,255,200,.35)'; ctx.beginPath(); ctx.ellipse(0, 2, 30, 9, 0, 0, Math.PI * 2); ctx.fill();   // Schein
+      ctx.fillStyle = '#9fd3ff'; ctx.beginPath(); ctx.arc(0, -6, 11, Math.PI, 0); ctx.fill();                                 // Kuppel
+      ctx.fillStyle = '#8e9aa8'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 7, 0, 0, Math.PI * 2); ctx.fill();                   // Scheibe
+      for (let i = 0; i < 5; i++) { ctx.fillStyle = (Math.floor(g.t / 8) + i) % 3 === 0 ? '#ffe56b' : '#ff5a5a'; ctx.beginPath(); ctx.arc(-18 + i * 9, 2.5, 2, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#334'; ctx.beginPath(); ctx.arc(-3, -9, 1.5, 0, Math.PI * 2); ctx.arc(3, -9, 1.5, 0, Math.PI * 2); ctx.fill(); // Augen des Piloten
+    } else if (g.type === 'rocket') {
+      for (const q of g.trail) { ctx.fillStyle = `rgba(230,230,230,${0.5 * (1 - q.t / 50)})`; ctx.beginPath(); ctx.arc(q.x, q.y, 3 + q.t * 0.25, 0, Math.PI * 2); ctx.fill(); }
+      ctx.translate(g.x, g.y); ctx.rotate(Math.atan2(g.vy, g.v * g.dir));
+      ctx.fillStyle = '#ff8c42'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-26 - rng.next() * 8, -4); ctx.lineTo(-26 - rng.next() * 8, 4); ctx.closePath(); ctx.fill(); // Flamme
+      ctx.fillStyle = '#f3f3f3'; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(4, -5); ctx.lineTo(-14, -5); ctx.lineTo(-14, 5); ctx.lineTo(4, 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(6, -5); ctx.lineTo(6, 5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-16, -11); ctx.lineTo(-14, -5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-8, 5); ctx.lineTo(-16, 11); ctx.lineTo(-14, 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2f8cff'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+    } else if (g.type === 'satellite') {
+      ctx.translate(g.x, g.y); ctx.rotate(Math.sin(g.t * 0.01) * 0.3);
+      ctx.fillStyle = '#1d4e89'; ctx.fillRect(-34, -5, 22, 10); ctx.fillRect(12, -5, 22, 10);                  // Solarpanels
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
+      for (let i = -30; i < 34; i += 5) { if (Math.abs(i + 2) < 11) continue; ctx.beginPath(); ctx.moveTo(i, -5); ctx.lineTo(i, 5); ctx.stroke(); }
+      ctx.fillStyle = '#c9ccd1'; ctx.fillRect(-9, -7, 18, 14);                                               // Körper
+      ctx.fillStyle = '#e8e8e8'; ctx.beginPath(); ctx.arc(0, -12, 6, Math.PI, 0); ctx.fill();                  // Schüssel
+      ctx.fillStyle = (Math.floor(g.t / 30) % 2) ? '#ff5a5a' : '#550'; ctx.beginPath(); ctx.arc(6, 5, 1.5, 0, Math.PI * 2); ctx.fill();
+    } else if (g.type === 'kite') {
+      // Lenkdrachen: schlingert im Wind, Schnur läuft schräg nach unten aus dem Bild
+      const sway = Math.sin(g.t * 0.03) * 22, bob = Math.sin(g.t * 0.05) * 8;
+      const kx = g.x + sway, ky = g.y + bob;
+      ctx.strokeStyle = 'rgba(60,60,80,.45)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(kx, ky + 10); ctx.quadraticCurveTo(kx - 120 * g.dir, ky + 220, kx - 260 * g.dir, GROUND + 60); ctx.stroke();
+      ctx.translate(kx, ky); ctx.rotate(Math.sin(g.t * 0.03) * 0.25 - g.dir * 0.35);
+      // Schwanz mit Schleifen
+      ctx.strokeStyle = g.col[1]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 18);
+      for (let i = 1; i <= 6; i++) ctx.lineTo(Math.sin(g.t * 0.2 + i) * 6, 18 + i * 9); ctx.stroke();
+      ctx.fillStyle = g.col[1]; for (let i = 1; i <= 6; i += 2) { const bx = Math.sin(g.t * 0.2 + i) * 6, by = 18 + i * 9; ctx.beginPath(); ctx.moveTo(bx - 5, by - 3); ctx.lineTo(bx + 5, by + 3); ctx.lineTo(bx + 5, by - 3); ctx.lineTo(bx - 5, by + 3); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = g.col[0]; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(14, 0); ctx.lineTo(0, 18); ctx.lineTo(-14, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = g.col[1]; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(14, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, 18); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
+    } else if (g.type === 'meteor') {
+      const ang = Math.atan2(g.vy, g.v * g.dir);
+      ctx.translate(g.x, g.y); ctx.rotate(ang);
+      const tail = ctx.createLinearGradient(0, 0, -90, 0);
+      tail.addColorStop(0, 'rgba(255,200,120,.9)'); tail.addColorStop(1, 'rgba(255,120,60,0)');
+      ctx.fillStyle = tail; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(-90, 0); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffe9b0'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8a5a3a'; ctx.beginPath(); ctx.arc(1, 0, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], far: boolean): void {
+  for (const g of gimmicks) {
+    ctx.save();
+    if (far && g.type === 'cruise') {
+      // Kreuzfahrtschiff am Horizont
+      ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      ctx.fillStyle = '#1d3b6e'; ctx.beginPath(); ctx.moveTo(-90, 0); ctx.lineTo(96, 0); ctx.lineTo(84, 10); ctx.lineTo(-84, 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-80, -12, 160, 12); ctx.fillRect(-66, -24, 130, 12); ctx.fillRect(-50, -34, 90, 10);
+      ctx.fillStyle = '#e63946'; ctx.fillRect(-90, 0, 186, 2.5);
+      ctx.fillStyle = '#333'; ctx.fillRect(-20, -46, 10, 12); ctx.fillRect(4, -46, 10, 12);
+      ctx.fillStyle = '#8aa4c4';
+      for (let r = 0; r < 3; r++) for (let i = 0; i < [18, 14, 9][r]; i++) ctx.fillRect(-74 + i * 9 + r * 8, -9 - r * 11, 4, 4);
+      // Rauch
+      ctx.fillStyle = 'rgba(200,200,200,.35)';
+      for (let i = 0; i < 4; i++) { const p = ((g.t * 0.02) + i * 0.25) % 1; ctx.beginPath(); ctx.arc(-15 - p * 30 * g.dir * g.dir, -50 - p * 25, 3 + p * 6, 0, Math.PI * 2); ctx.fill(); }
+    } else if (far && g.type === 'whale') {
+      // Wal am Horizont: Rücken hebt sich, Fontäne, Fluke beim Abtauchen
+      const up = g.t < 60 ? g.t / 60 : g.t < 200 ? 1 : Math.max(0, 1 - (g.t - 200) / 60);
+      ctx.translate(g.x, g.y);
+      ctx.fillStyle = '#3b4a66'; ctx.beginPath(); ctx.ellipse(0, 4 - up * 6, 42, 10 * up + 1, 0, Math.PI, Math.PI * 2); ctx.fill();   // Rücken
+      ctx.fillStyle = '#2d3a52'; ctx.beginPath(); ctx.moveTo(-6, 2 - up * 6); ctx.lineTo(2, -4 - up * 8); ctx.lineTo(8, 2 - up * 6); ctx.closePath(); ctx.fill();   // Finne
+      if (g.t > 200 && g.t < 260) { const f = (g.t - 200) / 60, fh = Math.sin(f * Math.PI) * 14; ctx.fillStyle = '#3b4a66'; ctx.beginPath(); ctx.moveTo(-48, 4); ctx.lineTo(-58, 4 - fh); ctx.lineTo(-50, 2 - fh * 0.6); ctx.lineTo(-40, 4 - fh); ctx.closePath(); ctx.fill(); }   // Fluke
+    } else if (!far && g.type === 'dolphin') {
+      // Delfin: mehrere Bögen hintereinander, ein Stück vorwärts pro Sprung
+      const ph = (g.t % 80) / 70, vis = (g.t % 80) < 70;
+      if (vis) {
+        const h = Math.sin(Math.min(1, ph) * Math.PI) * 48;
+        ctx.translate(g.x + (ph - 0.5) * 60 * g.dir, g.y - h); ctx.scale(g.dir, 1); ctx.rotate((ph - 0.5) * 2.2);
+        ctx.fillStyle = '#8fa6bd'; ctx.beginPath(); ctx.ellipse(0, 0, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d8e2ec'; ctx.beginPath(); ctx.ellipse(2, 3, 16, 3.5, 0, 0, Math.PI * 2); ctx.fill();                  // heller Bauch
+        ctx.fillStyle = '#8fa6bd'; ctx.beginPath(); ctx.moveTo(-18, -1); ctx.lineTo(-30, -9); ctx.lineTo(-30, 7); ctx.closePath(); ctx.fill();   // Fluke
+        ctx.beginPath(); ctx.moveTo(-2, -6); ctx.lineTo(4, -14); ctx.lineTo(8, -6); ctx.closePath(); ctx.fill();              // Rückenflosse
+        ctx.beginPath(); ctx.moveTo(22, -1); ctx.lineTo(30, 1); ctx.lineTo(22, 3); ctx.closePath(); ctx.fill();               // Schnauze
+        ctx.fillStyle = '#123'; ctx.beginPath(); ctx.arc(14, -2, 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (!far && g.type === 'sail') {
+      ctx.translate(g.x, g.y + Math.sin(g.t * 0.05) * 2); ctx.scale(g.dir * g.size, g.size); ctx.rotate(Math.sin(g.t * 0.05) * 0.05);
+      ctx.fillStyle = g.hull; ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(26, 0); ctx.lineTo(18, 10); ctx.lineTo(-20, 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4a2a12'; ctx.fillRect(-1, -34, 2, 34);
+      ctx.fillStyle = g.sail; ctx.beginPath(); ctx.moveTo(1, -34); ctx.lineTo(22, -4); ctx.lineTo(1, -4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = g.sail === '#ffffff' ? '#ff5a5a' : '#ffffff'; ctx.beginPath(); ctx.moveTo(-1, -30); ctx.lineTo(-16, -6); ctx.lineTo(-1, -6); ctx.closePath(); ctx.fill();
+    } else if (!far && g.type === 'row') {
+      // Ruderboot mit Ruderer
+      ctx.translate(g.x, g.y + Math.sin(g.t * 0.08) * 1.5); ctx.scale(g.dir, 1);
+      const stroke = Math.sin(g.t * 0.08);
+      ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-2, 0); ctx.lineTo(-14 - stroke * 10, 8); ctx.moveTo(6, 0); ctx.lineTo(-6 - stroke * 10, 8); ctx.stroke();   // Ruder
+      ctx.fillStyle = g.hull; ctx.beginPath(); ctx.moveTo(-22, -2); ctx.lineTo(22, -2); ctx.lineTo(16, 7); ctx.lineTo(-16, 7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffcc66'; ctx.beginPath(); ctx.arc(2 - stroke * 3, -13, 4, 0, Math.PI * 2); ctx.fill();                                   // Kopf
+      ctx.fillStyle = '#2f8cff'; ctx.beginPath(); ctx.moveTo(-4 - stroke * 3, -9); ctx.lineTo(8 - stroke * 3, -9); ctx.lineTo(10, -2); ctx.lineTo(-6, -2); ctx.closePath(); ctx.fill(); // Körper
+      if (g.wave > 0) { ctx.strokeStyle = '#ffcc66'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(12 + Math.sin(g.t * 0.5) * 4, -20); ctx.stroke(); }   // winkt
+      ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-28, 9); ctx.lineTo(-40, 11); ctx.stroke();   // Kielwasser
+    } else if (!far && g.type === 'fish') {
+      const p = Math.min(1, g.t / 60), h = Math.sin(p * Math.PI) * 55;
+      ctx.translate(g.x + (p - 0.5) * 50, g.y - h); ctx.rotate((p - 0.5) * 2.4);
+      ctx.fillStyle = '#5fd0ff'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(-22, -7); ctx.lineTo(-22, 7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#123'; ctx.beginPath(); ctx.arc(7, -2, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], env: SandEnv): void {
+  const { frame, particlesOn, particles, rng } = env;
+  const rnd = (a: number, b: number) => a + rng.next() * (b - a);
+  for (const g of gimmicks) {
+    if (g.type === 'crab') {
+      const moving = Math.sin(g.t * 0.05) > -0.2;
+      ctx.save(); ctx.translate(g.x, g.y);
+      ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 6, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {           // Beine (seitlich trippelnd)
+        const ph = moving ? Math.sin(g.t * 0.6 + i * 1.5) * 3 : 0, lx = -9 + i * 6;
+        ctx.beginPath(); ctx.moveTo(lx, 2); ctx.lineTo(lx - 6, 8 + ph); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(lx, 2); ctx.lineTo(lx + 6, 8 - ph); ctx.stroke();
+      }
+      ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.ellipse(0, 0, 14, 8, 0, 0, Math.PI * 2); ctx.fill();
+      const pinch = g.scare > 0 ? -0.9 + Math.sin(g.t * 0.6) * 0.3 : Math.sin(g.t * 0.15) * 0.3;   // erschreckt: Scheren hoch
+      for (const sd of [-1, 1]) {             // Scheren
+        ctx.save(); ctx.translate(sd * 16, g.scare > 0 ? -10 : -4); ctx.rotate(sd * (-0.6 + pinch));
+        ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.ellipse(0, 0, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f4d58a'; ctx.beginPath(); ctx.moveTo(sd * 3, -1); ctx.lineTo(sd * 7, -3); ctx.lineTo(sd * 5, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-4, -8, 2.5, 0, Math.PI * 2); ctx.arc(4, -8, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-4, -8, 1.2, 0, Math.PI * 2); ctx.arc(4, -8, 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore(); continue;
+    }
+    if (g.type === 'turtle') {
+      ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 7, 20, 4, 0, 0, Math.PI * 2); ctx.fill();
+      const pad = Math.sin(g.t * 0.08) * 4;
+      ctx.fillStyle = '#5f8f4a';             // Flossen & Kopf
+      ctx.beginPath(); ctx.ellipse(-12, 4 + pad * 0.3, 7, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(10, 4 - pad * 0.3, 7, 3, 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(20, -1 + pad * 0.2, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(23, -2 + pad * 0.2, 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3e6b2f'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 10, 0, Math.PI, Math.PI * 2); ctx.fill();   // Panzer
+      ctx.fillStyle = '#2f5223'; ctx.fillRect(-17, -1, 34, 3);
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+      for (const [hx, hy] of [[-7, -4], [0, -6], [7, -4]]) { ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore(); continue;
+    }
+    if (g.type === 'castle') {
+      const f = Math.min(1, g.fall / 30), k = 1 - f * 0.85;   // eingestürzt: flach
+      ctx.save(); ctx.translate(g.x, g.y);
+      ctx.globalAlpha = g.t > 60 * 50 - 60 ? Math.max(0, (60 * 50 - g.t) / 60) : 1;
+      ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.beginPath(); ctx.ellipse(0, 2, 40, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d9b36a';
+      ctx.fillRect(-34, -14 * k, 68, 14 * k);                                     // Mauer
+      for (const tx of [-24, 24]) { ctx.fillRect(tx - 10, -34 * k, 20, 34 * k); for (let i = 0; i < 3; i++) ctx.fillRect(tx - 10 + i * 8, -40 * k, 4, 6 * k); }   // Türme mit Zinnen
+      ctx.fillRect(-8, -26 * k, 16, 26 * k);
+      ctx.fillStyle = '#b8903f'; ctx.fillRect(-3, -10 * k, 6, 10 * k);           // Tor
+      ctx.strokeStyle = 'rgba(120,80,20,.35)'; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-34, -3 - i * 3 * k); ctx.lineTo(34, -3 - i * 3 * k); ctx.stroke(); }
+      if (f < 1) { ctx.strokeStyle = '#5a4634'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -26 * k); ctx.lineTo(0, -40 * k); ctx.stroke(); ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(0, -40 * k); ctx.lineTo(8 + Math.sin(frame * 0.1) * 2, -37 * k); ctx.lineTo(0, -34 * k); ctx.closePath(); ctx.fill(); }
+      ctx.restore(); continue;
+    }
+    if (g.type === 'seal') {
+      ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      const breath = Math.sin(g.t * 0.04) * 1.5, lift = g.snort > 0 ? Math.sin((40 - g.snort) / 40 * Math.PI) * 10 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 8, 34, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8c8578'; ctx.beginPath(); ctx.ellipse(-6, 0, 30, 11 + breath * 0.5, 0, 0, Math.PI * 2); ctx.fill();          // Körper
+      ctx.beginPath(); ctx.moveTo(-32, 2); ctx.lineTo(-44, -6); ctx.lineTo(-40, 6); ctx.closePath(); ctx.fill();                        // Hinterflossen
+      ctx.beginPath(); ctx.ellipse(2, 7, 8, 3.5, 0.4, 0, Math.PI * 2); ctx.fill();                                                       // Vorderflosse
+      ctx.fillStyle = '#9a9386'; ctx.beginPath(); ctx.ellipse(20, -4 - lift, 11, 9, 0, 0, Math.PI * 2); ctx.fill();                      // Kopf
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(29, -5 - lift, 1.8, 0, Math.PI * 2); ctx.fill();                                   // Nase
+      if (g.snort > 0) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(22, -7 - lift, 1.6, 0, Math.PI * 2); ctx.fill(); }            // Auge auf
+      else { ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(22, -7, 2.2, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); }   // Auge zu
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; for (const wy of [-3, -1, 1]) { ctx.beginPath(); ctx.moveTo(26, wy - lift); ctx.lineTo(34, wy - 1 - lift); ctx.stroke(); }   // Schnurrhaare
+      if (g.snort > 0 && particlesOn && g.t % 3 === 0) particles.push({ x: g.x + g.dir * 32, y: g.y - 4, vx: g.dir * rnd(1, 2), vy: -rnd(0.5, 1.5), life: 14, color: 'rgba(200,210,220,.6)' });
+      if (!g.snort) { ctx.scale(g.dir, 1); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = 'bold 11px system-ui, sans-serif'; const z = (g.t * 0.03) % 1; ctx.globalAlpha = 1 - z; ctx.fillText('z', g.dir * 24 + z * 10, -16 - z * 16); ctx.font = 'bold 8px system-ui, sans-serif'; ctx.fillText('z', g.dir * 30 + z * 10, -24 - z * 16); }   // schnarcht
+      ctx.restore(); continue;
+    }
+    if (g.type !== 'worm') continue;
+    // auftauchen (0-60), umschauen (60-180), abtauchen (180-240)
+    const up = g.t < 60 ? g.t / 60 : g.t < 180 ? 1 : 1 - (g.t - 180) / 60;
+    const h = up * 44;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(g.x - 40, g.y - 70, 80, 70); ctx.clip();   // nur über dem Sandloch sichtbar
+    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.ellipse(g.x, g.y, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+    const lean = Math.sin(g.t * 0.06) * 8 * (g.t > 60 && g.t < 180 ? 1 : 0.3);
+    ctx.strokeStyle = '#d08a5a'; ctx.lineWidth = 16; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(g.x, g.y + 10); ctx.quadraticCurveTo(g.x - lean, g.y - h * 0.5, g.x + lean, g.y - h); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 2;
+    for (let i = 1; i < 4; i++) { const yy = g.y - h * i / 4; ctx.beginPath(); ctx.moveTo(g.x - 7, yy); ctx.lineTo(g.x + 7, yy); ctx.stroke(); }
+    if (h > 20) {
+      const hx = g.x + lean, hy = g.y - h;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx - 4, hy - 2, 3.5, 0, Math.PI * 2); ctx.arc(hx + 4, hy - 2, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111'; const look = Math.sin(g.t * 0.04) * 1.5;
+      ctx.beginPath(); ctx.arc(hx - 4 + look, hy - 2, 1.6, 0, Math.PI * 2); ctx.arc(hx + 4 + look, hy - 2, 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
