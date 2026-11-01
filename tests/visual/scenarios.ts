@@ -11,6 +11,8 @@ export interface Scenario {
   name: string;
   preset: keyof typeof PRESETS;
   viewport: 'desktop' | 'mobile';
+  /** 'legacy': pixel-compare against legacy HTML; 'ref': compare against stored PNG in __refs__/. */
+  compare: 'legacy' | 'ref';
   run(page: Page): Promise<void>;
 }
 
@@ -57,13 +59,14 @@ const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'des
   name,
   preset: mode === '2p' ? 'twoPlayers' : mode === 'tournament' ? 'tournament' : 'player',
   viewport,
+  compare: 'legacy',
   run: (page) => openSetup(page, mode),
 });
 
 export const SCENARIOS: Scenario[] = [
-  { name: 'onboarding', preset: 'empty', viewport: 'desktop', run: async () => {} },
-  { name: 'main-menu', preset: 'player', viewport: 'desktop', run: async () => {} },
-  { name: 'mode-select', preset: 'player', viewport: 'desktop', run: openModes },
+  { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'legacy', run: async () => {} },
+  { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'legacy', run: async () => {} },
+  { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'legacy', run: openModes },
   setup('setup-bot', 'bot'),
   setup('setup-2p', '2p'),
   setup('setup-bots', 'bots'),
@@ -72,6 +75,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'settings',
     preset: 'player',
     viewport: 'desktop',
+    compare: 'legacy',
     run: async (page) => {
       await click(page, '#m-settings1');
       await tick(page, 2);
@@ -82,6 +86,7 @@ export const SCENARIOS: Scenario[] = [
       name: `profile-${tab}`,
       preset: 'player',
       viewport: 'desktop',
+      compare: 'legacy',
       run: (page) => openProfileTab(page, tab),
     }),
   ),
@@ -89,6 +94,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'credits',
     preset: 'player',
     viewport: 'desktop',
+    compare: 'legacy',
     run: async (page) => {
       await click(page, '#m-credits1');
       await tick(page, 2);
@@ -98,6 +104,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'pause',
     preset: 'player',
     viewport: 'desktop',
+    compare: 'legacy',
     run: async (page) => {
       await startMatch(page, 'bot');
       await tick(page, 30);
@@ -109,6 +116,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'tournament-overlay',
     preset: 'tournament',
     viewport: 'desktop',
+    compare: 'legacy',
     run: async (page) => {
       await openSetup(page, 'tournament');
       await click(page, '#t-start');
@@ -119,12 +127,14 @@ export const SCENARIOS: Scenario[] = [
     name: 'canvas-menu-idle',
     preset: 'player',
     viewport: 'desktop',
+    compare: 'legacy',
     run: (page) => tick(page, 120),
   },
   {
     name: 'canvas-countdown',
     preset: 'player',
     viewport: 'desktop',
+    compare: 'legacy',
     run: async (page) => {
       await startMatch(page, 'bot');
       await tick(page, 20);
@@ -134,6 +144,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'canvas-play-2p',
     preset: 'twoPlayers',
     viewport: 'desktop',
+    compare: 'legacy',
     run: async (page) => {
       await startMatch(page, '2p');
       await tick(page, 100);
@@ -143,6 +154,6 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 100);
     },
   },
-  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', run: async () => {} },
+  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'legacy', run: async () => {} },
   { ...setup('setup-bot-mobile', 'bot', 'mobile') },
 ];

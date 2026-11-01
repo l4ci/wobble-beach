@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { diffPng } from './compare';
@@ -52,14 +52,36 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
   }
 }
 
+const REFS = join(import.meta.dirname, '__refs__');
+
 for (const s of SCENARIOS) {
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
-    const legacy = await capture(browser, info, s, LEGACY);
-    const build = await capture(browser, info, s, BUILD);
     const dir = join(OUT, s.name);
     await mkdir(dir, { recursive: true });
-    await Promise.all([writeFile(join(dir, 'legacy.png'), legacy), writeFile(join(dir, 'build.png'), build)]);
-    const { ratio, diff } = await diffPng(legacy, build);
+    let expected: Buffer;
+    let build: Buffer;
+    if (s.compare === 'legacy') {
+      expected = await capture(browser, info, s, LEGACY);
+      build = await capture(browser, info, s, BUILD);
+      await writeFile(join(dir, 'legacy.png'), expected);
+    } else {
+      build = await capture(browser, info, s, BUILD);
+      const refPath = join(REFS, `${s.name}-${info.project.name}.png`);
+      if (process.env.UPDATE_REFS) {
+        await mkdir(REFS, { recursive: true });
+        await writeFile(refPath, build);
+        console.log(`updated ref ${refPath}`);
+        return;
+      }
+      try {
+        expected = await readFile(refPath);
+      } catch {
+        throw new Error(`missing ref ${refPath}; run pnpm test:visual:refs`);
+      }
+      await writeFile(join(dir, 'ref.png'), expected);
+    }
+    await writeFile(join(dir, 'build.png'), build);
+    const { ratio, diff } = await diffPng(expected, build);
     await writeFile(join(dir, 'diff.png'), diff);
     console.log(`${s.name}: ratio ${ratio.toFixed(6)}`);
     expect(ratio).toBeLessThanOrEqual(THRESHOLD);

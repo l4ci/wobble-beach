@@ -11,3 +11,19 @@ Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag,
 
 Not covered: animation parity. Finite CSS animations are jumped to their end state and infinite ones
 frozen at t=0 before each click and screenshot, so only end states are compared, not keyframes or timing.
+
+## Compare modes
+
+Each scenario sets `compare`:
+
+- `'legacy'`: build vs. legacy HTML, as described above.
+- `'ref'`: build vs. stored PNG `tests/visual/__refs__/<scenario>-<project>.png` (project = `desktop`/`mobile`).
+  Writes `build.png`, `ref.png`, `diff.png` to `__out__/<scenario>/`. A missing ref fails with
+  `missing ref <path>; run pnpm test:visual:refs`.
+
+Regenerate refs with `pnpm test:visual:refs` (builds, then runs Playwright with `UPDATE_REFS=1`).
+With `UPDATE_REFS` set, `'ref'` scenarios write their ref and pass without comparing; `'legacy'`
+scenarios are unaffected. Review the PNG diff before committing refs.
+
+Deviation from the spec: it names a `--update-refs` flag. Playwright rejects unknown CLI flags,
+so an env var plus its own script is used instead.
