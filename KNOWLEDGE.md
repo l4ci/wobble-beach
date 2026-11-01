@@ -99,6 +99,16 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - `snapshotMatch`/`restoreMatch` decken nur den `MatchState` ab. Der Rng läuft daneben: wer bitgleich fortsetzen will, sichert auch `rng.state()` und ruft nach dem Restore `rng.seek()`. `rally-2p` zieht zwischen Tick 300 und 600 keinen Zufall und würde das Fehlen nicht zeigen, der Bots-Lauf zieht 11-mal.
 - JSON macht aus `-0` eine `0` und aus `NaN`/`±Infinity` ein `null`. Der Snapshot verpackt diese Werte deshalb als `{ float: '-0' }`. In `rally-2p` und im Bots-Lauf kommt `-0` nie vor, nur der eigene Test in `snapshot.test.ts` deckt den Fall ab.
 
+## Lockstep (`src/net`)
+
+`src/net` ist browserfrei wie `sim/`; nur der Adapter `channel-broadcast.ts` fasst den Browser an. Die Import-Regeln stehen im Architektur-Test (Abschnitt `net layer`).
+
+- Ein bei Tick t gesampelter Frame läuft bei t + Delay, vorher spielen beide Seiten Idle. Der ausgeführte Log ist also der Input-Log um den Delay verschoben. Das Node-Replay dazu baut `delayedLog` in `tests/engines/rally.ts`.
+- Beide Seiten brauchen denselben Rng-Seed: `restartMatch` zieht sofort, verschiedene Seeds fallen bei der ersten Prüfsumme auf.
+- Die Prüfsumme deckt nur ab, was künftige Ticks bestimmt. Ein manipulierter Frame ohne Wirkung auf den Zustand gilt deshalb nicht als Desync, zum Beispiel `jump` in der Luft, `right` an der Netzkante oder ein `left`, dessen Abweichung vor dem nächsten Vergleich wieder ausgeglichen ist. In `rally-2p` ändern 68 von 91 `left`-Manipulationen den Zustand am nächsten Vergleich und 23 von 91 bei `jump`. Sie werden erkannt, die übrigen sind harmlos.
+- Erkennung dauert höchstens `checksumEvery` + Delay + Latenz in Ticks. Für die 60-Tick-Grenze bleibt die Summe darunter.
+- `BroadcastChannel` puffert nicht: Was vor dem Öffnen des anderen Objekts gesendet wurde, ist weg. Der Tab-Modus des Harness wartet deshalb mit `hello` aufeinander, bevor der erste Tick läuft. Der Handshake aus Scheibe 2 muss das ebenso lösen.
+
 ## Visueller Test (`tests/visual`)
 
 - Vergleicht `dist/index.html` am selben Origin (Port 4173) im selben Chromium entweder mit `legacy/Wobble Beach.html` (`compare: 'legacy'`: Onboarding, Einstellungen, Profil-Szenarien, `setup-2p`, `setup-tournament`) oder mit gespeicherten Bildern in `tests/visual/__refs__` (`compare: 'ref'`, alle übrigen, 16 inkl. der vier `wobble-*`, D29). 23 Pixel-Szenarien, Desktop und Mobile. Refs neu erzeugen: `pnpm test:visual:refs` (setzt `UPDATE_REFS=1`, D30), nur nach gewollter Optik-Änderung und in einem eigenen Commit.
