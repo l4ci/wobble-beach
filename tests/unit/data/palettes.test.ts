@@ -16,8 +16,29 @@ describe('palettes', () => {
       expect(PALETTES[n].patch).toBe(COLORS[n][1]);
     }
   });
-  it('line contrasts with base by at least 1.6', () => {
-    for (const n of COLOR_NAMES) expect(lum(PALETTES[n].base) / lum(PALETTES[n].line)).toBeGreaterThanOrEqual(1.6);
+  it('offers 21 colours in template order, the 9 original ones first', () => {
+    expect(COLOR_NAMES).toEqual([
+      'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß',
+      'Hellblau', 'Mint', 'Rosa', 'Koralle', 'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
+    ]);
+    expect(COLORS['Hellblau']).toEqual(['#7fd3ff', '#c6ecff']);
+    expect(COLORS['Schwarz']).toEqual(['#2a2d3a', '#5c6070']);
+  });
+  it('line contrasts with base by at least 1.6 (either direction)', () => {
+    for (const n of COLOR_NAMES) {
+      const a = lum(PALETTES[n].base), b = lum(PALETTES[n].line);
+      expect(Math.max(a, b) / Math.min(a, b), n).toBeGreaterThanOrEqual(1.6);
+    }
+  });
+  it('Hellblau and Mint pin a darker outline because the formula is too faint', () => {
+    expect(PALETTES['Hellblau']).toMatchObject({ line: '#0096e5', gloss: true });
+    expect(PALETTES['Mint']).toMatchObject({ line: '#09bf7f', gloss: true });
+  });
+  it('Schwarz uses a fixed light outline and no gloss', () => {
+    expect(PALETTES['Schwarz']).toMatchObject({ line: '#d8dce6', shade: '#1a1c26', gloss: false });
+  });
+  it('Grau follows the formula', () => {
+    expect(PALETTES['Grau']).toMatchObject({ line: '#52667e', shade: '#6c7b8d', gloss: true });
   });
   it('Weiß uses the fixed grey outline and no gloss', () => {
     expect(PALETTES['Weiß']).toMatchObject({ line: '#9aa3ad', shade: '#d6dde4', gloss: false });
