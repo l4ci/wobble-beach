@@ -3,6 +3,7 @@ import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
 import type { SaveRepository, SaveResult } from './repository';
+import type { DocKey } from './sync-protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
@@ -94,6 +95,20 @@ export class KvRepository implements SaveRepository {
 
   async deleteStats(profileId: string): Promise<SaveResult> {
     try { this.kv.remove(KEYS.stats(profileId)); return OK; } catch { return LOCAL; }
+  }
+
+  /**
+   * Raw presence of a synced document for the cloud layer: decided by the stored key, never by decoded defaults.
+   * Throws when the store cannot be read. A profile is present when `bv.identities` (or an uncommitted migration) lists it.
+   */
+  hasDoc(key: DocKey): boolean {
+    const i = key.indexOf(':');
+    const kind = key.slice(0, i), id = key.slice(i + 1);
+    if (kind === 'stats') return this.kv.get(KEYS.stats(id)) !== null || !!this.pending?.stats[id];
+    if (kind === 'streak') return this.kv.get(KEYS.streak(Number(id))) !== null;
+    const raw = this.kv.get(KEYS.identities);
+    const list = raw !== null ? decodeProfiles(raw, null, this.genId).profiles : this.pending?.profiles ?? [];
+    return list.some(p => p.id === id);
   }
 
   async loadStreak(level: number): Promise<Streak> {

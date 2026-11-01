@@ -1,7 +1,6 @@
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
-import { newProfileStats } from '../profile/model';
 import { validateDoc } from './sync-docs';
 import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
@@ -14,6 +13,8 @@ export interface SyncTransport { push(docs: SyncDoc[]): Promise<PushResult> }
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
 export interface SyncEnv { clock(): number; schedule(ms: number, fn: () => void): void }
 export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
+/** Raw presence of a document in the store under the inner repository; throws when the store cannot be read. */
+export interface DocPresence { hasDoc(key: DocKey): boolean }
 
 /** The document's own `updatedAt` plus a hash of the body it was stamped with (`'del'` for a tombstone). */
 interface Stamp { t: number; h: string }
@@ -34,8 +35,8 @@ const DEL = 'del';
  * flag and no time. Marks are written ahead of the document (set-union, never rolled back: an extra mark is harmless).
  * Everything else is derived at push time under the lock: a document absent locally is a tombstone, otherwise its body
  * goes out with the `updatedAt` it was stamped with on save (`stamps`). A stale mark on an unchanged document therefore
- * pushes the same body and stamp, which server LWW treats as a no-op. A body whose hash no longer matches its stamp
- * (a crash between document write and stamp) gets a fresh stamp.
+ * pushes the same body and stamp, which server LWW treats as a no-op. Absence is the raw key missing locally
+ * (`hasDoc`), never a body equal to defaults; a key whose read throws is skipped and stays marked.
  */
 export class SyncingRepository implements SaveRepository {
   private dirty = new Map<DocKey, number>(); // key -> mark version
@@ -54,7 +55,7 @@ export class SyncingRepository implements SaveRepository {
   private lock: Promise<unknown> = Promise.resolve();
 
   constructor(
-    private readonly inner: SaveRepository,
+    private readonly inner: SaveRepository & DocPresence,
     private readonly meta: KeyValueStore,
     private readonly transport: SyncTransport,
     private readonly env: SyncEnv,
@@ -152,7 +153,8 @@ export class SyncingRepository implements SaveRepository {
     const profiles = changes.some(c => !c.del && c.key.startsWith('profile:')) ? (await this.inner.loadProfiles()).profiles : [];
     for (const { key, del, t } of changes) {
       if (del) { this.stamps.set(key, { t, h: DEL }); continue; }
-      const body = await this.current(key, profiles);
+      let body: unknown;
+      try { body = await this.current(key, profiles); } catch { continue; }
       if (body != null) this.stamps.set(key, { t, h: hash(body) });
     }
     this.writeOutbox();
@@ -170,7 +172,10 @@ export class SyncingRepository implements SaveRepository {
         this.rerun = false;
         const { sent, docs } = await this.serial(() => this.snapshotDocs());
         if (sent.size === 0) return;
-        if (docs.length === 0) continue;
+        if (docs.length === 0) {
+          if ([...sent].some(([k, v]) => this.dirty.get(k) === v)) { this.fail(null); return; } // only unreadable keys left
+          continue;
+        }
         const { reply, error } = await this.send(docs);
         const settled = await this.settle(sent, reply);
         if (error) { this.fail(error); return; }
@@ -188,31 +193,35 @@ export class SyncingRepository implements SaveRepository {
     const profiles = [...sent.keys()].some(k => k.startsWith('profile:')) ? (await this.inner.loadProfiles()).profiles : [];
     let stampsChanged = false;
     for (const [key, version] of sent) {
-      const body = await this.current(key, profiles);
+      let body: unknown;
+      try { body = await this.current(key, profiles); } catch { continue; } // unreadable: stays marked, settle reports the push failing
       if (body === undefined) { this.dropIfUnchanged(key, version); stampsChanged = true; continue; } // cannot be pushed
       const known = this.stamps.get(key);
       const h = body === null ? DEL : hash(body);
-      let t: number;
-      if (known && known.h === h) t = known.t;
-      else { t = this.bump(); this.stamps.set(key, { t, h }); stampsChanged = true; }
+      // Never mint a fresh stamp here: an unstamped body (crash before the stamp write, or never stamped) could be older
+      // than another device's edit and would beat it under LWW. It goes out with the last known stamp, or 0 without one,
+      // so at worst the one save whose stamp was lost loses to the cloud.
+      const t = known?.t ?? 0;
+      if (!known || known.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
       docs.push({ key, body, updatedAt: t });
     }
     if (stampsChanged) this.writeOutbox();
     return { sent, docs };
   }
 
-  /** Validated local body of a key; `null` = absent locally (tombstone); `undefined` = invalid, never pushed. */
+  /**
+   * Validated local body of a key; `null` = raw key absent locally (tombstone); `undefined` = invalid, never pushed.
+   * Throws when the key cannot be read: loads fall back to defaults, so only the raw presence check decides absence.
+   */
   private async current(key: DocKey, profiles: Profile[]): Promise<unknown | null | undefined> {
+    if (!this.inner.hasDoc(key)) return null;
     const [kind, id] = split(key);
-    let body: unknown | null;
-    if (kind === 'profile') body = profiles.find(p => p.id === id) ?? null;
-    else if (kind === 'streak') body = await this.inner.loadStreak(Number(id));
-    else {
-      const st = await this.inner.loadStats(id);
-      // loadStats cannot tell "absent" from "defaults": defaults without a live stamp of their own mean the document is gone.
-      body = isDefaultStats(st) && this.stamps.get(key)?.h !== hash(st) ? null : st;
-    }
-    if (body === null) return null;
+    let body: unknown;
+    if (kind === 'profile') {
+      body = profiles.find(p => p.id === id);
+      if (body === undefined) throw new Error(`${key} listed but not loaded`); // the list read failed: skip, do not drop
+    } else if (kind === 'streak') body = await this.inner.loadStreak(Number(id));
+    else body = await this.inner.loadStats(id);
     const doc = validateDoc({ key, body, updatedAt: 0 });
     return doc ? doc.body : undefined;
   }
@@ -239,7 +248,11 @@ export class SyncingRepository implements SaveRepository {
   private async settle(sent: Map<DocKey, number>, reply: PushResult): Promise<boolean> {
     const answered = new Set<DocKey>();
     let adoptedAll = true;
-    for (const key of reply.accepted) { answered.add(key); this.dropIfUnchanged(key, sent.get(key)); }
+    for (const key of reply.accepted) {
+      answered.add(key);
+      this.dropIfUnchanged(key, sent.get(key));
+      if (!this.dirty.has(key) && this.stamps.get(key)?.h === DEL) this.stamps.delete(key); // acknowledged tombstone
+    }
     for (const candidate of reply.rejected) {
       const server = validateDoc(candidate);
       if (!server) continue;
@@ -355,7 +368,6 @@ const split = (key: DocKey): ['profile' | 'stats' | 'streak', string] => {
   return [key.slice(0, i) as 'profile' | 'stats' | 'streak', key.slice(i + 1)];
 };
 const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
-const isDefaultStats = (s: ProfileStats): boolean => JSON.stringify(s) === JSON.stringify(newProfileStats());
 
 /** Non-cryptographic 53-bit string hash (cyrb53): detects "body changed since it was stamped". */
 function hash(body: unknown): string {

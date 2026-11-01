@@ -256,6 +256,82 @@ describe('SyncingRepository profiles and stats', () => {
     await repo.flush();
     expect((transport.server.get('stats:p')!.body as { games: number }).games).toBe(2);
   });
+
+  it('a document without a stamp is pushed with updatedAt 0, never a fresh time', async () => {
+    const { inner, meta, transport, env, restart } = setup();
+    await inner.saveStreak(2, { cur: 1, best: 1 }); // written, but the stamp never was (crash)
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['streak:2'] }));
+    env.now = 5000;
+    await restart().flush();
+    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 0 }]]);
+  });
+
+  it('a body whose hash no longer matches its stamp is pushed with the stored stamp time', async () => {
+    const { repo, inner, meta, transport, env, restart } = setup();
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush();
+    await inner.saveStreak(2, { cur: 6, best: 6 }); // crash between document write and stamp; the mark is durable
+    meta.m.set('bv.sync', JSON.stringify({ ...JSON.parse(meta.m.get('bv.sync')!), keys: ['streak:2'] }));
+    env.now = 9000;
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 1000 }]);
+  });
+
+  it('saving default stats pushes the body, not a tombstone, even when the stamp is lost', async () => {
+    const { repo, meta, transport, env, restart } = setup();
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    await repo.flush();
+    env.now = 2000;
+    await repo.saveStats('p', newProfileStats());
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['stats:p'] }));
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'stats:p', body: newProfileStats(), updatedAt: 0 }]);
+    expect(transport.server.get('stats:p')!.body).not.toBeNull();
+  });
+
+  it('a raw read that throws keeps the mark, pushes nothing for the key and never tombstones it', async () => {
+    const m = new Map<string, string>(); let broken = false;
+    const inner = new MemoryRepository(gid, { get: k => { if (broken && k === 'bv.stats.p') throw new Error('io'); return m.get(k) ?? null; }, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
+    const { repo, transport, env, dirty } = setup({ inner });
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    await repo.flush();
+    const pushed = transport.pushes.length;
+    await repo.saveStats('p', { ...newProfileStats(), games: 4 });
+    broken = true;
+    await repo.flush();
+    expect(transport.pushes).toHaveLength(pushed);
+    expect(dirty()).toEqual(['stats:p']);
+    expect((transport.server.get('stats:p')!.body as { games: number }).games).toBe(3);
+    expect(env.timers).not.toHaveLength(0); // a retry is pending
+    broken = false;
+    await env.fire();
+    expect((transport.server.get('stats:p')!.body as { games: number }).games).toBe(4);
+    expect(dirty()).toEqual([]);
+  });
+
+  it('an unreadable profile list does not tombstone marked profiles', async () => {
+    const m = new Map<string, string>(); let broken = false;
+    const inner = new MemoryRepository(gid, { get: k => { if (broken && k === 'bv.identities') throw new Error('io'); return m.get(k) ?? null; }, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
+    const { repo, transport, dirty } = setup({ inner });
+    await repo.saveProfiles([profile('a')], 'a');
+    await repo.flush();
+    await repo.saveProfiles([profile('a', 'renamed')], 'a');
+    broken = true;
+    await repo.flush();
+    expect(transport.server.get('profile:a')!.body).toEqual(profile('a'));
+    expect(dirty()).toEqual(['profile:a']);
+  });
+
+  it('drops the stamp of a tombstone once the server acknowledged it', async () => {
+    const { repo, meta, env } = setup();
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    await repo.flush();
+    env.now = 4000;
+    await repo.deleteStats('p');
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p']).toEqual({ t: 4000, h: 'del' });
+    await repo.flush();
+    expect(meta.m.get('bv.sync')).toBeUndefined();
+  });
 });
 
 describe('SyncingRepository rejected documents', () => {
