@@ -32,9 +32,9 @@ const SLOTS: readonly { slot: ItemSlot; label: string; ic: string }[] = [
   { slot: 'waist', label: 'Hüfte', ic: '🌺' },
 ];
 
-const PART_LABEL: Record<string, string> = { bumps: 'Noppen', plain: 'Glatt', sunglasses: 'Sonnenbrille', cap: 'Kappe', headband: 'Stirnband', napoleon: 'Zweispitz', crown: 'Krone', pirate: 'Piratenhut', bikehelmet: 'Fahrradhelm', soldierhelmet: 'Soldatenhelm', wizard: 'Zauberhut', lei: 'Blumenkette' };
+const PART_LABEL: Record<string, string> = { bumps: 'Noppen', plain: 'Glatt', sunglasses: 'Sonnenbrille', cap: 'Kappe', headband: 'Stirnband', napoleon: 'Zweispitz', crown: 'Krone', pirate: 'Piratenhut', bikehelmet: 'Fahrradhelm', soldierhelmet: 'Soldatenhelm', wizard: 'Zauberhut', lei: 'Blumenkette', piratebelt: 'Piratengürtel', leatherbelt: 'Ledergürtel' };
 /** Farbe des Basis-Punkts: die Standardfarbe, die das Teil ohne Variante zeichnet. */
-const BASE_DOT: Record<string, string> = { sunglasses: '#1b1b22', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43' };
+const BASE_DOT: Record<string, string> = { sunglasses: '#1b1b22', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43', piratebelt: '#d63a3a', leatherbelt: '#c58b4a' };
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
