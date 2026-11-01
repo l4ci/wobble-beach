@@ -9,4 +9,6 @@ export const KEYS = {
   nestedProfiles: 'bv.profiles',
   legacyProfile: 'bv.profile',
   streak: (level: number) => `bv.streak.${level}`,
+  /** Sync outbox (dirty documents); device-local metadata, never synced itself. */
+  sync: 'bv.sync',
 } as const;
