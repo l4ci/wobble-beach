@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ACH } from '../../../src/data/achievements';
-import { achTier, checkAchievements } from '../../../src/profile/achievements';
+import { achTier, achTiers, unlocksBetween } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
-import type { Profile } from '../../../src/profile/model';
 
-const mk = (): Profile => ({ id: 'x', name: 'Ann', color: 'Orange', device: 'auto', ball: 'random', country: 'DE', stats: newProfileStats(), skin: { id: 'bumps', parts: [] }, ach: {} });
 const def = (id: string) => ACH.find(a => a.id === id)!;
 
 describe('achTier', () => {
@@ -17,20 +15,23 @@ describe('achTier', () => {
   });
 });
 
-describe('checkAchievements', () => {
-  it('returns only newly unlocked (and writes p.ach)', () => {
-    const p = mk(); p.stats.games = 10; p.stats.wins = 1;
-    const u = checkAchievements(p, false);
+describe('unlocksBetween', () => {
+  it('returns only newly reached tiers; same stats give []', () => {
+    const st = newProfileStats();
+    const before = achTiers(st);
+    st.games = 10; st.wins = 1;
+    const u = unlocksBetween(before, st, 'Ann', false);
     expect(u.map(x => x.id)).toEqual(['games', 'wins']);
     expect(u[0]).toMatchObject({ tier: 1, title: 'Warmgespielt', icon: '🏖', sub: 'Spiele · 10' });
-    expect(p.ach).toEqual({ games: 1, wins: 1 });
-    expect(checkAchievements(p, false)).toEqual([]);
-    p.stats.games = 50;
-    expect(checkAchievements(p, false).map(x => x.title)).toEqual(['Stammgast']);
+    expect(unlocksBetween(achTiers(st), st, 'Ann', false)).toEqual([]);
+    const b2 = achTiers(st);
+    st.games = 50;
+    expect(unlocksBetween(b2, st, 'Ann', false).map(x => x.title)).toEqual(['Stammgast']);
   });
   it('prefixes name, hides secret detail, formats time', () => {
-    const p = mk(); p.stats.secret.owl = 1; p.stats.seconds = 3600;
-    const u = checkAchievements(p, true);
+    const st = newProfileStats(); const before = achTiers(st);
+    st.secret.owl = 1; st.seconds = 3600;
+    const u = unlocksBetween(before, st, 'Ann', true);
     expect(u.find(x => x.id === 'owl')!.sub).toBe('Ann · Geheimer Erfolg freigeschaltet');
     expect(u.find(x => x.id === 'time')!.sub).toBe('Ann · Spielzeit · 1 h 0 min');
   });

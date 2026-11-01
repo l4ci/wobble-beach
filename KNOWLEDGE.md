@@ -10,7 +10,7 @@ Schichten und Import-Richtung. Durchgesetzt von `tests/unit/architecture/import-
 |---|---|
 | `config`, `data` | Konstanten, Regeln, Farben, Namen, Sprüche, Erfolge. Reine Daten. |
 | `sim` | Deterministische Simulation (Blob, Ball, Kollision, Regeln, Match, Bot). Kein DOM, kein Browser-API. |
-| `storage` | `SaveRepository` (7 Methoden), localStorage- und Memory-Implementierung, Codecs mit Validierung und Migration. |
+| `storage` | `SaveRepository` (10 Methoden), localStorage- und Memory-Implementierung, Codecs mit Validierung und Migration. |
 | `tournament`, `profile` | Turnier- und Profilmodell, Bracket, Erfolge, Statistik. Browserfrei. |
 | `game` | `state.ts` (App-Zustand), `session.ts`, `effects-bridge.ts`, `loop.ts`, `settings-store.ts`. Browserfrei, nur `loop.ts` darf `requestAnimationFrame`. |
 | `render`, `fx`, `audio`, `input` | Canvas, Partikel/Gimmicks, WebAudio, Tastatur/Zeiger/Sticks. Kennen weder `ui` noch `game`. |
@@ -19,7 +19,7 @@ Schichten und Import-Richtung. Durchgesetzt von `tests/unit/architecture/import-
 
 Sim-Reinheit: `src/sim` zieht Zufall nur über den injizierten `Rng` (drei Stellen: `bot.ts` zweimal, `match.ts` einmal). Die einzige `Math.random`-Quelle in `src/sim` ist `sim/rng.ts` (`mathRng`). `game/`, `fx/` und `render/` erhalten `rand`/`Rng` von `app/`. `ui/screens/*`, `audio/context.ts` und `app/` rufen `Math.random` direkt auf (nach den Architekturregeln erlaubt). Die einzige localStorage-Bindung ist `storage/local-storage-repository.ts`.
 
-Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10).
+Persistenz: alles über `SaveRepository`. Die Codecs (`settings-codec`, `profile-codec`) validieren und migrieren; Aufrufer bekommen immer gültige Daten (D10). Profile sind reine Identität (`bv.identities`), Statistik liegt je Profil in `bv.stats.<id>` (`stats-codec`), Erfolge werden nur aus der Statistik abgeleitet (`achTiers`/`unlocksBetween`). `bv.profiles` und `bv.profile` sind eingefrorene Migrationsquellen: `KvRepository.loadProfiles` migriert einmalig, `bv.identities` ist der Commit-Marker, die Quellen werden nie geschrieben (ein Revert liest sie weiter).
 
 UI: Router + Screens + Komponenten. Ein Screen ist Template + Handler + `render()`, Full-Re-Render wie im Original (D03).
 

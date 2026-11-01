@@ -5,7 +5,7 @@ export class MemoryRepository extends KvRepository {
 
   constructor(genId: () => string) {
     const map = new Map<string, string>();
-    super({ get: (k) => map.get(k) ?? null, set: (k, v) => { map.set(k, v); } }, genId);
+    super({ get: (k) => map.get(k) ?? null, set: (k, v) => { map.set(k, v); }, remove: (k) => { map.delete(k); } }, genId);
     this.map = map;
   }
 

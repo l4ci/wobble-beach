@@ -86,17 +86,16 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     chips($('pf-color'), colorOptions(ctx, null).filter(o => o.value !== 'random'), profile.color, v => { profile.color = v; a.saveProfile(); a.applyProfileToPlayer1(); a.applyColors(false); });
     chips($('pf-ball'), ballOptions(ctx), profile.ball, v => { profile.ball = v; a.saveProfile(); a.applyBallChoice(v); });
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
-    const st = profile.stats, q = st.games ? Math.round(100 * st.wins / st.games) : 0;
+    const st = s.stats[profile.id], q = st.games ? Math.round(100 * st.wins / st.games) : 0;
     const cell = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
     $('pf-stats').innerHTML = cell(st.games, 'Spiele') + cell(st.wins, 'Siege') + cell(st.losses, 'Niederlagen') + cell(q + ' %', 'Siegquote') +
       cell(`${st.points} : ${st.pointsAgainst}`, 'Punkte') + cell(st.touches, 'Ballkontakte') + cell(st.smashes, 'Schmetterbälle') + cell(st.faults, 'Vierfach-Fehler') +
       cell(st.longestRally, 'Längster Ballwechsel') + cell(st.bestStreak, 'Beste Serie') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'Bot-Siege L·M·S') +
       cell(`${st.tournamentWins}/${st.tournaments}`, 'Turniersiege') + cell(fmtTime(st.seconds), 'Spielzeit');
-    a.checkAchievements(true);
-    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, profile.stats), 0);
+    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
     $('pf-achcount').textContent = `${got} / ${total} Stufen`;
     $('pf-ach').innerHTML = ACH.map(ac => {
-      const t = achTier(ac, profile.stats), v = ac.val(profile.stats), maxed = t >= ac.tiers.length;
+      const t = achTier(ac, st), v = ac.val(st), maxed = t >= ac.tiers.length;
       const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[t][0], prevN = t > 0 ? ac.tiers[t - 1][0] : 0;
       const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
       const f = ac.fmt || ((x: number) => x);
@@ -133,7 +132,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   $('pf-name').addEventListener('input', e => { const profile = s.profile!; const v = (e.target as HTMLInputElement).value.trim(); if (v) { profile.name = v.slice(0, 18); a.saveProfile(); if (s.mode !== '2p') a.applyProfileToPlayer1(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + profile.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; s.profile!.name = randomName(Math.random); a.saveProfile(); a.applyProfileToPlayer1(); renderProfile(); });
   $('pf-country').addEventListener('change', e => { s.profile!.country = (e.target as HTMLSelectElement).value; a.saveProfile(); });
-  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { const profile = s.profile!; profile.stats = newProfileStats(); profile.ach = {}; a.saveProfile(); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
+  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { const profile = s.profile!; s.stats[profile.id] = newProfileStats(); a.saveStats(profile.id); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
   setupConfirm('pf-del', 'Wirklich löschen', () => {
     if (s.profiles.length < 2) return;
     const gone = a.deleteActiveProfile();

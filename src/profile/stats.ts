@@ -1,6 +1,6 @@
 import type { GameMode } from '../config/rules';
 import type { MatchStats } from '../sim/types';
-import type { Profile } from '../storage/types';
+import type { ProfileStats } from '../storage/types';
 
 export interface MatchResult {
   winner: 0 | 1;
@@ -17,14 +17,14 @@ export interface MatchResult {
   hour: number;
 }
 
-export function bumpSecret(p: Profile, key: string, n = 1): void {
-  p.stats.secret = p.stats.secret || {};
-  p.stats.secret[key] = (p.stats.secret[key] || 0) + n;
+export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
+  st.secret = st.secret || {};
+  st.secret[key] = (st.secret[key] || 0) + n;
 }
 
 /** Records one finished game for the profile playing `side`. No save, no achievements check. */
-export function recordProfileSide(p: Profile, side: 0 | 1, r: MatchResult): void {
-  const st = p.stats, won = r.winner === side, other = 1 - side;
+export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult): void {
+  const won = r.winner === side, other = 1 - side;
   st.games++;
   if (won) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else { st.losses++; st.streak = 0; }
   st.points += r.score[side]; st.pointsAgainst += r.score[other];

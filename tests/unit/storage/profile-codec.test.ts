@@ -1,34 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { decodeProfiles, encodeProfiles, normProfile, newProfileStats } from '../../../src/storage/profile-codec';
+import { decodeProfiles, encodeProfiles, normProfile, newProfileStats, splitNestedProfiles } from '../../../src/storage/profile-codec';
 import { fixture } from './fixtures';
 
 let n = 0;
 const id = () => `gen${++n}`;
 
 describe('profile codec', () => {
-  it('migrates bv.profile into bv.profiles (active id = migrated id)', () => {
-    const r = decodeProfiles(null, fixture('legacy-single-profile.json'), null, id);
+  it('splitNestedProfiles: single legacy profile yields identity + stats', () => {
+    const r = splitNestedProfiles(null, fixture('legacy-single-profile.json'), id);
     expect(r.profiles).toHaveLength(1);
     expect(r.profiles[0].name).toBe('Alt');
-    expect(r.profiles[0].stats.games).toBe(3);
-    expect(r.activeId).toBe(r.profiles[0].id);
+    expect(r.stats[r.profiles[0].id]).toEqual({ ...newProfileStats(), games: 3, wins: 2 });
   });
-  it('picks the stored active profile, else the first', () => {
-    const raw = fixture('profiles-two.json');
-    expect(decodeProfiles(raw, null, 'prof0002', id).activeId).toBe('prof0002');
-    expect(decodeProfiles(raw, null, '', id).activeId).toBe('prof0001');
-    expect(decodeProfiles(raw, null, 'gone', id).activeId).toBe('prof0001');
+  it('splitNestedProfiles: nested fixture keeps today\'s Object.assign merge', () => {
+    const r = splitNestedProfiles(fixture('profiles-two.json'), null, id);
+    expect(r.profiles.map(p => p.id)).toEqual(['prof0001', 'prof0002']);
+    expect(r.stats.prof0001).toEqual(newProfileStats());
+    expect(r.stats.prof0002).toEqual({ ...newProfileStats(), games: 5 });
   });
-  it('nothing stored -> empty, corrupt -> empty', () => {
-    expect(decodeProfiles(null, null, null, id)).toEqual({ profiles: [], activeId: null });
-    expect(decodeProfiles('{bad', null, null, id)).toEqual({ profiles: [], activeId: null });
+  it('splitNestedProfiles: nothing / corrupt -> empty', () => {
+    expect(splitNestedProfiles(null, null, id)).toEqual({ profiles: [], stats: {} });
+    expect(splitNestedProfiles('{bad', null, id)).toEqual({ profiles: [], stats: {} });
   });
-  it('normProfile fills missing stats fields and fixes bad color', () => {
-    const p = normProfile({ name: 'X'.repeat(30), color: 'Nope', stats: { games: 4 } }, id)!;
+  it('decodeProfiles picks the stored active profile, else the first', () => {
+    const { profiles } = splitNestedProfiles(fixture('profiles-two.json'), null, id);
+    const raw = encodeProfiles(profiles);
+    expect(decodeProfiles(raw, 'prof0002', id).activeId).toBe('prof0002');
+    expect(decodeProfiles(raw, '', id).activeId).toBe('prof0001');
+    expect(decodeProfiles(raw, 'gone', id).activeId).toBe('prof0001');
+  });
+  it('decodeProfiles: nothing stored -> empty, corrupt -> empty', () => {
+    expect(decodeProfiles(null, null, id)).toEqual({ profiles: [], activeId: null });
+    expect(decodeProfiles('{bad', null, id)).toEqual({ profiles: [], activeId: null });
+  });
+  it('normProfile fixes bad color and has exactly the identity keys (leftover stats/ach/unknown ignored)', () => {
+    const p = normProfile({ name: 'X'.repeat(30), color: 'Nope', stats: { games: 4 }, ach: { games: 2 }, junk: 1 }, id)!;
     expect(p.color).toBe('Orange');
     expect(p.name).toHaveLength(18);
-    expect(p.stats).toEqual({ ...newProfileStats(), games: 4 });
-    expect(p).toMatchObject({ device: 'auto', ball: 'random', country: 'DE', ach: {} });
+    expect(Object.keys(p).sort()).toEqual(['ball', 'color', 'country', 'device', 'id', 'name', 'skin']);
+    expect(p).toMatchObject({ device: 'auto', ball: 'random', country: 'DE' });
     expect(p.id).toMatch(/^gen/);
   });
   it('normProfile rejects nameless entries; ball 0 is kept', () => {
@@ -37,8 +47,8 @@ describe('profile codec', () => {
     expect(normProfile({ name: 'A', ball: 0 }, id)!.ball).toBe(0);
   });
   it('encode round-trips normalized profiles', () => {
-    const { profiles } = decodeProfiles(fixture('profiles-two.json'), null, null, id);
-    expect(decodeProfiles(encodeProfiles(profiles), null, null, id).profiles).toEqual(profiles);
+    const { profiles } = splitNestedProfiles(fixture('profiles-two.json'), null, id);
+    expect(decodeProfiles(encodeProfiles(profiles), null, id).profiles).toEqual(profiles);
   });
   it('skin defaults when missing or invalid, filters parts, round-trips', () => {
     const def = { id: 'bumps', parts: [] };
@@ -48,7 +58,7 @@ describe('profile codec', () => {
     expect(normProfile({ name: 'A', skin: 'x' }, id)!.skin).toEqual(def);
     const p = normProfile({ name: 'A', skin: { id: 'plain', parts: ['cap', 3] } }, id)!;
     expect(p.skin).toEqual({ id: 'plain', parts: ['cap'] });
-    const r = decodeProfiles(encodeProfiles([p]), null, null, id);
+    const r = decodeProfiles(encodeProfiles([p]), null, id);
     expect(r.profiles[0].skin).toEqual({ id: 'plain', parts: ['cap'] });
   });
 });

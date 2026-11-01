@@ -1,4 +1,4 @@
-import type { Profile, Settings, Streak, TourPlayerSeed } from './types';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
 
 export interface SaveRepository {
   /** null = nothing stored. `defaults` supplies every field that is missing or invalid. */
@@ -8,6 +8,10 @@ export interface SaveRepository {
   saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<void>;
   loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }>;
   saveProfiles(profiles: Profile[], activeId: string | null): Promise<void>;
+  /** Defaults when absent or corrupt. */
+  loadStats(profileId: string): Promise<ProfileStats>;
+  saveStats(profileId: string, s: ProfileStats): Promise<void>;
+  deleteStats(profileId: string): Promise<void>;
   loadStreak(level: number): Promise<Streak>;
   saveStreak(level: number, s: Streak): Promise<void>;
 }
