@@ -1,0 +1,61 @@
+import type { ScreenRouter } from './router';
+import { $ } from './dom';
+
+export interface MenuKeyboard {
+  menuKey(e: KeyboardEvent): void;
+  kbRefocus(): void;
+}
+
+// Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
+export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): MenuKeyboard {
+  function visibleView(): HTMLElement | null {
+    const id = router.visible();
+    return id ? $(id) : null;
+  }
+  function menuFocusables(v: HTMLElement): HTMLElement[] {
+    return ([...v.querySelectorAll('button, input, select, [tabindex="0"]')] as HTMLElement[]).filter(el => {
+      if ((el as HTMLButtonElement).disabled || el.closest('[hidden]')) return false;
+      const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    });
+  }
+  function primaryOf(v: HTMLElement): HTMLElement | null {
+    const p = router.primaryOf(v.id);
+    if (!p) return null;
+    return typeof p === 'function' ? p(v) : $(p);
+  }
+  // Nach einem Ansichtswechsel per Tastatur: Fokus gleich auf das Hauptelement der neuen Ansicht setzen
+  function kbRefocus(): void {
+    if (!menuEl.classList.contains('kb')) return;
+    setTimeout(() => { const v = visibleView(); if (!v) return; const p = primaryOf(v); const items = menuFocusables(v); const t = p && items.includes(p) ? p : items[0]; if (t) t.focus(); }, 30);
+  }
+  function menuKey(e: KeyboardEvent): void {
+    const v = visibleView(); if (!v) return;
+    const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const cur = document.activeElement && v.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') { kbRefocus(); return; }   // Buttons: nativ
+      const p = primaryOf(v); if (p && !(p as HTMLButtonElement).disabled) { e.preventDefault(); p.click(); kbRefocus(); }
+      return;
+    }
+    if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
+    const d = dirs[e.code]; if (!d) return;
+    e.preventDefault();
+    const items = menuFocusables(v); if (!items.length) return;
+    if (!cur) { const p0 = primaryOf(v); (p0 && items.includes(p0) ? p0 : items[0]).focus(); menuEl.classList.add('kb'); return; }
+    const cr = cur.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+    let best: HTMLElement | null = null, bestScore = Infinity;
+    for (const el of items) {
+      if (el === cur) continue;
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const dx = x - cx, dy = y - cy;
+      const along = dx * d[0] + dy * d[1], across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
+      if (along < 4) continue;                                   // liegt nicht in dieser Richtung
+      // Überlappung auf der Querachse bevorzugen (gleiche Zeile/Spalte), sonst Entfernung
+      const overlap = d[0] ? Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top) : Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
+      const score = along + across * (overlap > 0 ? 0.3 : 2.5);
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
+  }
+  return { menuKey, kbRefocus };
+}

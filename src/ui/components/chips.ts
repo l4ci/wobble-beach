@@ -1,0 +1,21 @@
+export interface ChipOption {
+  value: unknown; label: string; cls?: string; color?: string; img?: string; title?: string; disabled?: boolean;
+}
+
+// Wird einmal von app.js gesetzt: läuft nach jedem Klick NACH onPick (saveSettings + passende Ansicht neu zeichnen)
+let afterPick: (el: HTMLElement) => void = () => {};
+export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): void { afterPick = cfg.afterPick; }
+
+export function chips(el: HTMLElement, options: ChipOption[], value: unknown, onPick: (v: any) => void, locked?: boolean): void {
+  el.innerHTML = ''; el.classList.toggle('locked', !!locked);
+  for (const o of options) {
+    const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
+    b.textContent = o.label; if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
+    if (o.disabled) { b.disabled = true; b.classList.add('off'); b.title += ' (vom anderen Spieler belegt)'; }
+    b.addEventListener('click', () => { onPick(o.value); afterPick(el); });
+    el.appendChild(b);
+  }
+}
+export function mkChip(label: string, fn: (e: MouseEvent) => void, title?: string): HTMLButtonElement {
+  const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; if (title) b.title = title; b.addEventListener('click', fn); return b;
+}
