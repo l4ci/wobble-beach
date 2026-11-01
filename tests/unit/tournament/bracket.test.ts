@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COLOR_NAMES } from '../../../src/data/colors';
 import { seededRng } from '../../../src/sim/rng';
 import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, resolveBracket, roundName, tourRandomColors } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
@@ -204,7 +205,8 @@ describe('colors', () => {
     expect(t.players[2].color).toBe('Blau');
   });
   it('random colors only when players exceed palette', () => {
-    expect(tourRandomColors(make(9, 'single').players)).toBe(false);
-    expect(tourRandomColors(make(10, 'single').players)).toBe(true);
+    const n = COLOR_NAMES.length;
+    expect(tourRandomColors(make(n, 'single').players)).toBe(false);
+    expect(tourRandomColors(make(n + 1, 'single').players)).toBe(true);
   });
 });

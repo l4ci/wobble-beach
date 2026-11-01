@@ -1,3 +1,4 @@
+import type { TouchJump } from '../../storage/types';
 import { insertBefore } from './types';
 
 const HTML = `<div id="ctrlhint" class="off">
@@ -6,6 +7,7 @@ const HTML = `<div id="ctrlhint" class="off">
     <div class="keys kbonly"><div class="key">←</div><div class="key">→</div><div class="key" title="Linke Maustaste halten">🖱 halten</div></div>
     <div class="keys padonly"><div class="key">🎮 Stick / D-Pad</div></div>
     <span>Bewegen</span>
+    <span class="tjs">Stick nach oben = Springen</span>
   </div>
   <div class="hintbox" id="hintR">
     <div class="ghostjump touchonly">⤒</div>
@@ -21,6 +23,8 @@ export interface ControlHintHandle {
   flash(visible: boolean): void;
   /** Zeigt Gamepad- statt Tasten-/Stick-Hinweis, solange ein Gamepad eine Seite steuert. */
   setGamepad(active: boolean): void;
+  /** Touch-Variante des Sprungs (#131): bei „stick“ nennt der Hinweis zusätzlich Stick nach oben. */
+  setTouchJump(mode: TouchJump): void;
 }
 
 export function mountControlHint(): ControlHintHandle {
@@ -28,6 +32,7 @@ export function mountControlHint(): ControlHintHandle {
   return {
     el,
     setGamepad(active) { el.classList.toggle('pad', active); },
+    setTouchJump(mode) { el.classList.toggle('tj-stick', mode === 'stick'); },
     flash(visible) {
       el.style.display = visible ? '' : 'none'; el.classList.remove('off');
       if (visible) setTimeout(() => el.classList.add('off'), 3000);
