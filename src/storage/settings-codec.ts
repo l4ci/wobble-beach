@@ -49,7 +49,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.custom && typeof st.custom === 'object') out.custom = Object.assign({}, CUSTOM_DEFAULT, st.custom) as CustomRules;
   if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];
   else if (st.coopUseProfile !== false) out.coopProf = ['__active', null];   // migration: old flag -> active profile
-  else out.coopProf = [null, null];
+  // legacy 2552: coopUseProfile === false assigns nothing, so coopProf keeps its default
   if (st.ballChoice === 'random' || (Number.isInteger(st.ballChoice) && st.ballChoice >= 0 && st.ballChoice < BALL_STYLE_COUNT)) out.ballChoice = st.ballChoice;
   if (Array.isArray(st.playerNames)) st.playerNames.forEach((n: unknown, i: number) => { if (i < 2 && n) out.playerNames[i] = String(n).slice(0, 18); });
   return out;

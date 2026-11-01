@@ -10,8 +10,8 @@ describe('decodeSettings', () => {
     const raw = fixture('settings-current.json');
     expect(encodeSettings(decodeSettings(raw, D))).toBe(raw);
   });
-  it('coopUseProfile:false -> coopProf [null,null]', () => {
-    expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual([null, null]);
+  it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
+    expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);
   });
   it('missing coopUseProfile -> [__active, null]', () => {
     expect(dec({ level: 1 }).coopProf).toEqual(['__active', null]);
