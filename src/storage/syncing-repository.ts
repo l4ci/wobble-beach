@@ -31,8 +31,13 @@ interface Proof { t: number; h: string }
 interface Stamp extends Proof { pending?: true; prev?: number; proofs?: Proof[] }
 /** `h`: hash of the intended stored body, `'del'` for a deletion. */
 interface Change { key: DocKey; h: string }
-/** Raw local state of a document: a parsed body, absent (tombstone), or unreadable (skipped this push). */
-type Raw = { body: unknown } | null | 'skip';
+/**
+ * Raw local state of a document, classified by a single read: a parsed body, absent (tombstone), `'error'` (the read
+ * threw or a migration is uncommitted: content unknown, transient) or `'corrupt'` (read fine, unparseable or of the
+ * wrong shape: final). Push skips both; seed and merge treat them differently.
+ */
+type Raw = { body: unknown } | null | 'error' | 'corrupt';
+const unusable = (r: Raw | undefined): r is 'error' | 'corrupt' | undefined => r === undefined || r === 'error' || r === 'corrupt';
 
 const BATCH_MS = 250;
 const BACKOFF_BASE_MS = 1000;
@@ -56,6 +61,7 @@ const MAX_PAGES = 1000;
 export class SyncingRepository implements SaveRepository {
   private dirty = new Map<DocKey, number>(); // key -> mark version
   private blocked = new Set<DocKey>(); // marked keys whose local body is invalid
+  private deferred = new Set<DocKey>(); // marked, unstamped keys held back until the seed stamps them
   private stamps = new Map<DocKey, Stamp>();
   private seq = 0;
   private known: Map<string, string> | null = null; // profile id -> serialized profile, as of the last save/load
@@ -131,7 +137,9 @@ export class SyncingRepository implements SaveRepository {
   start(): Promise<void> {
     this.starting ??= (async () => {
       try {
-        if (await this.seed()) await this.pull(); // no pull over unseeded local documents: they would compete at 0
+        // No pull and no push over unseeded local documents: they would compete at 0. The next boot retries the seed.
+        if (!(await this.seed())) return;
+        await this.pull();
       } catch { /* offline or a local store problem: the local data stays authoritative, the push below backs off */ }
       await this.flush();
     })();
@@ -165,9 +173,9 @@ export class SyncingRepository implements SaveRepository {
     return this.serial(async () => {
       await this.inner.loadProfiles(); // commits a pending legacy migration so identities and stats are on disk
       const profiles = this.rawProfiles();
-      if (profiles === 'skip' && !this.corrupt(KEYS.identities)) return false; // read error or uncommitted migration: retry next boot
+      if (profiles === 'error') return false; // read error or uncommitted migration: retry next boot
       // A readable but corrupt identities list is final: no profile documents to seed (a remote version may replace it).
-      const ids = profiles === 'skip' ? [] : [...profiles.keys()];
+      const ids = profiles === 'corrupt' ? [] : [...profiles.keys()];
       const keys: DocKey[] = [];
       for (const id of ids) keys.push(`profile:${id}`, `stats:${id}`);
       for (const level of DIFF.keys()) keys.push(`streak:${level}`);
@@ -179,7 +187,8 @@ export class SyncingRepository implements SaveRepository {
       let complete = true;
       for (const key of fresh) {
         const r = raw.get(key);
-        if (r === 'skip') { if (!this.corrupt(storeKey(key))) complete = false; continue; } // read error: retry; corrupt: final, never pushable
+        if (r === 'error') { complete = false; continue; } // read error: retry on a later boot
+        if (r === 'corrupt') continue; // final and never pushable: no stamp, does not block the marker
         if (!r || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
         if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq); // an existing mark stays as it is
         this.stamps.set(key, { t, h: docHash(key, r.body) });
@@ -212,8 +221,8 @@ export class SyncingRepository implements SaveRepository {
     if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
     return this.serial(async () => {
       const raw = this.readRaw([server.key]).get(server.key)!;
-      if (raw === 'skip') {
-        if (!this.corrupt(storeKey(server.key))) return false; // read error: never overwrite unknown local state blind
+      if (raw === 'error') return false; // read error: never overwrite unknown local state blind
+      if (raw === 'corrupt') {
         // Readable but corrupt: it can never be pushed, so the remote version replaces it instead of stalling the cursor.
         if (!(await this.adopt(server))) return false;
         this.dropIfUnchanged(server.key, this.dirty.get(server.key));
@@ -229,14 +238,6 @@ export class SyncingRepository implements SaveRepository {
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
       return this.writeOutbox();
     });
-  }
-
-  /**
-   * After a raw read came back unusable: true when the stored value was read fine but is corrupt (unparseable or of the
-   * wrong shape), which is final; false for a read error (transient) or an absent value.
-   */
-  private corrupt(storageKey: string): boolean {
-    try { return this.meta.get(storageKey) !== null; } catch { return false; }
   }
 
   private async knownProfiles(): Promise<Map<string, string>> {
@@ -266,7 +267,7 @@ export class SyncingRepository implements SaveRepository {
       const old = this.stamps.get(key), r = raw.get(key);
       let prev = old?.t, proofs: Proof[] = [];
       if (old?.pending) {
-        if (r === undefined || r === 'skip') { prev = old.prev; proofs = carry(old, h); }
+        if (unusable(r)) { prev = old.prev; proofs = carry(old, h); }
         else { const s = resolve(key, old, r); prev = s.pending ? s.prev : s.t; }
       }
       if (proofs.length > MAX_PROOFS) return { ok: false, reason: 'local' }; // never evict a proof: refuse before any write
@@ -299,7 +300,7 @@ export class SyncingRepository implements SaveRepository {
     const raw = this.readRaw(keys);
     for (const key of keys) {
       const s = this.stamps.get(key), r = raw.get(key);
-      if (s?.pending && r !== undefined && r !== 'skip') this.stamps.set(key, resolve(key, s, r));
+      if (s?.pending && !unusable(r)) this.stamps.set(key, resolve(key, s, r));
     }
     this.writeOutbox();
   }
@@ -318,7 +319,8 @@ export class SyncingRepository implements SaveRepository {
         if (sent.size === 0) return;
         if (docs.length === 0) {
           const left = [...sent].filter(([k, v]) => this.dirty.get(k) === v).map(([k]) => k);
-          if (left.some(k => !this.blocked.has(k))) { this.fail(null); return; } // unreadable keys: back off
+          if (left.every(k => this.deferred.has(k))) return; // only keys waiting for the seed: nothing failed
+          if (left.some(k => !this.blocked.has(k) && !this.deferred.has(k))) { this.fail(null); return; } // unreadable keys: back off
           if (left.length > 0) { this.fail(null, false); return; } // only invalid keys: no timer, the next save retries
           continue;
         }
@@ -352,7 +354,9 @@ export class SyncingRepository implements SaveRepository {
     let stampsChanged = false;
     for (const key of sent.keys()) {
       const r = raw.get(key)!;
-      if (r === 'skip') continue; // stays marked; settle reports the push failing, so it backs off
+      if (unusable(r)) continue; // stays marked; settle reports the push failing, so it backs off
+      if (!this.seeded && !this.stamps.has(key)) { this.deferred.add(key); continue; } // unseeded: no push at 0, the seed stamps it
+      this.deferred.delete(key);
       const body = r === null ? null : r.body;
       if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
       this.blocked.delete(key);
@@ -368,40 +372,40 @@ export class SyncingRepository implements SaveRepository {
 
   /**
    * Raw local state per key, read from `meta` (never from the decoding loads). Stats and streaks: absent key = tombstone,
-   * unparseable or non-object = skip. Profiles: `bv.identities` is read once; an id missing from a parsed list is a
-   * tombstone. Without `bv.identities` a legacy `bv.profiles` / `bv.profile` means an uncommitted migration: skip all.
-   * Any read that throws is a skip, never a tombstone.
+   * unparseable or non-object = corrupt. Profiles: `bv.identities` is read once; an id missing from a parsed list is a
+   * tombstone; an unparseable or non-list value is corrupt. Without `bv.identities` a legacy `bv.profiles` /
+   * `bv.profile` means an uncommitted migration: error for all. Any read that throws is an error, never a tombstone.
    */
   private readRaw(keys: DocKey[]): Map<DocKey, Raw> {
     const out = new Map<DocKey, Raw>();
-    let profiles: Map<string, unknown> | 'skip' | undefined;
+    let profiles: Map<string, unknown> | 'error' | 'corrupt' | undefined;
     for (const key of keys) {
       const [kind, id] = split(key);
       if (kind === 'profile') {
         profiles ??= this.rawProfiles();
-        out.set(key, profiles === 'skip' ? 'skip' : profiles.has(id) ? { body: profiles.get(id) } : null);
+        out.set(key, typeof profiles === 'string' ? profiles : profiles.has(id) ? { body: profiles.get(id) } : null);
         continue;
       }
-      try {
-        const raw = this.meta.get(kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id)));
-        if (raw === null) { out.set(key, null); continue; }
-        const body: unknown = JSON.parse(raw);
-        out.set(key, isRecord(body) ? { body } : 'skip');
-      } catch { out.set(key, 'skip'); }
+      let raw: string | null;
+      try { raw = this.meta.get(kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id))); } catch { out.set(key, 'error'); continue; }
+      if (raw === null) { out.set(key, null); continue; }
+      out.set(key, parseRecord(raw));
     }
     return out;
   }
 
-  private rawProfiles(): Map<string, unknown> | 'skip' {
+  private rawProfiles(): Map<string, unknown> | 'error' | 'corrupt' {
+    let raw: string | null;
     try {
-      const raw = this.meta.get(KEYS.identities);
-      if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'skip' : new Map();
-      const list: unknown = JSON.parse(raw);
-      if (!Array.isArray(list)) return 'skip';
-      const byId = new Map<string, unknown>();
-      for (const p of list) if (isRecord(p) && typeof p.id === 'string' && !byId.has(p.id)) byId.set(p.id, p);
-      return byId;
-    } catch { return 'skip'; }
+      raw = this.meta.get(KEYS.identities);
+      if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'error' : new Map();
+    } catch { return 'error'; }
+    let list: unknown;
+    try { list = JSON.parse(raw); } catch { return 'corrupt'; }
+    if (!Array.isArray(list)) return 'corrupt';
+    const byId = new Map<string, unknown>();
+    for (const p of list) if (isRecord(p) && typeof p.id === 'string' && !byId.has(p.id)) byId.set(p.id, p);
+    return byId;
   }
 
   /** Push; on 413 halve the batch until the server takes it or a single document is too large. Partial replies are kept. */
@@ -449,7 +453,7 @@ export class SyncingRepository implements SaveRepository {
     }
     this.writeOutbox();
     if (!adoptedAll) return false;
-    for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && this.dirty.get(key) === v) return false;
+    for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && !this.deferred.has(key) && this.dirty.get(key) === v) return false;
     return true;
   }
 
@@ -458,7 +462,7 @@ export class SyncingRepository implements SaveRepository {
     const s = this.stamps.get(key);
     if (!s?.pending) return null;
     const r = this.readRaw([key]).get(key);
-    if (r === undefined || r === 'skip') return null;
+    if (unusable(r)) return null;
     const t = provenT(s, docHash(key, r === null ? null : r.body));
     return t === undefined ? null : { key, body: r === null ? null : r.body, updatedAt: t };
   }
@@ -647,10 +651,9 @@ function readStamp(v: unknown): Stamp | null {
   return s;
 }
 
-/** The raw storage key holding a document (profiles share the identities list). */
-function storeKey(key: DocKey): string {
-  const [kind, id] = split(key);
-  return kind === 'profile' ? KEYS.identities : kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id));
+/** A stored stats or streak value: an object body, or corrupt. */
+function parseRecord(raw: string): { body: unknown } | 'corrupt' {
+  try { const body: unknown = JSON.parse(raw); return isRecord(body) ? { body } : 'corrupt'; } catch { return 'corrupt'; }
 }
 
 const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
