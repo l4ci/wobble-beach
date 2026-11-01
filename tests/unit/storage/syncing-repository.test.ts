@@ -889,7 +889,7 @@ describe('SyncingRepository races and failed adoption', () => {
   it('a local save during adoption of a server document is not overwritten', async () => {
     class HookRepo extends MemoryRepository {
       hook: (() => void) | null = null;
-      override async loadProfiles() { const r = await super.loadProfiles(); const h = this.hook; this.hook = null; h?.(); return r; }
+      override async saveProfiles(p: Profile[], a: string | null) { const h = this.hook; this.hook = null; h?.(); return super.saveProfiles(p, a); } // fires inside the adoption's list write
     }
     const meta = mapKv();
     const inner = new HookRepo(gid, meta);
@@ -1329,6 +1329,58 @@ describe('SyncingRepository start: seed, pull, merge', () => {
     await restart().start();
     expect(await inner.loadStreak(2)).toEqual({ cur: 9, best: 9 });
     expect(transport.server.get('streak:2')).toEqual({ key: 'streak:2', body: { cur: 9, best: 9 }, updatedAt: 1000 }); // its own t
+  });
+
+  it('a seed whose bv.sync write fails exposes nothing: an armed flush does not publish the pre-sync body', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env, restart } = setup({ meta: kv });
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // A, pre-sync
+    await repo.saveStreak(1, { cur: 1, best: 1 }); // unrelated save: arms a flush
+    fail.set = k => k === 'bv.sync'; // metadata writes fail during start() and the flush
+    await repo.start();
+    await env.fire();
+    expect(transport.pushes.flat().map(d => d.key)).not.toContain('streak:2');
+    expect(transport.server.has('streak:2')).toBe(false);
+    fail.set = () => false;
+    transport.put({ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 2000 }); // B from another device
+    env.now = 1500; // the restart's seed time is older than B
+    await restart().start();
+    expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 }); // B adopted
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(2000);
+  });
+
+  it('a failed backstop record changes nothing in memory and keeps the cursor', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env } = setup({ meta: kv });
+    await repo.start(); // seeded
+    await inner.saveStreak(2, { cur: 4, best: 4 }); // pre-sync body on a seeded device
+    transport.put({ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 500 });
+    transport.duringPull = async () => { fail.set = k => k === 'bv.sync'; };
+    const again = new SyncingRepository(inner, kv, transport, env);
+    await again.start();
+    await again.flush();
+    expect(transport.pushes.flat().map(d => d.key)).not.toContain('streak:2');
+    expect(JSON.parse(kv.m.get('bv.sync')!).cursor ?? 0).toBe(0);
+    expect(await inner.loadStreak(2)).toEqual({ cur: 4, best: 4 });
+  });
+
+  it('a profile adoption rewrites the list from the read under the lock: a second read failing cannot drop B', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, inner, transport, env } = setup({ meta: kv });
+    await repo.saveProfiles([profile('a'), profile('b')], 'a');
+    await repo.start(); // seeded, pushed at 1000
+    transport.put({ key: 'profile:a', body: profile('a', 'remote'), updatedAt: 5000 }); // page updates only A
+    let reads = 0;
+    // The page holds B (unchanged) then A. Reads: merge B, merge A, then the old adopt's own reload: that third read fails.
+    transport.duringPull = async () => { fail.get = k => k === 'bv.identities' && ++reads === 3; };
+    env.now = 6000;
+    const again = new SyncingRepository(inner, kv, transport, env);
+    await again.start();
+    fail.get = () => false;
+    const names = (await inner.loadProfiles()).profiles.map(p => `${p.id}:${p.name}`);
+    expect(names).toContain('b:b'); // B never dropped
+    expect(names).toContain('a:remote');
+    expect(transport.server.get('profile:b')!.body).not.toBeNull();
   });
 
   it('stops after a bounded number of pages when the server cursor never settles', async () => {

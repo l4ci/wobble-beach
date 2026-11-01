@@ -41,6 +41,8 @@ interface Change { key: DocKey; h: string }
  * wrong shape: final). Push skips both; seed and merge treat them differently.
  */
 type Raw = { body: unknown } | null | 'error' | 'corrupt';
+/** One key's raw state; for profiles also the raw list (by id) and the raw active id from the same read. */
+interface Local { raw: Raw; list?: Map<string, unknown> | 'corrupt'; active?: string | null }
 const unusable = (r: Raw | undefined): r is 'error' | 'corrupt' | undefined => r === undefined || r === 'error' || r === 'corrupt';
 
 const BATCH_MS = 250;
@@ -194,17 +196,16 @@ export class SyncingRepository implements SaveRepository {
       const raw = this.readRaw(keys);
       const t = this.bump();
       let complete = true;
+      const staged = new Map<DocKey, Stamp>();
       for (const key of keys) {
         const r = raw.get(key);
         if (r === 'error') { complete = false; continue; } // read error: retry on a later boot
         if (r === 'corrupt') continue; // final and never pushable: no stamp, does not block the marker
         if (!r || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
         if (!isPresync(this.stamps.get(key), docHash(key, r.body))) continue;
-        const h = docHash(key, r.body);
-        if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq); // an existing mark stays as it is
-        this.stamps.set(key, { t, h });
+        staged.set(key, { t, h: docHash(key, r.body) });
       }
-      if (!this.writeOutbox() || !complete) return false;
+      if (!this.record(staged, true) || !complete) return false; // a failed record leaves memory as it was
       if (this.update(rest => { rest.seeded = true; })) this.seeded = true;
       return this.seeded;
     });
@@ -231,11 +232,12 @@ export class SyncingRepository implements SaveRepository {
     const server = validateDoc(candidate);
     if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
     return this.serial(async () => {
-      const raw = this.readRaw([server.key]).get(server.key)!;
+      const local0 = this.readLocal(server.key);
+      const raw = local0.raw;
       if (raw === 'error') return false; // read error: never overwrite unknown local state blind
       if (raw === 'corrupt') {
         // Readable but corrupt: it can never be pushed, so the remote version replaces it instead of stalling the cursor.
-        if (!(await this.adopt(server, 'corrupt'))) return false;
+        if (!(await this.adopt(server, local0))) return false;
         this.dropIfUnchanged(server.key, this.dirty.get(server.key));
         return this.writeOutbox();
       }
@@ -243,19 +245,17 @@ export class SyncingRepository implements SaveRepository {
       const stamp = this.stamps.get(server.key);
       const h = docHash(server.key, body);
       let t = body === null || !isPresync(stamp, h) ? pushTime(stamp, h) : undefined;
-      let versioned = false;
       if (t === undefined) {
         // Backstop: pre-sync data (no stamp, or a lost write over it) never competes at 0. It counts as local-now, as the
         // seed would have stamped it, and is recorded and marked so the push carries the same version.
         t = this.bump();
-        this.stamps.set(server.key, { t, h });
-        if (!this.dirty.has(server.key)) this.dirty.set(server.key, ++this.seq);
-        versioned = true;
+        if (!this.record(new Map([[server.key, { t, h }]]), true)) return false; // not durable: nothing changed, page replays
       }
       const local: SyncDoc = { key: server.key, body, updatedAt: t };
-      if (!wins(server, local)) return versioned ? this.writeOutbox() : true; // the local version stays; if marked, it is pushed
-      if (body === null && server.body === null) this.stamps.set(server.key, { t: server.updatedAt, h: DEL }); // nothing to delete, keep the version
-      else if (!(await this.adopt(server, raw))) return false;
+      if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
+      if (body === null && server.body === null) { // nothing to delete, keep the version
+        if (!this.record(new Map([[server.key, { t: server.updatedAt, h: DEL }]]), false)) return false;
+      } else if (!(await this.adopt(server, local0))) return false;
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
       return this.writeOutbox();
     });
@@ -431,6 +431,40 @@ export class SyncingRepository implements SaveRepository {
     return out;
   }
 
+  /**
+   * Local state of one key read once, under the caller's lock. For profiles also the whole raw list and the raw active
+   * id, so an adoption rewrites the list from exactly this read; any read error makes the whole state an error.
+   */
+  private readLocal(key: DocKey): Local {
+    if (!key.startsWith('profile:')) { const r = this.readRaw([key]).get(key); return { raw: r === undefined ? 'error' : r }; } // null = absent
+    const list = this.rawProfiles();
+    if (list === 'error') return { raw: 'error' };
+    let active: string | null;
+    try { active = this.meta.get(KEYS.activeProfile); } catch { return { raw: 'error' }; }
+    const id = split(key)[1];
+    const raw: Raw = list === 'corrupt' ? 'corrupt' : list.has(id) ? { body: list.get(id) } : null;
+    return { raw, list, active };
+  }
+
+  /**
+   * Apply `stamps` (and marks for keys not yet marked, when `mark`) and persist them in one bv.sync write. If the write
+   * fails, memory is restored before returning: this runs synchronously under the lock, so no push ever sees a stamp
+   * or mark that was not persisted.
+   */
+  private record(stamps: Map<DocKey, Stamp>, mark: boolean): boolean {
+    if (stamps.size === 0) return this.writeOutbox();
+    const before = new Map([...stamps.keys()].map(k => [k, this.stamps.get(k)]));
+    const marked: DocKey[] = [];
+    for (const [key, stamp] of stamps) {
+      this.stamps.set(key, stamp);
+      if (mark && !this.dirty.has(key)) { this.dirty.set(key, ++this.seq); marked.push(key); }
+    }
+    if (this.writeOutbox()) return true;
+    for (const [key, old] of before) if (old) this.stamps.set(key, old); else this.stamps.delete(key);
+    for (const key of marked) this.dirty.delete(key);
+    return false;
+  }
+
   private rawProfiles(): Map<string, unknown> | 'error' | 'corrupt' {
     let raw: string | null;
     try {
@@ -482,8 +516,8 @@ export class SyncingRepository implements SaveRepository {
         if (this.dirty.get(server.key) !== version) return true; // marked again meanwhile: the next push competes
         const local = this.provenPending(server.key);
         if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
-        const current = this.readRaw([server.key]).get(server.key);
-        if (current === undefined || current === 'error') return false; // unknown local state: retry later
+        const current = this.readLocal(server.key);
+        if (current.raw === 'error') return false; // unknown local state: retry later
         if (!(await this.adopt(server, current))) return false;
         this.dropIfUnchanged(server.key, version);
         return true;
@@ -520,7 +554,9 @@ export class SyncingRepository implements SaveRepository {
    * remote version without any further metadata write. `current` is the raw local state read under the same lock. The
    * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
-  private async adopt(doc: SyncDoc, current: { body: unknown } | null | 'corrupt'): Promise<boolean> {
+  private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
+    const current = local.raw;
+    if (current === 'error') return false;
     const [kind, id] = split(doc.key);
     const stored = kind === 'streak' && doc.body === null ? { cur: 0, best: 0 } : doc.body; // streaks have no removal
     const h = docHash(doc.key, stored);
@@ -536,11 +572,14 @@ export class SyncingRepository implements SaveRepository {
     if (kind === 'stats') ok = (await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats))).ok;
     else if (kind === 'streak') ok = (await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak)).ok;
     else {
-      const { profiles, activeId } = await this.inner.loadProfiles();
+      // The write set comes from the raw list read under the same lock, never from a second load (which turns a read
+      // error into an empty list and would drop every other profile without a tombstone).
+      const profiles = (local.list instanceof Map ? [...local.list.values()] : []) as Profile[]; // corrupt list: replaced
+      const activeId = profiles.find(p => p.id === local.active)?.id ?? profiles[0]?.id ?? null;
       const rest = profiles.filter(p => p.id !== id);
       const next = doc.body === null ? rest : [...rest, doc.body as Profile];
       if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
-      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? null : activeId);
+      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? (rest[0]?.id ?? null) : activeId);
       if (r.ok) this.known = snapshot(next);
       ok = r.ok;
     }
