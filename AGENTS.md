@@ -71,7 +71,10 @@ Before acting on work that touches a topic listed in `## Project Knowledge`, `##
 
 Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches these topics:
 
+- Build & Tooling
 - Glossary
+- Rounds
+- Visual Tests
 
 <!-- rota-knowledge-end -->
 
