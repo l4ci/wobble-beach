@@ -34,9 +34,16 @@
     "envSetup": "pnpm install --frozen-lockfile",
     "sharedDirs": [
       "node_modules"
+    ],
+    "roster": [
+      "w1",
+      "w2"
     ]
   },
   "forge": {
     "provider": "github"
+  },
+  "autonomy": {
+    "level": "auto"
   }
 }
