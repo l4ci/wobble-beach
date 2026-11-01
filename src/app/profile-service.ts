@@ -5,7 +5,7 @@ import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
-import { bumpSecret, recordProfileSide } from '../profile/stats';
+import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, levelFor, levelUp, tournamentAwards } from '../profile/economy';
@@ -16,7 +16,7 @@ import type { OnboardDraft } from '../ui/screens/onboarding';
 import { hasFine } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
-import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice } from './host';
+import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
 import { assignMenuSkins, equipSkin } from '../game/skins';
 import { equip, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
@@ -74,6 +74,31 @@ export function applyProfileToPlayer1(): void {
   if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
 }
 
+// ---------- Profil-Felder: mutieren, speichern, Folgen anwenden (eine Stelle) ----------
+/** Schreibt ein Feld des aktiven Profils; `follow` läuft erst nach dem Speichern. */
+function editProfile(mutate: (p: Profile) => void, follow?: () => void): void {
+  const p = S.profile; if (!p) return;
+  mutate(p); saveProfile(); follow?.();
+}
+export function setProfileName(name: string): void {
+  editProfile(p => { p.name = name; }, () => { if (S.mode !== '2p') applyProfileToPlayer1(); });
+}
+export function setProfileColor(color: Profile['color']): void {
+  editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); });
+}
+export function setProfileBall(ball: Profile['ball']): void {
+  editProfile(p => { p.ball = ball; }, () => applyBallChoice(ball));
+}
+export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
+export function setProfileDevice(device: Profile['device']): void {
+  editProfile(p => { p.device = device; }, () => { if (!twoHumans()) applyProfileToPlayer1(); });
+}
+/** Statistik und Erfolge des aktiven Profils zurücksetzen. */
+export function resetActiveStats(): void {
+  const p = S.profile; if (!p) return;
+  S.stats[p.id] = newProfileStats(); saveStatsOf(p.id);
+}
+
 /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
 export function equipItem(id: string): void {
   if (!S.profile) return;
@@ -129,6 +154,6 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
   tourRecordPure(tour, { winIdx: winIdx as 0 | 1, score: match.score, sets: match.sets, setsMode: S.setsMode, stats: ms });
   if (tour.stage === 'done') {
     const first = podium(tour).first, awards = tournamentAwards(tour);
-    tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { st.tournaments++; if (first === i) st.tournamentWins++; applyAward(st, awards[i]); }); });
+    tour.players.forEach((pl, i) => { const p = profileById(pl.profileId); if (!p) return; mutateStats(p, true, st => { recordTournament(st, first === i); applyAward(st, awards[i]); }); });
   }
 }

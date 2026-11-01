@@ -76,10 +76,15 @@ export interface UiActions {
   /** Back to the main menu and reset the running match. */
   toMainMenu(): void;
   showTournament(): void;
-  saveProfile(): void;
   applyProfileToPlayer1(): void;
-  /** Persists the stats of one profile (bv.stats.<id>). */
-  saveStats(profileId: string): void;
+  /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
+  setProfileName(name: string): void;
+  setProfileColor(color: Profile['color']): void;
+  setProfileBall(ball: Profile['ball']): void;
+  setProfileCountry(country: string): void;
+  setProfileDevice(device: Profile['device']): void;
+  /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
+  resetActiveStats(): void;
   /** Bumps a hidden-achievement counter on the active profile. */
   secret(key: string): void;
   /** Creates and activates a new profile ("+ Neu" in the profile switcher). */

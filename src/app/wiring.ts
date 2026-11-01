@@ -46,7 +46,7 @@ import {
 } from './host';
 import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, newProfile, switchProfile,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats, secret, newProfile, switchProfile,
   deleteActiveProfile, createProfile, buyItem, tourRecord, recordProfileGame, equipItem, unequipSlot,
 } from './profile-service';
 
@@ -134,7 +134,7 @@ const uiCtx: UiContext = {
     setLevel: v => { S.level = v; }, setVibration: v => { S.vibration = v; }, setPlayerColor: v => { S.playerColor = v; }, setBotColorChoice: v => { S.botColorChoice = v; },
   },
   actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, openShop, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
-    saveProfile, applyProfileToPlayer1, equipItem, unequipSlot, saveStats: saveStatsOf, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
+    applyProfileToPlayer1, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats, equipItem, unequipSlot, secret, newProfile, switchProfile, deleteActiveProfile, createProfile, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
 mountTouchSticks();

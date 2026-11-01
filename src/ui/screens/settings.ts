@@ -39,7 +39,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
     $('s-input').style.display = ctx.hasFine && s.profile ? '' : 'none';
     const profile = s.profile;
-    if (profile) chips<Device>($('c-devs'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }, ...(ctx.hasCoarse ? [{ value: 'touch', label: '👆 Touch' } satisfies ChipOption<Device>] : [])], profile.device, v => { profile.device = v; a.saveProfile(); if (!s.twoHumans()) a.applyProfileToPlayer1(); });
+    if (profile) chips<Device>($('c-devs'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }, ...(ctx.hasCoarse ? [{ value: 'touch', label: '👆 Touch' } satisfies ChipOption<Device>] : [])], profile.device, a.setProfileDevice);
     chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
     chips($('c-vib'), [{ value: true, label: '📳 An' }, { value: false, label: 'Aus' }], s.vibration, v => s.setVibration(v));
