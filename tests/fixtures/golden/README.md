@@ -37,7 +37,7 @@ turbo (target 10), custom `points: 7`/`deuce: false`/`sets: 3`/`touches`, custom
 ## bots-vs-bots.json
 `{ seed, config, init, ticks, full }`. `mode='bots'`, `level=1`, `newGame()`; the harness page has no `AudioContext`
 (legacy's 48000-draw noise buffer would otherwise pollute the RNG count). After `newGame()` `Math.random` becomes
-mulberry32(`seed`, env `BOTS_SEED`, default 1) with a draw counter. `init` = full snapshot after `newGame()` (incl. `bots`,
+mulberry32(`seed`, env `BOTS_SEED`, default 3 (#130: seed 1 no longer scores for both sides at -14.2)) with a draw counter. `init` = full snapshot after `newGame()` (incl. `bots`,
 whose noise/plan were drawn before the seeded stream). `ticks[f]` (3000, one per `step()`): `frame, state, score, draws`
 (cumulative), ball `[x,y,vx,vy]`, blobs `[[x,y,vx,vy] x2]`. `full[f]` every 100 ticks: rally-style snapshot plus `bots`.
 Legacy's `pointFor` draws one value for the zoom quip (host side in the port), so the test draws one extra per `point`
