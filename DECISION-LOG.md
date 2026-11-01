@@ -122,10 +122,10 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 **Warum:** Verhalten identisch; Sim bleibt frei von DOM/Zufall außerhalb des injizierten RNG.
 **Prüfen:** Ob das für dich nachvollziehbar dokumentiert ist (`src/sim/match.ts`).
 
-## D21 ✅ Kosmetische Blob-Felder bleiben im Sim-Zustand → #2
+## D21 ✅ BlobCosmetic vom Sim-Kern getrennt → #2
 
-**Entscheidung:** `wob, wobV, sway, swayV, wobT, face, shrinkT, landT, atWall` bleiben im `BlobState`, getypt als `BlobCosmetic`. Legacy initialisiert `face/shrinkT/landT/atWall` nicht in `mkBlob`; der Implementierer prüft pro Feld, dass ein expliziter Startwert keine Verzweigung ändert.
-**Warum:** `updateBlob` schreibt sie im selben Durchlauf wie die Physik; eine Trennung jetzt würde die Reihenfolge riskieren. Für Multiplayer-Netzwerkpakete können sie später herausgenommen werden (TODO).
+**Entscheidung:** In [#2](https://github.com/l4ci/wobble-beach/issues/2) liegen `wob, wobT, sway, shrinkT, landT, atWall` als reine Render-Kosmetik in `BlobState.cos: BlobCosmetic`; sie gehören nicht zum künftigen Netz-Zustand. Die Federgeschwindigkeiten `wobV/swayV` bleiben am Blob. Das alte Sim-Feld `face` entfällt; Renderer und Sieger-Konfetti nutzen die Host-Gesichter.
+**Warum:** `updateBlob` schreibt die Felder weiter in derselben Reihenfolge im Physik-Durchlauf. Golden-Tests vergleichen die übrigen Legacy-Werte unverändert gegen dieselben Fixtures; nur die Projektion liest `cos` und lässt das entfernte `face` aus. Legacy initialisiert `shrinkT/landT/atWall` nicht in `mkBlob`; `0/-1/false` bleiben in allen Vergleichen gleichwertig. Netzwerkprotokoll und Serialisierung sind nicht Teil dieser Änderung.
 
 ## D22 ✅ Zwei echte Legacy-Eigenheiten bei der Sim-Extraktion gefunden und erhalten → Nacharbeit #14
 

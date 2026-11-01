@@ -44,7 +44,8 @@ describe('drawBlob', () => {
   it('zieht die Kontur mit konstanter Breite ohne aktive Verformungs-Skalierung', () => {
     const b = {
       x: 300, y: 400, vx: 0, vy: 0, onGround: true, cd: 0, color: '#e8a', light: '#fcd', name: 'x',
-      wob: 0.3, wobV: 0, sway: 12, swayV: 0, wobT: 0, face: null, shrinkT: 100, landT: 0, atWall: false,
+      wobV: 0, swayV: 0,
+      cos: { wob: 0.3, sway: 12, wobT: 0, shrinkT: 100, landT: 0, atWall: false },
     } as BlobState;
     const ball = { x: 400, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: 0, grounded: false };
     const r = record();
