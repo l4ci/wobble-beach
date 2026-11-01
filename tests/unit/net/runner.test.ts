@@ -135,40 +135,43 @@ describe('a messy channel changes nothing (AC-3)', () => {
 
 describe('desync (AC-4)', () => {
   const DELAY = 3;
-  const LEFT = { left: true }, JUMP = { jump: true, jumpPressed: true };
+  const LEFT = { left: true }, RIGHT = { right: true }, JUMP = { jump: true, jumpPressed: true };
 
-  /** Sets flags on the frame side 0 sampled at `at`: side 1 plays them, side 0 does not. */
-  function manipulated(at: number, flags: Partial<InputFrame> = LEFT): [Peer, Peer] {
+  /** Sets flags on the frame `from` sampled at `at`: the other side plays them, `from` does not. */
+  function manipulated(at: number, flags: Partial<InputFrame> = LEFT, { log = LOG, from = 0 as Side } = {}): [Peer, Peer] {
     const link = fakeLink({
       seed: 5,
-      tamper: (msg, from) => (from === 0 && msg.t === 'input' && msg.tick === at ? { ...msg, frame: { ...msg.frame, ...flags } } : msg),
+      tamper: (msg, sender) => (sender === from && msg.t === 'input' && msg.tick === at ? { ...msg, frame: { ...msg.frame, ...flags } } : msg),
     });
-    const peers = pair(link, { delay: DELAY });
+    const peers = pair(link, { delay: DELAY, log });
     play(link, peers);
     return peers;
   }
 
-  /** Does side 1's match, replayed in Node, differ from side 0's at the first comparison after the manipulated frame ran? */
-  function changesTheMatch(at: number, flags: Partial<InputFrame>): boolean {
-    const clean = delayedLog(LOG, DELAY, TICKS);
+  /** The state checksums of the honest and the forged match, in Node, after `ticks` ticks. */
+  function stateSums(log: InputLog, at: number, flags: Partial<InputFrame>, ticks: number): [number, number] {
+    const clean = delayedLog(log, DELAY, ticks);
     const frames = [...clean.frames];
     const f = frames[at + DELAY]!;
     frames[at + DELAY] = [{ ...f[0], ...flags }, f[1]];
-    const ticksToCompare = (Math.floor((at + DELAY) / 30) + 1) * 30;
-    return checksumMatch(replayMatch(clean, ticksToCompare)) !== checksumMatch(replayMatch({ ...clean, frames }, ticksToCompare));
+    return [checksumMatch(replayMatch(clean)), checksumMatch(replayMatch({ ...clean, frames }))];
   }
 
-  it('both sides end in desync, at the same tick, within 60 ticks of the manipulation', () => {
-    const at = 300;
-    const peers = manipulated(at);
+  const logOf = (side0: Partial<InputFrame>): InputLog => ({ ...LOG, frames: Array.from({ length: TICKS }, () => [{ ...IDLE, ...side0 }, IDLE] as const) });
+
+  function expectFlaggedAt(peers: [Peer, Peer], tick: number): void {
     for (const p of peers) {
       expect(p.lockstep.state).toBe('desync');
-      expect(p.lockstep.desyncAt).toBeGreaterThan(at);
-      expect(p.lockstep.desyncAt).toBeLessThanOrEqual(at + 60);
-      expect(p.runner.ticks, 'stops within the window').toBeLessThanOrEqual(at + 60);
-      expect(p.desyncs).toEqual([p.lockstep.desyncAt]);
+      expect(p.lockstep.desyncAt).toBe(tick);
+      expect(p.desyncs).toEqual([tick]);
     }
-    expect(peers[0].lockstep.desyncAt).toBe(peers[1].lockstep.desyncAt);
+  }
+
+  it('both sides end in desync, at the same tick, and stop within 60 ticks of the manipulation', () => {
+    const at = 300;
+    const peers = manipulated(at);
+    for (const p of peers) expect(p.runner.ticks, 'stops within the window').toBeLessThanOrEqual(at + 60);
+    expectFlaggedAt(peers, 329);
   });
   it('a stopped runner stays stopped', () => {
     const [p] = manipulated(300);
@@ -176,20 +179,44 @@ describe('desync (AC-4)', () => {
     expect(p.runner.tick()).toBe(false);
     expect(p.runner.ticks).toBe(before);
   });
-  it.each([['left', LEFT], ['jump', JUMP]] as const)('%s across the rally, every tenth tick: flagged within 60 ticks exactly when the match changed', (_, flags) => {
-    let changing = 0;
+  it('a forged frame that moves a blob and reconverges before the checkpoint is flagged at that checkpoint', () => {
+    // Side 0 holds right into the net from the start. Forged left, sampled at 40, runs at 43; honest right brings it back.
+    const log = logOf(RIGHT);
+    const [honest44, forged44] = stateSums(log, 40, LEFT, 44);
+    expect(forged44, 'the blob really moved').not.toBe(honest44);
+    const [honest60, forged60] = stateSums(log, 40, LEFT, 60);
+    expect(forged60, 'and the state sum no longer shows it').toBe(honest60);
+    expectFlaggedAt(manipulated(40, LEFT, { log }), 59);
+  });
+  it('a forged frame without any effect on the match is flagged too', () => {
+    // left beats right in controlFrom, so a forged right on a held left changes nothing at all.
+    const log = logOf(LEFT);
+    for (let ticks = 44; ticks <= 60; ticks++) {
+      const [honest, forged] = stateSums(log, 40, RIGHT, ticks);
+      expect(forged, `state at ${ticks}`).toBe(honest);
+    }
+    expectFlaggedAt(manipulated(40, RIGHT, { log }), 59);
+  });
+  it('a frame forged on side 1 is flagged the same', () => {
+    expect(LOG.frames[300]![1].jump, 'side 1 does not send it').toBe(false);
+    expectFlaggedAt(manipulated(300, JUMP, { from: 1 }), 329);
+  });
+  it.each([['left', LEFT], ['right', RIGHT], ['jump', JUMP]] as const)('%s, on every tick from 0 to 900 that does not already send it: flagged on both sides within 60 ticks', (_name, flags) => {
+    let forged = 0;
     const wrong: string[] = [];
-    for (let at = 0; at <= 900; at += 10) {
-      const changes = changesTheMatch(at, flags);
-      if (changes) changing++;
-      for (const [i, p] of manipulated(at, flags).entries()) {
+    for (let at = 0; at <= 900; at++) {
+      const sent = LOG.frames[at]![0];
+      if (Object.entries(flags).every(([k, v]) => sent[k as keyof InputFrame] === v)) continue;   // nothing to forge
+      forged++;
+      const peers = manipulated(at, flags);
+      for (const [i, p] of peers.entries()) {
         const d = p.lockstep.desyncAt;
-        const ok = changes ? d !== null && d <= at + 60 : d === null;
-        if (!ok) wrong.push(`tick ${at} side ${i}: changes=${changes} desyncAt=${d}`);
+        if (d === null || d > at + 60) wrong.push(`tick ${at} side ${i}: desyncAt ${d}`);
       }
+      if (peers[0].lockstep.desyncAt !== peers[1].lockstep.desyncAt) wrong.push(`tick ${at}: sides disagree`);
     }
     expect(wrong).toEqual([]);
-    expect(changing, 'the sweep must not pass on harmless frames alone').toBeGreaterThan(20);
+    expect(forged, 'the sweep must not pass on nothing').toBeGreaterThan(200);
   });
   it('catches two peers on different seeds, which is why a handshake must share the seed', () => {
     const link = fakeLink({ seed: 5 });

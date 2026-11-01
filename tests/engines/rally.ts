@@ -1,10 +1,11 @@
 import type { CustomRules, GameMode } from '../../src/config/rules';
+import { IDLE_FRAME } from '../../src/net/lockstep';
 import type { InputLog, ReplayRules } from '../../src/sim/replay';
 import type { InputFrame } from '../../src/sim/types';
 
 export interface GoldenConfig { mode: GameMode; level: number; setsMode: 1 | 3; turbo: boolean; custom: CustomRules; MAX_TOUCHES: number; BALL_R: number }
 
-export const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+export const IDLE = IDLE_FRAME;
 
 export const rulesOf = (c: GoldenConfig): ReplayRules => ({ mode: c.mode, custom: c.custom, turbo: c.turbo, setsMode: c.setsMode, level: c.level, ballR: c.BALL_R, maxTouches: c.MAX_TOUCHES });
 

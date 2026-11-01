@@ -5,8 +5,11 @@ const PLAN: Record<BotPlan, number> = { flat: 0, lob: 1, wall: 2 };
 
 const word = new DataView(new ArrayBuffer(8));
 
+/** Start value for `mix`. */
+export const FNV_OFFSET = 0x811c9dc5;
+
 /** FNV-1a over the big-endian IEEE-754 bytes of `v`. NaN is written canonically: its payload bits are engine-defined. */
-function mix(hash: number, v: number): number {
+export function mix(hash: number, v: number): number {
   if (v === v) word.setFloat64(0, v);
   else { word.setUint32(0, 0x7ff80000); word.setUint32(4, 0); }
   let h = hash;
@@ -24,5 +27,5 @@ export function checksumMatch(m: MatchState): number {
     ball.x, ball.y, ball.vx, ball.vy, ball.ang, ball.lastHitBy,
     ...m.bots.flatMap(b => [b.target, b.noise, b.hitCd, PLAN[b.plan]]),
   ];
-  return values.reduce(mix, 0x811c9dc5) >>> 0;
+  return values.reduce(mix, FNV_OFFSET) >>> 0;
 }

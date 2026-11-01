@@ -105,8 +105,10 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 
 - Ein bei Tick t gesampelter Frame läuft bei t + Delay, vorher spielen beide Seiten Idle. Der ausgeführte Log ist also der Input-Log um den Delay verschoben. Das Node-Replay dazu baut `delayedLog` in `tests/engines/rally.ts`.
 - Beide Seiten brauchen denselben Rng-Seed: `restartMatch` zieht sofort, verschiedene Seeds fallen bei der ersten Prüfsumme auf.
-- Die Prüfsumme deckt nur ab, was künftige Ticks bestimmt. Ein manipulierter Frame ohne Wirkung auf den Zustand gilt deshalb nicht als Desync, zum Beispiel `jump` in der Luft, `right` an der Netzkante oder ein `left`, dessen Abweichung vor dem nächsten Vergleich wieder ausgeglichen ist. In `rally-2p` ändern 68 von 91 `left`-Manipulationen den Zustand am nächsten Vergleich und 23 von 91 bei `jump`. Sie werden erkannt, die übrigen sind harmlos.
-- Erkennung dauert höchstens `checksumEvery` + Delay + Latenz in Ticks. Für die 60-Tick-Grenze bleibt die Summe darunter.
+- Jede `checksum`-Nachricht trägt zwei Werte: `sum` (`checksumMatch` an diesem Tick) und `inputs` (Hash der Frames, die seit dem vorigen Checkpoint gelaufen sind). Weicht einer ab, ist das ein Desync. So fällt jeder gefälschte Frame am nächsten Checkpoint auf, auch ohne Wirkung auf den Zustand oder wenn sich der Zustand vorher wieder angleicht (`sum` allein sieht das nicht).
+- Der Input-Hash behandelt `-0` und `0` gleich, weil ein JSON-Transport das Vorzeichen verliert. Für `sum` gilt das nicht, siehe das Learning auf #95 für Scheibe 2.
+- Ein Desync fällt spätestens nach `checksumEvery` + Delay + Latenz in Ticks auf. Die 60-Tick-Grenze gilt, solange diese Summe unter 60 bleibt.
+- In `rally-2p` sendet Seite 0 in den ersten 901 Ticks oft schon `jump`. Wer dort `jump` fälscht, ändert nichts am Frame, das ist keine Manipulation. Der Sweep in `runner.test.ts` überspringt diese Ticks.
 - `BroadcastChannel` puffert nicht: Was vor dem Öffnen des anderen Objekts gesendet wurde, ist weg. Der Tab-Modus des Harness wartet deshalb mit `hello` aufeinander, bevor der erste Tick läuft. Der Handshake aus Scheibe 2 muss das ebenso lösen.
 
 ## Visueller Test (`tests/visual`)

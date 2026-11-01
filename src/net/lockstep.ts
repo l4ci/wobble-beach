@@ -1,3 +1,4 @@
+import { FNV_OFFSET, mix } from '../sim/checksum';
 import type { InputFrame, Side } from '../sim/types';
 import type { NetMsg } from './protocol';
 
@@ -10,7 +11,7 @@ export interface LockstepOptions {
   side: Side;
   /** Ticks between sampling a frame and running it. Fixed for the match. */
   delay: number;
-  /** Detection takes up to `checksumEvery` + `delay` + the channel's latency in ticks: keep the sum within 60. */
+  /** A forged frame is flagged within `checksumEvery` + `delay` + the channel's latency in ticks: the 60-tick bound holds while that sum stays below 60. */
   checksumEvery: number;
 }
 
@@ -20,15 +21,22 @@ export interface Lockstep {
   pushLocal(tick: number, frame: InputFrame): void;
   /** Takes any message off the channel, in any order, any number of times: the first frame of a tick stands. */
   pushRemote(msg: NetMsg): void;
-  /** Both frames for running `tick`, side 0 first; null while one is missing and after a desync. */
+  /** Both frames for running `tick`, side 0 first; null while one is missing and after a desync. Records whether the tick had to wait, for `state`. */
   inputsFor(tick: number): [InputFrame, InputFrame] | null;
-  /** Tick `tick` has run. `checksum` is called only when this tick is due for a comparison. */
+  /** Tick `tick` has run, on the frames `inputsFor` gave. `checksum` is called only when this tick is a checkpoint. */
   executed(tick: number, checksum: () => number): void;
   /** Drains what is to be sent. */
   outbox(): NetMsg[];
   readonly state: LockstepState;
-  /** The earliest tick both sides ran and disagree on. */
+  /** The earliest checkpoint both sides ran and disagree on, in the state or in the frames since the checkpoint before. */
   readonly desyncAt: number | null;
+}
+
+type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
+
+/** `+ 0` makes -0 a 0: a JSON wire loses that sign, which is no forgery. NaN stands for a null `dragX`, `mix` writes it canonically. */
+function mixFrame(hash: number, f: InputFrame): number {
+  return [f.left ? 1 : 0, f.right ? 1 : 0, f.axis + 0, f.jump ? 1 : 0, f.jumpPressed ? 1 : 0, f.dragX === null ? NaN : f.dragX + 0].reduce(mix, hash);
 }
 
 export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
@@ -37,16 +45,24 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
 
   const local = new Map<number, InputFrame>();
   const remote = new Map<number, InputFrame>();
-  const localSums = new Map<number, number>();
-  const remoteSums = new Map<number, number>();
+  const localSums = new Map<number, Checkpoint>();
+  const remoteSums = new Map<number, Checkpoint>();
+  let inputHash = FNV_OFFSET;
   let queue: NetMsg[] = [];
   let waiting = false;
   let desyncAt: number | null = null;
 
   function compare(tick: number): void {
     const own = localSums.get(tick), other = remoteSums.get(tick);
-    if (own === undefined || other === undefined || own === other) return;
+    if (!own || !other || (own.sum === other.sum && own.inputs === other.inputs)) return;
     if (desyncAt === null || tick < desyncAt) desyncAt = tick;
+  }
+
+  function framesFor(tick: number): [InputFrame, InputFrame] | null {
+    if (tick < delay) return [IDLE_FRAME, IDLE_FRAME];
+    const own = local.get(tick - delay), other = remote.get(tick - delay);
+    if (!own || !other) return null;
+    return side === 0 ? [own, other] : [other, own];
   }
 
   return {
@@ -59,23 +75,25 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       if (msg.t === 'input') {
         if (!remote.has(msg.tick)) remote.set(msg.tick, msg.frame);
       } else if (msg.t === 'checksum' && !remoteSums.has(msg.tick)) {
-        remoteSums.set(msg.tick, msg.sum);
+        remoteSums.set(msg.tick, msg);
         compare(msg.tick);
       }
     },
     inputsFor(tick) {
       if (desyncAt !== null) return null;
-      if (tick < delay) { waiting = false; return [IDLE_FRAME, IDLE_FRAME]; }
-      const own = local.get(tick - delay), other = remote.get(tick - delay);
-      waiting = own === undefined || other === undefined;
-      if (own === undefined || other === undefined) return null;
-      return side === 0 ? [own, other] : [other, own];
+      const frames = framesFor(tick);
+      waiting = frames === null;
+      return frames;
     },
     executed(tick, checksum) {
+      const frames = framesFor(tick);
+      if (!frames) throw new Error(`tick ${tick} ran without its frames`);
+      inputHash = frames.reduce(mixFrame, inputHash);
       if ((tick + 1) % checksumEvery !== 0) return;
-      const sum = checksum();
-      localSums.set(tick, sum);
-      queue.push({ t: 'checksum', tick, sum });
+      const checkpoint: Checkpoint = { t: 'checksum', tick, sum: checksum(), inputs: inputHash >>> 0 };
+      inputHash = FNV_OFFSET;
+      localSums.set(tick, checkpoint);
+      queue.push(checkpoint);
       compare(tick);
     },
     outbox() {

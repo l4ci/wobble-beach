@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createLockstep, IDLE_FRAME } from '../../../src/net/lockstep';
+import { createLockstep, IDLE_FRAME, type Lockstep } from '../../../src/net/lockstep';
 import type { NetMsg } from '../../../src/net/protocol';
 import type { InputFrame } from '../../../src/sim/types';
 
 const frame = (axis: number): InputFrame => ({ ...IDLE_FRAME, axis });
 const input = (tick: number, axis: number): NetMsg => ({ t: 'input', tick, frame: frame(axis) });
-const sumMsg = (tick: number, sum: number): NetMsg => ({ t: 'checksum', tick, sum });
 const lockstep = (side: 0 | 1 = 0, delay = 2, checksumEvery = 30) => createLockstep({ side, delay, checksumEvery });
+
+type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
+const checkpoints = (l: Lockstep) => l.outbox().filter((m): m is Checkpoint => m.t === 'checksum');
 
 describe('inputsFor', () => {
   it('plays idle for both sides before the delay has passed, whatever has arrived', () => {
@@ -51,7 +53,7 @@ describe('state', () => {
     const l = lockstep(0, 0, 1);
     l.pushLocal(0, frame(1)); l.pushRemote(input(0, 1));
     l.executed(0, () => 1);
-    l.pushRemote(sumMsg(0, 2));
+    l.pushRemote({ t: 'checksum', tick: 0, sum: 2, inputs: checkpoints(l)[0]!.inputs });
     expect(l.inputsFor(0)).toBeNull();
     expect(l.state).toBe('desync');
   });
@@ -84,48 +86,110 @@ describe('remote messages (AC-3)', () => {
   });
 });
 
-describe('checksums', () => {
-  it('sends one per checksumEvery ticks, computing only what it sends (AC-5)', () => {
+/** Two peers that play the same honest frames. `run` executes a tick on both with the given state sums. */
+function twins(every = 30) {
+  const a = lockstep(0, 0, every), b = lockstep(1, 0, every);
+  return {
+    a, b,
+    run(t: number, sumA = 1, sumB = sumA, axisA = 0.1, axisB = 0.2) {
+      a.pushLocal(t, frame(0.1)); a.pushRemote(input(t, axisB));
+      b.pushLocal(t, frame(0.2)); b.pushRemote(input(t, axisA));
+      a.executed(t, () => sumA); b.executed(t, () => sumB);
+    },
+  };
+}
+
+describe('checkpoints', () => {
+  it('sends one per checksumEvery ticks, computing the state sum only then (AC-5)', () => {
     const l = lockstep(0, 0, 30);
     let computed = 0;
-    for (let t = 0; t < 90; t++) l.executed(t, () => { computed++; return t * 7; });
-    expect(l.outbox()).toEqual([sumMsg(29, 203), sumMsg(59, 413), sumMsg(89, 623)]);
+    for (let t = 0; t < 90; t++) {
+      l.pushLocal(t, frame(1)); l.pushRemote(input(t, 1));
+      l.executed(t, () => { computed++; return t * 7; });
+    }
+    expect(checkpoints(l).map(m => [m.tick, m.sum])).toEqual([[29, 203], [59, 413], [89, 623]]);
     expect(computed).toBe(3);
   });
-  it('holds a remote sum for a tick it has not executed yet and flags the mismatch when it gets there', () => {
-    const l = lockstep(0, 0, 30);
-    l.pushRemote(sumMsg(29, 111));
-    expect(l.state).toBe('running');
-    expect(l.desyncAt).toBeNull();
-    l.executed(29, () => 222);
-    expect(l.state).toBe('desync');
-    expect(l.desyncAt).toBe(29);
+  it('holds a remote checkpoint for a tick it has not run yet and flags the mismatch when it gets there', () => {
+    const { a, b, run } = twins();
+    for (let t = 0; t < 29; t++) run(t);
+    b.pushLocal(29, frame(0.2)); b.pushRemote(input(29, 0.1));
+    b.executed(29, () => 111);
+    a.pushRemote(checkpoints(b)[0]!);
+    expect(a.state).toBe('running');
+    expect(a.desyncAt).toBeNull();
+    a.pushLocal(29, frame(0.1)); a.pushRemote(input(29, 0.2));
+    a.executed(29, () => 222);
+    expect(a.state).toBe('desync');
+    expect(a.desyncAt).toBe(29);
   });
-  it('flags a mismatch when the remote sum arrives after its own', () => {
-    const l = lockstep(0, 0, 30);
-    l.executed(29, () => 222);
-    expect(l.state).toBe('running');
-    l.pushRemote(sumMsg(29, 111));
-    expect(l.state).toBe('desync');
-    expect(l.desyncAt).toBe(29);
+  it('flags a state mismatch when the remote checkpoint arrives after its own', () => {
+    const { a, b, run } = twins();
+    for (let t = 0; t < 30; t++) run(t, 222, 111);
+    expect(a.state).toBe('running');
+    a.pushRemote(checkpoints(b)[0]!);
+    expect(a.state).toBe('desync');
+    expect(a.desyncAt).toBe(29);
   });
-  it('equal sums stay in sync, also duplicated and out of order', () => {
-    const l = lockstep(0, 0, 30);
-    l.pushRemote(sumMsg(59, 2));
-    l.executed(29, () => 1);
-    l.pushRemote(sumMsg(29, 1));
-    l.pushRemote(sumMsg(29, 1));
-    l.executed(59, () => 2);
-    expect(l.state).toBe('running');
-    expect(l.desyncAt).toBeNull();
+  it('flags an input mismatch although the state sums agree', () => {
+    const { a, b, run } = twins();
+    for (let t = 0; t < 30; t++) run(t, 5, 5, 0.1, t === 7 ? 0.9 : 0.2);
+    const [fromA] = checkpoints(a), [fromB] = checkpoints(b);
+    expect(fromA!.sum).toBe(fromB!.sum);
+    expect(fromA!.inputs).not.toBe(fromB!.inputs);
+    a.pushRemote(fromB!); b.pushRemote(fromA!);
+    for (const l of [a, b]) { expect(l.state).toBe('desync'); expect(l.desyncAt).toBe(29); }
+  });
+  it('hashes only the frames since the previous checkpoint', () => {
+    const { a, run } = twins(2);
+    for (let t = 0; t < 4; t++) run(t);
+    const [first, second] = checkpoints(a);
+    expect(second!.inputs).toBe(first!.inputs);
+  });
+  it('sees the frame of every tick in the window, null and number dragX apart', () => {
+    const inputsOf = (frames: InputFrame[]) => {
+      const l = lockstep(0, 0, frames.length);
+      frames.forEach((f, t) => { l.pushLocal(t, f); l.pushRemote(input(t, 0)); l.executed(t, () => 0); });
+      return checkpoints(l)[0]!.inputs;
+    };
+    const honest = [frame(0), frame(0)];
+    for (const forged of [{ left: true }, { right: true }, { jump: true }, { jumpPressed: true }, { axis: 0.5 }, { dragX: 0 }]) {
+      expect(inputsOf([{ ...IDLE_FRAME, ...forged }, frame(0)]), JSON.stringify(forged)).not.toBe(inputsOf(honest));
+      expect(inputsOf([frame(0), { ...IDLE_FRAME, ...forged }]), JSON.stringify(forged)).not.toBe(inputsOf(honest));
+    }
+  });
+  it('-0 and 0 are the same input: a JSON wire loses the sign, which is no forgery', () => {
+    const inputsOf = (axis: number) => {
+      const l = lockstep(0, 0, 1);
+      l.pushLocal(0, frame(axis)); l.pushRemote(input(0, 0)); l.executed(0, () => 0);
+      return checkpoints(l)[0]!.inputs;
+    };
+    expect(inputsOf(-0)).toBe(inputsOf(0));
+  });
+  it('inputs is an unsigned 32-bit integer', () => {
+    const { a, run } = twins();
+    for (let t = 0; t < 30; t++) run(t);
+    const { inputs } = checkpoints(a)[0]!;
+    expect(Number.isInteger(inputs) && inputs >= 0 && inputs <= 0xffffffff).toBe(true);
+  });
+  it('equal checkpoints stay in sync, also duplicated and out of order', () => {
+    const { a, b, run } = twins();
+    for (let t = 0; t < 60; t++) run(t);
+    const [first, second] = checkpoints(b);
+    for (const m of [second!, first!, first!]) a.pushRemote(m);
+    expect(a.state).toBe('running');
+    expect(a.desyncAt).toBeNull();
   });
   it('desyncAt is the earliest mismatch, whichever message came first', () => {
-    const l = lockstep(0, 0, 30);
-    l.executed(29, () => 1);
-    l.executed(59, () => 2);
-    l.pushRemote(sumMsg(59, 9));
-    l.pushRemote(sumMsg(29, 9));
-    expect(l.desyncAt).toBe(29);
+    const { a, b, run } = twins();
+    for (let t = 0; t < 60; t++) run(t, 1, 9);
+    const [first, second] = checkpoints(b);
+    a.pushRemote(second!);
+    a.pushRemote(first!);
+    expect(a.desyncAt).toBe(29);
+  });
+  it('refuses a tick that ran without its frames', () => {
+    expect(() => lockstep(0, 0, 30).executed(0, () => 0)).toThrow(/without/);
   });
 });
 
