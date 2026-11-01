@@ -1,5 +1,8 @@
 import type { Side } from './types';
 
+/** Why a point was scored. The German text lives in `game/hud-text.ts` (D23). */
+export type PointWhy = 'ground' | 'touches';
+
 /** Side effects the host performs after `stepMatch`, in emission order. Positions are captured at emission time. */
 export type SimEvent =
   | { kind: 'wall' }
@@ -7,7 +10,7 @@ export type SimEvent =
   | { kind: 'jump'; idx: Side; x: number }
   | { kind: 'land'; idx: Side; x: number }
   | { kind: 'hit'; idx: Side; smash: boolean; x: number; y: number }
-  | { kind: 'point'; winner: Side; reason: string; greedy: boolean; x: number; y: number }
+  | { kind: 'point'; winner: Side; reason: PointWhy; greedy: boolean; x: number; y: number }
   | { kind: 'setEnd'; winner: Side }
   /** `stats` = copy at game-over time (a same-tick hit by the other blob may still bump the live stats). */
   | { kind: 'gameOver'; winner: Side }
