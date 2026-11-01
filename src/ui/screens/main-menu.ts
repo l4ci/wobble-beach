@@ -49,7 +49,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     const { locked, title } = inventoryTile(ctx.session.profile), b = $('m-inv1');
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = title;
-    const f = ctx.session.features;   // Puristen-Modus: Dock ohne Inventar, Shop, Erfolge
+    const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Shop, Erfolge
     for (const [id, on] of [['m-inv1', f.inventory], ['m-shop1', f.shop], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }
   $('m-inv1').addEventListener('click', () => {

@@ -70,23 +70,23 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   function renderProfile(): void {
     const profile = s.profile!;
     // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
-    const canSwitch = s.phase !== 'paused';
+    const canSwitch = ctx.query.phase !== 'paused';
     $('pf-switchrow').style.display = canSwitch ? '' : 'none';
     if (canSwitch) {
       const opts = s.profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: '__new', label: '+ Neu' }]);
       chips($('pf-switch'), opts, profile.id, v => {
         if (v === '__new') {
-          const np = a.newProfile();
+          const np = ctx.profileActions.create();
           toast(`Neues Profil „${np.name}“ angelegt.`);
-        } else a.switchProfile(v);
+        } else ctx.profileActions.switchTo(v);
         resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
       });
     }
     $('pf-delgrp').style.display = (canSwitch && s.profiles.length > 1 && pfTab === 'settings') ? '' : 'none';
     $('pf-back').textContent = pfBackLabel();
     if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
-    chips($('pf-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), profile.color, a.setProfileColor);
-    chips($('pf-ball'), ballOptions(ctx), profile.ball, a.setProfileBall);
+    chips($('pf-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), profile.color, ctx.profileActions.setColor);
+    chips($('pf-ball'), ballOptions(ctx), profile.ball, ctx.profileActions.setBall);
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
     const st = s.stats[profile.id], q = st.games ? Math.round(100 * st.wins / st.games) : 0;
     const cell = (v: string | number, l: string) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
@@ -94,8 +94,8 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
       cell(`${st.points} : ${st.pointsAgainst}`, 'Punkte') + cell(st.touches, 'Ballkontakte') + cell(st.smashes, 'Schmetterbälle') + cell(st.faults, 'Vierfach-Fehler') +
       cell(st.longestRally, 'Längster Ballwechsel') + cell(st.bestStreak, 'Beste Serie') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'Bot-Siege L·M·S') +
       cell(`${st.tournamentWins}/${st.tournaments}`, 'Turniersiege') + cell(fmtTime(st.seconds), 'Spielzeit') +
-      (s.features.progression ? cell(levelFor(st.xp), 'Level') + cell(st.xp, 'XP') + cell(st.gold, 'Gold') : '');
-    $('pf-tab-ach').style.display = s.features.achievements ? '' : 'none';
+      (ctx.query.features.progression ? cell(levelFor(st.xp), 'Level') + cell(st.xp, 'XP') + cell(st.gold, 'Gold') : '');
+    $('pf-tab-ach').style.display = ctx.query.features.achievements ? '' : 'none';
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
     $('pf-achcount').textContent = `${got} / ${total} Stufen`;
     $('pf-ach').innerHTML = ACH.map(ac => {
@@ -111,13 +111,13 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     }).join('');
   }
   function setProfileTab(t: string): void {
-    if (t === 'ach' && !s.features.achievements) t = 'settings';   // Puristen-Modus: kein Erfolge-Tab
+    if (t === 'ach' && !ctx.query.features.achievements) t = 'settings';   // Puristen-Modus: kein Erfolge-Tab
     pfTab = t;
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
     $('m-title').textContent = t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
     $('pf-resetgrp').style.display = t === 'settings' ? 'none' : '';
-    $('pf-delgrp').style.display = (t === 'settings' && s.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
+    $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
     $('pf-back').textContent = pfBackLabel();
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
   }
@@ -132,15 +132,15 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.syncProfiles(); ctx.screens.tournamentSetup.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
-    a.refreshProfileButton();
+    ctx.profileActions.refreshButton();
   });
-  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { a.setProfileName(v.slice(0, 18)); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
-  $('pf-rnd').addEventListener('click', () => { pfDirty = true; a.setProfileName(randomName(Math.random)); renderProfile(); });
-  $('pf-country').addEventListener('change', e => a.setProfileCountry((e.target as HTMLSelectElement).value));
-  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { a.resetActiveStats(); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
+  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
+  $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
+  $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
+  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { ctx.profileActions.resetStats(); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
   setupConfirm('pf-del', 'Wirklich löschen', () => {
     if (s.profiles.length < 2) return;
-    const gone = a.deleteActiveProfile();
+    const gone = ctx.profileActions.deleteActive();
     renderProfile(); toast(`Profil „${gone.name}“ gelöscht.`);
   });
   return { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab };
