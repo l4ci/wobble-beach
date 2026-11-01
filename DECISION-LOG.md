@@ -127,3 +127,22 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Entscheidung:** `wob, wobV, sway, swayV, wobT, face, shrinkT, landT, atWall` bleiben im `BlobState`, getypt als `BlobCosmetic`. Legacy initialisiert `face/shrinkT/landT/atWall` nicht in `mkBlob`; der Implementierer prüft pro Feld, dass ein expliziter Startwert keine Verzweigung ändert.
 **Warum:** `updateBlob` schreibt sie im selben Durchlauf wie die Physik; eine Trennung jetzt würde die Reihenfolge riskieren. Für Multiplayer-Netzwerkpakete können sie später herausgenommen werden (TODO).
 
+## D22 ☐ Zwei echte Legacy-Eigenheiten bei der Sim-Extraktion gefunden und erhalten
+
+**Befund (vom Implementierer, vom Reviewer bestätigt):**
+1. Dekor (Gimmicks, Konfetti) sieht im Original die bereits erhöhte Frame-Nummer. Deshalb bekommt es jetzt `frame + 1`, sonst hätte der `landT === frame`-Vergleich plötzlich gefeuert.
+2. Im Tick des Spielendes kann der zweite Blob den Ball noch berühren und die Spielstatistik erhöhen. Legacy verbucht die Profil-/Turnierstatistik aber vor dieser Berührung. Das `gameOver`-Event trägt deshalb eine Kopie der Statistik zum Zeitpunkt des Spielendes.
+**Entscheidung:** Beides 1:1 erhalten, nicht „repariert".
+**Prüfen:** Punkt 2 ist eigentlich ein Legacy-Bug (ein Treffer nach Spielende zählt nicht in die Profilstatistik, erscheint aber im HUD). Willst du das später vereinheitlichen?
+
+## D23 ☐ Deutsche Begründungs-Texte („Netz", „Aus" …) liegen vorerst in der Simulation
+
+**Entscheidung:** `pointFor` liefert den Grund als deutschen String im Event (wie Legacy). Für Multiplayer müsste das ein strukturierter Code werden (`{side, why}`), den der Client übersetzt.
+**Warum:** Jetzt umzubauen hätte den Golden-Vergleich mit dem Original verkompliziert (die Strings sind Teil des Fixtures).
+**Prüfen:** Kommt als Punkt in TODO.md.
+
+## D24 ☐ Golden-Tests decken den Bots-Modus nicht ab
+
+**Befund:** Die Fixtures aus dem Original decken 2-Spieler-Rallye, Bot-Steuerung auf festen Zuständen und Regelübergänge ab. Ein kompletter Bots-gegen-Bots-Lauf (Zufall innerhalb eines Ticks) ist nicht als Golden-Fixture vorhanden; der Implementierer hat ihn nur über einen temporären Screenshot-Langlauf (24.000 Ticks) gegen das Original geprüft, Ergebnis 0 Unterschiede.
+**Entscheidung:** Für diesen Lauf akzeptiert; Fixture als TODO.
+
