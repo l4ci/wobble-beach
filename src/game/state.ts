@@ -27,6 +27,8 @@ export interface Session {
   custom: CustomRules;
   devs: [Device, Device];
   playerNames: [string, string];
+  /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. */
+  playerLevels: [number | null, number | null];
   coopProf: [ProfileRef, ProfileRef];
   playerColor: ColorName | 'random';
   botColorChoice: ColorName | 'random';
@@ -75,6 +77,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     custom: Object.assign({}, CUSTOM_DEFAULT),
     devs: ['auto', 'arrows'],   // Eingabegerät je Spieler: auto | mouse | wasd | arrows | touch
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen
+    playerLevels: [null, null],
     coopProf: ['__active', null],   // Lokal Coop: Profil-IDs je Seite (null = freier Name)
     playerColor: 'Orange',
     botColorChoice: 'random',
