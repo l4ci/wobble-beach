@@ -104,7 +104,7 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 **Warum:** Regel „kein Verhaltensunterschied" schlägt den Plan. Vermutlich ein Legacy-Bug, aber Bugfixes gehören nicht in diesen Refactor.
 **Prüfen:** Ob du das Flag künftig respektieren willst (dann als Feature-Ticket in TODO.md).
 
-## D18 ✅ `SaveRepository` hat sieben statt sechs Methoden → offen in #10
+## D18 ✅ `SaveRepository` hat sieben statt sechs Methoden → entschieden in #10: Turnierspieler bleiben lokal
 
 **Entscheidung:** `loadTourPlayers()` ergänzt, weil die Spezifikation `saveSettings(settings, tourPlayers)` vorsah, aber keinen Weg, Turnierspieler wieder zu laden. Außerdem `loadSettings(defaults?)`, damit die beim Start zufällig gewürfelten Spielernamen erhalten bleiben, wenn nichts gespeichert ist (wie heute).
 **Prüfen:** Ob Turnierspieler aus deiner Sicht überhaupt in die Cloud gehören oder lokal bleiben sollen.
