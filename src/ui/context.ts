@@ -65,7 +65,7 @@ export interface UiActions {
   /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
   setPurist(v: boolean): void;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
-  buyItem(id: string): void;
+  buyItem(id: string): boolean;
   resumeGame(): void;
   /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
   startMatch(): void;

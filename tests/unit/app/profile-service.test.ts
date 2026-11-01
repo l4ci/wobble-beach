@@ -1,3 +1,4 @@
+import { ITEMS } from '../../../src/data/items';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // host.ts needs a canvas and the DOM; the real AppState + a MemoryRepository stand in for it.
@@ -280,5 +281,15 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     expect(S.stats[p.id].gold).toBe(440);
     expect((await repo.loadStats(p.id))?.gold).toBe(440);
     expect(S.skins[0].parts).toContain('cap:rot');
+  });
+  it('buyItem wirft nicht bei zu wenig Gold oder Besitz, sondern meldet false ohne Änderung', () => {
+    const p = setup();
+    expect(buyItem('cap:rot')).toBe(true);
+    expect(buyItem('cap:rot')).toBe(false);   // schon besessen
+    const other = ITEMS.find(i => i.price > 0 && !p.inventory.includes(i.id))!;
+    S.stats[p.id].gold = 0;
+    expect(buyItem(other.id)).toBe(false);   // zu wenig Gold
+    expect(p.inventory).not.toContain(other.id);
+    expect(S.stats[p.id].gold).toBe(0);
   });
 });

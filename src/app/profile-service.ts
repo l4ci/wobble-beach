@@ -6,7 +6,7 @@ import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
-import { buy } from '../profile/shop';
+import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
@@ -131,11 +131,17 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
 }
 
 /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
-export function buyItem(id: string): void {
-  const p = S.profile; if (!p) return;
+export function buyItem(id: string): boolean {
+  const p = S.profile; if (!p) return false;
+  const status = buyStatus(p, statsOf(p), id);
+  if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
+    toast({ ic: '⚠️', title: status.kind === 'owned' ? 'Schon im Besitz' : 'Zu wenig Gold', sub: itemLabel(id), show: () => visibleFeatures(S).shop });
+    return false;
+  }
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
   toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id), show: () => visibleFeatures(S).shop });
+  return true;
 }
 
 /** XP des Profils; Level und Ringfüllung werden daraus abgeleitet. */

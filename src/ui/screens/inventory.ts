@@ -132,8 +132,8 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   });
   $('inv-buy').addEventListener('click', () => {
     const id = preview; if (!id) return;
-    a.buyItem(id); preview = null;
-    if (s.profile?.inventory.includes(id)) ctx.profileActions.equip(id);   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
+    const bought = a.buyItem(id); preview = null;
+    if (bought) ctx.profileActions.equip(id);   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
     else ctx.profileActions.clearPreview();
     render();
   });

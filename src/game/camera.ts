@@ -44,7 +44,14 @@ export function wardrobeTarget(portrait: boolean, x: number, y: number): Camera 
 
 /** Ausrichtung hat sich geändert (Resize/Rotation) bei offener Umkleide: ohne Tween auf das Ziel der neuen Ausrichtung. */
 export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number): void {
-  setCameraTarget(st, wardrobeTarget(portrait, x, y), 0);
+  const to = wardrobeTarget(portrait, x, y);
+  if (st.t < st.dur) st.to = to;   // laufender Tween (Öffnen/Zurück): nur das Ziel tauschen, Fortschritt bleibt
+  else setCameraTarget(st, to, 0);
+}
+
+/** Ansicht wird sichtbar: nur Umkleide und Hauptmenü (Rück-Tween) behalten den Zoom, alles andere sieht sofort Zoom 1. */
+export function cameraForScreen(st: CameraState, screenId: string): void {
+  if (screenId !== 'm-inventory' && screenId !== 'm-step1') resetCamera(st);
 }
 
 /** Harter Reset auf Zoom 1, ohne Tween: für jede Ansicht, die nicht Umkleide oder Hauptmenü ist, und für den Matchstart. */

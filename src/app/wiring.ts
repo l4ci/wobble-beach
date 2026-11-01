@@ -11,7 +11,7 @@ import { reactToLanding, updateGimmicks } from '../fx/gimmicks';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
 import { view, resize, applyCamera, naturalAnchor } from '../render/view';
-import { setCameraTarget, stepCamera, resetCamera, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera } from '../game/camera';
+import { setCameraTarget, stepCamera, resetCamera, cameraForScreen, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera } from '../game/camera';
 import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
@@ -86,8 +86,9 @@ const TICK_MS = 1000 / 60;
 export function step(): void {
   // Zoom gehört nur der Umkleide (und dem Rück-Tween im Hauptmenü); jede andere Ansicht und das Match sehen Zoom 1.
   // Ungeskalierte Zeit: Turbo/eigene Geschwindigkeit ändern die Tween-Dauer nicht.
+  // (Beim Anzeigen einer Ansicht setzt `router.onShow` den Zoom schon vor dem nächsten Draw zurück; das hier fängt hide()/hideAll() ab.)
   const screen = router.visible();
-  if (screen !== 'm-inventory' && screen !== 'm-step1') resetCamera(S.camera);
+  if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
   stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
   stepGame();
   gameOver.render();
@@ -121,6 +122,7 @@ function buildScene(): Scene {
 export function draw(): void { applyCamera(S.camera.cur); drawFrame(ctx, buildScene()); }
 
 const router = new ScreenRouter();
+router.onShow = id => cameraForScreen(S.camera, id);
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
 const uiCtx: UiContext = {
   router, hasFine, hasCoarse, deviceEnv,
