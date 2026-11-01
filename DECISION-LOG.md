@@ -146,3 +146,9 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 **Befund:** Die Fixtures aus dem Original decken 2-Spieler-Rallye, Bot-Steuerung auf festen Zuständen und Regelübergänge ab. Ein kompletter Bots-gegen-Bots-Lauf (Zufall innerhalb eines Ticks) ist nicht als Golden-Fixture vorhanden; der Implementierer hat ihn nur über einen temporären Screenshot-Langlauf (24.000 Ticks) gegen das Original geprüft, Ergebnis 0 Unterschiede.
 **Entscheidung:** Für diesen Lauf akzeptiert; Fixture als TODO.
 
+## D25 ☐ Toter Legacy-Code bewusst tot gelassen: Sandburg-Reaktion auf Landung
+
+**Befund:** `updateGimmicks` prüft `blob.landT === frame`, aber `landT` wird im Original erst nach dem Dekor-Update im selben Tick geschrieben. Die Bedingung ist nie wahr; die Reaktion (Sandburg/Wurm reagiert auf Landung in der Nähe) feuert im ausgelieferten Spiel nie.
+**Entscheidung:** Semantik 1:1 erhalten (bleibt tot). Das Design-Dokument wollte die Gimmicks über `land`-Events speisen; das hätte den Effekt „aktiviert" und wäre eine sichtbare Änderung.
+**Prüfen:** Vermutlich wolltest du, dass der Effekt funktioniert. Wenn ja: Ein-Zeilen-Fix als eigenes Feature-Ticket in TODO.md, nicht im Refactor.
+
