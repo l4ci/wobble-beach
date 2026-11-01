@@ -1,3 +1,4 @@
+import { wins } from '@wobble/shared';
 import type { DocKey, DocStore, PushResult, SyncDoc } from './store';
 
 interface Row { doc: SyncDoc; seq: number }
@@ -19,7 +20,7 @@ export function memoryStore(): DocStore {
       const res: PushResult = { accepted: [], rejected: [] };
       for (const d of docs) {
         const cur = mine.get(d.key);
-        if (cur && cur.doc.updatedAt >= d.updatedAt) { res.rejected.push(cur.doc); continue; }
+        if (cur && !wins(d, cur.doc)) { res.rejected.push(cur.doc); continue; }
         mine.set(d.key, { doc: d, seq: ++seq });
         res.accepted.push(d.key);
       }
