@@ -10,6 +10,8 @@ import { tourRecord as tourRecordPure } from '../tournament/record';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { COLORS } from '../data/colors';
 import { randomName } from '../data/names';
+import { audio, audioCtx, beep, noiseBurst } from '../audio/context';
+import { sandCrunch, splash, thump, sunDing, flagFlap, gullCry, tweet, heronCroak, crabClack, bellDing, shipHorn, whistle, sealSnort, whaleBlow, dolphinSplash, postKnock, jingle, cloudFwump } from '../audio/sfx';
 import { QUIPS, quip } from '../data/quips';
 import { COUNTRIES } from '../data/countries';
 import { ACH, fmtTime } from '../data/achievements';
@@ -37,117 +39,6 @@ const canvas = document.getElementById('c');
 let ctx = canvas.getContext('2d');
 // Sichtbereich in Weltkoordinaten: das 800x600-Feld wird eingepasst, der Rest mit Szene aufgefüllt
 const view = { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 };
-
-// ---------- Audio ----------
-let muted = false, actx = null;
-function beep(freq, dur = 0.06, type = 'square', vol = 0.08) {
-  if (muted) return;
-  try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, actx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
-    o.connect(g).connect(actx.destination);
-    o.start(); o.stop(actx.currentTime + dur);
-  } catch (e) {}
-}
-
-function audioCtx() {
-  if (muted) return null;
-  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; } catch (e) { return null; }
-}
-let noiseBuf = null;
-function noiseBurst(ac, t0, dur, freq, q, vol) {
-  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const src = ac.createBufferSource(); src.buffer = noiseBuf;
-  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-  const g = ac.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(f).connect(g).connect(ac.destination); src.start(t0); src.stop(t0 + dur);
-}
-// Klick in den Sand: kurzes, dumpfes Knirschen
-function sandCrunch() {
-  const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  noiseBurst(ac, t0, 0.09, 900, 0.8, 0.12); noiseBurst(ac, t0 + 0.03, 0.12, 500, 1.2, 0.08);
-}
-// Klick ins Wasser: Plätschern – heller Spritzer + zwei kleine "Blubs"
-function splash() {
-  const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  for (const [dt, f] of [[0.0, 480], [0.09, 700], [0.17, 620]]) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
-    o.frequency.setValueAtTime(f, t0 + dt); o.frequency.exponentialRampToValueAtTime(f * 1.6, t0 + dt + 0.07);
-    g.gain.setValueAtTime(0.0001, t0 + dt); g.gain.exponentialRampToValueAtTime(0.09, t0 + dt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.09);
-    o.connect(g).connect(ac.destination); o.start(t0 + dt); o.stop(t0 + dt + 0.1);
-  }
-}
-// Ballkontakt: dumpfer "Plopp" (Sinus mit Tonhöhenabfall) + kurzer Lederschlag (gefiltertes Rauschen)
-function thump(pitch) {
-  const ac = audioCtx(); if (!ac) return;
-  const t0 = ac.currentTime;
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(pitch, t0); o.frequency.exponentialRampToValueAtTime(pitch * 0.4, t0 + 0.12);
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.17);
-  noiseBurst(ac, t0, 0.05, 1800, 0.8, 0.12);
-}
-// Sonne: kurzes, helles Glöckchen · Pfosten: hohles Metall-Klopfen
-function sunDing() {
-  const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  for (const [f, d] of [[1760, 0], [2217, 0.02]]) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.12, t0 + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.5);
-    o.connect(g).connect(ac.destination); o.start(t0 + d); o.stop(t0 + d + 0.55);
-  }
-}
-// kleiner Helfer: ein Ton mit Frequenzverlauf
-function tone(ac, t0, type, f0, f1, dur, vol, lp) {
-  const o = ac.createOscillator(), g = ac.createGain(); o.type = type;
-  o.frequency.setValueAtTime(f0, t0); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f).connect(g); } else o.connect(g);
-  g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.02);
-}
-function flagFlap() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (let i = 0; i < 4; i++) noiseBurst(ac, t0 + i * 0.07, 0.05, 1400, 1.2, 0.07); }
-function gullCry() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sawtooth', 1150, 720, 0.28, 0.035, 2600); tone(ac, t0 + 0.32, 'sawtooth', 1000, 650, 0.22, 0.03, 2600); }
-function tweet() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (let i = 0; i < 3; i++) tone(ac, t0 + i * 0.09, 'sine', 2600 + i * 300, 3400, 0.07, 0.05); }
-function heronCroak() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'square', 170, 120, 0.18, 0.05, 700); tone(ac, t0 + 0.22, 'square', 160, 110, 0.16, 0.04, 700); }
-function crabClack() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (let i = 0; i < 3; i++) noiseBurst(ac, t0 + i * 0.09, 0.025, 3200, 4, 0.09); }
-function bellDing() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; for (const d of [0, 0.28]) { tone(ac, t0 + d, 'sine', 1900, 1900, 0.5, 0.07); tone(ac, t0 + d, 'sine', 2850, 2850, 0.3, 0.03); } }
-function shipHorn() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sawtooth', 92, 88, 0.9, 0.09, 380); tone(ac, t0, 'sawtooth', 138, 132, 0.9, 0.05, 380); }
-function whistle() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; tone(ac, t0, 'sine', 1500, 2300, 0.14, 0.06); tone(ac, t0 + 0.16, 'sine', 2300, 1400, 0.18, 0.06); }
-function sealSnort() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; noiseBurst(ac, t0, 0.22, 320, 0.8, 0.1); tone(ac, t0, 'sawtooth', 110, 70, 0.25, 0.05, 300); }
-function whaleBlow() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; noiseBurst(ac, t0, 0.7, 700, 0.6, 0.05); }
-function dolphinSplash() { const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime; noiseBurst(ac, t0, 0.2, 2600, 1, 0.06); tone(ac, t0 + 0.02, 'sine', 2400, 3600, 0.12, 0.03); }
-function postKnock() {
-  const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle';
-  o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(180, t0 + 0.08);
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
-  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.15);
-  noiseBurst(ac, t0, 0.04, 2500, 1.2, 0.1);
-  // kurzes metallisches Nachklingen
-  const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = 'sine'; o2.frequency.value = 1320;
-  g2.gain.setValueAtTime(0.0001, t0); g2.gain.exponentialRampToValueAtTime(0.05, t0 + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
-  o2.connect(g2).connect(ac.destination); o2.start(t0); o2.stop(t0 + 0.36);
-}
-// Punkt: kleine Melodie (aufwärts für dich, abwärts für den Bot)
-// Schiedsrichter-Pfiff (Erbsentrillerpfeife): zwei nahe Töne + schnelle Trillermodulation + Luftrauschen
-function refWhistle(ac, t0, dur, vol) {
-  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02); g.gain.setValueAtTime(vol, t0 + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  const trill = ac.createGain(); trill.gain.value = 0.55;
-  const lfo = ac.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 38;
-  const lg = ac.createGain(); lg.gain.value = 0.45; lfo.connect(lg).connect(trill.gain); lfo.start(t0); lfo.stop(t0 + dur);
-  for (const f of [2520, 2680]) { const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(trill); o.start(t0); o.stop(t0 + dur); }
-  trill.connect(g).connect(ac.destination);
-  noiseBurst(ac, t0, dur, 2600, 2.5, vol * 0.35);
-}
-// Spielende: Abpfiff – zweimal kurz, einmal lang (gleich für alle Modi)
-function jingle() {
-  const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  refWhistle(ac, t0, 0.16, 0.16); refWhistle(ac, t0 + 0.22, 0.16, 0.16); refWhistle(ac, t0 + 0.46, 0.75, 0.18);
-}
 
 // ---------- Zustand ----------
 const input = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
@@ -450,12 +341,7 @@ function updateClouds() { for (const c of CLOUDS) { c.x += c.v * (0.6 + c.s); if
 // Wolke angetippt: Jelly-Wabbeln (gedämpfte Schwingung) + weiches "Fwump"
 function pokeCloud(c) {
   c.wob = 40;
-  const ac = audioCtx(); if (!ac) return; const t0 = ac.currentTime;
-  noiseBurst(ac, t0, 0.25, 260, 0.7, 0.07);
-  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
-  o.frequency.setValueAtTime(180, t0); o.frequency.exponentialRampToValueAtTime(110, t0 + 0.25);
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.3);
+  cloudFwump();
 }
 function drawCloud(x, y, s, alpha, dark) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = alpha;
@@ -1763,7 +1649,7 @@ let profileFrom = 'step1';
 
 // ---------- Persistenz (SaveRepository) ----------
 function collectSettings() {
-  return { level, setsMode, turbo, targetScore, devs: [devs[0], devs[1]], playerColor, botColorChoice, muted, vibration, fx: Object.assign({}, fx), mode, playerNames: [playerNames[0], playerNames[1]], tourFormat: tour.format, ballChoice, coopProf: [coopProf[0], coopProf[1]], custom };
+  return { level, setsMode, turbo, targetScore, devs: [devs[0], devs[1]], playerColor, botColorChoice, muted: audio.muted, vibration, fx: Object.assign({}, fx), mode, playerNames: [playerNames[0], playerNames[1]], tourFormat: tour.format, ballChoice, coopProf: [coopProf[0], coopProf[1]], custom };
 }
 function tourSeeds() { return tour.players.map(p => ({ name: p.name, color: p.color, device: p.device, profileId: p.profileId || null })); }
 function saveSettings() { void repo.saveSettings(collectSettings(), tourSeeds()); }
@@ -2073,7 +1959,7 @@ function renderSettings() {
   // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
   $('s-input').style.display = hasFine && profile ? '' : 'none';
   if (profile) chips($('c-devs'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }].concat(hasCoarse ? [{ value: 'touch', label: '👆 Touch' }] : []), profile.device, v => { profile.device = v; saveProfile(); if (!twoHumans()) applyProfileToPlayer1(); });
-  chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], muted, v => muted = v);
+  chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
   $('r-vib').style.display = navigator.vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
   chips($('c-vib'), [{ value: true, label: '📳 An' }, { value: false, label: 'Aus' }], vibration, v => vibration = v);
   // Mehrfach-Schalter: jeder Chip an/aus
@@ -2244,7 +2130,7 @@ async function boot() {
     level = st.level; setsMode = st.setsMode; turbo = st.turbo; targetScore = st.targetScore;
     devs[0] = st.devs[0]; devs[1] = st.devs[1];
     playerColor = st.playerColor; botColorChoice = st.botColorChoice;
-    muted = st.muted; vibration = st.vibration;
+    audio.muted = st.muted; vibration = st.vibration;
     Object.assign(fx, st.fx);
     mode = st.mode; tour.format = st.tourFormat; custom = st.custom; coopProf = st.coopProf;
     applyBallChoice(st.ballChoice);   // 'random' lässt ballStyle unberührt
