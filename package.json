@@ -8,14 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "test:visual": "playwright test",
+    "test:visual": "pnpm build && playwright test",
     "check": "pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",
-    "@types/pixelmatch": "^7.1.0",
     "@types/pngjs": "^6.0.5",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",

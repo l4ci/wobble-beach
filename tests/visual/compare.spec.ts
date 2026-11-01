@@ -1,0 +1,65 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
+import { diffPng } from './compare';
+import { PRESETS } from './presets';
+import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
+
+const THRESHOLD = 0.005;
+const OUT = join(import.meta.dirname, '__out__');
+const LEGACY = '/legacy/Wobble%20Beach.html';
+const BUILD = '/dist/index.html';
+const DETERMINISM = join(import.meta.dirname, 'determinism.js');
+
+async function capture(browser: Browser, info: TestInfo, s: Scenario, url: string): Promise<Buffer> {
+  const { viewport, userAgent, isMobile, hasTouch } = info.project.use;
+  const context = await browser.newContext({
+    baseURL: 'http://localhost:4173',
+    viewport,
+    userAgent,
+    isMobile,
+    hasTouch,
+    deviceScaleFactor: 1,
+    timezoneId: 'UTC',
+    locale: 'de-DE',
+  });
+  try {
+    const page: Page = await context.newPage();
+    await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
+    await page.addInitScript({ path: DETERMINISM });
+    await page.goto(url);
+    // game script has queued its first rAF once it ran
+    await page.waitForFunction(() => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, null, { polling: 50 });
+    await page.evaluate(() => window.__tick(5));
+    await s.run(page);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'].map((f) => document.fonts.load(f).catch(() => {})),
+      );
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await finishAnimations(page); // so text is rasterised at its final position
+    await page.waitForTimeout(150); // real time: let the compositor rasterise the final state
+    return await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
+  } finally {
+    await context.close();
+  }
+}
+
+for (const s of SCENARIOS) {
+  test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
+    const legacy = await capture(browser, info, s, LEGACY);
+    const build = await capture(browser, info, s, BUILD);
+    const { ratio, diff } = await diffPng(legacy, build);
+    const dir = join(OUT, s.name);
+    await mkdir(dir, { recursive: true });
+    await Promise.all([
+      writeFile(join(dir, 'legacy.png'), legacy),
+      writeFile(join(dir, 'build.png'), build),
+      writeFile(join(dir, 'diff.png'), diff),
+    ]);
+    console.log(`${s.name}: ratio ${ratio.toFixed(6)}`);
+    expect(ratio).toBeLessThanOrEqual(THRESHOLD);
+  });
+}

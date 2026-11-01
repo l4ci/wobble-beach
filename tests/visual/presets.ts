@@ -1,0 +1,55 @@
+// localStorage presets, written exactly as the legacy game writes them
+// (saveSettings / saveProfile). Every preset that can start a match pins
+// `ballChoice` to an integer: with a constant Math.random, 'random' makes
+// pickBallStyle loop forever.
+
+const profile = {
+  id: 'prof0001',
+  name: 'Volker',
+  color: 'Blau',
+  device: 'auto',
+  ball: 2,
+  country: 'DE',
+  stats: {},
+};
+
+function settings(mode: 'bot' | '2p' | 'bots' | 'tournament'): string {
+  return JSON.stringify({
+    level: 1,
+    setsMode: 1,
+    turbo: false,
+    devs: mode === '2p' ? ['wasd', 'arrows'] : ['auto', 'arrows'],
+    playerColor: 'Orange',
+    botColorChoice: 'Blau',
+    muted: true,
+    vibration: false,
+    fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: false },
+    mode,
+    playerNames: ['Volker', 'Gast'],
+    tourFormat: 'single',
+    ballChoice: 2,
+    coopProf: ['__active', null],
+    custom: { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 },
+  });
+}
+
+const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament'): Record<string, string> => ({
+  'bv.settings': settings(mode),
+  'bv.profiles': JSON.stringify([profile]),
+  'bv.activeProfile': profile.id,
+});
+
+export const PRESETS: Record<string, Record<string, string>> = {
+  empty: {},
+  player: withProfile('bot'),
+  twoPlayers: withProfile('2p'),
+  tournament: {
+    ...withProfile('tournament'),
+    'bv.tourPlayers': JSON.stringify([
+      { name: 'Anna', color: 'Orange', device: 'wasd', profileId: null },
+      { name: 'Ben', color: 'Blau', device: 'arrows', profileId: null },
+      { name: 'Cleo', color: 'Pink', device: 'mouse', profileId: null },
+      { name: 'Dirk', color: 'Grün', device: 'touch', profileId: null },
+    ]),
+  },
+};

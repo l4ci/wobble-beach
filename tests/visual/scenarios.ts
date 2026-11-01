@@ -1,0 +1,147 @@
+import type { Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+declare global {
+  interface Window {
+    __tick(n?: number): void;
+  }
+}
+
+export interface Scenario {
+  name: string;
+  preset: keyof typeof PRESETS;
+  viewport: 'desktop' | 'mobile';
+  run(page: Page): Promise<void>;
+}
+
+const tick = (page: Page, n: number) => page.evaluate((k) => window.__tick(k), n);
+// Make CSS animations independent of real time: finite ones jump to their end state, infinite ones
+// freeze at t=0. Otherwise Playwright clicks land on slightly different points (moving the blobs'
+// eyes in the menu) and rotated text rasterises at different sub-pixel phases.
+export const finishAnimations = (page: Page) =>
+  page.evaluate(() => {
+    for (const a of document.getAnimations()) {
+      if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+      else { a.pause(); a.currentTime = 0; }
+    }
+  });
+
+const click = async (page: Page, sel: string) => {
+  await page.locator(sel).waitFor();
+  await finishAnimations(page);
+  await page.locator(sel).click();
+};
+
+const openModes = async (page: Page) => {
+  await click(page, '#m-playbig');
+  await tick(page, 2);
+};
+const openSetup = async (page: Page, mode: string) => {
+  await openModes(page);
+  await click(page, `.modebtn[data-mode="${mode}"]`);
+  await tick(page, 2);
+};
+const startMatch = async (page: Page, mode: string) => {
+  await openSetup(page, mode);
+  await click(page, '#m-play');
+};
+const openProfileTab = async (page: Page, tab: string) => {
+  await click(page, '#m-profile1');
+  await tick(page, 2);
+  await click(page, `#pf-tabs button[data-tab="${tab}"]`);
+  await tick(page, 2);
+};
+
+const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'desktop'): Scenario => ({
+  name,
+  preset: mode === '2p' ? 'twoPlayers' : mode === 'tournament' ? 'tournament' : 'player',
+  viewport,
+  run: (page) => openSetup(page, mode),
+});
+
+export const SCENARIOS: Scenario[] = [
+  { name: 'onboarding', preset: 'empty', viewport: 'desktop', run: async () => {} },
+  { name: 'main-menu', preset: 'player', viewport: 'desktop', run: async () => {} },
+  { name: 'mode-select', preset: 'player', viewport: 'desktop', run: openModes },
+  setup('setup-bot', 'bot'),
+  setup('setup-2p', '2p'),
+  setup('setup-bots', 'bots'),
+  setup('setup-tournament', 'tournament'),
+  {
+    name: 'settings',
+    preset: 'player',
+    viewport: 'desktop',
+    run: async (page) => {
+      await click(page, '#m-settings1');
+      await tick(page, 2);
+    },
+  },
+  ...(['settings', 'stats', 'ach'] as const).map(
+    (tab): Scenario => ({
+      name: `profile-${tab}`,
+      preset: 'player',
+      viewport: 'desktop',
+      run: (page) => openProfileTab(page, tab),
+    }),
+  ),
+  {
+    name: 'credits',
+    preset: 'player',
+    viewport: 'desktop',
+    run: async (page) => {
+      await click(page, '#m-credits1');
+      await tick(page, 2);
+    },
+  },
+  {
+    name: 'pause',
+    preset: 'player',
+    viewport: 'desktop',
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 30);
+      await page.keyboard.press('Escape');
+      await tick(page, 2);
+    },
+  },
+  {
+    name: 'tournament-overlay',
+    preset: 'tournament',
+    viewport: 'desktop',
+    run: async (page) => {
+      await openSetup(page, 'tournament');
+      await click(page, '#t-start');
+      await tick(page, 10);
+    },
+  },
+  {
+    name: 'canvas-menu-idle',
+    preset: 'player',
+    viewport: 'desktop',
+    run: (page) => tick(page, 120),
+  },
+  {
+    name: 'canvas-countdown',
+    preset: 'player',
+    viewport: 'desktop',
+    run: async (page) => {
+      await startMatch(page, 'bot');
+      await tick(page, 20);
+    },
+  },
+  {
+    name: 'canvas-play-2p',
+    preset: 'twoPlayers',
+    viewport: 'desktop',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.keyboard.down('ArrowRight');
+      await tick(page, 30);
+      await page.keyboard.up('ArrowRight');
+      await tick(page, 100);
+    },
+  },
+  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', run: async () => {} },
+  { ...setup('setup-bot-mobile', 'bot', 'mobile') },
+];

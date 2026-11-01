@@ -11,9 +11,6 @@ importers:
       '@playwright/test':
         specifier: ^1.50.0
         version: 1.64.1
-      '@types/pixelmatch':
-        specifier: ^7.1.0
-        version: 7.1.0
       '@types/pngjs':
         specifier: ^6.0.5
         version: 6.0.5
@@ -360,10 +357,6 @@ packages:
 
   '@types/node@26.6.6':
     resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
-
-  '@types/pixelmatch@7.1.0':
-    resolution: {integrity: sha512-0QezS/yQirZ++KVOHu3a49ZB3zeRxGh3PRd9z9+FUNO+14N3oL0vibN3ADEaIvSeY8hsdChi09U6fjTcTcqowQ==}
-    deprecated: This is a stub types definition. pixelmatch provides its own type definitions, so you do not need this installed.
 
   '@types/pngjs@6.0.5':
     resolution: {integrity: sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==}
@@ -816,10 +809,6 @@ snapshots:
   '@types/node@26.6.6':
     dependencies:
       undici-types: 8.9.0
-
-  '@types/pixelmatch@7.1.0':
-    dependencies:
-      pixelmatch: 8.0.0
 
   '@types/pngjs@6.0.5':
     dependencies:
