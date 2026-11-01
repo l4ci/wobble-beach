@@ -1,0 +1,104 @@
+import { expect, test, type Page } from '@playwright/test';
+import { diffPng } from './compare';
+
+// Smoke flow on the production build with the real clock (no determinism script).
+// Fails on any uncaught page error or console error.
+const BUILD = '/dist/index.html';
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.stack ?? e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
+  return errors;
+}
+
+// Screens are zero-size containers, so Playwright visibility is unreliable: check the router's `hidden` flag.
+const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
+
+async function playThroughMenus(page: Page): Promise<void> {
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+
+  // onboarding -> profile -> main menu
+  await shown(page, '#m-onboard');
+  await page.fill('#ob-name', 'Smoke');
+  await page.click('#ob-go');
+  await shown(page, '#m-step1');
+  await expect(page.locator('#m-profile1')).toContainText('Smoke');
+
+  // mode select -> bot match setup -> start
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
+  await shown(page, '#m-step2');
+  await page.click('#m-play');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+}
+
+test.describe('smoke', () => {
+  // The real clock makes timing-dependent flows occasionally unstable on a loaded machine.
+  test.describe.configure({ retries: 1 });
+
+  test('menus, pause, settings, profile @desktop @mobile', async ({ page }) => {
+    const errors = collectErrors(page);
+    await playThroughMenus(page);
+
+    await page.waitForTimeout(3000); // let the bot match run
+
+    // Escape -> pause -> resume
+    await page.keyboard.press('Escape');
+    await shown(page, '#m-pause');
+    await page.click('#p-resume');
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+
+    // Escape -> pause -> settings -> toggle sound -> back
+    await page.keyboard.press('Escape');
+    await shown(page, '#m-pause');
+    await page.click('#p-settings');
+    await shown(page, '#m-settings');
+    const muted = page.locator('#c-sound .chip', { hasText: 'Aus' });
+    await muted.click();
+    await expect(page.locator('#c-sound .chip.on')).toContainText('Aus');
+    await page.click('#m-settings-back');
+    await shown(page, '#m-pause');
+
+    // give up -> main menu -> profile -> stats tab: no finished game yet
+    await page.click('#p-main');
+    await shown(page, '#m-step1');
+    await page.click('#m-profile1');
+    await shown(page, '#m-profile');
+    await page.click('#pf-tabs .chip[data-tab="stats"]');
+    const games = page.locator('#pf-stats .stat').first();
+    await expect(games).toContainText('Spiele');
+    await expect(games.locator('b')).toHaveText('0');
+    await page.click('#pf-back');
+    await shown(page, '#m-step1');
+
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('touch stick drag moves the blob @mobile', async ({ page }) => {
+    const errors = collectErrors(page);
+    await playThroughMenus(page);
+    await page.waitForTimeout(1500); // countdown / serve
+
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y?: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: y!, id: 1 }] });
+
+    const before = await page.screenshot();
+    // left half of the screen = stick for player 1; drag to the right
+    const y = 500;
+    await touch('touchStart', 60, y);
+    await expect(page.locator('#stick')).toHaveClass(/active/);
+    for (let x = 60; x <= 180; x += 20) { await touch('touchMove', x, y); await page.waitForTimeout(60); }
+    await page.waitForTimeout(700); // blob runs right while the stick is held
+    await touch('touchEnd');
+    await expect(page.locator('#stick')).not.toHaveClass(/active/);
+    const after = await page.screenshot();
+
+    const { ratio } = await diffPng(before, after);
+    expect(ratio).toBeGreaterThan(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+});
