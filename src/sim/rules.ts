@@ -1,8 +1,8 @@
-import type { SimEvent } from './events';
+import type { PointWhy, SimEvent } from './events';
 import type { MatchConfig, MatchState, Side } from './types';
 
 /** Legacy `pointFor(idx, why, greedy)`. HUD/audio/fx parts are emitted as `point` (then `setEnd` or `gameOver`). */
-export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEvent[], why: string, greedy = false): void {
+export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEvent[], why: PointWhy, greedy = false): void {
   if (m.phase !== 'play') return;
   m.score[idx]++;
   m.server = idx;

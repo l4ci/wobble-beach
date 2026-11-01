@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CustomRules, GameMode } from '../../../src/config/rules';
-import type { SimEvent } from '../../../src/sim/events';
+import type { PointWhy, SimEvent } from '../../../src/sim/events';
 import { newMatchState } from '../../../src/sim/match';
 import { pointFor } from '../../../src/sim/rules';
 import type { Side } from '../../../src/sim/types';
@@ -9,7 +9,7 @@ import { cfgFrom, loadGolden } from './helpers';
 interface RulesCase {
   note: string;
   before: { mode: GameMode; setsMode: 1 | 3; turbo: boolean; targetScore: number; custom: CustomRules; server: Side; touches: [number, number]; sets: [number, number]; score: [number, number] };
-  idx: Side; why: string; greedy: boolean;
+  idx: Side; why: PointWhy; greedy: boolean;
   after: { score: number[]; sets: number[]; state: string; server: number; touches: number[]; autoRestart: number; reason: string; winner?: number };
 }
 

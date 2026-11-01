@@ -45,19 +45,19 @@ describe('handleSimEvents', () => {
   });
   it('point: jingle, buzz, particles, scoreFx, quip from the bot list, reason', () => {
     const { calls, hud, sinks } = setup('bot', () => 0.99);
-    handleSimEvents([{ kind: 'point', winner: 1, reason: 'Boden', greedy: true, x: 3, y: 4 }], sinks);
+    handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: true, x: 3, y: 4 }], sinks);
     expect(names(calls)).toEqual(['jingle', 'buzz', 'spawnParticles']);
     expect(calls[1]).toEqual(['buzz', 40]);
     expect(calls[2]).toEqual(['spawnParticles', 3, 4, '#fff', 14]);
     expect(hud.scoreFx).toEqual({ idx: 1, t: 22 });
     expect(hud.zoomFx).toEqual({ text: QUIPS.botGreedy[Math.floor(0.99 * QUIPS.botGreedy.length)], color: '#bbb', t: 0 });
-    expect(hud.reason).toBe('Boden');
+    expect(hud.reason).toBe('Ball auf deiner Seite');
     expect(hud.reasonTimer).toBe(110);
   });
   it('point list depends on mode and greedy', () => {
     const pick = (mode: GameMode, winner: 0 | 1, greedy: boolean) => {
       const { hud, sinks } = setup(mode, () => 0);
-      handleSimEvents([{ kind: 'point', winner, reason: '', greedy, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner, reason: 'ground', greedy, x: 0, y: 0 }], sinks);
       return hud.zoomFx?.text;
     };
     expect(pick('2p', 0, true)).toBe(QUIPS.gift2p[0]);
@@ -120,26 +120,26 @@ describe('handleSimEvents', () => {
     });
     it('point: winner cheers, loser lost', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
       expect(faces[0].kind).toBe('lost');
       expect(faces[1].kind).toBe('cheer');
     });
     it('point: reactions last 85 frames like legacy', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
       expect(faces[0]).toEqual({ kind: 'lost', framesLeft: 85 });
       expect(faces[1]).toEqual({ kind: 'cheer', framesLeft: 85 });
     });
     it('point: loser turns sad even if a cheer is still active', () => {
       const { faces, sinks } = setup();
       faces[0] = { kind: 'cheer', framesLeft: -1 };
-      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
       expect(faces[0].kind).toBe('lost');
       expect(faces[1].kind).toBe('cheer');
     });
     it('point: faces are neutral again after 85 ticks, before the 100-frame point timer ends', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'point', winner: 1, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner: 1, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
       for (let i = 0; i < 84; i++) tickFaces(faces);
       expect(faces[0].kind).toBe('lost');
       expect(faces[1].kind).toBe('cheer');
@@ -155,7 +155,7 @@ describe('handleSimEvents', () => {
     });
     it('point then setEnd: both faces hold through the 160-frame set end (AC-3)', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'point', winner: 0, reason: '', greedy: false, x: 0, y: 0 }, { kind: 'setEnd', winner: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }, { kind: 'setEnd', winner: 0 }], sinks);
       for (let i = 0; i < 160; i++) tickFaces(faces);
       expect(faces[0].kind).toBe('cheer');
       expect(faces[1].kind).toBe('lost');
@@ -168,7 +168,7 @@ describe('handleSimEvents', () => {
     });
     it.each(['serveStart', 'nextSet', 'matchRestarted'] as const)('%s resets faces', kind => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'point', winner: 0, reason: '', greedy: false, x: 0, y: 0 }], sinks);
+      handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
       handleSimEvents([{ kind } as never], sinks);
       expect(faces.map(f => f.kind)).toEqual(['neutral', 'neutral']);
     });
