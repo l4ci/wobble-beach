@@ -51,7 +51,7 @@ Eine Zeile je Entscheidung. Begründung und Prüfhinweis im Log.
 - D22 Dekor liest `frame + 1`; das `gameOver`-Event trägt eine Kopie (Snapshot) der Spielstatistik, damit eine Kollision im selben Tick nicht ändert, was Profil und Turnier verbuchen.
 - D23 Deutsche Grund-Strings in der Sim.
 - D24 Kein Golden-Fixture für den Bots-Modus.
-- D25 Tote Landungsreaktion der Gimmicks bleibt tot.
+- D25 Landungsreaktion der Sandburg aktiviert (#15); siehe Bewusste Abweichung.
 - D26 CSS-Animationen im visuellen Harness eingefroren.
 - D27 Bewusste Abweichung, siehe Abschnitt unten.
 - D28 Screen-lokaler Navigationszustand bleibt im Screen-Modul, nicht in `game/state.ts`.
@@ -65,7 +65,6 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - **D21:** Kosmetische Blob-Felder (`wob`, `sway`, `face`, `shrinkT`, `landT`, `atWall` …) stehen im Sim-Zustand. `face`, `shrinkT`, `landT`, `atWall` initialisiert Legacy in `mkBlob` nicht.
 - **D22:** Dekor sieht `frame + 1`. Im Tick des Spielendes kann der zweite Blob den Ball noch berühren; das Profil verbucht die Statistik vorher, das HUD zeigt sie danach.
 - **D23:** Grund-Strings („Netz", „Aus" …) sind deutsch und Teil der Sim-Events.
-- **D25:** `updateGimmicks` prüft `landT === frame`, aber `landT` wird erst nach dem Dekor-Update geschrieben. Die Reaktion feuert nie.
 - **Predict-Duplizierung:** `sim/predict.ts` rechnet Wand- und Netzabprall des Balls neu, statt die Ballphysik wiederzuverwenden. Wie im Original; die Bot-Vorhersage soll die echte Physik nur nähern.
 - **`pickPlan` in `resetPositions`** läuft ohne `isBot`-Prüfung.
 - **`playSeconds`** zählt Sim-Zeit, nicht Wanduhr.
@@ -73,6 +72,7 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 
 ## Bewusste Abweichung
 
+- **D25:** Legacy prüfte `landT === frame` vor dem Schreiben von `landT`, die Reaktion feuerte nie. Jetzt speist das Sim-Event `land` über die Senke `landNear` → `reactToLanding` (`fx/gimmicks.ts`) die Sandburg im selben Tick (#15). Der Wurm hat keine Landungs-Reaktion.
 - **D27:** Die Startzeit des Loops wird in `startLoop` gesetzt. Das Original holte beim ersten Frame bis zu 6 Ticks auf (unsichtbar im Menü). Rückbau: Startzeit beim Modulstart messen und an `startLoop` übergeben.
 
 ## Skins & Gesichter

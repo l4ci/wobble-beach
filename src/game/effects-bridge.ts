@@ -27,6 +27,8 @@ export interface EffectSinks {
   buzz(ms: number | number[]): void;
   spawnParticles(x: number, y: number, color: string, n: number): void;
   sandSpray(x: number, n: number, big: boolean): void;
+  /** A blob touched the ground at x: nearby gimmicks (sandcastle) react in the same tick. */
+  landNear(x: number): void;
   onGameOver(winner: Side, stats: MatchStats): void;
   /** After `hud.zoomFx = null`: the host picks the next ball style. */
   onNextSet(): void;
@@ -40,7 +42,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
   for (const e of events) {
     switch (e.kind) {
       case 'jump': s.sandSpray(e.x, 8, false); setFace(s.faces, e.idx, 'jump', -1); break;
-      case 'land': s.sandSpray(e.x, 16, true); clearFace(s.faces, e.idx, 'jump'); break;
+      case 'land': s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;
       case 'hit': {
         const idx = e.idx;
         if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.thump(idx === 0 ? 200 : 170); const ac = s.audioCtx(); if (ac) s.noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); s.buzz(25); }
