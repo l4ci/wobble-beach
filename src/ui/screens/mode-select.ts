@@ -36,7 +36,7 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
   el.querySelectorAll<HTMLElement>('.modebtn:not(.soon)').forEach(b => b.addEventListener('click', () => {
     const mode = b.dataset.mode as GameMode;
     if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
-    s.setMode(mode); ctx.actions.saveSettings();
+    s.mode = mode; ctx.actions.saveSettings();
     if (mode === 'tournament') {
       const ts = ctx.screens.tournamentSetup;
       ctx.router.show('m-tour');
