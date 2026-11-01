@@ -35,7 +35,7 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toler
 
 - Spec: `docs/superpowers/specs/2026-11-01-modular-refactor-design.md`
 - Plan: `docs/superpowers/plans/2026-11-01-modular-refactor.md`
-- Entscheidungen (D01–D27, noch nicht vom User bestätigt): `DECISION-LOG.md`
+- Entscheidungen (D01–D32, noch nicht vom User bestätigt): `DECISION-LOG.md`
 - Architektur, bewusste Legacy-Eigenheiten, Test-Harness: `KNOWLEDGE.md`
 - Offene Punkte: `TODO.md`
 

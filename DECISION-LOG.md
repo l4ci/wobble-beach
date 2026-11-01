@@ -173,7 +173,7 @@ Status-Legende: ☐ offen zur Prüfung · ✅ von dir bestätigt · ❌ von dir 
 
 ## D29 ☐ Auch Menü-Szenarien vergleichen gegen gespeicherte Referenzbilder
 
-**Befund:** Die Comic-Spec (§7) erwartete, dass reine Menü-Szenen weiter gegen Legacy verglichen werden. Hinter jedem Menü steht aber die Menü-Figur auf dem Canvas; mit dem neuen Renderer weichen damit 11 von 19 Szenarien ab, darunter alle Menü-Szenen mit sichtbarer Figur.
+**Befund:** Die Comic-Spec (§7) erwartete, dass reine Menü-Szenen weiter gegen Legacy verglichen werden. Hinter jedem Menü steht aber die Menü-Figur auf dem Canvas; mit dem neuen Renderer weichen damit 12 der ursprünglichen 19 Szenarien ab (dazu kommen die vier neuen `wobble-*`-Szenarien, zusammen 16 `ref`), darunter alle Menü-Szenen mit sichtbarer Figur.
 **Entscheidung:** Genau die abweichenden Szenarien stehen auf `compare: 'ref'`. Szenarien ohne sichtbare Figur bleiben auf `'legacy'`.
 **Prüfen:** Für diese Menü-Szenen prüft der Test DOM-Layout und CSS nicht mehr gegen das Original, nur noch gegen den eigenen Stand. Alternative wäre, die Figur im Harness auszublenden; das würde aber das Comic-Rendering im Menü ungetestet lassen.
 

@@ -2,12 +2,12 @@
 
 23 pixel scenarios (desktop and mobile variants) plus the smoke spec.
 
-Loads `legacy/Wobble Beach.html` and the built app (`dist/index.html`) in Chromium with identical
+Loads the built app (`dist/index.html`) and, depending on the compare mode, `legacy/Wobble Beach.html` in Chromium with identical
 deterministic stubs (fake clock, constant `Math.random`, preset localStorage) and pixel-compares
 screenshots per scenario (pixelmatch threshold 0.1, max differing ratio 0.001).
 
 Run: `pnpm test:visual` (rebuilds first). Inspect `tests/visual/__out__/<scenario>/`
-(`legacy.png`, `build.png`, `diff.png`, written on every run, git-ignored).
+(`build.png`, `diff.png`, plus `legacy.png` or `ref.png` depending on the mode; written on every run, git-ignored).
 
 Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag, fails on page or console errors.
 
@@ -39,7 +39,7 @@ spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.m
 - `query`: optional URL query for the build page, e.g. `?wbdebug=1`.
 - The `wobble-faces` and `wobble-skins` scenarios load with `?wbdebug=1` and call `window.__wbDebug.setFaces([...])` / `setSkins([...])`
   to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
-- Still on `'legacy'`: onboarding, settings, profile-* (canvas hidden behind the screen). Everything else is `'ref'`.
+- Still on `'legacy'`: onboarding, settings, profile-*, setup-2p, setup-tournament. All other scenarios (16, including the 4 `wobble-*` ones) are `'ref'`.
 
 ## Updating refs
 
