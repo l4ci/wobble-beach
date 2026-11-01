@@ -13,4 +13,11 @@ describe('stats codec', () => {
     const s = { ...newProfileStats(), games: 9, secret: { owl: 1 } };
     expect(decodeStats(encodeStats(s))).toEqual(s);
   });
+  it('gold and xp default to 0 and clamp to integers >= 0', () => {
+    expect(decodeStats('{"games":1}')).toMatchObject({ gold: 0, xp: 0 });
+    expect(decodeStats('{"gold":-5,"xp":"abc"}')).toMatchObject({ gold: 0, xp: 0 });
+    expect(decodeStats('{"gold":12.7,"xp":null}')).toMatchObject({ gold: 12, xp: 0 });
+    expect(decodeStats('{"gold":"40","xp":Infinity}'.replace('Infinity', '1e999'))).toMatchObject({ gold: 0, xp: 0 });
+    expect(decodeStats('{"gold":40,"xp":250}')).toMatchObject({ gold: 40, xp: 250 });
+  });
 });
