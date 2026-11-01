@@ -1,0 +1,32 @@
+import { BLOB_R_UP, BLOB_UP_Y } from '../../config/constants';
+import type { Palette } from '../../data/colors';
+import type { BlobState } from '../../sim/types';
+import type { Anchor, PartFrame } from './types';
+
+export interface BlobGeom { sx: number; sy: number; shr: number; ux: number; uy: number; mx: number }
+
+/** Verformung des Blobs, identisch zur bisherigen Rechnung in blob.ts. */
+export function blobGeometry(b: Pick<BlobState, 'wob' | 'wobT' | 'sway' | 'shrinkT'>, idx: number, frame: number): BlobGeom {
+  const idle = Math.sin(b.wobT) * 0.035 + Math.sin(frame * 0.07 + idx) * 0.012;
+  const wob = Math.max(-0.28, Math.min(0.3, b.wob + idle));
+  const sway = Math.max(-12, Math.min(12, b.sway));
+  const sx = 1 + wob, sy = 1 - wob * 0.8;
+  const ux = sway, uy = -BLOB_UP_Y - (sway * sway) / 90;
+  const mx = sway * 0.45;
+  const shr = b.shrinkT > 0 ? 1 - 0.25 * Math.min(1, (110 - b.shrinkT) / 15, b.shrinkT / 15) : 1;
+  return { sx, sy, shr, ux, uy, mx };
+}
+
+/** Bildschirm-Frames der Ankerpunkte für Skin-Teile. */
+export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, palette: Palette, gaze: number): Record<Anchor, PartFrame> {
+  const scale = Math.sqrt(g.sx * g.sy) * g.shr;
+  const rot = Math.atan2(g.ux, -g.uy);
+  const at = (lx: number, ly: number): PartFrame => ({
+    x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze,
+  });
+  return {
+    'head-top': at(g.ux, g.uy - BLOB_R_UP),
+    'eye-line': at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2),
+    waist: at(g.mx, -52),
+  };
+}

@@ -1,1 +1,21 @@
+import type { Palette } from '../../data/colors';
+
 export type FaceKind = 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer';
+
+export type Anchor = 'head-top' | 'eye-line' | 'waist';
+
+export interface PartFrame { x: number; y: number; scale: number; rot: number; palette: Palette; gaze: number }
+
+export interface SkinPart {
+  id: string;
+  anchor: Anchor;
+  draw(ctx: CanvasRenderingContext2D, f: PartFrame): void;
+}
+
+export interface HeadShape {
+  id: string;
+  /** Hängt den Kopfbogen (π+0.25 bis 2π−0.25) an den offenen Pfad an; kein beginPath. */
+  arc(ctx: CanvasRenderingContext2D, ux: number, uy: number, r: number): void;
+}
+
+export interface Skin { id: string; headShape: HeadShape; parts: SkinPart[] }
