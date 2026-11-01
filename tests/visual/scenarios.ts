@@ -88,7 +88,7 @@ export const SCENARIOS: Scenario[] = [
       name: `profile-${tab}`,
       preset: 'player',
       viewport: 'desktop',
-      compare: 'legacy',
+      compare: tab === 'stats' ? 'ref' : 'legacy',
       run: (page) => openProfileTab(page, tab),
     }),
   ),
