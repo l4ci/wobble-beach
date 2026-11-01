@@ -87,7 +87,7 @@ export function step(): void {
 }
 function stepGame(): void {
   G.tickGame(app, {
-    rng: mathRng, controls: () => inputApi.controls, sinks,
+    rng: mathRng, controls: () => { inputApi.poll(); return inputApi.controls; }, sinks,
     updateDecor(tickFrame) {
       updateClouds(CLOUDS, mathRng, view);
       updateGimmicks(fxState, mathRng, { fx, view });
@@ -192,6 +192,7 @@ const inputApi = attachInput({
   menuKey,
   pauseGame,
   autoPause,
+  gamepadActive: a => controlHint.setGamepad(a),
   sceneClick,
   sceneFxAt,
 });

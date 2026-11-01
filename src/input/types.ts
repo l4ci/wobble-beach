@@ -19,6 +19,7 @@ export interface InputHost {
   menuKey(e: KeyboardEvent): void;      // Tastaturnavigation im Menü
   pauseGame(): void;
   autoPause(): void;                    // Fenster/Tab verliert Fokus: pausiert, falls das Spiel läuft
+  gamepadActive?(active: boolean): void;   // ein Gamepad steuert (oder nicht mehr) eine Seite: Steuerungs-Hinweis umschalten
   sceneClick(x: number, y: number): void;
   sceneFxAt(x: number, y: number, ground: boolean): void;
 }
@@ -38,5 +39,6 @@ export interface InputCore {
 export interface InputApi {
   controls: [PlayerInput, PlayerInput];
   look: { x: number; y: number };
+  poll(): void;
   resetAll(): void;
 }
