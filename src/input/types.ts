@@ -18,6 +18,7 @@ export interface InputHost {
   escape(): void;                       // Escape-Taste (Menü: eine Ebene zurück, sonst Pause)
   menuKey(e: KeyboardEvent): void;      // Tastaturnavigation im Menü
   pauseGame(): void;
+  gamepadActive?(active: boolean): void;   // ein Gamepad steuert (oder nicht mehr) eine Seite: Steuerungs-Hinweis umschalten
   sceneClick(x: number, y: number): void;
   sceneFxAt(x: number, y: number, ground: boolean): void;
 }
@@ -37,5 +38,6 @@ export interface InputCore {
 export interface InputApi {
   controls: [PlayerInput, PlayerInput];
   look: { x: number; y: number };
+  poll(): void;
   resetAll(): void;
 }
