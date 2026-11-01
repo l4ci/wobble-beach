@@ -15,9 +15,22 @@ const profile = (id: string, name = id): Profile => ({
 const mapKv = (m = new Map<string, string>()): KeyValueStore & { m: Map<string, string> } =>
   ({ m, get: k => m.get(k) ?? null, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
 
-function setup(opts: { meta?: ReturnType<typeof mapKv>; inner?: MemoryRepository } = {}) {
+type MapKv = ReturnType<typeof mapKv>;
+/** A store whose `set`/`remove`/`get` can be broken per key, sharing one map. */
+function brittleKv(m = new Map<string, string>()) {
+  const kv = mapKv(m);
+  const fail = { get: (_k: string) => false, set: (_k: string) => false, remove: (_k: string) => false };
+  const { get, set, remove } = kv;
+  kv.get = k => { if (fail.get(k)) throw new Error('io'); return get(k); };
+  kv.set = (k, v) => { if (fail.set(k)) throw new Error('quota'); set(k, v); };
+  kv.remove = k => { if (fail.remove(k)) throw new Error('denied'); remove(k); };
+  return { kv, fail };
+}
+
+/** `meta` is the raw store under `inner`, as in production (one localStorage). */
+function setup(opts: { meta?: MapKv; inner?: MemoryRepository } = {}) {
   const meta = opts.meta ?? mapKv();
-  const inner = opts.inner ?? new MemoryRepository(gid);
+  const inner = opts.inner ?? new MemoryRepository(gid, meta);
   const transport = new MemoryTransport();
   const env = new FakeEnv();
   const statuses: SyncStatus[] = [];
@@ -27,10 +40,10 @@ function setup(opts: { meta?: ReturnType<typeof mapKv>; inner?: MemoryRepository
   return { repo, inner, meta, transport, env, statuses, restart, dirty };
 }
 
-repositoryContract('SyncingRepository', s => new SyncingRepository(
-  new MemoryRepository(gid, { get: k => s.getItem(k), set: (k, v) => s.setItem(k, v), remove: k => s.removeItem(k) }),
-  mapKv(), new MemoryTransport(), new FakeEnv(),
-));
+repositoryContract('SyncingRepository', s => {
+  const kv: KeyValueStore = { get: k => s.getItem(k), set: (k, v) => s.setItem(k, v), remove: k => s.removeItem(k) };
+  return new SyncingRepository(new MemoryRepository(gid, kv), kv, new MemoryTransport(), new FakeEnv());
+});
 
 describe('SyncingRepository outbox', () => {
   it('marks a saved streak dirty in bv.sync with the injected clock and pushes its current content', async () => {
@@ -75,13 +88,12 @@ describe('SyncingRepository outbox', () => {
   });
 
   it('failed document write: the mark stays, the push sends the document that is really there', async () => {
-    const m = new Map<string, string>(); let broken = false;
-    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: (k, v) => { if (broken) throw new Error('quota'); m.set(k, v); }, remove: k => { m.delete(k); } });
-    const { repo, transport, env } = setup({ inner });
+    const { kv, fail } = brittleKv();
+    const { repo, transport, env } = setup({ meta: kv });
     await repo.saveStreak(2, { cur: 1, best: 1 });
     await repo.flush();
     const t0 = transport.pushes[0][0].updatedAt;
-    env.now = 5000; broken = true;
+    env.now = 5000; fail.set = k => k === 'bv.streak.2';
     expect(await repo.saveStreak(2, { cur: 9, best: 9 })).toEqual({ ok: false, reason: 'local' });
     await repo.flush();
     expect(transport.pushes[1]).toEqual([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: t0 }]);
@@ -93,8 +105,9 @@ describe('SyncingRepository outbox', () => {
       crash = false;
       override async saveStreak(l: number, s: { cur: number; best: number }) { if (this.crash) throw new Error('killed'); return super.saveStreak(l, s); }
     }
-    const inner = new Crashy(gid);
-    const { repo, restart, transport, env, dirty } = setup({ inner });
+    const meta = mapKv();
+    const inner = new Crashy(gid, meta);
+    const { repo, restart, transport, env, dirty } = setup({ meta, inner });
     await repo.saveStreak(2, { cur: 1, best: 1 });
     await repo.flush();
     const before = transport.server.get('streak:2')!;
@@ -120,17 +133,17 @@ describe('SyncingRepository outbox', () => {
   });
 
   it('a failed removal leaves the document and the push sends its body, not a tombstone', async () => {
-    const m = new Map<string, string>(); let broken = false;
-    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: (k, v) => { m.set(k, v); }, remove: k => { if (broken) throw new Error('denied'); m.delete(k); } });
-    const { repo, transport } = setup({ inner });
+    const { kv, fail } = brittleKv();
+    const { repo, transport } = setup({ meta: kv });
     await repo.saveStats('p', { ...newProfileStats(), games: 3 });
     await repo.flush();
-    broken = true;
+    fail.remove = () => true;
     expect(await repo.deleteStats('p')).toEqual({ ok: false, reason: 'local' });
     await repo.flush();
     const last = transport.pushes.at(-1)![0];
     expect(last.key).toBe('stats:p');
     expect((last.body as { games: number }).games).toBe(3);
+    expect(last.updatedAt).toBe(1000); // the previous confirmed stamp, not the delete time
     expect(transport.server.get('stats:p')!.body).not.toBeNull();
   });
 
@@ -152,8 +165,8 @@ describe('SyncingRepository outbox', () => {
   });
 
   it('write-ahead: when bv.sync cannot be written the document is not written and the save reports local', async () => {
-    const meta = mapKv(); const realSet = meta.set; let broken = true;
-    meta.set = (k, v) => { if (broken) throw new Error('quota'); realSet(k, v); };
+    const { kv: meta, fail } = brittleKv(); let broken = true;
+    fail.set = k => broken && k === 'bv.sync';
     const { repo, inner, statuses, dirty } = setup({ meta });
     expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: false, reason: 'local' });
     expect(await inner.loadStreak(2)).toEqual({ cur: 0, best: 0 });
@@ -168,9 +181,10 @@ describe('SyncingRepository outbox', () => {
   });
 
   it('a read that throws is not treated as corrupt JSON: no write, other fields survive, failing is reported', async () => {
-    const meta = mapKv(); meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['streak:1'] }));
-    const realGet = meta.get; let broken = true;
-    meta.get = k => { if (broken) throw new Error('denied'); return realGet(k); };
+    const { kv: meta, fail } = brittleKv(); meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['streak:1'] }));
+    meta.m.set('bv.streak.1', JSON.stringify({ cur: 1, best: 1 }));
+    let broken = true;
+    fail.get = k => broken && k === 'bv.sync';
     const { repo, inner, statuses, transport } = setup({ meta });
     expect(statuses).toEqual([{ kind: 'failing' }]);
     expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual({ ok: false, reason: 'local' });
@@ -227,18 +241,18 @@ describe('SyncingRepository profiles and stats', () => {
   });
 
   it('a boot-style save of the loaded list marks nothing', async () => {
-    const inner = new MemoryRepository(gid);
+    const meta = mapKv(); const inner = new MemoryRepository(gid, meta);
     await inner.saveProfiles([profile('a')], 'a');
-    const { repo, meta } = setup({ inner });
+    const { repo } = setup({ meta, inner });
     const { profiles, activeId } = await repo.loadProfiles();
     await repo.saveProfiles(profiles, activeId);
     expect(meta.m.has('bv.sync')).toBe(false);
   });
 
   it('first save diffs against what the inner store already holds', async () => {
-    const inner = new MemoryRepository(gid);
+    const meta = mapKv(); const inner = new MemoryRepository(gid, meta);
     await inner.saveProfiles([profile('a'), profile('b')], 'a');
-    const { repo, dirty } = setup({ inner });
+    const { repo, dirty } = setup({ meta, inner });
     await repo.saveProfiles([profile('a')], 'a');
     expect(dirty()).toEqual(['profile:b']);
   });
@@ -259,22 +273,73 @@ describe('SyncingRepository profiles and stats', () => {
 
   it('a document without a stamp is pushed with updatedAt 0, never a fresh time', async () => {
     const { inner, meta, transport, env, restart } = setup();
-    await inner.saveStreak(2, { cur: 1, best: 1 }); // written, but the stamp never was (crash)
+    await inner.saveStreak(2, { cur: 1, best: 1 }); // written, but never stamped
     meta.m.set('bv.sync', JSON.stringify({ keys: ['streak:2'] }));
     env.now = 5000;
     await restart().flush();
     expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 0 }]]);
   });
 
-  it('a body whose hash no longer matches its stamp is pushed with the stored stamp time', async () => {
-    const { repo, inner, meta, transport, env, restart } = setup();
+  it('the mark and the pending stamp are written in one bv.sync write before the document', async () => {
+    const { kv: meta } = brittleKv();
+    const writes: string[] = [];
+    const set = meta.set; meta.set = (k, v) => { writes.push(k === 'bv.sync' ? `sync:${JSON.stringify(JSON.parse(v).stamps)}` : k); set(k, v); };
+    const { repo } = setup({ meta });
     await repo.saveStreak(2, { cur: 1, best: 1 });
-    await repo.flush();
-    await inner.saveStreak(2, { cur: 6, best: 6 }); // crash between document write and stamp; the mark is durable
-    meta.m.set('bv.sync', JSON.stringify({ ...JSON.parse(meta.m.get('bv.sync')!), keys: ['streak:2'] }));
+    expect(writes[0]).toBe('sync:{"streak:2":{"t":1000,"pending":true}}');
+    expect(writes[1]).toBe('bv.streak.2');
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toEqual({ t: 1000, h: expect.any(String) });
+  });
+
+  it('crash between document write and stamp confirmation: the next push uses the previous confirmed t', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env, restart, dirty } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed at 1000
     env.now = 9000;
+    let syncWrites = 0;
+    fail.set = k => k === 'bv.sync' && ++syncWrites > 1; // the mark goes through, the confirmation throws
+    await repo.saveStreak(2, { cur: 6, best: 6 });
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toEqual({ t: 9000, pending: true, prev: 1000 });
+    fail.set = () => false;
+    env.now = 20000;
     await restart().flush();
     expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 1000 }]);
+    expect(dirty()).toEqual([]);
+  });
+
+  it('crash before the first confirmation of a new key: pushed with updatedAt 0', async () => {
+    const { meta, transport, env, restart } = setup();
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['streak:2'], stamps: { 'streak:2': { t: 4000, pending: true } } }));
+    meta.m.set('bv.streak.2', JSON.stringify({ cur: 6, best: 6 }));
+    env.now = 9000;
+    await restart().flush();
+    expect(transport.pushes).toEqual([[{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 0 }]]);
+  });
+
+  it('a stale confirmed stamp on an unchanged document re-pushes the same t', async () => {
+    const { repo, meta, transport, env, restart } = setup();
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    await repo.flush();
+    const first = transport.pushes[0][0];
+    meta.m.set('bv.sync', JSON.stringify({ ...JSON.parse(meta.m.get('bv.sync')!), keys: ['stats:p'] }));
+    env.now = 90000;
+    await restart().flush();
+    expect(transport.pushes[1]).toEqual([first]);
+    expect(first.updatedAt).toBe(1000);
+  });
+
+  it('absent raw stats push a tombstone with the delete-time stamp, also after a crash before confirmation', async () => {
+    const { repo, meta, transport, env, restart } = setup();
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    await repo.flush();
+    env.now = 4000;
+    await repo.deleteStats('p');
+    // simulate the crash: the confirmation never reached bv.sync
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['stats:p'], stamps: { 'stats:p': { t: 4000, pending: true, h: 'del', prev: 1000 } } }));
+    env.now = 8000;
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'stats:p', body: null, updatedAt: 4000 }]);
   });
 
   it('saving default stats pushes the body, not a tombstone, even when the stamp is lost', async () => {
@@ -289,37 +354,86 @@ describe('SyncingRepository profiles and stats', () => {
     expect(transport.server.get('stats:p')!.body).not.toBeNull();
   });
 
+  it('corrupt raw stats are skipped: no defaults, no tombstone, the mark stays and the push backs off', async () => {
+    const { repo, meta, transport, env, dirty } = setup();
+    await repo.saveStats('p', { ...newProfileStats(), games: 3 });
+    await repo.saveStreak(1, { cur: 1, best: 1 });
+    meta.m.set('bv.stats.p', '{corrupt');
+    await env.fire();
+    expect(transport.pushes).toEqual([[expect.objectContaining({ key: 'streak:1' })]]);
+    expect(transport.server.has('stats:p')).toBe(false);
+    expect(dirty()).toEqual(['stats:p']);
+    expect(env.timers.map(t => t.ms)).toEqual([1000]);
+  });
+
   it('a raw read that throws keeps the mark, pushes nothing for the key and never tombstones it', async () => {
-    const m = new Map<string, string>(); let broken = false;
-    const inner = new MemoryRepository(gid, { get: k => { if (broken && k === 'bv.stats.p') throw new Error('io'); return m.get(k) ?? null; }, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
-    const { repo, transport, env, dirty } = setup({ inner });
+    const { kv, fail } = brittleKv();
+    const { repo, transport, env, dirty } = setup({ meta: kv });
     await repo.saveStats('p', { ...newProfileStats(), games: 3 });
     await repo.flush();
     const pushed = transport.pushes.length;
     await repo.saveStats('p', { ...newProfileStats(), games: 4 });
-    broken = true;
+    fail.get = k => k === 'bv.stats.p';
     await repo.flush();
     expect(transport.pushes).toHaveLength(pushed);
     expect(dirty()).toEqual(['stats:p']);
     expect((transport.server.get('stats:p')!.body as { games: number }).games).toBe(3);
     expect(env.timers).not.toHaveLength(0); // a retry is pending
-    broken = false;
+    fail.get = () => false;
     await env.fire();
     expect((transport.server.get('stats:p')!.body as { games: number }).games).toBe(4);
     expect(dirty()).toEqual([]);
   });
 
   it('an unreadable profile list does not tombstone marked profiles', async () => {
-    const m = new Map<string, string>(); let broken = false;
-    const inner = new MemoryRepository(gid, { get: k => { if (broken && k === 'bv.identities') throw new Error('io'); return m.get(k) ?? null; }, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
-    const { repo, transport, dirty } = setup({ inner });
+    const { kv, fail } = brittleKv();
+    const { repo, transport, dirty } = setup({ meta: kv });
     await repo.saveProfiles([profile('a')], 'a');
     await repo.flush();
     await repo.saveProfiles([profile('a', 'renamed')], 'a');
-    broken = true;
+    fail.get = k => k === 'bv.identities';
     await repo.flush();
     expect(transport.server.get('profile:a')!.body).toEqual(profile('a'));
     expect(dirty()).toEqual(['profile:a']);
+  });
+
+  it('unparseable bv.identities skips profile keys without a tombstone', async () => {
+    const { repo, meta, transport, env, dirty } = setup();
+    await repo.saveProfiles([profile('a')], 'a');
+    meta.m.set('bv.identities', '[{broken');
+    await env.fire();
+    expect(transport.pushes).toEqual([]);
+    expect(dirty()).toEqual(['profile:a']);
+    expect(env.timers.map(t => t.ms)).toEqual([1000]);
+  });
+
+  it('missing bv.identities with legacy bv.profiles present (uncommitted migration) skips profile keys', async () => {
+    const { meta, transport, env, restart, dirty } = setup();
+    meta.m.set('bv.profiles', JSON.stringify([{ id: 'a', name: 'a' }]));
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['profile:a'], stamps: { 'profile:a': { t: 500, h: 'x' } } }));
+    const repo = restart();
+    await repo.flush();
+    expect(transport.pushes).toEqual([]);
+    expect(dirty()).toEqual(['profile:a']);
+    expect(env.timers.map(t => t.ms)).toEqual([1000]);
+  });
+
+  it('a profile absent from a parsed bv.identities list is a tombstone with its delete-time stamp', async () => {
+    const { repo, transport, env } = setup();
+    await repo.saveProfiles([profile('a'), profile('b')], 'a');
+    await repo.flush();
+    env.now = 6000;
+    await repo.saveProfiles([profile('a')], 'a');
+    await repo.flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'profile:b', body: null, updatedAt: 6000 }]);
+  });
+
+  it('pushes the raw stored body without re-encoding it', async () => {
+    const { meta, transport, restart } = setup();
+    meta.m.set('bv.stats.p', JSON.stringify({ games: 2, extra: 'kept' }));
+    meta.m.set('bv.sync', JSON.stringify({ keys: ['stats:p'] }));
+    await restart().flush();
+    expect(transport.pushes[0][0].body).toEqual({ games: 2, extra: 'kept' });
   });
 
   it('drops the stamp of a tombstone once the server acknowledged it', async () => {
@@ -490,8 +604,9 @@ describe('SyncingRepository races and failed adoption', () => {
       hook: (() => void) | null = null;
       override async loadProfiles() { const r = await super.loadProfiles(); const h = this.hook; this.hook = null; h?.(); return r; }
     }
-    const inner = new HookRepo(gid);
-    const { repo, transport, env } = setup({ inner });
+    const meta = mapKv();
+    const inner = new HookRepo(gid, meta);
+    const { repo, transport, env } = setup({ meta, inner });
     transport.server.set('profile:b', { key: 'profile:b', body: profile('b', 'remote'), updatedAt: 3000 });
     await repo.saveProfiles([profile('a'), profile('b', 'old')], 'a');
     let local: Promise<unknown> = Promise.resolve();
@@ -507,9 +622,9 @@ describe('SyncingRepository races and failed adoption', () => {
   });
 
   it('a failed adoption write keeps the key dirty, counts as a failure and never reports recovery', async () => {
-    const m = new Map<string, string>(); let broken = false;
-    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: (k, v) => { if (broken) throw new Error('quota'); m.set(k, v); }, remove: k => { m.delete(k); } });
-    const { repo, transport, statuses, dirty, env } = setup({ inner });
+    const { kv, fail } = brittleKv(); let broken = false;
+    fail.set = k => broken && k === 'bv.streak.2';
+    const { repo, inner, transport, statuses, dirty, env } = setup({ meta: kv });
     transport.server.set('streak:2', { key: 'streak:2', body: { cur: 7, best: 8 }, updatedAt: 99999 });
     await repo.saveStreak(2, { cur: 1, best: 1 });
     broken = true;
@@ -525,9 +640,9 @@ describe('SyncingRepository races and failed adoption', () => {
   });
 
   it('a failed adoption write does not clear an earlier failing status', async () => {
-    const m = new Map<string, string>(); let broken = false;
-    const inner = new MemoryRepository(gid, { get: k => m.get(k) ?? null, set: (k, v) => { if (broken) throw new Error('quota'); m.set(k, v); }, remove: k => { m.delete(k); } });
-    const { repo, transport, statuses, env } = setup({ inner });
+    const { kv, fail } = brittleKv(); let broken = false;
+    fail.set = k => broken && k === 'bv.streak.2';
+    const { repo, transport, statuses, env } = setup({ meta: kv });
     transport.server.set('streak:2', { key: 'streak:2', body: { cur: 7, best: 8 }, updatedAt: 99999 });
     await repo.saveStreak(2, { cur: 1, best: 1 });
     transport.failWith = new TransportError('x', 401);
