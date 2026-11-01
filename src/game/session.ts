@@ -3,10 +3,12 @@ import * as R from '../config/rules';
 import { COLORS, type ColorName } from '../data/colors';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import type { Rng } from '../sim/rng';
+import type { Profile } from '../storage/types';
 import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
 import { tourRandomColors } from '../tournament/bracket';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
+import { assignSkins } from './skins';
 import type { AppState, Session } from './state';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -24,6 +26,8 @@ export interface SessionDeps {
   showTournament(): void;
   /** Steuerungs-Einblendung kurz zeigen (nur wenn Menschen spielen). */
   flashControlHint(humans: boolean): void;
+  /** Profil, das auf dieser Seite spielt (null = keins). */
+  profileOf(side: Side): Profile | null;
 }
 
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
@@ -77,7 +81,7 @@ export function pickBallStyle(app: AppState, rng: Rng, count: number): void {
   let n: number; do { n = Math.floor(rng.next() * count); } while (n === s.ballStyle && count > 1); s.ballStyle = n;
 }
 
-export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf'>): void {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   applyCustomRules(app);
   s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0;
@@ -92,6 +96,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   } else applyColors(app, true, deps.rng);
   resetFaces(s.faces);
   restartMatch(s.match, matchConfig(app), deps.rng);   // Spielstand, Positionen, Countdown 3-2-1
+  assignSkins(app, deps.profileOf);
   newGameFx(app, deps);
 }
 export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
@@ -153,10 +158,10 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }
 
-export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'showTournament'>): void {
+export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournament'>): void {
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') deps.showTournament(); else newGame(app, deps); }
 }
-export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'closeMenu' | 'flashControlHint'>): void {
+export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint'>): void {
   const s = app.session;
   if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
   deps.closeMenu(); for (const b of s.match.blobs) b.face = null;

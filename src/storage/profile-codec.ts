@@ -1,8 +1,15 @@
 import { COLORS } from '../data/colors';
 import { newProfileStats } from '../profile/model';
-import type { Device, Profile } from './types';
+import type { Device, Profile, SkinRef } from './types';
 
 export { newProfileStats };
+
+function normSkin(s: unknown): SkinRef {
+  // legacy: stored JSON is untyped
+  const o = s as Record<string, any> | null;
+  if (!o || typeof o.id !== 'string') return { id: 'bumps', parts: [] };
+  return { id: o.id, parts: Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [] };
+}
 
 /** Returns null for entries without a name (legacy filtered those out). `newId` is injected. */
 export function normProfile(p: unknown, newId: () => string): Profile | null {
@@ -17,6 +24,7 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     ball: o.ball ?? 'random',
     country: o.country || 'DE',
     stats: Object.assign(newProfileStats(), o.stats || {}),
+    skin: normSkin(o.skin),
     ach: {},
   };
 }

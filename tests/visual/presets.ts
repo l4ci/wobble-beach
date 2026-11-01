@@ -11,6 +11,7 @@ const profile = {
   ball: 2,
   country: 'DE',
   stats: {},
+  skin: { id: 'bumps', parts: ['sunglasses'] },
 };
 
 function settings(mode: 'bot' | '2p' | 'bots' | 'tournament'): string {

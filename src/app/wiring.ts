@@ -12,7 +12,8 @@ import { sceneFx } from '../fx/scene-fx';
 import { view, resize } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
-import { DEFAULT_SKIN_REF, resolveSkin } from '../render/skins/registry';
+import { installDebugHook } from './debug-hook';
+import { resolveSkin } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { beep, noiseBurst, audioCtx } from '../audio/context';
@@ -54,7 +55,7 @@ const startMatch = () => G.startMatch(app, deps);
 const toMainMenu = () => G.toMainMenu(app, deps);
 const leaveTournament = () => G.leaveTournament(app, deps);
 const deps: SessionDeps = {
-  rng: mathRng, ballStyleCount: BALL_STYLES.length,
+  rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
   burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
   buzz, tourRecord, recordProfileGame,
   saveStreak: (l, st) => { void repo.saveStreak(l, st); },
@@ -85,13 +86,17 @@ export function step(): void {
   });
 }
 
+// Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
+installDebugHook(location.search, {
+  setFaces: k => { for (const i of [0, 1] as const) { S.faces[i].kind = k[i]; S.faces[i].framesLeft = -1; } },
+  setSkins: r => { for (const i of [0, 1] as const) S.skins[i] = r[i]; },
+}, window);
+
 // ---------- Zeichnen ----------
-// Bis Task 7 tragen beide Figuren den Standard-Skin; einmal auflösen, nicht pro Frame
-const skins: [Skin, Skin] = [resolveSkin(DEFAULT_SKIN_REF), resolveSkin(DEFAULT_SKIN_REF)];
 function buildScene(): Scene {
   return {
     view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
-    faces: [S.faces[0].kind, S.faces[1].kind], skins,
+    faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
     names: [nameOf(0), nameOf(1)], streak: streaks[S.level],

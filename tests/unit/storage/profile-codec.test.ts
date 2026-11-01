@@ -40,4 +40,13 @@ describe('profile codec', () => {
     const { profiles } = decodeProfiles(fixture('profiles-two.json'), null, null, id);
     expect(decodeProfiles(encodeProfiles(profiles), null, null, id).profiles).toEqual(profiles);
   });
+  it('skin defaults when missing or invalid, filters parts, round-trips', () => {
+    const def = { id: 'bumps', parts: [] };
+    expect(normProfile({ name: 'A' }, id)!.skin).toEqual(def);
+    expect(normProfile({ name: 'A', skin: { id: 7, parts: 'x' } }, id)!.skin).toEqual(def);
+    const p = normProfile({ name: 'A', skin: { id: 'plain', parts: ['cap', 3] } }, id)!;
+    expect(p.skin).toEqual({ id: 'plain', parts: ['cap'] });
+    const r = decodeProfiles(encodeProfiles([p]), null, null, id);
+    expect(r.profiles[0].skin).toEqual({ id: 'plain', parts: ['cap'] });
+  });
 });

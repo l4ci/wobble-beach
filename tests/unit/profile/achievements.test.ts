@@ -4,7 +4,7 @@ import { achTier, checkAchievements } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/profile/model';
 
-const mk = (): Profile => ({ id: 'x', name: 'Ann', color: 'Orange', device: 'auto', ball: 'random', country: 'DE', stats: newProfileStats(), ach: {} });
+const mk = (): Profile => ({ id: 'x', name: 'Ann', color: 'Orange', device: 'auto', ball: 'random', country: 'DE', stats: newProfileStats(), skin: { id: 'bumps', parts: [] }, ach: {} });
 const def = (id: string) => ACH.find(a => a.id === id)!;
 
 describe('achTier', () => {

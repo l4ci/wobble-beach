@@ -6,7 +6,7 @@ import type { MatchResult } from '../../../src/profile/stats';
 import { freeColor, newId, newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/profile/model';
 
-const mk = (): Profile => ({ id: 'x', name: 'Ann', color: 'Orange', device: 'auto', ball: 'random', country: 'DE', stats: newProfileStats(), ach: {} });
+const mk = (): Profile => ({ id: 'x', name: 'Ann', color: 'Orange', device: 'auto', ball: 'random', country: 'DE', stats: newProfileStats(), skin: { id: 'bumps', parts: [] }, ach: {} });
 const res = (o: Partial<MatchResult> = {}): MatchResult => ({
   winner: 0, score: [15, 10], sets: [1, 0], stats: { longest: 7, rally: 0, smashes: [3, 1], faults: [2, 0], touches: [40, 30] },
   maxDeficit: [0, 0], playSeconds: 90.4, level: 2, mode: 'bot', turbo: false, setsMode: 1, hour: 12, ...o,

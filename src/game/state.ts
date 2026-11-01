@@ -8,7 +8,8 @@ import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { MatchState, Phase } from '../sim/types';
-import type { Device, FxFlags, Profile, ProfileRef, Streak } from '../storage/types';
+import { DEFAULT_SKIN } from './skins';
+import type { Device, SkinRef, FxFlags, Profile, ProfileRef, Streak } from '../storage/types';
 import { newTournament, type Tournament } from '../tournament/model';
 
 /**
@@ -46,6 +47,8 @@ export interface Session {
   hud: HudState;
   /** Blob face per side, derived from sim events (effects-bridge). Mutated in place. */
   faces: [FaceState, FaceState];
+  /** Skin per side, assigned at game start from the side's profile (game/skins). Mutated in place. */
+  skins: [SkinRef, SkinRef];
 }
 
 export interface UiState { menuMode: 'start' | 'pause' }
@@ -89,6 +92,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     fxState: createFxState(),
     hud: { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null },
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
+    skins: [{ ...DEFAULT_SKIN, parts: [] }, { ...DEFAULT_SKIN, parts: [] }],
   };
   return { session, ui: { menuMode: 'start' } };
 }

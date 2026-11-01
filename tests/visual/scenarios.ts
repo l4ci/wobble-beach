@@ -13,6 +13,8 @@ export interface Scenario {
   viewport: 'desktop' | 'mobile';
   /** 'legacy': pixel-compare against legacy HTML; 'ref': compare against stored PNG in __refs__/. */
   compare: 'legacy' | 'ref';
+  /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
+  query?: string;
   run(page: Page): Promise<void>;
 }
 
@@ -154,6 +156,35 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 100);
     },
   },
+  ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
+    const sfx = viewport === 'mobile' ? '-mobile' : '';
+    const base = { preset: 'twoPlayers', viewport, compare: 'ref', query: '?wbdebug=1' } as const;
+    return [
+      {
+        ...base, name: `wobble-faces${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());   // hint overlay covers the heads
+          await page.evaluate(() => window.__wbDebug!.setFaces(['smash', 'lost']));
+          await tick(page, 1);
+        },
+      },
+      {
+        ...base, name: `wobble-skins${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['cap', 'sunglasses'] }, { id: 'plain', parts: ['headband', 'lei'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
+    ];
+  }),
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];

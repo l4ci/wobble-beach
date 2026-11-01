@@ -43,6 +43,7 @@ export interface Profile {
   ball: number | 'random';
   country: string;
   stats: ProfileStats;
+  skin: SkinRef;
   /** Always {} on load; recomputed from stats by the achievements code. */
   ach: Record<string, number>;
 }

@@ -62,10 +62,10 @@ for (const s of SCENARIOS) {
     let build: Buffer;
     if (s.compare === 'legacy') {
       expected = await capture(browser, info, s, LEGACY);
-      build = await capture(browser, info, s, BUILD);
+      build = await capture(browser, info, s, BUILD + (s.query ?? ''));
       await writeFile(join(dir, 'legacy.png'), expected);
     } else {
-      build = await capture(browser, info, s, BUILD);
+      build = await capture(browser, info, s, BUILD + (s.query ?? ''));
       const refPath = join(REFS, `${s.name}-${info.project.name}.png`);
       if (process.env.UPDATE_REFS) {
         await mkdir(REFS, { recursive: true });
