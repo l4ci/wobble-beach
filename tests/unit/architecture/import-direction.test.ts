@@ -42,6 +42,27 @@ const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
   'render/skins/face.ts': ['game/faces'],
 };
 
+/** Results of these differ by 1 ulp between engines (spike engine-math-divergence), which desyncs a lockstep match. */
+const ENGINE_DEPENDENT_MATH = /\bMath\.(sin|cos|tan|atan2|hypot|pow|exp|log|cbrt)\b/g;
+/** sim/math.ts builds on what IEEE 754 or ECMAScript define exactly. */
+const EXACT_MATH = new Set(['Math.sqrt', 'Math.floor', 'Math.abs', 'Math.imul']);
+
+describe('sim math is engine-independent', () => {
+  it('finds a forbidden call in code but not in a comment', () => {
+    expect(stripComments('// Math.sin(1)\nconst a = Math.hypot(1, 2);').match(ENGINE_DEPENDENT_MATH)).toEqual(['Math.hypot']);
+  });
+  it('sim/math.ts is the only sim file allowed its own math, and it uses only exact operations', () => {
+    const used = stripComments(readFileSync(join(SRC, 'sim/math.ts'), 'utf8')).match(/\bMath\.\w+/g) ?? [];
+    expect(used.filter(u => !EXACT_MATH.has(u))).toEqual([]);
+  });
+  for (const file of files(join(SRC, 'sim')).filter(f => rel(f) !== 'sim/math.ts')) {
+    it(`${rel(file)} calls no engine-dependent Math function`, () => {
+      const hits = stripComments(readFileSync(file, 'utf8')).match(ENGINE_DEPENDENT_MATH) ?? [];
+      expect(hits.map(h => `src/${rel(file)}: ${h} forbidden`)).toEqual([]);
+    });
+  }
+});
+
 describe('import direction', () => {
   it('scans files in every layer', () => {
     for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input', 'app']) expect(files(join(SRC, d)).length, d).toBeGreaterThan(0);
