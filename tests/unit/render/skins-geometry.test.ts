@@ -51,6 +51,32 @@ describe('anchorFrames', () => {
   });
 });
 
+describe('Anker hair und mouth', () => {
+  const pal = PALETTES.Orange;
+  const b = { wob: 0.3, wobT: 0, sway: 12, shrinkT: 100 };
+  const g = blobGeometry(b, 0, 0);
+
+  it('hair liegt wie head-top, aber als eigener Frame', () => {
+    const f = anchorFrames(g, 100, 400, 0, pal, 0.5);
+    expect(f.hair).toEqual(f['head-top']);
+    expect(f.hair).not.toBe(f['head-top']);
+  });
+
+  it('mouth liegt unter der Augenlinie, auf der Blickseite, und folgt Stauchung und Neigung', () => {
+    for (const idx of [0, 1]) {
+      const f = anchorFrames(g, 100, 400, idx, pal, 0.5);
+      expect(f.mouth.y).toBeGreaterThan(f['eye-line'].y);
+      expect(f.mouth.x).toBeCloseTo(f['eye-line'].x, 9);
+      expect(f.mouth.scale).toBe(f['eye-line'].scale);
+      expect(f.mouth.rot).toBe(f['eye-line'].rot);
+      expect(f.mouth.facing).toBe(idx === 0 ? 1 : -1);
+    }
+    const rest = blobGeometry(neutral, 0, 0);
+    const dy = (gg: typeof g) => { const f = anchorFrames(gg, 0, 0, 0, pal, 0); return f.mouth.y - f['eye-line'].y; };
+    expect(dy(g)).toBeCloseTo(dy(rest) * g.sy * g.shr, 9);
+  });
+});
+
 describe('facing', () => {
   const pal = PALETTES.Orange;
   const g0 = blobGeometry(neutral, 0, 0);
