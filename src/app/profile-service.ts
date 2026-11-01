@@ -121,8 +121,9 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   const st = statsOf(p), before = achTiers(st);
   mutate(st);
   saveStatsOf(p.id);
-  // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt
-  if (visibleFeatures(S).achievements) for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub }), 600);
+  // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`)
+  const show = () => visibleFeatures(S).achievements;
+  for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
 }
 
 /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
@@ -130,7 +131,7 @@ export function buyItem(id: string): void {
   const p = S.profile; if (!p) return;
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
-  if (visibleFeatures(S).shop) toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id) });
+  toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id), show: () => visibleFeatures(S).shop });
 }
 
 /** Level des Profils, abgeleitet aus seinen XP. */
@@ -150,7 +151,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     const xpBefore = statsOf(p).xp;
     mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
     const up = levelUp(xpBefore, statsOf(p).xp);
-    if (up !== null && visibleFeatures(S).progression) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name }), 600);
+    if (up !== null) setTimeout(() => toast({ ic: '⭐', title: `Level ${up}!`, sub: p.name, show: () => visibleFeatures(S).progression }), 600);
     if (p === S.profile) refreshProfileButton();
   }
 }

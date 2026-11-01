@@ -31,6 +31,7 @@ import { podium } from '../../../src/tournament/bracket';
 import { nextMatch, startRun } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
+import { encodeStats } from '../../../src/storage/stats-codec';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import type { MatchStats } from '../../../src/sim/types';
 
@@ -139,17 +140,34 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
     vi.mocked(toast).mockClear();
     recordProfileGame(0, ST);
     await afterToasts();
-    return { json: JSON.stringify(S.stats[p.id]), toasts: vi.mocked(toast).mock.calls.length };
+    const shown = vi.mocked(toast).mock.calls.map(c => c[0]).filter(m => typeof m === 'string' || !m.show || m.show());
+    return { stored: encodeStats(await repo.loadStats(p.id)), shown: shown.length };
   };
 
-  it('Stats-Dokument nach einem Spiel ist in beiden Modi byte-gleich, Toasts nur ohne Modus', async () => {
+  it('gespeichertes Stats-Dokument nach einem Spiel ist in beiden Modi byte-gleich, Toasts nur ohne Modus', async () => {
     const off = await play(false);
     vi.restoreAllMocks();
     const on = await play(true);
-    expect(off.toasts).toBeGreaterThan(0);
-    expect(on.toasts).toBe(0);
-    expect(on.json).toBe(off.json);
-    expect(JSON.parse(on.json).xp).toBeGreaterThan(0);
+    expect(off.shown).toBeGreaterThan(0);
+    expect(on.shown).toBe(0);
+    expect(on.stored).toBe(off.stored);
+    expect(JSON.parse(on.stored).xp).toBeGreaterThan(0);
+  });
+
+  it('Einschalten, während Toasts anstehen, unterdrückt sie beim Anzeigen; Werte bleiben', async () => {
+    S.purist = false; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
+    const p = createProfile({ name: 'Quin', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.match.score = [15, 9]; S.match.sets = [1, 0];
+    vi.mocked(toast).mockClear();
+    recordProfileGame(0, ST);
+    S.purist = true;   // nach dem Spiel, vor dem Anzeigen
+    await afterToasts();
+    const msgs = vi.mocked(toast).mock.calls.map(c => c[0]);
+    expect(msgs.length).toBeGreaterThan(0);
+    for (const m of msgs) expect(typeof m !== 'string' && m.show ? m.show() : true).toBe(false);
+    expect(S.stats[p.id].xp).toBeGreaterThan(0);
+    S.purist = false;   // AC-6: Toasts wären wieder erlaubt
+    expect(msgs.some(m => typeof m !== 'string' && m.show?.())).toBe(true);
   });
 });
 

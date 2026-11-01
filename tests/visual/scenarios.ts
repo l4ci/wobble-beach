@@ -88,6 +88,8 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'profile-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
+  { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: async () => {} },
+  { name: 'profile-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: openModes },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-2p', '2p'), compare: 'ref' },

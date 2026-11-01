@@ -6,7 +6,6 @@ import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
-import type { InventoryHandle } from './screens/inventory';
 import type { ShopHandle } from './screens/shop';
 import type { VisibleFeatures } from '../profile/features';
 
@@ -110,7 +109,6 @@ export interface ScreenRegistry {
   readonly matchSetup: ScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
   readonly gameOver: ScreenHandle;
-  readonly inventory: InventoryHandle;
   readonly shop: ShopHandle;
 }
 

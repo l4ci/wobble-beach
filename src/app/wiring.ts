@@ -121,7 +121,6 @@ const uiCtx: UiContext = {
     get matchSetup() { return matchSetup; },
     get tournamentSetup() { return tournamentSetup; },
     get gameOver() { return gameOver; },
-    get inventory() { return inventory; },
     get shop() { return shop; },
   },
   session: S,

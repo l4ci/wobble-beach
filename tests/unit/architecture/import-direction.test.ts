@@ -87,4 +87,13 @@ describe('import direction', () => {
       }
     }
   });
+  it('sim kennt den Puristen-Schalter nicht: kein profile/-Import, kein `purist` (#81 AC-8)', () => {
+    const simFiles = files(join(SRC, 'sim'));
+    expect(simFiles.length).toBeGreaterThan(0);
+    for (const f of simFiles) {
+      const text = readFileSync(f, 'utf8');
+      for (const { spec } of imports(text)) expect(/(^|\/)profile(\/|$)/.test(spec), `${rel(f)} imports ${spec}`).toBe(false);
+      expect(text, rel(f)).not.toMatch(/purist|visibleFeatures/i);
+    }
+  });
 });

@@ -46,8 +46,7 @@ export function renderCountrySelect(sel: HTMLSelectElement, value: string): void
   sel.innerHTML = ''; for (const [c, l] of COUNTRIES) sel.add(new Option(l, c, false, c === value));
 }
 
-/** Main-menu profile button and the `--p`/`--pl` accent colours. */
-/** `level` null = ohne Badge (Puristen-Modus). */
+/** Main-menu profile button and the `--p`/`--pl` accent colours; `level` null = ohne Badge (Puristen-Modus). */
 export function updateProfileButton(profile: Profile | null, level: number | null): void {
   if (!profile) return;
   $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${level === null ? '' : `<b class="lvbadge">LV ${level}</b>`}`;
@@ -137,7 +136,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
-  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { ctx.profileActions.resetStats(); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
+  setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { ctx.profileActions.resetStats(); renderProfile(); toast(ctx.query.features.achievements ? 'Statistiken und Erfolge zurückgesetzt.' : 'Statistiken zurückgesetzt.'); });
   setupConfirm('pf-del', 'Wirklich löschen', () => {
     if (s.profiles.length < 2) return;
     const gone = ctx.profileActions.deleteActive();
