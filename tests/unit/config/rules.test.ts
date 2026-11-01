@@ -20,6 +20,14 @@ describe('rules', () => {
   it('effTarget returns 10 when turbo', () => {
     expect(effTarget(base({ turbo: true, targetScore: 10 }))).toBe(10);
   });
+  it('effTarget returns custom.points when mode 2p and custom.on', () => {
+    const custom = { ...CUSTOM_DEFAULT, on: true, points: 7 };
+    expect(effTarget(base({ mode: '2p', custom, targetScore: 15 }))).toBe(7);
+  });
+  it('effTarget ignores custom when mode is not 2p', () => {
+    const custom = { ...CUSTOM_DEFAULT, on: true, points: 7 };
+    expect(effTarget(base({ mode: 'bot', custom, targetScore: 15 }))).toBe(15);
+  });
   it('effBallR scales BALL_R0 by custom.ball only in 2p', () => {
     const custom = { ...CUSTOM_DEFAULT, on: true, ball: 1.5 };
     expect(effBallR(base({ mode: '2p', custom }))).toBe(BALL_R0 * 1.5);
