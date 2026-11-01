@@ -1,30 +1,28 @@
 // @ts-nocheck
+import { W, H, GROUND, INK, NET_X, NET_W, NET_TOP, BALL_R0, BALL_G0, HIT_SPEED, MAX_FALL, BLOB_R_LOW, BLOB_R_UP, BLOB_LOW_Y, BLOB_UP_Y, BLOB_SPEED, BLOB_JUMP, BLOB_G0, BLOB_G_HOLD0 } from '../config/constants';
+import { DIFF } from '../config/difficulty';
+import * as R from '../config/rules';
+import { CUSTOM_DEFAULT } from '../config/rules';
+import { COLORS } from '../data/colors';
+import { randomName } from '../data/names';
+import { QUIPS, quip } from '../data/quips';
+import { COUNTRIES } from '../data/countries';
+import { ACH, newProfileStats, fmtTime } from '../data/achievements';
 // ---------- Konstanten ----------
-const W = 800, H = 600, GROUND = 500;
-const INK = "#1d2340";   // Umriss-Farbe im Jelly-Stil (wie --ink im Menü)
-const NET_X = 400, NET_W = 14, NET_TOP = 318;
-let BALL_R = 24; const BALL_R0 = 24, BALL_G0 = 0.28, HIT_SPEED = 13.2, MAX_FALL = 18;
-const BLOB_R_LOW = 31, BLOB_R_UP = 23, BLOB_LOW_Y = 31, BLOB_UP_Y = 70;
-const BLOB_SPEED = 5.2, BLOB_JUMP = -14.2, BLOB_G0 = 0.62, BLOB_G_HOLD0 = 0.42;
+let BALL_R = 24;   // mutable: applyCustomRules()
 let MAX_TOUCHES = 3;
-// Eigener Modus (nur Lokal Coop): Regeln frei wählbar
-const CUSTOM_DEFAULT = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
 let custom = Object.assign({}, CUSTOM_DEFAULT);
-function customOn() { return mode === '2p' && custom.on; }
-function speedFactor() { return customOn() ? custom.speed : (turbo ? 1.25 : 1); }
-function effTarget() { return customOn() ? custom.points : targetScore; }
-function effSets() { return customOn() ? custom.sets : setsMode; }
-function effDeuce() { return customOn() ? custom.deuce : true; }
-function gravK() { return customOn() ? custom.gravity : 1; }
-function ballG() { return BALL_G0 * gravK(); }
-function blobG(hold) { return (hold ? BLOB_G_HOLD0 : BLOB_G0) * gravK(); }
-function applyCustomRules() { BALL_R = BALL_R0 * (customOn() ? custom.ball : 1); MAX_TOUCHES = customOn() ? custom.touches : 3; }
-
-const DIFF = [
-  { react: 14, err: 46, jumpP: 0.45, speed: 0.78, name: 'Leicht' },
-  { react: 7,  err: 20, jumpP: 0.7,  speed: 0.92, name: 'Mittel' },
-  { react: 3,  err: 6,  jumpP: 0.92, speed: 1.0,  name: 'Schwer' },
-];
+// Dünne Wrapper um die reinen Regel-Funktionen (config/rules.ts); Eingaben kommen aus den Globals
+function rules() { return { mode, custom, turbo, targetScore, setsMode }; }
+function customOn() { return R.customOn(rules()); }
+function speedFactor() { return R.speedFactor(rules()); }
+function effTarget() { return R.effTarget(rules()); }
+function effSets() { return R.effSets(rules()); }
+function effDeuce() { return R.effDeuce(rules()); }
+function gravK() { return R.gravK(rules()); }
+function ballG() { return R.ballG(rules()); }
+function blobG(hold) { return R.blobG(rules(), hold); }
+function applyCustomRules() { BALL_R = R.effBallR(rules()); MAX_TOUCHES = R.effMaxTouches(rules()); }
 
 const canvas = document.getElementById('c');
 let ctx = canvas.getContext('2d');
@@ -160,21 +158,7 @@ let scoreFx = null;      // { idx, t }
 let autoRestart = 0;     // Bot vs. Bot: automatischer Neustart
 let confetti = [];
 // ---------- Zufällige, nerdige Spielernamen ----------
-const NAME_ADJ = ['Flinker', 'Wabbeliger', 'Sandiger', 'Pixeliger', 'Rekursiver', 'Quantiger', 'Epischer', 'Salziger', 'Legendärer', 'Glitschiger', 'Asynchroner', 'Binärer', 'Fluffiger', 'Hungriger', 'Müder', 'Schlauer', 'Rostiger', 'Lauter', 'Heimlicher', 'Deprecated', 'Lazy', 'Turbo-', 'Mega-', 'Null-'];
-const NAME_NOUN = ['Blob', 'Schmetterer', 'Baggerer', 'Sandfloh', 'Lupfer', 'Netzroller', 'Pointer', 'Kernel', 'Daemon', 'Krake', 'Wurm', 'Quark', 'Blocker', 'Pritscher', 'Aufschläger', 'Nerd', 'Hacker', 'Pirat', 'Ninja', 'Pinguin', 'Toaster', 'Roboter', 'Algorithmus', 'Bitflip', 'Segfault', 'Sysadmin', 'Praktikant', 'Keks'];
-const NAME_TITLE = ['Captain', 'Dr.', 'Prof.', 'Sir', 'Lady', 'Lord', 'Admiral', 'Agent', 'Kommissar', 'Meister', 'Baron', 'DJ', 'Opa', 'Ritter'];
-const NAME_FIXED = ['Blobby McBlobface', 'Sir Smashalot', 'Lord Lupfer', 'Schmetter-Ling', 'Sandy Sandkorn', 'Error 404', 'Ctrl-Alt-Blob', 'Käpt’n Krabbe', 'Baggerfee', 'Netzhautablöser', 'Der Allesblocker', 'Sudo Schmetter', 'Pritsch Perfect', 'Ballermann', 'Kernel Panic', 'Blobert Einstein', 'Volleyballerina', 'Pixel Pete', 'Byte Me', 'Stack Overblob'];
-function randomName() {
-  const pick = a => a[Math.floor(Math.random() * a.length)];
-  const r = Math.random();
-  let n;
-  if (r < 0.4) { const a = pick(NAME_ADJ); n = a.endsWith('-') ? a + pick(NAME_NOUN) : a + ' ' + pick(NAME_NOUN); }
-  else if (r < 0.7) n = pick(NAME_TITLE) + ' ' + pick(NAME_NOUN);
-  else if (r < 0.88) n = pick(NAME_FIXED);
-  else n = pick(NAME_NOUN) + pick([' 42', ' 1337', ' 3000', ' 404', ' 2.0', ' Jr.', ' XXL']);
-  return n.slice(0, 18);
-}
-const playerNames = [randomName(), randomName()];
+const playerNames = [randomName(Math.random), randomName(Math.random)];
 function twoHumans() { return mode === '2p' || mode === 'tournament'; }
 function nameOf(i) { return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT'); }
 let vibration = true;
@@ -193,24 +177,12 @@ let timer = 0, frame = 0;
 let score = [0, 0], touches = [0, 0];
 let message = '', msgTimer = 0;
 let zoomFx = null; // { text, color, t }
-const QUIPS = {
-  player:      ['BOOM!', 'ZACK!', 'SAUBER!', 'WUMMS!', 'KLATSCH!', 'GEHT DOCH!', 'STARK!', 'BÄM!', 'JAWOLL!', 'LÄUFT!', 'TREFFER!', 'SO GEHT\'S!'],
-  playerGift:  ['DANKE, BOT!', 'BOT PENNT!', 'GESCHENKT!', 'BOT? HALLO?', 'GIER, BOT!'],
-  bot:         ['AUTSCH!', 'DANEBEN!', 'VERPENNT!', 'ZU LANGSAM!', 'NIX DA!', 'TJA.', 'HALLO?!', 'NANU?', 'OHA!', 'SCHLÄFST DU?', 'UFF!', 'PECH!', 'MEINS!', 'ZU SPÄT!'],
-  botGreedy:   ['GIERIG!', 'ZU VIEL!', 'DREI REICHT!', 'ZÄHLEN!', 'MAXIMAL 3!'],
-  gift2p:      ['GESCHENKT!', 'DANKE SCHÖN!', 'ZU GIERIG!', 'VIER? NEIN.'],
-};
-function quip(list) { return list[Math.floor(Math.random() * list.length)]; }
 let reason = '', reasonTimer = 0;
 let server = 0;
 let particles = [];
 
-const COLORS = {
-  Orange: ['#ff7a1a', '#ffb066'], Blau: ['#2f8cff', '#8ac2ff'], Grün: ['#2ecc71', '#8ff0b4'],
-  Pink: ['#ff4fa3', '#ffa3d1'], Gelb: ['#ffd21f', '#fff09a'], Lila: ['#9b5cff', '#cdb0ff'],
-  Rot: ['#e63946', '#ff8a94'], Türkis: ['#1fc8c8', '#8af0f0'], Weiß: ['#e8e8e8', '#ffffff'],
-};
 let playerColor = 'Orange', botColorChoice = 'random';
+
 const blobs = [
   mkBlob(200, COLORS.Orange[0], COLORS.Orange[1], 'Du'),
   mkBlob(600, COLORS.Blau[0], COLORS.Blau[1], 'Bot'),
@@ -400,7 +372,7 @@ function pointFor(idx, why, greedy) {
   let list;
   if (mode !== 'bot') list = greedy ? QUIPS.gift2p : QUIPS.player;
   else list = idx === 0 ? (greedy ? QUIPS.playerGift : QUIPS.player) : (greedy ? QUIPS.botGreedy : QUIPS.bot);
-  zoomFx = { text: quip(list), color: blobs[idx].color, t: 0 };
+  zoomFx = { text: quip(list, Math.random), color: blobs[idx].color, t: 0 };
   reason = why; reasonTimer = 110;
   const lead = Math.abs(score[0] - score[1]);
   if ((score[0] >= effTarget() || score[1] >= effTarget()) && lead >= (effDeuce() ? 2 : 1)) {
@@ -1845,7 +1817,6 @@ addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('contextmenu', e => { if (!e.target.closest('#menu, #menubtn, #tour')) e.preventDefault(); });
 
 // ---------- Profil, Statistiken, Erfolge ----------
-const COUNTRIES = [['DE', '🇩🇪 Deutschland'], ['AT', '🇦🇹 Österreich'], ['CH', '🇨🇭 Schweiz'], ['NL', '🇳🇱 Niederlande'], ['BE', '🇧🇪 Belgien'], ['FR', '🇫🇷 Frankreich'], ['IT', '🇮🇹 Italien'], ['ES', '🇪🇸 Spanien'], ['PT', '🇵🇹 Portugal'], ['GB', '🇬🇧 Großbritannien'], ['IE', '🇮🇪 Irland'], ['DK', '🇩🇰 Dänemark'], ['SE', '🇸🇪 Schweden'], ['NO', '🇳🇴 Norwegen'], ['FI', '🇫🇮 Finnland'], ['PL', '🇵🇱 Polen'], ['CZ', '🇨🇿 Tschechien'], ['HU', '🇭🇺 Ungarn'], ['GR', '🇬🇷 Griechenland'], ['TR', '🇹🇷 Türkei'], ['UA', '🇺🇦 Ukraine'], ['US', '🇺🇸 USA'], ['CA', '🇨🇦 Kanada'], ['MX', '🇲🇽 Mexiko'], ['BR', '🇧🇷 Brasilien'], ['AR', '🇦🇷 Argentinien'], ['JP', '🇯🇵 Japan'], ['KR', '🇰🇷 Südkorea'], ['CN', '🇨🇳 China'], ['IN', '🇮🇳 Indien'], ['AU', '🇦🇺 Australien'], ['NZ', '🇳🇿 Neuseeland'], ['ZA', '🇿🇦 Südafrika'], ['XX', '🏳️ Keine Angabe']];
 function flagOf(code) { const c = COUNTRIES.find(x => x[0] === code); return c ? c[1].split(' ')[0] : '🏳️'; }
 let profile = null;          // { name, color, device, ball, country, stats, ach }
 let profiles = [];            // alle Profile (localStorage 'bv.profiles'); `profile` ist das aktive
@@ -1855,7 +1826,6 @@ function normProfile(p) {
   return { id: p.id || newId(), name: String(p.name).slice(0, 18), color: COLORS[p.color] ? p.color : 'Orange', device: p.device || 'auto', ball: p.ball ?? 'random', country: p.country || 'DE', stats: Object.assign(newProfileStats(), p.stats || {}), ach: {} };
 }
 function profileById(id) { return profiles.find(p => p.id === id) || null; }
-function newProfileStats() { return { games: 0, wins: 0, losses: 0, points: 0, pointsAgainst: 0, touches: 0, smashes: 0, faults: 0, longestRally: 0, botWins: [0, 0, 0], tournaments: 0, tournamentWins: 0, seconds: 0, bestStreak: 0, streak: 0, shutouts: 0, comebacks: 0, turboWins: 0, bo3Wins: 0, cleanWins: 0, maxSmashGame: 0, secret: {} }; }
 function saveProfile() { try { localStorage.setItem('bv.profiles', JSON.stringify(profiles)); localStorage.setItem('bv.activeProfile', profile ? profile.id : ''); } catch (e) {} }
 function loadProfile() {
   try {
@@ -1895,34 +1865,6 @@ function applyProfileToPlayer1() {
   if (ballChoice === 'random' && profile.ball !== 'random') applyBallChoice(profile.ball);
 }
 
-// Erfolge mit Stufen: jede Stufe hat Schwelle und Titel; der Fortschritt zur nächsten Stufe wird angezeigt
-const ACH = [
-  { id: 'games', ic: '🏖', name: 'Spiele', val: st => st.games, tiers: [[10, 'Warmgespielt'], [50, 'Stammgast'], [200, 'Strandläufer'], [1000, 'Sandlegende']] },
-  { id: 'wins', ic: '🏅', name: 'Siege', val: st => st.wins, tiers: [[1, 'Erster Sieg'], [20, 'Siegertyp'], [100, 'Dominator'], [500, 'Strandkönig']] },
-  { id: 'points', ic: '🎯', name: 'Punkte', val: st => st.points, tiers: [[100, 'Punktesammler'], [1000, 'Punktemaschine'], [5000, 'Punktelawine']] },
-  { id: 'touches', ic: '🖐', name: 'Ballkontakte', val: st => st.touches, tiers: [[100, 'Fingerspitzengefühl'], [1000, 'Tausendsassa'], [10000, 'Ballmagnet'], [50000, 'Ballflüsterer']] },
-  { id: 'smashes', ic: '💥', name: 'Schmetterbälle', val: st => st.smashes, tiers: [[25, 'Hammerhand'], [100, 'Vorschlaghammer'], [500, 'Presslufthammer'], [2000, 'Thor']] },
-  { id: 'smashgame', ic: '🌋', name: 'Schmetterbälle in einem Spiel', val: st => st.maxSmashGame, tiers: [[5, 'Heißer Tag'], [10, 'Gewitter'], [20, 'Vulkan']] },
-  { id: 'rally', ic: '🏐', name: 'Längster Ballwechsel', val: st => st.longestRally, tiers: [[10, 'Ausdauernd'], [20, 'Marathon'], [30, 'Ultramarathon'], [50, 'Unendlich']] },
-  { id: 'streak', ic: '🔥', name: 'Siege in Folge', val: st => st.bestStreak, tiers: [[3, 'Lauf'], [5, 'Heiße Serie'], [10, 'Unaufhaltsam'], [20, 'Unsterblich']] },
-  { id: 'bothard', ic: '🤖', name: 'Siege gegen schweren Bot', val: st => st.botWins[2], tiers: [[1, 'Bot-Bezwinger'], [10, 'Bot-Schreck'], [50, 'Bot-Flüsterer']] },
-  { id: 'shutouts', ic: '🧹', name: 'Zu-null-Siege', val: st => st.shutouts, tiers: [[1, 'Zu null'], [5, 'Mauer'], [25, 'Festung']] },
-  { id: 'comebacks', ic: '🔄', name: 'Comebacks (5 Punkte aufgeholt)', val: st => st.comebacks, tiers: [[1, 'Comeback'], [5, 'Stehaufmännchen'], [20, 'Nie aufgeben']] },
-  { id: 'turbo', ic: '⚡', name: 'Turbo-Siege', val: st => st.turboWins, tiers: [[1, 'Turbo-Sieger'], [10, 'Blitz'], [50, 'Lichtgeschwindigkeit']] },
-  { id: 'bo3', ic: '🥇', name: 'Best-of-3-Siege', val: st => st.bo3Wins, tiers: [[1, 'Satzkönig'], [10, 'Satzkaiser'], [50, 'Satzgott']] },
-  { id: 'clean', ic: '🧊', name: 'Siege ohne Vierfach-Fehler', val: st => st.cleanWins, tiers: [[1, 'Kühler Kopf'], [25, 'Eiskalt'], [100, 'Absolute Null']] },
-  { id: 'tours', ic: '🏆', name: 'Turniersiege', val: st => st.tournamentWins, tiers: [[1, 'Turniersieger'], [5, 'Seriensieger'], [20, 'Dynastie']] },
-  // Versteckte Erfolge: erscheinen erst nach dem Freischalten
-  { id: 'sun', hidden: true, ic: '🕶', name: 'Zehnmal in die Sonne geklickt', val: st => (st.secret || {}).sun || 0, tiers: [[10, 'Sonnenbrand']] },
-  { id: 'turtle', hidden: true, ic: '🐢', name: 'Die Schildkröte angetippt', val: st => (st.secret || {}).turtle || 0, tiers: [[1, 'Langsam, aber stetig']] },
-  { id: 'fish', hidden: true, ic: '🐟', name: 'Den springenden Fisch angetippt', val: st => (st.secret || {}).fish || 0, tiers: [[1, 'Petri Heil']] },
-  { id: 'post', hidden: true, ic: '🪵', name: 'Fünfmal gegen den Pfosten geklopft', val: st => (st.secret || {}).post || 0, tiers: [[5, 'Klopf, klopf']] },
-  { id: 'deadball', hidden: true, ic: '🫧', name: 'Den ausrollenden Ball angetippt', val: st => (st.secret || {}).deadball || 0, tiers: [[1, 'Rollt noch']] },
-  { id: 'owl', hidden: true, ic: '🦉', name: 'Zwischen 0 und 5 Uhr gespielt', val: st => (st.secret || {}).owl || 0, tiers: [[1, 'Nachteule']] },
-  { id: 'zero', hidden: true, ic: '🫠', name: 'Ein Spiel zu null verloren', val: st => (st.secret || {}).zero || 0, tiers: [[1, 'Charakterbildung']] },
-  { id: 'credits', hidden: true, ic: '🎬', name: 'Die Credits gelesen', val: st => (st.secret || {}).credits || 0, tiers: [[1, 'Abspann-Gucker']] },
-  { id: 'time', ic: '⏱', name: 'Spielzeit', val: st => st.seconds, tiers: [[3600, 'Eine Stunde Sand'], [5 * 3600, 'Strandurlaub'], [24 * 3600, 'Ein ganzer Tag']], fmt: v => fmtTime(v) },
-];
 function secret(key, n = 1) {
   if (!profile) return;
   profile.stats.secret = profile.stats.secret || {};
@@ -1999,14 +1941,13 @@ function renderCountrySelect(sel, value) {
   sel.innerHTML = ''; for (const [c, l] of COUNTRIES) sel.add(new Option(l, c, false, c === value));
 }
 function renderOnboard() {
-  const draft = window.__obDraft || (window.__obDraft = { name: randomName(), color: 'Orange', device: hasFine ? 'auto' : 'touch', country: 'DE' });
+  const draft = window.__obDraft || (window.__obDraft = { name: randomName(Math.random), color: 'Orange', device: hasFine ? 'auto' : 'touch', country: 'DE' });
   $('ob-name').value = draft.name;
   chips($('ob-color'), colorOptions(null).filter(o => o.value !== 'random'), draft.color, v => draft.color = v);
   $('ob-devrow').style.display = hasFine ? '' : 'none';
   chips($('ob-dev'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }].concat(hasCoarse ? [{ value: 'touch', label: '👆 Touch' }] : []), draft.device, v => draft.device = v);
   renderCountrySelect($('ob-country'), draft.country);
 }
-function fmtTime(sec) { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }
 function renderProfile() {
   // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
   const canSwitch = state !== 'paused';
@@ -2015,7 +1956,7 @@ function renderProfile() {
     const opts = profiles.map(p => ({ value: p.id, label: '👤 ' + p.name })).concat([{ value: '__new', label: '+ Neu' }]);
     chips($('pf-switch'), opts, profile.id, v => {
       if (v === '__new') {
-        const np = normProfile({ name: randomName(), color: freeColor(profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: profile.country });
+        const np = normProfile({ name: randomName(Math.random), color: freeColor(profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: profile.country });
         profiles.push(np); setActiveProfile(np); toast(`Neues Profil „${np.name}“ angelegt.`);
       } else setActiveProfile(profileById(v));
       resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
@@ -2125,7 +2066,7 @@ function addTourPlayer() {
   const used = new Set(tour.players.map(p => p.color));
   const color = keys.find(k => !used.has(k)) || keys[Math.floor(Math.random() * keys.length)];
   const dl = devListTour(), device = dl[n % dl.length];
-  tour.players.push({ name: randomName(), color, device, stats: newPlayerStats(), profileId: null });
+  tour.players.push({ name: randomName(Math.random), color, device, stats: newPlayerStats(), profileId: null });
   saveSettings(); renderTourSetup();
 }
 function dedupeTourColors() {
@@ -2150,8 +2091,8 @@ function renderTourSetup() {
     box.appendChild(renderSlot({
       label: 'Spieler ' + (i + 1), profile: p,
       onEdit: p === profile ? () => showProfile('tour') : null,
-      onDetach: () => { tour.players[i] = { name: randomName(), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; saveSettings(); renderTourSetup(); },
-      name: pl.name, onName: v => { if (v) { pl.name = v; saveSettings(); } }, onRnd: () => { pl.name = randomName(); saveSettings(); renderTourSetup(); },
+      onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; saveSettings(); renderTourSetup(); },
+      name: pl.name, onName: v => { if (v) { pl.name = v; saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); saveSettings(); renderTourSetup(); },
       colors, color: pl.color, onColor: v => { pl.color = v; },
       profiles: profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
       onAttach: v => { const q = profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(); },
@@ -2493,8 +2434,8 @@ function renderStep2() {
       box.appendChild(renderSlot({
         label: 'Spieler ' + (i + 1), profile: p,
         onEdit: p === profile ? () => showProfile('step2') : null,
-        onDetach: () => { coopProf[i] = null; playerNames[i] = randomName(); if (i) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); },
-        name: playerNames[i], onName: v => { if (v) { playerNames[i] = v; saveSettings(); } }, onRnd: () => { playerNames[i] = randomName(); saveSettings(); renderStep2(); },
+        onDetach: () => { coopProf[i] = null; playerNames[i] = randomName(Math.random); if (i) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); },
+        name: playerNames[i], onName: v => { if (v) { playerNames[i] = v; saveSettings(); } }, onRnd: () => { playerNames[i] = randomName(Math.random); saveSettings(); renderStep2(); },
         colors: colorOptions(i ? playerColor : botColorChoice), color: i ? botColorChoice : playerColor,
         onColor: v => { if (i) botColorChoice = v; else playerColor = v; applyColors(false); },
         profiles: profiles.filter(q => q.id !== coopProf[1 - i]),
@@ -2626,7 +2567,7 @@ $('m-resume').addEventListener('click', resumeGame);
 $('m-profile1').addEventListener('click', () => showProfile('step1'));
 [1, 2].forEach(i => {
   $('pf-edit' + i).addEventListener('click', () => showProfile('step2'));
-  $('pf-detach' + i).addEventListener('click', () => { coopProf[i - 1] = null; playerNames[i - 1] = randomName(); if (i === 2) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); });
+  $('pf-detach' + i).addEventListener('click', () => { coopProf[i - 1] = null; playerNames[i - 1] = randomName(Math.random); if (i === 2) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); });
 });
 $('pf-back').addEventListener('click', () => {
   resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
@@ -2637,7 +2578,7 @@ $('pf-back').addEventListener('click', () => {
   updateProfileButton();
 });
 $('pf-name').addEventListener('input', e => { const v = e.target.value.trim(); if (v) { profile.name = v.slice(0, 18); saveProfile(); if (mode !== '2p') applyProfileToPlayer1(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + profile.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
-$('pf-rnd').addEventListener('click', () => { pfDirty = true; profile.name = randomName(); saveProfile(); applyProfileToPlayer1(); renderProfile(); });
+$('pf-rnd').addEventListener('click', () => { pfDirty = true; profile.name = randomName(Math.random); saveProfile(); applyProfileToPlayer1(); renderProfile(); });
 $('pf-country').addEventListener('change', e => { profile.country = e.target.value; saveProfile(); });
 // Gefährliche Aktionen: roter Knopf → „Abbrechen" + „Wirklich …" (erst nach 5 s Countdown aktiv)
 const confirmTimers = {};
@@ -2665,12 +2606,12 @@ setupConfirm('pf-del', 'Wirklich löschen', () => {
   coopProf = coopProf.map(id => id === gone.id ? null : id);
   setActiveProfile(profiles[0]); renderProfile(); toast(`Profil „${gone.name}“ gelöscht.`);
 });
-$('ob-rnd').addEventListener('click', () => { window.__obDraft.name = randomName(); $('ob-name').value = window.__obDraft.name; });
+$('ob-rnd').addEventListener('click', () => { window.__obDraft.name = randomName(Math.random); $('ob-name').value = window.__obDraft.name; });
 $('ob-name').addEventListener('input', e => { window.__obDraft.name = e.target.value.trim() || window.__obDraft.name; });
 $('ob-country').addEventListener('change', e => { window.__obDraft.country = e.target.value; });
 $('ob-go').addEventListener('click', () => {
   const d = window.__obDraft;
-  profile = normProfile({ name: d.name || randomName(), color: d.color, device: d.device, ball: 'random', country: d.country });
+  profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, device: d.device, ball: 'random', country: d.country });
   profiles.push(profile); saveProfile(); applyProfileToPlayer1(); applyColors(true);
   $('m-onboard').hidden = true; $('m-step1').hidden = false; updateProfileButton(); replay($('m-step1'));
   toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
@@ -2678,7 +2619,7 @@ $('ob-go').addEventListener('click', () => {
 [1, 2].forEach(i => {
   $('n-name' + i).addEventListener('input', e => { playerNames[i - 1] = e.target.value.trim() || playerNames[i - 1]; saveSettings(); });
   $('n-name' + i).addEventListener('blur', () => { if (!$('n-name' + i).value.trim()) $('n-name' + i).value = playerNames[i - 1]; });
-  $('n-rnd' + i).addEventListener('click', () => { playerNames[i - 1] = randomName(); $('n-name' + i).value = playerNames[i - 1]; saveSettings(); renderStep2(); });
+  $('n-rnd' + i).addEventListener('click', () => { playerNames[i - 1] = randomName(Math.random); $('n-name' + i).value = playerNames[i - 1]; saveSettings(); renderStep2(); });
 });
 $('m-main').addEventListener('click', () => { tour.stage = 'setup'; state = 'menu'; resetPositions(); score = [0, 0]; sets = [0, 0]; zoomFx = null; confetti = []; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
 menuBtn.addEventListener('click', () => { if (state === 'menu') openMenu('start'); else pauseGame(); });
