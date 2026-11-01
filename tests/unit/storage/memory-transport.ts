@@ -6,6 +6,16 @@ import { TransportError, type SyncEnv, type SyncTransport } from '../../../src/s
 export class MemoryTransport implements SyncTransport {
   readonly server = new Map<DocKey, SyncDoc>();
   readonly pushes: SyncDoc[][] = [];
+  /** Cursors the client pulled with, in order. */
+  readonly pulls: number[] = [];
+  private readonly seqOf = new Map<DocKey, number>();
+  private seq = 0;
+  /** Thrown by pulls while set. */
+  pullFailWith: Error | null = null;
+  /** Runs inside pull, before the reply (simulates a slow network). */
+  duringPull: (() => Promise<void>) | null = null;
+  /** Docs per pull page. */
+  pageSize = Infinity;
   /** Thrown by the next pushes while set. */
   failWith: Error | null = null;
   /** Pushes with more documents get a 413. */
@@ -21,9 +31,22 @@ export class MemoryTransport implements SyncTransport {
     const accepted: DocKey[] = [], rejected: SyncDoc[] = [];
     for (const d of docs) {
       const cur = this.server.get(d.key);
-      if (!cur || wins(d, cur)) { this.server.set(d.key, d); accepted.push(d.key); } else rejected.push(cur);
+      if (!cur || wins(d, cur)) { this.put(d); accepted.push(d.key); } else rejected.push(cur);
     }
     return { accepted, rejected };
+  }
+
+  /** A document stored by someone else (another device): gets the next server sequence number. */
+  put(d: SyncDoc): void { this.server.set(d.key, { ...d }); this.seqOf.set(d.key, ++this.seq); }
+
+  async pull(since: number): Promise<{ docs: SyncDoc[]; cursor: number }> {
+    this.pulls.push(since);
+    if (this.pullFailWith) throw this.pullFailWith;
+    await this.duringPull?.();
+    const due = [...this.server.values()].filter(d => this.seqOf.get(d.key)! > since)
+      .sort((a, b) => this.seqOf.get(a.key)! - this.seqOf.get(b.key)!).slice(0, this.pageSize);
+    const cursor = due.length ? this.seqOf.get(due[due.length - 1].key)! : since;
+    return { docs: due.map(d => ({ ...d })), cursor };
   }
 }
 

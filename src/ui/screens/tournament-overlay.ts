@@ -83,7 +83,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       abort.textContent = '← Hauptmenü'; abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
       return;
     }
-    $('t-title').innerHTML = `Turnier<small>${nm ? esc(nm.label) : ''} · Spiel ${Math.round(played) + 1}</small>`;
+    $('t-title').innerHTML = `Lokales Turnier<small>${nm ? esc(nm.label) : ''} · Spiel ${Math.round(played) + 1}</small>`;
     abort.textContent = '✕ Abbrechen'; abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
     if (tour.lastResult) {
       const lr = tour.lastResult;

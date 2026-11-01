@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { equip, equippedIn, unequip } from '../../../src/profile/inventory';
+import { equip, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
@@ -46,5 +46,21 @@ describe('equippedIn', () => {
     expect(equippedIn(s, 'headShape')).toBe('plain');
     expect(equippedIn(s, 'head-top')).toBe('cap:rot');
     expect(equippedIn(s, 'waist')).toBeNull();
+  });
+});
+
+describe('withItem', () => {
+  it('ersetzt nur den Slot und prüft keinen Besitz', () => {
+    expect(withItem({ id: 'bumps', parts: ['lei', 'cap'] }, 'cap:rot')).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot'] });
+    expect(withItem({ id: 'bumps', parts: ['cap'] }, 'plain')).toEqual({ id: 'plain', parts: ['cap'] });
+  });
+  it('mutiert den Skin nicht', () => {
+    const skin = { id: 'bumps', parts: ['cap'] };
+    withItem(skin, 'headband');
+    expect(skin).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+  it('wirft bei unbekannter ID; equip prüft weiter den Besitz', () => {
+    expect(() => withItem({ id: 'bumps', parts: [] }, 'hat-of-doom')).toThrow('unknown item');
+    expect(() => equip(p({ id: 'bumps', parts: [] }, ['bumps']), 'cap')).toThrow('not owned');
   });
 });

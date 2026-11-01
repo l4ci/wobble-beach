@@ -39,5 +39,8 @@ describe('rules golden (pointFor)', () => {
     expect(after).toEqual(c.after);
     const point = out.find(e => e.kind === 'point');
     expect(point && point.kind === 'point' && point.reason).toBe(c.why);
+    // `ends` on the point event must agree with the setEnd/gameOver event that follows it
+    const expectedEnds = out.some(e => e.kind === 'gameOver') ? 'game' : out.some(e => e.kind === 'setEnd') ? 'set' : undefined;
+    expect(point && point.kind === 'point' && point.ends).toBe(expectedEnds);
   });
 });

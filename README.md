@@ -2,6 +2,8 @@
 
 Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus einer Einzeldatei (`legacy/Wobble Beach.html`), die als Referenz für den visuellen Test erhalten bleibt.
 
+Dieses Repo ist die Quelle für **[wobble-beach.fun](https://wobble-beach.fun)**. Gebaut wird es mit [rota](https://github.com/l4ci/rota): Backlog, Planung und Umsetzung laufen über rota-Skills und parallele Worker, der Zustand liegt in `.rota/`.
+
 ## Befehle
 
 ```
@@ -68,5 +70,6 @@ Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `g
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)
 - Plan: [docs/superpowers/plans/2026-11-01-modular-refactor.md](docs/superpowers/plans/2026-11-01-modular-refactor.md)
 - Entscheidungen: [DECISION-LOG.md](DECISION-LOG.md)
+- Spielmechanik (generiert, `pnpm gen:docs`): [docs/mechanics/](docs/mechanics/)
 - Architektur und Eigenheiten: [KNOWLEDGE.md](KNOWLEDGE.md)
-- Offene Punkte: [TODO.md](TODO.md)
+- Offene Punkte: [GitHub-Issues](https://github.com/l4ci/wobble-beach/issues)

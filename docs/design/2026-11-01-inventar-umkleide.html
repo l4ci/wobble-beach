@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inventar als Umkleide · Vorschlag</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb27a;--mute:#6b7390;--card:#f1f3f8;--track:#dfe3ec;--gold:#ffd21f;--o:#2f8cff}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;padding:24px;background:#f6f3ea;color:#222;max-width:1180px;margin:auto}
+h2{margin:0 0 4px}.subtitle{color:#555;margin:0 0 18px}
+h3.sec{margin:34px 0 8px;font-size:18px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.rec{background:#ff7a1a;color:#fff}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333}
+.note ul{margin:6px 0 0;padding-left:18px}.note li{margin:3px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+.card-body{padding:10px 14px 14px}.card-body h4{margin:0 0 6px;font-size:16px}.card-body p{margin:0;color:#444;font-size:14px}
+.pro{color:#2a7a3b}.con{color:#a33}
+.flow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:start}
+.flow p{font-size:13px;color:#444;margin:6px 0 0}
+
+/* ---- Spiel-Look ---- */
+.g{font-family:Fredoka,system-ui,sans-serif;font-weight:700;color:var(--ink)}
+.disp{font-family:"Luckiest Guy",Impact,sans-serif;color:#fff;-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);line-height:1}
+.screen{position:relative;border:4px solid var(--ink);border-radius:18px;overflow:hidden;background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%);font-family:Fredoka,system-ui,sans-serif;color:var(--ink);box-shadow:0 10px 0 var(--ink)}
+.screen.wide{aspect-ratio:16/9}
+.screen.phone{width:300px;aspect-ratio:9/18.5;border-radius:30px;margin:auto}
+.zoomed{background:linear-gradient(#bfe9ff 0 70%,#f3dca3 70%)}
+.zoomed:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 28% 50%,transparent 45%,rgba(29,35,64,.18) 100%);pointer-events:none}
+.net{position:absolute;right:-6%;top:28%;width:14%;height:44%;border:3px solid rgba(29,35,64,.25);border-right:0;background:repeating-linear-gradient(90deg,transparent 0 10px,rgba(29,35,64,.12) 10px 11px),repeating-linear-gradient(0deg,transparent 0 10px,rgba(29,35,64,.12) 10px 11px);filter:blur(1.5px);opacity:.8}
+.fig{position:absolute;filter:drop-shadow(0 10px 0 rgba(0,0,0,.08))}
+.btn{font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);padding:7px 16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:linear-gradient(#ffe36a,#ffc81f)}
+.btn.sm{padding:4px 11px;font-size:12px;border-width:2px;box-shadow:0 3px 0 var(--ink)}
+.goldpill{display:inline-flex;align-items:center;gap:5px;font-weight:700;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:4px 12px;box-shadow:0 3px 0 var(--ink)}
+.goldpill i{width:14px;height:14px;border-radius:50%;background:var(--gold);border:2px solid var(--ink);display:inline-block}
+/* Panel (Variante A) */
+.panel{position:absolute;top:5%;right:3%;bottom:5%;width:43%;background:#fff;border:4px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);display:flex;flex-direction:column;overflow:hidden}
+.panel .ph{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
+.panel .ph .disp{font-size:26px}
+.panel .pbody{flex:1;display:flex;min-height:0}
+.cats{display:flex;flex-direction:column;gap:20px;padding:6px 8px 10px;border-right:3px solid var(--card)}
+.cat{width:52px;height:52px;border-radius:14px;border:3px solid var(--ink);background:#fff;display:grid;place-items:center;font-size:22px;cursor:pointer;position:relative;box-shadow:0 3px 0 var(--ink)}
+.cat.on{background:var(--p)}
+.cat small{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;color:var(--mute);white-space:nowrap}
+.cat.on small{color:var(--ink)}
+.items{flex:1;padding:8px 12px;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-content:start}
+.tile{position:relative;background:var(--card);border:3px solid var(--ink);border-radius:14px;padding:6px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;box-shadow:0 3px 0 var(--ink);user-select:none}
+.tile.on{outline:3px solid var(--p);outline-offset:1px;background:#fff}
+.tile.lock{opacity:.78}
+.tile .thumb{width:56px;height:56px;display:grid;place-items:center}
+.tile .thumb svg{width:56px;height:56px}
+.tile .nm{font-size:11px;font-weight:700;text-align:center;line-height:1.1}
+.tile .sw{display:flex;gap:4px;margin-top:1px}
+.tile .sw i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);display:inline-block;cursor:pointer}
+.tile .sw i.on{outline:2px solid var(--p);outline-offset:1px}
+.tile .sw i.off{opacity:.35}
+.tile .lk{position:absolute;top:-8px;right:-8px;background:var(--ink);color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:2px 7px;display:flex;align-items:center;gap:3px}
+.tile .lk i{width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block}
+.panel .pf{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 12px;border-top:3px solid var(--card);font-size:12px;color:var(--mute)}
+.buybar{position:absolute;left:3%;bottom:6%;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 0 var(--ink);font-size:13px;transform:translateY(0);transition:.25s}
+.buybar.hide{transform:translateY(140%);opacity:0}
+/* Variante B */
+.chipsrow{position:absolute;top:5%;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.chip{font-weight:700;font-size:13px;padding:6px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.chip.on{background:var(--p)}
+.strip{position:absolute;left:3%;right:3%;bottom:4%;display:flex;gap:10px;align-items:flex-end;justify-content:center}
+.strip .tile{width:84px}
+/* Variante C */
+.cpanel{position:absolute;top:5%;right:3%;bottom:5%;width:46%;background:#fff;border:4px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.crow{display:flex;align-items:center;gap:8px;font-size:12px}
+.crow b{width:64px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;font-size:10px}
+.crow .chip{font-size:11px;padding:3px 9px;border-width:2px;box-shadow:0 2px 0 var(--ink)}
+.crow .chip.lock{opacity:.5}
+/* Handy */
+.phone .fig{left:50%;transform:translateX(-50%);top:9%;width:62%}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:52%;background:#fff;border-top:4px solid var(--ink);border-radius:26px 26px 0 0;display:flex;flex-direction:column}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--track);margin:8px auto 4px}
+.sheet .tabs{display:flex;gap:6px;justify-content:center;padding:0 10px 6px}
+.sheet .tabs .cat{width:40px;height:40px;font-size:17px;border-radius:11px}.sheet .tabs .cat small{display:none}
+.sheet .items{grid-template-columns:repeat(3,1fr);gap:8px;padding:6px 10px}
+.sheet .tile .thumb,.sheet .tile .thumb svg{width:44px;height:44px}
+.phone .topbar{position:absolute;top:3%;left:4%;right:4%;display:flex;justify-content:space-between;align-items:center}
+/* Menü-Thumbnail */
+.menu-btns{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.menu-btns .disp{font-size:30px;transform:rotate(-4deg);margin-bottom:6px}
+.dock{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.dock span{width:26px;height:26px;border-radius:9px;border:2px solid var(--ink);background:#fff;display:grid;place-items:center;font-size:13px;box-shadow:0 2px 0 var(--ink)}
+.dock span.hl{outline:3px solid var(--p);outline-offset:2px}
+.dim{position:absolute;inset:0;background:rgba(29,35,64,.45);backdrop-filter:blur(2px)}
+.oldcard{position:absolute;left:12%;right:12%;top:12%;bottom:14%;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:10px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 6px 0 var(--ink)}
+.oldcard .crow .chip{font-size:9px;padding:2px 7px}
+.kbd{font:12px/1 ui-monospace,monospace;background:#eef;border:1px solid #ccd;border-radius:4px;padding:1px 5px}
+</style></head><body>
+
+<!-- Figur-Bausteine -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="wob" d="M29.6,-40.2 A31,31 0 1 1 -29.6,-40.2 Q-24,-52 -22.3,-64.3 A23,23 0 1 1 22.3,-64.3 Q24,-52 29.6,-40.2 Z"/>
+    <path id="wobEars" d="M29.6,-40.2 A31,31 0 1 1 -29.6,-40.2 Q-24,-52 -22.3,-64.3 A23,23 0 0 1 -17,-85 Q-16,-97 -8,-91 Q0,-96 8,-91 Q16,-97 17,-85 A23,23 0 0 1 22.3,-64.3 Q24,-52 29.6,-40.2 Z"/>
+    <clipPath id="c1"><use href="#wob"/></clipPath>
+    <clipPath id="c2"><use href="#wobEars"/></clipPath>
+    <clipPath id="capClip"><rect x="-40" y="-115" width="80" height="35"/></clipPath>
+    <g id="bodyPlain">
+      <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".16"/>
+      <g clip-path="url(#c1)"><use href="#wob" fill="#ff7a1a"/><ellipse cx="6" cy="-18" rx="40" ry="22" fill="#d9600c"/></g>
+      <use href="#wob" fill="none" stroke="#a84a06" stroke-width="2.6" stroke-linejoin="round"/>
+    </g>
+    <g id="bodyBumps">
+      <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".16"/>
+      <g clip-path="url(#c2)"><use href="#wobEars" fill="#ff7a1a"/><ellipse cx="6" cy="-18" rx="40" ry="22" fill="#d9600c"/></g>
+      <use href="#wobEars" fill="none" stroke="#a84a06" stroke-width="2.6" stroke-linejoin="round"/>
+    </g>
+    <g id="patches"><ellipse cx="1" cy="-72" rx="6.5" ry="5.5" fill="#fff3e4"/><ellipse cx="17" cy="-72" rx="6.5" ry="5.5" fill="#fff3e4"/></g>
+    <g id="eyesNeutral">
+      <use href="#patches"/>
+      <path d="M-3,-71 Q1,-77 5,-71 Q1,-67 -3,-71Z" fill="#241a14"/><path d="M13,-71 Q17,-77 21,-71 Q17,-67 13,-71Z" fill="#241a14"/>
+      <circle cx="2" cy="-73" r="1.3" fill="#fff"/><circle cx="18" cy="-73" r="1.3" fill="#fff"/>
+      <path d="M-4,-76 Q1,-79 6,-76" fill="none" stroke="#a84a06" stroke-width="1.6" stroke-linecap="round"/><path d="M12,-76 Q17,-79 22,-76" fill="none" stroke="#a84a06" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <path id="mouth" d="M4,-58 Q9,-53 14,-58" fill="none" stroke="#a84a06" stroke-width="2" stroke-linecap="round"/>
+    <!-- Teile; Farbe über CSS-Variable --t -->
+    <g id="pCap"><g clip-path="url(#capClip)"><circle cx="0" cy="-65" r="25" fill="var(--t,#2f8cff)" stroke="#1d2340" stroke-width="2.4"/></g><path d="M6,-82 L36,-80 Q38,-77 35,-76 L6,-79Z" fill="var(--t,#2f8cff)" stroke="#1d2340" stroke-width="2.2" stroke-linejoin="round"/><circle cx="0" cy="-90" r="3" fill="#1d2340"/></g>
+    <g id="pBand"><path d="M-18,-80 Q0,-87 18,-80 L18,-75 Q0,-82 -18,-75Z" fill="var(--t,#2f8cff)" stroke="#1d2340" stroke-width="2.2" stroke-linejoin="round"/><path d="M-18,-78 L-30,-70 M-18,-77 L-28,-62" stroke="var(--t,#2f8cff)" stroke-width="4" stroke-linecap="round"/><path d="M-18,-78 L-30,-70 M-18,-77 L-28,-62" stroke="#1d2340" stroke-width="1.2" stroke-linecap="round" fill="none"/></g>
+    <g id="pShades"><rect x="-7" y="-78" width="14" height="10" rx="4" fill="var(--t,#1b1b22)" stroke="#1d2340" stroke-width="1.6"/><rect x="11" y="-78" width="14" height="10" rx="4" fill="var(--t,#1b1b22)" stroke="#1d2340" stroke-width="1.6"/><path d="M7,-74 L11,-74" stroke="#1d2340" stroke-width="2"/><path d="M-7,-75 L-20,-80" stroke="#1d2340" stroke-width="2"/></g>
+    <g id="pLei"><g fill="var(--t,#ff4f9a)" stroke="#1d2340" stroke-width="1.4"><circle cx="-24" cy="-44" r="4"/><circle cx="-16" cy="-40" r="4"/><circle cx="-8" cy="-38" r="4"/><circle cx="0" cy="-37" r="4"/><circle cx="8" cy="-38" r="4"/><circle cx="16" cy="-40" r="4"/><circle cx="24" cy="-44" r="4"/></g><g fill="#ffd21f"><circle cx="-24" cy="-44" r="1.3"/><circle cx="-16" cy="-40" r="1.3"/><circle cx="-8" cy="-38" r="1.3"/><circle cx="0" cy="-37" r="1.3"/><circle cx="8" cy="-38" r="1.3"/><circle cx="16" cy="-40" r="1.3"/><circle cx="24" cy="-44" r="1.3"/></g></g>
+  </defs>
+</svg>
+
+<h2>Inventar als „Umkleide“</h2>
+<p class="subtitle">Die Figur, die im Menü schon auf dem Feld steht, bleibt stehen. Die Kamera fährt an sie heran, rechts klappt die Auswahl auf, jede Änderung ist sofort an der Figur zu sehen. Drei Layouts zur Wahl, Variante A ist klickbar.</p>
+
+<h3 class="sec">1 · Übergang aus dem Menü</h3>
+<div class="flow">
+  <div>
+    <div class="screen wide">
+      <svg class="fig" viewBox="-55 -112 110 125" style="left:8%;bottom:14%;width:17%"><use href="#bodyBumps"/><use href="#eyesNeutral"/><use href="#mouth"/></svg>
+      <div class="menu-btns"><div class="disp">Wobble<br>Beach</div><span class="btn sm primary">SPIELEN</span><span class="btn sm">PROFIL</span></div>
+      <div class="dock"><span>⚙️</span><span class="hl">🎒</span><span>🛍️</span><span>🏆</span></div>
+    </div>
+    <p><b>Heute, Menü.</b> Die Figur steht links auf dem Feld (Welt-x 200), die Augen folgen dem Zeiger.</p>
+  </div>
+  <div>
+    <div class="screen wide">
+      <svg class="fig" viewBox="-55 -112 110 125" style="left:8%;bottom:14%;width:17%"><use href="#bodyBumps"/><use href="#eyesNeutral"/><use href="#mouth"/></svg>
+      <div class="dim"></div>
+      <div class="oldcard g"><div style="font-size:12px">Inventar</div>
+        <div class="crow"><b>Kopfform</b><span class="chip on">Noppen</span><span class="chip">Glatt</span></div>
+        <div class="crow"><b>Kopf</b><span class="chip on">Keins</span><span class="chip">Kappe · Rot</span><span class="chip">Stirnband</span></div>
+        <div class="crow"><b>Augen</b><span class="chip on">Keins</span><span class="chip">Sonnenbrille</span></div>
+        <div class="crow"><b>Hüfte</b><span class="chip on">Keins</span><span class="chip">Blumenkette</span></div>
+      </div>
+    </div>
+    <p><b>Heute, Inventar.</b> Karte legt sich über die Figur, Hintergrund wird abgedunkelt und unscharf. Man sieht nicht, was man anzieht.</p>
+  </div>
+  <div>
+    <div class="screen wide zoomed">
+      <div class="net"></div>
+      <svg class="fig" viewBox="-55 -112 110 125" style="left:7%;bottom:6%;width:40%"><use href="#bodyBumps"/><use href="#eyesNeutral"/><use href="#mouth"/><g style="--t:#e5322d"><use href="#pCap"/></g></svg>
+      <div class="panel g" style="opacity:.92"><div class="ph"><span class="disp">Umkleide</span></div></div>
+    </div>
+    <p><b>Vorschlag.</b> Kein Overlay, keine Unschärfe. Kamera zoomt (~3×, 350 ms, ease-out) auf die Figur, Menü-Knöpfe blenden aus, Panel fährt von rechts ein. Figur bleibt lebendig: Idle-Wobble, Blick folgt dem Zeiger.</p>
+  </div>
+</div>
+
+<h3 class="sec">2 · Variante A: Seiten-Panel mit Kategorie-Leiste <span class="tag rec">Empfehlung</span> <span class="tag">klickbar</span></h3>
+<div class="screen wide zoomed" id="varA">
+  <div class="net"></div>
+  <svg class="fig" id="figA" viewBox="-55 -112 110 125" style="left:-3%;bottom:-16%;width:58%"></svg>
+  <div class="panel g">
+    <div class="ph"><span class="disp">Umkleide</span><span class="goldpill"><i></i>340</span></div>
+    <div class="pbody">
+      <div class="cats" id="catsA"></div>
+      <div class="items" id="itemsA"></div>
+    </div>
+    <div class="pf"><span class="btn sm">← Zurück</span><span>Wird sofort gespeichert</span></div>
+  </div>
+  <div class="buybar hide g" id="buyA"><span id="buyTxt">Glatt · 150</span><span class="btn sm primary">Kaufen</span><span class="btn sm" id="buyNo">Nein</span></div>
+</div>
+<div class="cards" style="margin-top:14px">
+  <div class="card"><div class="card-body"><h4>Was passiert</h4><p>Links die Figur, rechts ein Panel. Senkrechte Kategorie-Leiste (Kopfform, Kopf, Augen, Hüfte), daneben ein Kachel-Raster. Tippen auf eine Kachel zieht an, nochmal tippen zieht aus. Farbvarianten sind Punkte unter der Kachel statt eigener Einträge („Kappe · Rot“ wird zu Kappe + roter Punkt).</p></div></div>
+  <div class="card"><div class="card-body"><h4>Gesperrte Teile</h4><p class="pro">Nicht besessene Teile stehen mit Schloss und Preis im Raster. Tippen zeigt sie <em>probeweise</em> an der Figur und blendet links unten „Kaufen“ ein. Shop als eigener Screen kann dann wegfallen oder bleibt als reine Liste.</p><p class="con" style="margin-top:6px">Mein Vorschlag, nicht deine Vorgabe. Alternative: gesperrte Teile ausblenden, Shop bleibt getrennt.</p></div></div>
+  <div class="card"><div class="card-body"><h4>Warum so</h4><p class="pro">Figur füllt gut die Hälfte der Breite und ragt unten aus dem Bild, der Kopf ist Blickfang. Vier Kategorien passen als Icons auch bei wenig Höhe. Raster skaliert bei mehr Items (scrollt im Panel). Panel liegt dort, wo im Spiel das rechte Feld ist, also leer.</p></div></div>
+</div>
+
+<h3 class="sec">3 · Variante B: Konsolen-Stil, Figur mittig, Item-Streifen unten</h3>
+<div class="screen wide zoomed">
+  <div class="chipsrow g"><span class="chip">Kopfform</span><span class="chip on">Kopf</span><span class="chip">Augen</span><span class="chip">Hüfte</span></div>
+  <svg class="fig" viewBox="-55 -112 110 125" style="left:50%;transform:translateX(-50%);bottom:22%;width:30%"><use href="#bodyBumps"/><use href="#eyesNeutral"/><use href="#mouth"/><g style="--t:#f3c623"><use href="#pCap"/></g></svg>
+  <span class="goldpill g" style="position:absolute;top:5%;right:3%"><i></i>340</span>
+  <span class="btn sm g" style="position:absolute;top:5%;left:3%">← Zurück</span>
+  <div class="strip g">
+    <div class="tile on"><div class="thumb"><svg viewBox="-40 -100 80 60"><g style="--t:#f3c623"><use href="#pCap"/></g></svg></div><div class="nm">Kappe</div><div class="sw"><i style="background:#2f8cff"></i><i style="background:#e5322d"></i><i class="on" style="background:#f3c623"></i><i class="off" style="background:#9b4dff"></i></div></div>
+    <div class="tile"><div class="thumb"><svg viewBox="-40 -100 80 60"><g style="--t:#2f8cff"><use href="#pBand"/></g></svg></div><div class="nm">Stirnband</div><div class="sw"><i class="on" style="background:#2f8cff"></i><i class="off" style="background:#e5322d"></i><i class="off" style="background:#f3c623"></i><i class="off" style="background:#9b4dff"></i></div></div>
+    <div class="tile lock"><div class="thumb" style="font-size:24px">🎩</div><div class="nm">Zylinder</div><span class="lk"><i></i>100</span></div>
+    <div class="tile lock"><div class="thumb" style="font-size:24px">👒</div><div class="nm">Strohhut</div><span class="lk"><i></i>100</span></div>
+    <div class="tile"><div class="thumb" style="font-size:22px;color:var(--mute)">∅</div><div class="nm">Keins</div></div>
+  </div>
+</div>
+<div class="cards" style="margin-top:14px">
+  <div class="card"><div class="card-body"><h4>Vertraut</h4><p class="pro">Das Muster aus Fall Guys / Mario Kart: Kategorie oben, Teile unten, Figur groß in der Mitte. Figur ist Star, nicht Beiwerk.</p></div></div>
+  <div class="card"><div class="card-body"><h4>Aber</h4><p class="con">Streifen zeigt 5 bis 6 Kacheln, dann wird gescrollt. Figur steht auf dem Netz-Pfosten-Platz, die Kamera muss sie aus Welt-x 200 in die Mitte holen (Figur läuft hin oder Kamera verschiebt, beides sieht nach Bruch aus). Hochformat braucht ein anderes Layout.</p></div></div>
+</div>
+
+<h3 class="sec">4 · Variante C: Alle Kategorien gleichzeitig, kleine Änderung zum Bestand</h3>
+<div class="screen wide zoomed">
+  <div class="net"></div>
+  <svg class="fig" viewBox="-55 -112 110 125" style="left:6%;bottom:4%;width:42%"><use href="#bodyPlain"/><use href="#eyesNeutral"/><use href="#mouth"/><g style="--t:#ffffff"><use href="#pShades"/></g><g style="--t:#ff4f9a"><use href="#pLei"/></g></svg>
+  <div class="cpanel g">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="disp" style="font-size:24px">Umkleide</span><span class="goldpill"><i></i>340</span></div>
+    <div class="crow"><b>Kopfform</b><span class="chip">Noppen</span><span class="chip on">Glatt</span></div>
+    <div class="crow"><b>Kopf</b><span class="chip on">Keins</span><span class="chip">Kappe <i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#2f8cff;border:1px solid var(--ink)"></i></span><span class="chip">Stirnband</span></div>
+    <div class="crow"><b>Augen</b><span class="chip">Keins</span><span class="chip on">Sonnenbrille <i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;border:1px solid var(--ink)"></i></span></div>
+    <div class="crow"><b>Hüfte</b><span class="chip">Keins</span><span class="chip on">Blumenkette</span><span class="chip lock">🔒 Gürtel</span></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mute)"><span class="btn sm">← Zurück</span><span>Wird sofort gespeichert</span></div>
+  </div>
+</div>
+<div class="cards" style="margin-top:14px">
+  <div class="card"><div class="card-body"><h4>Günstig</h4><p class="pro">Der heutige Inventar-Screen, nur nach rechts geschoben plus Kamera-Zoom. Alle vier Slots auf einen Blick, kein Umschalten.</p></div></div>
+  <div class="card"><div class="card-body"><h4>Aber</h4><p class="con">Chips tragen keine Vorschau, bei 8 bis 10 Teilen pro Slot wird die Reihe umbrechen oder scrollen. Skaliert nicht, wenn mehr Skins kommen (Roadmap).</p></div></div>
+</div>
+
+<h3 class="sec">5 · Hochformat (Handy), Variante A</h3>
+<div style="display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start">
+  <div class="screen phone zoomed">
+    <div class="topbar g"><span class="btn sm">←</span><span class="goldpill"><i></i>340</span></div>
+    <svg class="fig" viewBox="-55 -112 110 125"><use href="#bodyBumps"/><use href="#eyesNeutral"/><use href="#mouth"/><g style="--t:#e5322d"><use href="#pCap"/></g><g style="--t:#ff4f9a"><use href="#pLei"/></g></svg>
+    <div class="sheet g">
+      <div class="grab"></div>
+      <div class="tabs"><span class="cat">🙂</span><span class="cat on">🧢</span><span class="cat">🕶️</span><span class="cat">🌺</span></div>
+      <div class="items">
+        <div class="tile"><div class="thumb" style="font-size:20px;color:var(--mute)">∅</div><div class="nm">Keins</div></div>
+        <div class="tile on"><div class="thumb"><svg viewBox="-40 -100 80 60"><g style="--t:#e5322d"><use href="#pCap"/></g></svg></div><div class="nm">Kappe</div><div class="sw"><i style="background:#2f8cff"></i><i class="on" style="background:#e5322d"></i><i class="off" style="background:#f3c623"></i></div></div>
+        <div class="tile"><div class="thumb"><svg viewBox="-40 -100 80 60"><g style="--t:#2f8cff"><use href="#pBand"/></g></svg></div><div class="nm">Stirnband</div></div>
+        <div class="tile lock"><div class="thumb" style="font-size:20px">🎩</div><div class="nm">Zylinder</div><span class="lk"><i></i>100</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><b>Handy:</b> Figur oben, Panel wird zum Bottom-Sheet. Gleiche Kacheln, Kategorien als Tab-Reihe. Sheet lässt sich nach unten ziehen, um die Figur ganz zu sehen. Die Kamera zoomt im Hochformat weniger stark, weil die Figur ohnehin die obere Hälfte füllt.<br><br><b>Kamera-Fokus:</b> Im Querformat liegt der Fokuspunkt links von der Figur-Mitte, sodass sie etwa 55 % der Breite füllt, der Körper unten anschneidet und das Panel freie Fläche hat. Im Hochformat liegt der Fokus auf Kopfhöhe, unteres Drittel geht ans Sheet.</div>
+</div>
+
+<h3 class="sec">6 · Was das technisch heißt (kurz)</h3>
+<div class="note">
+  <ul>
+    <li><b>Kamera:</b> <code>render/view.ts</code> ist heute nur Letterbox-Fit. Braucht einen Fokus + Zoom-Faktor mit Tween, den <code>drawFrame</code> anwendet. Ein Konzept, das später auch für Replays oder Punkt-Zoom taugt.</li>
+    <li><b>Figur:</b> Bleibt die echte Menü-Figur auf dem Canvas (Blob 0, Skin aus dem Profil). Keine zweite Zeichen-Routine, keine SVG-Kopie. Equip-Aufruf → Profil → <code>assignMenuSkins</code> → nächster Frame zeigt es.</li>
+    <li><b>Panel:</b> DOM in <code>ui/screens/inventory.ts</code>, wie bisher Template + Handler + render(). Positionierung rechts statt zentriert, kein Dim/Blur auf <code>#menu</code> in diesem Zustand.</li>
+    <li><b>Daten:</b> Varianten-Punkte lassen sich aus den bestehenden Item-IDs ableiten (<code>cap</code>, <code>cap:rot</code> …), kein Modellwechsel. Kachel-Vorschau: kleines Canvas pro Kachel, das das Teil mit <code>part.draw</code> auf einen neutralen Kopf malt. Alternativ Emoji als Platzhalter für den ersten Wurf.</li>
+    <li><b>Probe-Anziehen gesperrter Teile:</b> braucht einen „Preview-Skin“, der nicht gespeichert wird. Kleiner Zusatz im Profil-Service.</li>
+    <li>Visuelle Tests: Menü-Szenarien bleiben gleich. Inventar-Szenario braucht neue Referenzbilder (eigener Commit).</li>
+  </ul>
+</div>
+
+<script>
+const C = {blau:'#2f8cff',rot:'#e5322d',gelb:'#f3c623',lila:'#9b4dff',schwarz:'#1b1b22',weiss:'#ffffff',rosa:'#ff4f9a'};
+const CATS = [
+  {id:'headShape',icon:'🙂',name:'Kopfform',none:false,items:[
+    {id:'bumps',name:'Noppen',owned:true},
+    {id:'plain',name:'Glatt',owned:false,price:150}]},
+  {id:'head-top',icon:'🧢',name:'Kopf',none:true,items:[
+    {id:'cap',name:'Kappe',sym:'pCap',owned:true,tints:[['blau',true],['rot',true],['gelb',true],['lila',false]]},
+    {id:'headband',name:'Stirnband',sym:'pBand',owned:true,tints:[['blau',true],['rot',false],['gelb',false],['lila',false]]},
+    {id:'tophat',name:'Zylinder',emoji:'🎩',owned:false,price:100},
+    {id:'straw',name:'Strohhut',emoji:'👒',owned:false,price:100}]},
+  {id:'eye-line',icon:'🕶️',name:'Augen',none:true,items:[
+    {id:'sunglasses',name:'Sonnenbrille',sym:'pShades',owned:true,tints:[['schwarz',true],['gelb',true],['weiss',false],['rosa',false]]},
+    {id:'monocle',name:'Monokel',emoji:'🧐',owned:false,price:100}]},
+  {id:'waist',icon:'🌺',name:'Hüfte',none:true,items:[
+    {id:'lei',name:'Blumenkette',sym:'pLei',owned:true,tints:[['rosa',true],['rot',false],['gelb',true],['lila',false]]},
+    {id:'belt',name:'Gürtel',emoji:'🥋',owned:false,price:100}]}
+];
+const state = {cat:'head-top',headShape:'bumps',eq:{'head-top':{id:'cap',t:'rot'},'eye-line':null,'waist':null},preview:null};
+const fig = document.getElementById('figA'), cats=document.getElementById('catsA'), items=document.getElementById('itemsA'), buy=document.getElementById('buyA'), buyTxt=document.getElementById('buyTxt');
+function partSvg(sym,t){return `<g style="--t:${C[t]||t}"><use href="#${sym}"/></g>`;}
+function drawFig(){
+  const hs = state.preview && state.preview.cat==='headShape' ? state.preview.id : state.headShape;
+  let s = `<use href="#${hs==='plain'?'bodyPlain':'bodyBumps'}"/><use href="#eyesNeutral"/><use href="#mouth"/>`;
+  for (const slot of ['waist','eye-line','head-top']) {
+    const e = state.preview && state.preview.cat===slot ? state.preview : state.eq[slot];
+    if (!e) continue;
+    const it = CATS.find(c=>c.id===slot).items.find(i=>i.id===e.id);
+    if (it && it.sym) s += partSvg(it.sym, e.t);
+    else if (it) s += `<text x="0" y="-92" font-size="22" text-anchor="middle">${it.emoji}</text>`;
+  }
+  fig.innerHTML = s;
+}
+function render(){
+  cats.innerHTML = CATS.map(c=>`<div class="cat ${c.id===state.cat?'on':''}" data-c="${c.id}">${c.icon}<small>${c.name}</small></div>`).join('');
+  const c = CATS.find(x=>x.id===state.cat);
+  let h='';
+  if (c.none) h += `<div class="tile ${!state.eq[c.id]?'on':''}" data-none="1"><div class="thumb" style="font-size:24px;color:var(--mute)">∅</div><div class="nm">Keins</div></div>`;
+  for (const it of c.items){
+    const eq = c.id==='headShape' ? state.headShape===it.id : (state.eq[c.id] && state.eq[c.id].id===it.id);
+    const pv = state.preview && state.preview.id===it.id;
+    const thumb = it.sym ? `<svg viewBox="-40 -100 80 60">${partSvg(it.sym,(eq||pv)?(state.preview&&pv?state.preview.t:state.eq[c.id].t):it.tints[0][0])}</svg>` : (it.emoji ? `<span style="font-size:26px">${it.emoji}</span>` : `<svg viewBox="-40 -100 80 60"><use href="#${it.id==='plain'?'bodyPlain':'bodyBumps'}"/></svg>`);
+    const sw = it.tints ? `<div class="sw">${it.tints.map(([t,own])=>`<i data-t="${t}" class="${(eq&&state.eq[c.id].t===t)||(pv&&state.preview.t===t)?'on':''} ${own?'':'off'}" style="background:${C[t]}"></i>`).join('')}</div>` : '';
+    const lock = it.owned ? '' : `<span class="lk"><i></i>${it.price}</span>`;
+    h += `<div class="tile ${eq||pv?'on':''} ${it.owned?'':'lock'}" data-i="${it.id}"><div class="thumb">${thumb}</div><div class="nm">${it.name}</div>${sw}${lock}</div>`;
+  }
+  items.innerHTML = h;
+  drawFig();
+}
+cats.addEventListener('click',e=>{const el=e.target.closest('.cat'); if(!el)return; state.cat=el.dataset.c; state.preview=null; buy.classList.add('hide'); render();});
+items.addEventListener('click',e=>{
+  const c = CATS.find(x=>x.id===state.cat);
+  const sw = e.target.closest('.sw i'); const tile=e.target.closest('.tile'); if(!tile) return;
+  if (tile.dataset.none){ state.eq[c.id]=null; state.preview=null; buy.classList.add('hide'); return render(); }
+  const it = c.items.find(i=>i.id===tile.dataset.i);
+  let t = sw ? sw.dataset.t : (it.tints ? it.tints[0][0] : undefined);
+  const tintOwned = !it.tints || it.tints.find(x=>x[0]===t)[1];
+  if (!it.owned || !tintOwned){ state.preview={cat:c.id,id:it.id,t}; buyTxt.textContent=`${it.name}${t?' · '+t:''} · ${it.owned?60:it.price}`; buy.classList.remove('hide'); return render(); }
+  state.preview=null; buy.classList.add('hide');
+  if (c.id==='headShape') state.headShape=it.id;
+  else if (!sw && state.eq[c.id] && state.eq[c.id].id===it.id) state.eq[c.id]=null;
+  else state.eq[c.id]={id:it.id,t};
+  render();
+});
+document.getElementById('buyNo').addEventListener('click',()=>{state.preview=null; buy.classList.add('hide'); render();});
+render();
+</script>
+</body></html>
+

@@ -24,7 +24,10 @@ export interface EffectSinks {
   hitSound(idx: Side, smash: boolean): void;
   wallSound(): void;
   netSound(): void;
+  /** Single whistle for a rally point that does not end a set. */
   pointSound(): void;
+  /** Three-part final whistle: point that ends a set or the game (replaces pointSound, no double sound). */
+  matchEndSound(): void;
   countdownSound(): void;
   serveSound(): void;
   buzz(ms: number | number[]): void;
@@ -57,7 +60,7 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'net': s.netSound(); break;
       case 'point': {
         const idx = e.winner, greedy = e.greedy;
-        s.pointSound();
+        if (e.ends) s.matchEndSound(); else s.pointSound();
         forceFace(s.faces, idx, 'cheer', POINT_FACE_FRAMES); forceFace(s.faces, (1 - idx) as Side, 'lost', POINT_FACE_FRAMES);
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);

@@ -15,6 +15,9 @@ export interface HiddenHost { hidden: boolean }
 export class ScreenRouter {
   private readonly entries: { def: ScreenDef; host: HiddenHost }[] = [];
 
+  /** Wird in `show` aufgerufen, nachdem die Sichtbarkeit umgeschaltet ist (also vor jedem folgenden Draw). */
+  onShow?: (id: string) => void;
+
   register(def: ScreenDef, host: HiddenHost): void {
     this.entries.push({ def, host });
   }
@@ -29,6 +32,7 @@ export class ScreenRouter {
     if (!target) return;
     for (const e of this.entries) if (e !== target && e.def.group === target.def.group) e.host.hidden = true;
     target.host.hidden = false;
+    this.onShow?.(id);
   }
 
   hide(id: string): void {

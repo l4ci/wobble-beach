@@ -38,6 +38,11 @@ describe('decodeSettings', () => {
     expect(decodeSettings('{nope', D)).toEqual(D);
     expect(decodeSettings(null, D)).toEqual(D);
   });
+  it('accepts the 12 newer colour names and rejects unknown ones', () => {
+    expect(dec({ playerColor: 'Schwarz', botColorChoice: 'Hellblau' })!).toMatchObject({ playerColor: 'Schwarz', botColorChoice: 'Hellblau' });
+    expect(dec({ botColorChoice: 'Magenta' })!.botColorChoice).toBe(D.botColorChoice);
+    expect(decodeTourPlayers(JSON.stringify([{ name: 'A', color: 'Navy' }, { name: 'B', color: 'Magenta' }]))!.map(p => p.color)).toEqual(['Navy', 'Orange']);
+  });
   it('validates ballChoice, colors, mode, fx', () => {
     expect(dec({ ballChoice: 14 }).ballChoice).toBe('random');
     expect(dec({ ballChoice: 1.5 }).ballChoice).toBe('random');
@@ -69,5 +74,15 @@ describe('tour players', () => {
   it('encode round-trips', () => {
     const raw = JSON.stringify([{ name: 'A', color: 'Rot', device: 'touch', profileId: 'p1' }]);
     expect(encodeTourPlayers(decodeTourPlayers(raw)!)).toBe(raw);
+  });
+});
+
+describe('touchJump (#131)', () => {
+  it('Standard „button“, alter Datensatz und unbekannte Werte laden als „button“, „stick“ überlebt Encode/Decode', () => {
+    expect(D.touchJump).toBe('button');
+    expect(dec({ level: 1 }).touchJump).toBe('button');
+    expect(dec({ touchJump: 'foo' }).touchJump).toBe('button');
+    expect(dec({ touchJump: 'stick' }).touchJump).toBe('stick');
+    expect(decodeSettings(encodeSettings({ ...D, touchJump: 'stick' }), D).touchJump).toBe('stick');
   });
 });

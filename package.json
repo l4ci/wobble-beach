@@ -1,7 +1,7 @@
 {
   "name": "wobble-beach",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "packageManager": "pnpm@11.1.3",
   "scripts": {
@@ -14,8 +14,9 @@
     "test:visual": "pnpm build && playwright test",
     "test:visual:refs": "pnpm build && UPDATE_REFS=1 playwright test",
     "test:engines": "vite build --config tests/engines/vite.config.ts && playwright test -c tests/engines/playwright.config.ts",
+    "gen:docs": "node scripts/gen-docs.mjs",
     "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",
-    "check": "pnpm typecheck && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test"
+    "check": "pnpm typecheck && pnpm gen:docs --check && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",

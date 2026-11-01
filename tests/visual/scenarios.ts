@@ -92,7 +92,7 @@ const openShop = async (page: Page) => {
 };
 
 export const SCENARIOS: Scenario[] = [
-  { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'legacy', run: async () => {} },
+  { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'profile-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
@@ -283,13 +283,33 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 1);
         },
       },
+      {
+        ...base, name: `wobble-hats${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['wizard'] }, { id: 'bumps', parts: ['napoleon:rot'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 2);
+      await tick(page, 25);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
+    },
+  })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'mobile' ? 'inventory-hats-mobile' : 'inventory-hats', preset: 'playerHats', viewport, compare: 'ref',
+    run: async (page) => {
+      await click(page, '#m-inv1');
+      await tick(page, 25);
     },
   })),
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },

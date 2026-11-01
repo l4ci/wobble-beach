@@ -1,4 +1,5 @@
 import type { PointWhy, SimEvent } from './events';
+import { DEUCE_MARGIN } from '../config/constants';
 import { opp } from './side';
 import type { MatchConfig, MatchState, Side } from './types';
 
@@ -7,14 +8,16 @@ export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEve
   if (m.phase !== 'play') return;
   m.score[idx]++;
   m.server = idx;
-  out.push({ kind: 'point', winner: idx, reason: why, greedy, x: m.ball.x, y: m.ball.y });
+  const lead = Math.abs(m.score[0] - m.score[1]);
+  const setWon = (m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? DEUCE_MARGIN : 1);
+  const need = Math.floor(cfg.sets / 2) + 1;
+  const ends = setWon ? (m.sets[idx] + 1 >= need ? 'game' : 'set') : undefined;
+  out.push({ kind: 'point', winner: idx, reason: why, greedy, ...(ends && { ends }), x: m.ball.x, y: m.ball.y });
   m.phase = 'point'; m.timer = 100;
   m.stats.longest = Math.max(m.stats.longest, m.stats.rally);
   for (const i of [0, 1] as const) m.maxDeficit[i] = Math.max(m.maxDeficit[i], m.score[opp(i)] - m.score[i]);
-  const lead = Math.abs(m.score[0] - m.score[1]);
-  if ((m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? 2 : 1)) {
-    m.sets[idx]++;
-    const need = Math.floor(cfg.sets / 2) + 1;
+  if (setWon) {
+    m.sets[idx]++; m.setScores.push([m.score[0], m.score[1]]);
     if (m.sets[idx] >= need) gameOverSim(m, idx, cfg, out);
     else { m.phase = 'setend'; m.timer = 160; out.push({ kind: 'setEnd', winner: idx }); }
   }

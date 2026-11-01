@@ -9,6 +9,7 @@ import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { MatchState, Phase } from '../sim/types';
 import { defaultSkinRef } from '../storage/skin';
+import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../storage/types';
 import type { GameAwardView } from '../profile/economy';
@@ -44,6 +45,8 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   faces: [FaceState, FaceState];
   /** Skin per side, assigned at game start from the side's profile (game/skins). Mutated in place. */
   skins: [SkinRef, SkinRef];
+  /** Kamera (Ziel, Ist, Tween); der Loop schreibt sie fort, `app/` kopiert den Ist-Wert vor dem Zeichnen nach `view`. Nur das Menü nutzt sie. */
+  camera: CameraState;
 }
 
 export interface UiState { menuMode: 'start' | 'pause' }
@@ -80,6 +83,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     hud: createHud(),
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
     skins: [defaultSkinRef(), defaultSkinRef()],
+    camera: createCameraState(),
   };
   return { session, ui: { menuMode: 'start' } };
 }

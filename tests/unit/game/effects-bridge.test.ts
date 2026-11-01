@@ -12,7 +12,7 @@ function setup(mode: GameMode = 'bot', rand = () => 0) {
   const faces: [FaceState, FaceState] = [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }];
   const sinks: EffectSinks = {
     hud, faces, mode: () => mode, rand,
-    hitSound: rec('hitSound'), wallSound: rec('wallSound'), netSound: rec('netSound'), pointSound: rec('pointSound'),
+    hitSound: rec('hitSound'), wallSound: rec('wallSound'), netSound: rec('netSound'), pointSound: rec('pointSound'), matchEndSound: rec('matchEndSound'),
     countdownSound: rec('countdownSound'), serveSound: rec('serveSound'), buzz: rec('buzz'),
     spawnParticles: rec('spawnParticles'), sandSpray: rec('sandSpray'), landNear: rec('landNear'),
     blobColor: i => (i === 0 ? '#aaa' : '#bbb'), nameOf: i => (i === 0 ? 'Eins' : 'Zwei'),
@@ -52,6 +52,16 @@ describe('handleSimEvents', () => {
     expect(hud.zoomFx).toEqual({ text: QUIPS.botGreedy[Math.floor(0.99 * QUIPS.botGreedy.length)], color: '#bbb', t: 0 });
     expect(hud.reason).toBe('Ball auf deiner Seite');
     expect(hud.reasonTimer).toBe(110);
+  });
+  it('point ending a set or the game plays matchEndSound, never pointSound too', () => {
+    for (const ends of ['set', 'game'] as const) {
+      const { calls, sinks } = setup();
+      handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, ends, x: 0, y: 0 }], sinks);
+      expect(names(calls).filter(n => n === 'pointSound' || n === 'matchEndSound')).toEqual(['matchEndSound']);
+    }
+    const { calls, sinks } = setup();
+    handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }], sinks);
+    expect(names(calls).filter(n => n === 'pointSound' || n === 'matchEndSound')).toEqual(['pointSound']);
   });
   it('point list depends on mode and greedy', () => {
     const pick = (mode: GameMode, winner: 0 | 1, greedy: boolean) => {

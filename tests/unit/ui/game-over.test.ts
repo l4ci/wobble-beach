@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardCards, barKeyframes, jumpOffset, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { awardCards, barKeyframes, cardHtml, jumpOffset, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
 import { levelSegments } from '../../../src/profile/economy';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';
 
@@ -42,6 +42,15 @@ describe('awardCards (#73 AC-5)', () => {
     expect(awardCards([null, a])).toEqual([a]);
     expect(awardCards([a, { ...a, name: 'Ben' }])).toHaveLength(2);
     expect(awardCards([null, null])).toHaveLength(0);
+  });
+});
+
+describe('cardHtml: Serienbonus (#114)', () => {
+  const a = { name: 'Anna', xp: 170, gold: 75, xpBefore: 0, xpAfter: 170 };
+  const html = (v: typeof a & { seriesBonus?: number }) => cardHtml(v, levelSegments(v.xpBefore, v.xpAfter));
+  it('zeigt die Zeile nur bei gewonnener Serie', () => {
+    expect(html({ ...a, seriesBonus: 15 })).toContain('<div class="seriesbonus">davon Serienbonus +15 Gold</div>');
+    expect(html(a)).not.toContain('seriesbonus');
   });
 });
 

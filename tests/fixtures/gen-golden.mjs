@@ -199,7 +199,7 @@ async function genRules() {
 }
 
 // ---------- bots-vs-bots ----------
-const BOTS_SEED = Number(process.env.BOTS_SEED ?? 1);
+const BOTS_SEED = Number(process.env.BOTS_SEED ?? 3);
 const BOTS_TICKS = 3000;
 async function genBots() {
   const page = await freshPage({ noAudio: true });

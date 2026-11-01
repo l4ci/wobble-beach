@@ -1,7 +1,7 @@
 import { BLOB_R_LOW, W } from '../config/constants';
 import { view } from '../render/view';
 import { beep } from '../audio/context';
-import { mousePlayer, usesTouch } from './devices';
+import { mousePlayer, pointerControlled, usesTouch } from './devices';
 import type { Sticks } from './stick';
 import type { InputCore } from './types';
 
@@ -25,7 +25,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     }
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
-    if (e.button !== 2) { host.sceneClick(e.clientX, e.clientY); host.sceneFxAt(e.clientX, e.clientY, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots'); }
+    if (e.button !== 2) { host.sceneClick(e.clientX, e.clientY); host.sceneFxAt(e.clientX, e.clientY, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env)); }
     const leftHalf = e.clientX < innerWidth / 2;
     if (e.pointerType === 'mouse') {
       const mp = mp0(); if (mp < 0) return;   // kein Spieler auf Maus

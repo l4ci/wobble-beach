@@ -1,3 +1,4 @@
+import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
@@ -9,7 +10,11 @@ import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './
 export class TransportError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
-export interface SyncTransport { push(docs: SyncDoc[]): Promise<PushResult> }
+export interface SyncTransport {
+  push(docs: SyncDoc[]): Promise<PushResult>;
+  /** Documents changed on the server after `since` (its sequence number) and the cursor to continue from. */
+  pull(since: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
+}
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
 export interface SyncEnv { clock(): number; schedule(ms: number, fn: () => void): void }
 export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
@@ -23,11 +28,23 @@ export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
  * them may be what is stored). Confirmed: `h` is the hash of the body that was written (`'del'` for a removal).
  */
 interface Proof { t: number; h: string }
-interface Stamp extends Proof { pending?: true; prev?: number; proofs?: Proof[] }
+/**
+ * `presync` (pending only): there is no `prev` to fall back to, because the body before this write had no proven
+ * version (pre-sync data). Set by a save over an unstamped body, by an adoption without `prev`, and on load for a
+ * pre-T5 pending stamp without `prev`. If the write did not land, the stored body gets the seed's semantics.
+ */
+interface Stamp extends Proof { pending?: true; prev?: number; proofs?: Proof[]; presync?: true }
 /** `h`: hash of the intended stored body, `'del'` for a deletion. */
 interface Change { key: DocKey; h: string }
-/** Raw local state of a document: a parsed body, absent (tombstone), or unreadable (skipped this push). */
-type Raw = { body: unknown } | null | 'skip';
+/**
+ * Raw local state of a document, classified by a single read: a parsed body, absent (tombstone), `'error'` (the read
+ * threw or a migration is uncommitted: content unknown, transient) or `'corrupt'` (read fine, unparseable or of the
+ * wrong shape: final). Push skips both; seed and merge treat them differently.
+ */
+type Raw = { body: unknown } | null | 'error' | 'corrupt';
+/** One key's raw state; for profiles also the raw list (by id) and the raw active id from the same read. */
+interface Local { raw: Raw; list?: Map<string, unknown> | 'corrupt'; active?: string | null }
+const unusable = (r: Raw | undefined): r is 'error' | 'corrupt' | undefined => r === undefined || r === 'error' || r === 'corrupt';
 
 const BATCH_MS = 250;
 const BACKOFF_BASE_MS = 1000;
@@ -36,19 +53,22 @@ const FAILING_AFTER = 5;
 const DOC_KEY = /^(profile|stats|streak):/;
 const DEL = 'del';
 const MAX_PROOFS = 8;
+/** Hard bound on pull pages per boot, against a server whose cursor keeps moving. */
+const MAX_PAGES = 1000;
 
 /**
  * Writes locally first (the inner repository is the source of truth) and pushes the current local content of every
  * marked key.
  *
- * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; set-union, never rolled back) and `stamps`
- * (the `updatedAt` per key). One `bv.sync` write marks a key and records its pending stamp before the document is
- * written; a second one confirms the stamp afterwards. Push reads `meta`, the raw store under the inner repository,
+ * `bv.sync` holds `keys` (a mark says "this key may differ from the server"; instances share the value, see
+ * `mergeOutbox`) and `stamps` (the `updatedAt` per key). One `bv.sync` write marks a key and records its pending stamp
+ * before the document is written; a second one confirms the stamp afterwards. Push reads `meta`, the raw store under the inner repository,
  * never the decoding loads, which turn absent or corrupt data into defaults.
  */
 export class SyncingRepository implements SaveRepository {
   private dirty = new Map<DocKey, number>(); // key -> mark version
   private blocked = new Set<DocKey>(); // marked keys whose local body is invalid
+  private deferred = new Set<DocKey>(); // marked, unstamped keys held back until the seed stamps them
   private stamps = new Map<DocKey, Stamp>();
   private seq = 0;
   private known: Map<string, string> | null = null; // profile id -> serialized profile, as of the last save/load
@@ -62,6 +82,11 @@ export class SyncingRepository implements SaveRepository {
   private lastT = -Infinity;
   private needsReload = false;
   private lock: Promise<unknown> = Promise.resolve();
+  private starting: Promise<void> | null = null;
+  private seeded = false;
+  private cursor = 0;
+  /** What memory and the store agreed on at the last read or write of `bv.sync`: the diff against memory is what this instance changed. */
+  private synced: Synced = { stamps: new Map(), keys: new Map() };
 
   constructor(
     private readonly inner: SaveRepository,
@@ -113,6 +138,23 @@ export class SyncingRepository implements SaveRepository {
     return this.serial(() => this.guarded([{ key: `streak:${level}`, h: docHash(`streak:${level}`, s) }], () => this.inner.saveStreak(level, s)));
   }
 
+  /**
+   * Boot sync, in the background: seed once, pull and merge, then push. Never rejects. Nothing here holds the lock across
+   * a network call, so local loads and saves are served while the pull is in flight. Remote changes reach the live app
+   * state at the next boot.
+   */
+  start(): Promise<void> {
+    this.starting ??= (async () => {
+      try {
+        // No pull and no push over unseeded local documents: they would compete at 0. The next boot retries the seed.
+        if (!(await this.seed())) return;
+        await this.pull();
+      } catch { /* offline or a local store problem: the local data stays authoritative, the push below backs off */ }
+      await this.flush();
+    })();
+    return this.starting;
+  }
+
   /** Push everything marked now. Never rejects; concurrent calls share the running push. */
   flush(): Promise<void> {
     if (this.running) { this.rerun = true; return this.running; }
@@ -126,6 +168,106 @@ export class SyncingRepository implements SaveRepository {
     const run = this.lock.then(fn);
     this.lock = run.catch(() => {});
     return run;
+  }
+
+  /**
+   * One-time upload of what already exists locally: every existing profile, stats and streak body that is pre-sync data
+   * (`isPresync`: no stamp, or a pending stamp over pre-sync data whose write did not land) gets one stamp (a single
+   * clock reading) and a mark (an existing mark is kept), then the `seeded` marker follows. A crash in between re-seeds,
+   * which skips keys that already carry a proven version, so nothing is stamped newer or pushed twice. The seed stays
+   * incomplete (no marker; returns false) while the metadata, the profile list or any existing document is unreadable:
+   * the readable ones are stamped and marked, the rest are seeded on a later boot.
+   */
+  private seed(): Promise<boolean> {
+    if (this.seeded) return Promise.resolve(true);
+    return this.serial(async () => {
+      // Only on loaded metadata: with bv.sync unread, missing stamps would look like unversioned bodies.
+      if (this.needsReload) this.readOutbox();
+      if (this.needsReload) return false; // metadata read error: incomplete for this boot, like an unreadable document
+      await this.inner.loadProfiles(); // commits a pending legacy migration so identities and stats are on disk
+      const profiles = this.rawProfiles();
+      if (profiles === 'error') return false; // read error or uncommitted migration: retry next boot
+      // A readable but corrupt identities list is final: no profile documents to seed (a remote version may replace it).
+      const ids = profiles === 'corrupt' ? [] : [...profiles.keys()];
+      const keys: DocKey[] = [];
+      for (const id of ids) keys.push(`profile:${id}`, `stats:${id}`);
+      for (const level of DIFF.keys()) keys.push(`streak:${level}`);
+      // Every existing body without a proven version, marked or not: no stamp (a mark can outlive a failed write-ahead
+      // whose stamp was restored), or an unproven pending stamp (its write was lost; the stored body is older data). Such
+      // a body would otherwise compete at 0. The seed version replaces the unproven stamp: no proof matches the body, so
+      // its chain only describes writes that never landed. A crash during the seed re-seeds only unproven keys.
+      const raw = this.readRaw(keys);
+      const t = this.bump();
+      let complete = true;
+      const staged = new Map<DocKey, Stamp>();
+      for (const key of keys) {
+        const r = raw.get(key);
+        if (r === 'error') { complete = false; continue; } // read error: retry on a later boot
+        if (r === 'corrupt') continue; // final and never pushable: no stamp, does not block the marker
+        if (!r || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
+        if (!isPresync(this.stamps.get(key), docHash(key, r.body))) continue;
+        staged.set(key, { t, h: docHash(key, r.body) });
+      }
+      if (!this.record(staged, true) || !complete) return false; // a failed record leaves memory as it was
+      if (this.update(rest => { rest.seeded = true; })) this.seeded = true;
+      return this.seeded;
+    });
+  }
+
+  /** Pull pages until the server has nothing newer; the cursor advances only past pages that were merged completely. */
+  private async pull(): Promise<void> {
+    for (let pages = 0; pages < MAX_PAGES; pages++) {
+      const page = await this.transport.pull(this.cursor);
+      for (const doc of page.docs) if (!(await this.merge(doc))) return;
+      if (page.docs.length === 0 || page.cursor <= this.cursor) return;
+      let stored = 0;
+      // Another tab may have advanced the cursor meanwhile: never write a smaller one over it.
+      const durable = this.update(rest => {
+        stored = typeof rest.cursor === 'number' && Number.isSafeInteger(rest.cursor) ? rest.cursor : 0;
+        rest.cursor = Math.max(stored, page.cursor);
+      });
+      if (!durable) return; // not durable: the page is replayed next boot
+      this.cursor = Math.max(stored, page.cursor);
+    }
+  }
+
+  /**
+   * Last write wins against the local version of the key. Returns false (the cursor stays) when the result is not durable:
+   * the local store or the winning version in `bv.sync` could not be written. Absent locally with a stamp is a tombstone
+   * at that stamp (acknowledged deletions keep theirs), so a delayed older live document never resurrects it; a newer
+   * remote tombstone over an absent document is recorded as the local version.
+   */
+  private merge(candidate: SyncDoc): Promise<boolean> {
+    const server = validateDoc(candidate);
+    if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
+    return this.serial(async () => {
+      const local0 = this.readLocal(server.key);
+      const raw = local0.raw;
+      if (raw === 'error') return false; // read error: never overwrite unknown local state blind
+      if (raw === 'corrupt') {
+        // Readable but corrupt: it can never be pushed, so the remote version replaces it instead of stalling the cursor.
+        if (!(await this.adopt(server, local0))) return false;
+        this.dropIfUnchanged(server.key, this.dirty.get(server.key));
+        return this.writeOutbox();
+      }
+      const body = raw === null ? null : raw.body;
+      const stamp = this.stamps.get(server.key);
+      const h = docHash(server.key, body);
+      let t = body === null || !isPresync(stamp, h) ? pushTime(stamp, h) : undefined;
+      if (t === undefined) {
+        // Backstop: pre-sync data (no stamp, or a lost write over it) never competes at 0. It counts as local-now, as the
+        // seed would have stamped it, and is recorded and marked so the push carries the same version.
+        t = this.bump();
+        if (!this.record(new Map([[server.key, { t, h }]]), true)) return false; // not durable: nothing changed, page replays
+      }
+      const local: SyncDoc = { key: server.key, body, updatedAt: t };
+      if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
+      if (body === null && server.body === null) { // nothing to delete, keep the version
+        if (!this.record(new Map([[server.key, { t: server.updatedAt, h: DEL }]]), false)) return false;
+      } else if (!(await this.adopt(server, local0))) return false;
+      this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
+      return this.writeOutbox();
+    });
   }
 
   private async knownProfiles(): Promise<Map<string, string>> {
@@ -146,25 +288,33 @@ export class SyncingRepository implements SaveRepository {
    */
   private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
     if (changes.length === 0) return write();
+    // `prev` and `presync` are derived from the stamps in memory: with bv.sync unread they would be missing, and the old
+    // body would later look like pre-sync data. Reload first; refuse the save if the metadata cannot be read.
+    if (this.needsReload) this.readOutbox();
+    if (this.needsReload) { this.writeOutbox(); return { ok: false, reason: 'local' }; } // reports failing
     // Settle a pending stamp before replacing it: the proof the stored body matches becomes the new `prev`. If the body
     // cannot be read, the old proofs travel along unresolved; if they would not fit, the save is refused untouched.
     const pendingKeys = changes.map(c => c.key).filter(k => this.stamps.get(k)?.pending);
     const raw = pendingKeys.length > 0 ? this.readRaw(pendingKeys) : new Map<DocKey, Raw>();
-    const planned: { key: DocKey; h: string; prev?: number; proofs: Proof[] }[] = [];
+    const planned: { key: DocKey; h: string; prev?: number; proofs: Proof[]; presync: boolean }[] = [];
     for (const { key, h } of changes) {
       const old = this.stamps.get(key), r = raw.get(key);
-      let prev = old?.t, proofs: Proof[] = [];
+      // No stamp at all: whatever is stored is pre-sync data, which has no version to carry as `prev`.
+      let prev = old?.t, proofs: Proof[] = [], presync = !old;
       if (old?.pending) {
-        if (r === undefined || r === 'skip') { prev = old.prev; proofs = carry(old, h); }
-        else { const s = resolve(key, old, r); prev = s.pending ? s.prev : s.t; }
+        if (unusable(r)) { prev = old.prev; proofs = carry(old, h); presync = !!old.presync; }
+        else { const s = resolve(key, old, r); prev = s.pending ? s.prev : s.t; presync = !!s.presync; }
       }
       if (proofs.length > MAX_PROOFS) return { ok: false, reason: 'local' }; // never evict a proof: refuse before any write
-      planned.push({ key, h, prev, proofs });
+      planned.push({ key, h, prev, proofs, presync });
     }
     const oldStamps = new Map(planned.map(({ key }) => [key, this.stamps.get(key)]));
-    for (const { key, h, prev, proofs } of planned) {
+    for (const { key, h, prev, proofs, presync } of planned) {
       this.dirty.set(key, ++this.seq);
-      this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}) });
+      this.stamps.set(key, {
+        t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}),
+        ...(presync && prev === undefined ? { presync: true as const } : {}),
+      });
     }
     if (!this.writeOutbox()) {
       // No document write follows, so the new stamps stand for nothing: restore the old ones (the marks stay, harmless).
@@ -188,7 +338,7 @@ export class SyncingRepository implements SaveRepository {
     const raw = this.readRaw(keys);
     for (const key of keys) {
       const s = this.stamps.get(key), r = raw.get(key);
-      if (s?.pending && r !== undefined && r !== 'skip') this.stamps.set(key, resolve(key, s, r));
+      if (s?.pending && !unusable(r)) this.stamps.set(key, resolve(key, s, r));
     }
     this.writeOutbox();
   }
@@ -207,7 +357,8 @@ export class SyncingRepository implements SaveRepository {
         if (sent.size === 0) return;
         if (docs.length === 0) {
           const left = [...sent].filter(([k, v]) => this.dirty.get(k) === v).map(([k]) => k);
-          if (left.some(k => !this.blocked.has(k))) { this.fail(null); return; } // unreadable keys: back off
+          if (left.every(k => this.deferred.has(k))) return; // only keys waiting for the seed: nothing failed
+          if (left.some(k => !this.blocked.has(k) && !this.deferred.has(k))) { this.fail(null); return; } // unreadable keys: back off
           if (left.length > 0) { this.fail(null, false); return; } // only invalid keys: no timer, the next save retries
           continue;
         }
@@ -223,17 +374,32 @@ export class SyncingRepository implements SaveRepository {
   /*
    * Recovery invariants (a crash at each point, then a reload and a push):
    * 1. before the mark write: nothing changed locally or in the cloud.
-   * 2. after the mark, before the document write: the old body does not match the pending hash: previous confirmed `t`, or 0.
+   * 2. after the mark, before the document write: the old body does not match the pending hash, so it keeps its version
+   *    (`prev`); pre-sync data under the stamp (`presync`) gets the seed's clock version; an absent body, `prev` or 0.
    * 3. after the document write, before confirmation: the stored body matches the pending hash, so it goes out with its `t`.
    * 4. after confirmation: the body goes out with its save-time `t`; after a removal, the tombstone with its delete-time `t`.
    * 5. after the push, before the ack is persisted: the same body and `t` again, a server no-op. Unreadable keys are skipped.
    * A save that cannot read the stored body carries the replaced pending proofs (newest first, one per body) so 2/3
    * still hold. Proofs are only ever dropped by a successful read that resolves them, or never added because the save
    * is refused: past MAX_PROOFS unresolved proofs a save returns a `local` failure without touching outbox or document.
+   * Every pending stamp (save or adoption) is written with `prev` or `presync`; one loaded with neither is pre-T5
+   * metadata and means pre-sync data under it (migrated to `presync` on load).
+   * No push sees an unpersisted stamp: the seed, the merge backstop, the merge's tombstone version, the adoption
+   * write-ahead and the push-time clock version of pre-sync data all go through `record()`, which restores memory when
+   * the bv.sync write fails (the push then skips that key); a save's write-ahead restores its stamps the same way.
    */
 
-  /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
+  /**
+   * Under the lock of this instance: none of its saves sits between a mark and its document. A pending stamp of another
+   * instance's save in flight can still show up here; it is not proven by the stored body, so the key is pushed at its
+   * proven version (or the seed/clock version for pre-sync data) and the other instance's own flow settles it.
+   * Memory is first merged with the store: another instance may have saved a marked key since this one last synced, and
+   * its body must go out with its stamp, never with this instance's older one (a stale version could lose the
+   * server's tie-break and the adoption would then overwrite the newer local body). If that merge fails, nothing is
+   * pushed: the keys stay marked and the push backs off.
+   */
   private snapshotDocs(): { sent: Map<DocKey, number>; docs: SyncDoc[] } {
+    if (this.dirty.size > 0 && !this.writeOutbox()) return { sent: new Map(this.dirty), docs: [] };
     const sent = new Map(this.dirty);
     const docs: SyncDoc[] = [];
     if (sent.size === 0) return { sent, docs };
@@ -241,13 +407,22 @@ export class SyncingRepository implements SaveRepository {
     let stampsChanged = false;
     for (const key of sent.keys()) {
       const r = raw.get(key)!;
-      if (r === 'skip') continue; // stays marked; settle reports the push failing, so it backs off
+      if (unusable(r)) continue; // stays marked; settle reports the push failing, so it backs off
       const body = r === null ? null : r.body;
       if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
       this.blocked.delete(key);
       const h = docHash(key, body);
       const s = this.stamps.get(key);
-      const t = pushTime(s, h);
+      let t = body === null || !isPresync(s, h) ? pushTime(s, h) : undefined;
+      if (t === undefined) {
+        // Pre-sync data never goes out at 0. Unseeded: it waits for the seed. Seeded: it was never versioned here, so it
+        // gets the seed's version, a clock reading.
+        if (!this.seeded) { this.deferred.add(key); continue; }
+        t = this.bump();
+        // Persisted before publication; a failed record skips the key this push (memory restored, mark kept, backoff).
+        if (!this.record(new Map([[key, { t, h }]]), false)) continue;
+      }
+      this.deferred.delete(key);
       if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
       docs.push({ key, body, updatedAt: t });
     }
@@ -257,40 +432,74 @@ export class SyncingRepository implements SaveRepository {
 
   /**
    * Raw local state per key, read from `meta` (never from the decoding loads). Stats and streaks: absent key = tombstone,
-   * unparseable or non-object = skip. Profiles: `bv.identities` is read once; an id missing from a parsed list is a
-   * tombstone. Without `bv.identities` a legacy `bv.profiles` / `bv.profile` means an uncommitted migration: skip all.
-   * Any read that throws is a skip, never a tombstone.
+   * unparseable or non-object = corrupt. Profiles: `bv.identities` is read once; an id missing from a parsed list is a
+   * tombstone; an unparseable or non-list value is corrupt. Without `bv.identities` a legacy `bv.profiles` /
+   * `bv.profile` means an uncommitted migration: error for all. Any read that throws is an error, never a tombstone.
    */
   private readRaw(keys: DocKey[]): Map<DocKey, Raw> {
     const out = new Map<DocKey, Raw>();
-    let profiles: Map<string, unknown> | 'skip' | undefined;
+    let profiles: Map<string, unknown> | 'error' | 'corrupt' | undefined;
     for (const key of keys) {
       const [kind, id] = split(key);
       if (kind === 'profile') {
         profiles ??= this.rawProfiles();
-        out.set(key, profiles === 'skip' ? 'skip' : profiles.has(id) ? { body: profiles.get(id) } : null);
+        out.set(key, typeof profiles === 'string' ? profiles : profiles.has(id) ? { body: profiles.get(id) } : null);
         continue;
       }
-      try {
-        const raw = this.meta.get(kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id)));
-        if (raw === null) { out.set(key, null); continue; }
-        const body: unknown = JSON.parse(raw);
-        out.set(key, isRecord(body) ? { body } : 'skip');
-      } catch { out.set(key, 'skip'); }
+      let raw: string | null;
+      try { raw = this.meta.get(kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id))); } catch { out.set(key, 'error'); continue; }
+      if (raw === null) { out.set(key, null); continue; }
+      out.set(key, parseRecord(raw));
     }
     return out;
   }
 
-  private rawProfiles(): Map<string, unknown> | 'skip' {
+  /**
+   * Local state of one key read once, under the caller's lock. For profiles also the whole raw list and the raw active
+   * id, so an adoption rewrites the list from exactly this read; any read error makes the whole state an error.
+   */
+  private readLocal(key: DocKey): Local {
+    if (!key.startsWith('profile:')) { const r = this.readRaw([key]).get(key); return { raw: r === undefined ? 'error' : r }; } // null = absent
+    const list = this.rawProfiles();
+    if (list === 'error') return { raw: 'error' };
+    let active: string | null;
+    try { active = this.meta.get(KEYS.activeProfile); } catch { return { raw: 'error' }; }
+    const id = split(key)[1];
+    const raw: Raw = list === 'corrupt' ? 'corrupt' : list.has(id) ? { body: list.get(id) } : null;
+    return { raw, list, active };
+  }
+
+  /**
+   * Apply `stamps` (and marks for keys not yet marked, when `mark`) and persist them in one bv.sync write. If the write
+   * fails, memory is restored before returning: this runs synchronously under the lock, so no push ever sees a stamp
+   * or mark that was not persisted.
+   */
+  private record(stamps: Map<DocKey, Stamp>, mark: boolean): boolean {
+    if (stamps.size === 0) return this.writeOutbox();
+    const before = new Map([...stamps.keys()].map(k => [k, this.stamps.get(k)]));
+    const marked: DocKey[] = [];
+    for (const [key, stamp] of stamps) {
+      this.stamps.set(key, stamp);
+      if (mark && !this.dirty.has(key)) { this.dirty.set(key, ++this.seq); marked.push(key); }
+    }
+    if (this.writeOutbox()) return true;
+    for (const [key, old] of before) if (old) this.stamps.set(key, old); else this.stamps.delete(key);
+    for (const key of marked) this.dirty.delete(key);
+    return false;
+  }
+
+  private rawProfiles(): Map<string, unknown> | 'error' | 'corrupt' {
+    let raw: string | null;
     try {
-      const raw = this.meta.get(KEYS.identities);
-      if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'skip' : new Map();
-      const list: unknown = JSON.parse(raw);
-      if (!Array.isArray(list)) return 'skip';
-      const byId = new Map<string, unknown>();
-      for (const p of list) if (isRecord(p) && typeof p.id === 'string' && !byId.has(p.id)) byId.set(p.id, p);
-      return byId;
-    } catch { return 'skip'; }
+      raw = this.meta.get(KEYS.identities);
+      if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'error' : new Map();
+    } catch { return 'error'; }
+    let list: unknown;
+    try { list = JSON.parse(raw); } catch { return 'corrupt'; }
+    if (!Array.isArray(list)) return 'corrupt';
+    const byId = new Map<string, unknown>();
+    for (const p of list) if (isRecord(p) && typeof p.id === 'string' && !byId.has(p.id)) byId.set(p.id, p);
+    return byId;
   }
 
   /** Push; on 413 halve the batch until the server takes it or a single document is too large. Partial replies are kept. */
@@ -318,8 +527,7 @@ export class SyncingRepository implements SaveRepository {
     for (const key of reply.accepted) {
       answered.add(key);
       this.dropIfUnchanged(key, sent.get(key));
-      const s = this.stamps.get(key);
-      if (!this.dirty.has(key) && !s?.pending && s?.h === DEL) this.stamps.delete(key); // acknowledged tombstone
+      // An acknowledged tombstone keeps its confirmed 'del' stamp: it is the deletion version a delayed pull is compared to.
     }
     for (const candidate of reply.rejected) {
       const server = validateDoc(candidate);
@@ -331,7 +539,9 @@ export class SyncingRepository implements SaveRepository {
         if (this.dirty.get(server.key) !== version) return true; // marked again meanwhile: the next push competes
         const local = this.provenPending(server.key);
         if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
-        if (!(await this.adopt(server))) return false;
+        const current = this.readLocal(server.key);
+        if (current.raw === 'error') return false; // unknown local state: retry later
+        if (!(await this.adopt(server, current))) return false;
         this.dropIfUnchanged(server.key, version);
         return true;
       });
@@ -339,7 +549,7 @@ export class SyncingRepository implements SaveRepository {
     }
     this.writeOutbox();
     if (!adoptedAll) return false;
-    for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && this.dirty.get(key) === v) return false;
+    for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && !this.deferred.has(key) && this.dirty.get(key) === v) return false;
     return true;
   }
 
@@ -348,7 +558,7 @@ export class SyncingRepository implements SaveRepository {
     const s = this.stamps.get(key);
     if (!s?.pending) return null;
     const r = this.readRaw([key]).get(key);
-    if (r === undefined || r === 'skip') return null;
+    if (unusable(r)) return null;
     const t = provenT(s, docHash(key, r === null ? null : r.body));
     return t === undefined ? null : { key, body: r === null ? null : r.body, updatedAt: t };
   }
@@ -360,22 +570,40 @@ export class SyncingRepository implements SaveRepository {
     if (version !== undefined && this.dirty.get(key) === version) { this.dirty.delete(key); this.blocked.delete(key); }
   }
 
-  /** Write a winning server document into the inner store without marking it, and take over its stamp. */
-  private async adopt(doc: SyncDoc): Promise<boolean> {
+  /**
+   * Write-ahead like a save: the remote version is recorded as a pending stamp (hash of what will be stored, `prev` = the
+   * proven version of the current body) before the body is written. Stamp write fails: nothing is adopted. Body write
+   * fails: the hash does not match and the old body keeps its version via `prev`. Body written: the hash proves the
+   * remote version without any further metadata write. `current` is the raw local state read under the same lock. The
+   * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
+   */
+  private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
+    const current = local.raw;
+    if (current === 'error') return false;
     const [kind, id] = split(doc.key);
+    const stored = kind === 'streak' && doc.body === null ? { cur: 0, best: 0 } : doc.body; // streaks have no removal
+    const h = docHash(doc.key, stored);
+    const old = this.stamps.get(doc.key);
+    const prev = current === 'corrupt' ? undefined : provenVersion(old, docHash(doc.key, current === null ? null : current.body));
+    const presync = prev === undefined; // every pending stamp this version writes carries `prev` or `presync`
+    const ahead: Stamp = { t: doc.updatedAt, h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(presync ? { presync: true as const } : {}) };
+    if (!this.record(new Map([[doc.key, ahead]]), false)) return false; // write-ahead failed: memory restored, nothing adopted
     let ok: boolean;
     if (kind === 'stats') ok = (await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats))).ok;
     else if (kind === 'streak') ok = (await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak)).ok;
     else {
-      const { profiles, activeId } = await this.inner.loadProfiles();
+      // The write set comes from the raw list read under the same lock, never from a second load (which turns a read
+      // error into an empty list and would drop every other profile without a tombstone).
+      const profiles = (local.list instanceof Map ? [...local.list.values()] : []) as Profile[]; // corrupt list: replaced
+      const activeId = profiles.find(p => p.id === local.active)?.id ?? profiles[0]?.id ?? null;
       const rest = profiles.filter(p => p.id !== id);
       const next = doc.body === null ? rest : [...rest, doc.body as Profile];
       if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
-      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? null : activeId);
+      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? (rest[0]?.id ?? null) : activeId);
       if (r.ok) this.known = snapshot(next);
       ok = r.ok;
     }
-    if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h: docHash(doc.key, doc.body) });
+    if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h }); // confirmed in memory; the stored body proves it anyway
     return ok;
   }
 
@@ -412,23 +640,53 @@ export class SyncingRepository implements SaveRepository {
     this.needsReload = false;
     if (raw === null) return;
     try {
-      const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: Record<string, unknown> };
-      if (Array.isArray(parsed.keys)) {
-        for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key) && !this.dirty.has(key as DocKey)) this.dirty.set(key as DocKey, ++this.seq);
-      }
-      for (const [key, s] of Object.entries(parsed.stamps ?? {})) {
-        const stamp = readStamp(s);
-        if (DOC_KEY.test(key) && stamp && !this.stamps.has(key as DocKey)) this.stamps.set(key as DocKey, stamp);
-      }
+      const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: Record<string, unknown>; seeded?: unknown; cursor?: unknown };
+      if (parsed.seeded === true) this.seeded = true;
+      if (typeof parsed.cursor === 'number' && Number.isSafeInteger(parsed.cursor) && parsed.cursor > this.cursor) this.cursor = parsed.cursor;
+      const stored = storedOutbox(parsed);
+      for (const key of stored.keys) if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
+      for (const [key, stamp] of stored.stamps) if (!this.stamps.has(key)) this.stamps.set(key, stamp);
+      this.synced = syncedOf(stored.stamps, new Map([...stored.keys].map(k => [k, this.dirty.get(k) ?? 0])));
     } catch { /* corrupt outbox fields: start empty */ }
   }
 
   /**
-   * Persist `keys` and `stamps`, keeping every other field of `bv.sync` (later slices store their own state there).
-   * Returns false when the store cannot be read or written: the in-memory outbox stays, `failing` is reported, and the
-   * next successful write reports `ok`.
+   * Persist `keys` and `stamps` as a merge: the store is read fresh and only what this instance changed since it last
+   * synced (`synced` against memory) is applied on top, so another instance's stamps and marks for other keys survive.
+   * Afterwards memory takes over the entries it did not change itself. A mark another instance removed comes back only
+   * if this instance changed the key since (a new mark version or stamp); otherwise it is a redundant push at worst.
+   * See `update`.
    */
   private writeOutbox(): boolean {
+    const out: { merged?: Outbox } = {};
+    const ok = this.update(rest => {
+      const merged = mergeOutbox(storedOutbox(rest), { keys: this.dirty, stamps: this.stamps }, this.synced);
+      delete rest.keys; delete rest.stamps;
+      if (merged.keys.size > 0) rest.keys = [...merged.keys];
+      if (merged.stamps.size > 0) rest.stamps = Object.fromEntries(merged.stamps);
+      out.merged = merged;
+    });
+    if (ok && out.merged) {
+      const { keys, stamps } = out.merged;
+      for (const key of keys) if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
+      for (const [key, stamp] of stamps) {
+        // A stamp another instance wrote over ours for a marked key: bump the mark version, so an ack of a push that
+        // carried our older stamp cannot drop the mark (the other instance's document still has to go out).
+        const mine = this.stamps.get(key);
+        if (mine && this.dirty.has(key) && stampText(mine) !== stampText(stamp)) this.dirty.set(key, ++this.seq);
+        this.stamps.set(key, stamp);
+      }
+      this.synced = syncedOf(this.stamps, this.dirty);
+    }
+    return ok;
+  }
+
+  /**
+   * Read-modify-write of the whole `bv.sync` value: `change` edits the fields it owns, every other field stays (the outbox,
+   * the seed marker and the cursor share the key). Returns false when the store cannot be read or written: the in-memory
+   * outbox stays, `failing` is reported, and the next successful write reports `ok`.
+   */
+  private update(change: (rest: Record<string, unknown>) => void): boolean {
     try {
       if (this.needsReload) { this.readOutbox(); if (this.needsReload) throw new Error('bv.sync unreadable'); }
       let rest: Record<string, unknown> = {};
@@ -436,10 +694,8 @@ export class SyncingRepository implements SaveRepository {
       try {
         const parsed: unknown = JSON.parse(raw ?? 'null');
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rest = { ...parsed };
-      } catch { /* corrupt: only the outbox fields are rebuilt */ }
-      delete rest.keys; delete rest.stamps;
-      if (this.dirty.size > 0) rest.keys = [...this.dirty.keys()];
-      if (this.stamps.size > 0) rest.stamps = Object.fromEntries(this.stamps);
+      } catch { /* corrupt: only the fields this layer owns are rebuilt */ }
+      change(rest);
       if (Object.keys(rest).length === 0) this.meta.remove(KEYS.sync);
       else this.meta.set(KEYS.sync, JSON.stringify(rest));
       this.outboxFailing = false;
@@ -457,16 +713,35 @@ const split = (key: DocKey): ['profile' | 'stats' | 'streak', string] => {
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * `updatedAt` for a push of a body with hash `h`; never a fresh clock value. Confirmed: its `t` (a hash mismatch can
- * only come from a write outside this layer, and `t` is still the last confirmed time). Pending and the stored body
- * matches the intended hash (absence for a deletion): the write happened, so its own `t`. Pending without a match: the
- * write never happened (crash or failed write after the mark), so the previous confirmed `t`, or 0; the stored body is
- * the old one and goes out with the time it already had.
+ * `updatedAt` from the stamp alone; it never reads the clock. Confirmed: its `t` (a hash mismatch can only come from a
+ * write outside this layer, and `t` is still the last confirmed time). Pending and the stored body matches the intended
+ * hash (absence for a deletion): the write happened, so its own `t`. Pending without a match: the write never happened
+ * (crash or failed write after the mark), so the previous confirmed `t`; the stored body is the old one and keeps the
+ * time it already had. Without any proven version: 0, which only an absent body (a tombstone) ever goes out with:
+ * callers give a present pre-sync body (`isPresync`) the seed's clock version instead.
  */
 function pushTime(s: Stamp | undefined, h: string): number {
-  if (!s) return 0;
+  return provenVersion(s, h) ?? 0;
+}
+
+/**
+ * Pre-sync data: a body with no proven version whose stamp is absent or records that the body under it was pre-sync. It
+ * gets the seed's semantics (a clock reading). Every pending stamp this version writes carries `prev` or `presync`, and
+ * one loaded without either is pre-T5 metadata that `readStamp` migrates to `presync`.
+ */
+function isPresync(s: Stamp | undefined, h: string): boolean {
+  return provenVersion(s, h) === undefined && (!s || !!s.presync);
+}
+
+/**
+ * The version proven for a stored body with hash `h`: a confirmed stamp's `t`, a pending stamp's own or carried proof
+ * that matches, else its `prev` (the stored body is the previously confirmed one). `undefined` when there is none: no
+ * stamp, or a pending stamp with neither a matching proof nor a `prev`, so the body was never versioned here.
+ */
+function provenVersion(s: Stamp | undefined, h: string): number | undefined {
+  if (!s) return undefined;
   if (!s.pending) return s.t;
-  return provenT(s, h) ?? s.prev ?? 0;
+  return provenT(s, h) ?? s.prev;
 }
 
 /**
@@ -492,7 +767,7 @@ function resolve(key: DocKey, s: Stamp, r: { body: unknown } | null): Stamp {
   const h = docHash(key, r === null ? null : r.body);
   if (s.h === h) return { t: s.t, h };
   const prev = provenT(s, h) ?? s.prev;
-  return { t: s.t, h: s.h, pending: true, ...(prev !== undefined ? { prev } : {}) };
+  return { t: s.t, h: s.h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(prev === undefined && s.presync ? { presync: true as const } : {}) };
 }
 
 /**
@@ -513,6 +788,63 @@ function canonical(v: unknown): unknown {
   return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]));
 }
 
+type Outbox = { keys: Set<DocKey>; stamps: Map<DocKey, Stamp> };
+/** This instance's outbox in memory: marks with their versions, and stamps. */
+type Mine = { keys: Map<DocKey, number>; stamps: Map<DocKey, Stamp> };
+/**
+ * What this instance last read from or wrote to `bv.sync`, the baseline of its own changes: stamps serialized, and the
+ * marks with this instance's mark version at that time.
+ */
+type Synced = { stamps: Map<DocKey, string>; keys: Map<DocKey, number> };
+
+/** Stamps compare by their serialized form; `undefined` stands for no stamp. */
+const stampText = (s: Stamp | undefined): string | undefined => (s === undefined ? undefined : JSON.stringify(s));
+
+const syncedOf = (stamps: Map<DocKey, Stamp>, marks: Map<DocKey, number>): Synced => ({
+  stamps: new Map([...stamps].map(([key, stamp]) => [key, JSON.stringify(stamp)])),
+  keys: new Map(marks),
+});
+
+/** Nobody wrote `key` since the baseline: its stored stamp is still the one this instance last synced (or both absent). */
+function stampUnchanged(stored: Outbox, key: DocKey, synced: Synced): boolean {
+  return stampText(stored.stamps.get(key)) === synced.stamps.get(key);
+}
+
+/**
+ * Apply what `mine` changed since `synced` on top of the freshly read `stored` outbox, so another instance's marks and
+ * stamps survive. A mark is set whenever this instance changed the key since the baseline (new mark version or new
+ * stamp): the baseline listing the key does not mean the store still does, since another instance's ack may have
+ * removed it, and the newer local document then has to stay marked. A mark is removed only if this instance dropped
+ * it and the key's stored stamp is still the one it synced: a different stamp means another instance wrote the key
+ * meanwhile (for example re-set the mark during this instance's push), and that write still has to go out. An entry
+ * this instance did not change stays as stored.
+ */
+function mergeOutbox(stored: Outbox, mine: Mine, synced: Synced): Outbox {
+  const keys = new Set(stored.keys), stamps = new Map(stored.stamps);
+  const changed = (key: DocKey): boolean => stampText(mine.stamps.get(key)) !== synced.stamps.get(key);
+  for (const [key, stamp] of mine.stamps) if (changed(key)) stamps.set(key, stamp);
+  for (const key of synced.stamps.keys()) if (!mine.stamps.has(key)) stamps.delete(key);
+  for (const [key, version] of mine.keys) if (synced.keys.get(key) !== version || changed(key)) keys.add(key);
+  for (const key of synced.keys.keys()) {
+    if (mine.keys.has(key)) continue;
+    if (stampUnchanged(stored, key, synced)) keys.delete(key);
+  }
+  return { keys, stamps };
+}
+
+/** The valid marks and stamps in a parsed `bv.sync` value; anything else in it is not this layer's to keep. */
+function storedOutbox(parsed: { keys?: unknown; stamps?: unknown }): Outbox {
+  const keys = new Set<DocKey>(), stamps = new Map<DocKey, Stamp>();
+  if (Array.isArray(parsed.keys)) for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key)) keys.add(key as DocKey);
+  if (isRecord(parsed.stamps)) {
+    for (const [key, s] of Object.entries(parsed.stamps)) {
+      const stamp = readStamp(s);
+      if (DOC_KEY.test(key) && stamp) stamps.set(key as DocKey, stamp);
+    }
+  }
+  return { keys, stamps };
+}
+
 function readStamp(v: unknown): Stamp | null {
   if (!isRecord(v) || !Number.isFinite(v.t)) return null;
   const t = v.t as number;
@@ -520,12 +852,20 @@ function readStamp(v: unknown): Stamp | null {
   if (v.pending !== true) return { t, h: v.h };
   const s: Stamp = { t, h: v.h, pending: true };
   if (Number.isFinite(v.prev)) s.prev = v.prev as number;
+  // Pre-T5 metadata: T4 wrote pending stamps over unstamped bodies with neither `prev` nor `presync`. This version always
+  // writes one of them, so such a stamp means pre-sync data under it. A proven write is unaffected: its hash matches first.
+  if (v.presync === true || s.prev === undefined) s.presync = true;
   if (Array.isArray(v.proofs)) {
     const proofs = v.proofs.filter((p): p is Proof => isRecord(p) && Number.isFinite(p.t) && typeof p.h === 'string')
       .map(p => ({ t: p.t, h: p.h }));
     if (proofs.length) s.proofs = proofs;
   }
   return s;
+}
+
+/** A stored stats or streak value: an object body, or corrupt. */
+function parseRecord(raw: string): { body: unknown } | 'corrupt' {
+  try { const body: unknown = JSON.parse(raw); return isRecord(body) ? { body } : 'corrupt'; } catch { return 'corrupt'; }
 }
 
 const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };

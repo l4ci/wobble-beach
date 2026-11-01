@@ -12,7 +12,7 @@ import type { BlobState, Control, InputFrame, MatchConfig, MatchState } from './
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
   return {
     phase: 'menu', frame: 0, timer: 0, countdownN: 0,
-    score: [0, 0], sets: [0, 0], touches: [0, 0], server: 0, hitStop: 0,
+    score: [0, 0], sets: [0, 0], setScores: [], touches: [0, 0], server: 0, hitStop: 0,
     blobs: [mkBlob(200, colors[0][0], colors[0][1], names[0]), mkBlob(600, colors[1][0], colors[1][1], names[1])],
     ball: { x: 200, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
     bots: [{ target: 180, noise: 0, hitCd: 0, plan: 'flat' }, { target: 620, noise: 0, hitCd: 0, plan: 'flat' }],
@@ -34,7 +34,7 @@ export function resetPositions(m: MatchState, cfg: MatchConfig, rng: Rng): void 
 
 /** MatchState part of legacy `newGame()` (host does applyCustomRules, colours, ball style, messages, zoomFx). */
 export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
-  m.score = [0, 0]; m.sets = [0, 0]; m.server = 0;
+  m.score = [0, 0]; m.sets = [0, 0]; m.setScores = []; m.server = 0;
   m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];
   for (const b of m.blobs) { b.cos.shrinkT = 0; }
   resetPositions(m, cfg, rng);
@@ -42,12 +42,12 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
 }
 
-/** Legacy `ctlFrom` (step-local). The `jumpPressed` edge is reset where it is sampled (`input/sample.ts`). */
+/** Legacy `ctlFrom` (step-local). The `jumpPressed` edge is reset where it is sampled (`input/sample.ts`). Bewusste Abweichung: gehaltenes `jump` springt bei jeder Landung erneut (Auto-Repeat, #128). */
 export function controlFrom(inp: InputFrame, b: BlobState): Control {
   let axis = inp.axis;
   if (inp.left) axis = -1; else if (inp.right) axis = 1;
   else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
-  return { axis, jump: inp.jumpPressed, jumpHold: inp.jump, speed: 1 };
+  return { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 };
 }
 
 /** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. */

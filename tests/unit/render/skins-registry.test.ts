@@ -34,11 +34,11 @@ describe('PARTS', () => {
     palette: { line: '#222222', base: '#ff8a3d', shade: '#cc5f1f', patch: '#ffffff' },
   } as unknown as PartFrame;
 
-  it('enthält die vier Accessoires mit gültigem Anker', () => {
-    expect(Object.keys(PARTS).sort()).toEqual(['cap', 'headband', 'lei', 'sunglasses']);
+  it('enthält alle Accessoires mit gültigem Anker', () => {
+    expect(Object.keys(PARTS).sort()).toEqual(['bikehelmet', 'cap', 'crown', 'headband', 'lei', 'napoleon', 'pirate', 'soldierhelmet', 'sunglasses', 'wizard']);
     for (const [id, part] of Object.entries(PARTS)) {
       expect(part.id).toBe(id);
-      expect(['head-top', 'eye-line', 'waist']).toContain(part.anchor);
+      expect(['hair', 'head-top', 'eye-line', 'mouth', 'waist']).toContain(part.anchor);
     }
     expect(PARTS.sunglasses.anchor).toBe('eye-line');
     expect(PARTS.cap.anchor).toBe('head-top');
@@ -50,7 +50,7 @@ describe('PARTS', () => {
     expect(resolveSkin({ id: 'bumps', parts: ['cap', 'nope', 'lei'] }).parts.map((p) => p.id)).toEqual(['cap', 'lei']);
   });
 
-  for (const id of ['cap', 'headband', 'lei', 'sunglasses']) {
+  for (const id of Object.keys(PARTS)) {
     it(`${id} zeichnet balanciert und ohne Transparenz`, () => {
       const names: string[] = [];
       const colors: string[] = [];

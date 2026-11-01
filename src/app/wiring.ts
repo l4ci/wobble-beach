@@ -10,7 +10,9 @@ import { updateClouds } from '../fx/clouds';
 import { reactToLanding, updateGimmicks } from '../fx/gimmicks';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
-import { view, resize } from '../render/view';
+import { view, resize, applyCamera, naturalAnchor } from '../render/view';
+import { setCameraTarget, stepCamera, resetCamera, cameraForScreen, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera } from '../game/camera';
+import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
 import { createDebugApi, installDebugHook } from './debug-hook';
@@ -65,7 +67,7 @@ const deps: SessionDeps = {
   buzz, tourRecord, recordProfileGame,
   saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
   openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi,
-  flashControlHint: humans => controlHint.flash(humans),
+  flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.flash(humans); },
 };
 // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
 const sinks: EffectSinks = {
@@ -80,7 +82,14 @@ const sinks: EffectSinks = {
   onTournamentDue: () => showTournament(),
 };
 // ---------- Update ----------
+const TICK_MS = 1000 / 60;
 export function step(): void {
+  // Zoom gehört nur der Umkleide (und dem Rück-Tween im Hauptmenü); jede andere Ansicht und das Match sehen Zoom 1.
+  // Ungeskalierte Zeit: Turbo/eigene Geschwindigkeit ändern die Tween-Dauer nicht.
+  // (Beim Anzeigen einer Ansicht setzt `router.onShow` den Zoom schon vor dem nächsten Draw zurück; das hier fängt hide()/hideAll() ab.)
+  const screen = router.visible();
+  if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
+  stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
   stepGame();
   gameOver.render();
 }
@@ -110,9 +119,10 @@ function buildScene(): Scene {
     decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
   };
 }
-export function draw(): void { drawFrame(ctx, buildScene()); }
+export function draw(): void { applyCamera(S.camera.cur); drawFrame(ctx, buildScene()); }
 
 const router = new ScreenRouter();
+router.onShow = id => cameraForScreen(S.camera, id);
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
 const uiCtx: UiContext = {
   router, hasFine, hasCoarse, deviceEnv,
@@ -129,7 +139,7 @@ const uiCtx: UiContext = {
     get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
   profileActions,
 };
@@ -163,6 +173,7 @@ export const menu = createMenu({
 });
 const inputApi = attachInput({
   env: { devs, isBot, twoHumans },
+  touchJump: () => S.touchJump,
   canvas,
   menuOpen: menu.menuOpen,
   tourHidden: () => $('tour').classList.contains('hidden'),
@@ -204,6 +215,15 @@ function openCredits(): void { credits.open(); }
 function backToMainMenu(): void { router.show('m-step1'); mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; }
 function openShop(): void { if (visibleFeatures(S).shop) shop.open(); else backToMainMenu(); }
 function openInventory(): void { if (visibleFeatures(S).inventory) inventory.show(); else backToMainMenu(); }
+const isPortrait = (): boolean => innerHeight > innerWidth;
+/** Umkleide-Kamera ein/aus: Fokus auf den Kopf von Blob 0. Aus = zurück zum natürlichen Bild (Tween). */
+function focusMenuFigure(on: boolean): void {
+  const cam = S.camera, x = blobs[0].x, y = GROUND - WARDROBE_HEAD_ABOVE_GROUND;
+  const natural: Camera = { x, y, zoom: 1, ...naturalAnchor(x, y) };
+  const to = on ? wardrobeTarget(isPortrait(), x, y) : natural;
+  const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : WARDROBE_TWEEN_MS;
+  setCameraTarget(cam, to, dur, cam.cur.zoom === 1 ? natural : cam.cur);
+}
 /** Puristen-Modus umschalten: Werte bleiben, nur die Sicht wechselt sofort (Skins, Profil-Button, Hauptmenü). */
 function setPurist(v: boolean): void {
   S.purist = v; saveSettings();
@@ -213,4 +233,8 @@ function setPurist(v: boolean): void {
 function showProfile(from: ProfileFrom, tab?: string): void { profileScreen.show(from, tab); }
 function showSettings(from: SettingsFrom): void { settingsScreen.show(from); }
 // ---------- Skalierung ----------
-addEventListener('resize', () => resize(canvas));
+addEventListener('resize', () => {
+  resize(canvas);
+  // Rotation bei offener Umkleide: Ziel aus der neuen Ausrichtung ableiten statt das alte zu behalten
+  if (router.visible() === 'm-inventory') retargetWardrobe(S.camera, isPortrait(), blobs[0].x, GROUND - WARDROBE_HEAD_ABOVE_GROUND);
+});
