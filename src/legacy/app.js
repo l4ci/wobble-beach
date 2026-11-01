@@ -33,6 +33,17 @@ import { achTier, checkAchievements as unlocksFor } from '../profile/achievement
 import { bumpSecret, recordProfileSide } from '../profile/stats';
 import { LocalStorageRepository } from '../storage/local-storage-repository';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
+import { $, esc, replay } from '../ui/dom';
+import { menuEl, menuBtn, hasFine, hasCoarse } from '../ui/context';
+import { ScreenRouter } from '../ui/router';
+import { createMenuKeyboard } from '../ui/keyboard-nav';
+import { chips, configureChips } from '../ui/components/chips';
+import { toast } from '../ui/components/toast';
+import { setupConfirm, resetConfirmIdle } from '../ui/components/confirm';
+import { renderSlot, flagOf } from '../ui/components/slot';
+import { deviceOptions } from '../ui/components/device-options';
+import { ballOptions } from '../ui/components/ball-options';
+import { colorOptions } from '../ui/components/color-options';
 const repo = new LocalStorageRepository(() => newId(mathRng));
 // ---------- Konstanten ----------
 let BALL_R = 24;   // mutable: applyCustomRules()
@@ -242,19 +253,23 @@ function loop(now) {
 function startOrRestart() {
   if (match.phase === 'over') { if (mode === 'tournament') showTournament(); else newGame(); }
 }
-// ---------- Tastatur-Navigation im Menü ----------
-// Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
-function visibleView() {
-  if (!$('tour').classList.contains('hidden')) return $('tour');
-  for (const id of ['m-onboard', 'm-profile', 'm-settings', 'm-credits', 'm-tour', 'm-step2', 'm-pause', 'm-sub', 'm-step1']) {
-    const el = $(id); if (el && !el.hidden) return el;
-  }
-  return null;
+// ---------- Screens & Tastatur-Navigation im Menü ----------
+const router = new ScreenRouter();
+// Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
+router.register({ id: 'tour', group: 'overlay', primary: 't-go' }, {
+  get hidden() { return $('tour').classList.contains('hidden'); },
+  set hidden(v) { $('tour').classList.toggle('hidden', v); },
+});
+for (const [id, primary] of [['m-onboard', 'ob-go'], ['m-profile', 'pf-back'], ['m-settings', 'm-settings-back'], ['m-credits', 'm-credits-back'], ['m-tour', 't-start'], ['m-step2', 'm-play'], ['m-pause', 'p-resume'], ['m-sub', root => root.querySelector('.modebtn:not(.soon)')], ['m-step1', 'm-playbig']]) {
+  router.register({ id, group: 'menu', primary }, $(id));
 }
+// Lesende Sicht auf die Globals für die UI-Komponenten (Getter, immer live)
+const uiCtx = { router, hasFine, hasCoarse, session: { get profile() { return profile; }, get tour() { return tour; }, get phase() { return match.phase; }, twoHumans } };
+// Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
 function menuBack() {
-  const v = visibleView(); if (!v) return;
+  const id = router.visible(); if (!id) return;
   const click = id => $(id).click();
-  switch (v.id) {
+  switch (id) {
     case 'm-step2': click('m-back'); break;
     case 'm-sub': click('m-sub-back'); break;
     case 'm-settings': click('m-settings-back'); break;
@@ -266,52 +281,7 @@ function menuBack() {
     default: break;   // Hauptmenü / Onboarding: nichts
   }
 }
-function menuFocusables(v) {
-  return [...v.querySelectorAll('button, input, select, [tabindex="0"]')].filter(el => {
-    if (el.disabled || el.closest('[hidden]')) return false;
-    const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
-  });
-}
-function primaryOf(v) {
-  const id = { 'm-step1': 'm-playbig', 'm-step2': 'm-play', 'm-tour': 't-start', 'm-pause': 'p-resume', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-credits': 'm-credits-back', 'm-onboard': 'ob-go' }[v.id];
-  if (v.id === 'm-sub') return v.querySelector('.modebtn:not(.soon)');
-  if (v.id === 'tour') return $('t-go');
-  return id ? $(id) : null;
-}
-// Nach einem Ansichtswechsel per Tastatur: Fokus gleich auf das Hauptelement der neuen Ansicht setzen
-function kbRefocus() {
-  if (!menuEl.classList.contains('kb')) return;
-  setTimeout(() => { const v = visibleView(); if (!v) return; const p = primaryOf(v); const items = menuFocusables(v); const t = p && items.includes(p) ? p : items[0]; if (t) t.focus(); }, 30);
-}
-function menuKey(e) {
-  const v = visibleView(); if (!v) return;
-  const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const cur = document.activeElement && v.contains(document.activeElement) ? document.activeElement : null;
-  if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-    if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') { kbRefocus(); return; }   // Buttons: nativ
-    const p = primaryOf(v); if (p && !p.disabled) { e.preventDefault(); p.click(); kbRefocus(); }
-    return;
-  }
-  if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
-  const d = dirs[e.code]; if (!d) return;
-  e.preventDefault();
-  const items = menuFocusables(v); if (!items.length) return;
-  if (!cur) { (primaryOf(v) && items.includes(primaryOf(v)) ? primaryOf(v) : items[0]).focus(); menuEl.classList.add('kb'); return; }
-  const cr = cur.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
-  let best = null, bestScore = Infinity;
-  for (const el of items) {
-    if (el === cur) continue;
-    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    const dx = x - cx, dy = y - cy;
-    const along = dx * d[0] + dy * d[1], across = Math.abs(dx * d[1]) + Math.abs(dy * d[0]);
-    if (along < 4) continue;                                   // liegt nicht in dieser Richtung
-    // Überlappung auf der Querachse bevorzugen (gleiche Zeile/Spalte), sonst Entfernung
-    const overlap = d[0] ? Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top) : Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
-    const score = along + across * (overlap > 0 ? 0.3 : 2.5);
-    if (score < bestScore) { bestScore = score; best = el; }
-  }
-  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
-}
+const { menuKey, kbRefocus } = createMenuKeyboard(menuEl, router);
 const inputApi = attachInput({
   env: { devs, isBot, twoHumans },
   canvas,
@@ -333,7 +303,6 @@ function sceneFxAt(clientX, clientY, ground) {
 
 
 // ---------- Profil, Statistiken, Erfolge ----------
-function flagOf(code) { const c = COUNTRIES.find(x => x[0] === code); return c ? c[1].split(' ')[0] : '🏳️'; }
 let profile = null;          // { name, color, device, ball, country, stats, ach }
 let profiles = [];            // alle Profile (Repository); `profile` ist das aktive
 let coopProf = ['__active', null];  // Lokal Coop: Profil-IDs je Seite (null = freier Name)
@@ -388,19 +357,6 @@ function checkAchievementsFor(p, silent, withName) {
   saveProfile();
 }
 
-const toastQueue = []; let toastBusy = false;
-function toast(msg) {
-  toastQueue.push(msg); if (toastBusy) return;
-  const next = () => {
-    if (!toastQueue.length) { toastBusy = false; return; }
-    toastBusy = true; const t = $('toast'), m = toastQueue.shift();
-    if (typeof m === 'string') { t.textContent = m; t.classList.remove('achtoast'); }
-    else { t.innerHTML = `<div class="tt"><span class="ic">${m.ic}</span>${esc(m.title)}</div><div class="ts">${esc(m.sub)}</div>`; t.classList.add('achtoast'); }
-    t.classList.add('show');
-    setTimeout(() => { t.classList.remove('show'); setTimeout(next, 450); }, 2800);
-  };
-  next();
-}
 function recordProfileGame(winIdx, ms) {
   const result = { winner: winIdx, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level, mode, turbo, setsMode, hour: new Date().getHours() };
   for (let i = 0; i < 2; i++) {
@@ -416,7 +372,7 @@ function renderCountrySelect(sel, value) {
 function renderOnboard() {
   const draft = window.__obDraft || (window.__obDraft = { name: randomName(Math.random), color: 'Orange', device: hasFine ? 'auto' : 'touch', country: 'DE' });
   $('ob-name').value = draft.name;
-  chips($('ob-color'), colorOptions(null).filter(o => o.value !== 'random'), draft.color, v => draft.color = v);
+  chips($('ob-color'), colorOptions(uiCtx, null).filter(o => o.value !== 'random'), draft.color, v => draft.color = v);
   $('ob-devrow').style.display = hasFine ? '' : 'none';
   chips($('ob-dev'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }].concat(hasCoarse ? [{ value: 'touch', label: '👆 Touch' }] : []), draft.device, v => draft.device = v);
   renderCountrySelect($('ob-country'), draft.country);
@@ -438,8 +394,8 @@ function renderProfile() {
   $('pf-delgrp').style.display = (canSwitch && profiles.length > 1 && pfTab === 'settings') ? '' : 'none';
   $('pf-back').textContent = pfBackLabel();
   if (document.activeElement !== $('pf-name')) $('pf-name').value = profile.name;
-  chips($('pf-color'), colorOptions(null).filter(o => o.value !== 'random'), profile.color, v => { profile.color = v; saveProfile(); applyProfileToPlayer1(); applyColors(false); });
-  chips($('pf-ball'), ballOptions(), profile.ball, v => { profile.ball = v; saveProfile(); applyBallChoice(v); });
+  chips($('pf-color'), colorOptions(uiCtx, null).filter(o => o.value !== 'random'), profile.color, v => { profile.color = v; saveProfile(); applyProfileToPlayer1(); applyColors(false); });
+  chips($('pf-ball'), ballOptions(uiCtx), profile.ball, v => { profile.ball = v; saveProfile(); applyBallChoice(v); });
   renderCountrySelect($('pf-country'), profile.country);
   const st = profile.stats, q = st.games ? Math.round(100 * st.wins / st.games) : 0;
   const cell = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
@@ -482,7 +438,7 @@ function setProfileTab(t) {
 }
 document.querySelectorAll('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab)));
 function showProfile(from, tab) {
-  profileFrom = from; pfDirty = false; $('m-step1').hidden = true; $('m-step2').hidden = true; $('m-sub').hidden = true; $('m-pause').hidden = true; $('m-tour').hidden = true; $('m-profile').hidden = false; renderProfile(); setProfileTab(tab || 'settings');
+  profileFrom = from; pfDirty = false; router.show('m-profile'); renderProfile(); setProfileTab(tab || 'settings');
 }
 let profileFrom = 'step1';
 
@@ -521,14 +477,14 @@ function renderTourSetup() {
   chips($('t-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], setsMode, v => setsMode = v);
   chips($('t-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], turbo, v => { turbo = v; targetScore = v ? 10 : 15; });
   chips($('t-format'), [{ value: 'single', label: 'Single Elimination' }, { value: 'double', label: 'Double Elimination' }], tour.format, v => tour.format = v);
-  chips($('t-ball'), ballOptions(), ballChoice, applyBallChoice);
+  chips($('t-ball'), ballOptions(uiCtx), ballChoice, applyBallChoice);
   const box = $('t-players'); box.innerHTML = '';
   const rnd = tourRandomColors(tour.players), devl = devListTour();
   tour.players.forEach((pl, i) => {
     const p = profileById(pl.profileId);
     const colors = rnd ? [{ value: pl.color, label: '🎲', title: 'Mehr Spieler als Farben – jeder bekommt pro Spiel eine Zufallsfarbe' }]
       : Object.keys(COLORS).map(k => ({ value: k, label: '', color: COLORS[k][0], title: k, disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
-    box.appendChild(renderSlot({
+    box.appendChild(renderSlot(uiCtx, {
       label: 'Spieler ' + (i + 1), profile: p,
       onEdit: p === profile ? () => showProfile('tour') : null,
       onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; saveSettings(); renderTourSetup(); },
@@ -557,7 +513,6 @@ function pTag(pid, cls) {
   const p = tour.players[pid];
   return `<span class="p ${cls || ''}"><span><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</span></span>`;
 }
-function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function matchHtml(m, isNext) {
   const cls = (pid) => (!m.done || m.winner === null) ? '' : (m.winner === pid ? 'win' : 'lose');
   return `<div class="match ${isNext ? 'next' : ''} ${m.done ? 'done' : ''}">${pTag(m.a, cls(m.a))}${pTag(m.b, cls(m.b))}` +
@@ -567,7 +522,7 @@ function showTournament() {
   match.phase = 'tourney'; closeMenu(); menuBtn.classList.add('hidden');
   resetPositions(); zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; }
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
-  $('tour').classList.remove('hidden'); renderTournament(); replay($('tour'));
+  router.show('tour'); renderTournament(); replay($('tour'));
 }
 function renderTournament() {
   const R = tour.rounds.length, nm = nextMatch(tour);
@@ -597,11 +552,11 @@ function renderTournament() {
     $('t-next').innerHTML = '';
     go.textContent = 'NEUES TURNIER'; go.title = 'Noch einmal mit denselben Spielern'; go.disabled = false;
     go.onclick = () => { buildBracket(tour, mathRng); renderTournament(); replay($('tour')); };
-    abort.textContent = '← Hauptmenü'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
+    abort.textContent = '← Hauptmenü'; abort.onclick = () => { router.hide('tour'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
     return;
   }
   $('t-title').innerHTML = `Turnier<small>${nm ? esc(nm.label) : ''} · Spiel ${Math.round(played) + 1}</small>`;
-  abort.textContent = '✕ Abbrechen'; abort.onclick = () => { $('tour').classList.add('hidden'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
+  abort.textContent = '✕ Abbrechen'; abort.onclick = () => { router.hide('tour'); tour.stage = 'setup'; match.phase = 'menu'; openMenu('start'); };
   if (tour.lastResult) {
     const lr = tour.lastResult;
     const elimTxt = isEliminated(tour, lr.loser) ? 'scheidet aus' : (tour.format === 'double' ? 'wechselt ins Verlierer-Bracket' : 'wird Vierter');
@@ -620,89 +575,26 @@ function renderTournament() {
       chips($('t-dev-' + idx), devListTour().map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, v => { p.device = v; renderTournament(); });
     });
     go.textContent = 'SPIEL STARTEN'; go.title = ''; go.disabled = false;
-    go.onclick = () => { tour.cur = matchObj(nm); $('tour').classList.add('hidden'); menuBtn.classList.remove('hidden'); newGame(); };
+    go.onclick = () => { tour.cur = matchObj(nm); router.hide('tour'); menuBtn.classList.remove('hidden'); newGame(); };
   }
 }
 
 // ---------- Menü (Start & Pause) ----------
-const $ = id => document.getElementById(id);
-const menuEl = $('menu'), menuBtn = $('menubtn');
 menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
-const hasFine = matchMedia('(any-pointer:fine)').matches, hasCoarse = matchMedia('(any-pointer:coarse)').matches;
 let menuMode = 'start';   // 'start' | 'pause'
 function menuOpen() { return !menuEl.classList.contains('hidden') || !$('tour').classList.contains('hidden'); }
 
-function chips(el, options, value, onPick, locked) {
-  el.innerHTML = ''; el.classList.toggle('locked', !!locked);
-  for (const o of options) {
-    const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
-    b.textContent = o.label; if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
-    if (o.disabled) { b.disabled = true; b.classList.add('off'); b.title += ' (vom anderen Spieler belegt)'; }
-    b.addEventListener('click', () => {
-      onPick(o.value); saveSettings();
-      // Nach dem Klick die passende Ansicht neu zeichnen
-      if (el.closest('#tour')) return;
-      if (el.closest('#m-onboard')) renderOnboard();
-      else if (el.closest('#m-profile')) renderProfile();
-      else if (el.closest('#m-tour')) renderTourSetup();
-      else if (el.closest('#m-settings')) renderSettings();
-      else renderStep2();
-    });
-    el.appendChild(b);
-  }
-}
-function mkChip(label, fn, title) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; if (title) b.title = title; b.addEventListener('click', fn); return b; }
-// Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät
-function renderSlot(o) {
-  const el = document.createElement('div'); el.className = 'slot';
-  el.innerHTML = `<div class="sh">${esc(o.label)}</div>`;
-  if (o.profile) {
-    const p = o.profile;
-    const col = COLORS[o.color] ? o.color : p.color;   // tatsächliche Spielfarbe (kann bei Farbkollision abweichen)
-    el.insertAdjacentHTML('beforeend', `<div class="pfchip"><i class="dot" style="background:${COLORS[col][0]}"></i>👤 ${esc(p.name)} ${flagOf(p.country)}</div>`);
-    const acts = document.createElement('div'); acts.className = 'chips';
-    if (o.onEdit) acts.appendChild(mkChip('Bearbeiten', o.onEdit));
-    acts.appendChild(mkChip('Profil lösen', o.onDetach, 'Ohne Profil spielen – keine Statistik'));
-    el.appendChild(acts);
-  } else {
-    const nr = document.createElement('div'); nr.className = 'prow';
-    const inp = document.createElement('input'); inp.value = o.name; inp.maxLength = 18; inp.placeholder = 'Name'; inp.spellcheck = false;
-    inp.addEventListener('input', () => o.onName(inp.value.trim()));
-    inp.addEventListener('blur', () => { if (!inp.value.trim()) inp.value = o.name; });
-    nr.append(inp, mkChip('🎲', o.onRnd, 'Zufallsname'));
-    el.appendChild(nr);
-    const sw = document.createElement('div'); sw.className = 'chips sw'; chips(sw, o.colors, o.color, o.onColor); el.appendChild(sw);
-    if (o.profiles && o.profiles.length) {
-      el.insertAdjacentHTML('beforeend', '<div class="sl">Profil anheften</div>');
-      const pk = document.createElement('div'); pk.className = 'chips'; chips(pk, o.profiles.map(q => ({ value: q.id, label: '👤 ' + q.name })), null, o.onAttach); el.appendChild(pk);
-    }
-  }
-  if (o.devOpts && o.devOpts.length > 1) {
-    el.insertAdjacentHTML('beforeend', '<div class="sl">Eingabe</div>');
-    const dv = document.createElement('div'); dv.className = 'chips'; chips(dv, o.devOpts, o.device, o.onDevice); el.appendChild(dv);
-  }
-  if (o.onRemove) el.appendChild(mkChip('✕ Entfernen', o.onRemove));
-  if (o.onRemove) el.lastChild.classList.add('rm');
-  return el;
-}
-function deviceOptions(i) {
-  const two = twoHumans(), opts = [];
-  if (!two) opts.push({ value: 'auto', label: '✱ Alle Geräte' });
-  if (hasFine) { opts.push({ value: 'mouse', label: '🖱 Maus' }); opts.push({ value: 'wasd', label: '⌨ WASD' }); opts.push({ value: 'arrows', label: '⌨ ← ↑ →' }); }
-  if (hasCoarse) opts.push({ value: 'touch', label: '👆 Touch' });
-  return opts;
-}
-let BALL_THUMBS = null;
-function ballOptions() {
-  if (!BALL_THUMBS) BALL_THUMBS = BALL_STYLES.map(b => ballThumb(b));
-  return [{ value: 'random', label: '🎲 Zufall', cls: 'rnd' }, ...BALL_STYLES.map((b, i) => ({ value: i, label: '', title: b.name, img: BALL_THUMBS[i] }))];
-}
+// Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
+configureChips({ afterPick(el) {
+  saveSettings();
+  if (el.closest('#tour')) return;
+  if (el.closest('#m-onboard')) renderOnboard();
+  else if (el.closest('#m-profile')) renderProfile();
+  else if (el.closest('#m-tour')) renderTourSetup();
+  else if (el.closest('#m-settings')) renderSettings();
+  else renderStep2();
+} });
 function applyBallChoice(v) { ballChoice = v; if (v !== 'random') ballStyle = v; }
-function colorOptions(otherChoice) {
-  const o = Object.keys(COLORS).map(k => ({ value: k, label: '', title: k, color: COLORS[k][0], disabled: k === otherChoice }));
-  o.unshift({ value: 'random', label: 'Zufall', cls: 'rnd' });
-  return o;
-}
 function renderStep2() {
   const two = twoHumans(), botsM = mode === 'bots', locked = menuMode === 'pause';
   const tn0 = mode === 'tournament' && tour.cur;
@@ -730,7 +622,7 @@ function renderStep2() {
   }
   chips($('c-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], setsMode, v => setsMode = v, locked);
   chips($('c-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], turbo, v => { turbo = v; targetScore = v ? 10 : 15; }, locked);
-  chips($('c-ball'), ballOptions(), ballChoice, applyBallChoice);   // auch im laufenden Spiel änderbar
+  chips($('c-ball'), ballOptions(uiCtx), ballChoice, applyBallChoice);   // auch im laufenden Spiel änderbar
   $('r-diff').style.display = two ? 'none' : '';
   chips($('c-diff'), DIFF.map((d, i) => ({ value: i, label: d.name })), level, v => level = v, locked);
   // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
@@ -756,12 +648,12 @@ function renderStep2() {
     const box = $('m-slots'); box.innerHTML = '';
     for (let i = 0; i < 2; i++) {
       const p = profileAt(i);
-      box.appendChild(renderSlot({
+      box.appendChild(renderSlot(uiCtx, {
         label: 'Spieler ' + (i + 1), profile: p,
         onEdit: p === profile ? () => showProfile('step2') : null,
         onDetach: () => { coopProf[i] = null; playerNames[i] = randomName(Math.random); if (i) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); },
         name: playerNames[i], onName: v => { if (v) { playerNames[i] = v; saveSettings(); } }, onRnd: () => { playerNames[i] = randomName(Math.random); saveSettings(); renderStep2(); },
-        colors: colorOptions(i ? playerColor : botColorChoice), color: i ? botColorChoice : playerColor,
+        colors: colorOptions(uiCtx, i ? playerColor : botColorChoice), color: i ? botColorChoice : playerColor,
         onColor: v => { if (i) botColorChoice = v; else playerColor = v; applyColors(false); },
         profiles: profiles.filter(q => q.id !== coopProf[1 - i]),
         onAttach: v => {
@@ -770,7 +662,7 @@ function renderStep2() {
           if (devs[0] === devs[1] && devs[0] !== 'touch') devs[1 - i] = devs[i] === 'arrows' ? 'wasd' : 'arrows';
           applyCoopProfiles(); applyColors(false);
         },
-        devOpts: hasFine ? deviceOptions(i) : null, device: devs[i],
+        devOpts: hasFine ? deviceOptions(uiCtx, i) : null, device: devs[i],
         onDevice: v => { devs[i] = v; if (devs[1 - i] === v && v !== 'touch') devs[1 - i] = v === 'arrows' ? 'wasd' : 'arrows'; }
       }));
     }
@@ -781,16 +673,16 @@ function renderStep2() {
   $('l-col1').textContent = two ? playerNames[0] : botsM ? 'Bot 1' : 'Du';
   $('l-col2').textContent = two ? playerNames[1] : botsM ? 'Bot 2' : 'Bot';
   $('r-dev2').style.display = two ? '' : 'none';
-  chips($('c-dev1'), deviceOptions(0), devs[0], v => { devs[0] = v; if (two && devs[1] === v && v !== 'touch') devs[1] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { tour.cur.a.device = devs[0]; tour.cur.b.device = devs[1]; } });
-  chips($('c-dev2'), deviceOptions(1), devs[1], v => { devs[1] = v; if (devs[0] === v && v !== 'touch') devs[0] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { tour.cur.a.device = devs[0]; tour.cur.b.device = devs[1]; } });
+  chips($('c-dev1'), deviceOptions(uiCtx, 0), devs[0], v => { devs[0] = v; if (two && devs[1] === v && v !== 'touch') devs[1] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { tour.cur.a.device = devs[0]; tour.cur.b.device = devs[1]; } });
+  chips($('c-dev2'), deviceOptions(uiCtx, 1), devs[1], v => { devs[1] = v; if (devs[0] === v && v !== 'touch') devs[0] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { tour.cur.a.device = devs[0]; tour.cur.b.device = devs[1]; } });
   // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
   if (mode === 'bot' || botsM) botColorChoice = 'random';
   $('c-col1').parentElement.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
   $('c-col2').parentElement.style.display = (tn || mode === 'bot' || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
   $('c-col1').parentElement.parentElement.style.display = (tn || mode === 'bot' || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)
   $('m-step2').style.display = '';
-  chips($('c-col1'), colorOptions(botColorChoice), playerColor, v => { playerColor = v; applyColors(false); });
-  chips($('c-col2'), colorOptions(playerColor), botColorChoice, v => { botColorChoice = v; applyColors(false); });
+  chips($('c-col1'), colorOptions(uiCtx, botColorChoice), playerColor, v => { playerColor = v; applyColors(false); });
+  chips($('c-col2'), colorOptions(uiCtx, playerColor), botColorChoice, v => { botColorChoice = v; applyColors(false); });
   $('m-back').hidden = false; $('m-play').hidden = false;
 }
 function renderSettings() {
@@ -811,8 +703,8 @@ function renderSettings() {
 
 function openMenu(kind) {
   menuMode = kind; menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none';
-  $('m-step1').hidden = kind === 'pause'; $('m-pause').hidden = kind !== 'pause'; $('m-step2').hidden = true; $('m-settings').hidden = true; $('m-tour').hidden = true; $('m-credits').hidden = true; $('m-sub').hidden = true; $('m-profile').hidden = true; $('m-onboard').hidden = true;
-  if (kind !== 'pause' && !profile) { $('m-step1').hidden = true; $('m-onboard').hidden = false; renderOnboard(); }
+  router.show(kind === 'pause' ? 'm-pause' : !profile ? 'm-onboard' : 'm-step1');
+  if (kind !== 'pause' && !profile) renderOnboard();
   if (kind !== 'pause') { $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else replay($('m-pause'));
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
   inputApi.resetAll();
@@ -840,44 +732,42 @@ function applyModeDefaults() {
   $('help').style.opacity = '';
 }
 document.querySelectorAll('.modebtn:not(.soon)').forEach(b => b.addEventListener('click', () => {
-  mode = b.dataset.mode; saveSettings(); $('m-sub').hidden = true; $('m-step1').hidden = true;
+  mode = b.dataset.mode; saveSettings();
   if (mode === 'tournament') {
-    $('m-tour').hidden = false;
+    router.show('m-tour');
     if (tour.players.length === 0) { if (profile) tour.players.push(tourProfilePlayer()); addTourPlayer(); if (tour.players.length < 2) addTourPlayer(); } else { syncTourProfile(); renderTourSetup(); }
     replay($('m-tour'));
     return;
   }
   applyModeDefaults();
-  $('m-step2').hidden = false; renderStep2(); replay($('m-step2'));
+  router.show('m-step2'); renderStep2(); replay($('m-step2'));
 }));
-function replay(el) { el.querySelectorAll('.fly').forEach(f => { f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; }); }
-$('m-playbig').addEventListener('click', () => { $('m-step1').hidden = true; $('m-sub').hidden = false; });
+$('m-playbig').addEventListener('click', () => router.show('m-sub'));
 document.querySelectorAll('.sub [data-quick]').forEach(b => b.addEventListener('click', () => { const t = document.querySelector(`.modebtn[data-mode="${b.dataset.quick}"]`); if (t) t.click(); }));
-$('m-sub-back').addEventListener('click', () => { $('m-sub').hidden = true; $('m-step1').hidden = false; replay($('m-step1')); });
+$('m-sub-back').addEventListener('click', () => { router.show('m-step1'); replay($('m-step1')); });
 $('m-ach1').addEventListener('click', () => showProfile('step1', 'ach'));
 $('p-resume').addEventListener('click', resumeGame);
-$('p-setup').addEventListener('click', () => { $('m-pause').hidden = true; $('m-step2').hidden = false; renderStep2(); replay($('m-step2')); });
-$('p-settings').addEventListener('click', () => { $('m-pause').hidden = true; showSettings('pause'); });
+$('p-setup').addEventListener('click', () => { router.show('m-step2'); renderStep2(); replay($('m-step2')); });
+$('p-settings').addEventListener('click', () => showSettings('pause'));
 $('p-main').addEventListener('click', () => $('m-main').click());
-$('t-back').addEventListener('click', () => { $('m-tour').hidden = true; $('m-sub').hidden = false; });
+$('t-back').addEventListener('click', () => router.show('m-sub'));
 $('t-start').addEventListener('click', () => {
   if (tour.players.length < 2) return;
-  $('m-tour').hidden = true; applyModeDefaults(); buildBracket(tour, mathRng); showTournament();
+  router.hide('m-tour'); applyModeDefaults(); buildBracket(tour, mathRng); showTournament();
 });
-$('m-back').addEventListener('click', () => { $('m-step2').hidden = true; if (match.phase === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); } else $('m-sub').hidden = false; });
+$('m-back').addEventListener('click', () => { if (match.phase === 'paused') { router.show('m-pause'); replay($('m-pause')); } else router.show('m-sub'); });
 let settingsFrom = 'step1';
 function showSettings(from) {
-  settingsFrom = from; $('m-step1').hidden = true; $('m-step2').hidden = true; $('m-pause').hidden = true; $('m-settings').hidden = false; renderSettings();
+  settingsFrom = from; router.show('m-settings'); renderSettings();
 }
 $('m-settings1').addEventListener('click', () => showSettings('step1'));
-$('m-credits1').addEventListener('click', () => { $('m-step1').hidden = true; $('m-credits').hidden = false; $('m-title').textContent = 'Credits'; if (profile && !(profile.stats.secret || {}).credits) secret('credits'); });
-$('m-credits-back').addEventListener('click', () => { $('m-credits').hidden = true; $('m-step1').hidden = false; $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
+$('m-credits1').addEventListener('click', () => { router.show('m-credits'); $('m-title').textContent = 'Credits'; if (profile && !(profile.stats.secret || {}).credits) secret('credits'); });
+$('m-credits-back').addEventListener('click', () => { router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
 $('m-settings2').addEventListener('click', () => showSettings('step2'));
 function settingsBack() {
-  $('m-settings').hidden = true;
-  if (match.phase === 'paused') { $('m-pause').hidden = false; replay($('m-pause')); }
-  else if (settingsFrom === 'step2') { $('m-step2').hidden = false; renderStep2(); }
-  else { $('m-step1').hidden = false; $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
+  if (match.phase === 'paused') { router.show('m-pause'); replay($('m-pause')); }
+  else if (settingsFrom === 'step2') { router.show('m-step2'); renderStep2(); }
+  else { router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
 }
 $('m-settings-back').addEventListener('click', settingsBack);
 $('m-play').addEventListener('click', () => {
@@ -896,34 +786,15 @@ $('m-profile1').addEventListener('click', () => showProfile('step1'));
 });
 $('pf-back').addEventListener('click', () => {
   resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
-  $('m-profile').hidden = true; if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
-  if (profileFrom === 'step2') { $('m-step2').hidden = false; if (mode === 'bot') applyProfileToPlayer1(); applyColors(false); renderStep2(); }
-  else if (profileFrom === 'tour') { $('m-tour').hidden = false; syncTourProfile(); renderTourSetup(); }
-  else { $('m-step1').hidden = false; $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
+  if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
+  if (profileFrom === 'step2') { router.show('m-step2'); if (mode === 'bot') applyProfileToPlayer1(); applyColors(false); renderStep2(); }
+  else if (profileFrom === 'tour') { router.show('m-tour'); syncTourProfile(); renderTourSetup(); }
+  else { router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
   updateProfileButton();
 });
 $('pf-name').addEventListener('input', e => { const v = e.target.value.trim(); if (v) { profile.name = v.slice(0, 18); saveProfile(); if (mode !== '2p') applyProfileToPlayer1(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + profile.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
 $('pf-rnd').addEventListener('click', () => { pfDirty = true; profile.name = randomName(Math.random); saveProfile(); applyProfileToPlayer1(); renderProfile(); });
 $('pf-country').addEventListener('change', e => { profile.country = e.target.value; saveProfile(); });
-// Gefährliche Aktionen: roter Knopf → „Abbrechen" + „Wirklich …" (erst nach 5 s Countdown aktiv)
-const confirmTimers = {};
-function resetConfirmIdle(id) {
-  clearInterval(confirmTimers[id]); delete confirmTimers[id];
-  $(id).hidden = false; $(id + '-cancel').hidden = true; $(id + '-go').hidden = true; $(id + '-go').disabled = true;
-}
-function setupConfirm(id, label, onConfirm) {
-  const go = $(id + '-go');
-  $(id).addEventListener('click', () => {
-    let left = 5; $(id).hidden = true; $(id + '-cancel').hidden = false; go.hidden = false; go.disabled = true; go.textContent = `${label} (${left})`;
-    confirmTimers[id] = setInterval(() => {
-      left--;
-      if (left > 0) { go.textContent = `${label} (${left})`; return; }
-      clearInterval(confirmTimers[id]); delete confirmTimers[id]; go.textContent = label; go.disabled = false;
-    }, 1000);
-  });
-  $(id + '-cancel').addEventListener('click', () => resetConfirmIdle(id));
-  go.addEventListener('click', () => { if (go.disabled) return; resetConfirmIdle(id); onConfirm(); });
-}
 setupConfirm('pf-reset', 'Wirklich zurücksetzen', () => { profile.stats = newProfileStats(); profile.ach = {}; saveProfile(); renderProfile(); toast('Statistiken und Erfolge zurückgesetzt.'); });
 setupConfirm('pf-del', 'Wirklich löschen', () => {
   if (profiles.length < 2) return;
@@ -938,7 +809,7 @@ $('ob-go').addEventListener('click', () => {
   const d = window.__obDraft;
   profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, device: d.device, ball: 'random', country: d.country });
   profiles.push(profile); saveProfile(); applyProfileToPlayer1(); applyColors(true);
-  $('m-onboard').hidden = true; $('m-step1').hidden = false; updateProfileButton(); replay($('m-step1'));
+  router.show('m-step1'); updateProfileButton(); replay($('m-step1'));
   toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
 });
 [1, 2].forEach(i => {
