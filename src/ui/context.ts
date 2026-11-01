@@ -60,6 +60,8 @@ export interface UiActions {
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
+  /** Inventar: Kamera auf die Menü-Figur fahren (`true`) bzw. zurück (`false`). */
+  focusMenuFigure(on: boolean): void;
   /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
   setPurist(v: boolean): void;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */

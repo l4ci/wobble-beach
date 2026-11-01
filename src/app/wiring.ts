@@ -10,7 +10,9 @@ import { updateClouds } from '../fx/clouds';
 import { reactToLanding, updateGimmicks } from '../fx/gimmicks';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
-import { view, resize } from '../render/view';
+import { view, resize, applyCamera, naturalAnchor } from '../render/view';
+import { setCameraTarget, stepCamera, type Camera } from '../game/camera';
+import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
 import { createDebugApi, installDebugHook } from './debug-hook';
@@ -80,7 +82,9 @@ const sinks: EffectSinks = {
   onTournamentDue: () => showTournament(),
 };
 // ---------- Update ----------
+const TICK_MS = 1000 / 60;
 export function step(): void {
+  stepCamera(S.camera, TICK_MS); applyCamera(S.camera.cur);
   stepGame();
   gameOver.render();
 }
@@ -110,7 +114,7 @@ function buildScene(): Scene {
     decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
   };
 }
-export function draw(): void { drawFrame(ctx, buildScene()); }
+export function draw(): void { applyCamera(S.camera.cur); drawFrame(ctx, buildScene()); }
 
 const router = new ScreenRouter();
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
@@ -129,7 +133,7 @@ const uiCtx: UiContext = {
     get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
     twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
   profileActions,
 };
@@ -204,6 +208,14 @@ function openCredits(): void { credits.open(); }
 function backToMainMenu(): void { router.show('m-step1'); mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; }
 function openShop(): void { if (visibleFeatures(S).shop) shop.open(); else backToMainMenu(); }
 function openInventory(): void { if (visibleFeatures(S).inventory) inventory.show(); else backToMainMenu(); }
+/** Zielwerte der Umkleide-Kamera: Fokus auf den Kopf von Blob 0, Figur links (Querformat) bzw. oben (Hochformat) vom Panel. */
+function focusMenuFigure(on: boolean): void {
+  const cam = S.camera, x = blobs[0].x, y = GROUND - 93, portrait = innerHeight > innerWidth;
+  const natural: Camera = { x, y, zoom: 1, ...naturalAnchor(x, y) };
+  const to: Camera = !on ? natural : portrait ? { x, y, zoom: 5.5, ax: 0.5, ay: 0.25 } : { x, y, zoom: 5.5, ax: 0.28, ay: 0.36 };
+  const dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350;
+  setCameraTarget(cam, to, dur, cam.cur.zoom === 1 ? natural : cam.cur);
+}
 /** Puristen-Modus umschalten: Werte bleiben, nur die Sicht wechselt sofort (Skins, Profil-Button, Hauptmenü). */
 function setPurist(v: boolean): void {
   S.purist = v; saveSettings();

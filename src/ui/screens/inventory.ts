@@ -44,7 +44,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     }).join('');
   }
   function show(): void {
-    render(); ctx.router.show('m-inventory'); $('m-title').textContent = 'Inventar';
+    render(); ctx.router.show('m-inventory'); $('m-title').textContent = 'Umkleide'; a.focusMenuFigure(true);
   }
   $('inv-slots').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('button.chip'); if (!b) return;
@@ -52,6 +52,6 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     else if (b.dataset.slot) ctx.profileActions.unequip(b.dataset.slot as ItemSlot);
     render();
   });
-  $('inv-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
+  $('inv-back').addEventListener('click', () => { a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
   return { el, def: INVENTORY_DEF, render, show };
 }
