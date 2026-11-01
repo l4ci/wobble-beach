@@ -289,7 +289,7 @@ export const SCENARIOS: Scenario[] = [
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 2);
+      await tick(page, 25);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
     },
   })),
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },

@@ -61,7 +61,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => value !==
 
 /** Reuse local codecs for normalization; reject invalid envelopes instead of inventing IDs. */
 export function validateDoc(d: SyncDoc): SyncDoc | null {
-  if (!d || typeof d.key !== 'string' || !Number.isFinite(d.updatedAt)) return null;
+  // updatedAt is a safe non-negative integer on both sides (the server stores it as bigint): one rule for client and server.
+  if (!d || typeof d.key !== 'string' || !Number.isSafeInteger(d.updatedAt) || d.updatedAt < 0) return null;
   const match = /^(profile|stats|streak):(.+)$/.exec(d.key);
   if (!match) return null;
   const [, kind, id] = match;

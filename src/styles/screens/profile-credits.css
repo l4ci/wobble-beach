@@ -29,3 +29,48 @@
   .shopitem button{margin-top:6px;font:inherit;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .shopitem button:disabled{opacity:.5;cursor:default}
   .shopitem.owned{opacity:.7}
+
+  /* ===== Inventar = Umkleide: kein Dim, kein Blur, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
+     Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */
+  #menu:has(#m-inventory:not([hidden])){background:none;backdrop-filter:none;-webkit-backdrop-filter:none;justify-content:flex-end;align-items:stretch;pointer-events:none}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap{pointer-events:auto;flex:0 0 43%;width:43%;max-height:none;box-sizing:border-box}
+  @media (orientation:portrait){
+    #menu:has(#m-inventory:not([hidden])){flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}
+    #menu:has(#m-inventory:not([hidden])) .cardwrap{flex:0 0 52%;width:100%;border-radius:28px 28px 0 0;border-bottom-width:0}
+  }
+
+  /* Umkleide: Kategorien links (Hochformat: Reihe oben), Drei-Spalten-Raster mit Kacheln */
+  .inv-body{display:flex;gap:14px;align-items:flex-start;margin:6px 0 10px}
+  .inv-cats{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+  .inv-cat{font:inherit;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:78px;padding:8px 6px;border-radius:16px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-cat .ic{font-size:24px;line-height:1}
+  .inv-cat.on{background:var(--o);color:#fff}
+  .inv-grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .inv-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:16px;border:3px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink)}
+  .inv-tile.on{border-color:var(--o);background:#e8f2ff;box-shadow:0 3px 0 var(--o)}
+  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;text-align:center;position:relative}
+  .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
+  .inv-x{display:flex;align-items:center;justify-content:center;font-size:34px;color:#6b7390}
+  .inv-tile.locked .inv-main canvas{opacity:.55}
+  .inv-lock{font-size:12px;font-weight:700;color:#6b7390}
+  .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .inv-sw{width:20px;height:20px;padding:0;border-radius:50%;border:2px solid var(--ink);cursor:pointer}
+  .inv-sw.dim{opacity:.35}
+  .inv-sw.on{box-shadow:0 0 0 3px var(--sun)}
+  .inv-note{font-size:13px;font-weight:600;color:#6b7390;margin-right:auto}
+  #m-inventory .actions{display:flex;align-items:center;gap:12px}
+  @media (orientation:portrait){
+    .inv-body{flex-direction:column;gap:10px}
+    .inv-cats{flex-direction:row;width:100%}
+    .inv-cat{flex:1;min-width:0}
+    .inv-grid{width:100%}
+  }
+
+  /* Kauf-Leiste der Vorprobe: links unten über der Szene, die Figur bleibt frei */
+  .inv-buybar{position:fixed;left:14px;bottom:14px;z-index:21;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:0 4px 0 var(--ink);font-weight:700}
+  .inv-buybar[hidden]{display:none}
+  .inv-buybar .bp{color:#6b7390;font-size:14px}
+  .inv-buybar button{font:inherit;font-weight:700;font-size:15px;padding:7px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
+  .inv-buybar button:disabled{opacity:.55;cursor:default}
+  @media (orientation:portrait){.inv-buybar{left:10px;right:10px;bottom:auto;top:10px;flex-wrap:wrap}}

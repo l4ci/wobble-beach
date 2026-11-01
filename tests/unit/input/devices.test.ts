@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Device } from '../../../src/storage/types';
-import { devOf, mousePlayer, usesKeys, usesTouch, type DeviceEnv } from '../../../src/input/devices';
+import { devOf, mousePlayer, pointerControlled, usesKeys, usesTouch, type DeviceEnv } from '../../../src/input/devices';
 
 function env(devs: [Device, Device], bots: [boolean, boolean], two: boolean): DeviceEnv {
   return { devs, isBot: i => bots[i], twoHumans: () => two };
@@ -53,5 +53,20 @@ describe('devices: gamepad overlay', () => {
   it('bots ignore the pad overlay', () => {
     const e: DeviceEnv = { ...env(['auto', 'auto'], [true, false], false), pad: () => true };
     expect(devOf(e, 0)).toBe('auto');
+  });
+  describe('pointerControlled', () => {
+    it('false for keys and gamepad humans, bots', () => {
+      expect(pointerControlled(env(['wasd', 'arrows'], [false, false], true))).toBe(false);
+      expect(pointerControlled(env(['wasd', 'auto'], [false, true], false))).toBe(false);
+      expect(pointerControlled({ ...env(['auto', 'auto'], [false, false], true), pad: () => true })).toBe(false);
+    });
+    it('true for mouse, touch or auto on any human side', () => {
+      expect(pointerControlled(env(['mouse', 'arrows'], [false, true], false))).toBe(true);
+      expect(pointerControlled(env(['wasd', 'touch'], [false, false], true))).toBe(true);
+      expect(pointerControlled(env(['auto', 'auto'], [false, true], false))).toBe(true);
+    });
+    it('a bot on a pointer device does not count', () => {
+      expect(pointerControlled(env(['wasd', 'mouse'], [false, true], false))).toBe(false);
+    });
   });
 });
