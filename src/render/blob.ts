@@ -4,7 +4,8 @@ import type { BallState, BlobState, Phase } from '../sim/types';
 import { buildBodyPath } from './skins/body';
 import { drawFace } from './skins/face';
 import { anchorFrames, blobGeometry } from './skins/geometry';
-import type { FaceKind, Skin } from './skins/types';
+import type { FaceKind } from '../game/faces';
+import type { Skin } from './skins/types';
 
 export interface BlobEnv {
   shadows: boolean; frame: number; phase: Phase; ball: BallState; look: { x: number; y: number };

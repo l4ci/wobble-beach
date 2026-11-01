@@ -1,4 +1,5 @@
-import type { FaceKind, PartFrame } from './types';
+import type { FaceKind } from '../../game/faces';
+import type { PartFrame } from './types';
 
 // Geometrie aus docs/design/2026-11-01-wobble-style-round2.html, Ursprung = Augenlinien-Anker (Mitte zwischen den Augen).
 const EYE_X = 8, GAZE = 1.5;

@@ -1,4 +1,4 @@
-import type { FaceKind } from '../render/skins/types';
+import type { FaceKind } from '../game/faces';
 import type { Session } from '../game/state';
 import type { SkinRef } from '../storage/types';
 

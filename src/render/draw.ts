@@ -10,7 +10,8 @@ import { drawBlob } from './blob';
 import { drawSandGimmicks } from './gimmicks';
 import { drawHUD, type HudRules, type HudScene } from './hud';
 import { drawNet } from './net';
-import type { FaceKind, Skin } from './skins/types';
+import type { FaceKind } from '../game/faces';
+import type { Skin } from './skins/types';
 
 export interface SceneRules extends HudRules { maxTouches: number }
 /** Decor state (fx/state arrays, owned and mutated only by fx/ in the tick; render reads them) plus the static sprites the background needs. */
