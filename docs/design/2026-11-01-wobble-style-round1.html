@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wobble-Stil · Runde 1</title>
+<style>body{font:15px/1.45 system-ui,sans-serif;margin:0;padding:24px;background:#f6f3ea;color:#222;max-width:1100px;margin:auto}h2{margin:0 0 4px}.subtitle{color:#555;margin:0 0 18px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.card{background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden;cursor:pointer}.card.selected{outline:3px solid #ff7a1a}.card-image{border-bottom:1px solid #eee}.card-body{padding:10px 14px 14px}.card-body h3{margin:0 0 6px;font-size:16px}.card-body p{margin:0;color:#444;font-size:14px}.section{margin-top:20px}.mockup{display:inline-block;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}.mockup-header{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;padding:6px 10px;border-bottom:1px solid #eee}</style>
+<script>function toggleSelect(el){el.classList.toggle("selected")}</script></head><body>
+<h2>Welche Richtung für die Wobbles?</h2>
+<p class="subtitle">Gleiche Silhouette wie heute (Bauch + Kopf, Squash &amp; Stretch bleibt). Unterschiede: Outline, Fläche, Augen. Klein daneben: Lesbarkeit bei ~50&nbsp;px Spielgröße.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Silhouette aus render/blob.ts: Bauch r31 @ y-31, Kopf r23 @ y-70, Taille quadratisch -->
+    <path id="wob" d="M29.6,-40.2 A31,31 0 1 1 -29.6,-40.2 Q-24,-52 -22.3,-64.3 A23,23 0 1 1 22.3,-64.3 Q24,-52 29.6,-40.2 Z"/>
+    <clipPath id="clipA"><use href="#wob"/></clipPath>
+    <clipPath id="clipD"><use href="#wob"/></clipPath>
+    <clipPath id="clipD2"><use href="#wob"/></clipPath>
+    <radialGradient id="jelly" cx="0.35" cy="0.25" r="0.8">
+      <stop offset="0" stop-color="#ffb066"/><stop offset="0.6" stop-color="#ff7a1a"/><stop offset="1" stop-color="#8c4300"/>
+    </radialGradient>
+  </defs>
+</svg>
+
+<div class="cards">
+
+  <!-- A: Bluey-artig -->
+  <div class="card" data-choice="bluey" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%);padding:8px 0 0">
+      <svg viewBox="-110 -115 240 135" width="100%" height="190">
+        <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".16"/>
+        <g clip-path="url(#clipA)">
+          <use href="#wob" fill="#ff7a1a"/>
+          <ellipse cx="6" cy="-18" rx="40" ry="22" fill="#d9600c"/>
+        </g>
+        <use href="#wob" fill="none" stroke="#a84a06" stroke-width="2.6" stroke-linejoin="round"/>
+        <!-- Augen: dunkle Mandel auf hellem Patch, Glanzpunkt, Lidlinie -->
+        <g transform="translate(9,-72)">
+          <ellipse cx="-8" cy="0" rx="6.5" ry="5.5" fill="#fff3e4"/><ellipse cx="8" cy="0" rx="6.5" ry="5.5" fill="#fff3e4"/>
+          <path d="M-12,1 Q-8,-5 -4,1 Q-8,5 -12,1Z" fill="#241a14"/><path d="M4,1 Q8,-5 12,1 Q8,5 4,1Z" fill="#241a14"/>
+          <circle cx="-7" cy="-1" r="1.3" fill="#fff"/><circle cx="9" cy="-1" r="1.3" fill="#fff"/>
+          <path d="M-13,-4 Q-8,-7 -3,-4" fill="none" stroke="#a84a06" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M3,-4 Q8,-7 13,-4" fill="none" stroke="#a84a06" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+        <path d="M4,-58 Q9,-53 14,-58" fill="none" stroke="#a84a06" stroke-width="2" stroke-linecap="round"/>
+        <!-- klein -->
+        <g transform="translate(92,0) scale(.5)">
+          <g clip-path="url(#clipA)"><use href="#wob" fill="#2f8cff"/><ellipse cx="-6" cy="-18" rx="40" ry="22" fill="#1f63c4"/></g>
+          <use href="#wob" fill="none" stroke="#143f85" stroke-width="5" stroke-linejoin="round"/>
+          <g transform="translate(-9,-72)"><ellipse cx="-8" cy="0" rx="6.5" ry="5.5" fill="#eaf3ff"/><ellipse cx="8" cy="0" rx="6.5" ry="5.5" fill="#eaf3ff"/><path d="M-12,1 Q-8,-5 -4,1 Q-8,5 -12,1Z" fill="#14202e"/><path d="M4,1 Q8,-5 12,1 Q8,5 4,1Z" fill="#14202e"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>A · Bluey-artig</h3>
+      <p>Dünne Outline im dunkleren Ton der Füllfarbe (kein Schwarz), flache Fläche, eine Schattenbahn unten, dunkle Mandelaugen mit Glanzpunkt und Lidlinie. Ruhig, „Serie“-Look.</p>
+    </div>
+  </div>
+
+  <!-- B: Kawaii / Chibi -->
+  <div class="card" data-choice="kawaii" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%);padding:8px 0 0">
+      <svg viewBox="-110 -115 240 135" width="100%" height="190">
+        <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".16"/>
+        <use href="#wob" fill="#ff9a52" stroke="#e0742c" stroke-width="3.2" stroke-linejoin="round"/>
+        <ellipse cx="-9" cy="-84" rx="8" ry="4.5" transform="rotate(-30 -9 -84)" fill="#fff" opacity=".8"/>
+        <!-- große glänzende Augen, Wangen, Mini-Mund -->
+        <g transform="translate(9,-70)">
+          <ellipse cx="-8" cy="0" rx="6.5" ry="8" fill="#fff"/><ellipse cx="8" cy="0" rx="6.5" ry="8" fill="#fff"/>
+          <ellipse cx="-7" cy="1" rx="4.6" ry="6" fill="#2a1a2e"/><ellipse cx="9" cy="1" rx="4.6" ry="6" fill="#2a1a2e"/>
+          <circle cx="-9" cy="-2" r="2" fill="#fff"/><circle cx="7" cy="-2" r="2" fill="#fff"/>
+          <circle cx="-5.5" cy="3.5" r="1" fill="#fff"/><circle cx="10.5" cy="3.5" r="1" fill="#fff"/>
+          <ellipse cx="-17" cy="8" rx="4" ry="2.4" fill="#ff6b8a" opacity=".55"/><ellipse cx="17" cy="8" rx="4" ry="2.4" fill="#ff6b8a" opacity=".55"/>
+        </g>
+        <path d="M7,-57 Q9,-54 11,-57" fill="none" stroke="#7a3a12" stroke-width="1.8" stroke-linecap="round"/>
+        <g transform="translate(92,0) scale(.5)">
+          <use href="#wob" fill="#6fb0ff" stroke="#2f73d6" stroke-width="6.4" stroke-linejoin="round"/>
+          <g transform="translate(-9,-70)"><ellipse cx="-8" cy="0" rx="6.5" ry="8" fill="#fff"/><ellipse cx="8" cy="0" rx="6.5" ry="8" fill="#fff"/><ellipse cx="-9" cy="1" rx="4.6" ry="6" fill="#1a2030"/><ellipse cx="7" cy="1" rx="4.6" ry="6" fill="#1a2030"/><circle cx="-11" cy="-2" r="2" fill="#fff"/><circle cx="5" cy="-2" r="2" fill="#fff"/></g>
+        </g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>B · Kawaii / Chibi</h3>
+      <p>Pastellige Fläche, weiche farbige Linie, große glänzende Augen mit zwei Lichtpunkten, Wangenröte, winziger Mund. Am nächsten am heutigen „Blob“, aber ohne Gelee.</p>
+    </div>
+  </div>
+
+  <!-- C: Thick-Line (Adventure Time / Steven Universe) -->
+  <div class="card" data-choice="thickline" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%);padding:8px 0 0">
+      <svg viewBox="-110 -115 240 135" width="100%" height="190">
+        <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".16"/>
+        <use href="#wob" fill="#ff7a1a" stroke="#1c1c1c" stroke-width="4.6" stroke-linejoin="round"/>
+        <!-- Punktaugen + einfache Mundkurve -->
+        <circle cx="2" cy="-73" r="3" fill="#1c1c1c"/><circle cx="16" cy="-73" r="3" fill="#1c1c1c"/>
+        <path d="M3,-61 Q9,-54 15,-61" fill="none" stroke="#1c1c1c" stroke-width="2.6" stroke-linecap="round"/>
+        <g transform="translate(92,0) scale(.5)">
+          <use href="#wob" fill="#2f8cff" stroke="#1c1c1c" stroke-width="9" stroke-linejoin="round"/>
+          <circle cx="-16" cy="-73" r="3.2" fill="#1c1c1c"/><circle cx="-2" cy="-73" r="3.2" fill="#1c1c1c"/>
+          <path d="M-15,-61 Q-9,-55 -3,-61" fill="none" stroke="#1c1c1c" stroke-width="3" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>C · Dicke Linie (Adventure Time)</h3>
+      <p>Gleichmäßige dunkle Kontur, keine Schattierung, Punktaugen, eine Mundkurve. Liest sich bei 50&nbsp;px am besten und verträgt stark übertriebenes Squash&nbsp;&amp;&nbsp;Stretch.</p>
+    </div>
+  </div>
+
+  <!-- D: Lineless Flat -->
+  <div class="card" data-choice="lineless" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%);padding:8px 0 0">
+      <svg viewBox="-110 -115 240 135" width="100%" height="190">
+        <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".16"/>
+        <g clip-path="url(#clipD)">
+          <use href="#wob" fill="#ff7a1a"/>
+          <ellipse cx="8" cy="-14" rx="42" ry="24" fill="#d9600c"/>
+          <ellipse cx="-12" cy="-80" rx="9" ry="5" transform="rotate(-25 -12 -80)" fill="#fff" opacity=".7"/>
+        </g>
+        <!-- Visier-artige Augenfläche + zwei Punkte -->
+        <rect x="-4" y="-78" width="26" height="11" rx="5.5" fill="#fff8ee"/>
+        <circle cx="4" cy="-72.5" r="2.4" fill="#2a1a14"/><circle cx="14" cy="-72.5" r="2.4" fill="#2a1a14"/>
+        <g transform="translate(92,0) scale(.5)">
+          <g clip-path="url(#clipD2)"><use href="#wob" fill="#2f8cff"/><ellipse cx="-8" cy="-14" rx="42" ry="24" fill="#1f63c4"/></g>
+          <rect x="-22" y="-78" width="26" height="11" rx="5.5" fill="#f0f7ff"/><circle cx="-14" cy="-72.5" r="2.6" fill="#101826"/><circle cx="-4" cy="-72.5" r="2.6" fill="#101826"/>
+        </g>
+      </svg>
+    </div>
+    <div class="card-body">
+      <h3>D · Lineless Flat (Among Us)</h3>
+      <p>Keine Kontur: Silhouette, eine Schattensichel, ein weißer Glanz. Augen als Fläche mit zwei Punkten. Minimal, am billigsten zu zeichnen; Kontrolle, ob eine Linie überhaupt nötig ist.</p>
+    </div>
+  </div>
+
+</div>
+
+<div class="section">
+  <div class="mockup">
+    <div class="mockup-header">Zum Vergleich: heute (Gelee)</div>
+    <div class="mockup-body" style="background:linear-gradient(#bfe9ff 0 62%,#f3dca3 62%);padding:6px 0 0">
+      <svg viewBox="-60 -115 120 135" width="120" height="135">
+        <ellipse cx="0" cy="4" rx="26" ry="5.5" fill="#000" opacity=".18"/>
+        <use href="#wob" fill="url(#jelly)"/>
+        <ellipse cx="1" cy="-82" rx="7" ry="4" transform="rotate(-34 1 -82)" fill="#fff" opacity=".35"/>
+        <circle cx="2" cy="-72" r="5.5" fill="#fff"/><circle cx="16" cy="-72" r="5.5" fill="#fff"/>
+        <circle cx="4" cy="-71" r="2.6" fill="#111"/><circle cx="18" cy="-71" r="2.6" fill="#111"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle">Klick wählt an (Mehrfachauswahl ok). Sag im Terminal, was dich an welcher Variante anzieht oder stört.</p>
+</body></html>
