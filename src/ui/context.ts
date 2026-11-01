@@ -7,6 +7,7 @@ import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
+import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
 
 /**
@@ -110,6 +111,7 @@ export interface ScreenRegistry {
   readonly tournamentSetup: TournamentSetupHandle;
   readonly gameOver: ScreenHandle;
   readonly shop: ShopHandle;
+  readonly modeSelect: ScreenHandle;
 }
 
 export interface UiContext {
@@ -121,9 +123,22 @@ export interface UiContext {
   screens: ScreenRegistry;
   hasFine: boolean;
   hasCoarse: boolean;
+  /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
+  deviceEnv(): TwoPlayerEnv;
 }
 
 export const menuEl = $('menu');
 export const menuBtn = $('menubtn');
 export const hasFine = matchMedia('(any-pointer:fine)').matches;
 export const hasCoarse = matchMedia('(any-pointer:coarse)').matches;
+
+/** Sammelt die Browser-Abfragen für `twoPlayerLock` (nur hier, nie in der reinen Funktion). */
+export function deviceEnv(): TwoPlayerEnv {
+  const fine = matchMedia('(any-pointer:fine)').matches || matchMedia('(any-hover:hover)').matches;
+  const pads = navigator.getGamepads?.() ?? [];
+  return {
+    coarseOnly: matchMedia('(any-pointer:coarse)').matches && !fine,
+    shortSide: Math.min(innerWidth, innerHeight),
+    gamepads: pads.reduce((n, g) => n + (g?.connected ? 1 : 0), 0),
+  };
+}
