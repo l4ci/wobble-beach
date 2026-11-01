@@ -362,6 +362,62 @@ describe('SyncingRepository profiles and stats', () => {
     expect(await inner.loadStreak(2)).toEqual({ cur: 6, best: 6 });
   });
 
+  it('an unreadable settlement keeps the replaced proof: the stored 9000 body goes out at 9000 after a failed 10000 write', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env, restart } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed 1000
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 5000 });
+    env.now = 9000;
+    fail.get = k => k === 'bv.streak.2'; // confirmation read fails, write succeeds
+    expect(await repo.saveStreak(2, { cur: 6, best: 6 })).toEqual({ ok: true });
+    env.now = 10000;
+    fail.set = k => k === 'bv.streak.2'; // settlement read still fails, and so does the write
+    expect(await repo.saveStreak(2, { cur: 7, best: 7 })).toEqual({ ok: false, reason: 'local' });
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2']).toMatchObject({ t: 10000, pending: true, prev: 1000, proofs: [{ t: 9000 }] });
+    fail.get = () => false; fail.set = () => false;
+    await restart().flush(); // the proofs survive a reload
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
+    expect(transport.server.get('streak:2')!.updatedAt).toBe(9000);
+  });
+
+  it('an unreadable settlement followed by a successful write: the body matches the newest proof and goes out at 10000', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush();
+    transport.server.set('streak:2', { key: 'streak:2', body: { cur: 3, best: 3 }, updatedAt: 5000 });
+    env.now = 9000;
+    fail.get = k => k === 'bv.streak.2';
+    await repo.saveStreak(2, { cur: 6, best: 6 });
+    env.now = 10000;
+    expect(await repo.saveStreak(2, { cur: 7, best: 7 })).toEqual({ ok: true }); // settlement and confirmation reads fail
+    fail.get = () => false;
+    await repo.flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 7, best: 7 }, updatedAt: 10000 }]);
+  });
+
+  it('a chain of two unreadable settlements resolves on the next successful read', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const { repo, transport, env } = setup({ meta });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await repo.flush(); // confirmed 1000
+    env.now = 9000;
+    fail.get = k => k === 'bv.streak.2';
+    await repo.saveStreak(2, { cur: 6, best: 6 }); // stored, unconfirmed
+    fail.set = k => k === 'bv.streak.2';
+    env.now = 10000; await repo.saveStreak(2, { cur: 7, best: 7 });
+    env.now = 11000; await repo.saveStreak(2, { cur: 8, best: 8 });
+    const stamp = () => JSON.parse(meta.m.get('bv.sync')!).stamps['streak:2'];
+    expect(stamp()).toMatchObject({ t: 11000, prev: 1000, proofs: [{ t: 10000 }, { t: 9000 }] });
+    fail.get = () => false; // readable again; the next write still fails
+    env.now = 12000; await repo.saveStreak(2, { cur: 9, best: 9 });
+    expect(stamp()).toEqual({ t: 12000, pending: true, h: expect.any(String), prev: 9000 });
+    fail.set = () => false;
+    await repo.flush();
+    expect(transport.pushes.at(-1)).toEqual([{ key: 'streak:2', body: { cur: 6, best: 6 }, updatedAt: 9000 }]);
+  });
+
   it('a pending profile write still proves after another profile save rewrites the list with normalised entries', async () => {
     const { kv: meta, fail } = brittleKv();
     const { repo, transport, env } = setup({ meta });

@@ -18,10 +18,12 @@ export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
  * A document's `updatedAt`, written into `bv.sync` together with its mark, before the document itself.
  * Pending (`pending: true`): the write is announced but not confirmed; `h` is the proof hash (`docHash`) of the
  * intended body (`'del'` for a deletion), so the stored body proves whether the write happened, whatever later list
- * rewrites did to its serialisation. `prev` is the last confirmed `t` of the key, if the outbox had one. Confirmed: `h` is the hash of the body
- * that was written (`'del'` for a removal).
+ * rewrites did to its serialisation. `prev` is the last confirmed `t` of the key, if the outbox had one. `proofs` holds
+ * older pending writes, newest first, that were replaced while the stored body could not be read (unresolved: any of
+ * them may be what is stored). Confirmed: `h` is the hash of the body that was written (`'del'` for a removal).
  */
-interface Stamp { t: number; h: string; pending?: true; prev?: number }
+interface Proof { t: number; h: string }
+interface Stamp extends Proof { pending?: true; prev?: number; proofs?: Proof[] }
 /** `h`: hash of the intended stored body, `'del'` for a deletion. */
 interface Change { key: DocKey; h: string }
 /** Raw local state of a document: a parsed body, absent (tombstone), or unreadable (skipped this push). */
@@ -33,6 +35,7 @@ const BACKOFF_MAX_MS = 5 * 60 * 1000;
 const FAILING_AFTER = 5;
 const DOC_KEY = /^(profile|stats|streak):/;
 const DEL = 'del';
+const MAX_PROOFS = 8;
 
 /**
  * Writes locally first (the inner repository is the source of truth) and pushes the current local content of every
@@ -143,15 +146,19 @@ export class SyncingRepository implements SaveRepository {
    */
   private async guarded(changes: Change[], write: () => Promise<SaveResult>): Promise<SaveResult> {
     if (changes.length === 0) return write();
-    // Settle a pending stamp before replacing it: if the stored body proves its write, its `t` becomes the new `prev`.
+    // Settle a pending stamp before replacing it: the proof the stored body matches becomes the new `prev`. If the body
+    // cannot be read, the old proofs travel along unresolved.
     const pendingKeys = changes.map(c => c.key).filter(k => this.stamps.get(k)?.pending);
     const raw = pendingKeys.length > 0 ? this.readRaw(pendingKeys) : new Map<DocKey, Raw>();
     for (const { key, h } of changes) {
       this.dirty.set(key, ++this.seq);
-      const old = this.stamps.get(key);
-      const proven = !!old?.pending && proves(key, raw.get(key), old.h);
-      const prev = old?.pending && !proven ? old.prev : old?.t;
-      this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}) });
+      const old = this.stamps.get(key), r = raw.get(key);
+      let prev = old?.t, proofs: Proof[] = [];
+      if (old?.pending) {
+        if (r === undefined || r === 'skip') { prev = old.prev; proofs = [{ t: old.t, h: old.h }, ...(old.proofs ?? [])].slice(0, MAX_PROOFS); }
+        else { const s = resolve(key, old, r); prev = s.pending ? s.prev : s.t; }
+      }
+      this.stamps.set(key, { t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}) });
     }
     if (!this.writeOutbox()) return { ok: false, reason: 'local' };
     const r = await write();
@@ -163,14 +170,15 @@ export class SyncingRepository implements SaveRepository {
   }
 
   /**
-   * Confirm pending stamps whose intended body is now stored (best effort: a pending stamp left behind is proven or
-   * disproven against the stored body at push time).
+   * Resolve pending stamps against what is now stored: a match on the own proof confirms it, a match on an older proof
+   * becomes `prev`, the remaining proofs are dropped. Best effort: an unreadable key stays pending with all its proofs,
+   * which the push resolves the same way.
    */
   private confirm(keys: DocKey[]): void {
     const raw = this.readRaw(keys);
     for (const key of keys) {
       const s = this.stamps.get(key), r = raw.get(key);
-      if (s?.pending && proves(key, r, s.h)) this.stamps.set(key, { t: s.t, h: s.h });
+      if (s?.pending && r !== undefined && r !== 'skip') this.stamps.set(key, resolve(key, s, r));
     }
     this.writeOutbox();
   }
@@ -209,6 +217,8 @@ export class SyncingRepository implements SaveRepository {
    * 3. after the document write, before confirmation: the stored body matches the pending hash, so it goes out with its `t`.
    * 4. after confirmation: the body goes out with its save-time `t`; after a removal, the tombstone with its delete-time `t`.
    * 5. after the push, before the ack is persisted: the same body and `t` again, a server no-op. Unreadable keys are skipped.
+   * A save that cannot read the stored body keeps the replaced pending proofs (newest first) so 2/3 still hold. The list
+   * is capped at MAX_PROOFS: storage that repeatedly cannot be read cannot be written either, so the chain stays short.
    */
 
   /** Under the lock: no save can sit between a mark and its document, so every pending stamp here is a leftover. */
@@ -327,8 +337,9 @@ export class SyncingRepository implements SaveRepository {
     const s = this.stamps.get(key);
     if (!s?.pending) return null;
     const r = this.readRaw([key]).get(key);
-    if (r === undefined || r === 'skip' || !proves(key, r, s.h)) return null;
-    return { key, body: r === null ? null : r.body, updatedAt: s.t };
+    if (r === undefined || r === 'skip') return null;
+    const t = provenT(s, docHash(key, r === null ? null : r.body));
+    return t === undefined ? null : { key, body: r === null ? null : r.body, updatedAt: t };
   }
 
   /** Marked keys whose local body fails validation: kept marked and skipped by every push until they change. */
@@ -443,8 +454,22 @@ const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typ
  */
 function pushTime(s: Stamp | undefined, h: string): number {
   if (!s) return 0;
-  if (!s.pending || s.h === h) return s.t;
-  return s.prev ?? 0;
+  if (!s.pending) return s.t;
+  return provenT(s, h) ?? s.prev ?? 0;
+}
+
+/** `t` of the newest pending write (own, then unresolved older proofs) whose body hash is `h`. */
+function provenT(s: Stamp, h: string): number | undefined {
+  if (s.h === h) return s.t;
+  return s.proofs?.find(p => p.h === h)?.t;
+}
+
+/** A pending stamp resolved against a readable stored body: confirmed if it proves its own write, else proofs dropped. */
+function resolve(key: DocKey, s: Stamp, r: { body: unknown } | null): Stamp {
+  const h = docHash(key, r === null ? null : r.body);
+  if (s.h === h) return { t: s.t, h };
+  const prev = provenT(s, h) ?? s.prev;
+  return { t: s.t, h: s.h, pending: true, ...(prev !== undefined ? { prev } : {}) };
 }
 
 /**
@@ -457,8 +482,6 @@ function docHash(key: DocKey, body: unknown): string {
   return hash(canonical(validateDoc({ key, body, updatedAt: 0 })?.body ?? body));
 }
 
-/** Whether a raw read shows the body a pending stamp announced (absence for a deletion). */
-const proves = (key: DocKey, r: Raw | undefined, h: string): boolean => r !== undefined && r !== 'skip' && docHash(key, r === null ? null : r.body) === h;
 
 /** JSON value with object keys sorted recursively, so property order never changes the hash. */
 function canonical(v: unknown): unknown {
@@ -474,6 +497,11 @@ function readStamp(v: unknown): Stamp | null {
   if (v.pending !== true) return { t, h: v.h };
   const s: Stamp = { t, h: v.h, pending: true };
   if (Number.isFinite(v.prev)) s.prev = v.prev as number;
+  if (Array.isArray(v.proofs)) {
+    const proofs = v.proofs.filter((p): p is Proof => isRecord(p) && Number.isFinite(p.t) && typeof p.h === 'string')
+      .slice(0, MAX_PROOFS).map(p => ({ t: p.t, h: p.h }));
+    if (proofs.length) s.proofs = proofs;
+  }
   return s;
 }
 
