@@ -1,0 +1,37 @@
+import type { UiContext } from '../context';
+import type { ScreenDef } from '../router';
+import { $ } from '../dom';
+import { insertScreen, type ScreenHandle } from './types';
+
+const HTML = `<div id="m-step1">
+    <div class="logo head fly">Wobble<br>Beach<small>BEACH VOLLEY · v0.1.0</small></div>
+    <div class="stack">
+      <button class="pfpill fly" id="m-profile1"><i></i><span>Profil</span></button>
+      <button class="play fly" id="m-playbig">SPIELEN</button>
+      <div class="sub fly d1">
+        <button data-quick="bot"><span>🤖 Gegen Bot</span></button>
+        <button data-quick="2p"><span>👥 2 Spieler</span></button>
+        <button data-quick="tournament"><span>🏆 Turnier</span></button>
+        <button class="dim"><span>🌐 Online · bald</span></button>
+      </div>
+    </div>
+    <button class="credlink" id="m-credits1">Credits</button>
+    <div class="dock fly d2">
+      <button id="m-settings1" title="Einstellungen"><svg class="gear" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
+      <button id="m-ach1" title="Erfolge">🏆</button>
+    </div>
+  </div>`;
+
+export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary: 'm-playbig' };
+
+/** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
+export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
+  const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  $('m-playbig').addEventListener('click', () => ctx.router.show('m-sub'));
+  el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => { const t = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (t) t.click(); }));
+  $('m-ach1').addEventListener('click', () => ctx.actions.showProfile('step1', 'ach'));
+  $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
+  $('m-settings1').addEventListener('click', () => ctx.actions.showSettings('step1'));
+  $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
+  return { el, def: MAIN_MENU_DEF, render() {} };
+}

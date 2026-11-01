@@ -1,17 +1,76 @@
 import type { ScreenRouter } from './router';
 import { $ } from './dom';
+import type { ColorName } from '../data/colors';
+import type { CustomRules, GameMode } from '../config/rules';
+import type { Device, Profile, ProfileRef } from '../storage/types';
+import type { Tournament } from '../tournament/model';
+import type { ScreenHandle } from './screens/types';
+import type { TournamentSetupHandle } from './screens/tournament-setup';
 
-/** Live read-only view of the app.js globals the UI components read. Tasks 14/15 extend it. */
+/**
+ * Live view of the app.js globals the UI reads (getters, always current). Arrays and objects
+ * (`devs`, `playerNames`, `coopProf`, `custom`, `tour`) are the live originals and are mutated in
+ * place; primitives are written through the typed setters. Task 16 moves this state into game/.
+ */
 export interface SessionView {
-  readonly profile: { name: string; color: string; country: string } | null;
-  readonly tour: { stage: string; cur: unknown };
+  readonly profile: Profile | null;
+  readonly profiles: readonly Profile[];
+  readonly tour: Tournament;
   readonly phase: string;
+  readonly mode: GameMode;
+  readonly setsMode: 1 | 3;
+  readonly turbo: boolean;
+  readonly level: number;
+  readonly playerColor: ColorName | 'random';
+  readonly botColorChoice: ColorName | 'random';
+  readonly ballChoice: number | 'random';
+  readonly menuMode: 'start' | 'pause';
+  readonly custom: CustomRules;
+  readonly devs: [Device, Device];
+  readonly playerNames: [string, string];
+  readonly coopProf: [ProfileRef, ProfileRef];
   twoHumans(): boolean;
+  profileById(id: ProfileRef | undefined): Profile | null;
+  profileAt(i: number): Profile | null;
+  blobColor(i: number): string;
+  setMode(m: GameMode): void;
+  setSetsMode(v: 1 | 3): void;
+  /** Also derives the target score (10 with turbo, else 15). */
+  setTurbo(v: boolean): void;
+  setLevel(v: number): void;
+  setPlayerColor(v: ColorName | 'random'): void;
+  setBotColorChoice(v: ColorName | 'random'): void;
+}
+
+/** Commands the screens trigger that still live in app.js (game flow, profile and settings views). */
+export interface UiActions {
+  saveSettings(): void;
+  applyColors(reroll: boolean): void;
+  applyCoopProfiles(): void;
+  applyBallChoice(v: number | 'random'): void;
+  applyModeDefaults(): void;
+  showProfile(from: string, tab?: string): void;
+  showSettings(from: string): void;
+  openCredits(): void;
+  resumeGame(): void;
+  /** "ANPFIFF!" / "WEITER": resume when paused, else start a new game. */
+  startMatch(): void;
+  /** Back to the main menu and reset the running match. */
+  toMainMenu(): void;
+  showTournament(): void;
+}
+
+/** Handles of the mounted screens, filled by each `mount*` so screens can call each other lazily. */
+export interface ScreenRegistry {
+  matchSetup?: ScreenHandle;
+  tournamentSetup?: TournamentSetupHandle;
 }
 
 export interface UiContext {
   router: ScreenRouter;
   session: SessionView;
+  actions: UiActions;
+  screens: ScreenRegistry;
   hasFine: boolean;
   hasCoarse: boolean;
 }

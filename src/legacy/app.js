@@ -5,7 +5,7 @@ import * as R from '../config/rules';
 import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { mathRng } from '../sim/rng';
 import { newTournament, newPlayerStats } from '../tournament/model';
-import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, roundName, tourRandomColors } from '../tournament/bracket';
+import { buildBracket, isEliminated, nextMatch, podium, roundName, tourRandomColors } from '../tournament/bracket';
 import { tourRecord as tourRecordPure } from '../tournament/record';
 import { CUSTOM_DEFAULT } from '../config/rules';
 import { COLORS } from '../data/colors';
@@ -40,10 +40,14 @@ import { createMenuKeyboard } from '../ui/keyboard-nav';
 import { chips, configureChips } from '../ui/components/chips';
 import { toast } from '../ui/components/toast';
 import { setupConfirm, resetConfirmIdle } from '../ui/components/confirm';
-import { renderSlot, flagOf } from '../ui/components/slot';
-import { deviceOptions } from '../ui/components/device-options';
+import { flagOf } from '../ui/components/slot';
 import { ballOptions } from '../ui/components/ball-options';
 import { colorOptions } from '../ui/components/color-options';
+import { mountMainMenu } from '../ui/screens/main-menu';
+import { mountModeSelect } from '../ui/screens/mode-select';
+import { mountMatchSetup } from '../ui/screens/match-setup';
+import { mountTournamentSetup, DEV_LABEL, devListTour } from '../ui/screens/tournament-setup';
+import { mountPause } from '../ui/screens/pause';
 const repo = new LocalStorageRepository(() => newId(mathRng));
 // ---------- Konstanten ----------
 let BALL_R = 24;   // mutable: applyCustomRules()
@@ -255,16 +259,35 @@ function startOrRestart() {
 }
 // ---------- Screens & Tastatur-Navigation im Menü ----------
 const router = new ScreenRouter();
+// Zugriff der UI auf die Globals: lebende Getter, Primitive nur über typisierte Setter (Task 16 verschiebt den Zustand nach game/)
+const uiCtx = {
+  router, hasFine, hasCoarse, screens: {},
+  session: {
+    get profile() { return profile; }, get profiles() { return profiles; }, get tour() { return tour; }, get phase() { return match.phase; },
+    get mode() { return mode; }, get setsMode() { return setsMode; }, get turbo() { return turbo; }, get level() { return level; },
+    get playerColor() { return playerColor; }, get botColorChoice() { return botColorChoice; }, get ballChoice() { return ballChoice; },
+    get menuMode() { return menuMode; }, get custom() { return custom; }, get devs() { return devs; }, get playerNames() { return playerNames; }, get coopProf() { return coopProf; },
+    twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+    setMode: v => { mode = v; }, setSetsMode: v => { setsMode = v; }, setTurbo: v => { turbo = v; targetScore = v ? 10 : 15; },
+    setLevel: v => { level = v; }, setPlayerColor: v => { playerColor = v; }, setBotColorChoice: v => { botColorChoice = v; },
+  },
+  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults, showProfile, showSettings, openCredits, resumeGame, startMatch, toMainMenu, showTournament },
+};
+// Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
+const mainMenu = mountMainMenu(menuEl, uiCtx);
+const modeSelect = mountModeSelect(menuEl, uiCtx);
+const matchSetup = mountMatchSetup(menuEl, uiCtx);
+const tournamentSetup = mountTournamentSetup(menuEl, uiCtx);
+const pauseMenu = mountPause(menuEl, uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register({ id: 'tour', group: 'overlay', primary: 't-go' }, {
   get hidden() { return $('tour').classList.contains('hidden'); },
   set hidden(v) { $('tour').classList.toggle('hidden', v); },
 });
-for (const [id, primary] of [['m-onboard', 'ob-go'], ['m-profile', 'pf-back'], ['m-settings', 'm-settings-back'], ['m-credits', 'm-credits-back'], ['m-tour', 't-start'], ['m-step2', 'm-play'], ['m-pause', 'p-resume'], ['m-sub', root => root.querySelector('.modebtn:not(.soon)')], ['m-step1', 'm-playbig']]) {
+for (const [id, primary] of [['m-onboard', 'ob-go'], ['m-profile', 'pf-back'], ['m-settings', 'm-settings-back'], ['m-credits', 'm-credits-back']]) {
   router.register({ id, group: 'menu', primary }, $(id));
 }
-// Lesende Sicht auf die Globals für die UI-Komponenten (Getter, immer live)
-const uiCtx = { router, hasFine, hasCoarse, session: { get profile() { return profile; }, get tour() { return tour; }, get phase() { return match.phase; }, twoHumans } };
+for (const s of [tournamentSetup, matchSetup, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
 // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
 function menuBack() {
   const id = router.visible(); if (!id) return;
@@ -450,56 +473,6 @@ function tourSeeds() { return tour.players.map(p => ({ name: p.name, color: p.co
 function saveSettings() { void repo.saveSettings(collectSettings(), tourSeeds()); }
 
 // ---------- Turnier ----------
-const DEV_LABEL = { mouse: '🖱 Maus', wasd: '⌨ WASD', arrows: '⌨ ← ↑ →', touch: '👆 Touch' };
-function devListTour() { const o = []; if (hasFine) o.push('mouse', 'wasd', 'arrows'); if (hasCoarse) o.push('touch'); return o.length ? o : ['touch']; }
-function tourProfilePlayer(p) { p = p || profile; return { name: p.name, color: p.color, device: (p.device === 'auto') ? (hasFine ? 'wasd' : 'touch') : p.device, stats: newPlayerStats(), profileId: p.id }; }
-function syncTourProfile() {   // Profil-Slots mit den aktuellen Profildaten abgleichen; gelöschte Profile lösen
-  for (const pl of tour.players) {
-    if (pl.profileId === '__active') pl.profileId = profile ? profile.id : null;
-    if (!pl.profileId) continue;
-    const p = profileById(pl.profileId);
-    if (!p) { pl.profileId = null; continue; }
-    pl.name = p.name; pl.color = p.color; if (!pl.device) pl.device = tourProfilePlayer(p).device;
-  }
-  dedupeTourColors(tour.players);
-}
-function addTourPlayer() {
-  const n = tour.players.length, keys = Object.keys(COLORS);
-  const used = new Set(tour.players.map(p => p.color));
-  const color = keys.find(k => !used.has(k)) || keys[Math.floor(Math.random() * keys.length)];
-  const dl = devListTour(), device = dl[n % dl.length];
-  tour.players.push({ name: randomName(Math.random), color, device, stats: newPlayerStats(), profileId: null });
-  saveSettings(); renderTourSetup();
-}
-function renderTourSetup() {
-  const n = tour.players.length;
-  $('t-head').innerHTML = `Turnier<small>${n} Spieler · ${tour.format === 'double' ? 'Double' : 'Single'} Elimination</small>`;
-  chips($('t-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], setsMode, v => setsMode = v);
-  chips($('t-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], turbo, v => { turbo = v; targetScore = v ? 10 : 15; });
-  chips($('t-format'), [{ value: 'single', label: 'Single Elimination' }, { value: 'double', label: 'Double Elimination' }], tour.format, v => tour.format = v);
-  chips($('t-ball'), ballOptions(uiCtx), ballChoice, applyBallChoice);
-  const box = $('t-players'); box.innerHTML = '';
-  const rnd = tourRandomColors(tour.players), devl = devListTour();
-  tour.players.forEach((pl, i) => {
-    const p = profileById(pl.profileId);
-    const colors = rnd ? [{ value: pl.color, label: '🎲', title: 'Mehr Spieler als Farben – jeder bekommt pro Spiel eine Zufallsfarbe' }]
-      : Object.keys(COLORS).map(k => ({ value: k, label: '', color: COLORS[k][0], title: k, disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
-    box.appendChild(renderSlot(uiCtx, {
-      label: 'Spieler ' + (i + 1), profile: p,
-      onEdit: p === profile ? () => showProfile('tour') : null,
-      onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; saveSettings(); renderTourSetup(); },
-      name: pl.name, onName: v => { if (v) { pl.name = v; saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); saveSettings(); renderTourSetup(); },
-      colors, color: pl.color, onColor: v => { pl.color = v; },
-      profiles: profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
-      onAttach: v => { const q = profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(tour.players); },
-      devOpts: devl.length > 1 ? devl.map(d => ({ value: d, label: DEV_LABEL[d] })) : null, device: pl.device, onDevice: v => { pl.device = v; },
-      onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); saveSettings(); renderTourSetup(); } : null
-    }));
-  });
-  const add = document.createElement('button'); add.className = 'slot add'; add.textContent = '+ Spieler'; add.addEventListener('click', addTourPlayer); box.appendChild(add);
-  $('t-start').disabled = n < 2;
-  $('t-start').textContent = n < 2 ? 'MINDESTENS 2 SPIELER' : 'TURNIER STARTEN';
-}
 function matchObj(m) { return { a: tour.players[m.a], b: tour.players[m.b], m }; }
 function tourRecord(winIdx, ms) {
   tourRecordPure(tour, { winIdx, score: match.score, sets: match.sets, setsMode, stats: ms });
@@ -572,7 +545,7 @@ function renderTournament() {
     $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">Nächstes Spiel · ${esc(nm.label)}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
     [nm.a, nm.b].forEach((pid, idx) => {
       const p = tour.players[pid];
-      chips($('t-dev-' + idx), devListTour().map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, v => { p.device = v; renderTournament(); });
+      chips($('t-dev-' + idx), devListTour(uiCtx).map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, v => { p.device = v; renderTournament(); });
     });
     go.textContent = 'SPIEL STARTEN'; go.title = ''; go.disabled = false;
     go.onclick = () => { tour.cur = matchObj(nm); router.hide('tour'); menuBtn.classList.remove('hidden'); newGame(); };
@@ -590,101 +563,11 @@ configureChips({ afterPick(el) {
   if (el.closest('#tour')) return;
   if (el.closest('#m-onboard')) renderOnboard();
   else if (el.closest('#m-profile')) renderProfile();
-  else if (el.closest('#m-tour')) renderTourSetup();
+  else if (el.closest('#m-tour')) tournamentSetup.render();
   else if (el.closest('#m-settings')) renderSettings();
-  else renderStep2();
+  else matchSetup.render();
 } });
 function applyBallChoice(v) { ballChoice = v; if (v !== 'random') ballStyle = v; }
-function renderStep2() {
-  const two = twoHumans(), botsM = mode === 'bots', locked = menuMode === 'pause';
-  const tn0 = mode === 'tournament' && tour.cur;
-  if (two && !tn0) applyCoopProfiles();
-  const n0 = tn0 ? tour.cur.a.name : (mode === 'bots' ? 'Bot 1' : (profile && mode === 'bot') ? profile.name : playerNames[0]);
-  const n1 = tn0 ? tour.cur.b.name : mode === 'bot' ? 'Bot' : mode === 'bots' ? 'Bot 2' : playerNames[1];
-  const c0 = tn0 ? COLORS[tour.cur.a.color][0] : blobs[0].color, c1 = tn0 ? COLORS[tour.cur.b.color][0] : blobs[1].color;
-  $('m-vs').innerHTML = `<i style="color:${c0}">${esc(n0)}</i> vs <em style="color:${c1}">${esc(n1)}</em><small>${locked ? 'MATCH-SETUP · PAUSE' : 'MATCH-SETUP'}</small>`;
-  $('m-play').textContent = locked ? 'WEITER' : 'ANPFIFF!';
-  // Eigener Modus (nur Lokal Coop)
-  const cu = two && !tn0;
-  $('r-rules').style.display = cu ? '' : 'none';
-  chips($('c-rules'), [{ value: false, label: 'Standard' }, { value: true, label: '🛠 Eigener Modus' }], custom.on, v => custom.on = v, locked);
-  const cuOn = cu && custom.on;
-  document.querySelectorAll('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
-  $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
-  if (cuOn) {
-    chips($('cu-speed'), [{ value: 0.75, label: '🐢 Langsam' }, { value: 1, label: 'Normal' }, { value: 1.25, label: '⚡ Turbo' }, { value: 1.5, label: '🚀 Hyper' }], custom.speed, v => custom.speed = v, locked);
-    chips($('cu-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }, { value: 5, label: 'Best of 5' }], custom.sets, v => custom.sets = v, locked);
-    chips($('cu-points'), [5, 10, 15, 21, 25].map(n => ({ value: n, label: 'bis ' + n })), custom.points, v => custom.points = v, locked);
-    chips($('cu-deuce'), [{ value: true, label: '2 Punkte Abstand' }, { value: false, label: 'Egal' }], custom.deuce, v => custom.deuce = v, locked);
-    chips($('cu-grav'), [{ value: 1, label: 'Normal' }, { value: 0.55, label: '🌙 Mond' }, { value: 1.4, label: '🪐 Jupiter' }], custom.gravity, v => custom.gravity = v, locked);
-    chips($('cu-ball'), [{ value: 1, label: 'Normal' }, { value: 1.6, label: '🏀 Riesig' }, { value: 0.7, label: '🫧 Mini' }], custom.ball, v => custom.ball = v, locked);
-    chips($('cu-touch'), [{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 99, label: '∞' }], custom.touches, v => custom.touches = v, locked);
-  }
-  chips($('c-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], setsMode, v => setsMode = v, locked);
-  chips($('c-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], turbo, v => { turbo = v; targetScore = v ? 10 : 15; }, locked);
-  chips($('c-ball'), ballOptions(uiCtx), ballChoice, applyBallChoice);   // auch im laufenden Spiel änderbar
-  $('r-diff').style.display = two ? 'none' : '';
-  chips($('c-diff'), DIFF.map((d, i) => ({ value: i, label: d.name })), level, v => level = v, locked);
-  // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
-  const inputChoice = two && hasFine && !!(mode === 'tournament' && tour.cur);
-  $('m-input').style.display = inputChoice ? '' : 'none';
-  const tn = mode === 'tournament' && tour.cur;
-  $('m-names').style.display = (botsM || tn || two) ? 'none' : '';
-  const coop = two && !tn;
-  const pr = [mode === 'bot' ? profile : null, null];
-  if (mode === 'bot' && profile) { playerNames[0] = profile.name; playerColor = profile.color; }   // Gerät nur beim Moduswechsel/Profiländerung übernehmen
-  // Solo: eine Spieler-Zeile (Profil oder Name)
-  const p0 = pr[0];
-  $('r-prof1').hidden = coop || botsM || !p0; $('r-name1').hidden = coop || botsM || !!p0;
-  $('r-prof2').hidden = true; $('r-name2').hidden = true;
-  $('l-prof1').textContent = 'Spieler'; $('l-name1').textContent = 'Spieler';
-  if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>👤 ${esc(p0.name)} ${flagOf(p0.country)}`;
-  $('pf-edit1').hidden = p0 !== profile; $('pf-detach1').hidden = true;
-  if (document.activeElement !== $('n-name1')) $('n-name1').value = playerNames[0];
-  chips($('pf-pick1'), [], null, () => {});
-  // Lokal Coop: zwei Slots nebeneinander
-  $('m-slots').hidden = !coop;
-  if (coop) {
-    const box = $('m-slots'); box.innerHTML = '';
-    for (let i = 0; i < 2; i++) {
-      const p = profileAt(i);
-      box.appendChild(renderSlot(uiCtx, {
-        label: 'Spieler ' + (i + 1), profile: p,
-        onEdit: p === profile ? () => showProfile('step2') : null,
-        onDetach: () => { coopProf[i] = null; playerNames[i] = randomName(Math.random); if (i) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); },
-        name: playerNames[i], onName: v => { if (v) { playerNames[i] = v; saveSettings(); } }, onRnd: () => { playerNames[i] = randomName(Math.random); saveSettings(); renderStep2(); },
-        colors: colorOptions(uiCtx, i ? playerColor : botColorChoice), color: i ? botColorChoice : playerColor,
-        onColor: v => { if (i) botColorChoice = v; else playerColor = v; applyColors(false); },
-        profiles: profiles.filter(q => q.id !== coopProf[1 - i]),
-        onAttach: v => {
-          coopProf[i] = v; const q = profileById(v);
-          if (q && (hasFine || q.device === 'touch' || q.device === 'auto')) devs[i] = q.device === 'auto' ? (hasFine ? (i === 0 ? 'wasd' : 'arrows') : 'touch') : q.device;
-          if (devs[0] === devs[1] && devs[0] !== 'touch') devs[1 - i] = devs[i] === 'arrows' ? 'wasd' : 'arrows';
-          applyCoopProfiles(); applyColors(false);
-        },
-        devOpts: hasFine ? deviceOptions(uiCtx, i) : null, device: devs[i],
-        onDevice: v => { devs[i] = v; if (devs[1 - i] === v && v !== 'touch') devs[1 - i] = v === 'arrows' ? 'wasd' : 'arrows'; }
-      }));
-    }
-  }
-  const useProf = !!pr[0], useProf1 = false;
-  $('l-dev1').textContent = tn ? tour.cur.a.name : two ? playerNames[0] : 'Eingabe';
-  $('r-dev2').querySelector('.rl').textContent = tn ? tour.cur.b.name : playerNames[1];
-  $('l-col1').textContent = two ? playerNames[0] : botsM ? 'Bot 1' : 'Du';
-  $('l-col2').textContent = two ? playerNames[1] : botsM ? 'Bot 2' : 'Bot';
-  $('r-dev2').style.display = two ? '' : 'none';
-  chips($('c-dev1'), deviceOptions(uiCtx, 0), devs[0], v => { devs[0] = v; if (two && devs[1] === v && v !== 'touch') devs[1] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { tour.cur.a.device = devs[0]; tour.cur.b.device = devs[1]; } });
-  chips($('c-dev2'), deviceOptions(uiCtx, 1), devs[1], v => { devs[1] = v; if (devs[0] === v && v !== 'touch') devs[0] = v === 'arrows' ? 'wasd' : 'arrows'; if (tn) { tour.cur.a.device = devs[0]; tour.cur.b.device = devs[1]; } });
-  // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
-  if (mode === 'bot' || botsM) botColorChoice = 'random';
-  $('c-col1').parentElement.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
-  $('c-col2').parentElement.style.display = (tn || mode === 'bot' || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
-  $('c-col1').parentElement.parentElement.style.display = (tn || mode === 'bot' || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)
-  $('m-step2').style.display = '';
-  chips($('c-col1'), colorOptions(uiCtx, botColorChoice), playerColor, v => { playerColor = v; applyColors(false); });
-  chips($('c-col2'), colorOptions(uiCtx, playerColor), botColorChoice, v => { botColorChoice = v; applyColors(false); });
-  $('m-back').hidden = false; $('m-play').hidden = false;
-}
 function renderSettings() {
   $('m-title').textContent = 'Einstellungen';
   // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
@@ -731,64 +614,31 @@ function applyModeDefaults() {
     : 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen';
   $('help').style.opacity = '';
 }
-document.querySelectorAll('.modebtn:not(.soon)').forEach(b => b.addEventListener('click', () => {
-  mode = b.dataset.mode; saveSettings();
-  if (mode === 'tournament') {
-    router.show('m-tour');
-    if (tour.players.length === 0) { if (profile) tour.players.push(tourProfilePlayer()); addTourPlayer(); if (tour.players.length < 2) addTourPlayer(); } else { syncTourProfile(); renderTourSetup(); }
-    replay($('m-tour'));
-    return;
-  }
-  applyModeDefaults();
-  router.show('m-step2'); renderStep2(); replay($('m-step2'));
-}));
-$('m-playbig').addEventListener('click', () => router.show('m-sub'));
-document.querySelectorAll('.sub [data-quick]').forEach(b => b.addEventListener('click', () => { const t = document.querySelector(`.modebtn[data-mode="${b.dataset.quick}"]`); if (t) t.click(); }));
-$('m-sub-back').addEventListener('click', () => { router.show('m-step1'); replay($('m-step1')); });
-$('m-ach1').addEventListener('click', () => showProfile('step1', 'ach'));
-$('p-resume').addEventListener('click', resumeGame);
-$('p-setup').addEventListener('click', () => { router.show('m-step2'); renderStep2(); replay($('m-step2')); });
-$('p-settings').addEventListener('click', () => showSettings('pause'));
-$('p-main').addEventListener('click', () => $('m-main').click());
-$('t-back').addEventListener('click', () => router.show('m-sub'));
-$('t-start').addEventListener('click', () => {
-  if (tour.players.length < 2) return;
-  router.hide('m-tour'); applyModeDefaults(); buildBracket(tour, mathRng); showTournament();
-});
-$('m-back').addEventListener('click', () => { if (match.phase === 'paused') { router.show('m-pause'); replay($('m-pause')); } else router.show('m-sub'); });
 let settingsFrom = 'step1';
 function showSettings(from) {
   settingsFrom = from; router.show('m-settings'); renderSettings();
 }
-$('m-settings1').addEventListener('click', () => showSettings('step1'));
-$('m-credits1').addEventListener('click', () => { router.show('m-credits'); $('m-title').textContent = 'Credits'; if (profile && !(profile.stats.secret || {}).credits) secret('credits'); });
+function openCredits() { router.show('m-credits'); $('m-title').textContent = 'Credits'; if (profile && !(profile.stats.secret || {}).credits) secret('credits'); }
 $('m-credits-back').addEventListener('click', () => { router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
-$('m-settings2').addEventListener('click', () => showSettings('step2'));
 function settingsBack() {
   if (match.phase === 'paused') { router.show('m-pause'); replay($('m-pause')); }
-  else if (settingsFrom === 'step2') { router.show('m-step2'); renderStep2(); }
+  else if (settingsFrom === 'step2') { router.show('m-step2'); matchSetup.render(); }
   else { router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
 }
 $('m-settings-back').addEventListener('click', settingsBack);
-$('m-play').addEventListener('click', () => {
+function startMatch() {
   if (match.phase === 'paused') { resumeGame(); return; }
   closeMenu(); for (const b of blobs) b.face = null;
   newGame();
   // Steuerungs-Einblendung kurz zeigen (nur wenn Menschen spielen)
   const hint = $('ctrlhint'); hint.style.display = mode === 'bots' ? 'none' : ''; hint.classList.remove('off');
   if (mode !== 'bots') setTimeout(() => hint.classList.add('off'), 3000);
-});
-$('m-resume').addEventListener('click', resumeGame);
-$('m-profile1').addEventListener('click', () => showProfile('step1'));
-[1, 2].forEach(i => {
-  $('pf-edit' + i).addEventListener('click', () => showProfile('step2'));
-  $('pf-detach' + i).addEventListener('click', () => { coopProf[i - 1] = null; playerNames[i - 1] = randomName(Math.random); if (i === 2) botColorChoice = 'random'; else playerColor = 'random'; applyColors(true); saveSettings(); renderStep2(); });
-});
+}
 $('pf-back').addEventListener('click', () => {
   resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
   if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
-  if (profileFrom === 'step2') { router.show('m-step2'); if (mode === 'bot') applyProfileToPlayer1(); applyColors(false); renderStep2(); }
-  else if (profileFrom === 'tour') { router.show('m-tour'); syncTourProfile(); renderTourSetup(); }
+  if (profileFrom === 'step2') { router.show('m-step2'); if (mode === 'bot') applyProfileToPlayer1(); applyColors(false); matchSetup.render(); }
+  else if (profileFrom === 'tour') { router.show('m-tour'); tournamentSetup.syncProfiles(); tournamentSetup.render(); }
   else { router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
   updateProfileButton();
 });
@@ -812,12 +662,7 @@ $('ob-go').addEventListener('click', () => {
   router.show('m-step1'); updateProfileButton(); replay($('m-step1'));
   toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
 });
-[1, 2].forEach(i => {
-  $('n-name' + i).addEventListener('input', e => { playerNames[i - 1] = e.target.value.trim() || playerNames[i - 1]; saveSettings(); });
-  $('n-name' + i).addEventListener('blur', () => { if (!$('n-name' + i).value.trim()) $('n-name' + i).value = playerNames[i - 1]; });
-  $('n-rnd' + i).addEventListener('click', () => { playerNames[i - 1] = randomName(Math.random); $('n-name' + i).value = playerNames[i - 1]; saveSettings(); renderStep2(); });
-});
-$('m-main').addEventListener('click', () => { tour.stage = 'setup'; match.phase = 'menu'; resetPositions(); match.score = [0, 0]; match.sets = [0, 0]; zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); });
+function toMainMenu() { tour.stage = 'setup'; match.phase = 'menu'; resetPositions(); match.score = [0, 0]; match.sets = [0, 0]; zoomFx = null; confetti.length = 0; for (const b of blobs) { b.face = null; b.shrinkT = 0; } openMenu('start'); }
 menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else pauseGame(); });
 // ---------- Skalierung ----------
 addEventListener('resize', () => resize(canvas));
@@ -842,7 +687,7 @@ async function boot() {
   for (const p of profiles) checkAchievementsFor(p, true);
   if (profile) saveProfile();
   if (coopProf[0] === '__active') coopProf[0] = profile ? profile.id : null;
-  syncTourProfile();
+  tournamentSetup.syncProfiles();
   if (profile) { applyProfileToPlayer1(); updateProfileButton(); }
   applyColors(true);
   openMenu('start');
