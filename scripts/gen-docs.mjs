@@ -1,0 +1,182 @@
+// Generates docs/mechanics/*.md from the config, data, profile and sim modules.
+// `pnpm gen:docs` writes; `pnpm gen:docs --check` regenerates into a temp dir and fails on any difference.
+// Modules are loaded through Vite's SSR loader (a devDependency), so the TS sources run unbuilt.
+import { createServer } from 'vite';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(root, 'docs/mechanics');
+const check = process.argv.includes('--check');
+
+const server = await createServer({ root, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
+let files;
+try {
+  const load = (p) => server.ssrLoadModule(`/src/${p}`);
+  const [C, D, R, E, A, I, X] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts'].map(load));
+  files = build({ C, D, R, E, A, I, X });
+} finally {
+  await server.close();
+}
+
+const stale = [];
+if (check) {
+  const tmp = mkdtempSync(join(tmpdir(), 'gen-docs-'));
+  try {
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(tmp, name), text);
+    const have = existsSync(outDir) ? readdirSync(outDir).filter((n) => n.endsWith('.md')) : [];
+    for (const name of new Set([...Object.keys(files), ...have])) {
+      const gen = existsSync(join(tmp, name)) ? readFileSync(join(tmp, name), 'utf8') : null;
+      const cur = existsSync(join(outDir, name)) ? readFileSync(join(outDir, name), 'utf8') : null;
+      if (gen !== cur) stale.push(name);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  if (stale.length) {
+    console.error(`docs/mechanics out of date: ${stale.join(', ')}\nRun \`pnpm gen:docs\` and commit the result.`);
+    process.exit(1);
+  }
+  console.log(`docs/mechanics up to date (${Object.keys(files).length} files)`);
+} else {
+  mkdirSync(outDir, { recursive: true });
+  for (const n of readdirSync(outDir)) if (n.endsWith('.md') && !(n in files)) rmSync(join(outDir, n));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(outDir, name), text);
+  console.log(`wrote ${Object.keys(files).length} files to docs/mechanics`);
+}
+
+// ---------------------------------------------------------------------------
+
+function table(head, rows) {
+  const line = (r) => `| ${r.join(' | ')} |`;
+  return [line(head), line(head.map(() => '---')), ...rows.map((r) => line(r.map(String)))].join('\n');
+}
+function num(n) { return String(n); }
+function yesNo(b) { return b ? 'ja' : 'nein'; }
+function page(title, intro, ...parts) {
+  return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
+}
+
+function build({ C, D, R, E, A, I, X }) {
+  const out = {};
+
+  // --- Wirtschaft
+  const bot = E.BOT_FACTOR;
+  const lv = D.DIFF.map((d, i) => [d.name, bot[i]]);
+  out['economy.md'] = page(
+    'Wirtschaft',
+    'XP und Gold pro Spiel. Alle Beträge gelten vor dem Bot-Faktor; im Bot-Modus werden Gold und XP mit dem Faktor der Stufe multipliziert und gerundet. Bot-gegen-Bot zahlt nichts.',
+    '## XP',
+    table(['Quelle', 'XP'], [
+      ['je Punkt', E.XP_PER_POINT],
+      ['je Schmetterball', E.XP_PER_SMASH],
+      ['je Spiel (Teilnahme)', E.XP_PER_GAME],
+      ['Siegbonus', E.XP_WIN_BONUS],
+    ]),
+    'Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + XP je Spiel (+ Siegbonus bei Sieg)`, danach mal Bot-Faktor, gerundet.',
+    '## Gold',
+    table(['Quelle', 'Gold'], [
+      ['je gewonnenem Satz', E.GOLD_PER_WIN],
+      ['Turniersieg (Platz 1)', E.GOLD_TOURNAMENT_WIN],
+      ['Serienbonus (Anteil eines Einzelsieg-Golds, wenn mehr als ein Satz gewonnen wurde)', E.SERIES_BONUS],
+    ]),
+    '## Bot-Faktoren',
+    table(['Stufe', 'Faktor auf Gold und XP'], lv),
+  );
+
+  // --- Level-Kurve
+  const rows = [];
+  for (let l = 1; l <= 20; l++) rows.push([l, X.thresholdFor(l), l === 1 ? '–' : X.thresholdFor(l) - X.thresholdFor(l - 1)]);
+  out['levels.md'] = page(
+    'Level-Kurve',
+    `Level L beginnt bei \`${E.LEVEL_STEP} · (L − 1)²\` XP. Das Level wird aus den XP abgeleitet und nie gespeichert.`,
+    table(['Level', 'Schwelle (XP)', 'XP seit vorigem Level'], rows),
+  );
+
+  // --- Erfolge
+  const fmtVal = (a, v) => (a.fmt ? a.fmt(v) : num(v));
+  const achRows = A.ACH.flatMap((a) => a.tiers.map(([th, title], i) => [i === 0 ? `${a.ic} ${a.name}` : '', i === 0 ? yesNo(!!a.hidden) : '', i + 1, fmtVal(a, th), title]));
+  out['achievements.md'] = page(
+    'Erfolge',
+    `${A.ACH.length} Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.`,
+    table(['Erfolg', 'Versteckt', 'Stufe', 'Schwelle', 'Titel'], achRows),
+  );
+
+  // --- Items
+  const byPart = new Map();
+  for (const it of I.ITEMS) byPart.set(it.part, [...(byPart.get(it.part) ?? []), it]);
+  const itemRows = [...byPart.values()].map((its) => {
+    const base = its.find((i) => !i.tint);
+    const variants = its.filter((i) => i.tint);
+    return [its[0].part, its[0].slot, base ? base.price : '–', variants.length ? variants.map((v) => v.id.split(':')[1]).join(', ') : '–', variants.length ? [...new Set(variants.map((v) => v.price))].join(', ') : '–'];
+  });
+  out['items.md'] = page(
+    'Items',
+    `Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (${I.FREE_ITEMS.join(', ')}).`,
+    table(['Teil', 'Kategorie', 'Preis', 'Varianten', 'Preis je Variante'], itemRows),
+  );
+
+  // --- Bewegung
+  out['movement.md'] = page(
+    'Bewegung',
+    'Einheiten: Pixel und Simulationsschritte (60 pro Sekunde, bei Turbo und im Eigenen Modus mal Tempo-Faktor). Spielfeld ' + `${C.W} × ${C.H}, Boden bei y = ${C.GROUND}.`,
+    '## Spieler',
+    table(['Wert', 'Zahl'], [
+      ['Lauftempo (px/Schritt)', C.BLOB_SPEED],
+      ['Sprungimpuls (vy)', C.BLOB_JUMP],
+      ['Schwerkraft', C.BLOB_G0],
+      ['Schwerkraft bei gehaltener Sprungtaste', C.BLOB_G_HOLD0],
+      ['Radius unterer Kreis', C.BLOB_R_LOW],
+      ['Radius oberer Kreis', C.BLOB_R_UP],
+    ]),
+    '## Ball',
+    table(['Wert', 'Zahl'], [
+      ['Radius', C.BALL_R0],
+      ['Schwerkraft', C.BALL_G0],
+      ['Schlagtempo (Grundwert nach Kontakt)', C.HIT_SPEED],
+      ['Maximale Fallgeschwindigkeit', C.MAX_FALL],
+      ['Maximale Berührungen je Seite (Standard)', C.DEFAULT_MAX_TOUCHES],
+    ]),
+    '## Netz',
+    table(['Wert', 'Zahl'], [['Mitte x', C.NET_X], ['Breite', C.NET_W], ['Oberkante y', C.NET_TOP]]),
+  );
+
+  // --- Bot-Stufen
+  out['bots.md'] = page(
+    'Bot-Stufen',
+    'Reaktion: der Bot plant alle so viele Simulationsschritte neu (kleiner ist schneller). Fehler: Zielpunkt-Rauschen von ± so vielen Pixeln. Tempo: Anteil des Spieler-Lauftempos.',
+    table(['Stufe', 'Reaktion', 'Fehler', 'Sprungwahrscheinlichkeit', 'Tempo', 'Lauftempo (px/Schritt)', 'Faktor Gold/XP'],
+      D.DIFF.map((d, i) => [d.name, d.react, d.err, d.jumpP, d.speed, +(C.BLOB_SPEED * d.speed).toFixed(4), E.BOT_FACTOR[i]])),
+  );
+
+  // --- Presets
+  const base = (o) => ({ mode: '2p', custom: R.CUSTOM_DEFAULT, turbo: false, setsMode: 1, ...o });
+  const preset = (label, r) => [label, R.speedFactor(r), R.effTarget(r), R.effSets(r), yesNo(R.effDeuce(r)), R.gravK(r), R.effBallR(r), R.effMaxTouches(r)];
+  const cd = R.CUSTOM_DEFAULT, cc = R.CUSTOM_CHOICES;
+  out['presets.md'] = page(
+    'Regel-Presets',
+    'Standardregeln, Turbo, Sätze und der Eigene Modus (nur Lokal Coop).',
+    '## Presets',
+    table(['Preset', 'Tempo-Faktor', 'Zielpunkte', 'Sätze', 'Verlängerung', 'Schwerkraft-Faktor', 'Ball-Radius', 'Berührungen'], [
+      preset('Standard', base({})),
+      preset('Turbo', base({ turbo: true })),
+      preset('Sätze (Best of 3)', base({ setsMode: 3 })),
+      preset('Turbo + Best of 3', base({ turbo: true, setsMode: 3 })),
+      preset('Eigener Modus (Defaults)', base({ custom: { ...cd, on: true } })),
+    ]),
+    'Verlängerung: Ein Satz endet erst bei 2 Punkten Abstand.',
+    '## Eigener Modus: Standardwerte und wählbare Werte',
+    table(['Option', 'Standard', 'Wählbar'], [
+      ['Tempo-Faktor', cd.speed, cc.speed.join(', ')],
+      ['Sätze', cd.sets, cc.sets.join(', ')],
+      ['Zielpunkte', cd.points, cc.points.join(', ')],
+      ['Verlängerung (2 Punkte Abstand)', yesNo(cd.deuce), cc.deuce.map(yesNo).join(', ')],
+      ['Schwerkraft-Faktor', cd.gravity, cc.gravity.join(', ')],
+      ['Ball-Größe (Faktor auf Radius)', cd.ball, cc.ball.join(', ')],
+      ['Berührungen je Seite (99 = unbegrenzt)', cd.touches, cc.touches.join(', ')],
+    ]),
+  );
+  return out;
+}

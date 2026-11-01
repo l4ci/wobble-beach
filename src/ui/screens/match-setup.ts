@@ -2,6 +2,7 @@ import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { Device } from '../../storage/types';
 import { DIFF } from '../../config/difficulty';
+import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { attachProfileDevice, separateDevices } from '../../profile/player-slots';
@@ -12,6 +13,8 @@ import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { insertScreen, type ScreenHandle } from './types';
+
+const labeled = <T extends number>(values: readonly T[], labels: readonly string[]) => values.map((value, i) => ({ value, label: labels[i] }));
 
 const HTML = `<div id="m-step2" hidden>
     <button class="back btn" id="m-back">← Zurück</button>
@@ -85,13 +88,13 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     document.querySelectorAll<HTMLElement>('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
     if (cuOn) {
-      chips($('cu-speed'), [{ value: 0.75, label: '🐢 Langsam' }, { value: 1, label: 'Normal' }, { value: 1.25, label: '⚡ Turbo' }, { value: 1.5, label: '🚀 Hyper' }], custom.speed, v => custom.speed = v, locked);
-      chips($('cu-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }, { value: 5, label: 'Best of 5' }], custom.sets, v => custom.sets = v, locked);
-      chips($('cu-points'), [5, 10, 15, 21, 25].map(n => ({ value: n, label: 'bis ' + n })), custom.points, v => custom.points = v, locked);
+      chips($('cu-speed'), labeled(CC.speed, ['🐢 Langsam', 'Normal', '⚡ Turbo', '🚀 Hyper']), custom.speed, v => custom.speed = v, locked);
+      chips($('cu-sets'), labeled(CC.sets, ['1 Satz', 'Best of 3', 'Best of 5']), custom.sets, v => custom.sets = v, locked);
+      chips($('cu-points'), CC.points.map(n => ({ value: n, label: 'bis ' + n })), custom.points, v => custom.points = v, locked);
       chips($('cu-deuce'), [{ value: true, label: '2 Punkte Abstand' }, { value: false, label: 'Egal' }], custom.deuce, v => custom.deuce = v, locked);
-      chips($('cu-grav'), [{ value: 1, label: 'Normal' }, { value: 0.55, label: '🌙 Mond' }, { value: 1.4, label: '🪐 Jupiter' }], custom.gravity, v => custom.gravity = v, locked);
-      chips($('cu-ball'), [{ value: 1, label: 'Normal' }, { value: 1.6, label: '🏀 Riesig' }, { value: 0.7, label: '🫧 Mini' }], custom.ball, v => custom.ball = v, locked);
-      chips($('cu-touch'), [{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 99, label: '∞' }], custom.touches, v => custom.touches = v, locked);
+      chips($('cu-grav'), labeled(CC.gravity, ['Normal', '🌙 Mond', '🪐 Jupiter']), custom.gravity, v => custom.gravity = v, locked);
+      chips($('cu-ball'), labeled(CC.ball, ['Normal', '🏀 Riesig', '🫧 Mini']), custom.ball, v => custom.ball = v, locked);
+      chips($('cu-touch'), labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v, locked);
     }
     chips($('c-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setsMode = v, locked);
     chips($('c-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.turbo = v, locked);
