@@ -1,3 +1,4 @@
+import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
@@ -9,7 +10,11 @@ import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './
 export class TransportError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
-export interface SyncTransport { push(docs: SyncDoc[]): Promise<PushResult> }
+export interface SyncTransport {
+  push(docs: SyncDoc[]): Promise<PushResult>;
+  /** Documents changed on the server after `since` (its sequence number) and the cursor to continue from. */
+  pull(since: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
+}
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
 export interface SyncEnv { clock(): number; schedule(ms: number, fn: () => void): void }
 export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
@@ -62,6 +67,9 @@ export class SyncingRepository implements SaveRepository {
   private lastT = -Infinity;
   private needsReload = false;
   private lock: Promise<unknown> = Promise.resolve();
+  private starting: Promise<void> | null = null;
+  private seeded = false;
+  private cursor = 0;
 
   constructor(
     private readonly inner: SaveRepository,
@@ -113,6 +121,22 @@ export class SyncingRepository implements SaveRepository {
     return this.serial(() => this.guarded([{ key: `streak:${level}`, h: docHash(`streak:${level}`, s) }], () => this.inner.saveStreak(level, s)));
   }
 
+  /**
+   * Boot sync, in the background: seed once, pull and merge, then push. Never rejects. Nothing here holds the lock across
+   * a network call, so local loads and saves are served while the pull is in flight. Remote changes reach the live app
+   * state at the next boot.
+   */
+  start(): Promise<void> {
+    this.starting ??= (async () => {
+      try {
+        await this.seed();
+        await this.pull();
+      } catch { /* offline or a local store problem: the local data stays authoritative, the push below backs off */ }
+      await this.flush();
+    })();
+    return this.starting;
+  }
+
   /** Push everything marked now. Never rejects; concurrent calls share the running push. */
   flush(): Promise<void> {
     if (this.running) { this.rerun = true; return this.running; }
@@ -126,6 +150,65 @@ export class SyncingRepository implements SaveRepository {
     const run = this.lock.then(fn);
     this.lock = run.catch(() => {});
     return run;
+  }
+
+  /**
+   * One-time upload of what already exists locally: every profile, stats and streak document without a stamp or mark gets
+   * one stamp (a single clock reading) and a mark, then the `seeded` marker follows. A crash in between re-seeds, which
+   * skips keys that already carry a mark or stamp, so nothing is stamped newer or pushed twice. Stays unmarked while the
+   * profile list is unreadable.
+   */
+  private seed(): Promise<void> {
+    if (this.seeded) return Promise.resolve();
+    return this.serial(async () => {
+      await this.inner.loadProfiles(); // commits a pending legacy migration so identities and stats are on disk
+      const profiles = this.rawProfiles();
+      if (profiles === 'skip') return;
+      const keys: DocKey[] = [];
+      for (const id of profiles.keys()) keys.push(`profile:${id}`, `stats:${id}`);
+      for (const level of DIFF.keys()) keys.push(`streak:${level}`);
+      const fresh = keys.filter(k => !this.dirty.has(k) && !this.stamps.has(k));
+      const raw = this.readRaw(fresh);
+      const t = this.bump();
+      for (const key of fresh) {
+        const r = raw.get(key);
+        if (!r || r === 'skip' || !validateDoc({ key, body: r.body, updatedAt: t })) continue; // absent or unusable: nothing to upload
+        this.dirty.set(key, ++this.seq);
+        this.stamps.set(key, { t, h: docHash(key, r.body) });
+      }
+      if (!this.writeOutbox()) return;
+      if (this.update(rest => { rest.seeded = true; })) this.seeded = true;
+    });
+  }
+
+  /** Pull pages until the server has nothing newer; the cursor advances only past pages that were merged completely. */
+  private async pull(): Promise<void> {
+    for (;;) {
+      const page = await this.transport.pull(this.cursor);
+      for (const doc of page.docs) if (!(await this.merge(doc))) return;
+      if (page.docs.length === 0 || page.cursor <= this.cursor) return;
+      this.cursor = page.cursor;
+      this.update(rest => { rest.cursor = page.cursor; });
+    }
+  }
+
+  /** Last write wins against the local version of the key. Returns false when the local store could not take the result. */
+  private merge(candidate: SyncDoc): Promise<boolean> {
+    const server = validateDoc(candidate);
+    if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
+    return this.serial(async () => {
+      const raw = this.readRaw([server.key]).get(server.key)!;
+      if (raw === 'skip') return false; // unreadable local state: never overwrite it blind
+      if (raw === null && server.body === null) return true; // nothing local to delete
+      const body = raw === null ? null : raw.body;
+      const stamp = this.stamps.get(server.key);
+      const local: SyncDoc = { key: server.key, body, updatedAt: stamp ? pushTime(stamp, docHash(server.key, body)) : 0 };
+      if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
+      if (!(await this.adopt(server))) return false;
+      this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
+      this.writeOutbox();
+      return true;
+    });
   }
 
   private async knownProfiles(): Promise<Map<string, string>> {
@@ -412,7 +495,9 @@ export class SyncingRepository implements SaveRepository {
     this.needsReload = false;
     if (raw === null) return;
     try {
-      const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: Record<string, unknown> };
+      const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: Record<string, unknown>; seeded?: unknown; cursor?: unknown };
+      if (parsed.seeded === true) this.seeded = true;
+      if (typeof parsed.cursor === 'number' && Number.isSafeInteger(parsed.cursor) && parsed.cursor > this.cursor) this.cursor = parsed.cursor;
       if (Array.isArray(parsed.keys)) {
         for (const key of parsed.keys) if (typeof key === 'string' && DOC_KEY.test(key) && !this.dirty.has(key as DocKey)) this.dirty.set(key as DocKey, ++this.seq);
       }
@@ -423,12 +508,21 @@ export class SyncingRepository implements SaveRepository {
     } catch { /* corrupt outbox fields: start empty */ }
   }
 
-  /**
-   * Persist `keys` and `stamps`, keeping every other field of `bv.sync` (later slices store their own state there).
-   * Returns false when the store cannot be read or written: the in-memory outbox stays, `failing` is reported, and the
-   * next successful write reports `ok`.
-   */
+  /** Persist `keys` and `stamps`. See `update`. */
   private writeOutbox(): boolean {
+    return this.update(rest => {
+      delete rest.keys; delete rest.stamps;
+      if (this.dirty.size > 0) rest.keys = [...this.dirty.keys()];
+      if (this.stamps.size > 0) rest.stamps = Object.fromEntries(this.stamps);
+    });
+  }
+
+  /**
+   * Read-modify-write of the whole `bv.sync` value: `change` edits the fields it owns, every other field stays (the outbox,
+   * the seed marker and the cursor share the key). Returns false when the store cannot be read or written: the in-memory
+   * outbox stays, `failing` is reported, and the next successful write reports `ok`.
+   */
+  private update(change: (rest: Record<string, unknown>) => void): boolean {
     try {
       if (this.needsReload) { this.readOutbox(); if (this.needsReload) throw new Error('bv.sync unreadable'); }
       let rest: Record<string, unknown> = {};
@@ -436,10 +530,8 @@ export class SyncingRepository implements SaveRepository {
       try {
         const parsed: unknown = JSON.parse(raw ?? 'null');
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) rest = { ...parsed };
-      } catch { /* corrupt: only the outbox fields are rebuilt */ }
-      delete rest.keys; delete rest.stamps;
-      if (this.dirty.size > 0) rest.keys = [...this.dirty.keys()];
-      if (this.stamps.size > 0) rest.stamps = Object.fromEntries(this.stamps);
+      } catch { /* corrupt: only the fields this layer owns are rebuilt */ }
+      change(rest);
       if (Object.keys(rest).length === 0) this.meta.remove(KEYS.sync);
       else this.meta.set(KEYS.sync, JSON.stringify(rest));
       this.outboxFailing = false;

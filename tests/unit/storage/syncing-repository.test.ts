@@ -939,3 +939,192 @@ describe('SyncingRepository races and failed adoption', () => {
     expect(statuses).toEqual([{ kind: 'failing' }]);
   });
 });
+
+describe('SyncingRepository start: seed, pull, merge', () => {
+  const stats = (games: number) => ({ ...newProfileStats(), games });
+  /** Local data written before the sync layer existed: straight into the inner repository. */
+  async function preload(inner: MemoryRepository) {
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await inner.saveStats('p1', stats(3));
+    await inner.saveStreak(2, { cur: 1, best: 2 });
+  }
+  const pushedKeys = (t: MemoryTransport) => t.pushes.flat().map(d => d.key).sort();
+
+  it('seeds existing local profiles, stats and streaks once, and pushes them', async () => {
+    const { repo, inner, transport, restart, meta } = setup();
+    await preload(inner);
+    await repo.start();
+    expect([...transport.server.keys()].sort()).toEqual(['profile:p1', 'stats:p1', 'streak:2']);
+    expect(JSON.parse(meta.m.get('bv.sync')!).seeded).toBe(true);
+    await restart().start();
+    expect(pushedKeys(transport)).toEqual(['profile:p1', 'stats:p1', 'streak:2']); // second boot seeds nothing again
+  });
+
+  it('seeds all documents with one updatedAt from the injected clock', async () => {
+    const { repo, inner, transport, env } = setup();
+    await preload(inner);
+    env.now = 4242;
+    await repo.start();
+    expect([...transport.server.values()].map(d => d.updatedAt)).toEqual([4242, 4242, 4242]);
+  });
+
+  it('commits a pending legacy migration before seeding, so migrated profiles are uploaded', async () => {
+    const { repo, meta, transport } = setup();
+    meta.m.set('bv.profiles', JSON.stringify([{ ...profile('legacy'), stats: stats(7) }]));
+    await repo.start();
+    expect([...transport.server.keys()].sort().filter(k => k.startsWith('profile:') || k.startsWith('stats:')).length).toBe(2);
+  });
+
+  it('a crash between the dirty write and the marker re-seeds without duplicates or a newer stamp', async () => {
+    const { kv, fail } = (() => { const m = mapKv(); return { kv: m, fail: { on: false } }; })();
+    const set = kv.set;
+    kv.set = (k, v) => { if (fail.on && k === 'bv.sync' && v.includes('"seeded"')) throw new Error('quota'); set(k, v); };
+    const { repo, inner, transport, env, restart } = setup({ meta: kv, inner: new MemoryRepository(gid, kv) });
+    await preload(inner);
+    fail.on = true;
+    await repo.start();
+    expect(JSON.parse(kv.m.get('bv.sync')!).seeded).toBeUndefined();
+    fail.on = false;
+    env.now = 9999;
+    await restart().start();
+    expect(pushedKeys(transport)).toEqual(['profile:p1', 'stats:p1', 'streak:2']);
+    expect([...transport.server.values()].every(d => d.updatedAt === 1000)).toBe(true);
+    expect(JSON.parse(kv.m.get('bv.sync')!).seeded).toBe(true);
+  });
+
+  it('adopts a newer remote document and does not push the local one', async () => {
+    const { repo, transport, env } = setup();
+    await repo.saveStreak(2, { cur: 1, best: 1 }); // updatedAt 1000
+    await repo.flush();
+    transport.pushes.length = 0;
+    transport.put({ key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 5000 });
+    env.now = 6000;
+    await repo.start();
+    expect(await repo.loadStreak(2)).toEqual({ cur: 5, best: 5 });
+    expect(transport.pushes).toEqual([]);
+  });
+
+  it('keeps a newer local document and pushes it over the older remote one', async () => {
+    const { repo, transport, env } = setup();
+    env.now = 8000;
+    await repo.saveStreak(2, { cur: 9, best: 9 });
+    transport.put({ key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 5000 });
+    await repo.start();
+    expect(await repo.loadStreak(2)).toEqual({ cur: 9, best: 9 });
+    expect(transport.server.get('streak:2')).toEqual({ key: 'streak:2', body: { cur: 9, best: 9 }, updatedAt: 8000 });
+  });
+
+  it('a remote tombstone removes local stats', async () => {
+    const { repo, inner, transport } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', stats(4)); // updatedAt 1000
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: null, updatedAt: 3000 });
+    await repo.start();
+    expect((await repo.loadStats('p1')).games).toBe(0);
+  });
+
+  it('a remote profile tombstone removes the profile and does not come back through a push', async () => {
+    const { repo, inner, transport } = setup();
+    await repo.saveProfiles([profile('p1'), profile('p2')], 'p1');
+    await repo.flush();
+    transport.put({ key: 'profile:p2', body: null, updatedAt: 3000 });
+    await repo.start();
+    expect((await inner.loadProfiles()).profiles.map(p => p.id)).toEqual(['p1']);
+    expect(transport.server.get('profile:p2')?.body).toBeNull();
+  });
+
+  it('adds a remote-only profile and stats', async () => {
+    const { repo, inner, transport } = setup();
+    transport.put({ key: 'profile:r1', body: profile('r1'), updatedAt: 3000 });
+    transport.put({ key: 'stats:r1', body: stats(11), updatedAt: 3000 });
+    await repo.start();
+    expect((await inner.loadProfiles()).profiles.map(p => p.id)).toEqual(['r1']);
+    expect((await repo.loadStats('r1')).games).toBe(11);
+  });
+
+  it('converges on equal updatedAt: the larger body string wins on both sides', async () => {
+    const a = setup(), b = setup();
+    await a.repo.saveStreak(2, { cur: 1, best: 1 }); // t 1000
+    await b.repo.saveStreak(2, { cur: 2, best: 2 }); // t 1000
+    await a.repo.flush();
+    b.transport.server.set('streak:2', { ...a.transport.server.get('streak:2')! });
+    await b.repo.start();
+    expect(await b.repo.loadStreak(2)).toEqual({ cur: 2, best: 2 });
+    expect(b.transport.server.get('streak:2')!.body).toEqual({ cur: 2, best: 2 });
+    // the other direction: the remote holds the larger body
+    const c = setup();
+    await c.repo.saveStreak(2, { cur: 1, best: 1 });
+    c.transport.put({ key: 'streak:2', body: { cur: 2, best: 2 }, updatedAt: 1000 });
+    await c.repo.start();
+    expect(await c.repo.loadStreak(2)).toEqual({ cur: 2, best: 2 });
+  });
+
+  it('a live body beats a tombstone with the same stamp', async () => {
+    const { repo, transport } = setup();
+    await repo.saveStreak(2, { cur: 1, best: 1 }); // t 1000
+    transport.put({ key: 'streak:2', body: null, updatedAt: 1000 });
+    await repo.start();
+    expect(await repo.loadStreak(2)).toEqual({ cur: 1, best: 1 });
+    expect(transport.server.get('streak:2')!.body).toEqual({ cur: 1, best: 1 });
+  });
+
+  it('stores the cursor next to the outbox, keeps it across writes, and resumes from it', async () => {
+    const { repo, meta, transport, restart } = setup();
+    transport.put({ key: 'streak:3', body: { cur: 1, best: 1 }, updatedAt: 10 });
+    await repo.start();
+    expect(JSON.parse(meta.m.get('bv.sync')!).cursor).toBe(1);
+    await repo.saveStreak(2, { cur: 1, best: 1 }); // outbox write must keep seeded and cursor
+    const kept = JSON.parse(meta.m.get('bv.sync')!);
+    expect(kept.cursor).toBe(1);
+    expect(kept.seeded).toBe(true);
+    transport.pulls.length = 0;
+    await restart().start();
+    expect(transport.pulls[0]).toBe(1);
+  });
+
+  it('pages through pulls until the cursor stops moving', async () => {
+    const { repo, transport } = setup();
+    for (let i = 0; i < 5; i++) transport.put({ key: `streak:${i}`, body: { cur: i, best: i }, updatedAt: 10 });
+    transport.pageSize = 2;
+    await repo.start();
+    expect(await repo.loadStreak(4)).toEqual({ cur: 4, best: 4 });
+    expect(transport.pulls).toEqual([0, 2, 4, 5]);
+  });
+
+  it('skips invalid remote documents and still advances the cursor', async () => {
+    const { repo, meta, transport } = setup();
+    transport.put({ key: 'streak:2', body: { cur: -1, best: 'x' }, updatedAt: 10 });
+    await repo.start();
+    expect(await repo.loadStreak(2)).toEqual({ cur: 0, best: 0 });
+    expect(JSON.parse(meta.m.get('bv.sync')!).cursor).toBe(1);
+  });
+
+  it('never rejects when the pull fails, keeps the cursor, and still pushes', async () => {
+    const { repo, meta, transport } = setup();
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    transport.pullFailWith = netError();
+    await expect(repo.start()).resolves.toBeUndefined();
+    expect(JSON.parse(meta.m.get('bv.sync')!).cursor).toBeUndefined();
+    expect(transport.server.has('streak:2')).toBe(true);
+  });
+
+  it('does not hold local loads or saves back while the pull is in flight', async () => {
+    const { repo, transport } = setup();
+    let release!: () => void;
+    transport.duringPull = () => new Promise<void>(r => { release = r; });
+    const started = repo.start();
+    await new Promise(r => setTimeout(r, 0));
+    expect(await repo.loadProfiles()).toEqual({ profiles: [], activeId: null });
+    await expect(repo.saveStreak(2, { cur: 1, best: 1 })).resolves.toEqual({ ok: true });
+    release();
+    await started;
+    expect(transport.server.has('streak:2')).toBe(true);
+  });
+
+  it('a second start() call shares the first', async () => {
+    const { repo, transport } = setup();
+    await Promise.all([repo.start(), repo.start()]);
+    expect(transport.pulls).toEqual([0]);
+  });
+});
