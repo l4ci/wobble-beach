@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noUncheckedIndexedAccess": true },
-  "include": ["src/sim", "src/**/*.d.ts"]
+  "include": ["src/sim", "src/net", "src/**/*.d.ts"]
 }
