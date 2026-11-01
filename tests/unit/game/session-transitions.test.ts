@@ -24,6 +24,7 @@ function dirty(app: AppState) {
   s.match.score = [5, 3]; s.match.sets = [1, 0];
   s.match.blobs[0].x = 12345;
   s.match.blobs[0].cos.shrinkT = 9;
+  for (const b of s.match.blobs) { b.cos.wob = 0.3; b.cos.wobT = 4; b.cos.sway = -0.2; b.wobV = 0.1; b.swayV = 0.5; }
   s.hud.zoomFx = { text: 'x', color: '#fff', t: 0 };
   s.fxState.confetti.push({} as never);
   s.hud.msgTimer = 5; s.hud.message = 'hi';
@@ -34,6 +35,7 @@ function expectIdle(app: AppState) {
   expect(s.match.sets).toEqual([0, 0]);
   expect(s.match.blobs[0].x).not.toBe(12345);
   expect(s.match.blobs[0].cos.shrinkT).toBe(0);
+  for (const b of s.match.blobs) expect([b.cos.wob, b.cos.wobT, b.cos.sway, b.wobV, b.swayV]).toEqual([0, 0, 0, 0, 0]);
   expect(s.hud.zoomFx).toBeNull();
   expect(s.fxState.confetti.length).toBe(0);
 }
