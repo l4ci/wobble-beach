@@ -1,3 +1,7 @@
+# Edge-Modus: 80/443 gehören dem Edge-Caddy des Hosts (deploy/caddy/wobble-beach.fun.caddy).
+# Der Web-Container spricht Klartext-HTTP und ist nur über Loopback erreichbar.
+name: wobble-beach
+
 services:
   web:
     build:
@@ -5,15 +9,13 @@ services:
       dockerfile: deploy/Dockerfile.web
     restart: unless-stopped
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+      # Catch-all Klartext-HTTP: der Edge-Proxy reicht den Host-Header unverändert durch.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-
-volumes:
-  caddy_data:
-  caddy_config:
+      - "127.0.0.1:${WEB_PORT:-8092}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
