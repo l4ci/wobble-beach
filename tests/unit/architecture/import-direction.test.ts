@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const SRC = join(process.cwd(), 'src');
+const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
+  const p = join(dir, n);
+  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
+});
+const rel = (p: string) => relative(SRC, p).replaceAll('\\', '/');
+const inDirs = (dirs: string[]) => dirs.flatMap(d => files(join(SRC, d)));
+
+/** Import statements as { specifier, typeOnly } (single- and multi-line, side-effect imports, re-exports). */
+function imports(text: string): { spec: string; typeOnly: boolean }[] {
+  const out: { spec: string; typeOnly: boolean }[] = [];
+  const re = /\b(import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g;
+  for (const m of text.matchAll(re)) out.push({ spec: m[3], typeOnly: !!m[2] });
+  return out;
+}
+const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+const stripImports = (t: string) => t.replace(/^\s*import\s+type\b[^;]*;?/gm, '');
+
+const PURE = ['config', 'data', 'sim', 'storage', 'tournament', 'profile'];
+const BROWSER_FREE = [...PURE, 'game'];
+const FORBIDDEN_DIRS = ['/render/', '/ui/', '/audio/', '/fx/', '/input/', '/legacy/'];
+const BROWSER_API = /\b(document|window|localStorage|Math\.random|new Date|setTimeout|requestAnimationFrame|CanvasRenderingContext2D)\b/;
+
+/** The two designated adapters: the one Math.random source and the one localStorage binding. */
+const API_ADAPTERS = new Set(['sim/rng.ts', 'storage/local-storage-repository.ts']);
+/** Exact runtime exceptions (pure data modules): state.ts builds the decor state. */
+const RUNTIME_ALLOWED: Record<string, string[]> = { 'game/state.ts': ['/fx/'] };
+/** Exact exceptions: type-only imports erased at build time. Nothing at runtime. */
+const TYPE_ONLY_ALLOWED: Record<string, string[]> = {
+  'game/state.ts': ['/render/'],
+  'game/effects-bridge.ts': ['/render/'],
+  'game/session.ts': ['/render/'],
+};
+
+describe('import direction', () => {
+  for (const file of inDirs(BROWSER_FREE)) {
+    const r = rel(file);
+    const text = readFileSync(file, 'utf8');
+    it(`${r} has no runtime import of render/ui/audio/fx/input/legacy`, () => {
+      for (const { spec, typeOnly } of imports(text)) {
+        for (const dir of FORBIDDEN_DIRS) {
+          if (!spec.includes(dir)) continue;
+          expect((typeOnly && (TYPE_ONLY_ALLOWED[r] ?? []).includes(dir)) || (RUNTIME_ALLOWED[r] ?? []).includes(dir), `${r} imports ${spec}`).toBe(true);
+        }
+      }
+    });
+    it.skipIf(API_ADAPTERS.has(r))(`${r} touches no browser API`, () => {
+      const body = stripImports(stripComments(text));
+      const game = r.startsWith('game/');
+      const allowLoop = r === 'game/loop.ts';
+      const re = game && allowLoop ? new RegExp(BROWSER_API.source.replace('|requestAnimationFrame', ''), 'g') : BROWSER_API;
+      expect(body.match(re)).toBeNull();
+      if (game && !allowLoop) expect(body).not.toMatch(/\b(requestAnimationFrame|performance\.now)\b/);
+    });
+  }
+  it('ui never imports game', () => {
+    for (const f of files(join(SRC, 'ui'))) for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(spec, rel(f)).not.toContain('/game/');
+  });
+  it('render, fx, audio, input never import ui or game', () => {
+    for (const f of inDirs(['render', 'fx', 'audio', 'input'])) {
+      for (const { spec } of imports(readFileSync(f, 'utf8'))) {
+        expect(spec, rel(f)).not.toContain('/ui/');
+        expect(spec, rel(f)).not.toContain('/game/');
+      }
+    }
+  });
+});

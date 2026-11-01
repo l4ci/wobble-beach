@@ -1,0 +1,171 @@
+import { DIFF } from '../config/difficulty';
+import * as R from '../config/rules';
+import { COLORS, type ColorName } from '../data/colors';
+import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
+import type { Rng } from '../sim/rng';
+import type { MatchConfig, MatchStats, PlayerInput, Side } from '../sim/types';
+import { tourRandomColors } from '../tournament/bracket';
+import { handleSimEvents, type EffectSinks } from './effects-bridge';
+import type { AppState, Session } from './state';
+
+/** What the session logic needs from the host (DOM, audio, fx, persistence). */
+export interface SessionDeps {
+  rng: Rng;
+  /** Number of selectable ball styles (render/ball-styles). */
+  ballStyleCount: number;
+  burstConfetti(x: number, y: number, colors: string[], n: number): void;
+  buzz(ms: number | number[]): void;
+  tourRecord(winIdx: number, ms: MatchStats): void;
+  recordProfileGame(winIdx: number, ms: MatchStats): void;
+  saveStreak(level: number, st: { cur: number; best: number }): void;
+  openMenu(kind: 'start' | 'pause'): void;
+  closeMenu(): void;
+  showTournament(): void;
+  /** Steuerungs-Einblendung kurz zeigen (nur wenn Menschen spielen). */
+  flashControlHint(humans: boolean): void;
+}
+
+// ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
+function rules(s: Session): R.RuleInputs { return { mode: s.mode, custom: s.custom, turbo: s.turbo, targetScore: s.targetScore, setsMode: s.setsMode }; }
+export function customOn(app: AppState): boolean { return R.customOn(rules(app.session)); }
+export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
+export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }
+export function effSets(app: AppState): number { return R.effSets(rules(app.session)); }
+export function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.session)); }
+export function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
+export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(rules(s)); s.maxTouches = R.effMaxTouches(rules(s)); }
+
+export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
+export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
+export function nameOf(app: AppState, i: number): string {
+  const { mode, tour, playerNames } = app.session;
+  return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
+}
+
+// Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
+export function matchConfig(app: AppState): MatchConfig {
+  const s = app.session;
+  return { mode: s.mode, level: s.level, targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+    ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
+}
+export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
+
+// Aufgelöste Farben (bei "Zufall" wird nur bei Spielstart neu gewürfelt, nie dieselbe Farbe für beide)
+export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
+  const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
+  const choice = [s.playerColor, s.botColorChoice];
+  const keys = Object.keys(COLORS) as ColorName[];
+  for (let i = 0; i < 2; i++) {
+    if (choice[i] !== 'random') { resolvedColor[i] = choice[i] as ColorName; continue; }
+    const other = choice[1 - i] !== 'random' ? choice[1 - i] : resolvedColor[1 - i];
+    if (reroll || !resolvedColor[i] || resolvedColor[i] === other) {
+      const pool = keys.filter(k => k !== other);
+      resolvedColor[i] = pool[Math.floor(rng.next() * pool.length)];
+    }
+  }
+  if (resolvedColor[0] === resolvedColor[1]) {   // kann nur passieren, wenn beide Zufall sind
+    const pool = keys.filter(k => k !== resolvedColor[0]); resolvedColor[1] = pool[Math.floor(rng.next() * pool.length)];
+  }
+  for (let i = 0; i < 2; i++) { const c = COLORS[resolvedColor[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
+}
+
+export function applyBallChoice(app: AppState, v: number | 'random'): void { const s = app.session; s.ballChoice = v; if (v !== 'random') s.ballStyle = v; }
+export function pickBallStyle(app: AppState, rng: Rng, count: number): void {
+  const s = app.session;
+  if (s.ballChoice !== 'random') { s.ballStyle = s.ballChoice; return; }
+  let n: number; do { n = Math.floor(rng.next() * count); } while (n === s.ballStyle && count > 1); s.ballStyle = n;
+}
+
+export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+  const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
+  applyCustomRules(app);
+  s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0;
+  if (s.mode === 'tournament') {
+    const m = tour.cur!; let cols: string[] = [m.a.color, m.b.color];
+    if (tourRandomColors(tour.players)) {   // mehr Spieler als Farben: pro Spiel zwei verschiedene Zufallsfarben
+      const keys = Object.keys(COLORS).sort(() => deps.rng.next() - 0.5); cols = [keys[0], keys[1]];
+      m.a.color = cols[0] as ColorName; m.b.color = cols[1] as ColorName;   // damit Spielplan & Anzeige dieselbe Farbe zeigen
+    }
+    for (let i = 0; i < 2; i++) { const c = COLORS[cols[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
+    devs[0] = m.a.device; devs[1] = m.b.device;
+  } else applyColors(app, true, deps.rng);
+  restartMatch(s.match, matchConfig(app), deps.rng);   // Spielstand, Positionen, Countdown 3-2-1
+  newGameFx(app, deps);
+}
+export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+  pickBallStyle(app, deps.rng, deps.ballStyleCount);
+  app.session.hud.zoomFx = { text: '3', color: '#ffffff', t: 0 };
+}
+/** Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame(). */
+export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+  const s = app.session;
+  applyCustomRules(app); s.hud.msgTimer = 0; s.hud.message = ''; s.fxState.confetti.length = 0; applyColors(app, true, deps.rng); newGameFx(app, deps);
+}
+
+// Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Statistik zum Zeitpunkt des Spielendes.
+export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
+  const s = app.session, blobs = s.match.blobs, hud = s.hud;
+  const txt = (s.mode !== 'bot' || idx === 0) ? nameOf(app, idx).toUpperCase() + '\nGEWINNT!' : 'BOT\nGEWINNT!';
+  hud.zoomFx = { text: txt, color: blobs[idx].color, t: 0, hold: true };
+  hud.reason = ''; hud.reasonTimer = 0;
+  deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
+  deps.buzz([60, 40, 60]);
+  if (s.mode === 'tournament') deps.tourRecord(idx, ms);
+  deps.recordProfileGame(idx, ms);
+  if (s.mode === 'bot') {
+    const st = s.streaks[s.level];
+    if (idx === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
+    deps.saveStreak(s.level, st);
+  }
+}
+
+export interface TickDeps {
+  rng: Rng;
+  controls(): [PlayerInput, PlayerInput];
+  /** Deko-Updates (Wolken, Gimmicks, Partikel, Konfetti); bekommen schon die neue Framenummer. */
+  updateDecor(tickFrame: number): void;
+  sinks: EffectSinks;
+}
+export function tickGame(app: AppState, deps: TickDeps): void {
+  const { match, hud } = app.session;
+  // Legacy-Reihenfolge: frame++ und Eingaben lesen, dann Deko, dann Physik. stepMatch macht frame++ selbst,
+  // die Deko läuft vorher und bekommt deshalb schon die neue Framenummer.
+  deps.updateDecor(match.frame + 1);
+  if (hud.scoreFx && --hud.scoreFx.t <= 0) hud.scoreFx = null;
+  if (hud.msgTimer > 0) hud.msgTimer--;
+  if (hud.reasonTimer > 0) hud.reasonTimer--;
+  const z = hud.zoomFx;
+  if (z) { z.t++; if (z.hold) z.t = Math.min(z.t, 51); else if (z.t > 102) hud.zoomFx = null; }
+  handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
+}
+
+export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {
+  const s = app.session;
+  if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(s.match.phase)) return;
+  s.pausedFrom = s.match.phase; s.match.phase = 'paused'; deps.openMenu('pause');
+}
+export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>): void {
+  const s = app.session;
+  if (s.match.phase !== 'paused') return;
+  s.match.phase = s.pausedFrom!; deps.closeMenu();
+}
+
+export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'showTournament'>): void {
+  if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') deps.showTournament(); else newGame(app, deps); }
+}
+export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'closeMenu' | 'flashControlHint'>): void {
+  const s = app.session;
+  if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
+  deps.closeMenu(); for (const b of s.match.blobs) b.face = null;
+  newGame(app, deps);
+  deps.flashControlHint(s.mode !== 'bots');
+}
+export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
+  const s = app.session;
+  s.tour.stage = 'setup'; s.match.phase = 'menu'; resetPositions(app, deps.rng); s.match.score = [0, 0]; s.match.sets = [0, 0]; s.hud.zoomFx = null; s.fxState.confetti.length = 0;
+  for (const b of s.match.blobs) { b.face = null; b.shrinkT = 0; }
+  deps.openMenu('start');
+}
+export function leaveTournament(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {
+  app.session.tour.stage = 'setup'; app.session.match.phase = 'menu'; deps.openMenu('start');
+}
