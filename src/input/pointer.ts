@@ -98,7 +98,11 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   }
   addEventListener('pointerup', pointerEnd);
   addEventListener('pointercancel', pointerEnd);
-  addEventListener('blur', () => { for (let si = 0; si < 2; si++) { stickRelease(si); sides[si].extra.clear(); sides[si].dragId = null; inputs[si].dragX = null; inputs[si].jump = false; } });
+  addEventListener('blur', e => {
+    if (e.target === window) host.autoPause();   // blur von INPUT-Feldern bubbelt nicht, trotzdem nur window zählen
+    for (let si = 0; si < 2; si++) { stickRelease(si); sides[si].extra.clear(); sides[si].dragId = null; inputs[si].dragX = null; inputs[si].jump = false; }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) host.autoPause(); });
 
   // Doppeltippen soll nichts markieren oder zoomen
   addEventListener('dblclick', e => e.preventDefault(), { passive: false });
