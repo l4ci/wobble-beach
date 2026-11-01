@@ -16,7 +16,7 @@ function setup(mode: GameMode = 'bot', rand = () => 0) {
     thump: rec('thump'), jingle: rec('jingle'), beep: rec('beep'), buzz: rec('buzz'),
     audioCtx: () => ({ currentTime: 1 } as unknown as AudioContext),
     noiseBurst: rec('noiseBurst') as EffectSinks['noiseBurst'],
-    spawnParticles: rec('spawnParticles'), sandSpray: rec('sandSpray'),
+    spawnParticles: rec('spawnParticles'), sandSpray: rec('sandSpray'), landNear: rec('landNear'),
     blobColor: i => (i === 0 ? '#aaa' : '#bbb'), nameOf: i => (i === 0 ? 'Eins' : 'Zwei'),
     onGameOver: rec('onGameOver'), onNextSet: rec('onNextSet'),
     onMatchRestarted: rec('onMatchRestarted'), onTournamentDue: rec('onTournamentDue'),
@@ -102,7 +102,7 @@ describe('handleSimEvents', () => {
   it('jump/land/wall/net', () => {
     const { calls, sinks } = setup();
     handleSimEvents([{ kind: 'jump', idx: 0, x: 7 }, { kind: 'land', idx: 1, x: 8 }, { kind: 'wall' }, { kind: 'net' }], sinks);
-    expect(calls).toEqual([['sandSpray', 7, 8, false], ['sandSpray', 8, 16, true], ['beep', 220, 0.04, 'sine'], ['beep', 300, 0.05, 'sine']]);
+    expect(calls).toEqual([['sandSpray', 7, 8, false], ['sandSpray', 8, 16, true], ['landNear', 8], ['beep', 220, 0.04, 'sine'], ['beep', 300, 0.05, 'sine']]);
   });
 
   describe('faces', () => {

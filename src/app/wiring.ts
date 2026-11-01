@@ -6,7 +6,7 @@ import { mathRng } from '../sim/rng';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray, updateParticles } from '../fx/particles';
 import { burstConfetti as fxBurstConfetti, updateConfetti } from '../fx/confetti';
 import { updateClouds } from '../fx/clouds';
-import { updateGimmicks } from '../fx/gimmicks';
+import { reactToLanding, updateGimmicks } from '../fx/gimmicks';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
 import { view, resize } from '../render/view';
@@ -68,6 +68,7 @@ const sinks: EffectSinks = {
   thump, jingle, beep, audioCtx, noiseBurst, buzz,
   spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, mathRng, fx.particles, x, y, color, n),
   sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
+  landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
   onGameOver: (winner, stats) => G.gameOver(app, winner, stats, deps),
   onNextSet: () => G.pickBallStyle(app, mathRng, BALL_STYLES.length),
   onMatchRestarted: () => G.onMatchRestarted(app, deps),
@@ -79,7 +80,7 @@ export function step(): void {
     rng: mathRng, controls: () => inputApi.controls, sinks,
     updateDecor(tickFrame) {
       updateClouds(CLOUDS, mathRng, view);
-      updateGimmicks(fxState, mathRng, { fx, view, blobs, tickFrame });
+      updateGimmicks(fxState, mathRng, { fx, view });
       updateParticles(fxState);
       updateConfetti(fxState, mathRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs });
     },

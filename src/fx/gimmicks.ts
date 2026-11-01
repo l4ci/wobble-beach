@@ -51,14 +51,21 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: str
   st.gimmicks.push(g);
 }
 
-export interface GimmickTickEnv extends GimmickEnv {
-  /** Frame number of this tick (stepMatch increments it afterwards). */
-  tickFrame: number;
-  blobs: readonly { x: number; onGround: boolean; landT: number }[];
-  view: { x0: number; x1: number; y0: number };
+/** Radius (px) in which a landing blob topples a sandcastle. */
+const CASTLE_REACT_RADIUS = 90;
+
+/**
+ * A blob landed at x (sim `land` event, emitted by stepMatch after decor ran): a standing sandcastle
+ * nearby collapses in the same tick. Legacy polled `landT === frame` before landT was written and never fired (D25).
+ */
+export function reactToLanding(st: FxState, rng: Rng, particles: boolean, x: number): void {
+  for (const g of st.gimmicks) {
+    if (g.type === 'castle' && g.fall === 0 && Math.abs(x - g.x) < CASTLE_REACT_RADIUS) { g.fall = 1; sandSpray(st, rng, particles, g.x, 14, false); }
+  }
 }
-export function updateGimmicks(st: FxState, rng: Rng, env: GimmickTickEnv): void {
-  const { fx, view, tickFrame } = env;
+
+export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
+  const { fx, view } = env;
   if (!fx.gimmicks) { st.gimmicks.length = 0; return; }
   if (!fx.sea) retain(st.gimmicks, g => !['sail', 'row', 'cruise', 'fish', 'dolphin', 'whale'].includes(g.type));
   if (--st.nextGimmick <= 0) {
@@ -86,8 +93,6 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickTickEnv): void
     if (g.type === 'worm') { if (g.t > 240) g.done = true; }
     if (g.type === 'whale') { if (g.t > 60 && g.t < 110 && g.t % 2 === 0 && fx.particles) whaleBlowParticle(st, rng, g.x, g.y); if (g.t > 260) g.done = true; }
     if (g.type === 'castle') {
-      // legacy quirk: landT is written after decor runs, so this never fires (kept 1:1)
-      if (g.fall === 0 && env.blobs.some(b => b.onGround && b.landT === tickFrame && Math.abs(b.x - g.x) < 90)) { g.fall = 1; sandSpray(st, rng, fx.particles, g.x, 14, false); }
       if (g.fall > 0 && g.fall < 40) g.fall++;
       if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
     }

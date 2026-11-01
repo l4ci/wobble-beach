@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
+import { reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
 import { sequenceRng } from '../../../src/sim/rng';
 
@@ -20,8 +20,33 @@ describe('gimmicks', () => {
   it('updateGimmicks moves gimmicks by their velocity', () => {
     const st = createFxState();
     st.gimmicks.push({ type: 'plane', dir: -1, t: 0, x: 400, y: 80, v: 1.5, done: false });
-    updateGimmicks(st, sequenceRng([]), { fx: flags, view, blobs: [], tickFrame: 1 });
+    updateGimmicks(st, sequenceRng([]), { fx: flags, view, });
     expect(st.gimmicks[0]!.x).toBeCloseTo(398.5);
     expect(st.gimmicks[0]!.t).toBe(1);
+  });
+  describe('reactToLanding', () => {
+    const castle = (x: number, fall = 0) => ({ type: 'castle', dir: 1, t: 0, x, y: 570, fall, done: false });
+    it('topples a standing castle within 90px and sprays sand', () => {
+      const st = createFxState();
+      st.gimmicks.push(castle(300));
+      reactToLanding(st, sequenceRng(new Array(400).fill(0.5)), true, 220);
+      expect(st.gimmicks[0]!.fall).toBe(1);
+      expect(st.particles.length).toBeGreaterThan(0);
+    });
+    it('ignores landings out of range and already fallen castles', () => {
+      const st = createFxState();
+      st.gimmicks.push(castle(300), castle(500, 10));
+      reactToLanding(st, sequenceRng([]), true, 100);
+      reactToLanding(st, sequenceRng([]), true, 500);
+      expect(st.gimmicks.map(g => g.fall)).toEqual([0, 10]);
+    });
+    it('a castle then collapses over updateGimmicks ticks', () => {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      st.gimmicks.push(castle(300));
+      reactToLanding(st, sequenceRng(new Array(400).fill(0.5)), true, 300);
+      for (let i = 0; i < 45; i++) updateGimmicks(st, sequenceRng([]), { fx: flags, view });
+      expect(st.gimmicks).toHaveLength(0);
+    });
   });
 });
