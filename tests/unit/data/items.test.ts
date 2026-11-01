@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { FREE_ITEMS, ITEMS, itemById, ownedFromSkin } from '../../../src/data/items';
+import { PALETTES } from '../../../src/data/colors';
+import { PARTS } from '../../../src/render/skins/registry';
+
+describe('ITEMS', () => {
+  it('hat eindeutige ids', () => {
+    const ids = ITEMS.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('Slot passt zum Anker des Teils', () => {
+    const slotOf = { 'head-top': 'head-top', 'eye-line': 'eye-line', waist: 'waist' } as const;
+    for (const i of ITEMS.filter((x) => x.slot !== 'headShape')) {
+      expect(PARTS[i.part], i.id).toBeDefined();
+      expect(slotOf[PARTS[i.part].anchor], i.id).toBe(i.slot);
+    }
+  });
+  it('bumps ist frei, plain kostet 150, Standardteile 100, Varianten 60', () => {
+    expect(FREE_ITEMS).toEqual(['bumps']);
+    expect(itemById('bumps')!.price).toBe(0);
+    expect(itemById('plain')!.price).toBe(150);
+    for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(100);
+    expect(itemById('cap:rot')!.price).toBe(60);
+  });
+  it('Variante trägt Farbe aus den Paletten', () => {
+    expect(itemById('cap:rot')!.tint).toEqual({ fill: PALETTES.Rot.base, edge: PALETTES.Rot.line });
+    expect(itemById('sunglasses:rosa')!.tint).toEqual({ fill: PALETTES.Pink.base, edge: PALETTES.Pink.line });
+    expect(itemById('cap')!.tint).toBeUndefined();
+  });
+  it('itemById kennt Unbekanntes nicht', () => { expect(itemById('hat-of-doom')).toBeUndefined(); });
+});
+
+describe('ownedFromSkin', () => {
+  it('Kopfform und Teile, nur bekannte', () => {
+    expect(ownedFromSkin({ id: 'plain', parts: ['cap', 'cap:rot', 'nope'] })).toEqual(['plain', 'cap', 'cap:rot']);
+    expect(ownedFromSkin({ id: 'bumps', parts: [] })).toEqual(['bumps']);
+  });
+});
