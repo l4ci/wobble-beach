@@ -13,7 +13,7 @@ export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEve
   for (const i of [0, 1] as const) m.maxDeficit[i] = Math.max(m.maxDeficit[i], m.score[opp(i)] - m.score[i]);
   const lead = Math.abs(m.score[0] - m.score[1]);
   if ((m.score[0] >= cfg.targetScore || m.score[1] >= cfg.targetScore) && lead >= (cfg.deuce ? 2 : 1)) {
-    m.sets[idx]++;
+    m.sets[idx]++; m.setScores.push([m.score[0], m.score[1]]);
     const need = Math.floor(cfg.sets / 2) + 1;
     if (m.sets[idx] >= need) gameOverSim(m, idx, cfg, out);
     else { m.phase = 'setend'; m.timer = 160; out.push({ kind: 'setEnd', winner: idx }); }
