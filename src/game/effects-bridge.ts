@@ -20,11 +20,13 @@ export interface EffectSinks {
   rand(): number;
   blobColor(i: number): string;
   nameOf(i: number): string;
-  thump(freq: number): void;
-  jingle(): void;
-  beep(freq: number, dur?: number, type?: OscillatorType, vol?: number): void;
-  audioCtx(): AudioContext | null;
-  noiseBurst(ac: AudioContext, t0: number, dur: number, freq: number, q: number, vol: number): void;
+  /** Sound per event: audio/ decides pitch, length and waveform. */
+  hitSound(idx: Side, smash: boolean): void;
+  wallSound(): void;
+  netSound(): void;
+  pointSound(): void;
+  countdownSound(): void;
+  serveSound(): void;
   buzz(ms: number | number[]): void;
   spawnParticles(x: number, y: number, color: string, n: number): void;
   sandSpray(x: number, n: number, big: boolean): void;
@@ -46,16 +48,16 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'land': s.sandSpray(e.x, 16, true); s.landNear(e.x); clearFace(s.faces, e.idx, 'jump'); break;
       case 'hit': {
         const idx = e.idx;
-        if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.thump(idx === 0 ? 200 : 170); const ac = s.audioCtx(); if (ac) s.noiseBurst(ac, ac.currentTime, 0.09, 900, 0.6, 0.22); s.buzz(25); }
-        else { s.thump(idx === 0 ? 240 : 200); s.buzz(12); }
+        if (e.smash) { setFace(s.faces, idx, 'smash', 20); s.hitSound(idx, true); s.buzz(25); }
+        else { s.hitSound(idx, false); s.buzz(12); }
         s.spawnParticles(e.x, e.y, s.blobColor(idx), e.smash ? 12 : 6);
         break;
       }
-      case 'wall': s.beep(220, 0.04, 'sine'); break;
-      case 'net': s.beep(300, 0.05, 'sine'); break;
+      case 'wall': s.wallSound(); break;
+      case 'net': s.netSound(); break;
       case 'point': {
         const idx = e.winner, greedy = e.greedy;
-        s.jingle();
+        s.pointSound();
         forceFace(s.faces, idx, 'cheer', POINT_FACE_FRAMES); forceFace(s.faces, (1 - idx) as Side, 'lost', POINT_FACE_FRAMES);
         s.buzz(40);
         s.spawnParticles(e.x, e.y, '#fff', 14);
@@ -70,8 +72,8 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
       case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); showZoom(hud, 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', s.blobColor(e.winner), true); clearReason(hud); break;
       case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
       case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
-      case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.beep(660, 0.08, 'triangle', 0.1); break;
-      case 'serveStart': resetFaces(s.faces); showZoom(hud, 'LOS GEHT\'S!', '#ffffff'); s.beep(990, 0.18, 'triangle', 0.12); break;
+      case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(); break;
+      case 'serveStart': resetFaces(s.faces); showZoom(hud, 'LOS GEHT\'S!', '#ffffff'); s.serveSound(); break;
       // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); der Host macht den Rest von newGame()
       case 'matchRestarted': resetFaces(s.faces); s.onMatchRestarted(); break;
       case 'tournamentDue': s.onTournamentDue(); break;
