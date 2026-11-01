@@ -25,8 +25,10 @@ export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, p
     x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze, facing: idx === 0 ? 1 : -1,
   });
   return {
+    hair: at(g.ux, g.uy - BLOB_R_UP),   // gleiche Lage wie head-top, eigener Frame
     'head-top': at(g.ux, g.uy - BLOB_R_UP),
     'eye-line': at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2),
+    mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // unter der Augenlinie, gleiche Blickseite
     waist: at(g.mx, -52),
   };
 }
