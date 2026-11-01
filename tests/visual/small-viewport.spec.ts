@@ -71,6 +71,25 @@ test.describe('overlays on a small viewport @desktop', () => {
     await visible(page, '#m-settings-back');
   });
 
+  test('settings: Hilfe-Tooltip bleibt im Panel, Escape schliesst (#109)', async ({ page }) => {
+    await load(page);
+    await page.click('#m-settings1');
+    const btn = page.locator('#h-purist .helpbtn'), panel = page.locator('#h-purist .helppanel');
+    await expect(panel).toBeHidden();
+    await btn.click();
+    await expect(panel).toBeVisible();
+    await expect(btn).toHaveAttribute('aria-expanded', 'true');
+    const p = (await panel.boundingBox())!, c = (await page.locator('#m-settings').boundingBox())!;
+    expect(p.x).toBeGreaterThanOrEqual(c.x - 1);
+    expect(p.x + p.width).toBeLessThanOrEqual(c.x + c.width + 1);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await btn.focus(); await page.keyboard.press('Enter');
+    await expect(panel).toBeVisible();
+    await page.mouse.click(2, 2);
+    await expect(panel).toBeHidden();
+  });
+
   test('onboarding: headline and submit button reachable', async ({ page }) => {
     await page.goto(BUILD);
     await page.evaluate(() => localStorage.clear());

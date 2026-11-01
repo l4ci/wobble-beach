@@ -41,12 +41,12 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
 }
 
-/** Legacy `ctlFrom` (step-local); consumes `jumpPressed`. */
+/** Legacy `ctlFrom` (step-local); consumes `jumpPressed`. Bewusste Abweichung: gehaltenes `jump` springt bei jeder Landung erneut (Auto-Repeat, #128). */
 export function controlFrom(inp: PlayerInput, b: BlobState): Control {
   let axis = inp.axis;
   if (inp.left) axis = -1; else if (inp.right) axis = 1;
   else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
-  const c = { axis, jump: inp.jumpPressed, jumpHold: inp.jump, speed: 1 }; inp.jumpPressed = false; return c;
+  const c = { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 }; inp.jumpPressed = false; return c;
 }
 
 /** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. */

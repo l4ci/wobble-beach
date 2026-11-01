@@ -49,3 +49,9 @@ event. Run: 3 points for side 0, 1 for side 1. Legacy has no events: the test ch
 `BALL_R0` 24 → 28 (#89; was 26.4), `BLOB_SPEED` 5.2 → 5.46 (+5 %). `BLOB_JUMP` stays at legacy -14.2 (#130; the +5 % of #52 made jumps ~10 % higher). The fixtures
 therefore describe the new physics; the "3 points for side 0, 1 for side 1" figure under bots-vs-bots is the
 pre-change run and no longer holds (the test checks events against score changes, not those counts).
+
+## Auto-Repeat beim Springen (#128)
+Bewusste Abweichung von Legacy: `controlFrom` setzt `Control.jump` aus `jumpPressed || jump`, ein gehaltenes `jump`
+springt also bei jeder Landung erneut. Die Fixtures bleiben byte-gleich: `rally-2p` setzt `jump` nur in Frames, in
+denen die Figur springen will (nahe am Ball), und die Bots-Fixtures nutzen eigene `Control`s ohne `controlFrom`.
+Ein Fixture mit gehaltenem Sprung am Boden müsste neu erzeugt werden (eigener Commit).

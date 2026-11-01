@@ -78,3 +78,26 @@ describe('stepMatch', () => {
     expect(m.stats.rally).toBe(1);
   });
 });
+
+describe('held jump (auto-repeat)', () => {
+  const jumps = (held: boolean) => {
+    const m = fresh(), cfg = cfgFor('2p'), rng = seededRng(1);
+    m.phase = 'play';
+    let n = 0, airJumps = 0;
+    for (let i = 0; i < 200; i++) {
+      const a = { ...idle(), jump: held, jumpPressed: !held && i === 0 };
+      const wasGround = m.blobs[0].onGround;
+      const ev = stepMatch(m, cfg, [a, idle()], rng);
+      for (const e of ev) if (e.kind === 'jump' && e.idx === 0) { n++; if (!wasGround) airJumps++; }
+    }
+    return { n, airJumps };
+  };
+  it('held jump repeats after each landing, never in the air', () => {
+    const r = jumps(true);
+    expect(r.n).toBeGreaterThan(2);
+    expect(r.airJumps).toBe(0);
+  });
+  it('single press yields exactly one jump', () => {
+    expect(jumps(false).n).toBe(1);
+  });
+});
