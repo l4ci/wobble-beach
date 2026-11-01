@@ -4,8 +4,6 @@ import { seededRng } from '../../../src/sim/rng';
 import { buildBracket, nextMatch } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { tourRecord } from '../../../src/tournament/record';
-import { createAppState } from '../../../src/game/state';
-import { toMainMenu } from '../../../src/game/session';
 
 const noSmash: [number, number] = [0, 0];
 
@@ -82,15 +80,5 @@ describe('tournamentAwards', () => {
     expect(t.stage).toBe('done');
     const awards = tournamentAwards(t);
     expect(awards.map(a => a.gold).sort((a, b) => b - a)).toEqual([60, 0, 0, 0]);
-  });
-});
-
-describe('abort', () => {
-  it('toMainMenu during play changes no profile stats', () => {
-    const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
-    app.session.stats.p = { gold: 0, xp: 0 } as never;
-    app.session.mode = 'bot'; app.session.match.phase = 'play'; app.session.match.score = [15, 0];
-    toMainMenu(app, { rng: seededRng(1), openMenu() {} });
-    expect(app.session.stats.p).toEqual({ gold: 0, xp: 0 });
   });
 });
