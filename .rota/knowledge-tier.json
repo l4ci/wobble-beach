@@ -50,6 +50,16 @@
       "tier": "provisional",
       "hits": 0,
       "lastSeen": "2026-11-02"
+    },
+    "Rounds::Wind-down verify can fail on stale node_modules": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Rounds::Landing milestone PRs from a shared checkout": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
     }
   }
 }
