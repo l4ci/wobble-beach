@@ -68,6 +68,42 @@ git pull && docker compose -f deploy/docker-compose.yml up -d --build
 
 Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
 
+## Optionale Spielerkonten
+
+Im Cloud-Build erscheint unter **Einstellungen → Konto** die Anmeldung per E-Mail-Link. Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
+
+Der SMTP-Adapter benötigt `PUBLIC_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` und `SMTP_FROM` (siehe `deploy/.env.example`). Port 587 verwendet verpflichtendes STARTTLS, Port 465 implizites TLS; Zertifikatsprüfung bleibt aktiv. Ohne Mailkonfiguration bleiben Gastspiel und Geräte-Sicherung verfügbar, der Kontodienst meldet fehlende Verfügbarkeit. Geheimnisse gehören ausschließlich in die Deployment-Umgebung. Keine Token, Links oder Zugangsdaten in Betriebslogs kopieren.
+
+Vor Aktivierung mit dem tatsächlichen Versanddienst Verbindung und Authentifizierung prüfen, danach eine kontrollierte Testmail an ein eigenes Postfach senden und den Link in einem zweiten Browser bestätigen. Eine erfolgreiche SMTP-Verbindungsprüfung allein beweist weder Absenderfreigabe noch Zustellung. Die Repository-Tests verwenden einen lokalen SMTP-Empfänger; produktiver Versand ist ohne reale Deployment-Konfiguration **nicht verifiziert**.
+
+Konten speichern E-Mail-Adresse, interne Konto-ID, serverseitige Rolle sowie Token-/Sitzungsmetadaten. Spielprofile bleiben von der Kontoidentität getrennt. Der Betreiber muss den tatsächlich eingesetzten Maildienst und dessen Aufbewahrung sowie die eigene Infrastruktur-Backupregelung dokumentieren; das Repository legt keinen Dienst und keine externe Aufbewahrungsfrist fest. Abgelaufene Authentifizierungsdaten werden entsprechend ihrem technischen Lebenszyklus bereinigt. Keine erfundenen Fristen oder Zusagen zur sofortigen Löschung externer Logs.
+
+Betriebsprüfungen im konfigurierten API-Container (keine Zugangsdaten auf der Kommandozeile):
+
+```sh
+docker compose -f deploy/docker-compose.yml exec api pnpm mail:check
+docker compose -f deploy/docker-compose.yml exec api pnpm mail:check eigenes-postfach@example.org
+docker compose -f deploy/docker-compose.yml exec api pnpm account:role <Konto-UUID> admin
+# Rücknahme: derselbe Befehl mit player; Rollenänderungen widerrufen alle Sitzungen.
+```
+
+Reproduzierbare isolierte Prüfung (Port aus dem Workerblock verwenden):
+
+```sh
+docker run --rm -d --name wobble-accounts-pg-w2 \
+  -e POSTGRES_USER=wobble_test -e POSTGRES_PASSWORD=wobble_test \
+  -e POSTGRES_DB=wobble_test_w2 -p 127.0.0.1:20410:5432 postgres:16-alpine
+docker exec wobble-accounts-pg-w2 pg_isready -U wobble_test -d wobble_test_w2
+DATABASE_URL=postgres://wobble_test:wobble_test@127.0.0.1:20410/wobble_test_w2 \
+  pnpm -F @wobble/server test:int
+SMTP_TEST_PORT=20402 pnpm -F @wobble/server exec vitest run test/smtp.test.ts
+pnpm build:cloud
+PORT=20400 pnpm exec playwright test --config tests/accounts/playwright.config.ts
+docker stop wobble-accounts-pg-w2
+```
+
+Diese Datenbank ist ausschließlich für Tests: Integrationstests löschen ihre Anwendungstabellen. Die Zugangsdaten oben sind wegwerfbare Testwerte. Erst nach erfolgreicher Bereitschaftsprüfung testen.
+
 ## Doku
 
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)

@@ -185,7 +185,25 @@ export interface ScreenRegistry {
   readonly onlineStatus: ScreenHandle;
 }
 
+/** Server identity; local profiles and saves remain independent. */
+export interface AccountSession { readonly accountId: string; readonly isAdmin: boolean; readonly csrfToken: string }
+export interface AccountView {
+  readonly enabled: boolean;
+  readonly session: AccountSession | null;
+  readonly pendingConfirmation: boolean;
+  readonly busy: boolean;
+  readonly status: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited';
+}
+export interface AccountActions {
+  refresh(): Promise<void>;
+  requestLink(email: string): Promise<void>;
+  confirm(): Promise<void>;
+  logout(): Promise<void>;
+}
+export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; open(): void }
+
 export interface UiContext {
+  account?: AccountUi;
   router: ScreenRouter;
   session: SessionView;
   query: SessionQuery;

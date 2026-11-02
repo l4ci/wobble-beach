@@ -1,0 +1,27 @@
+import nodemailer from 'nodemailer';
+export interface Mailer { sendLogin(email: string, link: string): Promise<void> }
+export interface SmtpConfig { host: string; port: number; secure: boolean; user: string; pass: string; from: string; /** Optional trusted CA for private SMTP infrastructure; never disables verification. */ ca?: string }
+export function loadSmtpConfig(env: Readonly<Record<string, string | undefined>>): SmtpConfig | undefined {
+  if (!env.SMTP_HOST) return undefined;
+  const port = Number(env.SMTP_PORT ?? '465');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('SMTP_PORT must be in 1..65535');
+  if (env.SMTP_SECURE !== undefined && !['0','1'].includes(env.SMTP_SECURE)) throw new Error('SMTP_SECURE must be 0 or 1');
+  for (const name of ['SMTP_USER','SMTP_PASS','SMTP_FROM']) if (!env[name]) throw new Error(`${name} is required`);
+  if (/[\r\n]/.test(env.SMTP_FROM!)) throw new Error('SMTP_FROM must not contain newlines');
+  return { host: env.SMTP_HOST, port, secure: env.SMTP_SECURE !== '0', user: env.SMTP_USER!, pass: env.SMTP_PASS!, from: env.SMTP_FROM! };
+}
+/** Certificate validation and encrypted transport are mandatory, including STARTTLS on port 587. */
+export function smtpMailer(config: SmtpConfig): Mailer & { verify(): Promise<void>; close(): void } {
+  const transport = nodemailer.createTransport({ host: config.host, port: config.port, secure: config.secure,
+    requireTLS: true, auth: { user: config.user, pass: config.pass }, tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2', ...(config.ca ? { ca: config.ca } : {}) },
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000, logger: false, debug: false });
+  return {
+    async verify() { await transport.verify(); },
+    async sendLogin(email, link) {
+      const info = await transport.sendMail({ from: config.from, to: email, subject: 'Wobble Beach – Anmeldung / Sign in',
+        text: `Bestätige deine Anmeldung / Confirm your sign-in:\n${link}\n\nWenn du dies nicht angefordert hast, ignoriere diese Nachricht. / Ignore this message if you did not request it.` });
+      if (info.rejected?.length || !info.accepted?.length) throw new Error('SMTP recipient rejected');
+    },
+    close() { transport.close(); },
+  };
+}

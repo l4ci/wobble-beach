@@ -6,9 +6,11 @@ import { devicesRoutes } from './routes/devices';
 import { signalRoutes } from './routes/signal';
 import { deviceLookup, syncRoutes } from './routes/sync';
 import type { DocStore } from './store';
+import { accountsRoutes, type AuthDeps } from './routes/accounts';
 
 export interface AppDeps {
   store: DocStore;
+  auth?: AuthDeps;
   hashSecret(secret: string): string;
   newSecret(): string;
   limits?: Limits;
@@ -32,6 +34,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${req.ip}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
+  accountsRoutes(app, deps);
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS });

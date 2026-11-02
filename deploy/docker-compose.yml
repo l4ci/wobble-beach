@@ -39,6 +39,14 @@ services:
     environment:
       DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
       TRUST_PROXY: "1"
+      # Optional accounts. Without SMTP guests and device backups remain available.
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://wobble-beach.fun}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-0}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     healthcheck:
       # Jede HTTP-Antwort (auch 404) heißt: der Server lebt.
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/nope').then(() => process.exit(0), () => process.exit(1))"]

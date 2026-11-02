@@ -1,0 +1,8 @@
+import { defineConfig } from '@playwright/test';
+
+// Dedicated live account flow; workers supply their allocated PORT.
+export default defineConfig({
+  testDir: '.', testMatch: '*.spec.ts', workers: 1, fullyParallel: false,
+  timeout: 60_000, reporter: 'list',
+  use: { baseURL: `http://localhost:${process.env.PORT ?? 20400}`, locale: 'en-US' },
+});

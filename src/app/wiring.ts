@@ -1,3 +1,5 @@
+import { createAccountService, accountApiOrigin, takeAccountToken } from './account-service';
+import { mountAccount } from '../ui/screens/account';
 import * as G from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
@@ -72,6 +74,11 @@ export interface Wired {
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
 export function wire(): Wired {
+  const accountToken = takeAccountToken(location, history);
+  const accountService = createAccountService({
+    origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), token: accountToken,
+    changed: () => { if (!accountScreen.el.hidden) accountScreen.render(); },
+  });
   // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
   const newGame = () => G.newGame(app, deps);
   const pauseGame = (reason?: PauseReason) => G.pauseGame(app, deps, reason);
@@ -145,6 +152,7 @@ export function wire(): Wired {
   const rerenderAllVisible = createRerenderVisible({
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
+      { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
       { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
@@ -160,6 +168,7 @@ export function wire(): Wired {
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
     router, hasFine, hasCoarse, hasTilt, deviceEnv,
+    account: { view: accountService.view, actions: accountService, open: () => accountScreen.show() },
     screens: {
       get mainMenu() { return mainMenu; },
       get matchSetup() { return matchSetup; },
@@ -198,6 +207,10 @@ export function wire(): Wired {
   const credits = mountCredits(cardwrap, uiCtx);
   const inventory = mountInventory(cardwrap, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx);
+  const accountScreen = mountAccount(cardwrap, uiCtx, () => {
+    if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
+    else { router.show('m-settings'); settingsScreen.render(); }
+  });
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
@@ -212,7 +225,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, credits, shop, inventory]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -260,6 +273,13 @@ export function wire(): Wired {
     router.show('m-online-status'); uiCtx.actions.online.join(code); onlineStatus.render(); replay($('m-online-status'));
   }
   $('ob-go').addEventListener('click', () => { if (pendingRoom && S.profile) { const code = pendingRoom; pendingRoom = null; joinRoom(code); } });
-  const openRoomLink = (): void => { const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
+  // Following an email link in this tab can be a fragment-only navigation: wire() does not run again.
+  addEventListener('hashchange', () => {
+    const token = takeAccountToken(location, history);
+    if (!token || !accountService.view.enabled) return;
+    accountService.receiveToken(token);
+    accountScreen.show();
+  });
+  const openRoomLink = (): void => { if (accountToken && accountService.view.enabled) { accountScreen.show(); return; } const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
   return { ...frame, menu, tournamentSetup, openRoomLink };
 }

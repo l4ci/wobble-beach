@@ -19,3 +19,6 @@ export interface DocStore {
   upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<PushResult>;
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
+
+/** Reserved irreversible cloud denial response for account deletion; never retry as guest registration. */
+export interface CloudDeletedResponse { error: 'cloud-deleted' }
