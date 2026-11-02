@@ -1,4 +1,4 @@
-import { ITEMS } from '../../data/items';
+import { ITEMS, normSkinRef } from '../../data/items';
 import { defaultSkinRef } from '../../config/skin';
 import type { SkinRef } from '../../config/types';
 import { HEAD_SHAPES } from './head-shapes';
@@ -30,7 +30,7 @@ export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
 
 /** Je Teil-Item ein vorberechnetes Teil mit Variantenfarbe; Standard-Items teilen das Basisteil. */
 const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
-  ITEMS.filter((i) => i.slot !== 'headShape' && i.part in PARTS).map((i) => [
+  ITEMS.filter((i) => i.slot !== 'headShape').map((i) => [
     i.id,
     i.tint ? { ...PARTS[i.part], tint: i.tint, draw: (ctx, f) => PARTS[i.part].draw(ctx, { ...f, tint: i.tint }) } as SkinPart : PARTS[i.part],
   ]),
@@ -39,9 +39,9 @@ const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
 /** Zeichenbares Teil eines Items (mit Variantenfarbe); Kopfformen und unbekannte IDs haben keins. */
 export function partForItem(id: string): SkinPart | undefined { return ITEM_PARTS[id]; }
 
-/** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Unbekannte Kopfform → bumps, unbekannte Items fallen weg. */
+/** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Gültigkeit entscheidet `normSkinRef` (Katalog); jedes Katalog-Item hat eine Zeichnung (items.test.ts). */
 export function resolveSkin(ref: SkinRef): Skin {
-  const headShape = HEAD_SHAPES[ref.id] ?? HEAD_SHAPES.bumps;
-  const parts = ref.parts.filter((id) => id in ITEM_PARTS).map((id) => ITEM_PARTS[id]);
-  return { id: headShape.id, headShape, parts };
+  const { id, parts } = normSkinRef(ref);
+  const headShape = HEAD_SHAPES[id];
+  return { id: headShape.id, headShape, parts: parts.map((p) => ITEM_PARTS[p]) };
 }
