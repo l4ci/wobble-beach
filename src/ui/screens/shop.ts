@@ -27,8 +27,19 @@ const PART_NAME: Record<string, { name: string; ic: string }> = {
   lei: { name: 'Blumenkette', ic: '🌺' },
   piratebelt: { name: 'Piratengürtel', ic: '🏴‍☠️' },
   leatherbelt: { name: 'Ledergürtel', ic: '🥋' },
+  shorthair: { name: 'Kurzhaar', ic: '💇' },
+  sidepart: { name: 'Seitenscheitel', ic: '💇' },
+  curls: { name: 'Locken', ic: '👩‍🦱' },
+  mohawk: { name: 'Irokese', ic: '🦚' },
+  longhair: { name: 'Langhaar', ic: '👩‍🦰' },
+  bun: { name: 'Dutt', ic: '👩' },
+  walrus: { name: 'Walrossbart', ic: '🦭' },
+  handlebar: { name: 'Zwirbelbart', ic: '🥸' },
+  pencil: { name: 'Menjoubärtchen', ic: '🎬' },
+  chevron: { name: 'Oberlippenbart', ic: '👨' },
+  fumanchu: { name: 'Fu-Manchu', ic: '🧔' },
 };
-const VARIANT_NAME: Record<string, string> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Rosa', blau: 'Blau', grau: 'Grau', braun: 'Braun', schwarz: 'Schwarz' };
+const VARIANT_NAME: Record<string, string> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Rosa', blau: 'Blau', grau: 'Grau', braun: 'Braun', schwarz: 'Schwarz', blond: 'Blond' };
 
 /** Anzeigename eines Items ("Kappe", "Kappe (Rot)"). */
 export function itemLabel(id: string): string {
