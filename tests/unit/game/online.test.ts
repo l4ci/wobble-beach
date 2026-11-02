@@ -1,0 +1,280 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { createHud } from '../../../src/game/hud-state';
+import { leaveOnline, onlineColors, onlineProfileAt, startOnline } from '../../../src/game/online';
+import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
+import { createAppState, type AppState } from '../../../src/game/state';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { seededRng } from '../../../src/sim/rng';
+import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
+import type { Profile } from '../../../src/config/types';
+import { fakeLink, handChannel, type FakeLink } from '../net/fake-channel';
+
+const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
+const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] } });
+const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
+  ({ rules: RULES, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
+
+interface Peer { app: AppState; deps: TickDeps; recorded: number[]; frames: () => InputFrame; hold: { frame: InputFrame; tick: number } }
+
+function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) => InputFrame = () => IDLE): Peer {
+  const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+  const recorded: number[] = [];
+  const hold = { frame: IDLE, tick: 0 };
+  const sinks = {
+    hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+    blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
+    onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
+      burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
+    }),
+    hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+    buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
+  } as unknown as EffectSinks;
+  const deps: TickDeps = { rng: seededRng(99), controls: () => [script(hold.tick++), IDLE], updateDecor() {}, sinks };
+  startOnline(app, { result: hs, side, channel: link.ends[side], build: 'b' });
+  return { app, deps, recorded, frames: () => hold.frame, hold };
+}
+
+const script = (side: number) => (t: number): InputFrame => {
+  const right = (t + side * 37) % 90 < 45;
+  return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 };
+};
+
+function play(link: FakeLink, peers: [Peer, Peer], until: (p: Peer[]) => boolean, cap = 30000, maxTicks = Infinity): void {
+  for (let i = 0; i < cap && !until(peers); i++) { link.advance(); for (const p of peers) if (ticks(p) < maxTicks) tickGame(p.app, p.deps); }
+}
+const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
+
+describe('online match from a handshake (AC-1, AC-2)', () => {
+  it('both sides build the same MatchConfig from the handshake rules and stay in lockstep for 1000 ticks', () => {
+    const link = fakeLink({ seed: 3, minLatency: 1, maxLatency: 3 });
+    const host = peer(0, link, result(), script(0)), guest = peer(1, link, result(), script(1));
+    host.app.session.level = 3; host.app.session.custom.on = false; host.app.session.turbo = false;
+    guest.app.session.level = 1; guest.app.session.custom.on = true;
+    play(link, [host, guest], ps => ps.every(p => ticks(p) >= 1000), 30000, 1000);
+    const [a, b] = [host, guest].map(p => matchConfig(p.app));
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ targetScore: 10, sets: 3, level: 1, isBot: [false, false], mode: 'online' });
+    expect(ticks(host)).toBe(ticks(guest));
+    expect(checksumMatch(host.app.session.match)).toBe(checksumMatch(guest.app.session.match));
+    expect(host.app.session.online.phase).toBe('playing');
+  });
+  it('leaves the local rules untouched', () => {
+    const link = fakeLink({ seed: 1 });
+    const guest = peer(1, link);
+    const s = guest.app.session;
+    s.level = 2; s.custom.on = true; s.turbo = false; s.setsMode = 1;
+    const before = structuredClone({ level: s.level, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode });
+    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1], build: 'b' });
+    leaveOnline(guest.app);
+    expect({ level: s.level, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }).toEqual(before);
+    expect(s.mode).toBe('bot');
+  });
+});
+
+describe('cosmetics per side (AC-3)', () => {
+  it('Orange for both: the host keeps Orange, the guest takes the first free colour, on both sides the same', () => {
+    const link = fakeLink({ seed: 1 });
+    const hs = result({ cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Orange', 'wave')] });
+    const [host, guest] = [peer(0, link, hs), peer(1, link, hs)];
+    for (const p of [host, guest]) {
+      expect(p.app.session.resolvedColor).toEqual(['Orange', 'Blau']);
+      expect(p.app.session.skins.map(k => k.id)).toEqual(['crown', 'wave']);
+      expect([nameOf(p.app, 0), nameOf(p.app, 1)]).toEqual(['Hanna', 'Gus']);
+      expect(p.app.session.ballStyle).toBe(5);
+    }
+  });
+  it('an unknown guest colour counts as taken', () => {
+    expect(onlineColors([cos('a', 'Blau'), cos('b', 'Nope')])).toEqual(['Blau', 'Orange']);
+    expect(onlineColors([cos('a', 'Orange'), cos('b', 'Blau')])).toEqual(['Orange', 'Blau']);
+  });
+});
+
+describe('statistics (AC-4)', () => {
+  it('only the local side has a profile', () => {
+    const link = fakeLink({ seed: 1 });
+    const [host, guest] = [peer(0, link), peer(1, link)];
+    const prof = { id: 'p' } as Profile;
+    host.app.session.profile = prof; guest.app.session.profile = prof;
+    expect([onlineProfileAt(host.app.session, 0), onlineProfileAt(host.app.session, 1)]).toEqual([prof, null]);
+    expect([onlineProfileAt(guest.app.session, 0), onlineProfileAt(guest.app.session, 1)]).toEqual([null, prof]);
+  });
+  it('a finished game is recorded once per side, with the same winner, and the match ends with reason over', () => {
+    const link = fakeLink({ seed: 5 });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of [host, guest]) { p.app.session.match.score = [9, 0]; }
+    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'));
+    expect(host.recorded).toHaveLength(1);
+    expect(guest.recorded).toEqual(host.recorded);
+    expect(host.app.session.online.endReason).toBe('over');
+    expect(host.app.session.match.phase).toBe('over');
+  });
+});
+
+describe('desync (AC-5)', () => {
+  it('a forged remote frame ends both sides with a message and no statistics', () => {
+    const tamper = (msg: NetMsg, from: 0 | 1): NetMsg =>
+      from === 1 && msg.t === 'input' && msg.tick >= 400 && msg.tick < 440 ? { ...msg, frame: { ...msg.frame, left: msg.frame.right, right: msg.frame.left, axis: -msg.frame.axis } } : msg;
+    const link = fakeLink({ seed: 2, tamper });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'), 3000);
+    for (const p of [host, guest]) {
+      expect(p.app.session.online.phase).toBe('ended');
+      expect(p.app.session.online.endReason).toBe('desync');
+      expect(p.app.session.online.message).not.toBe('');
+      expect(p.recorded).toEqual([]);
+    }
+  });
+});
+
+describe('terminal paths release the channel to the rematch handshake', () => {
+  it('a desync that arrives between two ticks still disposes the runner on the next tick', () => {
+    const tamper = (msg: NetMsg, from: 0 | 1): NetMsg =>
+      from === 1 && msg.t === 'input' && msg.tick >= 400 && msg.tick < 440 ? { ...msg, frame: { ...msg.frame, left: msg.frame.right, right: msg.frame.left, axis: -msg.frame.axis } } : msg;
+    const link = fakeLink({ seed: 2, tamper });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    const spies = [host, guest].map(p => vi.spyOn(p.app.session.online.runner!, 'dispose'));
+    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'), 3000);
+    for (const p of [host, guest]) tickGame(p.app, p.deps);
+    for (const s of spies) expect(s).toHaveBeenCalled();
+  });
+});
+
+describe('desync near the end of the match', () => {
+  /** Tick on which the clean run reaches `over`. */
+  function overTick(seed: number): number {
+    const link = fakeLink({ seed });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+    let at = -1;
+    play(link, [host, guest], ps => { if (at < 0 && ps[0].app.session.match.phase === 'over') at = ticks(ps[0]) - 1; return ps.every(p => p.app.session.online.phase === 'ended'); });
+    return at;
+  }
+  it.each([1, 2, 3, 4, 5, 6])('a frame forged up to the final tick ends both sides in desync without statistics (seed %i)', seed => {
+    const T = overTick(seed);
+    for (const [from, to] of [[T - 40, T - 3], [T - 20, T - 3], [T - 8, T - 3]]) {
+      const tamper = (msg: NetMsg, side: 0 | 1): NetMsg =>
+        side === 1 && msg.t === 'input' && msg.tick >= from && msg.tick <= to ? { ...msg, frame: { ...msg.frame, left: msg.frame.right, right: msg.frame.left, axis: -msg.frame.axis } } : msg;
+      const link = fakeLink({ seed, tamper });
+      const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+      for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+      play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'));
+      for (const p of [host, guest]) {
+        expect([from, p.app.session.online.phase, p.app.session.online.endReason]).toEqual([from, 'ended', 'desync']);
+        expect(p.app.session.online.message).not.toBe('');
+        expect(p.recorded).toEqual([]);
+      }
+    }
+  });
+  it('a mismatching later checkpoint already buffered beats the late terminal checksum: desync, nothing recorded', () => {
+    const [a, b] = [handChannel(), handChannel()];
+    const link = { ends: [a, b], advance() {} } as unknown as FakeLink;
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+    const o = host.app.session.online;
+    const sent = [0, 0];
+    const held: NetMsg[] = [];
+    let released = false;
+    const pump = () => {
+      for (; sent[0] < a.sent.length; sent[0]++) {
+        const msg = a.sent[sent[0]], at = guest.app.session.online.settleAt;
+        if (msg.t === 'checksum' && at !== null && msg.tick === at) continue;   // the guest must not settle yet, or it stops sending
+        b.deliver(msg);
+      }
+      for (; sent[1] < b.sent.length; sent[1]++) {
+        const msg = b.sent[sent[1]], at = guest.app.session.online.settleAt;   // the guest is ahead: it knows first
+        if (msg.t !== 'checksum' || at === null || msg.tick < at) { a.deliver(msg); continue; }
+        if (msg.tick === at) { held.push(msg); continue; }   // the terminal checksum is delayed
+        a.deliver({ ...msg, sum: msg.sum + 1 });   // a later checkpoint arrives first, forged
+        if (!released && msg.tick === at + 30) { released = true; for (const m of held) a.deliver(m); }
+      }
+    };
+    for (let i = 0; i < 30000 && o.phase === 'playing'; i++) {
+      pump(); tickGame(guest.app, guest.deps);   // the guest runs ahead by the input delay
+      pump(); tickGame(host.app, host.deps);
+    }
+    expect(released).toBe(true);
+    expect(o.phase).toBe('ended');
+    expect(o.endReason).toBe('desync');
+    expect(host.recorded).toEqual([]);
+  });
+  it('an honest match is recorded only once the final checksums agree', () => {
+    const link = fakeLink({ seed: 7, minLatency: 3, maxLatency: 3, jitter: 0 });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+    let early = 0;
+    play(link, [host, guest], ps => { if (ps[0].app.session.match.phase === 'over' && ps[0].app.session.online.phase === 'playing') early += ps[0].recorded.length; return ps.every(p => p.app.session.online.phase === 'ended'); });
+    expect(early).toBe(0);
+    expect(host.recorded).toHaveLength(1);
+    expect(guest.recorded).toEqual(host.recorded);
+  });
+});
+
+describe('start state (peers with different local history)', () => {
+  it('starts both sides from the same simulation state however long they sat in the menu', () => {
+    const link = fakeLink({ seed: 4 });
+    const clean = peer(0, link), dirty = peer(0, link);
+    const m = dirty.app.session.match;
+    m.frame = 977; m.autoRestart = 41; m.ball.ang = 2.5; m.hitStop = 3; m.timer = 17; m.server = 1; m.touches = [2, 1];
+    m.bots[0].target = 123; m.bots[1].hitCd = 9; m.bots[0].plan = 'lob'; m.bots[1].noise = 0.7;
+    m.blobs[0].wobV = 4; m.blobs[1].cd = 5; m.stats.rally = 8; m.trail.push({ x: 1, y: 2 });
+    const ids = [m.blobs, m.blobs[0], m.ball, m.bots, m.stats, m.trail, m.blobs[0].cos];
+    startOnline(dirty.app, { result: result(), side: 0, channel: link.ends[0], build: 'b' });
+    expect(checksumMatch(m)).toBe(checksumMatch(clean.app.session.match));
+    expect([m.blobs, m.blobs[0], m.ball, m.bots, m.stats, m.trail, m.blobs[0].cos].every((o, i) => o === ids[i])).toBe(true);
+    expect(m.trail).toEqual([]);
+  });
+  it('keeps lockstep for 600 ticks when one peer carries a previous match', () => {
+    const link = fakeLink({ seed: 8 });
+    const host = peer(0, link, result(), script(0)), guest = peer(1, link, result(), script(1));
+    const m = guest.app.session.match;
+    m.frame = 5000; m.autoRestart = 30; m.ball.ang = 1.2; m.bots[1].target = 321;
+    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1], build: 'b' });
+    play(link, [host, guest], ps => ps.every(p => ticks(p) >= 600 || p.app.session.online.phase === 'ended'), 30000, 600);
+    for (const p of [host, guest]) expect(p.app.session.online.endReason).toBeNull();
+    expect(checksumMatch(host.app.session.match)).toBe(checksumMatch(guest.app.session.match));
+  });
+});
+
+describe('pause and game over (AC-6)', () => {
+  it('pauseGame online opens the menu but never sets match.phase to paused (the phase is in the checksum)', () => {
+    const link = fakeLink({ seed: 1 });
+    const p = peer(0, link);
+    let opened = 0;
+    pauseGame(p.app, { openMenu: () => { opened++; } });
+    expect(p.app.session.match.phase).toBe('countdown');
+    expect(p.app.session.online.phase).toBe('paused-local');
+    expect(opened).toBe(1);
+  });
+  it('after over the runner stops and autoRestart is not drawn', () => {
+    const link = fakeLink({ seed: 5 });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    host.app.session.match.score = [9, 0]; guest.app.session.match.score = [9, 0];
+    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'));
+    const n = ticks(host), auto = host.app.session.match.autoRestart, frame = host.app.session.match.frame;
+    for (let i = 0; i < 50; i++) { link.advance(); tickGame(host.app, host.deps); }
+    expect([ticks(host), host.app.session.match.autoRestart, host.app.session.match.frame]).toEqual([n, auto, frame]);
+  });
+});
+
+describe('controls (AC-7)', () => {
+  it('online the local player has the one-human input layout, the HUD still names both', () => {
+    const p = peer(1, fakeLink({ seed: 1 }));
+    expect([twoHumans(p.app), bothNamed(p.app)]).toEqual([false, true]);
+  });
+  it("the guest's side-0 device moves the figure on side 1", () => {
+    const link = fakeLink({ seed: 1, minLatency: 1, maxLatency: 1, jitter: 0 });
+    const right: InputFrame = { ...IDLE, right: true, axis: 1 };
+    const [host, guest] = [peer(0, link), peer(1, link, result(), () => right)];
+    const x0 = guest.app.session.match.blobs[1].x, h0 = host.app.session.match.blobs[0].x;
+    play(link, [host, guest], ps => ps.every(p => ticks(p) >= 100));
+    for (const p of [host, guest]) {
+      expect(p.app.session.match.blobs[1].x).toBeGreaterThan(x0);
+      expect(p.app.session.match.blobs[0].x).toBe(h0);
+    }
+  });
+});

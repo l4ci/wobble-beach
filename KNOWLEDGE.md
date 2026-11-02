@@ -89,6 +89,30 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 - **Debug-Hook:** `?wbdebug=1` setzt `window.__wbDebug = { setFaces, setSkins }` (`app/debug-hook.ts`). Ohne den Parameter ist nichts installiert. Die Szenarien `wobble-faces` und `wobble-skins` nutzen ihn über `Scenario.query`, um feste Gesichter und Skins zu erzwingen.
 - **Referenz-Harness:** siehe „Visueller Test". Refs liegen in `tests/visual/__refs__/<name>-<project>.png`.
 
+## Sim-Determinismus (`sim/math.ts`, `pnpm test:engines`)
+
+`Math.sin` und `Math.hypot` liefern in Chromium, WebKit und Node um 1 ulp verschiedene Werte (Spike `engine-math-divergence`). `src/sim` ruft deshalb nur `sin` und `hypot` aus `sim/math.ts` auf; der Architektur-Test verbietet die engine-abhängigen `Math`-Funktionen in `src/sim` und hält `sim/math.ts` selbst auf `sqrt`, `floor`, `abs`, `imul`.
+
+- `sin` ist ein Port von fdlibm 5.3. Er wurde einmalig gegen das kompilierte C-Original verglichen: 2,5 Mio. Eingaben, 0 Bit-Abweichungen. Zu `Math.sin` ist er bewusst nicht bitgleich; die Sim definiert ihren Sinus selbst. Die 64 Referenzwerte in `tests/unit/sim/math.test.ts` kommen aus `tests/unit/sim/gen-sin-reference.mjs` (300-Bit-BigInt, ohne transzendente `Math`-Funktionen).
+- `hypot` ist V8s Algorithmus für zwei Argumente. V8s Kahan-Kompensation wirkt bei zwei Summanden nie aufs Ergebnis, darum steht dort eine einfache Summe.
+- `rally-2p` taugt nicht als Nachweis: Auf nativem `Math` weicht in WebKit keiner der 3000 Ticks ab, obwohl 2388 von 10724 `hypot`-Aufrufen um 1 ulp verschieden sind. Rot wird der Harness erst mit dem zweiten Lauf (Seed und Regeln von `bots-vs-bots`, Idle-Inputs). Dieser Lauf ist nicht die Tick-Liste der Fixture: Deren Start-Bot-Werte und die Quip-Ziehungen des Hosts liegen außerhalb eines `InputLog`.
+- `pnpm test:engines` braucht `PORT`, wenn parallel ein anderer Server läuft (Vorgabe 4175).
+- `stepMatch` liest eingefrorene `InputFrame`s und mutiert nichts. Die Flanke `jumpPressed` setzt `sample()` in `input/` zurück, darum genau ein `sample()` pro Tick: ein zweiter Aufruf verschluckt den Sprung.
+- `snapshotMatch`/`restoreMatch` decken nur den `MatchState` ab. Der Rng läuft daneben: wer bitgleich fortsetzen will, sichert auch `rng.state()` und ruft nach dem Restore `rng.seek()`. `rally-2p` zieht zwischen Tick 300 und 600 keinen Zufall und würde das Fehlen nicht zeigen, der Bots-Lauf zieht 11-mal.
+- JSON macht aus `-0` eine `0` und aus `NaN`/`±Infinity` ein `null`. Der Snapshot verpackt diese Werte deshalb als `{ float: '-0' }`. In `rally-2p` und im Bots-Lauf kommt `-0` nie vor, nur der eigene Test in `snapshot.test.ts` deckt den Fall ab.
+
+## Lockstep (`src/net`)
+
+`src/net` ist browserfrei wie `sim/`; nur der Adapter `channel-broadcast.ts` fasst den Browser an. Die Import-Regeln stehen im Architektur-Test (Abschnitt `net layer`).
+
+- Ein bei Tick t gesampelter Frame läuft bei t + Delay, vorher spielen beide Seiten Idle. Der ausgeführte Log ist also der Input-Log um den Delay verschoben. Das Node-Replay dazu baut `delayedLog` in `tests/engines/rally.ts`.
+- Beide Seiten brauchen denselben Rng-Seed: `restartMatch` zieht sofort, verschiedene Seeds fallen bei der ersten Prüfsumme auf.
+- Jede `checksum`-Nachricht trägt zwei Werte: `sum` (`checksumMatch` an diesem Tick) und `inputs` (Hash der Frames, die seit dem vorigen Checkpoint gelaufen sind). Weicht einer ab, ist das ein Desync. So fällt jeder gefälschte Frame am nächsten Checkpoint auf, auch ohne Wirkung auf den Zustand oder wenn sich der Zustand vorher wieder angleicht (`sum` allein sieht das nicht).
+- Der Input-Hash behandelt `-0` und `0` gleich, weil ein JSON-Transport das Vorzeichen verliert. Für `sum` gilt das nicht, siehe das Learning auf #95 für Scheibe 2.
+- Ein Desync fällt spätestens nach `checksumEvery` + Delay + Latenz in Ticks auf. Die 60-Tick-Grenze gilt, solange diese Summe unter 60 bleibt.
+- In `rally-2p` sendet Seite 0 in den ersten 901 Ticks oft schon `jump`. Wer dort `jump` fälscht, ändert nichts am Frame, das ist keine Manipulation. Der Sweep in `runner.test.ts` überspringt diese Ticks.
+- `BroadcastChannel` puffert nicht: Was vor dem Öffnen des anderen Objekts gesendet wurde, ist weg. Der Tab-Modus des Harness wartet deshalb mit `hello` aufeinander, bevor der erste Tick läuft. Der Handshake aus Scheibe 2 muss das ebenso lösen.
+
 ## Visueller Test (`tests/visual`)
 
 - Vergleicht `dist/index.html` am selben Origin (Port 4173) im selben Chromium entweder mit `legacy/Wobble Beach.html` (`compare: 'legacy'`: Onboarding, Einstellungen, Profil-Szenarien, `setup-2p`, `setup-tournament`) oder mit gespeicherten Bildern in `tests/visual/__refs__` (`compare: 'ref'`, alle übrigen, 16 inkl. der vier `wobble-*`, D29). 23 Pixel-Szenarien, Desktop und Mobile. Refs neu erzeugen: `pnpm test:visual:refs` (setzt `UPDATE_REFS=1`, D30), nur nach gewollter Optik-Änderung und in einem eigenen Commit.

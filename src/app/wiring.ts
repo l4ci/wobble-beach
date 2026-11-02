@@ -10,14 +10,24 @@ import { view, resize } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { isNight } from '../data/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
+import { createOnlineService, signalUrlFor } from './online-service';
+import { saveFile } from './download';
+import { BUILD_ID } from '../config/build';
+import { ICE_SERVERS } from '../config/net';
+import type { PauseReason } from '../net/protocol';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
-import { $ } from '../ui/dom';
+import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
+import { mountOnlineLobby } from '../ui/screens/online-lobby';
+import { mountOnlineStatus, roomFromSearch } from '../ui/screens/online-status';
+import { mountOnlineEnd } from '../ui/screens/online-end';
+import { mountOnlineQuickBar } from '../ui/screens/online-quick-bar';
+import { mountOnlinePause } from '../ui/screens/online-pause';
 import { mountMatchSetup } from '../ui/screens/match-setup';
 import { mountTournamentSetup } from '../ui/screens/tournament-setup';
 import { mountGameOver } from '../ui/screens/game-over';
@@ -56,13 +66,15 @@ export interface Wired {
   draw(): void;
   menu: ReturnType<typeof createMenu>;
   tournamentSetup: ReturnType<typeof mountTournamentSetup>;
+  /** `?room=CODE` in the address, if any: joins that waiting room, after the onboarding when there is no profile yet. */
+  openRoomLink(): void;
 }
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
 export function wire(): Wired {
   // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
   const newGame = () => G.newGame(app, deps);
-  const pauseGame = () => G.pauseGame(app, deps);
+  const pauseGame = (reason?: PauseReason) => G.pauseGame(app, deps, reason);
   const resumeGame = () => G.resumeGame(app, deps);
   const startOrRestart = () => G.startOrRestart(app, deps);
   const startMatch = () => G.startMatch(app, deps);
@@ -91,10 +103,28 @@ export function wire(): Wired {
   };
 
   // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
-  installDebugHook(location.search, createDebugApi(S, (type, x) => {
+  let buildOverride: string | null = null;
+  installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(S.daytime) }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }), window);
+  }, () => onlineService?.dropLink()), window);
+
+  /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
+  let onlineService: ReturnType<typeof createOnlineService> | null = null;
+  function onlineActions(): UiContext['actions']['online'] {
+    const svc = () => onlineService ??= createOnlineService({
+      app, iceServers: ICE_SERVERS, rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+      // Tests start their own signaling server on another port; a page link must never redirect the signaling.
+      signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
+      build: () => buildOverride ?? BUILD_ID,
+      openMatch: () => { menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
+      changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
+      download: saveFile,
+      startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
+      notify: text => toast(text),
+    });
+    return { host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), exportLog: () => svc().exportLog() };
+  }
 
   const router = new ScreenRouter();
   router.onShow = id => cameraForScreen(S.camera, id);
@@ -134,16 +164,18 @@ export function wire(): Wired {
       get gameOver() { return gameOver; },
       get shop() { return shop; },
       get modeSelect() { return modeSelect; },
+      get onlineLobby() { return onlineLobby; },
+      get onlineStatus() { return onlineStatus; },
     },
     session: S,
     query: {
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+      get tiltDenied() { return app.ui.tiltDenied; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
     },
     actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: (from: SettingsFrom) => settingsScreen.show(from),
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
-      applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
+      applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
   // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
@@ -152,6 +184,8 @@ export function wire(): Wired {
   const mainMenu = mountMainMenu(menuEl, uiCtx);
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);
+  const onlineLobby = mountOnlineLobby(menuEl, uiCtx);
+  const onlineStatus = mountOnlineStatus(menuEl, uiCtx);
   const tournamentSetup = mountTournamentSetup(menuEl, uiCtx);
   const pauseMenu = mountPause(menuEl, uiCtx);
   // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
@@ -166,17 +200,20 @@ export function wire(): Wired {
   const controlHint = mountControlHint();
   const tiltHud = mountTiltHud(() => inputApi.tilt.recalibrate(), () => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
+  const onlineEnd = mountOnlineEnd(uiCtx);
+  const quickBar = mountOnlineQuickBar(uiCtx);
+  const onlinePause = mountOnlinePause(uiCtx);
   applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
   // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
-  const rerenderMenuCards = (): void => { for (const h of [mainMenu, modeSelect, pauseMenu, matchSetup, tournamentSetup]) h.render(); };
+  const rerenderMenuCards = (): void => { for (const h of [mainMenu, modeSelect, pauseMenu, matchSetup, tournamentSetup, onlineLobby, onlineStatus]) h.render(); };
   installLanguageEffects({ rerenderVisible: () => { rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
   for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);
-  for (const s of [tournamentSetup, matchSetup, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
+  for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
-    screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup }),
+    screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup, onlineLobby }),
     resumeGame, pauseGame, releasePointerLock, resetInput: () => inputApi.resetAll(),
     tiltDenied: () => inputApi.tilt.permission() === 'denied',
   });
@@ -201,7 +238,7 @@ export function wire(): Wired {
     sceneFxAt: scene.sceneFxAt,
   });
   const frame = createFrame({
-    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), ctx: ctx(),
+    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();
@@ -210,5 +247,15 @@ export function wire(): Wired {
     },
   });
   addEventListener('resize', createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
-  return { ...frame, menu, tournamentSetup };
+  // A friend's link: the room waits; without a profile the onboarding comes first (its button runs before this listener).
+  let pendingRoom: string | null = null;
+  function joinRoom(code: string): void {
+    const q = new URLSearchParams(location.search);
+    q.delete('room');
+    history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
+    router.show('m-online-status'); uiCtx.actions.online.join(code); onlineStatus.render(); replay($('m-online-status'));
+  }
+  $('ob-go').addEventListener('click', () => { if (pendingRoom && S.profile) { const code = pendingRoom; pendingRoom = null; joinRoom(code); } });
+  const openRoomLink = (): void => { const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
+  return { ...frame, menu, tournamentSetup, openRoomLink };
 }

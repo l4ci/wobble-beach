@@ -28,6 +28,15 @@ export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
   $('p-setup').addEventListener('click', () => { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2')); });
   $('p-settings').addEventListener('click', () => ctx.actions.showSettings('pause'));
-  $('p-main').addEventListener('click', () => $('m-main').click());
-  return { el, def: PAUSE_DEF, render() { $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase); } };
+  $('p-main').addEventListener('click', () => {
+    // Online, giving up tells the other side (`leave`) before the link goes.
+    if (ctx.session.mode === 'online') { ctx.actions.online.leave(); ctx.actions.toMainMenu(); } else $('m-main').click();
+  });
+  return {
+    el, def: PAUSE_DEF,
+    render() {
+      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase);
+      $('p-setup').hidden = ctx.session.mode === 'online';   // the rules are the host's; there is no setup mid-match
+    },
+  };
 }

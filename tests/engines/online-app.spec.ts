@@ -1,0 +1,452 @@
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { checksumMatch } from '../../src/sim/checksum';
+import { replayMatch, type InputLog } from '../../src/sim/replay';
+import { collectErrors } from '../visual/errors';
+
+// The built app, twice, over a real WebRTC link and the local signaling server (see playwright.config.ts).
+const SIGNAL = `ws://127.0.0.1:${process.env.SIGNAL_PORT ?? 3175}/signal`;
+const APP = `/dist/index.html?wbdebug=1&wbsignal=${encodeURIComponent(SIGNAL)}`;
+const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
+
+interface Side { page: Page; errors: string[] }
+
+/** Contexts `openApp` made; closed after each test, or a page still searching would pair with the next test's quick match. */
+const opened: BrowserContext[] = [];
+test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
+
+/** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
+async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}): Promise<Side> {
+  const context = await browser.newContext({ locale: 'de-DE', ...options });
+  opened.push(context);
+  const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
+  const errors = collectErrors(page);
+  await page.goto(APP);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await shown(page, '#m-onboard');
+  await page.fill('#ob-name', name);
+  await page.locator('#ob-color .chip').nth(nth).click();
+  await page.click('#ob-go');
+  await shown(page, '#m-step1');
+  return { page, errors };
+}
+const openLobby = async (page: Page) => {
+  if (await page.locator('#m-online').evaluate(e => !(e as HTMLElement).hidden)) return;
+  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="online"]'); await shown(page, '#m-online');
+};
+const profileOf = (page: Page) => page.evaluate(() => {
+  const p = (JSON.parse(localStorage.getItem('bv.identities')!) as { name: string; color: string; skin: { id: string } }[])[0];
+  return { name: p.name, color: p.color, skinId: p.skin.id };
+});
+const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
+/** Ticks the paused side may still run while its frames drain (input delay and the other side's lead). */
+const HOLD_SLACK = 30;
+const ticks = (page: Page) => page.evaluate(() => window.__wbDebug!.online.ticks());
+
+/** Both sides on the status screen with "Match gefunden"; the host is `a`. */
+async function pair(a: Side, b: Side, pick: (page: Page) => Promise<void>): Promise<string> {
+  await openLobby(a.page);
+  await pick(a.page);
+  await a.page.click('#ol-create');
+  await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+  const code = (await a.page.locator('#os-code').textContent())!;
+  await openLobby(b.page);
+  await b.page.fill('#ol-code', code);
+  await b.page.click('#ol-join');
+  for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden');
+  return code;
+}
+const turboBo3 = async (page: Page) => {
+  await page.locator('#ol-speed .chip', { hasText: 'Turbo' }).click();
+  await page.locator('#ol-sets .chip', { hasText: 'Best of 3' }).click();
+};
+
+test.describe('online duel in the app', () => {
+  test.setTimeout(120_000);
+
+  test('create, join, see the rules read-only, play 600 ticks to the same checksum', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+
+    // Guest: the host's name, colour and rules, no chip to operate; both: the way the link runs.
+    const host = await profileOf(a.page);
+    await expect(b.page.locator('#os-players')).toContainText(host.name);
+    await expect(b.page.locator('#os-players .osp').first()).toHaveCSS('color', /rgb/);
+    await expect(b.page.locator('#os-rules .pill')).toHaveText(['Turbo', 'Best of 3']);
+    await expect(b.page.locator('#m-online-status button.chip')).toHaveCount(0);
+    await expect(b.page.locator('#os-start')).toBeHidden();
+    for (const p of [a.page, b.page]) await expect(p.locator('#os-link')).toHaveText('Direkt im LAN');
+
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) {
+      await expect.poll(() => phase(p)).toBe('playing');
+      await expect(p.locator('#menu')).toHaveClass(/hidden/);
+    }
+    for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+    const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+    expect(sa).toBe(sb);
+    expect(await ticks(a.page)).toBeGreaterThanOrEqual(600);
+
+    // Each side shows the other's profile.
+    expect(await a.page.evaluate(() => window.__wbDebug!.online.opponent())).toEqual(await profileOf(b.page));
+    expect(await b.page.evaluate(() => window.__wbDebug!.online.opponent())).toEqual(host);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('a code nobody has, a full room, another build', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 5);
+
+    await openLobby(b.page);
+    await b.page.fill('#ol-code', 'ZZZZ');
+    await b.page.click('#ol-join');
+    await expect(b.page.locator('#os-title')).toHaveText('Raum nicht gefunden');
+    await b.page.click('#os-back');
+    await shown(b.page, '#m-online');
+
+    // "Raum ist voll" only exists during negotiation (M01 AC-3 narrowed, #193): a guest that
+    // never answers holds the slot, here a plain signaling client, no app. Once a real pair
+    // connects, signaling closes and the server deletes the room, so a third page sees
+    // "Raum nicht gefunden" instead.
+    await openLobby(a.page);
+    await a.page.click('#ol-create');
+    await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+    const code = (await a.page.locator('#os-code').textContent())!;
+    await b.page.evaluate(([url, c]) => new Promise<void>(resolve => {
+      const ws = new WebSocket(url!);
+      ws.addEventListener('open', () => ws.send(JSON.stringify({ t: 'join', code: c })));
+      ws.addEventListener('message', () => resolve(), { once: true });
+      (window as unknown as { __idle: WebSocket }).__idle = ws;
+    }), [SIGNAL, code]);
+    await openLobby(c.page);
+    await c.page.fill('#ol-code', code);
+    await c.page.click('#ol-join');
+    await expect(c.page.locator('#os-title')).toHaveText('Raum ist voll');
+
+    // Same flow with the guest on another build: both see the version message and a reload button.
+    const d = await openApp(browser, 'Dora', 1), e = await openApp(browser, 'Emil', 2);
+    await e.page.evaluate(() => window.__wbDebug!.online.setBuild('other-build'));
+    await openLobby(d.page);
+    await d.page.click('#ol-create');
+    await expect(d.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+    const code2 = (await d.page.locator('#os-code').textContent())!;
+    await openLobby(e.page);
+    await e.page.fill('#ol-code', code2);
+    await e.page.click('#ol-join');
+    for (const p of [d.page, e.page]) {
+      await expect(p.locator('#os-title')).toHaveText('Andere Version – Seite neu laden');
+      await expect(p.locator('#os-reload')).toBeVisible();
+    }
+    expect([a, b, c, d, e].flatMap(s => s.errors)).toEqual([]);
+  });
+
+  test('B losing window focus pauses the match and A reads why', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    await b.page.waitForTimeout(3500);   // countdown and serve: the pause applies to a live phase
+    await b.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Fenster verlassen)');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('the guest steers its blob with the touch stick, on both sides', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0);
+    const b = await openApp(browser, 'Ben', 3, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+    await pair(a, b, async () => {});
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    await b.page.waitForTimeout(3500);   // countdown and serve
+
+    const x = (p: Page) => p.evaluate(() => window.__wbDebug!.online.blobX(1));
+    const before = [await x(a.page), await x(b.page)];
+    const cdp = await b.page.context().newCDPSession(b.page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px?: number, py?: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: px === undefined ? [] : [{ x: px, y: py!, id: 1 }] });
+    await touch('touchStart', 60, 250);
+    for (let px = 60; px <= 180; px += 20) { await touch('touchMove', px, 250); await b.page.waitForTimeout(60); }
+    await b.page.waitForTimeout(700);
+    await touch('touchEnd');
+    await b.page.waitForTimeout(300);
+    const after = [await x(a.page), await x(b.page)];
+    expect(Math.abs(after[0] - before[0])).toBeGreaterThan(20);
+    expect(Math.abs(after[1] - before[1])).toBeGreaterThan(20);
+    expect(Math.abs(after[0] - after[1])).toBeLessThan(40);   // the same blob, one tick or two apart
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('after the match both ask for a rematch and a new countdown starts in the same room', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, async page => {
+      // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([4, 4]));
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 60_000 });
+      await expect(p.locator('#oe-rematch')).toHaveText('Rematch');
+    }
+
+    await a.page.click('#oe-rematch');
+    await expect(a.page.locator('#oe-rematch')).toBeDisabled();
+    await expect(a.page.locator('#oe-rematch')).toHaveText('Warte auf Gegner …');
+    await b.page.click('#oe-rematch');
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
+      await expect.poll(() => phase(p)).toBe('playing');
+    }
+    for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+    const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+    expect(sa).toBe(sb);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('after the match each side saves its input log, and the replay in Node hits the final checksum', async ({ browser }) => {
+    test.setTimeout(200_000);   // nobody steers: five points take a while
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    // Own mode to 5 points, one set, no lead; nobody steers, so the points fall by themselves. The score is not forced:
+    // a replay only knows the frames, and a score set from outside is no frame.
+    await pair(a, b, async page => {
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    const logs: Array<InputLog & { side: number; seed: number; end: { reason: string; checksum: number } }> = [];
+    const names: string[] = [];
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 100_000 });
+      await expect(p.locator('#oe-log')).toHaveText('Input-Log speichern');
+      const [download] = await Promise.all([p.waitForEvent('download'), p.click('#oe-log')]);
+      names.push(download.suggestedFilename());
+      logs.push(JSON.parse(await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8')));
+    }
+    expect(names[0]).toMatch(/^wobble-beach-log-\d+-host\.json$/);
+    expect(names[1]).toBe(names[0]!.replace('-host', '-guest'));
+    expect(logs[1]!.frames).toEqual(logs[0]!.frames);
+    for (const log of logs) {
+      expect(log.end.reason).toBe('over');
+      expect(checksumMatch(replayMatch(log))).toBe(log.end.checksum);
+    }
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('touch taps on Rematch start the new match (the overlay is no gameplay input)', async ({ browser }) => {
+    const touch = { hasTouch: true, viewport: { width: 844, height: 390 } };
+    const a = await openApp(browser, 'Anna', 0, touch), b = await openApp(browser, 'Ben', 3, touch);
+    await pair(a, b, async page => {
+      // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.locator('#os-start').tap();
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([4, 4]));
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 60_000 });
+      await expect(p.locator('#oe-rematch')).toHaveText('Rematch');
+    }
+
+    await a.page.locator('#oe-rematch').tap();
+    await expect(a.page.locator('#oe-rematch')).toBeDisabled();
+    await expect(a.page.locator('#oe-rematch')).toHaveText('Warte auf Gegner …');
+    await b.page.locator('#oe-rematch').tap();
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
+      await expect.poll(() => phase(p)).toBe('playing');
+    }
+    for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+    const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+    expect(sa).toBe(sb);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('a touch tap on Verlassen leaves the online match', async ({ browser }) => {
+    const touch = { hasTouch: true, viewport: { width: 844, height: 390 } };
+    const a = await openApp(browser, 'Anna', 0, touch), b = await openApp(browser, 'Ben', 3, touch);
+    await pair(a, b, async page => {
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([4, 4]));
+    for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 60_000 });
+    // The button keeps wobbling, so Playwright's stability check would never pass; a finger does not wait for that.
+    const box = (await b.page.locator('#oe-leave').boundingBox())!;
+    await b.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(b.page.locator('#online-end')).toHaveJSProperty('hidden', true);
+    await shown(b.page, '#m-step1');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  /** A running match of two fresh pages, the host `a` (Turbo, best of 3), after the first ticks. */
+  async function runningMatch(browser: Browser): Promise<[Side, Side]> {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await expect.poll(() => ticks(p)).toBeGreaterThan(120);
+    return [a, b];
+  }
+  const checksumAt = (page: Page, tick: number) => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick);
+
+  test('the other side opens the menu: "Gegner pausiert (Menü)", no setup in the pause menu, and it goes on after the resume', async ({ browser }) => {
+    const [a, b] = await runningMatch(browser);
+    await b.page.keyboard.press('Escape');
+    await expect(b.page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+    await expect(b.page.locator('#p-setup')).toBeHidden();
+    await expect(b.page.locator('#p-main')).toHaveText('Aufgeben');
+    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Menü)');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    const standing = await ticks(a.page);
+    await a.page.waitForTimeout(1000);
+    expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
+    await b.page.keyboard.press('Escape');
+    await expect(a.page.locator('#online-pause')).toBeHidden();
+    await expect.poll(() => phase(a.page)).toBe('playing');
+    await expect.poll(() => ticks(a.page)).toBeGreaterThan(standing + 60);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  for (const dropper of ['guest', 'host'] as const) {
+    test(`the link of the ${dropper} drops: both show "Verbindung unterbrochen", rebuild it and go on with the same checksum`, async ({ browser }) => {
+      const [a, b] = await runningMatch(browser);
+      const drop = dropper === 'guest' ? b : a;
+      // On a local link the window is over within a second: record what the note said instead of catching it live.
+      for (const p of [a.page, b.page]) await p.evaluate(() => {
+        const el = document.getElementById('online-pause')!, notes: string[] = [];
+        (window as unknown as { __notes: string[] }).__notes = notes;
+        new MutationObserver(() => { if (el.textContent) notes.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true });
+      });
+      await drop.page.evaluate(() => window.__wbDebug!.online.dropLink());
+      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => (window as unknown as { __notes: string[] }).__notes.join('|')), { timeout: 5000 }).toContain('Verbindung unterbrochen – noch');
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 12_000 }).toBe('playing');
+      for (const p of [a.page, b.page]) await expect(p.locator('#online-pause')).toBeHidden();
+      for (const p of [a.page, b.page]) await expect.poll(() => checksumAt(p, 899), { timeout: 40_000 }).not.toBeNull();
+      expect(await checksumAt(a.page, 899)).toBe(await checksumAt(b.page, 899));
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+  }
+
+  test.describe('quick match', () => {
+    const wobble = (page: Page, name: string) => page.evaluate(n => {
+      const id = (JSON.parse(localStorage.getItem('bv.identities')!) as { id: string }[])[0]!.id;
+      const st = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as { wins?: number; losses?: number };
+      return { name: n, wins: st.wins ?? 0, losses: st.losses ?? 0 };
+    }, name);
+    const quick = async (page: Page) => { await openLobby(page); await page.click('#ol-quick'); };
+
+    test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await quick(a.page);
+      await expect(a.page.locator('#os-title')).toHaveText('Suche Gegner …');
+      await quick(b.page);
+      for (const p of [a.page, b.page]) {
+        await expect(p.locator('#os-start')).toBeHidden();
+        await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
+      }
+      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+      const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+      expect(sa).toBe(sb);
+
+      for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([14, 0]));
+      for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 90_000 });
+      const [ra, rb] = await Promise.all([wobble(a.page, 'a'), wobble(b.page, 'b')]);
+      expect([ra.wins + rb.wins, ra.losses + rb.losses]).toEqual([1, 1]);
+      expect(ra.wins + ra.losses).toBe(1);
+
+      await a.page.click('#oe-rematch');
+      await b.page.click('#oe-rematch');
+      for (const p of [a.page, b.page]) {
+        await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
+        await expect.poll(() => phase(p)).toBe('playing');
+      }
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('two sides on different builds keep searching', async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await b.page.evaluate(() => window.__wbDebug!.online.setBuild('other-build'));
+      await quick(a.page); await quick(b.page);
+      await a.page.waitForTimeout(3000);
+      for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Suche Gegner …');
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('after 20 s: share and bot; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await quick(a.page);
+      await expect(a.page.locator('#os-share')).toBeHidden();
+      await expect(a.page.locator('#os-bot')).toBeHidden();
+      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
+      await expect(a.page.locator('#os-bot')).toBeVisible();
+      await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+
+      await a.page.click('#os-bot');
+      await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
+      await expect(a.page.locator('#online-quick-bar')).toBeVisible();
+      await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
+
+      // The bar takes no focus: Space still makes the blob jump (y falls below its standing height).
+      await a.page.waitForTimeout(4500);   // the 3-2-1
+      const ground = await a.page.evaluate(() => window.__wbDebug!.online.blobY(0));
+      await a.page.keyboard.press('Space');
+      await expect.poll(() => a.page.evaluate(g => window.__wbDebug!.online.blobY(0) < g - 5, ground), { timeout: 2000 }).toBe(true);
+
+      await quick(b.page);
+      await expect(a.page.locator('#oq-text')).toHaveText(/^Ben · \d+ s$/, { timeout: 20_000 });
+      await a.page.click('#oq-play');
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
+      await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+      const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+      expect(sa).toBe(sb);
+      expect(await ticks(a.page)).toBeGreaterThanOrEqual(600);
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('a friend opens ?room=CODE without a profile, finishes the onboarding and is paired; the address loses room', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0);
+      await quick(a.page);
+      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
+      const code = (await a.page.locator('#os-code').textContent())!;
+
+      const context = await browser.newContext({ locale: 'de-DE' });
+      opened.push(context);
+      const page = await context.newPage();
+      const errors = collectErrors(page);
+      await page.goto(`${APP}&room=${code}`);
+      await page.evaluate(() => localStorage.clear());
+      await page.goto(`${APP}&room=${code}`);
+      await shown(page, '#m-onboard');
+      expect(page.url()).toContain(`room=${code}`);
+      await page.fill('#ob-name', 'Ben');
+      await page.click('#ob-go');
+      for (const p of [a.page, page]) await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
+      expect(page.url()).not.toContain('room=');
+      expect(page.url()).toContain('wbdebug=1');
+      expect([...a.errors, ...errors]).toEqual([]);
+    });
+
+    test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0, { hasTouch: true, viewport: { width: 844, height: 390 } });
+      await openLobby(a.page);
+      for (const sel of ['#ol-quick', '#ol-join']) {
+        await a.page.locator(sel).scrollIntoViewIfNeeded();
+        await expect(a.page.locator(sel)).toBeInViewport();
+      }
+      expect(a.errors).toEqual([]);
+    });
+  });
+});

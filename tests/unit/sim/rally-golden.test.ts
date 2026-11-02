@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { CustomRules, GameMode } from '../../../src/config/rules';
 import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
-import type { MatchState, PlayerInput } from '../../../src/sim/types';
+import { replayMatch } from '../../../src/sim/replay';
+import type { MatchState, InputFrame } from '../../../src/sim/types';
+import { rallyLog } from '../../engines/golden-logs';
 import { cfgFrom, loadGolden } from './helpers';
 
 interface Rally {
   config: { mode: GameMode; level: number; setsMode: 1 | 3; turbo: boolean; targetScore: number; custom: CustomRules; MAX_TOUCHES: number; BALL_R: number };
-  inputs: [PlayerInput, PlayerInput][];
+  inputs: [InputFrame, InputFrame][];
   snapshots: Snapshot[];
 }
 type Snapshot = Record<string, unknown> & { frame: number; blobs: Record<string, unknown>[] };
@@ -40,17 +42,18 @@ describe('rally-2p golden', () => {
     const rng = seededRng(1);
     restartMatch(m, cfg, rng);
     expect(snap(m)).toEqual(normalize(g.snapshots[0]));
-    const in1: PlayerInput = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-    const in2: PlayerInput = { ...in1 };
     let k = 1;
-    g.inputs.forEach(([a, b], f) => {
-      Object.assign(in1, a); Object.assign(in2, b);
-      stepMatch(m, cfg, [in1, in2], rng);
+    g.inputs.forEach((frame, f) => {
+      stepMatch(m, cfg, frame, rng);
       if ((f + 1) % 10 === 0) {
         expect(snap(m), `frame ${f + 1}`).toEqual(normalize(g.snapshots[k]));
         k++;
       }
     });
     expect(k).toBe(g.snapshots.length);
+  });
+  it('replayMatch reproduces the golden run', () => {
+    expect(snap(replayMatch(rallyLog()))).toEqual(normalize(g.snapshots[300]));
+    expect(snap(replayMatch(rallyLog(), 1500))).toEqual(normalize(g.snapshots[150]));
   });
 });

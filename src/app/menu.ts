@@ -15,7 +15,7 @@ export interface MenuDeps {
   router: ScreenRouter;
   screens: () => {
     onboarding: ScreenHandle; mainMenu: ScreenHandle; pauseMenu: ScreenHandle; profile: ScreenHandle;
-    tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: ScreenHandle;
+    tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: ScreenHandle; onlineLobby: ScreenHandle;
   };
   resumeGame(): void;
   pauseGame(): void;

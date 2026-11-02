@@ -28,7 +28,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   applyLanguage(null);
   applyDocumentLanguage();
-  const { step, draw, menu, tournamentSetup } = wireApp();
+  const { step, draw, menu, tournamentSetup, openRoomLink } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
@@ -49,6 +49,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 4. Farben, Startmenü (Screens sind in wire() gemountet)
   applyColors(true);
   menu.openMenu('start');
+  openRoomLink();
   // 5. Skalierung, Startpositionen, Schrift, Schleife
   resize(canvas());
   resetPositions();

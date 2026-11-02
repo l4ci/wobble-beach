@@ -79,7 +79,7 @@ export interface InputActionsDeps {
   menu: { menuOpen(): boolean; menuBack(): void; kbRefocus(): void };
   state(): { mode: GameMode; phase: string };
   toMainMenu(): void;
-  pauseGame(): void;
+  pauseGame(reason?: 'menu' | 'focus'): void;
 }
 
 /** Tastatur-/Fokus-Entscheidungen des Inputs: Escape und Auto-Pause. */
@@ -94,7 +94,7 @@ export function createInputActions(d: InputActionsDeps) {
     },
     autoPause(): void {
       const { mode, phase } = d.state();
-      if (!d.menu.menuOpen() && shouldAutoPause(mode, phase)) d.pauseGame();
+      if (!d.menu.menuOpen() && shouldAutoPause(mode, phase)) d.pauseGame('focus');
     },
   };
 }

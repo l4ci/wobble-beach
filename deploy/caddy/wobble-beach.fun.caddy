@@ -1,0 +1,28 @@
+# Wobble Beach (github.com/l4ci/wobble-beach), added 2026-11-01. TLS terminates here;
+# the static client is a Caddy container bound to loopback only
+# (/srv/wobble-beach/compose.yaml, port 8092), like woolf-client on 8091.
+# Expects DNS A/AAAA for the apex and www to point at eve.
+www.wobble-beach.fun {
+	redir https://wobble-beach.fun{uri} permanent
+}
+
+wobble-beach.fun {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# API und Signaling (WebSocket) laufen als eigener Dienst nur auf Loopback.
+	# Das Präfix fällt weg: /api/signal kommt als /signal an.
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8093
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8092
+	}
+}

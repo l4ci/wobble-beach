@@ -17,7 +17,7 @@ import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
 import { resolveSkin } from '../render/skins/registry';
 import { cameraForScreen } from './camera-policy';
-import { CLOUDS, GLITTER, sandTex, nameOf, twoHumans } from './host';
+import { CLOUDS, GLITTER, sandTex, nameOf } from './host';
 
 const TICK_MS = 1000 / 60;
 
@@ -25,12 +25,13 @@ export interface FrameDeps {
   app: AppState;
   /** Sichtbarer Screen (oder undefined im Match). */
   visibleScreen(): string | null;
-  input: Pick<InputApi, 'poll' | 'controls' | 'look'>;
+  input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
   sinks: EffectSinks;
   /** Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen. */
   syncTiltUi(): void;
-  /** Spielende-Overlay nachführen. */
+  /** Spielende- und Online-Overlays nachführen. */
   renderGameOver(): void;
+  renderOnlineOverlays(): void;
   ctx: CanvasRenderingContext2D;
 }
 
@@ -40,7 +41,7 @@ export function createFrame(d: FrameDeps) {
 
   function stepGame(): void {
     G.tickGame(app, {
-      rng: mathRng, controls: () => { d.input.poll(); d.syncTiltUi(); return d.input.controls; }, sinks: d.sinks,
+      rng: mathRng, controls: () => { d.input.poll(); d.syncTiltUi(); return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
         updateClouds(CLOUDS, mathRng, view);
         updateGimmicks(fxState, mathRng, { fx, view, night: isNight(S.daytime) });
@@ -53,7 +54,7 @@ export function createFrame(d: FrameDeps) {
     return {
       view, match, rng: mathRng, fx, daytime: S.daytime, ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: t(`menu.diff.${S.level}` as TextKey) },
+      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },
       hud,
       names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
@@ -69,6 +70,7 @@ export function createFrame(d: FrameDeps) {
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
       stepGame();
       d.renderGameOver();
+      d.renderOnlineOverlays();
     },
     draw(): void { applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
   };

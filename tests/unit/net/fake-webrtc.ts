@@ -1,0 +1,52 @@
+import type { ClientMsg, ServerMsg } from '../../../src/net/signal-protocol';
+import type { Signaling } from '../../../src/net/signaling';
+
+export class FakeDataChannel extends EventTarget {
+  readyState: 'connecting' | 'open' | 'closed' = 'connecting';
+  readonly sent: string[] = [];
+  constructor(readonly label: string, readonly options?: { ordered?: boolean; maxRetransmits?: number; maxPacketLifeTime?: number }) { super(); }
+  send(data: string): void { this.sent.push(data); }
+  close(): void { this.readyState = 'closed'; this.dispatchEvent(new Event('close')); }
+  open(): void { this.readyState = 'open'; this.dispatchEvent(new Event('open')); }
+  receive(data: string): void { this.dispatchEvent(Object.assign(new Event('message'), { data })); }
+}
+
+export class FakePeerConnection extends EventTarget {
+  static all: FakePeerConnection[] = [];
+  iceConnectionState: RTCIceConnectionState = 'new';
+  closed = false;
+  channel: FakeDataChannel | null = null;
+  remote: { type: string; sdp: string } | null = null;
+  added: unknown[] = [];
+  stats: Array<Record<string, unknown>> = [];
+  constructor(readonly config?: unknown) { super(); FakePeerConnection.all.push(this); }
+  createDataChannel(label: string, options?: FakeDataChannel['options']): FakeDataChannel { return (this.channel = new FakeDataChannel(label, options)); }
+  async createOffer() { return { type: 'offer', sdp: 'offer-sdp' }; }
+  async createAnswer() { return { type: 'answer', sdp: 'answer-sdp' }; }
+  async setLocalDescription() {}
+  async setRemoteDescription(d: { type: string; sdp: string }) { this.remote = d; }
+  async addIceCandidate(c: unknown) { this.added.push(c); }
+  async getStats() { return new Map(this.stats.map((s, i) => [String(i), s])); }
+  close(): void { this.closed = true; this.iceConnectionState = 'closed'; }
+  /** The remote side opens its channel: the guest gets it through `datachannel`. */
+  incoming(ch: FakeDataChannel): void { this.dispatchEvent(Object.assign(new Event('datachannel'), { channel: ch })); }
+  setIce(state: RTCIceConnectionState): void { this.iceConnectionState = state; this.dispatchEvent(new Event('iceconnectionstatechange')); }
+  candidate(c: unknown): void { this.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: c })); }
+}
+
+export interface FakeSignaling extends Signaling { sent: ClientMsg[]; closeCalled: boolean; emit(msg: ServerMsg): void; end(): void }
+
+export function fakeSignaling(): FakeSignaling {
+  const messageCbs = new Set<(m: ServerMsg) => void>();
+  const closeCbs = new Set<() => void>();
+  const sig: FakeSignaling = {
+    sent: [], closeCalled: false,
+    send(msg) { sig.sent.push(msg); },
+    onMessage(cb) { messageCbs.add(cb); return () => { messageCbs.delete(cb); }; },
+    onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
+    close() { sig.closeCalled = true; sig.end(); },
+    emit(msg) { for (const cb of [...messageCbs]) cb(msg); },
+    end() { for (const cb of [...closeCbs]) cb(); },
+  };
+  return sig;
+}

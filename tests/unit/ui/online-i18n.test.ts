@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLang } from '../../../src/i18n';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import type { OnlineFailure, OnlineView } from '../../../src/ui/context';
+import { endModel } from '../../../src/ui/screens/online-end';
+import { pauseNote } from '../../../src/ui/screens/online-pause';
+import { linkLabel, onlineErrorText, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
+
+afterEach(() => setLang('de'));
+
+const rules = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } as const;
+const customRules = { ...rules, custom: { ...CUSTOM_DEFAULT, on: true } };
+const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
+  side: 0, rules, cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
+  ...rest,
+});
+const GERMAN = /[äöüß]|\b(Raum|Gegner|Verbindung|Warte|Satz|Eigener|Spielstände)\b/;
+
+describe('Online-Texte folgen der Sprache', () => {
+  it('de: Fehlertexte und Regeln wie vorher', () => {
+    expect(onlineErrorText('not-found')).toBe('Raum nicht gefunden');
+    expect(ruleLabels(rules)).toEqual(['Turbo', 'Best of 3']);
+    expect(ruleLabels({ ...rules, setsMode: 1 })).toEqual(['Turbo', '1 Satz']);
+  });
+  it('en: Fehlertext, Status-Titel, Regeln, Pause-Text', () => {
+    setLang('en');
+    expect(onlineErrorText('not-found')).toBe('Room not found');
+    expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' })).title).toBe('Waiting for opponent');
+    expect(ruleLabels({ ...rules, setsMode: 1 })).toEqual(['Turbo', '1 set']);
+    expect(pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 7 }))).toBe('Connection lost – 7 s left');
+    expect(pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'focus' }))).toBe('Opponent paused (switched away)');
+  });
+  it('en: kein deutscher Rest im Bildschirmtext', () => {
+    setLang('en');
+    const failures: OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'other'];
+    const texts = [
+      ...failures.map(onlineErrorText),
+      ...ruleLabels(customRules), ...ruleLabels(rules),
+      linkLabel('host')!, linkLabel('srflx')!,
+      pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'menu' })),
+      pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 3 })),
+      ...(['waiting', 'connecting', 'found'] as const).flatMap(phase => {
+        const m = statusModel(view({ phase, role: 'guest', code: 'K7QD', pairType: 'host' }));
+        return [m.title, m.detail, ...m.rules];
+      }),
+      endModel('online', view({ rematch: { mine: true } }, { phase: 'ended' })).rematchLabel,
+      endModel('online', view({ error: 'closed' }, { phase: 'ended' })).note,
+    ];
+    for (const text of texts) expect(text, text).not.toMatch(GERMAN);
+  });
+});

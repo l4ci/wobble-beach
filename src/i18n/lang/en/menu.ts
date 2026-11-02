@@ -46,7 +46,7 @@ export const enMenu = {
   'menu.mode.tourSub': 'Single / Double Elimination',
   'menu.mode.soon': 'SOON',
   'menu.mode.onlineMatch': 'Online Match',
-  'menu.mode.onlineSub': 'Quick match · Ranked · Tournament',
+  'menu.mode.onlineSub': 'By code · LAN and internet',
 
   // match setup
   'menu.setup.settings': 'Settings',

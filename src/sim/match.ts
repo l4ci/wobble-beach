@@ -5,8 +5,9 @@ import { botControl, pickPlan, rubber } from './bot';
 import { blobBallCollision } from './collision';
 import type { SimEvent } from './events';
 import type { Rng } from './rng';
+import { hypot, sin } from './math';
 import { difficultyOf } from './side';
-import type { BlobState, Control, MatchConfig, MatchState, PlayerInput } from './types';
+import type { BlobState, Control, InputFrame, MatchConfig, MatchState } from './types';
 
 export function newMatchState(colors: [[string, string], [string, string]], names: [string, string]): MatchState {
   return {
@@ -41,16 +42,16 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   m.phase = 'countdown'; m.timer = 0; m.countdownN = 3;
 }
 
-/** Legacy `ctlFrom` (step-local); consumes `jumpPressed`. Bewusste Abweichung: gehaltenes `jump` springt bei jeder Landung erneut (Auto-Repeat, #128). */
-export function controlFrom(inp: PlayerInput, b: BlobState): Control {
+/** Legacy `ctlFrom` (step-local). The `jumpPressed` edge is reset where it is sampled (`input/sample.ts`). Bewusste Abweichung: gehaltenes `jump` springt bei jeder Landung erneut (Auto-Repeat, #128). */
+export function controlFrom(inp: InputFrame, b: BlobState): Control {
   let axis = inp.axis;
   if (inp.left) axis = -1; else if (inp.right) axis = 1;
   else if (inp.dragX !== null) { const d = inp.dragX - b.x; axis = Math.abs(d) < 3 ? 0 : Math.max(-1, Math.min(1, d / 14)); }   // Maus: Figur folgt dem Cursor
-  const c = { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 }; inp.jumpPressed = false; return c;
+  return { axis, jump: inp.jumpPressed || inp.jump, jumpHold: inp.jump, speed: 1 };
 }
 
 /** One 60 Hz tick of the match (legacy `step()` minus decor). Returns the side effects to perform, in order. */
-export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput, PlayerInput], rng: Rng): SimEvent[] {
+export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: readonly [InputFrame, InputFrame], rng: Rng): SimEvent[] {
   m.frame++;
   const playerCtl = controlFrom(inputs[0], m.blobs[0]), player2Ctl = controlFrom(inputs[1], m.blobs[1]);
   if (m.phase === 'menu' || m.phase === 'paused' || m.phase === 'tourney') return [];
@@ -68,7 +69,7 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput,
   }
 
   if (m.phase === 'countdown') {
-    ball.y = 200 + Math.sin(m.frame * 0.1) * 4;
+    ball.y = 200 + sin(m.frame * 0.1) * 4;
     if (++m.timer >= 60) {
       m.timer = 0; m.countdownN--;
       if (m.countdownN > 0) out.push({ kind: 'countdownTick', n: m.countdownN });
@@ -78,10 +79,10 @@ export function stepMatch(m: MatchState, cfg: MatchConfig, inputs: [PlayerInput,
   if (m.phase === 'serve') {
     // Ball schwebt über dem Aufschläger, bis der Timer abläuft –
     // oder bis ihn ein Blob berührt, dann geht es sofort los
-    ball.y = 200 + Math.sin(m.frame * 0.1) * 4;
+    ball.y = 200 + sin(m.frame * 0.1) * 4;
     const touching = blobs.some(b =>
-      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
-      Math.hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
+      hypot(ball.x - b.x, ball.y - (b.y - BLOB_UP_Y)) < BLOB_R_UP + BALL_R ||
+      hypot(ball.x - b.x, ball.y - (b.y - BLOB_LOW_Y)) < BLOB_R_LOW + BALL_R);
     if (--m.timer <= 0 || touching) { m.phase = 'play'; ball.vy = 0; }
   }
   if (m.phase === 'play') {

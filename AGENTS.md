@@ -11,6 +11,7 @@ pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
 pnpm test:visual  # build + Playwright: 33 Pixel-Szenarien (je Szenario gegen Legacy oder gespeicherte Referenzbilder) + Smoke-Spec
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
+pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
 pnpm check        # typecheck + test + build
 pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
@@ -18,13 +19,14 @@ pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeug
 
 ## Verifikation
 
-Jede Änderung läuft durch `pnpm check && pnpm test:visual`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
+Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines`. Die visuelle Toleranz (0.001) wird nicht erhöht. Weicht ein Szenario ab, ist der Code falsch, nicht der Test. Szenarien mit `compare: 'ref'` vergleichen gegen `tests/visual/__refs__`; Referenzen werden nur in einem eigenen Commit erneuert.
 
 ## Modulregeln
 
 - Import-Richtung (Details im Architektur-Test `tests/unit/architecture/import-direction.test.ts`, er schlägt bei Verstoß fehl): `config data sim storage tournament profile game` importieren zur Laufzeit nichts aus `render ui audio fx input app` (Ausnahmen stehen im Test). `ui` importiert nie `game`. `render fx audio input` importieren nie `ui` oder `game`. Nur `src/main.ts` importiert `app/`.
 - `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` sind browserfrei: kein `document`, `window`, `localStorage`. `game/loop.ts` darf `requestAnimationFrame`.
 - `Math.random`, `new Date`, `setTimeout` u. ä. sind verboten in `src/{config,data,sim,storage,tournament,profile,game}`. Ausnahmen: `sim/rng.ts` (Zufallsquelle), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Erlaubt in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (z. B. `new Date().getHours()` in `app/profile-service.ts`). Die Sim zieht Zufall nur über den injizierten `Rng`.
+- Engine-abhängige `Math`-Funktionen (`sin`, `hypot`, `pow` u. ä.) nutzt `src/sim` nur über `sim/math.ts`.
 - Persistenz nur über `SaveRepository` (`storage/`); Validierung und Migration liegen in den Codecs.
 - `any` nur mit Kommentar `// legacy:` und Grund.
 - Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. 

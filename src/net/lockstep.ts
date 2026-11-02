@@ -1,0 +1,143 @@
+import { FNV_OFFSET, mix } from '../sim/checksum';
+import type { InputFrame, Side } from '../sim/types';
+import type { NetMsg } from './protocol';
+
+/** What both sides play for the ticks before the first sampled frame arrives. */
+export const IDLE_FRAME: InputFrame = Object.freeze({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
+
+export type LockstepState = 'running' | 'waiting' | 'desync';
+
+export interface LockstepOptions {
+  side: Side;
+  /** Ticks between sampling a frame and running it. Fixed for the match. */
+  delay: number;
+  /** A forged frame is flagged within `checksumEvery` + `delay` + the channel's latency in ticks: the 60-tick bound holds while that sum stays below 60. */
+  checksumEvery: number;
+}
+
+/** Transport-independent lockstep for one side: the frame sampled at tick t runs at t + delay, on both sides. */
+export interface Lockstep {
+  /** Records the frame sampled at `tick` and queues it for the other side. A second push for a tick is ignored. */
+  pushLocal(tick: number, frame: InputFrame): void;
+  /** Takes any message off the channel, in any order, any number of times: the first frame of a tick stands. */
+  pushRemote(msg: NetMsg): void;
+  /** Both frames for running `tick`, side 0 first; null while one is missing and after a desync. Records whether the tick had to wait, for `state`. */
+  inputsFor(tick: number): [InputFrame, InputFrame] | null;
+  /** Tick `tick` has run, on the frames `inputsFor` gave. `checksum` is called only when this tick is a checkpoint. */
+  executed(tick: number, checksum: () => number): void;
+  /**
+   * Puts the local frames sampled at `tick` or later, and the local checkpoints at `checkpointsFrom` (default `tick`) or
+   * later, into the outbox again: after a new link, for what the old one lost. The other side drops what it has.
+   */
+  resendFrom(tick: number, checkpointsFrom?: number): void;
+  /**
+   * The frames of ticks `0..ticks-1` as the sim ran them, side 0 first, whichever side this is: the input log of the
+   * match. Throws for a tick that never ran (its frames are missing). A `-0` is stored as `0`, the way the wire has it.
+   */
+  framesThrough(ticks: number): [InputFrame, InputFrame][];
+  /** Drains what is to be sent. */
+  outbox(): NetMsg[];
+  readonly state: LockstepState;
+  /** The earliest checkpoint both sides ran and disagree on, in the state or in the frames since the checkpoint before. */
+  readonly desyncAt: number | null;
+  /** The last checkpoint tick up to which every checkpoint was compared with the other side's and agrees; -1 before the first. */
+  readonly verifiedThrough: number;
+}
+
+type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
+
+/** `+ 0` makes -0 a 0: a JSON wire loses that sign, which is no forgery. NaN stands for a null `dragX`, `mix` writes it canonically. */
+function mixFrame(hash: number, f: InputFrame): number {
+  return [f.left ? 1 : 0, f.right ? 1 : 0, f.axis + 0, f.jump ? 1 : 0, f.jumpPressed ? 1 : 0, f.dragX === null ? NaN : f.dragX + 0].reduce(mix, hash);
+}
+
+/** A copy that a JSON round trip leaves equal: `-0` becomes `0`. */
+const plain = (f: InputFrame): InputFrame => ({ ...f, axis: f.axis + 0, dragX: f.dragX === null ? null : f.dragX + 0 });
+
+export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
+  if (!Number.isInteger(delay) || delay < 0) throw new RangeError(`delay ${delay}`);
+  if (!Number.isInteger(checksumEvery) || checksumEvery < 1) throw new RangeError(`checksumEvery ${checksumEvery}`);
+
+  const local = new Map<number, InputFrame>();
+  const remote = new Map<number, InputFrame>();
+  const localSums = new Map<number, Checkpoint>();
+  const remoteSums = new Map<number, Checkpoint>();
+  let inputHash = FNV_OFFSET;
+  let queue: NetMsg[] = [];
+  let waiting = false;
+  let desyncAt: number | null = null;
+  const agreed = new Set<number>();
+  let nextToVerify = checksumEvery - 1;
+
+  function compare(tick: number): void {
+    const own = localSums.get(tick), other = remoteSums.get(tick);
+    if (!own || !other) return;
+    if (own.sum === other.sum && own.inputs === other.inputs) {
+      agreed.add(tick);
+      while (agreed.has(nextToVerify)) nextToVerify += checksumEvery;
+      return;
+    }
+    if (desyncAt === null || tick < desyncAt) desyncAt = tick;
+  }
+
+  function framesFor(tick: number): [InputFrame, InputFrame] | null {
+    if (tick < delay) return [IDLE_FRAME, IDLE_FRAME];
+    const own = local.get(tick - delay), other = remote.get(tick - delay);
+    if (!own || !other) return null;
+    return side === 0 ? [own, other] : [other, own];
+  }
+
+  return {
+    pushLocal(tick, frame) {
+      if (local.has(tick)) return;
+      local.set(tick, frame);
+      queue.push({ t: 'input', tick, frame });
+    },
+    pushRemote(msg) {
+      if (msg.t === 'input') {
+        if (!remote.has(msg.tick)) remote.set(msg.tick, msg.frame);
+      } else if (msg.t === 'checksum' && !remoteSums.has(msg.tick)) {
+        remoteSums.set(msg.tick, msg);
+        compare(msg.tick);
+      }
+    },
+    inputsFor(tick) {
+      if (desyncAt !== null) return null;
+      const frames = framesFor(tick);
+      waiting = frames === null;
+      return frames;
+    },
+    executed(tick, checksum) {
+      const frames = framesFor(tick);
+      if (!frames) throw new Error(`tick ${tick} ran without its frames`);
+      inputHash = frames.reduce(mixFrame, inputHash);
+      if ((tick + 1) % checksumEvery !== 0) return;
+      const checkpoint: Checkpoint = { t: 'checksum', tick, sum: checksum(), inputs: inputHash >>> 0 };
+      inputHash = FNV_OFFSET;
+      localSums.set(tick, checkpoint);
+      queue.push(checkpoint);
+      compare(tick);
+    },
+    resendFrom(tick, checkpointsFrom = tick) {
+      for (const t of [...local.keys()].filter(k => k >= tick).sort((a, b) => a - b)) queue.push({ t: 'input', tick: t, frame: local.get(t)! });
+      for (const t of [...localSums.keys()].filter(k => k >= checkpointsFrom).sort((a, b) => a - b)) queue.push(localSums.get(t)!);
+    },
+    framesThrough(ticks) {
+      const out: [InputFrame, InputFrame][] = [];
+      for (let t = 0; t < ticks; t++) {
+        const frames = framesFor(t);
+        if (!frames) throw new Error(`tick ${t} has no frames`);
+        out.push([plain(frames[0]), plain(frames[1])]);
+      }
+      return out;
+    },
+    outbox() {
+      const out = queue;
+      queue = [];
+      return out;
+    },
+    get state() { return desyncAt !== null ? 'desync' : waiting ? 'waiting' : 'running'; },
+    get desyncAt() { return desyncAt; },
+    get verifiedThrough() { return nextToVerify - checksumEvery; },
+  };
+}

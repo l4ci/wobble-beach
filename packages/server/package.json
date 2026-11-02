@@ -7,10 +7,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:int": "vitest run --config vitest.int.config.ts",
-    "start": "tsx src/main.ts"
+    "start": "tsx src/main.ts",
+    "dev": "tsx src/dev.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.2.1",
+    "@fastify/websocket": "^11.3.6",
     "@wobble/shared": "workspace:*",
     "fastify": "^5.0.0",
     "pg": "^8.23.1",
@@ -19,6 +21,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.1",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"
   }

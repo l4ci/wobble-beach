@@ -2,23 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type GameMode } from '../../../src/config/rules';
 import { newMatchState, stepMatch } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
-import type { PlayerInput } from '../../../src/sim/types';
+import type { InputFrame } from '../../../src/sim/types';
 import type { SimEvent } from '../../../src/sim/events';
 import { cfgFrom } from './helpers';
 
-const idle = (): PlayerInput => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
+const idle = (): InputFrame => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
 const cfgFor = (mode: GameMode) => cfgFrom({ mode, custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
 const fresh = () => newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
 
 describe('stepMatch', () => {
-  it('jumpPressed is consumed every tick even in menu phase', () => {
+  it('reads frozen inputs without mutating them', () => {
     const m = fresh();
-    const a = { ...idle(), jumpPressed: true }, b = { ...idle(), jumpPressed: true };
-    const ev = stepMatch(m, cfgFor('2p'), [a, b], seededRng(1));
-    expect(ev).toEqual([]);
-    expect(a.jumpPressed).toBe(false);
-    expect(b.jumpPressed).toBe(false);
+    const a = Object.freeze({ ...idle(), jumpPressed: true }), b = Object.freeze({ ...idle(), jumpPressed: true });
+    expect(() => stepMatch(m, cfgFor('2p'), [a, b], seededRng(1))).not.toThrow();
+    expect(a.jumpPressed).toBe(true);
+    expect(b.jumpPressed).toBe(true);
     expect(m.frame).toBe(1);
+  });
+
+  it('a jumpPressed frame makes the blob jump, and replaying the same frame jumps again', () => {
+    const cfg = cfgFor('2p');
+    const press = Object.freeze({ ...idle(), jumpPressed: true, jump: true });
+    const run = () => { const m = fresh(); m.phase = 'countdown'; stepMatch(m, cfg, [press, press], seededRng(1)); return m.blobs[0].vy; };
+    expect(run()).toBeLessThan(0);
+    expect(run()).toBe(run());
   });
 
   it('hitStop decrements and skips physics but frame advances', () => {

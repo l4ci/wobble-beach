@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import { failureOf, signalUrlFor } from '../../../src/app/online-service';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { HandshakeError } from '../../../src/net/handshake';
+import { ConnectError } from '../../../src/net/webrtc';
+import type { OnlineFailure, OnlineView } from '../../../src/ui/context';
+import { endModel } from '../../../src/ui/screens/online-end';
+import { pauseNote } from '../../../src/ui/screens/online-pause';
+import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
+import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
+
+const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
+  side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
+  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
+  ...rest,
+});
+
+describe('statusModel', () => {
+  it('waits with the code', () => {
+    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }));
+    expect([m.title, m.code, m.canStart]).toEqual(['Warte auf Gegner', 'K7QD', false]);
+  });
+  it('finds a match: both names and colours, the host rules as labels, start for the host only', () => {
+    const host = statusModel(view({ phase: 'found', role: 'host', code: 'K7QD', pairType: 'host' }));
+    expect(host.title).toBe('Match gefunden');
+    expect(host.players).toEqual([{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }]);
+    expect(host.rules).toEqual(['Turbo', 'Best of 3']);
+    expect([host.link, host.canStart]).toEqual(['Direkt im LAN', true]);
+    const guest = statusModel(view({ phase: 'found', role: 'guest', pairType: 'srflx' }));
+    expect([guest.link, guest.canStart, guest.detail]).toEqual(['Über das Netz', false, 'Warte auf den Start durch Ann']);
+  });
+  it.each<[OnlineFailure, string]>([
+    ['not-found', 'Raum nicht gefunden'],
+    ['full', 'Raum ist voll'],
+    ['no-direct', 'Keine direkte Verbindung möglich'],
+    ['version', 'Andere Version – Seite neu laden'],
+  ])('shows %s as "%s"', (error, text) => {
+    const m = statusModel(view({ phase: 'failed', error }));
+    expect([m.title, m.canReload]).toEqual([text, error === 'version']);
+  });
+});
+
+describe('failureOf', () => {
+  it('maps a connect timeout and an ICE failure to "no direct connection"', () => {
+    expect(failureOf(new ConnectError('timeout'))).toBe('no-direct');
+    expect(failureOf(new ConnectError('ice-failed'))).toBe('no-direct');
+    expect(failureOf(new ConnectError('signaling-closed'))).toBe('no-direct');
+  });
+  it('keeps the room errors apart', () => {
+    expect(failureOf(new ConnectError('not-found'))).toBe('not-found');
+    expect(failureOf(new ConnectError('full'))).toBe('full');
+  });
+  it('maps a version reject of the handshake, from either side', () => {
+    expect(failureOf(new HandshakeError('version'))).toBe('version');
+    expect(failureOf(new HandshakeError('closed'))).toBe('closed');
+    expect(failureOf(new HandshakeError('invalid'))).toBe('other');
+    expect(failureOf(new Error('x'))).toBe('other');
+  });
+});
+
+describe('labels and codes', () => {
+  it('names the custom rules', () => {
+    const r = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT, on: true, sets: 3 as const, points: 21 } };
+    expect(ruleLabels(r).slice(0, 4)).toEqual(['Eigener Modus', 'Tempo ×1', 'Best of 3', 'bis 21']);
+  });
+  it('tells a LAN pair from the rest, and says nothing while unknown', () => {
+    expect([linkLabel('host'), linkLabel('relay'), linkLabel('unknown'), linkLabel(null)]).toEqual(['Direkt im LAN', 'Über das Netz', null, null]);
+  });
+  it('keeps only code characters, upper case, four of them', () => {
+    expect(normalizeCode('zz-zz9')).toBe('ZZZZ');
+    expect(normalizeCode('a0o1i')).toBe('A');   // 0, O, 1, I are not in the alphabet
+    expect(isCompleteCode('ZZZZ')).toBe(true);
+    expect(isCompleteCode('ZZZ')).toBe(false);
+  });
+  it('derives the signaling url from the page', () => {
+    expect(signalUrlFor({ protocol: 'https:', host: 'wobble-beach.fun' })).toBe('wss://wobble-beach.fun/api/signal');
+    expect(signalUrlFor({ protocol: 'http:', host: '192.168.1.5:5173' })).toBe('ws://192.168.1.5:5173/api/signal');
+  });
+});
+
+describe('endModel', () => {
+  it('shows only after an online match', () => {
+    expect(endModel('online', view({}, { phase: 'ended' })).visible).toBe(true);
+    expect(endModel('online', view({}, { phase: 'playing' })).visible).toBe(false);
+    expect(endModel('bot', view({}, { phase: 'ended' })).visible).toBe(false);
+  });
+  it('offers the log export only while the overlay shows (AC-6)', () => {
+    expect(endModel('online', view({}, { phase: 'ended' })).canExport).toBe(true);
+    expect(endModel('online', view({}, { phase: 'playing' })).canExport).toBe(false);
+    expect(endModel('bot', view({}, { phase: 'ended' })).canExport).toBe(false);
+    expect(endModel('online', view({ error: 'closed' }, { phase: 'ended' })).canExport).toBe(true);
+  });
+  it('follows our rematch ask and locks when the other side is gone', () => {
+    const at = (c: Partial<OnlineView['conn']>) => endModel('online', view(c, { phase: 'ended' }));
+    expect(at({}).rematchDisabled).toBe(false);
+    expect(at({ rematch: { mine: true } })).toMatchObject({ rematchDisabled: true, rematchLabel: 'Warte auf Gegner …' });
+    expect(at({ error: 'closed' })).toMatchObject({ rematchDisabled: true, note: 'Der Gegner hat die Verbindung beendet' });
+  });
+});
+
+describe('endModel after an abort', () => {
+  it('a rematch that finds no room offers a new one and locks the rematch', () => {
+    const m = endModel('online', view({ error: 'room-gone' }, { phase: 'ended' }));
+    expect(m).toMatchObject({ rematchDisabled: true, newRoom: true, note: 'Raum nicht mehr da' });
+    expect(endModel('online', view({}, { phase: 'ended' })).newRoom).toBe(false);
+  });
+});
+
+describe('pauseNote', () => {
+  const at = (rest: Partial<OnlineView>, mode = 'online') => pauseNote(mode, view({}, rest));
+  it('names the reason of the other side and counts the reconnect window', () => {
+    expect(at({ phase: 'paused-remote', pauseRemote: 'menu' })).toBe('Gegner pausiert (Menü)');
+    expect(at({ phase: 'paused-remote', pauseRemote: 'focus' })).toBe('Gegner pausiert (Fenster verlassen)');
+    expect(at({ phase: 'reconnecting', reconnectLeft: 7 })).toBe('Verbindung unterbrochen – noch 7 s');
+  });
+  it('says nothing while playing, after the end, or in another mode', () => {
+    expect(at({ phase: 'playing' })).toBe('');
+    expect(at({ phase: 'ended' })).toBe('');
+    expect(at({ phase: 'paused-remote', pauseRemote: 'menu' }, 'bot')).toBe('');
+  });
+});
+
+describe('the alternatives of a quick-match search (issue 205)', () => {
+  it('shows the code, share and bot only once the alternatives are on', () => {
+    const early = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: false }));
+    expect([early.title, early.code, early.canShare, early.canBot]).toEqual(['Suche Gegner …', null, false, false]);
+    const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }));
+    expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', 'K7QD', true, true]);
+  });
+  it('offers nothing before the server named the room', () => {
+    const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }));
+    expect([m.code, m.canShare, m.canBot]).toEqual([null, false, true]);
+  });
+  it('is no quick search for a room opened by code', () => {
+    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', alternatives: true }));
+    expect([m.canShare, m.canBot]).toEqual([false, false]);
+  });
+});
+
+describe('room links', () => {
+  it('builds ?room=CODE on the page address', () => {
+    expect(roomLink({ origin: 'https://wobble-beach.fun', pathname: '/' }, 'K7QD')).toBe('https://wobble-beach.fun/?room=K7QD');
+  });
+  it('reads a complete code from the address, upper-cased', () => {
+    expect(roomFromSearch('?room=abcd')).toBe('ABCD');
+    expect(roomFromSearch('?wbdebug=1&room=K7QD')).toBe('K7QD');
+    expect(roomFromSearch('?room=ZZ')).toBeNull();
+    expect(roomFromSearch('?room=ABC1')).toBeNull();
+    expect(roomFromSearch('')).toBeNull();
+  });
+});

@@ -1,0 +1,532 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createOnlineService, HOST_WAIT_MS, type OnlineService } from '../../../src/app/online-service';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { createAppState, type AppState } from '../../../src/game/state';
+import { seededRng } from '../../../src/sim/rng';
+import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
+import type { NetMsg } from '../../../src/net/protocol';
+import { startOnline } from '../../../src/game/online';
+import { onlineMatchLog } from '../../../src/game/online-log';
+import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
+import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
+
+interface Attempt { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }
+
+function fakeLink(): PeerLink & { drop(): void } {
+  const cbs: Array<() => void> = [];
+  return { channel: handChannel(), close() { for (const cb of cbs.splice(0)) cb(); }, onClose(cb) { cbs.push(cb); return () => {}; }, pairType: () => Promise.resolve('host'), drop() { for (const cb of cbs.splice(0)) cb(); } };
+}
+
+function setup(download: (name: string, text: string) => void = () => {}) {
+  const attempts: Attempt[] = [];
+  const sockets: FakeSignaling[] = [];
+  const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+  const svc: OnlineService = createOnlineService({
+    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
+    net: {
+      connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
+      connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
+    },
+  });
+  return { app, svc, attempts, sockets };
+}
+const flush = () => vi.advanceTimersByTimeAsync(0);
+
+/** A guest session whose match ended `disconnected`: the link is dead, the signaling socket is still in the room. */
+async function disconnectedGuest() {
+  const t = setup();
+  t.svc.join('ABCD');
+  t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+  const link = fakeLink();
+  t.attempts[0]!.resolve(link);
+  await flush();
+  const o = t.app.session.online;
+  o.conn.phase = 'idle'; o.phase = 'ended'; o.endReason = 'disconnected';
+  link.drop();
+  return t;
+}
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('rematch after disconnected', () => {
+  it('keeps waiting under the same code, however long the other side takes; only a gone room ends it', async () => {
+    const { app, svc, attempts, sockets } = await disconnectedGuest();
+    const c = app.session.online.conn;
+    svc.rematch();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]!.opts).toMatchObject({ role: 'guest', code: 'ABCD', timeoutMs: HOST_WAIT_MS, rejoin: { reuse: true } });
+    expect(sockets).toHaveLength(1);
+    attempts[1]!.reject(new ConnectError('timeout'));
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(attempts).toHaveLength(3);
+    expect([c.error, c.rematch.mine]).toEqual([null, true]);
+    attempts[2]!.reject(new ConnectError('not-found'));
+    await flush();
+    expect([c.error, c.rematch.mine]).toEqual(['room-gone', false]);
+  });
+});
+
+describe('the socket of a rejoin', () => {
+  it('counts as a member only once the server seated it: after `full` it joins again', async () => {
+    const { svc, attempts, sockets } = await disconnectedGuest();
+    sockets[0]!.end();   // the socket dies: the rematch needs a new one
+    svc.rematch();
+    expect(sockets).toHaveLength(2);
+    expect(attempts[1]!.opts.rejoin).toMatchObject({ reuse: false });
+    attempts[1]!.reject(new ConnectError('full'));
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(attempts[2]!.opts.rejoin).toMatchObject({ reuse: false });   // not a member, though open
+    expect(sockets).toHaveLength(2);
+    sockets[1]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    attempts[2]!.reject(new ConnectError('timeout'));
+    await vi.advanceTimersByTimeAsync(7000);
+    expect(attempts[3]!.opts.rejoin).toMatchObject({ reuse: true });
+  });
+});
+
+describe('a stale reconnect', () => {
+  it('whose retry delay outlives the session makes no further attempt and closes nothing of the next session', async () => {
+    const { app, svc, attempts, sockets } = await disconnectedGuest();
+    svc.rematch();
+    attempts[1]!.reject(new ConnectError('timeout'));
+    await flush();   // in the retry delay now
+    svc.leave();
+    svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+    const count = attempts.length, socketCount = sockets.length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(attempts).toHaveLength(count);
+    expect(sockets).toHaveLength(socketCount);
+    expect(sockets.at(-1)!.closeCalled).toBe(false);
+    expect(app.session.online.conn.role).toBe('host');
+  });
+  it('settling after the player left and started another room does not close the new room\'s socket', async () => {
+    const { app, svc, attempts, sockets } = await disconnectedGuest();
+    svc.rematch();
+    svc.leave();
+    expect(sockets[0]!.closeCalled).toBe(true);
+    svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+    expect(sockets).toHaveLength(2);
+    attempts[1]!.reject(new ConnectError('timeout'));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sockets[1]!.closeCalled).toBe(false);
+    expect(app.session.online.conn.role).toBe('host');
+  });
+});
+
+describe('quick match', () => {
+  /** A quick host whose link is up and whose handshake completed: `found`, waiting for the auto start. */
+  async function foundHost() {
+    const t = setup();
+    t.svc.quick();
+    t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    const ch = link.channel as ReturnType<typeof handChannel>;
+    const hello = ch.sent[0] as Extract<NetMsg, { t: 'hello' }>;
+    ch.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+    for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    ch.deliver({ t: 'accept' });   // the guest side wants the match
+    await flush();
+    return { ...t, link, ch };
+  }
+
+  it('sends its own build id and plays the quick rules', async () => {
+    const { svc, attempts, app } = setup();
+    svc.quick();
+    expect(attempts[0]!.opts).toMatchObject({ role: 'quick', quick: { build: 'b', pairedTimeoutMs: 15_000 } });
+    expect(app.session.online.conn).toMatchObject({ phase: 'waiting', quick: true });
+    expect(app.session.online.rules).toMatchObject({ mode: 'online', turbo: false, setsMode: 1 });
+  });
+
+  it('starts the host 1500 ms after found, not before', async () => {
+    const { app, ch } = await foundHost();
+    expect(app.session.online.conn.phase).toBe('found');
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+  });
+
+  it('opens a new socket and tries again, without a message, when the link drops in found', async () => {
+    const { app, svc, attempts, sockets, link } = await foundHost();
+    link.drop();
+    await flush();
+    expect(sockets).toHaveLength(2);
+    expect(attempts).toHaveLength(2);
+    expect(sockets[0]!.closeCalled).toBe(true);
+    expect(app.session.online.conn).toMatchObject({ phase: 'waiting', error: null });
+    svc.leave();
+  });
+
+  it('fails after three failed pairings with the last error and exactly three sockets', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    for (let i = 0; i < 3; i++) {
+      sockets[i]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+      attempts[i]!.reject(new ConnectError('timeout'));
+      await flush();
+    }
+    expect(sockets).toHaveLength(3);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
+  });
+
+  it('says nobody is there when the socket closes while waiting', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'nobody' });
+  });
+
+  it('shows queue-full without trying again', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    attempts[0]!.reject(new ConnectError('queue-full'));
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(app.session.online.conn.error).toBe('queue-full');
+  });
+
+  it('ignores a late result after leave()', async () => {
+    const { app, svc, attempts, sockets } = setup();
+    svc.quick();
+    svc.leave();
+    attempts[0]!.reject(new ConnectError('timeout'));
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(app.session.online.conn).toMatchObject({ phase: 'idle', error: null, quick: false });
+  });
+
+  it('counts a silent host stranger (link open, no welcome) as a failed pairing after 15 s, three times, then no-direct', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    for (let i = 0; i < 3; i++) {
+      attempts[i]!.opts.quick!.onSeat('host', 'ABCD');
+      attempts[i]!.resolve(fakeLink());
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(app.session.online.conn.phase).not.toBe('failed');
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(sockets).toHaveLength(3);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
+  });
+
+  it('does the same for a silent guest stranger (link open, no hello)', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    attempts[0]!.resolve(fakeLink());
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sockets).toHaveLength(2);
+    expect(app.session.online.conn).toMatchObject({ phase: 'waiting', error: null });
+  });
+
+  it('cancels the watchdog once the match starts and on leave()', async () => {
+    const { app, svc, ch } = await foundHost();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(app.session.online.conn.phase).toBe('found');
+    expect(app.session.online.conn.error).toBeNull();
+    svc.leave();
+  });
+});
+
+describe('exportLog (AC-6)', () => {
+  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
+  it('hands one parsable JSON file named after the seed and the side to download', () => {
+    const files: Array<[string, string]> = [];
+    const { app, svc } = setup((name, text) => { files.push([name, text]); });
+    svc.exportLog();
+    expect(files).toEqual([]);   // no match: nothing to save
+    startOnline(app, { result: hs, side: 1, channel: handChannel(), build: 'b' });
+    svc.exportLog();
+    expect(files).toEqual([]);   // still running
+    app.session.online.phase = 'ended'; app.session.online.endReason = 'left';
+    svc.exportLog();
+    expect(files).toHaveLength(1);
+    expect(files[0]![0]).toBe('wobble-beach-log-4242-guest.json');
+    expect(JSON.parse(files[0]![1])).toEqual(JSON.parse(JSON.stringify(onlineMatchLog(app))));
+    app.session.online.side = 0;
+    svc.exportLog();
+    expect(files[1]![0]).toBe('wobble-beach-log-4242-host.json');
+  });
+});
+
+describe('quick match in the background (issue 205)', () => {
+  const conn = (app: AppState) => app.session.online.conn;
+  /** setup() with a counting `startBot` and `notify`. */
+  function bgSetup() {
+    const attempts: Attempt[] = [];
+    const sockets: FakeSignaling[] = [];
+    const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const calls = { bot: 0, notes: [] as string[] };
+    const svc: OnlineService = createOnlineService({
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {},
+      startBot: () => { calls.bot++; app.session.mode = 'bot'; }, notify: text => { calls.notes.push(text); },
+      net: {
+        connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
+        connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
+      },
+    });
+    return { app, svc, attempts, sockets, calls };
+  }
+  /** A bot match is running while a quick host's link comes up and its handshake completes: `found`. */
+  async function backgroundFound(t = bgSetup(), index = 0) {
+    t.svc.playBotWhileWaiting();
+    t.attempts[index]!.opts.quick!.onSeat('host', 'ABCD');
+    const link = fakeLink();
+    t.attempts[index]!.resolve(link);
+    await flush();
+    const ch = link.channel as ReturnType<typeof handChannel>;
+    const hello = ch.sent[0] as Extract<NetMsg, { t: 'hello' }>;
+    ch.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+    for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    await flush();
+    return { ...t, link, ch };
+  }
+
+  it('offers the alternatives at 20 000 ms after the first click, also across a failed try (AC-1)', async () => {
+    const { app, svc, attempts, sockets } = bgSetup();
+    svc.quick();
+    await vi.advanceTimersByTimeAsync(10_000);
+    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    attempts[0]!.reject(new ConnectError('timeout'));
+    await flush();
+    expect(sockets).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(conn(app).alternatives).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(conn(app).alternatives).toBe(true);
+    svc.leave();
+    expect(conn(app).alternatives).toBe(false);
+  });
+
+  it('plays a bot match while exactly one socket stays open (AC-2)', () => {
+    const { app, svc, sockets, attempts, calls } = bgSetup();
+    svc.quick();
+    svc.playBotWhileWaiting();
+    expect(calls.bot).toBe(1);
+    expect(conn(app)).toMatchObject({ phase: 'waiting', background: true });
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.closeCalled).toBe(false);
+    expect(attempts).toHaveLength(1);
+  });
+
+  it('does nothing while connecting or without a search (AC-2)', () => {
+    const { app, svc, attempts, calls } = bgSetup();
+    svc.playBotWhileWaiting();
+    expect(calls.bot).toBe(0);
+    svc.quick();
+    attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    expect(conn(app).phase).toBe('connecting');
+    svc.playBotWhileWaiting();
+    expect(calls.bot).toBe(0);
+    expect(conn(app).background).toBe(false);
+  });
+
+  it('shows a match found in the background without a start and counts 15 s; start() inside the window plays online (AC-3)', async () => {
+    const t = bgSetup();
+    t.svc.quick();
+    const { app, svc, ch } = await backgroundFound(t);
+    expect(conn(app)).toMatchObject({ phase: 'found', acceptLeft: 15 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(conn(app).acceptLeft).toBe(10);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(false);
+    svc.start();   // our yes; the other side's player has not answered yet
+    expect(ch.sent.some(m => m.t === 'start')).toBe(false);
+    expect(app.session.mode).toBe('bot');
+    ch.deliver({ t: 'accept' });
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+    expect(app.session.mode).toBe('online');
+    expect(app.session.online.prevMode).toBe('bot');
+    expect(conn(app)).toMatchObject({ background: false, acceptLeft: null });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(app.session.mode).toBe('online');
+  });
+
+  it('queues again after 15 s without an answer and leaves the bot match alone (AC-4)', async () => {
+    const t = bgSetup();
+    t.svc.quick();
+    const { app, sockets, attempts } = await backgroundFound(t);
+    const phaseBefore = app.session.match.phase;
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(sockets).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sockets[0]!.closeCalled).toBe(true);
+    expect(sockets).toHaveLength(2);
+    expect(attempts[1]!.opts).toMatchObject({ role: 'quick' });
+    expect(conn(app)).toMatchObject({ phase: 'waiting', background: true, acceptLeft: null });
+    expect([app.session.mode, app.session.match.phase]).toEqual(['bot', phaseBefore]);
+  });
+
+  it('ends the search with one notice after the third unanswered match (AC-4)', async () => {
+    const t = bgSetup();
+    t.svc.quick();
+    t.svc.playBotWhileWaiting();
+    for (let i = 0; i < 3; i++) {
+      t.attempts[i]!.opts.quick!.onSeat('host', 'ABCD');
+      const link = fakeLink();
+      t.attempts[i]!.resolve(link);
+      await flush();
+      const ch = link.channel as ReturnType<typeof handChannel>;
+      ch.deliver({ t: 'welcome', cosmetics: (ch.sent[0] as Extract<NetMsg, { t: 'hello' }>).cosmetics });
+      for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+      await vi.advanceTimersByTimeAsync(15_000);
+    }
+    expect(t.sockets).toHaveLength(3);
+    expect(conn(t.app)).toMatchObject({ phase: 'idle', error: null, background: false });
+    expect(t.calls.notes).toHaveLength(1);
+    expect(t.app.session.mode).toBe('bot');
+  });
+
+  it('tells nobody-is-there with a notice, not an error screen (AC-5)', async () => {
+    const { app, svc, attempts, calls } = bgSetup();
+    svc.quick();
+    svc.playBotWhileWaiting();
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(calls.notes).toEqual(['Gerade ist niemand da']);
+    expect(conn(app)).toMatchObject({ phase: 'idle', error: null });
+    expect(app.session.mode).toBe('bot');
+  });
+
+  it('starts the match by itself when a friend arrives over the link while waiting in the foreground (AC-5)', async () => {
+    const t = bgSetup();
+    t.svc.quick();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(conn(t.app).alternatives).toBe(true);
+    t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    const ch = link.channel as ReturnType<typeof handChannel>;
+    ch.deliver({ t: 'welcome', cosmetics: (ch.sent[0] as Extract<NetMsg, { t: 'hello' }>).cosmetics });
+    for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    ch.deliver({ t: 'accept' });
+    await flush();
+    expect(conn(t.app).phase).toBe('found');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+    expect(t.app.session.mode).toBe('online');
+  });
+
+  it('cancels with leave() and forgets the background search', async () => {
+    const t = bgSetup();
+    t.svc.quick();
+    const { app, svc } = await backgroundFound(t);
+    svc.leave();
+    expect(conn(app)).toMatchObject({ phase: 'idle', background: false, acceptLeft: null, quick: false });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(t.sockets).toHaveLength(1);
+  });
+});
+
+describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
+  /** Two real services over one fake link with 200-300 ms per hop (the handshake takes seconds); `host` waits, `guest` joins its room. */
+  async function pair(bg: { host?: boolean; guest?: boolean; guestRetry?: boolean } = {}) {
+    const link = fakeChannelLink({ seed: 7, minLatency: 2, maxLatency: 3, jitter: 0 });
+    const make = (seed: number) => {
+      const attempts: Attempt[] = [];
+      const app: AppState = createAppState({ rng: seededRng(seed), ballStyleCount: 14 });
+      const svc: OnlineService = createOnlineService({
+        app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {},
+        download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {},
+        net: {
+          connectSignaling: () => fakeSignaling(),
+          connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
+        },
+      });
+      return { app, svc, attempts, c: app.session.online.conn };
+    };
+    const host = make(1), guest = make(11);
+    const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host') });
+    /** Time passes in 100 ms steps; the link delivers once per step. */
+    const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
+    host.svc.quick(); guest.svc.quick();
+    if (bg.host) host.svc.playBotWhileWaiting();
+    if (bg.guest) guest.svc.playBotWhileWaiting();
+    // A failed first try: the background search is seated as guest only on its retry.
+    const gi = bg.guestRetry ? 1 : 0;
+    if (bg.guestRetry) { guest.attempts[0]!.reject(new ConnectError('timeout')); await flush(); }
+    host.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    guest.attempts[gi]!.opts.quick!.onSeat('guest', 'ABCD');
+    host.attempts[0]!.resolve(peerLink(0));
+    guest.attempts[gi]!.resolve(peerLink(1));
+    return { host, guest, run };
+  }
+
+  it('a background guest keeps its bot match until its own SPIELEN, then both start together', async () => {
+    const { host, guest, run } = await pair({ guest: true });
+    await run(6_000);
+    expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
+    expect(guest.c.acceptLeft).not.toBeNull();
+    expect(host.app.session.mode).not.toBe('online');
+    expect(guest.app.session.mode).toBe('bot');
+    await run(5_000);
+    expect(host.app.session.mode).not.toBe('online');
+    guest.svc.start();
+    await run(1_000);
+    expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
+    expect(guest.app.session.online.prevMode).toBe('bot');
+  });
+
+  it('a background guest without an answer keeps the bot match and searches again', async () => {
+    const { host, guest, run } = await pair({ guest: true });
+    await run(25_000);
+    expect(guest.app.session.mode).toBe('bot');
+    expect(host.app.session.mode).not.toBe('online');
+    expect(guest.attempts).toHaveLength(2);
+    expect(guest.c.background).toBe(true);
+  });
+
+  it('a foreground guest still waits when the background host says yes near the end of its window', async () => {
+    const { host, guest, run } = await pair({ host: true });
+    await run(2_000);
+    for (let i = 0; i < 100 && host.c.phase !== 'found'; i++) await run(100);
+    expect(host.c.phase).toBe('found');
+    await run(host.c.acceptLeft! * 1000 - 1_500);   // almost the whole advertised window
+    expect(host.c.acceptLeft).toBeLessThanOrEqual(2);
+    expect(guest.c.phase).toBe('found');
+    host.svc.start();
+    await run(1_000);
+    expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
+  });
+
+  it('a background retry seated as guest keeps the bot match without a yes, and both start together after it', async () => {
+    const { host, guest, run } = await pair({ guest: true, guestRetry: true });
+    await run(12_000);
+    expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
+    expect(guest.c.acceptLeft).not.toBeNull();
+    expect([host.app.session.mode === 'online', guest.app.session.mode]).toEqual([false, 'bot']);
+    guest.svc.start();
+    await run(1_000);
+    expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
+    expect(guest.app.session.online.prevMode).toBe('bot');
+  });
+});
+
+describe('a premature start (issue 205 bounce 2)', () => {
+  it('from the host before the background guest said yes leaves the bot match alone and queues again', async () => {
+    const t = setup();
+    t.svc.quick();
+    t.svc.playBotWhileWaiting();
+    t.app.session.mode = 'bot';
+    t.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    const ch = link.channel as ReturnType<typeof handChannel>;
+    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
+    await flush();
+    ch.deliver({ t: 'start', delay: 3 });
+    await flush();
+    expect(t.app.session.mode).toBe('bot');
+    expect(ch.sent.some(m => m.t === 'accept')).toBe(false);
+    expect(t.attempts).toHaveLength(2);
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'waiting', background: true });
+  });
+});

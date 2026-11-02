@@ -1,5 +1,5 @@
-# SITE_ADDRESS leer/ungesetzt: http://localhost (kein TLS). Mit Domain: automatisches TLS.
-{$SITE_ADDRESS:http://localhost} {
+# Default :80 (Klartext, jeder Host): TLS terminiert der Edge-Caddy des Hosts.
+{$SITE_ADDRESS::80} {
 	root * /srv
 	encode gzip zstd
 

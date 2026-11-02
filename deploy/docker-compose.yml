@@ -1,3 +1,7 @@
+# Edge-Modus: 80/443 gehören dem Edge-Caddy des Hosts (deploy/caddy/wobble-beach.fun.caddy).
+# Web-Container (Klartext-HTTP) und API sind nur über Loopback erreichbar, die Datenbank gar nicht.
+name: wobble-beach
+
 services:
   web:
     build:
@@ -9,22 +13,26 @@ services:
     depends_on:
       - api
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
+      # Catch-all Klartext-HTTP: der Edge-Proxy reicht den Host-Header unverändert durch.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
+      - "127.0.0.1:${WEB_PORT:-8092}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
-  # Fastify-API (packages/server). Nicht nach außen veröffentlicht: nur `web` (Caddy) erreicht sie als api:3000.
-  # Migrationen laufen beim Start. Im Edge-Modus (Edge-Caddy des Hosts) zusätzlich `ports: ["127.0.0.1:8093:3000"]`.
+  # Fastify-API samt Signaling (packages/server), nur über Loopback: der Edge-Caddy leitet /api/* ohne Präfix hierher.
+  # Migrationen laufen beim Start.
   api:
     build:
       context: ..
       dockerfile: packages/server/Dockerfile
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_PORT:-8093}:3000"
     depends_on:
       db:
         condition: service_healthy
@@ -55,6 +63,4 @@ services:
       retries: 5
 
 volumes:
-  caddy_data:
-  caddy_config:
   pgdata:

@@ -44,21 +44,19 @@ legacy/                    Originaldatei (eingefroren, Referenz)
 
 ## Deploy
 
-Client, API und Postgres per Docker Compose. `web` (Caddy) liefert `dist/` und leitet `/api/*` ohne Präfix an `api` (Fastify, `packages/server`), `db` ist Postgres 16. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
+Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. `web` (Caddy) serviert `dist/` als Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`, `api` (Fastify samt Signaling, `packages/server`) nur `127.0.0.1:${API_PORT:-8093}`, `db` (Postgres 16) gar nichts. Der Edge-Caddy leitet `/api/*` ohne Präfix an den API-Port und alles andere an den Web-Port; `api` läuft mit `TRUST_PROXY=1`, damit es die Client-IP aus dem Proxy-Header liest. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
 
-Edge-Modus (Host mit eigenem Edge-Caddy, z. B. eve): die server-lokale Compose veröffentlicht `web` und `api` nur auf Loopback (`127.0.0.1:8092`, `127.0.0.1:8093:3000`), der Edge-Caddy leitet `/api/*` ohne Präfix an `8093`; `api` braucht `TRUST_PROXY=1`.
-
-Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, Ports 80/443 (TCP, 443 auch UDP) frei, DNS-A/AAAA-Eintrag der Domain zeigt auf den VPS.
+Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS-A/AAAA für Domain und `www` zeigt auf den VPS. Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es leitet `/api/*` ohne Präfix direkt an `127.0.0.1:8093` (API und Signaling, damit stimmt auch die Client-IP) und alles andere an `127.0.0.1:8092`.
 
 Ersteinrichtung:
 
 ```
-git clone <repo-url> wobble-beach && cd wobble-beach
-cp deploy/.env.example deploy/.env      # SITE_ADDRESS und POSTGRES_PASSWORD eintragen
+git clone <repo-url> /srv/wobble-beach/repo && cd /srv/wobble-beach/repo
+cp deploy/.env.example deploy/.env      # POSTGRES_PASSWORD eintragen, optional WEB_PORT und API_PORT ändern
 docker compose -f deploy/docker-compose.yml up -d --build
+curl -H "Host: wobble-beach.fun" http://127.0.0.1:8092/    # 200 mit index.html
+curl -X POST http://127.0.0.1:8093/devices                 # 201: API läuft
 ```
-
-Ohne `deploy/.env` (oder ohne `SITE_ADDRESS`) läuft der Stack auf `http://localhost` ohne TLS, zum lokalen Testen.
 
 Update:
 
@@ -66,7 +64,7 @@ Update:
 git pull && docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD. Zertifikate liegen im Volume `caddy_data` und überstehen Rebuilds.
+Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
 
 ## Doku
 

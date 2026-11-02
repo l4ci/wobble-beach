@@ -42,6 +42,37 @@ const RENDER_TYPE_ONLY_GAME: Record<string, string[]> = {
   'render/skins/face.ts': ['game/faces'],
 };
 
+/**
+ * Results of these can differ by 1 ulp between engines (spike engine-math-divergence), which desyncs a lockstep match.
+ * A text match: destructuring (`const { sin } = Math`) and aliasing (`const m = Math`) are out of scope.
+ */
+const ENGINE_DEPENDENT_MATH = /\bMath(?:\.|\[\s*['"`])(?:a?(?:sin|cos|tan)h?|atan2|hypot|pow|exp|expm1|log|log2|log10|log1p|cbrt)\b(?:['"`]\s*\])?/g;
+/** sim/math.ts builds on what IEEE 754 or ECMAScript define exactly. */
+const EXACT_MATH = new Set(['Math.sqrt', 'Math.floor', 'Math.abs', 'Math.imul']);
+
+describe('sim math is engine-independent', () => {
+  it('finds a forbidden call in code but not in a comment', () => {
+    expect(stripComments('// Math.sin(1)\nconst a = Math.hypot(1, 2);').match(ENGINE_DEPENDENT_MATH)).toEqual(['Math.hypot']);
+  });
+  it('finds every engine-dependent name, also in bracket access, and leaves exact operations alone', () => {
+    for (const name of ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'hypot', 'pow', 'exp', 'expm1', 'log', 'log2', 'log10', 'log1p', 'cbrt']) {
+      expect(`Math.${name}(1)`.match(ENGINE_DEPENDENT_MATH), name).toEqual([`Math.${name}`]);
+      expect(`Math['${name}'](1)`.match(ENGINE_DEPENDENT_MATH), name).toEqual([`Math['${name}']`]);
+    }
+    expect('Math.sqrt(1) + Math.floor(1) + Math.abs(1) + Math.imul(1, 1) + Math.min(1, 2)'.match(ENGINE_DEPENDENT_MATH)).toBeNull();
+  });
+  it('sim/math.ts is the only sim file allowed its own math, and it uses only exact operations', () => {
+    const used = stripComments(readFileSync(join(SRC, 'sim/math.ts'), 'utf8')).match(/\bMath(?:\.\w+|\[[^\]]*\])/g) ?? [];
+    expect(used.filter(u => !EXACT_MATH.has(u))).toEqual([]);
+  });
+  for (const file of files(join(SRC, 'sim')).filter(f => rel(f) !== 'sim/math.ts')) {
+    it(`${rel(file)} calls no engine-dependent Math function`, () => {
+      const hits = stripComments(readFileSync(file, 'utf8')).match(ENGINE_DEPENDENT_MATH) ?? [];
+      expect(hits.map(h => `src/${rel(file)}: ${h} forbidden`)).toEqual([]);
+    });
+  }
+});
+
 describe('import direction', () => {
   it('scans files in every layer', () => {
     for (const d of [...BROWSER_FREE, 'ui', 'render', 'fx', 'audio', 'input', 'app']) expect(files(join(SRC, d)).length, d).toBeGreaterThan(0);
@@ -100,5 +131,44 @@ describe('import direction', () => {
       for (const { spec } of imports(text)) expect(/(^|\/)profile(\/|$)/.test(spec), `${rel(f)} imports ${spec}`).toBe(false);
       expect(text, rel(f)).not.toMatch(/purist|visibleFeatures/i);
     }
+  });
+});
+
+describe('net layer', () => {
+  const NET_ALLOWED = new Set(['net', 'sim', 'config']);
+  const NEVER_NET = ['ui', 'render', 'fx', 'audio', 'input'];
+  /** The adapters that bind a browser transport, as `storage/local-storage-repository.ts` is for storage. */
+  const NET_ADAPTERS = new Set(['net/channel-broadcast.ts', 'net/signaling.ts', 'net/webrtc.ts']);
+  const NET_BROWSER_API = new RegExp(`${BROWSER_API.source}|\\b(BroadcastChannel|RTCPeerConnection|WebSocket|setInterval|performance|Date)\\b`);
+
+  /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */
+  const layerIn = (file: string, spec: string) => (spec.startsWith('.') ? rel(join(file, '..', spec)).split('/')[0] : spec);
+  const netViolations = (file: string, text: string) => imports(text).map(i => layerIn(file, i.spec)).filter(l => !NET_ALLOWED.has(l!));
+  const importsNet = (file: string, text: string) => imports(text).some(i => layerIn(file, i.spec) === 'net');
+
+  it('the rules see what they must refuse', () => {
+    const inNet = join(SRC, 'net/x.ts');
+    expect(netViolations(inNet, "import { a } from '../ui/a';\nimport type { b } from '../game/b';")).toEqual(['ui', 'game']);
+    expect(netViolations(inNet, "import { a } from './a';\nimport { b } from '../sim/b';\nimport { c } from '../config/c';")).toEqual([]);
+    expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../net/a';")).toBe(true);
+    expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../sim/net';")).toBe(false);
+  });
+  it('scans the layer', () => expect(files(join(SRC, 'net')).length).toBeGreaterThan(0));
+  for (const file of files(join(SRC, 'net'))) {
+    const r = rel(file);
+    const text = readFileSync(file, 'utf8');
+    it(`${r} imports only sim and config`, () => expect(netViolations(file, text), r).toEqual([]));
+    it.skipIf(NET_ADAPTERS.has(r))(`${r} touches no browser API or clock`, () => {
+      expect(stripImports(stripComments(text)).match(NET_BROWSER_API)).toBeNull();
+    });
+    it(`${r} calls no engine-dependent Math function`, () => {
+      expect(stripComments(text).match(ENGINE_DEPENDENT_MATH)).toBeNull();
+    });
+  }
+  it('ui, render, fx, audio and input never import net', () => {
+    for (const f of inDirs(NEVER_NET)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
+  });
+  it('the layers net builds on, and the other pure ones, never import net', () => {
+    for (const f of inDirs(PURE)) expect(importsNet(f, readFileSync(f, 'utf8')), rel(f)).toBe(false);
   });
 });

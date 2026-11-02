@@ -1,4 +1,4 @@
-import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
+import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
@@ -7,14 +7,118 @@ import { createFxState, type FxState } from '../fx/state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
-import type { Rng } from '../sim/rng';
-import type { MatchState, Phase } from '../sim/types';
+import type { SimEvent } from '../sim/events';
+import type { Cosmetics, PauseReason } from '../net/protocol';
+import type { Lockstep } from '../net/lockstep';
+import type { SwitchChannel } from '../net/switch-channel';
+import type { Runner } from '../net/runner';
+import type { Rng, SeededRng } from '../sim/rng';
+import type { MatchState, Phase, Side } from '../sim/types';
 import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
+import type { TickDeps } from './session';
+
+/**
+ * `idle` = no online match; `ended` = over or aborted, `endReason` says which. The three between are the net
+ * events over the runner: this side paused, the other side paused (both: `paused-local`), the link is lost.
+ * `match.phase` is none of them: it is in the checksum.
+ */
+export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
+/** `abandoned` = a pause ran 60 s, `disconnected` = no new link within 10 s, `left` = the other side gave up. */
+export type OnlineEnd = 'over' | 'desync' | 'abandoned' | 'disconnected' | 'left';
+/** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
+export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
+/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
+
+/** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
+export interface OnlineConn {
+  phase: OnlineConnPhase;
+  role: 'host' | 'guest' | null;
+  /** Room code; '' until the server made the room. */
+  code: string;
+  error: OnlineFailure | null;
+  /** Type of the local ICE candidate in use (`PairType`), null until known. */
+  pairType: string | null;
+  /** After a match: whether this side asked for a rematch (the other side's ask only shows as the start). */
+  rematch: { mine: boolean };
+  /** Quick match: the opponent is found by the server, not by a code; `waiting` then means searching. */
+  quick: boolean;
+  /** Quick match, 20 s after the first click and until it ends: the search offers a shared link and a bot match. */
+  alternatives: boolean;
+  /** Quick match: the player plays the bot while the search goes on; a match found shows a bar instead of starting. */
+  background: boolean;
+  /** Background search, match found: whole seconds left to accept it; null otherwise. */
+  acceptLeft: number | null;
+}
+
+/**
+ * Online match (game/online.ts). Created once, mutated in place. The handshake rules live here and never touch the
+ * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
+ */
+export interface OnlineState {
+  /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
+  side: Side;
+  rules: RuleInputs;
+  /** `[host, guest]`, as in `HandshakeResult`. */
+  cosmetics: [Cosmetics, Cosmetics];
+  phase: OnlinePhase;
+  endReason: OnlineEnd | null;
+  /** What to tell the player when the match ended abnormally; '' otherwise. */
+  message: string;
+  /** Mode to return to; 'online' is never saved (settings). */
+  prevMode: GameMode;
+  /** Simulation rng of the running match: seeded from the handshake, never `mathRng`. */
+  rng: SeededRng | null;
+  runner: Runner | null;
+  /** The host's tick wiring of the current tick: the runner samples and reports through it. */
+  tickDeps: TickDeps | null;
+  /** First checkpoint tick at or after the tick the sim reached `over`, null before. The result counts once the checkpoints up to it agree. */
+  settleAt: number | null;
+  /** Events of the deciding tick held back until the result is verified (game over → statistics). */
+  held: SimEvent[];
+  conn: OnlineConn;
+  /** Checksums of the last checkpoints (tick → sum) of the running match; the debug hook compares them across peers. */
+  checkpoints: Map<number, number>;
+  /** The runner's line to the other side, exchanged by a reconnect. */
+  channel: SwitchChannel | null;
+  lockstep: Lockstep | null;
+  /** Ticks between sampling and running a frame (from the handshake). */
+  delay: number;
+  /** Seed, ball style and build id of the running match: what the input log needs besides the rules and the frames. */
+  seed: number;
+  ballStyle: number;
+  build: string;
+  /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
+  now: () => number;
+  /** Who has paused: this side (`local`) and/or the other (`remote`). */
+  pauseLocal: PauseReason | null;
+  pauseRemote: PauseReason | null;
+  /** `now()` of the first pause of the pair, null while nobody is paused. */
+  pauseSince: number | null;
+  /** `now()` of the lost link, null while there is one. */
+  reconnectSince: number | null;
+  /** Whole seconds left of the reconnect window; what the screen shows. */
+  reconnectLeft: number;
+  /** Stops listening for the control messages (pause, resume, leave, sync). */
+  stopControl: (() => void) | null;
+}
+
+export function createOnlineState(): OnlineState {
+  const cos = (): Cosmetics => ({ name: '', color: 'Orange', skin: { ...defaultSkinRef() } });
+  return {
+    side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
+    phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
+    checkpoints: new Map(),
+    channel: null, lockstep: null, delay: 0, seed: 0, ballStyle: 0, build: '', now: () => 0,
+    pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectLeft: 0, stopControl: null,
+  };
+}
 
 /**
  * All mutable game state. Objects/arrays held by screens, render and input (`match`, `fxState`, `hud`, `tour`,
@@ -52,6 +156,7 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   skins: [SkinRef, SkinRef];
   /** Kamera (Ziel, Ist, Tween); der Loop schreibt sie fort, `app/` kopiert den Ist-Wert vor dem Zeichnen nach `view`. Nur das Menü nutzt sie. */
   camera: CameraState;
+  online: OnlineState;
 }
 
 export interface UiState { menuMode: 'start' | 'pause'; /** Neigungs-Berechtigung verweigert (iOS): jede Geräteübernahme und -anzeige löst 'tilt' zu 'touch' auf. Nicht gespeichert. */ tiltDenied: boolean }
@@ -91,6 +196,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
     skins: [defaultSkinRef(), defaultSkinRef()],
     camera: createCameraState(),
+    online: createOnlineState(),
   };
   return { session, ui: { menuMode: 'start', tiltDenied: false } };
 }

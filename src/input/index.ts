@@ -2,6 +2,7 @@ import { usesTilt, withPads } from './devices';
 import { createGamepad } from './gamepad';
 import { attachKeyboard } from './keyboard';
 import { attachPointer, look } from './pointer';
+import { sample } from './sample';
 import { createSticks } from './stick';
 import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
 import { mkSide, newPlayerInput, type InputApi, type InputCore, type InputHost } from './types';
@@ -25,7 +26,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   attachKeyboard(core);
   attachPointer(core, st);
   return {
-    controls: core.inputs,
+    sample: () => sample(core.inputs),
     look,
     // Pro Frame/Tick aus der Game-Loop: Gamepads und Neigung abfragen (kein Timer)
     poll() { pad.poll(); tilt.poll(); },
