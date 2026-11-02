@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // bootstrap.ts steht zwischen Persistenz und DOM-Verdrahtung. Nur die DOM-gebundenen Blätter sind ersetzt;
 // das Repository ist ein echtes MemoryRepository, dessen Laden wir werfen lassen.
 const calls: string[] = [];
+vi.mock('../../../src/ui/context', () => ({ hasFine: true, hasCoarse: false, hasTilt: false }));
 vi.mock('../../../src/app/host', async () => {
   const { createAppState } = await import('../../../src/game/state');
   const { seededRng } = await import('../../../src/sim/rng');
@@ -20,6 +21,7 @@ vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, ap
 vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn(() => calls.push('startLoop')) }));
 
 import { repo } from '../../../src/app/host';
+import type { MemoryRepository } from '../../../src/storage/memory-repository';
 import { boot } from '../../../src/app/bootstrap';
 import type { Wired } from '../../../src/app/wiring';
 
@@ -57,6 +59,13 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(shown[0].role).toBe('alert');
     expect(shown[0].textContent).toContain('storage kaputt');
     expect(calls).not.toContain('startLoop');
+  });
+
+  it('keeps the app usable but defers cloud work when local input migration is unfinished', async () => {
+    vi.spyOn(repo as MemoryRepository, 'initializeInputs').mockResolvedValue({ ok: false, reason: 'local' });
+    await boot(wired);
+    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop']);
+    expect(shown).toHaveLength(0);
   });
 
   it('läuft ohne Fehler bis zur Spielschleife und zeigt nichts an', async () => {

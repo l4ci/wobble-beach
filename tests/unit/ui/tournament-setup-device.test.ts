@@ -8,7 +8,8 @@ import type { Profile } from '../../../src/config/types';
 
 /** Mount only needs event targets; profilePlayer's return value is the tournament assignment contract. */
 function setup(tiltDenied: boolean, preferences: InputPreferences) {
-  vi.stubGlobal('document', { getElementById: () => ({ addEventListener() {}, querySelectorAll: () => [] }) });
+  const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
+  vi.stubGlobal('document', { getElementById: element, createElement: element });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
   const capabilities = { hasFine: true, hasCoarse: false, hasTilt: true };
