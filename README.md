@@ -4,6 +4,10 @@ Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus eine
 
 Dieses Repo ist die Quelle für **[wobble-beach.fun](https://wobble-beach.fun)**. Gebaut wird es mit [rota](https://github.com/l4ci/rota): Backlog, Planung und Umsetzung laufen über rota-Skills und parallele Worker, der Zustand liegt in `.rota/`.
 
+Im Einzelspiel lassen sich unter „Eingabe“ mehrere Steuerungen gleichzeitig aktivieren. Neue Profile starten am Desktop mit Maus, WASD, Pfeiltasten und Gamepad, auf Mobilgeräten mit Touch. Touch und Neigung wechseln sich ab; mindestens eine Eingabe bleibt aktiv. Die Auswahl gilt auf diesem Gerät je lokalem Profil (für Gäste separat), bleibt nach dem Neuladen erhalten und wird nicht per Cloud-Sync übertragen.
+
+Spielen zwei Personen am selben Gerät, verwendet jede genau eine Eingabe. Zunächst wird jeweils die erste aktive Eingabe aus der persönlichen Auswahl übernommen. Bei einer Kollision wählen die Spieler selbst eine andere Zuordnung, bevor das Match startet. Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen benötigen zwei angeschlossene Controller. Die Mehrfachauswahl fürs Einzelspiel bleibt dabei erhalten.
+
 Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung über Pause → Einstellungen.
 
 ## Online-Pausen

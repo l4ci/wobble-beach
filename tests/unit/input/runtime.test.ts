@@ -1,0 +1,151 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { attachInput } from '../../../src/input';
+import type { InputHost, InputSource } from '../../../src/input/types';
+
+// Only browser boundaries are faked; exercise real adapters through the public API.
+function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) {
+  vi.useFakeTimers();
+  const listeners = new Map<string, EventListener[]>();
+  const listen = (name: string, cb: EventListener) => listeners.set(name, [...listeners.get(name) ?? [], cb]);
+  const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, remove() {}, closest: () => null, querySelector: () => element() });
+  const canvas = { ...element(), addEventListener() {}, requestPointerLock() {} } as unknown as HTMLCanvasElement;
+  vi.stubGlobal('addEventListener', listen);
+  vi.stubGlobal('document', { getElementById: () => element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
+  vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
+  let selected = initial, pads: Gamepad[] = [], menu = false;
+  vi.stubGlobal('navigator', { getGamepads: () => pads });
+  const host = {
+    env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => false },
+    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
+    startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick() {}, sceneFxAt() {}, tourHidden: () => true, mode: () => 'solo',
+  } as unknown as InputHost;
+  const api = attachInput(host);
+  const emit = (name: string, fields: object = {}) => {
+    const event = { target: element(), preventDefault() {}, ...fields } as unknown as Event;
+    for (const cb of listeners.get(name) ?? []) cb(event);
+  };
+  return {
+    api, emit, sample: () => api.sample()[0],
+    select: (value: InputSource[]) => { selected = value; api.poll(); },
+    menu: (value: boolean) => { menu = value; api.poll(); },
+    pad: (axis: number, jump = false) => { pads = [{ index: 0, axes: [axis], buttons: [{ pressed: jump }] } as unknown as Gamepad]; api.poll(); },
+    unplug: () => { pads = []; api.poll(); },
+    keyDown: (code: string) => emit('keydown', { code }), keyUp: (code: string) => emit('keyup', { code }),
+    pointer: (name: string, id: number, x: number, y: number, type = 'touch', button = 0) => emit(name, { pointerType: type, pointerId: id, clientX: x, clientY: y, button, buttons: 1 }),
+    angle: (beta: number) => { emit('deviceorientation', { beta, gamma: 0 }); api.poll(); },
+  };
+}
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('input runtime', () => {
+  it('keeps keyboard sets and held jump keys independent through release and idle gamepad polling', () => {
+    const t = setup(); t.pad(0);
+    t.keyDown('KeyA'); t.keyDown('ArrowLeft'); t.keyDown('KeyW'); t.keyDown('Space'); t.keyDown('ArrowUp');
+    expect(t.sample()).toMatchObject({ left: true, jump: true, jumpPressed: true });
+    t.pad(0); t.keyUp('KeyA'); t.keyUp('KeyW'); t.keyUp('ArrowUp');
+    expect(t.sample()).toMatchObject({ left: true, jump: true, jumpPressed: false });
+    t.keyUp('ArrowLeft'); t.keyUp('Space');
+    expect(t.sample()).toMatchObject({ left: false, jump: false });
+  });
+  it('combines keys, mouse target and gamepad axis without a source release clearing another jump', () => {
+    const t = setup();
+    t.keyDown('KeyD'); t.keyDown('KeyW');
+    t.pointer('pointerdown', 1, 321, 200, 'mouse');
+    t.pad(-1, true);
+    expect(t.sample()).toMatchObject({ right: true, dragX: 321, axis: -1, jump: true });
+    t.pad(0); // neutral pad must preserve the keyboard jump
+    expect(t.sample()).toMatchObject({ right: true, dragX: 321, axis: 0, jump: true });
+    t.pad(1, true); t.keyUp('KeyW');
+    t.pointer('pointerup', 1, 321, 200, 'mouse');
+    expect(t.sample()).toMatchObject({ right: true, dragX: null, axis: 1, jump: true });
+    t.unplug();
+    expect(t.sample()).toMatchObject({ right: true, axis: 0, jump: false });
+  });
+
+  it('hands neutral gamepad axis to the touch stick and preserves independent touch jumps', () => {
+    const t = setup(['gamepad', 'touch']);
+    t.pointer('pointerdown', 1, 200, 400); t.pointer('pointermove', 1, 149, 369);
+    t.pad(1);
+    expect(t.sample()).toMatchObject({ axis: 1, jump: true, jumpPressed: true });
+    t.pad(0);
+    expect(t.sample()).toMatchObject({ axis: -1, jump: true, jumpPressed: false });
+    t.pad(1, true); t.pointer('pointerup', 1, 149, 369);
+    expect(t.sample()).toMatchObject({ axis: 1, jump: true });
+    t.pad(0);
+    expect(t.sample()).toMatchObject({ axis: 0, jump: false });
+  });
+
+  it('hands neutral gamepad axis to tilt and keeps tilt taps independent', () => {
+    const t = setup(['gamepad', 'tilt']);
+    t.angle(20); t.angle(5); t.pad(1);
+    t.pointer('pointerdown', 1, 600, 400);
+    expect(t.sample()).toMatchObject({ axis: 1, jump: true });
+    t.pad(0);
+    expect(t.sample()).toMatchObject({ axis: -1, jump: true });
+    t.pad(1, true); t.pointer('pointerup', 1, 600, 400);
+    expect(t.sample()).toMatchObject({ axis: 1, jump: true });
+    t.pad(0); t.angle(20);
+    expect(t.sample()).toMatchObject({ axis: 0, jump: false });
+  });
+
+  it('ignores disabled pads, supports hotplug, and clears only a disabled source', () => {
+    const t = setup(['wasd', 'touch']);
+    t.keyDown('KeyA'); t.keyDown('KeyW'); t.pad(1, true);
+    expect(t.sample()).toMatchObject({ left: true, axis: 0, jump: true });
+    t.pointer('pointerdown', 1, 200, 400); t.pointer('pointermove', 1, 251, 369);
+    expect(t.sample()).toMatchObject({ left: true, axis: 1, jump: true });
+    t.select(['wasd']);
+    expect(t.sample()).toMatchObject({ left: true, axis: 0, jump: true });
+    t.keyUp('KeyW');
+    expect(t.sample().jump).toBe(false);
+    t.select(['wasd', 'gamepad']);
+    expect(t.sample()).toMatchObject({ left: true, axis: 1, jump: true });
+    t.select(['wasd']);
+    expect(t.sample()).toMatchObject({ left: true, axis: 0, jump: false, jumpPressed: false });
+    t.select(['arrows']); t.select(['wasd']);
+    expect(t.sample().left).toBe(false); // disabling does not leave held keys behind
+  });
+
+  it.each(['blur', 'menu', 'reset'] as const)('%s clears held state and pending edges from every source', reset => {
+    const t = setup(['wasd', 'mouse', 'touch', 'gamepad']);
+    t.keyDown('KeyA'); t.keyDown('KeyW');
+    t.pointer('pointerdown', 1, 321, 200, 'mouse');
+    t.pointer('pointerdown', 2, 200, 400); t.pointer('pointermove', 2, 251, 369);
+    t.pad(-1, true);
+    if (reset === 'blur') t.emit('blur');
+    else if (reset === 'menu') t.menu(true);
+    else t.api.resetAll();
+    expect(t.sample()).toEqual({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
+  });
+
+  it('does not resurrect old keys or pointer drags after reset and ignores disabled key events', () => {
+    const t = setup();
+    t.keyDown('KeyW'); t.keyDown('Space');
+    t.pointer('pointerdown', 1, 321, 200, 'mouse');
+    t.api.resetAll();
+    t.pointer('pointermove', 1, 500, 200, 'mouse');
+    t.keyDown('KeyW'); t.keyUp('Space');
+    expect(t.sample()).toMatchObject({ jump: true, dragX: null });
+    t.keyUp('KeyW');
+    expect(t.sample().jump).toBe(false);
+    t.select(['arrows']); t.keyDown('KeyA'); t.keyDown('KeyW');
+    t.select(['wasd']); t.keyUp('KeyA');
+    expect(t.sample()).toMatchObject({ left: false, jump: false, jumpPressed: false });
+  });
+
+  it('releasing a touch jump keeps a held mouse jump and the other side stays idle', () => {
+    const t = setup(['mouse', 'touch']);
+    t.pointer('pointerdown', 1, 600, 400);
+    t.pointer('pointerdown', 2, 321, 200, 'mouse', 2);
+    expect(t.sample().jump).toBe(true);
+    t.pointer('pointerup', 1, 600, 400);
+    expect(t.sample().jump).toBe(true);
+    expect(t.api.sample()[1]).toEqual({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
+    t.pointer('pointerup', 2, 321, 200, 'mouse', 2);
+    expect(t.sample().jump).toBe(false);
+  });
+
+});

@@ -1,3 +1,4 @@
+import { hasFine, hasCoarse, hasTilt } from '../ui/context';
 import { DIFF } from '../config/difficulty';
 import * as G from '../game/session';
 import { startLoop } from '../game/loop';
@@ -30,6 +31,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   applyDocumentLanguage();
   const { step, draw, menu, tournamentSetup, openRoomLink } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
+  const inputsReady = await repo.initializeInputs?.({ hasFine, hasCoarse, hasTilt });
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
   if (st) applySettings(app, st, audio);
@@ -56,5 +58,5 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   startLoop(step, draw, () => G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps) drawFpsOverlay(ctx(), view, fpsShown, frameMs); });
   // 6. Cloud-Sicherung im Hintergrund: der Start wartet nicht darauf, Fehler bleiben im Repository.
-  void startCloud();
+  if (inputsReady?.ok !== false) void startCloud();
 }

@@ -1,4 +1,4 @@
-import type { InputCore } from './types';
+import { sourceInputs, type InputCore } from './types';
 
 const STICK_HALF = 51; // max. Auslenkung des Knaufs in px
 /** Sprung per Stick nach oben (#131): Schwelle als Anteil der maximalen Auslenkung; Re-Arm-Grenze = vertikale Totzone */
@@ -15,7 +15,8 @@ export function stickJumpStep(up: number, armed: boolean): { armed: boolean; pre
 
 // Schwebende Touch-Steuerung (Zustand je Seite liegt in core.sides)
 export function createSticks(core: InputCore) {
-  const { host, inputs, sides, sticks, knobs } = core;
+  const { host, sides, sticks, knobs } = core;
+  const inputs = sourceInputs(core, 'touch');
   function stickMove(si: number, e: PointerEvent): void {
     const sd = sides[si];
     const dx = Math.max(-STICK_HALF, Math.min(STICK_HALF, e.clientX - sd.ox));

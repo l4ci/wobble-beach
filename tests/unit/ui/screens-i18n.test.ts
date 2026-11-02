@@ -48,9 +48,9 @@ describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
   });
   it('Geräte-Chips folgen der Sprache', () => {
     const ctx = { hasFine: true, hasCoarse: false, hasTilt: false };
-    expect(profileDeviceOptions(ctx)[0].label).toBe('✱ Alle Geräte');
+    expect(profileDeviceOptions(ctx)[0].label).toBe('🖱 Maus');
     setLang('en');
-    expect(profileDeviceOptions(ctx)[0].label).toBe('✱ Any device');
+    expect(profileDeviceOptions(ctx)[0].label).toBe('🖱 Mouse');
   });
   it('geheimer Erfolg: Untertitel wird beim Freischalten in der aktiven Sprache gebaut', () => {
     const st = newProfileStats(), before = { owl: 0 } as Record<string, number>;

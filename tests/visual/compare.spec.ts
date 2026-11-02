@@ -5,6 +5,7 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
+import { waitForPageState } from './wait-for-state';
 
 const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
 const OUT = join(import.meta.dirname, '__out__');
@@ -42,11 +43,11 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
     if (url.startsWith(BUILD)) {   // the app boots asynchronously: wait for the hook before pinning
-      await page.waitForFunction(() => !!window.__wbDebug, null, { polling: 50 });
+      await waitForPageState(page, () => !!window.__wbDebug, info.timeout);
       await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
     }
     // game script has queued its first rAF once it ran
-    await page.waitForFunction(() => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, null, { polling: 50 });
+    await waitForPageState(page, () => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, info.timeout);
     await page.evaluate(() => window.__tick(5));
     await s.run(page);
     // CSS animations (.fly etc.) must not depend on wall-clock time

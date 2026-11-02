@@ -1,8 +1,16 @@
 import { KEYS } from './keys';
-import { decodeProfiles, encodeProfiles } from './profile-codec';
+import { decodeProfiles } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import type { SyncDoc } from './sync-protocol';
 import type { Profile, ProfileStats } from '../config/types';
+
+/** Input preferences belong to this device's settings, never to a synced identity. */
+export function projectProfile(profile: Profile): Omit<Profile, 'device'> {
+  return {
+    id: profile.id, name: profile.name, color: profile.color, ball: profile.ball,
+    country: profile.country, skin: profile.skin, inventory: profile.inventory,
+  };
+}
 
 /** Compare versions of the same key. Callers pass validated JSON documents. */
 export function wins(incoming: SyncDoc, stored: SyncDoc): boolean {
@@ -53,7 +61,7 @@ export function fromDocs(docs: readonly SyncDoc[], local: Readonly<Record<string
       else result[key] = doc.key.startsWith('stats:') ? encodeStats(doc.body as ProfileStats) : JSON.stringify(doc.body);
     }
   }
-  if (profiles) result[KEYS.identities] = encodeProfiles([...profiles.values()]);
+  if (profiles) result[KEYS.identities] = JSON.stringify([...profiles.values()].map(projectProfile));
   return result;
 }
 
@@ -75,8 +83,9 @@ export function validateDoc(d: SyncDoc): SyncDoc | null {
     let normalized: unknown;
     if (kind === 'profile') {
       if (body.id !== id) return null;
-      normalized = decodeProfiles(JSON.stringify([body]), null, () => '').profiles[0];
-      if (!normalized) return null;
+      const profile = decodeProfiles(JSON.stringify([body]), null, () => '').profiles[0];
+      if (!profile) return null;
+      normalized = projectProfile(profile);
     } else if (kind === 'stats') {
       normalized = decodeStats(raw);
     } else {

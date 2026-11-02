@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { beep } from '../audio/context';
 import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './devices';
 import type { Sticks } from './stick';
-import type { InputCore } from './types';
+import { mkSide, sourceInputs, type InputCore } from './types';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
 const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #tilthud';
@@ -12,7 +12,18 @@ const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #online-quick-
 export const look = { x: 400, y: 200 };
 
 export function attachPointer(core: InputCore, st: Sticks): void {
-  const { host, inputs, sides } = core;
+  const { host, sides } = core;
+  const inputs = sourceInputs(core, 'touch'), mouseInputs = sourceInputs(core, 'mouse'), tiltInputs = sourceInputs(core, 'tilt');
+  const mouseSides = core.sources ? [mkSide(), mkSide()] : sides;
+  const tiltSides = core.sources ? [mkSide(), mkSide()] : sides;
+  function mouseJump(si: number, x: number, y: number): void {
+    if (!mouseInputs[si].jump) mouseInputs[si].jumpPressed = true;
+    mouseInputs[si].jump = true; st.jumpFx(x, y);
+  }
+  if (core.resetSource) {
+    core.resetSource.mouse = () => { lockRightDown = false; for (const side of mouseSides) { side.extra.clear(); side.dragId = null; } };
+    core.resetSource.tilt = () => { for (const side of tiltSides) side.extra.clear(); };
+  }
   const { canvas } = host;
   const { stickMove, beginStick, stickRelease, pressJump, jumpFx } = st;
   const twoHumans = () => host.env.twoHumans();
@@ -33,17 +44,17 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     const leftHalf = e.clientX < innerWidth / 2;
     if (e.pointerType === 'mouse') {
       const mp = mp0(); if (mp < 0) return;   // kein Spieler auf Maus
-      if (e.button === 2) { sides[mp].extra.add(e.pointerId); pressJump(mp, e.clientX, e.clientY); return; }   // Rechtsklick = Springen
-      if (mouseLocked) { pressJump(mp, innerWidth / 2, innerHeight / 2); sides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
+      if (e.button === 2) { mouseSides[mp].extra.add(e.pointerId); mouseJump(mp, e.clientX, e.clientY); return; }   // Rechtsklick = Springen
+      if (mouseLocked) { mouseJump(mp, innerWidth / 2, innerHeight / 2); mouseSides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
       // Maus einfangen: Cursor verschwindet, Figur folgt der Mausbewegung, Klick = Sprung, Esc = freigeben
       try { const r = canvas.requestPointerLock(); if (r && (r as Promise<void>).catch) (r as Promise<void>).catch(() => {}); } catch (err) {}
       // Fallback (falls der Lock verweigert wird): linke Taste halten = Figur folgt dem Cursor
-      sides[mp].dragId = e.pointerId; inputs[mp].dragX = (e.clientX - view.ox) / view.s;
+      mouseSides[mp].dragId = e.pointerId; mouseInputs[mp].dragX = (e.clientX - view.ox) / view.s;
       return;
     }
     // Neigung (#132): kein Stick, jeder Tipp auf die eigene Feldhälfte springt (Turnier: nur die Tilt-Seite; lokaler Coop kennt kein 'tilt')
     const tiltSide = tiltTapSide(host.env, leftHalf);
-    if (e.pointerType !== 'mouse' && tiltSide >= 0) { sides[tiltSide].extra.add(e.pointerId); pressJump(tiltSide, e.clientX, e.clientY); return; }
+    if (e.pointerType !== 'mouse' && tiltSide >= 0) { tiltSides[tiltSide].extra.add(e.pointerId); if (!tiltInputs[tiltSide].jump) tiltInputs[tiltSide].jumpPressed = true; tiltInputs[tiltSide].jump = true; jumpFx(e.clientX, e.clientY); return; }
     if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
     if (!twoHumans()) {
       if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
@@ -61,12 +72,12 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     mouseLocked = document.pointerLockElement === canvas;
     const mp = Math.max(0, mp0());
     if (mouseLocked) {
-      lockX = host.blobX(mp); inputs[mp].dragX = lockX;
-      for (const sd of sides) { sd.dragId = null; }
+      lockX = host.blobX(mp); mouseInputs[mp].dragX = lockX;
+      for (const sd of mouseSides) { sd.dragId = null; }
       document.getElementById('help')!.style.opacity = '';
       document.getElementById('helpkb')!.textContent = t('hud.mouseLocked');
     } else {
-      for (let i = 0; i < 2; i++) { inputs[i].dragX = null; sides[i].extra.delete('lock'); if (sides[i].extra.size === 0) inputs[i].jump = false; }
+      for (let i = 0; i < 2; i++) { mouseInputs[i].dragX = null; mouseSides[i].extra.delete('lock'); if (mouseSides[i].extra.size === 0) mouseInputs[i].jump = false; }
       if (!host.menuOpen() && ['countdown', 'serve', 'play', 'point', 'setend'].includes(host.phase())) host.pauseGame();
     }
   });
@@ -74,19 +85,19 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     if (!mouseLocked) return;
     const mp = Math.max(0, mp0());
     lockX = Math.max(BLOB_R_LOW, Math.min(W - BLOB_R_LOW, lockX + e.movementX / view.s));
-    inputs[mp].dragX = lockX;
+    mouseInputs[mp].dragX = lockX;
   });
-  addEventListener('mouseup', () => { if (mouseLocked) { const mp = Math.max(0, mp0()); sides[mp].extra.delete('lock'); if (sides[mp].extra.size === 0) inputs[mp].jump = false; } });
+  addEventListener('mouseup', () => { if (mouseLocked) { const mp = Math.max(0, mp0()); mouseSides[mp].extra.delete('lock'); if (mouseSides[mp].extra.size === 0) mouseInputs[mp].jump = false; } });
   addEventListener('pointermove', e => {
     look.x = (e.clientX - view.ox) / view.s; look.y = (e.clientY - view.oy) / view.s;
     for (let si = 0; si < 2; si++) {
       if (e.pointerId === sides[si].stickId) { e.preventDefault(); stickMove(si, e); }
-      if (e.pointerId === sides[si].dragId) {
-        inputs[si].dragX = (e.clientX - view.ox) / view.s;
+      if (e.pointerId === mouseSides[si].dragId) {
+        mouseInputs[si].dragX = (e.clientX - view.ox) / view.s;
         // Rechte Taste während gehaltener linker Taste: kommt als pointermove mit gesetztem Button-Bit
         const rightNow = (e.buttons & 2) !== 0;
-        if (rightNow && !lockRightDown) { sides[si].extra.add('r'); pressJump(si, e.clientX, e.clientY); }
-        if (!rightNow && lockRightDown) { sides[si].extra.delete('r'); if (sides[si].extra.size === 0) inputs[si].jump = false; }
+        if (rightNow && !lockRightDown) { mouseSides[si].extra.add('r'); mouseJump(si, e.clientX, e.clientY); }
+        if (!rightNow && lockRightDown) { mouseSides[si].extra.delete('r'); if (mouseSides[si].extra.size === 0) mouseInputs[si].jump = false; }
         lockRightDown = rightNow;
       }
     }
@@ -99,17 +110,22 @@ export function attachPointer(core: InputCore, st: Sticks): void {
         if (twoHumans() && !sd.moved && performance.now() - sd.downT < 180) { inputs[si].jumpPressed = true; jumpFx(e.clientX, e.clientY); }
         stickRelease(si);
       }
-      if (sd.extra.delete(e.pointerId) && sd.extra.size === 0) inputs[si].jump = false;
-      if (e.pointerId === sd.dragId) { sd.dragId = null; inputs[si].dragX = null; }
+      if (sd.extra.delete(e.pointerId) && sd.extra.size === 0) inputs[si].jump = sd.stickHeld;
+      for (const [pair, state] of [[mouseInputs, mouseSides], [tiltInputs, tiltSides]] as const) {
+        const side = state[si];
+        if (side.extra.delete(e.pointerId) && side.extra.size === 0) pair[si].jump = false;
+        if (e.pointerId === side.dragId) { side.dragId = null; pair[si].dragX = null; }
+      }
     }
   }
   addEventListener('pointerup', pointerEnd);
   addEventListener('pointercancel', pointerEnd);
   addEventListener('blur', e => {
     if (e.target === window) host.autoPause();   // blur von INPUT-Feldern bubbelt nicht, trotzdem nur window zählen
+    core.resetAll?.();
     for (let si = 0; si < 2; si++) { stickRelease(si); sides[si].extra.clear(); sides[si].dragId = null; inputs[si].dragX = null; inputs[si].jump = false; }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) host.autoPause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { core.resetAll?.(); host.autoPause(); } });
 
   // Doppeltippen soll nichts markieren oder zoomen
   addEventListener('dblclick', e => e.preventDefault(), { passive: false });

@@ -1,8 +1,9 @@
+import { emptyInputPreferences } from '../../../src/profile/input-selection';
 import { describe, expect, it, vi } from 'vitest';
 import { applyModeDefaults, controlHelpText } from '../../../src/ui/mode-defaults';
 
 function env(over: { mode?: string; two?: boolean; profile?: { id: string } | null; devs?: string[]; hasFine?: boolean; coop0?: unknown } = {}) {
-  const session = { mode: over.mode ?? 'bot', profile: over.profile ?? null, coopProf: [over.coop0 ?? undefined, undefined], devs: over.devs ?? ['auto', 'auto'] };
+  const session = { inputPreferences: emptyInputPreferences(), mode: over.mode ?? 'bot', profile: over.profile ?? null, coopProf: [over.coop0 ?? undefined, undefined], devs: over.devs ?? ['auto', 'auto'] };
   const calls: string[] = [];
   const e = {
     session, hasFine: over.hasFine ?? true, twoHumans: () => over.two ?? false,
@@ -18,16 +19,17 @@ describe('applyModeDefaults (#162 AC-2)', () => {
     expect(calls).toEqual(['p1']);
     expect(refreshHelp).toHaveBeenCalledOnce();
   });
-  it('zwei Menschen: Coop-Profile und getrennte Geräte', () => {
-    const { e, calls, session } = env({ mode: 'coop', two: true, hasFine: true, devs: ['auto', 'auto'] });
+  it('two people keep the same first input until they explicitly resolve it', () => {
+    const { e, calls, session } = env({ mode: '2p', two: true, hasFine: true, devs: ['auto', 'auto'] });
     applyModeDefaults(e);
     expect(calls).toEqual(['coop']);
-    expect(new Set(session.devs).size).toBe(2);
+    expect(session.devs).toEqual(['mouse', 'mouse']);
   });
-  it('ohne Maus/Tastatur fällt Gerät 1 auf auto zurück, Touch und Neigung bleiben', () => {
-    const a = env({ hasFine: false, devs: ['keys', 'auto'] }); applyModeDefaults(a.e); expect(a.session.devs[0]).toBe('auto');
-    const b = env({ hasFine: false, devs: ['touch', 'auto'] }); applyModeDefaults(b.e); expect(b.session.devs[0]).toBe('touch');
-    const c = env({ hasFine: false, devs: ['tilt', 'auto'] }); applyModeDefaults(c.e); expect(c.session.devs[0]).toBe('tilt');
+  it('mobile defaults to Touch while explicit solo preferences survive mode changes', () => {
+    const a = env({ hasFine: false }); applyModeDefaults(a.e); expect(a.session.devs[0]).toBe('touch');
+    const b = env({ hasFine: false }); b.session.inputPreferences.choices.guest = ['tilt'];
+    applyModeDefaults(b.e); expect(b.session.devs[0]).toBe('tilt');
+    expect(b.session.inputPreferences.choices.guest).toEqual(['tilt']);
   });
 });
 

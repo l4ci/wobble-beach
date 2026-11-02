@@ -38,9 +38,9 @@ describe('SessionView über die echte Session', () => {
   it('deviceOptions: Screen-Funktion mit echtem Kontext statt 30-Felder-Attrappe', () => {
     const { ctx } = fixture(true);
     const values = () => deviceOptions(ctx as UiContext, 0).map(o => o.value);
-    expect(values()).toEqual(['auto', 'mouse', 'wasd', 'arrows', 'touch']);
+    expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
     ctx.session.mode = '2p';
-    expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'touch']);
+    expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
   });
 
   it('deviceOptions: „Neigung“ nur mit Touch und Sensor, nicht im 2-Spieler-Setup (#132)', () => {
@@ -48,7 +48,7 @@ describe('SessionView über die echte Session', () => {
     expect(deviceOptions(noSensor as UiContext, 0).map(o => o.value)).not.toContain('tilt');
     const { ctx } = fixture(true, true);
     const values = () => deviceOptions(ctx as UiContext, 0).map(o => o.value);
-    expect(values()).toEqual(['auto', 'mouse', 'wasd', 'arrows', 'touch', 'tilt']);
+    expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt']);
     ctx.session.mode = '2p';
     expect(values()).not.toContain('tilt');
   });
@@ -64,8 +64,8 @@ describe('SessionView über die echte Session', () => {
   it('Handy (nur grober Zeiger, Sensor): Geräteauswahl sichtbar, mit Touch und Neigung, ohne Desktop-Geräte (#132)', () => {
     const phone = { hasFine: false, hasCoarse: true, hasTilt: true };
     expect(hasDeviceChoice(phone)).toBe(true);
-    expect(profileDeviceOptions(phone).map(o => o.value)).toEqual(['auto', 'touch', 'tilt']);
+    expect(profileDeviceOptions(phone).map(o => o.value)).toEqual(['gamepad', 'touch', 'tilt']);
     expect(hasDeviceChoice({ ...phone, hasTilt: false })).toBe(false);
-    expect(profileDeviceOptions({ hasFine: true, hasCoarse: false, hasTilt: false }).map(o => o.value)).toEqual(['auto', 'mouse', 'wasd', 'arrows']);
+    expect(profileDeviceOptions({ hasFine: true, hasCoarse: false, hasTilt: false }).map(o => o.value)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
   });
 });
