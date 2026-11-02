@@ -11,6 +11,7 @@ beforeEach(() => {
   shown.length = 0;
   vi.stubGlobal('document', {
     createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
+    getElementById: () => null,
     body: { append: (el: FakeEl) => shown.push(el) },
   });
 });

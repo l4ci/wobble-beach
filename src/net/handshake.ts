@@ -1,0 +1,156 @@
+import { CUSTOM_CHOICES as CC, type RuleInputs } from '../config/rules';
+import type { Channel } from './channel';
+import type { Cosmetics, NetMsg, RejectReason } from './protocol';
+
+/** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
+export interface HandshakeResult { rules: RuleInputs; seed: number; ballStyle: number; delay: number; cosmetics: [Cosmetics, Cosmetics] }
+/** What the guest may look at before the host starts the match. */
+export interface HandshakePreview { rules: RuleInputs; seed: number; ballStyle: number; host: Cosmetics }
+
+export class HandshakeError extends Error {
+  constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
+}
+
+export const DELAY_MIN = 2, DELAY_MAX = 8, PING_COUNT = 5;
+const MAX_NAME = 18, MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16, MAX_BALL_STYLE = 63;
+
+/** Input delay in frames for a measured round trip: half the rtt plus 8 ms of slack, rounded up to whole ticks. */
+export function delayFor(rttMs: number, tickMs: number): number {
+  return Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.ceil((rttMs / 2 + 8) / tickMs)));
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
+
+function parseRules(v: unknown): RuleInputs | null {
+  if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3) || !isObj(v.custom)) return null;
+  const c = v.custom;
+  if (typeof c.on !== 'boolean' || !oneOf(CC.speed, c.speed) || !oneOf(CC.sets, c.sets) || !oneOf(CC.points, c.points)
+    || !oneOf(CC.deuce, c.deuce) || !oneOf(CC.gravity, c.gravity) || !oneOf(CC.ball, c.ball) || !oneOf(CC.touches, c.touches)) return null;
+  return {
+    mode: 'online', turbo: v.turbo, setsMode: v.setsMode,
+    custom: { on: c.on, speed: c.speed, sets: c.sets, points: c.points, deuce: c.deuce, gravity: c.gravity, ball: c.ball, touches: c.touches },
+  };
+}
+
+/** Shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */
+export function parseCosmetics(v: unknown): Cosmetics | null {
+  if (!isObj(v) || typeof v.name !== 'string' || typeof v.color !== 'string' || !isObj(v.skin)) return null;
+  const { id, parts } = v.skin;
+  if (v.name.length < 1 || v.name.length > MAX_NAME || v.color.length > MAX_COLOR) return null;
+  if (typeof id !== 'string' || id.length > MAX_SKIN_ID || !Array.isArray(parts) || parts.length > MAX_PARTS || !parts.every(p => typeof p === 'string')) return null;
+  return { name: v.name, color: v.color, skin: { id, parts: [...parts as string[]] } };
+}
+
+const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;
+const isBallStyle = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_BALL_STYLE;
+
+/** The guest's check of a `hello`: version first, then every field. Never throws, whatever arrives. */
+export function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: HandshakePreview } | { ok: false; reason: RejectReason } {
+  if (!isObj(msg) || typeof msg.build !== 'string') return { ok: false, reason: 'invalid' };
+  if (msg.build !== ownBuild) return { ok: false, reason: 'version' };
+  const rules = parseRules(msg.rules), host = parseCosmetics(msg.cosmetics);
+  if (!rules || !host || !isSeed(msg.seed) || !isBallStyle(msg.ballStyle)) return { ok: false, reason: 'invalid' };
+  return { ok: true, preview: { rules, seed: msg.seed, ballStyle: msg.ballStyle, host } };
+}
+
+/** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
+function deferred<T>() {
+  let resolve!: (v: T) => void, reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  promise.catch(() => {});
+  return { promise, resolve, reject };
+}
+
+export interface HostOptions {
+  channel: Channel;
+  build: string;
+  rules: RuleInputs;
+  seed: number;
+  /** A concrete ball style: the host resolves 'random' before the handshake. */
+  ballStyle: number;
+  cosmetics: Cosmetics;
+  /** Monotonic milliseconds; injected because `net` owns no clock. */
+  now: () => number;
+  tickMs?: number;
+}
+
+export interface HandshakeHost {
+  /** Resolves when the guest accepted and the rtt is measured; rejects with a `HandshakeError` on `reject`. */
+  result: Promise<HandshakeResult>;
+  /** Tells the guest to begin. Throws before `result` has resolved. */
+  start(): void;
+  close(): void;
+}
+
+export function hostHandshake(o: HostOptions): HandshakeHost {
+  const tickMs = o.tickMs ?? 1000 / 60;
+  const result = deferred<HandshakeResult>();
+  const sentAt = new Map<number, number>();
+  const rtts: number[] = [];
+  let guest: Cosmetics | null = null, ready: HandshakeResult | null = null, failed = false;
+
+  const ping = () => { const n = sentAt.size; sentAt.set(n, o.now()); o.channel.send({ t: 'ping', n }); };
+  const off = o.channel.onMessage((msg: NetMsg) => {
+    if (failed || ready) return;
+    if (msg.t === 'reject') { failed = true; result.reject(new HandshakeError(msg.reason)); return; }
+    if (msg.t === 'welcome' && !guest) {
+      const cos = parseCosmetics(msg.cosmetics);
+      if (!cos) { failed = true; o.channel.send({ t: 'reject', reason: 'invalid' }); result.reject(new HandshakeError('invalid')); return; }
+      guest = cos;
+      ping();
+    } else if (msg.t === 'pong' && guest && Number.isInteger(msg.n) && sentAt.has(msg.n) && msg.n === rtts.length) {
+      rtts.push(o.now() - sentAt.get(msg.n)!);
+      if (rtts.length < PING_COUNT) { ping(); return; }
+      const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;
+      ready = { rules: o.rules, seed: o.seed, ballStyle: o.ballStyle, delay: delayFor(median, tickMs), cosmetics: [o.cosmetics, guest] };
+      result.resolve(ready);
+    }
+  });
+
+  o.channel.send({ t: 'hello', build: o.build, rules: o.rules, seed: o.seed, ballStyle: o.ballStyle, cosmetics: o.cosmetics });
+  return {
+    result: result.promise,
+    start() {
+      if (!ready) throw new Error('handshake: start() before the guest is ready');
+      o.channel.send({ t: 'start', delay: ready.delay });
+    },
+    close() { off(); },
+  };
+}
+
+export interface GuestOptions { channel: Channel; build: string; cosmetics: Cosmetics }
+
+export interface HandshakeGuest {
+  /** Host rules and cosmetics, available before the match starts. Rejects on a version or shape mismatch. */
+  preview: Promise<HandshakePreview>;
+  /** Resolves when the host sends `start`. */
+  started: Promise<HandshakeResult>;
+  close(): void;
+}
+
+export function guestHandshake(o: GuestOptions): HandshakeGuest {
+  const preview = deferred<HandshakePreview>(), started = deferred<HandshakeResult>();
+  let accepted: HandshakePreview | null = null, done = false;
+  const fail = (reason: RejectReason) => { done = true; const e = new HandshakeError(reason); preview.reject(e); started.reject(e); };
+
+  const off = o.channel.onMessage((msg: NetMsg) => {
+    if (done) return;
+    if (msg.t === 'hello' && !accepted) {
+      const v = validateHello(msg, o.build);
+      if (!v.ok) { o.channel.send({ t: 'reject', reason: v.reason }); fail(v.reason); return; }
+      accepted = v.preview;
+      o.channel.send({ t: 'welcome', cosmetics: o.cosmetics });
+      preview.resolve(accepted);
+    } else if (msg.t === 'ping' && accepted) {
+      o.channel.send({ t: 'pong', n: msg.n });
+    } else if (msg.t === 'start' && accepted) {
+      if (!Number.isInteger(msg.delay) || msg.delay < DELAY_MIN || msg.delay > DELAY_MAX) { fail('invalid'); return; }
+      done = true;
+      started.resolve({ rules: accepted.rules, seed: accepted.seed, ballStyle: accepted.ballStyle, delay: msg.delay, cosmetics: [accepted.host, o.cosmetics] });
+    } else if (msg.t === 'reject') {
+      fail(msg.reason);
+    }
+  });
+  return { preview: preview.promise, started: started.promise, close() { off(); } };
+}

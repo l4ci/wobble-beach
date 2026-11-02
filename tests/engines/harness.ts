@@ -70,9 +70,9 @@ async function playInThisTab(side: Side, delay: number, ticks: number): Promise<
   show('waiting for the other tab');
   let met = false;
   channel.onMessage(msg => {
-    if (msg.t === 'hello' && !met) { met = true; channel.send({ t: 'hello' }); }
+    if (msg.t === 'ping' && !met) { met = true; channel.send({ t: 'ping', n: 0 }); }
   });
-  while (!met) { channel.send({ t: 'hello' }); await pause(100); }
+  while (!met) { channel.send({ t: 'ping', n: 0 }); await pause(100); }
 
   while (p.runner.ticks < ticks && p.lockstep.state !== 'desync') {
     p.runner.tick();
