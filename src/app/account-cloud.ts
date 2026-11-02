@@ -166,7 +166,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (!valid(c, scope, epoch)) return;
       if (!(await repo.activate({ accountId: identity.accountId, collection: result.collection, revision: result.revision, deviceToken: secret, capture: selected.local, transferPreferences: choice === 'local', reactivate: reactivating }))) { status = 'local-error'; return; }
       prepared = null; candidates = []; reactivating = false; status = 'ready'; await notify('explicit');
-    } catch (error) { if (c === connection) { status = error instanceof ApiError && error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : 'error'; prepared = null; } }
+    } catch (error) { if (c === connection) { status = error instanceof ApiError ? error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : 'error' : 'error'; prepared = null; } }
     finally { busy = false; changed(); arm(); }
   }
   async function loadSnapshots(): Promise<void> {
@@ -194,7 +194,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (!valid(c, scope, epoch)) return;
       if (!(await repo.activate({ accountId: session.accountId, collection: result.collection, revision: result.revision, deviceToken: token, capture: local, transferPreferences: false }))) { status = 'local-error'; return; }
       snapshots = []; status = 'ready'; await notify('explicit');
-    } catch (error) { if (c === connection) status = error instanceof ApiError && error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : 'error'; }
+    } catch (error) { if (c === connection) status = error instanceof ApiError ? error.status === 410 ? 'disabled' : error.status === 409 ? 'conflict' : 'error' : 'error'; }
     finally { busy = false; changed(); arm(); }
   }
   async function newDevice(): Promise<void> {

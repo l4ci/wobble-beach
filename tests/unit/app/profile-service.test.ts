@@ -140,8 +140,8 @@ describe('online statistics count the played rules, not the local settings', () 
 
     for (const side of [0, 1] as const) {
       for (const winner of [0, 1] as const) {
-        const opponent = createProfile({ name: 'Opponent', color: 'Pink', device: 'arrows', country: 'DE' } as Parameters<typeof createProfile>[0]);
-        const mine = createProfile({ name: 'Mine', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+        const opponent = createProfile({ name: 'Opponent', color: 'Pink', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+        const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
         S.mode = 'online'; S.online.side = side;
         S.coopProf = side === 0 ? [mine.id, opponent.id] : [opponent.id, mine.id];
         Object.assign(S.stats[mine.id], { games: 9, wins: 4, losses: 5, streak: 3, bestStreak: 7, xp: 99, gold: 111, points: 60, seconds: 123 });
