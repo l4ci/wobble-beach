@@ -11,6 +11,7 @@ import { BALL_STYLES } from '../render/ball-styles';
 import { isNight } from '../data/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
 import { createOnlineService, signalUrlFor } from './online-service';
+import { saveFile } from './download';
 import { BUILD_ID } from '../config/build';
 import { ICE_SERVERS } from '../config/net';
 import type { PauseReason } from '../net/protocol';
@@ -115,8 +116,9 @@ export function wire(): Wired {
       build: () => buildOverride ?? BUILD_ID,
       openMatch: () => { menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
+      download: saveFile,
     });
-    return { host: r => svc().host(r), join: c => svc().join(c), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave() };
+    return { host: r => svc().host(r), join: c => svc().join(c), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave(), exportLog: () => svc().exportLog() };
   }
 
   const router = new ScreenRouter();

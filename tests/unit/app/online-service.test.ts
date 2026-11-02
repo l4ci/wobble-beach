@@ -4,6 +4,8 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
+import { startOnline } from '../../../src/game/online';
+import { onlineMatchLog } from '../../../src/game/online-log';
 import { handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
@@ -14,12 +16,12 @@ function fakeLink(): PeerLink & { drop(): void } {
   return { channel: handChannel(), close() { for (const cb of cbs.splice(0)) cb(); }, onClose(cb) { cbs.push(cb); return () => {}; }, pairType: () => Promise.resolve('host'), drop() { for (const cb of cbs.splice(0)) cb(); } };
 }
 
-function setup() {
+function setup(download: (name: string, text: string) => void = () => {}) {
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
   const svc: OnlineService = createOnlineService({
-    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {},
+    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download,
     net: {
       connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -108,5 +110,26 @@ describe('a stale reconnect', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(sockets[1]!.closeCalled).toBe(false);
     expect(app.session.online.conn.role).toBe('host');
+  });
+});
+
+describe('exportLog (AC-6)', () => {
+  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
+  it('hands one parsable JSON file named after the seed and the side to download', () => {
+    const files: Array<[string, string]> = [];
+    const { app, svc } = setup((name, text) => { files.push([name, text]); });
+    svc.exportLog();
+    expect(files).toEqual([]);   // no match: nothing to save
+    startOnline(app, { result: hs, side: 1, channel: handChannel(), build: 'b' });
+    svc.exportLog();
+    expect(files).toEqual([]);   // still running
+    app.session.online.phase = 'ended'; app.session.online.endReason = 'left';
+    svc.exportLog();
+    expect(files).toHaveLength(1);
+    expect(files[0]![0]).toBe('wobble-beach-log-4242-guest.json');
+    expect(JSON.parse(files[0]![1])).toEqual(JSON.parse(JSON.stringify(onlineMatchLog(app))));
+    app.session.online.side = 0;
+    svc.exportLog();
+    expect(files[1]![0]).toBe('wobble-beach-log-4242-host.json');
   });
 });
