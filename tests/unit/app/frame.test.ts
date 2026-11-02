@@ -1,0 +1,45 @@
+import { expect, it, vi } from 'vitest';
+vi.mock('../../../src/app/host', () => ({ CLOUDS: [], GLITTER: [], sandTex: {}, nameOf: (i: number) => ['A', 'B'][i] }));
+import { createFrame } from '../../../src/app/frame';
+import { createAppState } from '../../../src/game/state';
+import { startOnline } from '../../../src/game/online';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { seededRng } from '../../../src/sim/rng';
+import { IDLE_FRAME } from '../../../src/net/lockstep';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { handChannel } from '../net/fake-channel';
+
+it('draws the online preview world and the confirmed score through the real renderer', () => {
+  vi.stubGlobal('Path2D', class { ellipse() {} });
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
+  const channel = handChannel();
+  startOnline(app, { side: 0, channel, build: 'test', result: {
+    seed: 42, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }],
+  } });
+  const match = app.session.match;
+  match.phase = 'play'; Object.assign(match.ball, { x: 400, y: 100, vx: 2, vy: -2 });
+  match.score = [3, 4];
+  const calls: { method: string; args: unknown[] }[] = [];
+  const ctx = new Proxy({ canvas: { width: 1000, height: 600 } }, {
+    get(target, key) {
+      if (key in target) return Reflect.get(target, key);
+      if (key === 'measureText') return (text: string) => ({ width: text.length * 8 });
+      if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
+      return (...args: unknown[]) => { calls.push({ method: String(key), args }); };
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces }, { get: (t, k) => Reflect.get(t, k) ?? (() => {}) }) as unknown as EffectSinks;
+  const frame = createFrame({ app, ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
+  frame.step(); frame.step();
+  const before = match.ball.x;
+  frame.step(); frame.draw();
+  expect(calls.some(c => c.method === 'translate' && c.args[0] === before + 2 && c.args[1] === app.session.online.runner?.preview.ball.y), 'presented ball must advance while contact-free input is pending').toBe(true);
+  expect(match.ball.x).toBe(before);
+  // Give the preview a deliberately conflicting score: the renderer must still use canonical results.
+  app.session.online.runner!.preview.score = [7, 8]; calls.length = 0;
+  frame.draw();
+  const scoreText = calls.filter(c => c.method === 'fillText' && c.args[2] === 0).map(c => c.args[0]);
+  expect(scoreText).toContain('3'); expect(scoreText).toContain('4');
+  expect(scoreText).not.toContain('7'); expect(scoreText).not.toContain('8');
+});

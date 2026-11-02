@@ -23,6 +23,8 @@ export interface Lockstep {
   pushRemote(msg: NetMsg): void;
   /** Both frames for running `tick`, side 0 first; null while one is missing and after a desync. Records whether the tick had to wait, for `state`. */
   inputsFor(tick: number): [InputFrame, InputFrame] | null;
+  /** Actual local input and the latest preceding remote input, without repeating jump edges. */
+  predictedInputsFor(tick: number): [InputFrame, InputFrame] | null;
   /** Tick `tick` has run, on the frames `inputsFor` gave. `checksum` is called only when this tick is a checkpoint. */
   executed(tick: number, checksum: () => number): void;
   /**
@@ -106,6 +108,19 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       const frames = framesFor(tick);
       waiting = frames === null;
       return frames;
+    },
+    predictedInputsFor(tick) {
+      if (desyncAt !== null) return null;
+      if (tick < delay) return [IDLE_FRAME, IDLE_FRAME];
+      const at = tick - delay, own = local.get(at);
+      if (!own) return null;
+      let other = remote.get(at);
+      if (!other) {
+        let predecessor = -1;
+        for (const t of remote.keys()) if (t <= at && t > predecessor) predecessor = t;
+        other = { ...(remote.get(predecessor) ?? IDLE_FRAME), jumpPressed: false };
+      }
+      return side === 0 ? [own, other] : [other, own];
     },
     executed(tick, checksum) {
       const frames = framesFor(tick);

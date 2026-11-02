@@ -4,10 +4,10 @@ import { createLockstep, type Lockstep } from '../../../src/net/lockstep';
 import type { NetMsg } from '../../../src/net/protocol';
 import { createRunner, type Runner } from '../../../src/net/runner';
 import { checksumMatch } from '../../../src/sim/checksum';
-import { newMatchState, restartMatch } from '../../../src/sim/match';
+import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { configFromRules, replayMatch, type InputLog } from '../../../src/sim/replay';
 import { seededRng } from '../../../src/sim/rng';
-import { snapshotMatch } from '../../../src/sim/snapshot';
+import { restoreMatch, snapshotMatch } from '../../../src/sim/snapshot';
 import type { InputFrame, MatchState, Side } from '../../../src/sim/types';
 import { rallyLog } from '../../engines/golden-logs';
 import { delayedLog, IDLE } from '../../engines/rally';
@@ -27,7 +27,7 @@ function peer(side: Side, channel: Channel, { log = LOG, seed = log.seed, delay 
   const desyncs: number[] = [];
   const samples: number[] = [];
   const sampleLocal = (t: number) => { samples.push(t); return log.frames[t]?.[side] ?? IDLE; };
-  const runner = createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onDesync: t => desyncs.push(t) });
+  const runner = createRunner({ maxPredictionTicks: 0, match, cfg, rng, lockstep, channel, sampleLocal, onDesync: t => desyncs.push(t) });
   return { match, lockstep, runner, desyncs, samples };
 }
 
@@ -104,7 +104,7 @@ describe('waiting (AC-2)', () => {
     const rng = seededRng(LOG.seed);
     const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
     restartMatch(match, cfg, rng);
-    const runner = createRunner({ match, cfg, rng, lockstep: createLockstep({ side: 0, delay: 4, checksumEvery: 30 }), channel, sampleLocal: () => IDLE, onDesync: () => {} });
+    const runner = createRunner({ maxPredictionTicks: 0, match, cfg, rng, lockstep: createLockstep({ side: 0, delay: 4, checksumEvery: 30 }), channel, sampleLocal: () => IDLE, onDesync: () => {} });
     for (let t = 0; t < 4; t++) runner.tick();
     const before = JSON.stringify(snapshotMatch(match));
     const rngBefore = rng.state();
@@ -261,7 +261,7 @@ describe('stepped', () => {
       const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
       restartMatch(match, cfg, rng);
       let frozen = false;
-      const runner = createRunner({
+      const runner = createRunner({ maxPredictionTicks: 0,
         match, cfg, rng, channel: link.ends[side], lockstep: createLockstep({ side, delay: 2, checksumEvery: 30 }),
         sampleLocal: () => IDLE, onDesync() {}, frozen: () => frozen,
       });
@@ -276,5 +276,37 @@ describe('stepped', () => {
     run(20);
     expect(a.runner.ticks).toBeGreaterThan(before);
     expect(a.runner.stepped).toBe(before);
+  });
+});
+
+describe('bounded preview tracer (#260)', () => {
+  it('advances contact-free flight, then corrects the player without changing the ball path', () => {
+    const channel = handChannel(), cfg = configFromRules(LOG.rules), rng = seededRng(42);
+    const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
+    restartMatch(match, cfg, rng);
+    match.phase = 'play'; Object.assign(match.ball, { x: 400, y: 100, vx: 2, vy: -2 });
+    const original = snapshotMatch(match), rngBefore = rng.state();
+    const runner = createRunner({ match, cfg, rng, channel, lockstep: createLockstep({ side: 0, delay: 2, checksumEvery: 30 }), sampleLocal: () => IDLE, onDesync() {} });
+    runner.tick(); runner.tick();
+    const before = (runner.preview ?? match).ball.x;
+    expect(runner.tick(), 'presented ball must advance while contact-free input is pending').toBe(true);
+    expect((runner.preview ?? match).ball.x).toBeGreaterThan(before);
+    expect(match.score).toEqual([0, 0]);
+    for (let i = 0; i < 7; i++) runner.tick();
+    expect(runner.ticks - runner.confirmedTicks).toBe(8);
+    expect(runner.tick()).toBe(false);
+    const previewBall = { ...runner.preview.ball };
+    const ref = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
+    restoreMatch(ref, original); const refRng = seededRng(0); refRng.seek(rngBefore);
+    for (let t = 0; t < 10; t++) {
+      if (t < 8) channel.deliver({ t: 'input', tick: t, frame: { ...IDLE, left: true } });
+      stepMatch(ref, cfg, [IDLE, t < 2 ? IDLE : { ...IDLE, left: true }], refRng);
+    }
+    // Confirmation occurs before admitting the next presentation tick.
+    runner.tick();
+    expect(runner.confirmedTicks).toBe(10);
+    expect(snapshotMatch(match)).toEqual(snapshotMatch(ref));
+    expect(rng.state()).toBe(refRng.state());
+    expect(match.ball).toEqual(previewBall);
   });
 });

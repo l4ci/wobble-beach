@@ -245,8 +245,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
     held: () => o.phase !== 'playing' || !o.control?.playing,
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
-    onEvents: events => {
-      const tick = o.runner!.ticks - 1;
+    onEvents: (events, tick) => {
       if ((tick + 1) % CHECKSUM_EVERY === 0) {
         o.checkpoints.set(tick, checksumMatch(s.match));
         o.checkpoints.delete(tick - CHECKSUM_EVERY * CHECKPOINTS_KEPT);
@@ -254,7 +253,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
       // The result counts only once the checkpoint after the deciding tick agrees on both sides (`tickOnline`), so the
       // game-over event waits: it records the statistics.
       if (events.some(e => e.kind === 'gameOver')) {
-        const t = o.runner!.ticks - 1;
+        const t = tick;
         o.settleAt = Math.ceil((t + 1) / CHECKSUM_EVERY) * CHECKSUM_EVERY - 1;
       }
       o.held.push(...events.filter(e => e.kind === 'gameOver'));
