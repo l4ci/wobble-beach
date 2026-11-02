@@ -25,6 +25,11 @@ export interface Lockstep {
   inputsFor(tick: number): [InputFrame, InputFrame] | null;
   /** Tick `tick` has run, on the frames `inputsFor` gave. `checksum` is called only when this tick is a checkpoint. */
   executed(tick: number, checksum: () => number): void;
+  /**
+   * Puts the local frames sampled at `tick` or later, and the local checkpoints at `checkpointsFrom` (default `tick`) or
+   * later, into the outbox again: after a new link, for what the old one lost. The other side drops what it has.
+   */
+  resendFrom(tick: number, checkpointsFrom?: number): void;
   /** Drains what is to be sent. */
   outbox(): NetMsg[];
   readonly state: LockstepState;
@@ -104,6 +109,10 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       localSums.set(tick, checkpoint);
       queue.push(checkpoint);
       compare(tick);
+    },
+    resendFrom(tick, checkpointsFrom = tick) {
+      for (const t of [...local.keys()].filter(k => k >= tick).sort((a, b) => a - b)) queue.push({ t: 'input', tick: t, frame: local.get(t)! });
+      for (const t of [...localSums.keys()].filter(k => k >= checkpointsFrom).sort((a, b) => a - b)) queue.push(localSums.get(t)!);
     },
     outbox() {
       const out = queue;

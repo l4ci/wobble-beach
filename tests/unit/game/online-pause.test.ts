@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
+import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../../../src/config/net';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { shouldAutoPause } from '../../../src/game/auto-pause';
+import { createHud } from '../../../src/game/hud-state';
+import { leaveOnline, linkLost, linkRestored, pauseOnline, resumeOnline, startOnline } from '../../../src/game/online';
+import { gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
+import { createAppState, type AppState } from '../../../src/game/state';
+import type { Channel } from '../../../src/net/channel';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import type { Cosmetics } from '../../../src/net/protocol';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { seededRng } from '../../../src/sim/rng';
+import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
+import { fakeLink, type FakeLink } from '../net/fake-channel';
+
+const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
+const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] } });
+const HS: HandshakeResult = { rules: RULES, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
+const FRAME_MS = 1000 / 60;
+
+/** A link the test can sever: while severed nothing crosses in either direction, and what was in flight is gone. */
+function severable(link: FakeLink): { link: FakeLink; sever(): void } {
+  let alive = true;
+  const wrap = (end: Channel): Channel => ({
+    send: msg => { if (alive) end.send(msg); },
+    onMessage: cb => end.onMessage(msg => { if (alive) cb(msg); }),
+  });
+  return { link: { ends: [wrap(link.ends[0]), wrap(link.ends[1])], advance: () => link.advance() }, sever() { alive = false; } };
+}
+
+interface Peer { app: AppState; deps: TickDeps; recorded: number[] }
+interface Duel { peers: [Peer, Peer]; clock: { ms: number }; net: { advance(): void }; sever(): void; step(n?: number): void; ticks(p: Peer): number }
+
+function duel(seed = 3): Duel {
+  const clock = { ms: 0 };
+  const raw = fakeLink({ seed, minLatency: 1, maxLatency: 3 });
+  const s = severable(raw);
+  const peers = ([0, 1] as const).map(side => {
+    const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+    const recorded: number[] = [];
+    const sinks = {
+      hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+      blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
+      onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
+        burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
+      }),
+      hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+      buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
+    } as unknown as EffectSinks;
+    let n = 0;
+    const deps: TickDeps = { rng: seededRng(99), controls: () => { const t = n++; const right = (t + side * 37) % 90 < 45; return [{ ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 }, IDLE]; }, updateDecor() {}, sinks };
+    startOnline(app, { result: HS, side, channel: s.link.ends[side], now: () => clock.ms });
+    return { app, deps, recorded };
+  }) as [Peer, Peer];
+  const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
+  const self: Duel = {
+    peers, clock, net: raw, sever: s.sever, ticks,
+    step(n = 1) { for (let i = 0; i < n; i++) { clock.ms += FRAME_MS; self.net.advance(); for (const p of peers) tickGame(p.app, p.deps); } },
+  };
+  return self;
+}
+const phase = (p: Peer) => p.app.session.online.phase;
+
+describe('mirrored pause (AC-1)', () => {
+  it.each([['menu'], ['focus']] as const)('A pauses (%s): B waits with the reason, both runners stand, match.phase is never paused', reason => {
+    const d = duel();
+    const [a, b] = d.peers;
+    d.step(200);
+    const phases = new Set<string>();
+    pauseOnline(a.app, reason);
+    expect(phase(a)).toBe('paused-local');
+    for (let i = 0; i < 60; i++) { d.step(); for (const p of d.peers) phases.add(p.app.session.match.phase); }
+    expect(phase(b)).toBe('paused-remote');
+    expect(b.app.session.online.pauseRemote).toBe(reason);
+    const frozen = [d.ticks(a), d.ticks(b)];
+    d.step(120);
+    expect([d.ticks(a), d.ticks(b)]).toEqual(frozen);
+    expect(Math.abs(d.ticks(a) - d.ticks(b))).toBeLessThanOrEqual(HS.delay + 3);
+    expect(phases.has('paused')).toBe(false);
+  });
+  it('focus loss pauses a running online match', () => {
+    expect(shouldAutoPause('online', 'play')).toBe(true);
+  });
+});
+
+describe('resume (AC-2)', () => {
+  it('both go on and agree on the checksum after 1000 ticks', () => {
+    const d = duel(4);
+    const [a, b] = d.peers;
+    d.step(100); pauseOnline(a.app, 'menu'); d.step(100); resumeOnline(a.app);
+    for (let i = 0; i < 20000 && (d.ticks(a) < 1000 || d.ticks(b) < 1000); i++) d.step();
+    expect(phase(a)).toBe('playing'); expect(phase(b)).toBe('playing');
+    const at = Math.min(d.ticks(a), d.ticks(b)) - 1;
+    expect(at).toBeGreaterThanOrEqual(999);
+    expect(a.app.session.online.checkpoints.get(989)).toBe(b.app.session.online.checkpoints.get(989));
+    expect(a.app.session.online.checkpoints.get(989)).toBeDefined();
+  });
+  it('if both paused, it goes on only after both resumed', () => {
+    const d = duel(5);
+    const [a, b] = d.peers;
+    d.step(100); pauseOnline(a.app, 'menu'); pauseOnline(b.app, 'focus'); d.step(100);
+    resumeOnline(a.app); d.step(200);
+    const stuck = d.ticks(a);
+    d.step(100);
+    expect(d.ticks(a)).toBe(stuck);
+    expect(phase(b)).toBe('paused-local');
+    resumeOnline(b.app); d.step(200);
+    expect(d.ticks(a)).toBeGreaterThan(stuck);
+    expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
+  });
+});
+
+describe('60 s pause (AC-3)', () => {
+  it('59 999 ms is fine, a resume at that moment wins', () => {
+    const d = duel(6);
+    const [a, b] = d.peers;
+    d.step(100); pauseOnline(a.app, 'menu'); d.step(5);
+    d.clock.ms = b.app.session.online.pauseSince! + PAUSE_ABANDON_MS - 1 - FRAME_MS; d.step();   // the tick sees exactly 59 999 ms
+    expect(phase(b)).toBe('paused-remote');
+    resumeOnline(a.app); d.step(100);
+    expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
+  });
+  it('at 60 000 ms B ends abandoned and sends leave, A ends too on its return; nothing is recorded', () => {
+    const d = duel(7);
+    const [a, b] = d.peers;
+    for (const p of d.peers) p.app.session.match.score = [9, 0];
+    d.step(100); pauseOnline(a.app, 'menu'); d.step(5);
+    d.clock.ms = b.app.session.online.pauseSince! + PAUSE_ABANDON_MS - FRAME_MS; d.step(); d.step(10);   // the tick sees exactly 60 000 ms
+    expect(b.app.session.online.endReason).toBe('abandoned');
+    expect(phase(b)).toBe('ended');
+    expect(phase(a)).toBe('ended');
+    expect(a.app.session.online.endReason).toBe('abandoned');
+    expect([a.recorded, b.recorded]).toEqual([[], []]);
+    for (const p of d.peers) expect(p.app.session.online.message).not.toBe('');
+  });
+});
+
+describe('reconnect (AC-4, AC-5)', () => {
+  function reconnect(seed: number, firstLost: 0 | 1): Duel & { fresh: FakeLink } {
+    const d = duel(seed);
+    d.step(300);
+    d.sever();
+    linkLost(d.peers[firstLost].app);
+    d.step(60);
+    linkLost(d.peers[1 - firstLost].app);
+    d.step(60);
+    expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
+    d.clock.ms += 9900 - 120 * FRAME_MS;
+    d.step();
+    const fresh = fakeLink({ seed: seed + 100, minLatency: 1, maxLatency: 3 });
+    d.net = fresh;
+    linkRestored(d.peers[0].app, fresh.ends[0]);
+    linkRestored(d.peers[1].app, fresh.ends[1]);
+    return Object.assign(d, { fresh });
+  }
+  it.each([[0], [1]] as const)('the link of side %i drops, messages are lost, a new link at 9 900 ms: the gap is filled and the checksums agree', side => {
+    const d = reconnect(8 + side, side);
+    const [a, b] = d.peers;
+    for (let i = 0; i < 20000 && (d.ticks(a) < 1000 || d.ticks(b) < 1000); i++) d.step();
+    expect(d.ticks(a)).toBeGreaterThanOrEqual(1000);
+    expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
+    expect(a.app.session.match.phase).not.toBe('paused');
+    const tick = 989;
+    expect(a.app.session.online.checkpoints.get(tick)).toBeDefined();
+    expect(a.app.session.online.checkpoints.get(tick)).toBe(b.app.session.online.checkpoints.get(tick));
+    expect(checksumMatch(a.app.session.match)).toBeDefined();
+  });
+  it('frames sent twice after the restore change nothing', () => {
+    const d = reconnect(12, 0);
+    const [a, b] = d.peers, fresh = d.fresh;
+    // A second restore of the same link replays the sync and the resend.
+    linkRestored(a.app, fresh.ends[0]); linkRestored(b.app, fresh.ends[1]);
+    for (let i = 0; i < 20000 && (d.ticks(a) < 1000 || d.ticks(b) < 1000); i++) d.step();
+    expect(a.app.session.online.checkpoints.get(989)).toBe(b.app.session.online.checkpoints.get(989));
+    expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
+  });
+  it('with no new link after 10 000 ms both end disconnected, nothing recorded', () => {
+    const d = duel(14);
+    for (const p of d.peers) p.app.session.match.score = [9, 0];
+    d.step(100); d.sever();
+    for (const p of d.peers) linkLost(p.app);
+    const t0 = d.clock.ms;
+    d.clock.ms = t0 + RECONNECT_MS - 1 - FRAME_MS; d.step();
+    expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
+    d.clock.ms = t0 + RECONNECT_MS - FRAME_MS; d.step();
+    for (const p of d.peers) { expect([phase(p), p.app.session.online.endReason, p.recorded]).toEqual(['ended', 'disconnected', []]); }
+  });
+});
+
+describe('giving up (AC-6)', () => {
+  it('the other side ends left, without statistics', () => {
+    const d = duel(15);
+    const [a, b] = d.peers;
+    for (const p of d.peers) p.app.session.match.score = [9, 0];
+    d.step(100); pauseOnline(a.app, 'menu'); d.step(30);
+    leaveOnline(a.app);
+    d.step(20);
+    expect([phase(b), b.app.session.online.endReason, b.recorded]).toEqual(['ended', 'left', []]);
+  });
+});

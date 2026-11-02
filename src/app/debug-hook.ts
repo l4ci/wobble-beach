@@ -7,7 +7,7 @@ import type { SkinRef } from '../config/types';
 
 /** Online state for tests: what both pages of a duel can compare. */
 export interface OnlineDebugApi {
-  /** `idle`, `waiting`, `connecting`, `found`, `failed` before the match; `playing`, `ended` during and after. */
+  /** `idle`, `waiting`, `connecting`, `found`, `failed` before the match; `playing`, `paused-local`, `paused-remote`, `reconnecting` and `ended` during and after. */
   readonly phase: string;
   readonly code: string;
   /** Ticks the runner has executed. */
@@ -20,6 +20,8 @@ export interface OnlineDebugApi {
   blobX(side: number): number;
   /** Overrides the build id this page sends and expects (null = the real one): the version-mismatch check. */
   setBuild(id: string | null): void;
+  /** Closes the link as if the network dropped: both sides show the reconnect window and try to find each other again. */
+  dropLink(): void;
 }
 
 export interface DebugApi {
@@ -40,6 +42,7 @@ export function createDebugApi(
   session: Session,
   setBuild: (id: string | null) => void = () => {},
   spawnGimmick: (type: GimmickType, x?: number) => void = () => {},
+  dropLink: () => void = () => {},
 ): DebugApi {
   const o = session.online;
   return {
@@ -51,6 +54,7 @@ export function createDebugApi(
       opponent: () => { const i = 1 - o.side, c = o.cosmetics[i]; return { name: c.name, color: c.color, skinId: session.skins[i].id }; },
       blobX: i => session.match.blobs[i].x,
       setBuild,
+      dropLink,
     },
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
     setScore: s => { session.match.score = [s[0], s[1]]; },

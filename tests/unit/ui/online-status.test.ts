@@ -5,12 +5,13 @@ import { HandshakeError } from '../../../src/net/handshake';
 import { ConnectError } from '../../../src/net/webrtc';
 import type { OnlineFailure, OnlineView } from '../../../src/ui/context';
 import { endModel } from '../../../src/ui/screens/online-end';
+import { pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
 import { linkLabel, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', message: '',
+  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, ...over },
   ...rest,
 });
@@ -89,5 +90,27 @@ describe('endModel', () => {
     expect(at({}).rematchDisabled).toBe(false);
     expect(at({ rematch: { mine: true } })).toMatchObject({ rematchDisabled: true, rematchLabel: 'Warte auf Gegner …' });
     expect(at({ error: 'closed' })).toMatchObject({ rematchDisabled: true, note: 'Der Gegner hat die Verbindung beendet' });
+  });
+});
+
+describe('endModel after an abort', () => {
+  it('a rematch that finds no room offers a new one and locks the rematch', () => {
+    const m = endModel('online', view({ error: 'room-gone' }, { phase: 'ended' }));
+    expect(m).toMatchObject({ rematchDisabled: true, newRoom: true, note: 'Raum nicht mehr da' });
+    expect(endModel('online', view({}, { phase: 'ended' })).newRoom).toBe(false);
+  });
+});
+
+describe('pauseNote', () => {
+  const at = (rest: Partial<OnlineView>, mode = 'online') => pauseNote(mode, view({}, rest));
+  it('names the reason of the other side and counts the reconnect window', () => {
+    expect(at({ phase: 'paused-remote', pauseRemote: 'menu' })).toBe('Gegner pausiert (Menü)');
+    expect(at({ phase: 'paused-remote', pauseRemote: 'focus' })).toBe('Gegner pausiert (Fenster verlassen)');
+    expect(at({ phase: 'reconnecting', reconnectLeft: 7 })).toBe('Verbindung unterbrochen – noch 7 s');
+  });
+  it('says nothing while playing, after the end, or in another mode', () => {
+    expect(at({ phase: 'playing' })).toBe('');
+    expect(at({ phase: 'ended' })).toBe('');
+    expect(at({ phase: 'paused-remote', pauseRemote: 'menu' }, 'bot')).toBe('');
   });
 });

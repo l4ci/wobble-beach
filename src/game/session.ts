@@ -6,12 +6,14 @@ import { levelFor } from '../profile/economy';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { Profile } from '../config/types';
+import type { PauseReason } from '../net/protocol';
 import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
 import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { clearMessage, clearReason, clearZoom, showZoom, tickHud } from './hud-state';
 import { resetCamera } from './camera';
+import { checkDeadlines, isLive, pauseOnline, resumeOnline } from './online';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 
@@ -173,9 +175,11 @@ export function tickGame(app: AppState, deps: TickDeps): void {
 function tickOnline(app: AppState, deps: TickDeps): void {
   const { online: o, match } = app.session;
   if (o.phase === 'ended') { o.runner?.dispose(); return; }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
-  if (o.phase !== 'playing' || !o.runner) return;   // ended: no more ticks, in particular no autoRestart draw in `over`
+  if (!isLive(o.phase) || !o.runner) return;   // idle: nothing to run
+  checkDeadlines(app);   // judged here, so a tab that was hidden (no rAF) finds its 60 s or 10 s over at the next tick
+  if (!isLive(o.phase)) { o.runner.dispose(); return; }   // a deadline just ended the match
   o.tickDeps = deps;
-  o.runner.tick();
+  o.runner.tick();   // holds itself while paused or reconnecting
   // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
   // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
   // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
@@ -189,14 +193,19 @@ function tickOnline(app: AppState, deps: TickDeps): void {
   if (o.phase === 'ended') o.runner.dispose();
 }
 
-export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {
+export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
   const s = app.session;
-  if (s.mode === 'online') return;   // mirrored pause comes with its own message flow
+  if (s.mode === 'online') {   // a net event over the runner: `match.phase` stays, it is in the checksum
+    if (!['countdown', 'serve', 'play', 'point', 'setend'].includes(s.match.phase) || !isLive(s.online.phase)) return;
+    pauseOnline(app, reason); deps.openMenu('pause');
+    return;
+  }
   if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(s.match.phase)) return;
   s.pausedFrom = s.match.phase; s.match.phase = 'paused'; deps.openMenu('pause');
 }
 export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>): void {
   const s = app.session;
+  if (s.mode === 'online') { resumeOnline(app); deps.closeMenu(); return; }
   if (s.match.phase !== 'paused') return;
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }

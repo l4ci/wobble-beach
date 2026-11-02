@@ -35,6 +35,7 @@ import { mountModeSelect } from '../ui/screens/mode-select';
 import { mountOnlineLobby } from '../ui/screens/online-lobby';
 import { mountOnlineStatus } from '../ui/screens/online-status';
 import { mountOnlineEnd } from '../ui/screens/online-end';
+import { mountOnlinePause } from '../ui/screens/online-pause';
 import { mountMatchSetup } from '../ui/screens/match-setup';
 import { mountTournamentSetup } from '../ui/screens/tournament-setup';
 import { mountGameOver } from '../ui/screens/game-over';
@@ -65,7 +66,7 @@ import {
 // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
 const newGame = () => G.newGame(app, deps);
 const pauseGame = () => G.pauseGame(app, deps);
-const autoPause = () => { if (!menu.menuOpen() && shouldAutoPause(S.mode, app.session.match.phase)) pauseGame(); };
+const autoPause = () => { if (!menu.menuOpen() && shouldAutoPause(S.mode, app.session.match.phase)) G.pauseGame(app, deps, 'focus'); };
 const resumeGame = () => G.resumeGame(app, deps);
 const startOrRestart = () => G.startOrRestart(app, deps);
 const startMatch = () => G.startMatch(app, deps);
@@ -104,6 +105,7 @@ export function step(): void {
   stepGame();
   gameOver.render();
   onlineEnd.render();
+  onlinePause.render();
 }
 function stepGame(): void {
   G.tickGame(app, {
@@ -122,7 +124,7 @@ let buildOverride: string | null = null;
 installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
   spawnGimmick(fxState, mathRng, { fx, view, night: isNight(S.daytime) }, type);
   if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-}), window);
+}, () => onlineService?.dropLink()), window);
 
 // ---------- Zeichnen ----------
 function buildScene(): Scene {
@@ -203,6 +205,7 @@ function syncTiltUi(): void {
 }
 const gameOver = mountGameOver(uiCtx);
 const onlineEnd = mountOnlineEnd(uiCtx);
+const onlinePause = mountOnlinePause(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
 for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);

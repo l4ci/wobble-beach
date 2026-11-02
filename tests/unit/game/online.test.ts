@@ -241,13 +241,14 @@ describe('start state (peers with different local history)', () => {
 });
 
 describe('pause and game over (AC-6)', () => {
-  it('pauseGame does nothing online', () => {
+  it('pauseGame online opens the menu but never sets match.phase to paused (the phase is in the checksum)', () => {
     const link = fakeLink({ seed: 1 });
     const p = peer(0, link);
     let opened = 0;
     pauseGame(p.app, { openMenu: () => { opened++; } });
     expect(p.app.session.match.phase).toBe('countdown');
-    expect(opened).toBe(0);
+    expect(p.app.session.online.phase).toBe('paused-local');
+    expect(opened).toBe(1);
   });
   it('after over the runner stops and autoRestart is not drawn', () => {
     const link = fakeLink({ seed: 5 });

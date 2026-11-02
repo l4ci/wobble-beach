@@ -51,7 +51,7 @@ export interface SessionQuery {
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
 export interface OnlineLook { name: string; color: string }
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'other';
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'other';
 
 /** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
 export interface OnlineView {
@@ -60,8 +60,12 @@ export interface OnlineView {
   readonly rules: RuleInputs;
   /** `[host, guest]`. */
   readonly cosmetics: readonly [OnlineLook, OnlineLook];
-  /** The match: `idle` (none), `playing`, `ended`. */
-  readonly phase: 'idle' | 'playing' | 'ended';
+  /** The match: `idle` (none), `playing`, held by a pause (`paused-local`, `paused-remote`) or a lost link (`reconnecting`), `ended`. */
+  readonly phase: 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
+  /** Why the other side paused (shown while we wait); null when it is not paused. */
+  readonly pauseRemote: 'menu' | 'focus' | null;
+  /** Whole seconds left of the reconnect window. */
+  readonly reconnectLeft: number;
   readonly message: string;
   readonly conn: {
     readonly phase: OnlineConnPhase;

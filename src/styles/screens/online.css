@@ -23,3 +23,6 @@
   #online-end .onote{pointer-events:none;background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-weight:700;color:var(--ink);max-width:min(440px,90vw);text-align:center}
   #online-end .onote[hidden]{display:none}
   #online-end:not([hidden]) ~ #help{visibility:hidden}
+  #online-pause{position:fixed;left:50%;top:14vh;transform:translateX(-50%);z-index:9;pointer-events:none;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:14px;padding:8px 18px;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(18px,4vw,26px);color:var(--ink);text-align:center;max-width:90vw}
+  #online-pause[hidden]{display:none}
+  #oe-newroom[hidden]{display:none}

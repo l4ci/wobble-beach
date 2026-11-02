@@ -1,5 +1,6 @@
-import { ROOM_CODE_ALPHABET, type ServerMsg } from '@wobble/shared';
+import { RECONNECT_MS, ROOM_CODE_ALPHABET, type ServerMsg } from '@wobble/shared';
 import { describe, expect, it } from 'vitest';
+import { SIGNAL_IDLE_MS } from '../src/config';
 import { createRooms, type Member } from '../src/rooms';
 
 function setup(idleMs = 1000, picks?: number[]) {
@@ -110,5 +111,35 @@ describe('rooms', () => {
     expect(rooms.sweep()).toEqual([]);
     advance(100);
     expect(rooms.sweep()).toEqual([a]);
+  });
+
+  it('does not sweep a room with one member within the reconnect window, for a rejoin under the same code', () => {
+    const { rooms, advance } = setup(SIGNAL_IDLE_MS);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.leave(guest);   // the guest's link dropped: it leaves and joins again
+    advance(RECONNECT_MS);
+    expect(rooms.sweep()).toEqual([]);
+    const again = member();
+    expect(rooms.join(code, again)).toEqual({ role: 'guest' });
+    expect(host.got.at(-1)).toEqual({ t: 'peer-joined' });
+    expect(SIGNAL_IDLE_MS).toBeGreaterThan(RECONNECT_MS);
+  });
+
+  it('keeps the room while the host is away: the guest stays a member, the host joins back as host and the guest hears it', () => {
+    const { rooms, advance } = setup(SIGNAL_IDLE_MS);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.leave(host);   // the host's socket died with its link
+    advance(RECONNECT_MS);
+    expect(rooms.sweep()).toEqual([]);
+    expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(false);   // nobody to hear it yet: the client waits for peer-joined
+    const back = member();
+    expect(rooms.join(code, back)).toEqual({ role: 'host' });
+    expect(guest.got.at(-1)).toEqual({ t: 'peer-joined' });
+    expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(true);
+    expect(back.got.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready', listener: 1 } });
   });
 });
