@@ -139,7 +139,7 @@ const uiCtx: UiContext = {
   session: S,
   query: {
     get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-    twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+    get tiltDenied() { return app.ui.tiltDenied; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
   actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
@@ -183,6 +183,7 @@ export const menu = createMenu({
 });
 /** Neigung verweigert (iOS): alle Neigungs-Auswahlen werden zu Touch, der Hinweis erscheint als Toast (im Menü und im Match sichtbar). */
 function tiltDenied(): void {
+  app.ui.tiltDenied = true;
   for (let i = 0; i < 2; i++) if (devs[i] === 'tilt') devs[i] = 'touch';
   for (const p of S.tour.players) if (p.device === 'tilt') p.device = 'touch';
   if (S.profile?.device === 'tilt') profileActions.setDevice('touch');

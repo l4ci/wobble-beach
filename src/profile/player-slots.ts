@@ -33,7 +33,16 @@ export function canAdoptDevice(device: Device, hasFine: boolean): boolean {
 }
 
 /** Attaching a profile to a side in a two-human game: adopt its device (auto concretized per side), then separate. */
-export function attachProfileDevice(devs: Device[], side: 0 | 1, device: Device, hasFine: boolean): void {
-  if (canAdoptDevice(device, hasFine)) devs[side] = resolveAutoDevice(device, side, hasFine);
+export function attachProfileDevice(devs: Device[], side: 0 | 1, device: Device, hasFine: boolean, tiltDenied = false): void {
+  if (canAdoptDevice(device, hasFine)) devs[side] = resolveAutoDevice(effectiveDevice(device, tiltDenied), side, hasFine);
   separateDevices(devs, side);
+}
+
+/** Das Gerät, das tatsächlich gilt: verweigerte Neigungs-Berechtigung (iOS) macht aus 'tilt' ein 'touch'. */
+export function effectiveDevice(device: Device, denied: boolean): Device { return denied && device === 'tilt' ? 'touch' : device; }
+
+/** Effektive Geräte einer Turnier-Paarung (Anzeige und Spiel gleich): verweigert → Touch; ein Sensor → Seite 2 neben Neigung auf Seite 1 wird Touch. */
+export function effectivePairing(a: Device, b: Device, denied: boolean): [Device, Device] {
+  const l = effectiveDevice(a, denied), r = effectiveDevice(b, denied);
+  return [l, l === 'tilt' && r === 'tilt' ? 'touch' : r];
 }

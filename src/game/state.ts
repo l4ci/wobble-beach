@@ -49,7 +49,7 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   camera: CameraState;
 }
 
-export interface UiState { menuMode: 'start' | 'pause' }
+export interface UiState { menuMode: 'start' | 'pause'; /** Neigungs-Berechtigung verweigert (iOS): jede Geräteübernahme und -anzeige löst 'tilt' zu 'touch' auf. Nicht gespeichert. */ tiltDenied: boolean }
 
 export interface AppState { session: Session; ui: UiState }
 
@@ -85,5 +85,5 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     skins: [defaultSkinRef(), defaultSkinRef()],
     camera: createCameraState(),
   };
-  return { session, ui: { menuMode: 'start' } };
+  return { session, ui: { menuMode: 'start', tiltDenied: false } };
 }

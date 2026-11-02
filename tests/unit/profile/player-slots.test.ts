@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  ACTIVE_PROFILE, resolveActiveRef, resolveAutoDevice, separateDevices, attachProfileDevice, canAdoptDevice,
+  ACTIVE_PROFILE, resolveActiveRef, resolveAutoDevice, separateDevices, attachProfileDevice, canAdoptDevice, effectiveDevice, effectivePairing,
 } from '../../../src/profile/player-slots';
 import type { Device } from '../../../src/storage/types';
 
@@ -82,5 +82,28 @@ describe('canAdoptDevice', () => {
     expect(canAdoptDevice('tilt', false)).toBe(true);
     expect(canAdoptDevice('auto', false)).toBe(true);
     expect(canAdoptDevice('mouse', true)).toBe(true);
+  });
+});
+
+describe('effective device (Anzeige = tatsächliches Gerät)', () => {
+  it('denied permission resolves tilt to touch, everything else passes', () => {
+    expect(effectiveDevice('tilt', true)).toBe('touch');
+    expect(effectiveDevice('tilt', false)).toBe('tilt');
+    expect(effectiveDevice('wasd', true)).toBe('wasd');
+  });
+  it('profile adoption after denial: another profile with stored tilt becomes touch', () => {
+    const d: Device[] = ['auto', 'touch'];
+    attachProfileDevice(d, 0, 'tilt', false, true);
+    expect(d[0]).toBe('touch');
+  });
+  it('tournament pairing: two tilt players show touch on side 2 (stored assignments untouched)', () => {
+    expect(effectivePairing('tilt', 'tilt', false)).toEqual(['tilt', 'touch']);
+  });
+  it('tournament pairing: a single tilt player keeps it, on either side', () => {
+    expect(effectivePairing('tilt', 'wasd', false)).toEqual(['tilt', 'wasd']);
+    expect(effectivePairing('wasd', 'tilt', false)).toEqual(['wasd', 'tilt']);
+  });
+  it('tournament pairing: denied turns both sides to touch', () => {
+    expect(effectivePairing('tilt', 'tilt', true)).toEqual(['touch', 'touch']);
   });
 });

@@ -38,6 +38,8 @@ export interface SessionQuery {
   readonly menuMode: 'start' | 'pause';
   /** Was der Puristen-Modus sichtbar lässt (live, aus `profile/features`). */
   readonly features: VisibleFeatures;
+  /** Neigung verweigert (live): Anzeigen zeigen das effektive Gerät. */
+  readonly tiltDenied: boolean;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;

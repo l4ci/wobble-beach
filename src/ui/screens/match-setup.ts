@@ -138,7 +138,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
             s.coopProf[i] = v; const q = ctx.query.profileById(v);
-            if (q) attachProfileDevice(s.devs, side, q.device, hasFine); else separateDevices(s.devs, side);
+            if (q) attachProfileDevice(s.devs, side, q.device, hasFine, ctx.query.tiltDenied); else separateDevices(s.devs, side);
             a.applyCoopProfiles(); a.applyColors(false);
           },
           devOpts: hasFine ? deviceOptions(ctx, i) : undefined, device: s.devs[i],
