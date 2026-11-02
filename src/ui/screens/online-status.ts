@@ -1,32 +1,31 @@
 import type { OnlineFailure, OnlineView, UiContext } from '../context';
 import type { ScreenDef } from '../router';
+import { t } from '../../i18n';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { $, esc, replay } from '../dom';
+import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
-export const ONLINE_ERRORS: Record<OnlineFailure, string> = {
-  'not-found': 'Raum nicht gefunden',
-  'full': 'Raum ist voll',
-  'no-direct': 'Keine direkte Verbindung möglich',
-  'version': 'Andere Version – Seite neu laden',
-  'closed': 'Der Gegner hat die Verbindung beendet',
-  'room-gone': 'Raum nicht mehr da',
-  'other': 'Verbindung fehlgeschlagen',
-};
+/** What a failed connection says; follows the active language. */
+export const onlineErrorText = (f: OnlineFailure): string => t(`online.err.${f}`);
 
 /** The host's rules as the read-only labels the guest sees. */
 export function ruleLabels(r: RuleInputs): string[] {
-  const sets = effSets(r) === 1 ? '1 Satz' : `Best of ${effSets(r)}`;
-  if (!customOn(r)) return [r.turbo ? 'Turbo' : 'Normal', sets];
+  const n = effSets(r), sets = n === 1 ? t('menu.setup.oneSet') : t('online.rule.bestOf', { n });
+  if (!customOn(r)) return [t(r.turbo ? 'online.rule.turbo' : 'online.rule.normal'), sets];
   const c = r.custom;
-  return ['Eigener Modus', `Tempo ×${c.speed}`, sets, `bis ${effTarget(r)}`, effDeuce(r) ? 'mit Vorsprung' : 'ohne Vorsprung', `Schwerkraft ×${c.gravity}`, `Ball ×${c.ball}`, `Berührungen ${c.touches >= 99 ? '∞' : c.touches}`];
+  return [
+    t('online.rule.custom'), t('online.rule.speed', { n: c.speed }), sets, t('menu.setup.to', { n: effTarget(r) }),
+    t(effDeuce(r) ? 'online.rule.leadOn' : 'online.rule.leadOff'),
+    t('online.rule.gravity', { n: c.gravity }), t('online.rule.ball', { n: c.ball }), t('online.rule.touches', { n: c.touches >= 99 ? '∞' : c.touches }),
+  ];
 }
 
-/** "Direkt im LAN" when the candidate pair is on the local network (`host`), otherwise "Über das Netz"; null while unknown. */
+/** "Direct on the LAN" when the candidate pair is on the local network (`host`), otherwise "Over the internet"; null while unknown. */
 export function linkLabel(pairType: string | null): string | null {
   if (pairType === null || pairType === 'unknown') return null;
-  return pairType === 'host' ? 'Direkt im LAN' : 'Über das Netz';
+  return t(pairType === 'host' ? 'online.link.lan' : 'online.link.net');
 }
 
 export interface StatusModel {
@@ -48,16 +47,16 @@ export function statusModel(v: OnlineView): StatusModel {
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
-      return { ...base, title: ONLINE_ERRORS[error], canReload: error === 'version' };
+      return { ...base, title: onlineErrorText(error), canReload: error === 'version' };
     }
     case 'waiting':
-      return { ...base, title: 'Warte auf Gegner', detail: conn.code ? 'Gib diesen Code weiter:' : 'Raum wird erstellt …', code: conn.code || null };
+      return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null };
     case 'connecting':
-      return { ...base, title: 'Verbinde …', detail: host ? '' : `Raum ${conn.code}` };
+      return { ...base, title: t('online.status.connecting'), detail: host ? '' : t('online.status.room', { code: conn.code }) };
     case 'found':
       return {
-        ...base, title: 'Match gefunden',
-        detail: host ? '' : `Warte auf den Start durch ${v.cosmetics[0].name}`,
+        ...base, title: t('online.status.found'),
+        detail: host ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
         code: host ? conn.code || null : null,
         players: v.cosmetics.map(c => ({ name: c.name, color: c.color })),
         rules: ruleLabels(v.rules), link: linkLabel(conn.pairType), canStart: host,
@@ -68,8 +67,8 @@ export function statusModel(v: OnlineView): StatusModel {
 }
 
 const HTML = `<div id="m-online-status" hidden>
-    <button class="back btn" id="os-back">← Zurück</button>
-    <div class="screentitle head">Online</div>
+    <button class="back btn" id="os-back" data-i18n="menu.back"></button>
+    <div class="screentitle head" data-i18n="online.title"></div>
     <div class="olwrap fly d1">
       <div class="olcard">
         <div class="ostitle" id="os-title" role="status"></div>
@@ -78,17 +77,18 @@ const HTML = `<div id="m-online-status" hidden>
         <div class="osplayers" id="os-players" hidden></div>
         <div class="osrules" id="os-rules" hidden></div>
         <div class="oslink" id="os-link" hidden></div>
-        <button class="go" id="os-start" hidden>ANPFIFF!</button>
-        <button class="go" id="os-reload" hidden>NEU LADEN</button>
+        <button class="go" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
+        <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
       </div>
     </div>
   </div>`;
 
 export const ONLINE_STATUS_DEF: ScreenDef = { id: 'm-online-status', group: 'menu', primary: 'os-back' };
 
-/** Waiting, connecting, "Match gefunden" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
+/** Waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
 export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
+  applyI18n(el);
   const set = (id: string, text: string | null, html = false): void => {
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
@@ -98,7 +98,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
-    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}">${esc(p.name)}</span>${i === 0 ? ' <small>vs</small> ' : ''}`).join('') : null, true);
+    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}">${esc(p.name)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     set('os-rules', m.rules.length ? m.rules.map(r => `<span class="pill">${esc(r)}</span>`).join('') : null, true);
     set('os-link', m.link);
     $('os-start').hidden = !m.canStart;

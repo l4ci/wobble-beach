@@ -22,7 +22,7 @@ const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(
 const stripImports = (t: string) => t.replace(/^\s*import\s+type\b[^;]*;?/gm, '');
 
 const PURE = ['config', 'data', 'sim', 'storage', 'tournament', 'profile'];
-const BROWSER_FREE = [...PURE, 'game'];
+const BROWSER_FREE = [...PURE, 'game', 'i18n'];
 const FORBIDDEN_DIRS = ['/render/', '/ui/', '/audio/', '/fx/', '/input/', '/app/'];
 const LAYER = /\/(ui|game|render|audio|fx|input|app)(\/|$)/;
 const layerOf = (spec: string) => { const m = LAYER.exec(spec); return m ? `/${m[1]}/` : null; };

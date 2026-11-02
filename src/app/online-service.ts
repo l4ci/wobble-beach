@@ -1,4 +1,5 @@
 import { CONNECT_TIMEOUT_MS, RECONNECT_MS, SIGNAL_PATH } from '../config/net';
+import { t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import type { RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
@@ -110,7 +111,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The profile of this device, or the typed name and chosen colour of a guest session. */
   function own(): Cosmetics {
     const p = S.profile;
-    const name = (p?.name ?? S.playerNames[0]).slice(0, 18) || 'Spieler';
+    const name = (p?.name ?? S.playerNames[0]).slice(0, 18) || t('menu.player');
     const choice = p?.color ?? S.playerColor;
     const color = choice === 'random' ? COLOR_NAMES[Math.floor(d.rng.next() * COLOR_NAMES.length)] : choice;
     const skin = p?.skin ?? defaultSkinRef();

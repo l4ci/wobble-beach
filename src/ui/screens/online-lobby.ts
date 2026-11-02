@@ -5,24 +5,26 @@ import { DEUCE_MARGIN } from '../../config/constants';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
+import { t } from '../../i18n';
+import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-online" hidden>
-    <button class="back btn" id="ol-back">← Zurück</button>
-    <div class="screentitle head">Online</div>
+    <button class="back btn" id="ol-back" data-i18n="menu.back"></button>
+    <div class="screentitle head" data-i18n="online.title"></div>
     <div class="olwrap fly d1">
       <div class="olcard" id="ol-create-card">
-        <div class="label">Raum erstellen</div>
-        <div class="row"><span class="rl">Tempo</span><span class="chips" id="ol-speed"></span></div>
-        <div class="row"><span class="rl">Sätze</span><span class="chips" id="ol-sets"></span></div>
-        <div class="row"><span class="rl">Regeln</span><span class="chips" id="ol-rules"></span></div>
+        <div class="label" data-i18n="online.create.title"></div>
+        <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="ol-speed"></span></div>
+        <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="ol-sets"></span></div>
+        <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"></span></div>
         <div id="ol-custom"></div>
-        <button class="go" id="ol-create">RAUM ERSTELLEN</button>
+        <button class="go" id="ol-create" data-i18n="online.create.go"></button>
       </div>
       <div class="olcard" id="ol-join-card">
-        <div class="label">Code eingeben</div>
-        <input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Raum-Code">
-        <button class="go" id="ol-join" disabled>BEITRETEN</button>
+        <div class="label" data-i18n="online.join.title"></div>
+        <input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria">
+        <button class="go" id="ol-join" data-i18n="online.join.go" disabled></button>
       </div>
     </div>
   </div>`;
@@ -40,26 +42,27 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
 /** Lobby ("Online"): the host's rules block and the code field. The rule draft is local to the screen (D28). */
 export function mountOnlineLobby(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, ONLINE_LOBBY_DEF.id, HTML);
+  applyI18n(el);
   const rules: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
   const code = $('ol-code') as HTMLInputElement, join = $('ol-join') as HTMLButtonElement;
   const custom = rules.custom;
 
   function render(): void {
-    chips($('ol-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], rules.turbo, v => { rules.turbo = v; });
-    chips($('ol-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], rules.setsMode, v => { rules.setsMode = v; });
-    chips($('ol-rules'), [{ value: false, label: 'Standard' }, { value: true, label: '🛠 Eigener Modus' }], custom.on, v => { custom.on = v; });
+    chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
+    chips($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], rules.setsMode, v => { rules.setsMode = v; });
+    chips($('ol-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, label: t('menu.setup.custom') }], custom.on, v => { custom.on = v; });
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;
     if (!custom.on) { box.replaceChildren(); return; }
     const rows: [string, readonly { value: number | boolean; label: string }[], keyof typeof custom][] = [
-      ['Tempo', labeled(CC.speed, ['🐢 Langsam', 'Normal', '⚡ Turbo', '🚀 Hyper']), 'speed'],
-      ['Sätze', labeled(CC.sets, ['1 Satz', 'Best of 3', 'Best of 5']), 'sets'],
-      ['Punkte', CC.points.map(n => ({ value: n, label: 'bis ' + n })), 'points'],
-      ['Vorsprung', labeled(CC.deuce, [`${DEUCE_MARGIN} Punkte Abstand`, 'Egal']), 'deuce'],
-      ['Schwerkraft', labeled(CC.gravity, ['Normal', '🌙 Mond', '🪐 Jupiter']), 'gravity'],
-      ['Ballgröße', labeled(CC.ball, ['Normal', '🏀 Riesig', '🫧 Mini']), 'ball'],
-      ['Berührungen', labeled(CC.touches, ['1', '2', '3', '∞']), 'touches'],
+      [t('menu.setup.speed'), labeled(CC.speed, [t('menu.setup.speed.0'), t('menu.setup.speed.1'), t('menu.setup.speed.2'), t('menu.setup.speed.3')]), 'speed'],
+      [t('menu.setup.sets'), labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), 'sets'],
+      [t('menu.setup.points'), CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), 'points'],
+      [t('menu.setup.lead'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), 'deuce'],
+      [t('menu.setup.gravity'), labeled(CC.gravity, [t('menu.setup.gravity.normal'), t('menu.setup.gravity.moon'), t('menu.setup.gravity.jupiter')]), 'gravity'],
+      [t('menu.setup.ballSize'), labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), 'ball'],
+      [t('menu.setup.touches'), labeled(CC.touches, ['1', '2', '3', '∞']), 'touches'],
     ];
     box.replaceChildren();
     for (const [label, options, key] of rows) {

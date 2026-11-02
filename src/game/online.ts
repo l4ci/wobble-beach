@@ -18,6 +18,7 @@ import { resetFaces } from './faces';
 import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
+import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
 /** Ticks between two checksum checkpoints; with the 2–8 tick delay a forged frame is flagged well inside 60 ticks. */
@@ -65,10 +66,10 @@ export interface OnlineStart { result: HandshakeResult; side: Side; channel: Cha
 /** A match is on: playing, or held by a pause or a lost link. */
 export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
 
-const END_MESSAGES: Partial<Record<OnlineEnd, string>> = {
-  abandoned: 'Die Pause war zu lang. Das Match wurde ohne Wertung beendet.',
-  disconnected: 'Die Verbindung ist abgebrochen. Das Match wurde ohne Wertung beendet.',
-  left: 'Der Gegner hat aufgegeben. Das Match wurde ohne Wertung beendet.',
+const END_MESSAGES: Partial<Record<OnlineEnd, () => string>> = {
+  abandoned: () => t('online.msg.abandoned'),
+  disconnected: () => t('online.msg.disconnected'),
+  left: () => t('online.msg.left'),
 };
 
 /** Derives the phase from who is paused and whether the link is there. */
@@ -79,7 +80,7 @@ function refreshPhase(o: Session['online']): void {
 }
 
 /** Ends the match for a reason that is no result: the held game-over events are dropped, so nothing is recorded. */
-function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, message = END_MESSAGES[reason] ?? ''): void {
+function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, message = END_MESSAGES[reason]?.() ?? ''): void {
   if (!isLive(o.phase)) return;
   o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
@@ -228,7 +229,7 @@ export function startOnline(app: AppState, { result, side, channel, now = () => 
     onDesync: tick => {
       if (!isLive(o.phase)) return;   // a late checksum after the result was settled is no news
       o.phase = 'ended'; o.endReason = 'desync'; o.held = [];
-      o.message = `Die Spielstände weichen ab (Tick ${tick}). Das Match wurde beendet.`;
+      o.message = t('online.msg.desync', { tick });
     },
   });
 }

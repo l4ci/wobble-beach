@@ -1,19 +1,20 @@
 import type { Device } from '../../config/types';
 import type { UiContext } from '../context';
 import type { ChipOption } from './chips';
+import { t } from '../../i18n';
 
 /** Die Zeiger-Chips „Touch“ und (wo der Sensor existiert) „Neigung“. */
 export function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = true): ChipOption<Device>[] {
   const o: ChipOption<Device>[] = [];
-  if (ctx.hasCoarse) o.push({ value: 'touch', label: '👆 Touch' });
-  if (ctx.hasTilt && withTilt) o.push({ value: 'tilt', label: '📐 Neigung' });
+  if (ctx.hasCoarse) o.push({ value: 'touch', label: t('screens.device.touch') });
+  if (ctx.hasTilt && withTilt) o.push({ value: 'tilt', label: t('screens.device.tilt') });
   return o;
 }
 
 /** Profil-Geräteauswahl: Desktop-Geräte nur mit Maus/Tastatur, Touch/Neigung nur wo vorhanden (Handys haben keinen feinen Zeiger). */
 export function profileDeviceOptions(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'>): ChipOption<Device>[] {
-  const o: ChipOption<Device>[] = [{ value: 'auto', label: '✱ Alle Geräte' }];
-  if (ctx.hasFine) o.push({ value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' });
+  const o: ChipOption<Device>[] = [{ value: 'auto', label: t('screens.device.auto') }];
+  if (ctx.hasFine) o.push({ value: 'mouse', label: t('screens.device.mouse') }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' });
   return [...o, ...touchOptions(ctx)];
 }
 /** Gibt es auf diesem Gerät überhaupt eine Wahl (Maus/Tastatur oder Touch+Neigung)? */
@@ -26,8 +27,8 @@ export function onDevicePick(ctx: Pick<UiContext, 'actions'>, set: (v: Device) =
 
 export function deviceOptions(ctx: UiContext, _i: number): ChipOption<Device>[] {
   const two = ctx.query.twoHumans(), opts: ChipOption<Device>[] = [];
-  if (!two) opts.push({ value: 'auto', label: '✱ Alle Geräte' });
-  if (ctx.hasFine) { opts.push({ value: 'mouse', label: '🖱 Maus' }); opts.push({ value: 'wasd', label: '⌨ WASD' }); opts.push({ value: 'arrows', label: '⌨ ← ↑ →' }); }
+  if (!two) opts.push({ value: 'auto', label: t('screens.device.auto') });
+  if (ctx.hasFine) { opts.push({ value: 'mouse', label: t('screens.device.mouse') }); opts.push({ value: 'wasd', label: '⌨ WASD' }); opts.push({ value: 'arrows', label: '⌨ ← ↑ →' }); }
   opts.push(...touchOptions(ctx, ctx.session.mode !== '2p'));
   return opts;
 }

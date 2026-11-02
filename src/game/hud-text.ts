@@ -1,17 +1,17 @@
 import type { GameMode } from '../config/rules';
 import type { PointWhy } from '../sim/events';
+import { t } from '../i18n';
 
 /**
- * German HUD text for a point reason (D23). `loser` is the side that lost the point (`1 - winner`):
+ * HUD text for a point reason (D23). `loser` is the side that lost the point (`1 - winner`):
  * the side the ball landed on, or the side that touched too often.
  */
 export function pointReasonText(why: PointWhy, loser: number, mode: GameMode, nameOf: (i: number) => string): string {
   switch (why) {
     case 'ground':
-      return mode !== 'bot' ? 'Ball auf der Seite von ' + nameOf(loser) : (loser === 0 ? 'Ball auf deiner Seite' : 'Ball auf Bot-Seite');
+      return mode !== 'bot' ? t('hud.point.ground.named', { name: nameOf(loser) }) : t(loser === 0 ? 'hud.point.ground.you' : 'hud.point.ground.bot');
     case 'touches': {
-      const who = mode !== 'bot' ? nameOf(loser) + ' hat' : (loser === 0 ? 'Du hast' : 'Bot hat');
-      return who + ' den Ball zu oft berührt';
+      return mode !== 'bot' ? t('hud.point.touches.named', { name: nameOf(loser) }) : t(loser === 0 ? 'hud.point.touches.you' : 'hud.point.touches.bot');
     }
     default: {
       // Erschöpfend: ein neuer PointWhy-Code ist hier ein Typfehler, kein falscher Text.

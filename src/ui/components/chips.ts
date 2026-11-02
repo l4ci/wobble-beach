@@ -1,3 +1,5 @@
+import { t } from '../../i18n';
+
 export interface ChipOption<T> {
   value: T; label: string; cls?: string; color?: string; img?: string; title?: string; disabled?: boolean;
 }
@@ -11,7 +13,7 @@ export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[
   for (const o of options) {
     const b = document.createElement('button'); b.className = 'chip' + (o.value === value ? ' on' : '') + (o.cls ? ' ' + o.cls : '');
     b.textContent = o.label; if (o.color) b.style.background = o.color; if (o.img) b.style.backgroundImage = `url(${o.img})`; b.title = o.title || o.label;
-    if (o.disabled) { b.disabled = true; b.classList.add('off'); b.title += ' (vom anderen Spieler belegt)'; }
+    if (o.disabled) { b.disabled = true; b.classList.add('off'); b.title += t('menu.chip.taken'); }
     b.addEventListener('click', () => { onPick(o.value); afterPick(el); });
     el.appendChild(b);
   }

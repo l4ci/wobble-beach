@@ -4,22 +4,23 @@ import type { GameMode } from '../../config/rules';
 import { $, replay } from '../dom';
 import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
+import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-sub" hidden>
-    <button class="back btn" id="m-sub-back">← Zurück</button>
-    <div class="screentitle head">Wie spielst du?</div>
+    <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
+    <div class="screentitle head" data-i18n="menu.mode.title"></div>
     <div class="cards">
-      <div class="group"><div class="label">Singleplayer</div><div class="gcards">
-        <button class="modebtn" data-mode="bot"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b>Gegen Bot</b><small>Leicht · Mittel · Schwer</small></div></button>
-        <button class="modebtn" data-mode="bots"><div class="pic"><div class="blob" style="left:18%;background:#8e9aa8"></div><div class="blob" style="right:18%;background:#c9ced4"></div></div><div class="txt"><b>Bot vs Bot</b><small>Zuschauen</small></div></button>
+      <div class="group"><div class="label" data-i18n="menu.mode.single"></div><div class="gcards">
+        <button class="modebtn" data-mode="bot"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>
+        <button class="modebtn" data-mode="bots"><div class="pic"><div class="blob" style="left:18%;background:#8e9aa8"></div><div class="blob" style="right:18%;background:#c9ced4"></div></div><div class="txt"><b data-i18n="menu.mode.bots"></b><small data-i18n="menu.mode.botsSub"></small></div></button>
       </div></div>
-      <div class="group"><div class="label">Lokaler Multiplayer</div><div class="gcards">
-        <button class="modebtn" data-mode="2p"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b>2 Spieler</b><small>An einem Gerät</small></div></button>
-        <button class="modebtn" data-mode="tournament"><div class="pic"><div class="blob" style="left:8%;background:var(--p);width:18%"></div><div class="blob" style="left:34%;background:#2ecc71;width:18%"></div><div class="blob" style="left:60%;background:#ff4fa3;width:18%"></div><div class="blob" style="left:82%;background:#ffd21f;width:18%"></div></div><div class="txt"><b>Turnier</b><small>Single / Double Elimination</small></div></button>
+      <div class="group"><div class="label" data-i18n="menu.mode.local"></div><div class="gcards">
+        <button class="modebtn" data-mode="2p"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b data-i18n="menu.mode.2p"></b><small data-i18n="menu.mode.2pSub"></small></div></button>
+        <button class="modebtn" data-mode="tournament"><div class="pic"><div class="blob" style="left:8%;background:var(--p);width:18%"></div><div class="blob" style="left:34%;background:#2ecc71;width:18%"></div><div class="blob" style="left:60%;background:#ff4fa3;width:18%"></div><div class="blob" style="left:82%;background:#ffd21f;width:18%"></div></div><div class="txt"><b data-i18n="menu.mode.tour"></b><small data-i18n="menu.mode.tourSub"></small></div></button>
       </div></div>
-      <div class="group"><div class="label">Online</div><div class="gcards">
-        <button class="modebtn" data-mode="online"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b>Online Match</b><small>Per Code · LAN und Internet</small></div></button>
+      <div class="group"><div class="label" data-i18n="menu.mode.online"></div><div class="gcards">
+        <button class="modebtn" data-mode="online"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b data-i18n="menu.mode.onlineMatch"></b><small data-i18n="menu.mode.onlineSub"></small></div></button>
       </div></div>
     </div>
   </div>`;
@@ -58,6 +59,6 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     if (reason) b.title = reason; else b.removeAttribute('title');
   }
-  render();
+  applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render };
 }

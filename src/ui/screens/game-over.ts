@@ -4,15 +4,16 @@ import { esc } from '../dom';
 import type { UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
+import { getLang, t } from '../../i18n';
 
 export interface GameOverButton { id: string; label: string; primary: boolean }
 
 /** Buttons am Spielende: Turnier führt nur zurück zum Spielplan, sonst neue Runde oder Hauptmenü. */
 export function gameOverButtons(mode: GameMode): GameOverButton[] {
-  if (mode === 'tournament') return [{ id: 'go-plan', label: 'Zum Spielplan', primary: true }];
+  if (mode === 'tournament') return [{ id: 'go-plan', label: t('screens.go.plan'), primary: true }];
   return [
-    { id: 'go-new', label: 'Neue Runde', primary: true },
-    { id: 'go-exit', label: 'Exit', primary: false },
+    { id: 'go-new', label: t('screens.go.new'), primary: true },
+    { id: 'go-exit', label: t('screens.go.exit'), primary: false },
   ];
 }
 
@@ -57,10 +58,10 @@ const FILL_SHARE = 1 - POP_MS / BAR_MS;
 export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
   const { level, left } = levelProgress(a.xpAfter), before = segs[0].level;
   const num = segs.length > 1 ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
-  return `<div class="award" aria-label="${esc(a.name)}"><div class="row"><span class="plus">+${a.xp} XP</span><span class="plus gold">+${a.gold} Gold</span></div>`
-    + (a.seriesBonus ? `<div class="seriesbonus">davon Serienbonus +${a.seriesBonus} Gold</div>` : '')
+  return `<div class="award" aria-label="${esc(a.name)}"><div class="row"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
+    + (a.seriesBonus ? `<div class="seriesbonus">${t('screens.go.series', { n: a.seriesBonus })}</div>` : '')
     + `<div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div>`
-    + `<div class="xpline"><span>LV <span class="lvnum">${num}</span></span><span>noch <b>${left}</b> bis LV ${level + 1}</span></div></div>`;
+    + `<div class="xpline"><span>${t('screens.go.lv')} <span class="lvnum">${num}</span></span><span>${t('screens.go.left', { left, next: level + 1 })}</span></div></div>`;
 }
 
 /** Startet je Karte genau eine Animation pro Element (Web Animations API; `fill: both` hält den Endzustand, `finish()` springt dorthin). */
@@ -98,7 +99,7 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
   const NO_AWARDS: [null, null] = [null, null];
   // Puristen-Modus: ohne sichtbaren Fortschritt keine Belohnungskarten
   const awardsNow = () => ctx.query.features.progression ? ctx.session.lastAwards : NO_AWARDS;
-  let shownMode: GameMode | null = null, shownAwards: unknown = null;
+  let shownMode: GameMode | null = null, shownAwards: unknown = null, shownLang = getLang();
   const def = { id: 'gameover', group: 'overlay' as const };
   return {
     el, def,
@@ -109,6 +110,9 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
       if (el.hidden === show) el.hidden = !show;
       if (!show) return;
       // Karten nur bei neuem Award-Tupel bauen (pro Spiel ein neues): render() läuft jeden Frame, die Animation darf nicht neu starten
+      // Sprachwechsel: Karten und Buttons neu bauen (Texte stehen im HTML)
+      const langChanged = shownLang !== getLang();
+      if (langChanged) { shownLang = getLang(); shownAwards = null; shownMode = null; }
       if (shownAwards !== awardsNow()) {
         shownAwards = awardsNow();
         awards.replaceChildren(); el.classList.toggle('hasawards', awardCards(awardsNow()).length > 0); el.classList.toggle('twoawards', awardCards(awardsNow()).length > 1);

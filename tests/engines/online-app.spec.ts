@@ -10,7 +10,7 @@ interface Side { page: Page; errors: string[] }
 
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
 async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}): Promise<Side> {
-  const page = await (await browser.newContext(options)).newPage();
+  const page = await (await browser.newContext({ locale: 'de-DE', ...options })).newPage();   // the texts below are German; manual contexts do not take `test.use`
   const errors = collectErrors(page);
   await page.goto(APP);
   await page.evaluate(() => localStorage.clear());

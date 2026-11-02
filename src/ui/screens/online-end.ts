@@ -1,6 +1,8 @@
 import type { OnlineView, UiContext } from '../context';
 import { $, replay } from '../dom';
-import { ONLINE_ERRORS } from './online-status';
+import { t } from '../../i18n';
+import { applyI18n } from '../i18n-dom';
+import { onlineErrorText } from './online-status';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 
@@ -10,24 +12,25 @@ export interface OnlineEndModel { visible: boolean; note: string; rematchLabel: 
 export function endModel(mode: string, v: OnlineView): OnlineEndModel {
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
-  const note = error ? ONLINE_ERRORS[error] : v.message;
-  if (error) return { visible, note, rematchLabel: 'Rematch', rematchDisabled: true, newRoom: error === 'room-gone' };
-  if (rematch.mine) return { visible, note, rematchLabel: 'Warte auf Gegner …', rematchDisabled: true, newRoom: false };
-  return { visible, note, rematchLabel: 'Rematch', rematchDisabled: false, newRoom: false };
+  const note = error ? onlineErrorText(error) : v.message;
+  if (error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: error === 'room-gone' };
+  if (rematch.mine) return { visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false };
+  return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false };
 }
 
 const HTML = `<div id="online-end" hidden>
     <div class="onote" id="oe-note" hidden></div>
     <div class="plist">
-      <button class="fly d1" id="oe-rematch">Rematch</button>
-      <button class="fly d2" id="oe-newroom" hidden>Neuen Raum erstellen</button>
-      <button class="fly d2 dim" id="oe-leave">Verlassen</button>
+      <button class="fly d1" id="oe-rematch"></button>
+      <button class="fly d2" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
+      <button class="fly d2 dim" id="oe-leave" data-i18n="online.end.leave"></button>
     </div>
   </div>`;
 
 /** Overlay over the canvas like game over (no router screen: the input keeps running); asks for a rematch or leaves. */
 export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
   const el = insertBefore('help', 'online-end', HTML);
+  applyI18n(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   rematch.addEventListener('click', () => ctx.actions.online.rematch());
