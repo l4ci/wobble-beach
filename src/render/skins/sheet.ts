@@ -3,7 +3,7 @@ import { ITEMS, type Item } from '../../data/items';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
-import { fitViolations, SLOT_FRAMES, type Box } from './fit';
+import { fitViolations, mirrorMetric, mirrorFails, colorChangeMetric, colorChangeFails, overlapMetric, faceOverlapFails, SLOT_FRAMES, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { eyesForItem, partForItem, PARTS } from './registry';
@@ -13,8 +13,8 @@ import type { Anchor, PartFrame } from './types';
 /** Verformungszustände des Blobs (Eingaben von `blobGeometry`): Ruhe, Streckung, Stauchung, Neigung, Schrumpfen, Mischung. */
 export const SHEET_STATES = [
   { label: 'ruhe', wob: 0, sway: 0, shrinkT: 0 },
-  { label: 'gestreckt', wob: 0.3, sway: 0, shrinkT: 0 },
-  { label: 'gestaucht', wob: -0.28, sway: 0, shrinkT: 0 },
+  { label: 'gestaucht', wob: 0.3, sway: 0, shrinkT: 0 },
+  { label: 'gestreckt', wob: -0.28, sway: 0, shrinkT: 0 },
   { label: 'neigung −', wob: 0, sway: -12, shrinkT: 0 },
   { label: 'neigung +', wob: 0, sway: 12, shrinkT: 0 },
   { label: 'schrumpf', wob: 0, sway: 0, shrinkT: 55 },
@@ -51,13 +51,13 @@ export function tileView(anchor: Anchor): TileView {
 type Geom = ReturnType<typeof blobGeometry>;
 
 function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: string, g: Geom, idx: 0 | 1,
-  kind: FaceKind = 'neutral', gaze = 0, glasses = false): void {
+  kind: FaceKind = 'neutral', gaze = idx === 0 ? 0 : Math.PI, glasses = false, size = TILE): void {
   const palette = PALETTES.Orange, part = item ? partForItem(item.id) : undefined;
   ctx.save();
-  ctx.beginPath(); ctx.rect(x, y, TILE, TILE); ctx.clip();
-  ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, TILE, TILE);
-  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = TILE / v.size;
-  ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
+  ctx.beginPath(); ctx.rect(x, y, size, size); ctx.clip();
+  ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, size, size);
+  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = size / v.size;
+  ctx.translate(x + size / 2, y + size / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
   buildBodyPath(ctx, g, HEAD_SHAPES[shapeId]);
@@ -71,23 +71,24 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   ctx.restore();
 }
 
-/** Gezeichnete Fläche eines Teils in Anker-Koordinaten (alpha > 0), ohne Verformung; `null` wenn nichts gezeichnet wird. */
+/** Registered local raster: one world pixel per pixel, anchor exactly at (200,200).
+ * Both facings share geometry; reflecting the context registers pixel edges exactly.
+ */
+function localRaster(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKind, mirrored = false): Uint8ClampedArray {
+  const N = 400, C = N / 2;
+  ctx.canvas.width = N; ctx.canvas.height = N;
+  ctx.save();
+  if (mirrored) { ctx.translate(N, 0); ctx.scale(-1, 1); }
+  const f: PartFrame = { x: C, y: C, scale: 1, rot: 0, palette: PALETTES.Orange,
+    gaze: facing === 1 ? 0 : Math.PI, facing };
+  drawProduct(ctx, item, f, kind);
+  ctx.restore();
+  return ctx.getImageData(0, 0, N, N).data;
+}
+
+/** Gezeichnete Fläche eines Teils in Anker-Koordinaten (alpha > 0), unveränderte Rahmenkonvention. */
 export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKind = 'neutral'): Box | null {
-  const part = partForItem(item.id), eyes = eyesForItem(item.id); if (!part && !eyes) return null;
-  const N = 400, C = N / 2, cv = ctx.canvas;
-  cv.width = N; cv.height = N;
-  ctx.clearRect(0, 0, N, N);
-  const f: PartFrame = { x: C, y: C, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing };
-  if (eyes) {
-    ctx.save(); ctx.translate(C, C);
-    for (const side of [-1, 1]) {
-      ctx.save(); ctx.translate(side * 8, 0);
-      eyes.draw(ctx, kind, side, facing * 1.5, 0, { ...f, tint: eyes.tint });
-      ctx.restore();
-    }
-    ctx.restore();
-  } else part!.draw(ctx, f);
-  const d = ctx.getImageData(0, 0, N, N).data;
+  const N = 400, C = N / 2, d = localRaster(ctx, item, facing, kind);
   let x0 = N, y0 = N, x1 = -1, y1 = -1;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
   return x1 < 0 ? null : { x0: x0 - C, y0: y0 - C, x1: x1 - C, y1: y1 - C };
@@ -95,14 +96,174 @@ export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKin
 
 export interface FitIssue { item: string; facing: 1 | -1; box: Box | null; messages: string[] }
 export interface HeadShapeObservation { item: string; state: string; facing: 1 | -1; exposedPixels: number }
+export interface SheetMetric { item: string; state: string; facing: 1 | -1; shape: string;
+  value: number; numerator: number; denominator: number }
+export interface SheetMetrics { mirror: SheetMetric | null; color: SheetMetric | null; faceRest: SheetMetric | null; faceExtreme: SheetMetric | null; bodyContact: SheetMetric | null }
+export interface SheetTile { item: string; state: number; idx: 0 | 1; shape: string; label: string }
 export interface SheetResult {
   canvas: HTMLCanvasElement; issues: FitIssue[]; box: Record<string, Box | null>;
+  metrics?: SheetMetrics; tiles?: SheetTile[]; warnings?: string[];
   /** Head shapes use silhouette comparisons, never a SkinPart anchor frame. */
   combinations?: string[]; observations?: HeadShapeObservation[];
 }
 
 /** Alle Items eines Teils (Basis zuerst, dann Varianten). */
 export const itemsOfPart = (partId: string): Item[] => ITEMS.filter((i) => i.part === partId && i.slot !== 'headShape');
+
+/** Compact plan: no repeated base tiles; extra forms and variants use the resting pose. */
+export function sheetTiles(items: Item[], shapes = Object.keys(HEAD_SHAPES)): SheetTile[] {
+  const base = items[0].id;
+  return [
+    ...SHEET_STATES.map((s, state): SheetTile => ({ item: base, state, idx: 0, shape: 'bumps', label: s.label })),
+    { item: base, state: 0, idx: 1, shape: 'bumps', label: 'Gegenrichtung' },
+    ...shapes.filter(shape => shape !== 'bumps').map((shape): SheetTile => ({ item: base, state: 0, idx: 0, shape, label: shape })),
+    ...items.slice(1).map((it): SheetTile => ({ item: it.id, state: 0, idx: 0, shape: 'bumps', label: it.id })),
+  ];
+}
+
+function measureSheet(items: Item[], anchor: Anchor, isEyes: boolean, doc: Document) {
+  const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const issues: FitIssue[] = [], box: Record<string, Box | null> = {}, metrics: SheetMetrics = { mirror: null, color: null, faceRest: null, faceExtreme: null, bodyContact: null };
+  for (const it of items) {
+    const kinds = isEyes ? SHEET_EXPRESSIONS : ['neutral'] as const;
+    for (const facing of [1, -1] as const) {
+      const bounds = kinds.map(kind => measureDrawn(probe, it, facing, kind));
+      const drawn = bounds.filter((b): b is Box => b !== null);
+      const b = drawn.length ? { x0: Math.min(...drawn.map(b => b.x0)), y0: Math.min(...drawn.map(b => b.y0)),
+        x1: Math.max(...drawn.map(b => b.x1)), y1: Math.max(...drawn.map(b => b.y1)) } : null;
+      if (it === items[0]) box[facing === 1 ? 'rechts' : 'links'] = b;
+      const messages = fitViolations(b, SLOT_FRAMES[anchor]);
+      if (messages.length) issues.push({ item: it.id, facing, box: b, messages });
+    }
+    for (const kind of kinds) {
+      try {
+        const m = mirrorMetric(localRaster(probe, it, 1, kind), localRaster(probe, it, -1, kind, true));
+        const metric: SheetMetric = { item: it.id, state: `ruhe/${kind}`, shape: 'alle', facing: -1,
+          value: m.fraction, numerator: m.xorPixels, denominator: m.unionPixels };
+        if (!metrics.mirror || metric.value > metrics.mirror.value) metrics.mirror = metric;
+        if (mirrorFails(m.fraction)) issues.push({ item: it.id, facing: -1, box: null,
+          messages: [`Spiegel-Abweichung ${percent(m.fraction)} (${m.xorPixels}/${m.unionPixels} px, ${kind}); Fehler ab 3 %`] });
+      } catch (e) {
+        issues.push({ item: it.id, facing: -1, box: null, messages: [`Spiegel: ${String(e)}`] });
+      }
+    }
+  }
+  measureColorAndOverlap(items, isEyes, probe, issues, metrics, doc);
+  const warnings = [
+    ...(metrics.faceExtreme ? [`Extrem-Gesicht: ${metricText(metrics.faceExtreme)}; nur Warnung`] : []),
+    ...(metrics.bodyContact ? [`Körperkontakt Minimum: ${metricText(metrics.bodyContact)}; nur Warnung, kein Mindestwert`] : []),
+  ];
+  return { issues, box, metrics, warnings };
+}
+
+/** Fixed world raster, matching the actual fill contour and product frames (no outline-as-body approximation). */
+function worldRaster(ctx: Ctx, draw: (ctx: Ctx) => void): Uint8ClampedArray {
+  ctx.canvas.width = 300; ctx.canvas.height = 300;
+  draw(ctx);
+  return ctx.getImageData(0, 0, 300, 300).data;
+}
+
+function drawProduct(ctx: Ctx, item: Item, f: PartFrame, kind: FaceKind = 'neutral'): void {
+  const part = partForItem(item.id), eyes = eyesForItem(item.id);
+  if (part) { part.draw(ctx, f); return; }
+  if (!eyes) return;
+  const a = f.gaze - f.rot;
+  ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+  for (const side of [-1, 1]) {
+    ctx.save(); ctx.translate(side * 8, 0);
+    eyes.draw(ctx, kind, side, Math.cos(a) * 1.5, Math.sin(a) * 1.5, { ...f, tint: eyes.tint });
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issues: FitIssue[], metrics: SheetMetrics, doc: Document): void {
+  for (const variant of items.slice(1)) for (const facing of [1, -1] as const) {
+    try {
+      const m = colorChangeMetric(localRaster(probe, items[0], facing, 'neutral'), localRaster(probe, variant, facing, 'neutral'));
+      const metric: SheetMetric = { item: variant.id, state: 'ruhe/neutral', shape: 'alle', facing,
+        value: m.fraction, numerator: m.changedPixels, denominator: m.basePixels };
+      if (!metrics.color || metric.value < metrics.color.value) metrics.color = metric;
+      if (colorChangeFails(metric.value)) issues.push({ item: variant.id, facing, box: null,
+        messages: [`Farbänderung ${percent(metric.value)} (${m.changedPixels}/${m.basePixels} px); Fehler bis 30 %`] });
+    } catch (e) { issues.push({ item: variant.id, facing, box: null, messages: [`Farbe: ${String(e)}`] }); }
+  }
+  const exemptFace = isEyes || items[0].slot === 'eye-line' || items[0].slot === 'mouth';
+  const ctx = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  // Cache geometry masks across all variants. The drawing itself still runs for every item.
+  for (const [stateIndex, state] of SHEET_STATES.entries()) for (const shape of Object.keys(HEAD_SHAPES)) for (const idx of [0, 1] as const) {
+    const g = blobGeometry({ ...state, wobT: 0 }, 0, 0), gaze = idx === 0 ? 0 : Math.PI;
+    const frames = anchorFrames(g, 150, 260, idx, PALETTES.Orange, gaze);
+    const body = worldRaster(ctx, c => {
+      c.translate(150, 260); c.scale(g.sx * g.shr, g.sy * g.shr);
+      buildBodyPath(c, g, HEAD_SHAPES[shape]); c.fillStyle = '#000'; c.fill();
+    });
+    const face = exemptFace ? null : worldRaster(ctx, c => drawFace(c, frames['eye-line'], 'neutral', idx));
+    for (const it of items) {
+      const part = partForItem(it.id), anchor = part?.anchor ?? 'eye-line';
+      const raster = worldRaster(ctx, c => drawProduct(c, it, frames[anchor]));
+      const context = { item: it.id, state: state.label, shape, facing: frames[anchor].facing };
+      try {
+        // Body intersection / part area: swapping the reducer arguments sets the correct denominator.
+        const m = overlapMetric(body, raster), metric: SheetMetric = { ...context,
+          value: m.fraction, numerator: m.intersectionPixels, denominator: m.referencePixels };
+        if (!metrics.bodyContact || metric.value < metrics.bodyContact.value) metrics.bodyContact = metric;
+        if (face) {
+          const m = overlapMetric(raster, face), metric: SheetMetric = { ...context,
+            value: m.fraction, numerator: m.intersectionPixels, denominator: m.referencePixels };
+          const key = stateIndex === 0 ? 'faceRest' : 'faceExtreme';
+          if (!metrics[key] || metric.value > metrics[key].value) metrics[key] = metric;
+        }
+      } catch (e) { issues.push({ item: it.id, facing: context.facing, box: null, messages: [`Raster ${state.label}/${shape}: ${String(e)}`] }); }
+    }
+  }
+  if (metrics.faceRest && faceOverlapFails(metrics.faceRest.value)) {
+    const m = metrics.faceRest;
+    issues.push({ item: m.item, facing: m.facing, box: null,
+      messages: [`Ruhe-Gesicht ${metricText(m)} (${m.numerator}/${m.denominator} px); Fehler über 2 %`] });
+  }
+}
+
+const percent = (v: number) => `${(v * 100).toFixed(2)} %`;
+const metricText = (m: SheetMetric) => `${percent(m.value)} · ${m.item} · ${m.state} · ${m.shape} · ${m.facing === 1 ? 'rechts' : 'links'}`;
+
+function reportLines(report: Pick<SheetResult, 'issues' | 'box' | 'metrics' | 'warnings'>): string[] {
+  const bounds = (b: Box | null | undefined) => b ? `x ${b.x0}…${b.x1}, y ${b.y0}…${b.y1}` : 'leer';
+  return [
+    `Rahmen: ${report.issues.some(i => i.messages.some(m => /Slot-Rahmen|leere Fläche/.test(m))) ? 'FEHLER' : 'ok'} · alpha > 0 · Toleranz 1 px`,
+    `Rahmen-px: rechts ${bounds(report.box.rechts)}; links ${bounds(report.box.links)}`,
+    `Spiegel: ${report.metrics?.mirror ? metricText(report.metrics.mirror) : 'leere Maske'} · Fehler ab 3 %`,
+    `Farbänderung Minimum: ${report.metrics?.color ? metricText(report.metrics.color) : 'nicht anwendbar'} · Fehler bis 30 %`,
+    `Ruhe-Gesicht Maximum: ${report.metrics?.faceRest ? metricText(report.metrics.faceRest) : 'ausgenommen (Gesichtsprodukt)'} · Fehler über 2 %`,
+    ...(report.warnings ?? []).map(w => `WARNUNG ${w}`),
+    'Raster: 1 Welt-px/px · alpha > 40 · RGB-Abstandssumme > 30',
+    ...report.issues.flatMap(i => i.messages.map(m => `FEHLER ${i.item}: ${m}`)),
+  ];
+}
+
+function renderPartStrip(partId: string, items: Item[], report: Pick<SheetResult, 'issues' | 'box' | 'metrics' | 'warnings'>, doc: Document): SheetResult {
+  const tiles = sheetTiles(items), size = 96, cols = Math.min(7, tiles.length), rowH = size + LABEL_H + PAD;
+  const W = PAD + cols * (size + PAD), metricY = HEAD_H + Math.ceil(tiles.length / cols) * rowH;
+  const lines = reportLines(report);
+  const H = metricY + lines.length * LABEL_H + PAD, canvas = doc.createElement('canvas');
+  canvas.width = W * S; canvas.height = H * S;
+  const ctx = canvas.getContext('2d')!; ctx.scale(S, S);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
+  ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText(`${partId} · Slot ${items[0].slot} · ${items.length} Items`, PAD, 3);
+  for (const [n, t] of tiles.entries()) {
+    const x = PAD + n % cols * (size + PAD), y = HEAD_H + Math.floor(n / cols) * rowH;
+    const state = SHEET_STATES[t.state], g = blobGeometry({ ...state, wobT: 0 }, 0, 0);
+    tile(ctx, x, y, ITEMS.find(it => it.id === t.item), t.shape, g, t.idx, 'neutral', t.idx === 0 ? 0 : Math.PI, false, size);
+    ctx.fillStyle = '#555'; ctx.font = '10px sans-serif'; ctx.fillText(t.label, x, y + size + 2, size);
+  }
+  ctx.font = '10px sans-serif';
+  for (const [n, line] of lines.entries()) {
+    ctx.fillStyle = line.startsWith('FEHLER') ? '#a12a1e' : line.startsWith('WARNUNG') ? '#8a5300' : '#333';
+    ctx.fillText(line, PAD, metricY + n * LABEL_H, W - 2 * PAD);
+  }
+  return { canvas, ...report, tiles };
+}
 
 /** Kontaktbogen eines Teils (Verformung × Blickrichtung × Kopfform, danach alle Varianten) samt Passform-Prüfung. */
 export function renderSheet(partId: string, doc: Document = document): SheetResult {
@@ -115,22 +276,13 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
   const anchor = isEyes ? 'eye-line' : PARTS[partId].anchor;
   if (isEyes ? base.slot !== 'eyes' : anchor !== base.slot) throw new Error(`Teil "${partId}": Anker "${anchor}" passt nicht zum Slot "${base.slot}" des Items`);
 
-  const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-  const issues: FitIssue[] = [], box: Record<string, Box | null> = {};
-  for (const facing of [1, -1] as const) {
-    const bounds = (isEyes ? SHEET_EXPRESSIONS : ['neutral'] as const).map(kind => measureDrawn(probe, base, facing, kind));
-    const drawn = bounds.filter((b): b is Box => b !== null);
-    const b = drawn.length ? { x0: Math.min(...drawn.map(b => b.x0)), y0: Math.min(...drawn.map(b => b.y0)),
-      x1: Math.max(...drawn.map(b => b.x1)), y1: Math.max(...drawn.map(b => b.y1)) } : null;
-    box[facing === 1 ? 'rechts' : 'links'] = b;
-    const messages = fitViolations(b, SLOT_FRAMES[anchor]);
-    if (messages.length) issues.push({ item: partId, facing, box: b, messages });
-  }
+  const { issues, box, metrics, warnings } = measureSheet(items, anchor, isEyes, doc);
+  if (!isEyes) return renderPartStrip(partId, items, { issues, box, metrics, warnings }, doc);
 
   const shapeIds = Object.keys(HEAD_SHAPES);
   const rowsA = shapeIds.length * 2, rowsB = isEyes ? items.length * 2 + 2 : Math.ceil((items.length * 2) / COLS);
   const W = PAD + COLS * (TILE + PAD), rowH = TILE + LABEL_H + PAD;
-  const H = HEAD_H + (rowsA + rowsB) * rowH + HEAD_H + PAD;
+  const H = HEAD_H + (rowsA + rowsB) * rowH + HEAD_H + PAD + reportLines({ issues, box, metrics, warnings }).length * LABEL_H;
   const cv = doc.createElement('canvas'); cv.width = W * S; cv.height = H * S;
   const ctx = cv.getContext('2d')!;
   ctx.scale(S, S);
@@ -173,16 +325,12 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
       });
       y += rowH;
     }
-    return { canvas: cv, issues, box };
+    ctx.font = '10px sans-serif';
+    const lines = reportLines({ issues, box, metrics, warnings });
+    lines.forEach((line, n) => { ctx.fillStyle = line.startsWith('WARNUNG') ? '#8a5300' : '#333'; ctx.fillText(line, PAD, y + n * LABEL_H, W - 2 * PAD); });
+    return { canvas: cv, issues, box, metrics, warnings };
   }
-  items.forEach((it, n) => {
-    for (const idx of [0, 1] as const) {
-      const k = n * 2 + idx, x = PAD + (k % COLS) * (TILE + PAD), yy = y + Math.floor(k / COLS) * rowH;
-      tile(ctx, x, yy, it, 'bumps', g0, idx);
-      label(`${it.id} ${idx === 0 ? '▶' : '◀'}`, x, yy + TILE + 2);
-    }
-  });
-  return { canvas: cv, issues, box };
+  return { canvas: cv, issues, box, metrics, warnings };
 }
 
 /** Head contour alone, then every hat/hair base in every state and facing.
