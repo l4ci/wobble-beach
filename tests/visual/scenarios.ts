@@ -319,6 +319,45 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 1);
         },
       },
+      {
+        ...base, name: `wobble-belts-a${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['piratebelt'] }, { id: 'bumps', parts: ['leatherbelt:schwarz'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
+      {
+        ...base, name: `wobble-belts-b${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['piratebelt:blau'] }, { id: 'bumps', parts: ['leatherbelt:braun'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
+      {
+        ...base, name: `wobble-belts-c${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['leatherbelt'] }, { id: 'bumps', parts: ['piratebelt:lila'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

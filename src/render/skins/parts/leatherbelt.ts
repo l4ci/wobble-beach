@@ -1,0 +1,18 @@
+import type { SkinPart } from '../types';
+
+/** Ledergürtel an der Taille mit schlichter, mittiger Schnalle. Symmetrisch, braucht kein `facing`. */
+export const leatherbelt: SkinPart = {
+  id: 'leatherbelt',
+  anchor: 'waist',
+  draw(ctx, f) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
+    ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
+    ctx.fillStyle = f.tint?.fill ?? '#c58b4a'; ctx.strokeStyle = f.tint?.edge ?? '#5a3a1c';
+    ctx.beginPath(); ctx.rect(-26, 0, 52, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#d9dde3'; ctx.strokeStyle = '#6b7280';
+    ctx.beginPath(); ctx.rect(-6, -1, 12, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.tint?.fill ?? '#c58b4a';
+    ctx.beginPath(); ctx.rect(-3, 2, 6, 4); ctx.fill();
+    ctx.restore();
+  },
+};
