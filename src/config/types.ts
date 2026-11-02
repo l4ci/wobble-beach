@@ -1,5 +1,5 @@
 import type { ColorName } from '../data/colors';
-import type { CustomRules, GameMode } from '../config/rules';
+import type { CustomRules, GameMode } from './rules';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
 export type TouchJump = 'button' | 'stick';

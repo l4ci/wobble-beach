@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTilt, tiltAngle, tiltAxis, type TiltSource } from '../../../src/input/tilt';
 import { newPlayerInput, type InputHost } from '../../../src/input/types';
-import type { Device } from '../../../src/storage/types';
+import type { Device } from '../../../src/config/types';
 
 describe('tiltAxis', () => {
   it('liegt in der Totzone bei 0', () => {

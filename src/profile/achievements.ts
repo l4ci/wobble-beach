@@ -1,6 +1,6 @@
 import { ACH } from '../data/achievements';
 import type { AchievementDef } from '../data/achievements';
-import type { ProfileStats } from '../storage/types';
+import type { ProfileStats } from '../config/types';
 
 export interface AchievementUnlock { id: string; tier: number; title: string; icon: string; sub: string }
 

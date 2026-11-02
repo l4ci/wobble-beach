@@ -1,4 +1,4 @@
-import type { ProfileStats } from '../storage/types';
+import type { ProfileStats } from '../config/types';
 export type { ProfileStats };
 
 export function fmtTime(sec: number): string { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }

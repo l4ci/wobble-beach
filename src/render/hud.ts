@@ -3,7 +3,7 @@ import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
-import type { Streak } from '../storage/types';
+import type { Streak } from '../config/types';
 import { drawFittedLabel, inkText, LABEL_LINE_H, uiK } from './text';
 import type { View } from './view';
 

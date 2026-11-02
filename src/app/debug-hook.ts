@@ -3,7 +3,7 @@ import type { GimmickType } from '../fx/gimmicks';
 import type { FaceKind } from '../game/faces';
 import { showReason } from '../game/hud-state';
 import type { Session } from '../game/state';
-import type { SkinRef } from '../storage/types';
+import type { SkinRef } from '../config/types';
 
 export interface DebugApi {
   setFaces(k: [FaceKind, FaceKind]): void;

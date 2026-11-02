@@ -8,7 +8,7 @@ import {
   type Outbox, type Proof, type Stamp,
 } from './sync-state-codec';
 import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
-import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** `status` is the HTTP status when the server answered; absent for network errors. */
 export class TransportError extends Error {

@@ -2,7 +2,7 @@ import type { GameMode } from '../config/rules';
 import { BOT_FACTOR, GOLD_PER_WIN, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SERIES_BONUS, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
-import type { ProfileStats } from '../storage/types';
+import type { ProfileStats } from '../config/types';
 
 export interface Award {
   gold: number; xp: number;

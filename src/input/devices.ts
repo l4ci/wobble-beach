@@ -1,4 +1,4 @@
-import type { Device } from '../storage/types';
+import type { Device } from '../config/types';
 
 // Eingabegerät-Auflösung: rein, alle Laufzeitwerte kommen über DeviceEnv
 export interface DeviceEnv { devs: readonly [Device, Device]; isBot(i: number): boolean; twoHumans(): boolean; /** Lokaler 2-Spieler-Modus auf einem Gerät: beide teilen sich den Sensor, 'tilt' gilt als Touch (Turnier zählt nicht) */ localCoop?(): boolean; /** Seite wird gerade von einem Gamepad gesteuert (überlagert das gespeicherte Gerät) */ pad?(i: number): boolean; /** Neigung wurde verweigert (iOS): 'tilt'-Seiten fallen auf Touch zurück */ tiltDenied?(): boolean }

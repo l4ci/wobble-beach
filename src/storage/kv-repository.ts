@@ -3,7 +3,7 @@ import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
 import type { SaveRepository, SaveResult } from './repository';
-import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
 export interface KeyValueStore {
