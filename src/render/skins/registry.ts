@@ -5,6 +5,7 @@ import { HEAD_SHAPES } from './head-shapes';
 import { bikehelmet } from './parts/bikehelmet';
 import { cap } from './parts/cap';
 import { crown } from './parts/crown';
+import { goldchain } from './parts/goldchain';
 import { bun, curls, longhair, mohawk, shorthair, sidepart } from './parts/hair';
 import { headband } from './parts/headband';
 import { lei } from './parts/lei';
@@ -21,7 +22,7 @@ import type { Skin, SkinPart } from './types';
 /** Teile-Katalog nach id. */
 export const PARTS: Record<string, SkinPart> = {
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
-  piratebelt, leatherbelt,
+  piratebelt, leatherbelt, goldchain,
   shorthair, sidepart, curls, mohawk, longhair, bun,
   walrus, handlebar, pencil, chevron, fumanchu,
 };
