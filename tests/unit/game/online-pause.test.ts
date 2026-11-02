@@ -488,3 +488,25 @@ it('222 reconnect replays an agreed terminal when the commit packet was lost', (
   expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
   expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
 });
+
+it('222 a real first point lost before evidence exchange gets 60 seconds without a score', () => {
+  const d = duel(130, [700_000, 2_000]);
+  let first = false;
+  for (let n = 0; n < 10_000 && !first; n++) {
+    d.clock.ms += FRAME_MS; d.net.advance();
+    for (const p of d.peers) {
+      tickGame(p.app, p.deps);
+      if (p.app.session.match.score.some(x => x > 0)) { first = true; break; }
+    }
+  }
+  expect(first).toBe(true);
+  expect(d.peers.map(p => p.app.session.match.score)).toContainEqual([0, 0]);
+  d.sever(); for (const p of d.peers) linkLost(p.app);
+  const start = d.clock.ms;
+  d.clock.ms = start + 59_999;
+  for (const p of d.peers) tickGame(p.app, p.deps);
+  expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
+  d.clock.ms = start + 60_000;
+  for (const p of d.peers) tickGame(p.app, p.deps);
+  expect(d.peers.map(p => [p.app.session.online.endReason, p.forfeits, p.recorded])).toEqual([['disconnected', [], []], ['disconnected', [], []]]);
+});
