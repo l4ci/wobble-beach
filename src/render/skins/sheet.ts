@@ -6,7 +6,7 @@ import { fitViolations, SLOT_FRAMES, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
 import { partForItem, PARTS } from './registry';
-import type { PartFrame } from './types';
+import type { Anchor, PartFrame } from './types';
 
 /** Verformungszustände des Blobs (Eingaben von `blobGeometry`): Ruhe, Streckung, Stauchung, Neigung, Schrumpfen, Mischung. */
 export const SHEET_STATES = [
@@ -19,10 +19,30 @@ export const SHEET_STATES = [
   { label: 'mix', wob: 0.3, sway: 12, shrinkT: 55 },
 ] as const;
 
-const TILE = 128, WINDOW = 100, HEAD_Y = -72, WAIST_Y = -50, PAD = 8, HEAD_H = 18, LABEL_H = 16, S = 2;
+const TILE = 128, VIEW_PAD = 10, PAD = 8, HEAD_H = 18, LABEL_H = 16, S = 2;
 const COLS = SHEET_STATES.length;
 
 type Ctx = CanvasRenderingContext2D;
+
+export interface TileView { cx: number; cy: number; size: number }
+
+/**
+ * Sichtfenster (Weltkoordinaten, quadratisch) einer Kachel: umschließt den Slot-Rahmen des Ankers in allen
+ * Verformungszuständen und beiden Blickrichtungen, plus `VIEW_PAD`. So liegt alles, was der Rahmen erlaubt, im Bild.
+ */
+export function tileView(anchor: Anchor): TileView {
+  const fr = SLOT_FRAMES[anchor], palette = PALETTES.Orange;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of SHEET_STATES) for (const idx of [0, 1] as const) {
+    const f = anchorFrames(blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0), 0, 0, idx, palette, 0)[anchor];
+    const rot = Math.cos(f.rot), rsn = Math.sin(f.rot);
+    for (const [lx, ly] of [[fr.x0, fr.y0], [fr.x1, fr.y0], [fr.x0, fr.y1], [fr.x1, fr.y1]]) {
+      const wx = f.x + f.scale * (rot * lx - rsn * ly), wy = f.y + f.scale * (rsn * lx + rot * ly);
+      x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
+    }
+  }
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, size: Math.max(x1 - x0, y1 - y0) + 2 * VIEW_PAD };
+}
 type Geom = ReturnType<typeof blobGeometry>;
 
 function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Geom, idx: 0 | 1): void {
@@ -30,8 +50,8 @@ function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Ge
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TILE, TILE); ctx.clip();
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, TILE, TILE);
-  const k = TILE / WINDOW;
-  ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(0, -(item.slot === 'waist' ? WAIST_Y : HEAD_Y));
+  const v = tileView(item.slot as Anchor), k = TILE / v.size;
+  ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
   buildBodyPath(ctx, g, HEAD_SHAPES[shapeId]);
