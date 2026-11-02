@@ -17,6 +17,10 @@ export interface SkinPart {
   /** Variantenfarbe; wird beim Zeichnen als `PartFrame.tint` weitergereicht. */
   tint?: Tint;
   anchor: Anchor;
+  /** Optional cloth behind the body fill, after the shadow. */
+  drawBehind?(ctx: CanvasRenderingContext2D, f: PartFrame): void;
+  /** Body-surface clothing only; clip at the actual deformed silhouette. */
+  clipToBody?: boolean;
   draw(ctx: CanvasRenderingContext2D, f: PartFrame): void;
 }
 

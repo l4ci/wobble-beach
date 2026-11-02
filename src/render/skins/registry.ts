@@ -17,13 +17,16 @@ import { pirate } from './parts/pirate';
 import { piratebelt } from './parts/piratebelt';
 import { soldierhelmet } from './parts/soldierhelmet';
 import { sunglasses } from './parts/sunglasses';
+import { tutu } from './parts/tutu';
+import { overalls } from './parts/overalls';
+import { vampirecape } from './parts/vampirecape';
 import { wizard } from './parts/wizard';
-import type { EyeStyle, Skin, SkinPart } from './types';
+import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
 export const PARTS: Record<string, SkinPart> = {
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
-  piratebelt, leatherbelt, goldchain,
+  piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu,
   shorthair, sidepart, curls, mohawk, longhair, bun,
   walrus, handlebar, pencil, chevron, fumanchu,
 };
@@ -34,7 +37,10 @@ export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
 const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
   ITEMS.filter((i) => i.slot !== 'headShape' && i.slot !== 'eyes').map((i) => [
     i.id,
-    i.tint ? { ...PARTS[i.part], tint: i.tint, draw: (ctx, f) => PARTS[i.part].draw(ctx, { ...f, tint: i.tint }) } as SkinPart : PARTS[i.part],
+    i.tint ? { ...PARTS[i.part], tint: i.tint,
+      draw: (ctx, f) => PARTS[i.part].draw(ctx, { ...f, tint: i.tint }),
+      ...(PARTS[i.part].drawBehind ? { drawBehind: (ctx: CanvasRenderingContext2D, f: PartFrame) => PARTS[i.part].drawBehind!(ctx, { ...f, tint: i.tint }) } : {}),
+    } as SkinPart : PARTS[i.part],
   ]),
 );
 
