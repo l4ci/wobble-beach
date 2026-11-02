@@ -14,13 +14,13 @@ export const deMenu = {
   'menu.diff.2': 'Schwer',
 
   // Hauptmenü
-  'menu.main.tagline': 'BEACH VOLLEY · v0.1.0',
+  'menu.main.tagline': 'BEACH VOLLEY',
   'menu.main.profile': 'Profil',
   'menu.main.play': 'SPIELEN',
   'menu.main.quickBot': '🤖 Gegen Bot',
   'menu.main.quick2p': '👥 2 Spieler',
   'menu.main.quickTour': '🏆 Turnier',
-  'menu.main.online': '🌐 Online · bald',
+  'menu.main.online': '🌐 Online',
   'menu.main.credits': 'Credits',
   'menu.main.settings': 'Einstellungen',
   'menu.main.inventory': 'Inventar',

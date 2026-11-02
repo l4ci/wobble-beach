@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 
 const HTML = `<div id="m-credits" class="cv" hidden>
       <div class="credits">
-        <p class="big">Wobble Beach <span style="font-size:13px;opacity:.6;font-family:system-ui">v0.1.0</span></p>
+        <p class="big">Wobble Beach</p>
         <p data-i18n="screens.credits.tagline"></p>
         <h3 data-i18n="screens.credits.tributeTitle"></h3>
         <p data-i18n-html="screens.credits.tribute"></p>

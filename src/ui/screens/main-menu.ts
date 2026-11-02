@@ -23,14 +23,14 @@ const HTML = `<div id="m-step1">
         <button data-quick="bot"><span data-i18n="menu.main.quickBot"></span></button>
         <button data-quick="2p"><span data-i18n="menu.main.quick2p"></span></button>
         <button data-quick="tournament"><span data-i18n="menu.main.quickTour"></span></button>
-        <button class="dim"><span data-i18n="menu.main.online"></span></button>
+        <button data-quick="online"><span data-i18n="menu.main.online"></span></button>
       </div>
     </div>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
       <button id="m-settings1" data-i18n-title="menu.main.settings"><svg class="gear" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
       <button id="m-inv1">🎒</button>
-      <button id="m-shop1" data-i18n-title="menu.main.shop">🛍️</button>
+      <button id="m-shop1" hidden data-i18n-title="menu.main.shop">🛍️</button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements">🏆</button>
     </div>
   </div>`;
@@ -58,8 +58,9 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
     q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
     if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
-    const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Shop, Erfolge
-    for (const [id, on] of [['m-inv1', f.inventory], ['m-shop1', f.shop], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar und Erfolge
+    // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }
   $('m-inv1').addEventListener('click', () => {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }
