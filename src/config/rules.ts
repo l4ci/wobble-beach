@@ -2,7 +2,7 @@ import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, TOUCHES_U
 
 // Eigener Modus (nur Lokal Coop): Regeln frei wählbar
 export interface CustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number }
-export type GameMode = 'bot' | '2p' | 'bots' | 'tournament';
+export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
 export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 }
 
 /** Wählbare Werte des Eigenen Modus (die UI hängt nur Beschriftungen an). */
