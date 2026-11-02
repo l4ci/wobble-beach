@@ -36,3 +36,6 @@ tests/fixtures/legacy-harness.html
 
 # Deploy secrets
 deploy/.env
+
+# Kontaktbögen (pnpm asset:sheet), Scratch
+tmp/
