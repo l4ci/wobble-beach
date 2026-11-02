@@ -47,6 +47,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      DELETION_JOURNAL_PATH: /var/lib/wobble-deletions/journal.jsonl
+    volumes:
+      # Never restore this volume from a database backup. Preserve the latest journal.
+      - deletions:/var/lib/wobble-deletions
     healthcheck:
       # Jede HTTP-Antwort (auch 404) heißt: der Server lebt.
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/nope').then(() => process.exit(0), () => process.exit(1))"]
@@ -72,3 +76,4 @@ services:
 
 volumes:
   pgdata:
+  deletions:

@@ -10,7 +10,8 @@
     "start": "tsx src/main.ts",
     "dev": "tsx src/dev.ts",
     "account:role": "tsx src/account-role.ts",
-    "mail:check": "tsx src/smtp-check.ts"
+    "mail:check": "tsx src/smtp-check.ts",
+    "journal:init": "tsx src/journal-init.ts"
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.2.1",

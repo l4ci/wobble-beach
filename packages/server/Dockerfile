@@ -10,6 +10,7 @@ RUN pnpm install --frozen-lockfile --filter @wobble/server...
 COPY src src
 COPY packages packages
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+RUN mkdir -p /var/lib/wobble-deletions && chown node:node /var/lib/wobble-deletions
 EXPOSE 3000
 USER node
 WORKDIR /app/packages/server
