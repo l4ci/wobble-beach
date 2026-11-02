@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.3.0 — 2026-11-02
+
+Online-Duell über WebRTC, Cloud-Sicherung und Englisch als zweite Sprache.
+
+### Online-Duell
+- Zwei Spieler verbinden sich direkt per WebRTC: Raum mit 4-Zeichen-Code oder Quick-Match. Die Regeln legt der Host fest, der Gast sieht sie vor dem Start.
+- Nach 20 s Quick-Match ohne Partner erscheinen „Link teilen“ und „Gegen Bot spielen“; die Suche läuft im Hintergrund weiter.
+- Pause und Fokusverlust sind gespiegelt, nach 60 s endet das Match ohne Wertung. Bei Verbindungsabbruch gibt es 10 s zum Wiederverbinden. Rematch über denselben Code.
+- Ungleiche Versionen werden erkannt und führen zu „Seite neu laden“. Ein Desync wird erkannt und beendet das Match mit Meldung.
+
+### Cloud-Sicherung
+- Fortschritt wird pro Gerät auf dem Server gesichert, ohne Konto. Der Server begrenzt Dokumente, Größe und Geräte.
+
+### Sprache
+- Alle Texte laufen über eine Sprachschicht, Englisch ist neu und in den Einstellungen wählbar.
+
+### Spiel und Oberfläche
+- Zufällige Tageszeit je Satz mit Sonnenstand, Schatten und Nachtmodus; nachts Fledermäuse und Igel. Die Drachen-Schnur endet an einem kleinen Boot.
+- Gürtel im Taillen-Slot, Shop nach Slots gruppiert.
+- Rückkehr in Menüs ist kürzer, „Bewegung reduzieren“ wird in den Menüs beachtet, kleine Knöpfe haben größere Klickflächen, Hover bleibt auf Touch nicht mehr hängen.
+- Favicon, Seitentitel und Open-Graph-Daten.
+
+### Technik und Betrieb
+- **Deploy ändert sich:** `deploy/docker-compose.yml` startet jetzt `web`, `api` und `db`. `web` und `api` lauschen auf Loopback hinter dem Edge-Caddy, die Datenbank ist nur im Compose-Netz erreichbar. In `deploy/.env` ist `POSTGRES_PASSWORD` Pflicht, und ein altes `SITE_ADDRESS=<domain>` muss raus oder auf `:80` (siehe `deploy/.env.example`). Der Edge-Caddy leitet `/api/*` ohne Präfix an die API (`deploy/caddy/wobble-beach.fun.caddy`).
+- Die Cloud-Sicherung ist nur aktiv, wenn der Client mit `API_ORIGIN` gebaut wird; ohne bleibt er rein lokal. Limits und Signaling lassen sich per Umgebungsvariable anpassen (`packages/server/src/config.ts`), die Standardwerte gelten automatisch.
+- Speicherstände werden beim Laden automatisch übernommen: Die Sprache folgt ohne gespeicherten Wert dem Browser, gespeicherte Länder werden zu Ländercodes, Unbekanntes wird zu `DE`.
+- Neue Tabellen legt der Server beim Start an (`packages/server/migrations`).
+- Asset-Pipeline für Cosmetics: `pnpm asset:sheet <teil-id>` erzeugt Kontaktbogen und Passform-Prüfung.
+
+### Bekannte Einschränkungen
+- Kein TURN-Server: Hinter strengen NATs, etwa manchen Mobilfunknetzen, kann die Verbindung scheitern.
+- Online-Match: „Zurück“ aus den Einstellungen im Pause-Menü führt ins Hauptmenü, ohne Weg zurück ins Match (#225).
+
+### Stats
+165 commits, 413 files changed, +16183 −1181 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.2.0...v0.3.0
+
 ## v0.2.0 — 2026-11-02
 
 Erste getaggte Version: Wobble Beach als TypeScript-Spiel mit Fortschrittssystem, Sync-Grundlage und überarbeiteter Steuerung.
