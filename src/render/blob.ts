@@ -3,6 +3,7 @@ import type { Palette } from '../data/colors';
 import type { BallState, BlobState, Phase } from '../sim/types';
 import { shadowSpan, type Shadow } from './daytime';
 import { buildBodyPath } from './skins/body';
+import { drawPartPass, PART_ORDER } from './skins/part-pass';
 import { drawFace } from './skins/face';
 import { anchorFrames, blobGeometry } from './skins/geometry';
 import type { FaceKind } from '../game/faces';
@@ -14,9 +15,6 @@ export interface BlobEnv {
   palette: Palette; skin: Skin; face: FaceKind;
 }
 
-/** Körper-Teile unter Halsschmuck; Haar unter Kopf-Teilen (Hut deckt Haar); Mund-Teile nach dem Gesicht und vor der Augenlinie (Bart und Brille überdecken sich nicht); eye-line-Teile liegen über dem Gesicht. */
-const PART_ORDER = ['hair', 'head-top', 'body', 'neck', 'mouth', 'eye-line'] as const;
-
 export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: number, env: BlobEnv): void {
   const { shadow, frame, phase, ball, look, palette, skin } = env;
   // Schatten
@@ -24,6 +22,11 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   ctx.beginPath(); ctx.ellipse(b.x + span.off, GROUND + 4, 26 * span.scale * (1 - (GROUND - b.y) / 600), 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
 
   const g = blobGeometry(b.cos, idx, frame);
+  const target = phase === 'menu' ? look : ball;
+  const gaze = Math.atan2(target.y - (b.y + g.uy), target.x - b.x);
+  const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze);
+  const body = { g, shape: skin.headShape, x: b.x, y: b.y };
+  for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
@@ -46,9 +49,6 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   ctx.restore();
 
   // Augen schauen zum Ball (im Menü zum Zeiger)
-  const target = phase === 'menu' ? look : ball;
-  const gaze = Math.atan2(target.y - (b.y + g.uy), target.x - b.x);
-  const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze);
   drawFace(ctx, frames['eye-line'], env.face, idx, skin.eyes);
-  for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) part.draw(ctx, frames[anchor]);
+  for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
 }

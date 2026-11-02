@@ -14,6 +14,21 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
 const withGold = (gold: number) => ({ ...newProfileStats(), gold });
 
 describe('shopItems', () => {
+  it.each(['vampirecape', 'overalls', 'tutu'])('sells and equips %s with two distinct color variants', part => {
+    const clothes = shopItems().filter(i => i.part === part);
+    expect(clothes.length).toBeGreaterThanOrEqual(3);
+    expect(clothes.every(i => i.slot === 'body')).toBe(true);
+    expect(new Set(clothes.filter(i => i.tint).map(i => i.tint!.fill)).size).toBeGreaterThanOrEqual(2);
+    const p = profile(['bumps', 'lei', 'leatherbelt']), st = withGold(1000);
+    p.skin.parts = ['lei', 'leatherbelt'];
+    for (const item of clothes) {
+      buy(p, st, item.id);
+      p.skin = equip(p, item.id);
+      expect(p.skin.parts).toEqual(['lei', item.id]);
+      expect(resolveSkin(p.skin).parts.map(p => p.id)).toEqual(['lei', part]);
+      expect(item.price).toBe(item.tint ? 60 : 100);
+    }
+  });
   it('sells round eyes in four named eye colors', () => {
     expect(shopItems().filter(i => i.part === 'roundeyes').map(i => i.id)).toEqual([
       'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',

@@ -60,6 +60,9 @@ export const ITEMS: readonly Item[] = [
   ...partItems('lei', 'neck', ['rot', 'gelb', 'lila']),
   ...partItems('goldchain', 'neck', ['silber', 'roségold'], METAL_TINTS),
   ...partItems('piratebelt', 'body', ['blau', 'lila', 'gelb']),
+  ...partItems('tutu', 'body', ['weiß', 'lila']),
+  ...partItems('overalls', 'body', ['grün', 'braun']),
+  ...partItems('vampirecape', 'body', ['rot', 'lila']),
   ...partItems('leatherbelt', 'body', ['schwarz', 'braun'], LEATHER_TINTS),
 ];
 
