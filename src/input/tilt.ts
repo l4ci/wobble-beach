@@ -1,4 +1,4 @@
-import { TILT_DEAD_DEG, TILT_FULL_DEG } from '../config/constants';
+import { DEFAULT_TILT_SENSITIVITY, TILT_DEAD_DEG, TILT_FULL_DEG } from '../config/constants';
 import { usesTilt } from './devices';
 import type { InputCore, TiltPermission } from './types';
 
@@ -40,10 +40,15 @@ export function tiltAngle(e: TiltEvent, orientation: string): number | null {
   return orientation.endsWith('secondary') ? -v : v;
 }
 
+/** Höhere Sensibilität verkürzt den Weg nach der unveränderten Totzone; 5 ergibt exakt 15°. */
+export function tiltFullDeg(sensitivity: number): number {
+  return TILT_DEAD_DEG + (TILT_FULL_DEG - TILT_DEAD_DEG) * DEFAULT_TILT_SENSITIVITY / sensitivity;
+}
+
 /** Achsenwert [-1, 1] aus Winkel und Neutrallage: Totzone, dann linear bis zum Vollausschlag. */
-export function tiltAxis(angleDeg: number, neutralDeg: number): number {
+export function tiltAxis(angleDeg: number, neutralDeg: number, fullDeg = TILT_FULL_DEG): number {
   const d = angleDeg - neutralDeg, a = Math.abs(d);
-  return a < TILT_DEAD_DEG ? 0 : Math.sign(d) * Math.min(1, (a - TILT_DEAD_DEG) / (TILT_FULL_DEG - TILT_DEAD_DEG));
+  return a < TILT_DEAD_DEG ? 0 : Math.sign(d) * Math.min(1, (a - TILT_DEAD_DEG) / (fullDeg - TILT_DEAD_DEG));
 }
 
 export function createTilt(
@@ -83,7 +88,7 @@ export function createTilt(
     if (perm !== 'granted' || host.menuOpen()) return;
     for (let i = 0; i < 2; i++) {
       if (!usesTilt(host.env, i)) continue;
-      inputs[i].axis = angle === null || neutral === null ? 0 : tiltAxis(angle, neutral);
+      inputs[i].axis = angle === null || neutral === null ? 0 : tiltAxis(angle, neutral, tiltFullDeg(host.tiltSensitivity()));
     }
   }
   async function request(): Promise<boolean> {

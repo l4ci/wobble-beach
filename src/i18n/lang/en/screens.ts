@@ -42,6 +42,7 @@ export const enScreens = {
   'screens.onboard.toast': 'Welcome, {name}! Your profile is ready.',
 
   // ----- settings -----
+  'screens.settings.tiltSensitivity': 'Tilt sensitivity',
   'screens.settings.device': 'Device',
   'screens.settings.display': 'Display',
   'screens.settings.extras': 'Extras',

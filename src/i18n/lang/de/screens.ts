@@ -40,6 +40,7 @@ export const deScreens = {
   'screens.onboard.toast': 'Willkommen, {name}! Dein Profil ist angelegt.',
 
   // ----- Einstellungen -----
+  'screens.settings.tiltSensitivity': 'Neigungssensibilität',
   'screens.settings.device': 'Gerät',
   'screens.settings.display': 'Anzeige',
   'screens.settings.extras': 'Extras',

@@ -224,6 +224,7 @@ export function wire(): Wired {
   const inputApi = attachInput({
     env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p' },
     touchJump: () => S.touchJump,
+    tiltSensitivity: () => S.tiltSensitivity,
     canvas: canvas(),
     menuOpen: menu.menuOpen,
     tourHidden: () => $('tour').classList.contains('hidden'),
