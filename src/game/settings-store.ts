@@ -23,7 +23,8 @@ export function applySettings(app: AppState, st: Settings, audio: MuteFlag): voi
   const s = app.session as unknown as Record<string, unknown>;
   for (const k of fields()) {
     const v = st[k];
-    if (k === 'muted') audio.muted = st.muted;
+    if (k === 'inputPreferences') s[k] = structuredClone(v);
+    else if (k === 'muted') audio.muted = st.muted;
     else if (k === 'tourFormat') app.session.tour.format = st.tourFormat;
     else if (k === 'ballChoice') applyBallChoice(app, st.ballChoice);   // 'random' lässt ballStyle unberührt
     else if (Array.isArray(v)) (s[k] as unknown[]).splice(0, v.length, ...v);   // devs, playerNames, coopProf: Objekte bleiben erhalten

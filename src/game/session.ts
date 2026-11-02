@@ -1,3 +1,4 @@
+import { inputConflict, type InputEnvironment } from '../profile/player-slots';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import { COLORS, type ColorName } from '../data/colors';
@@ -20,6 +21,8 @@ import type { AppState, Session } from './state';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
 export interface SessionDeps {
+  inputEnvironment?(): InputEnvironment;
+  showInputAssignments?(): void;
   rng: Rng;
   /** Number of selectable ball styles (render/ball-styles). */
   ballStyleCount: number;
@@ -106,8 +109,16 @@ export function pickSetDaytime(app: AppState, rng: Rng): void {
   const s = app.session; s.daytime = s.daytimePin ?? pickDaytime(rng);
 }
 
-export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf'>): void {
+export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'inputEnvironment' | 'showInputAssignments'>): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
+  if (twoHumans(app)) {
+    const devices = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] : devs;
+    const env = deps.inputEnvironment?.() ?? { hasFine: true, hasCoarse: true, hasTilt: true, gamepads: 0 };
+    if (inputConflict(devices, { ...env, localCoop: s.mode === '2p' })) {
+      deps.showInputAssignments?.();
+      return false;
+    }
+  }
   resetMatchHud(app);
   if (s.mode === 'tournament') {
     const p = matchParams(tour, deps.rng);
@@ -122,6 +133,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.lastAwards = [null, null];
   newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
+  return true;
 }
 /** Countdown zoom text; the ball style is picked by `pickBallStyle` (a no-op online). */
 export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
@@ -220,15 +232,15 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }
 
-export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournamentUi'>): void {
+export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournamentUi' | 'inputEnvironment' | 'showInputAssignments'>): void {
   if (app.session.mode === 'online') return;   // a rematch is a new handshake
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
-export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint'>): void {
+export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint' | 'inputEnvironment' | 'showInputAssignments'>): void {
   const s = app.session;
   if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
+  if (!newGame(app, deps)) return;
   deps.closeMenu();
-  newGame(app, deps);
   deps.flashControlHint(s.mode !== 'bots');
 }
 /** Menü-Figur zurücksetzen: neutrales Gesicht, Skin des aktiven Profils auf Seite 0, Standard auf Seite 1. */

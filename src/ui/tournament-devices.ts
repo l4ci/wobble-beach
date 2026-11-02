@@ -1,12 +1,15 @@
 import type { Device } from '../config/types';
+import { availableInputs, INPUT_ORDER } from '../profile/input-selection';
 import type { UiContext } from './context';
 
-/** Eingabegeräte, die ein Turnierspieler auf diesem Gerät wählen kann (Zeiger-Fähigkeiten des Browsers). */
-export function devListTour(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse'>): Device[] {
-  const o: Device[] = []; if (ctx.hasFine) o.push('mouse', 'wasd', 'arrows'); if (ctx.hasCoarse) o.push('touch'); return o.length ? o : ['touch'];
+type Capabilities = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'>;
+
+/** Concrete tournament assignments; keep an unavailable current choice visible until the player corrects it. */
+export function devListTour(ctx: Capabilities, selected?: Device): Device[] {
+  const available = availableInputs(ctx);
+  return INPUT_ORDER.filter(device => available.includes(device) || device === selected);
 }
 
-/** Wählbar im Spielplan: wie `devListTour`, plus „Neigung“ wo der Sensor existiert (die Auto-Vergabe rotiert nur über Maus/Tastatur/Touch). */
-export function tourDeviceChoices(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'>): Device[] {
-  const l = devListTour(ctx); return ctx.hasTilt ? [...l, 'tilt'] : l;
+export function tourDeviceChoices(ctx: Capabilities, selected?: Device): Device[] {
+  return devListTour(ctx, selected);
 }

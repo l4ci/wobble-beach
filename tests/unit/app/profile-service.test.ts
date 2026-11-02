@@ -21,7 +21,7 @@ vi.mock('../../../src/app/host', async () => {
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
-vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
+vi.mock('../../../src/ui/context', () => ({ hasFine: true, hasCoarse: true, hasTilt: true }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { app, repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
@@ -51,7 +51,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
 
   it('bot game win: stats saved, first achievement tier toasted, settings reload', async () => {
     S.mode = 'bot'; S.level = 1; S.setsMode = 1;
-    const p = createProfile({ name: 'Ada', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.match.score = [15, 9]; S.match.sets = [1, 0];
 
     recordProfileGame(0, ST);
@@ -83,7 +83,7 @@ describe('match end through the host path (profile-service + MemoryRepository)',
   });
 
   it('tournament: last match advances bracket to done, profile gets tournament win and gold', async () => {
-    const winner = createProfile({ name: 'Bea', color: 'Pink', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const winner = createProfile({ name: 'Bea', color: 'Pink', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = 'tournament'; S.setsMode = 1;
     tour.format = 'single';
     tour.players.splice(0, tour.players.length,
@@ -114,8 +114,8 @@ describe('match end through the host path (profile-service + MemoryRepository)',
   });
 
   it('reads each profile side’s local hour independently across the owl cutoff', async () => {
-    const left = createProfile({ name: 'Left', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
-    const right = createProfile({ name: 'Right', color: 'Pink', device: 'arrows', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const left = createProfile({ name: 'Left', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const right = createProfile({ name: 'Right', color: 'Pink', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = '2p'; S.setsMode = 1; S.coopProf = [left.id, right.id];
     S.match.score = [15, 10]; S.match.sets = [1, 0];
     vi.spyOn(Date.prototype, 'getHours').mockReturnValueOnce(4).mockReturnValueOnce(5);
@@ -190,7 +190,7 @@ describe('online statistics count the played rules, not the local settings', () 
   });
 
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
-    const mine = createProfile({ name: 'Mine', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.profile = mine;
     S.mode = 'online'; S.turbo = false; S.setsMode = 1;
     S.online.rules = { ...S.online.rules, mode: 'online', turbo: true, setsMode: 3 };
@@ -214,7 +214,7 @@ describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankünd
 
   it('ein Spiel über die Levelschwelle stellt keinen ⭐-Toast in die Warteschlange', async () => {
     S.mode = 'bot'; S.level = 1; S.setsMode = 1;
-    const p = createProfile({ name: 'Lea', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const p = createProfile({ name: 'Lea', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.stats[p.id].xp = 99;
     S.match.score = [15, 9]; S.match.sets = [1, 0];
     recordProfileGame(0, ST);
@@ -232,7 +232,7 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
 
   const play = async (purist: boolean) => {
     S.purist = purist; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
-    const p = createProfile({ name: 'Pia', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const p = createProfile({ name: 'Pia', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.match.score = [15, 9]; S.match.sets = [1, 0];
     vi.spyOn(Date.prototype, 'getHours').mockReturnValue(12);
     vi.mocked(toast).mockClear();
@@ -254,7 +254,7 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
 
   it('Einschalten, während Toasts anstehen, unterdrückt sie beim Anzeigen; Werte bleiben', async () => {
     S.purist = false; S.mode = 'bot'; S.level = 1; S.setsMode = 1;
-    const p = createProfile({ name: 'Quin', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const p = createProfile({ name: 'Quin', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.match.score = [15, 9]; S.match.sets = [1, 0];
     vi.mocked(toast).mockClear();
     recordProfileGame(0, ST);
@@ -270,7 +270,7 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
 });
 
 describe('profile write protocol (save count and order via the service interface)', () => {
-  const mk = (name: string, color: string) => createProfile({ name, color, device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+  const mk = (name: string, color: string) => createProfile({ name, color, inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
   const order = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder[0];
 
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(applyColors).mockClear(); vi.mocked(applyBallChoice).mockClear(); });
@@ -287,16 +287,17 @@ describe('profile write protocol (save count and order via the service interface
     expect((await repo.loadProfiles()).profiles.find(q => q.id === p.id)!.color).toBe('Pink');
   });
 
-  it('name, ball, country and device each persist exactly once', async () => {
+  it('identity fields persist in profiles, input changes persist only locally', async () => {
     mk('Eli', 'Blau'); S.mode = 'bot';
     const saveP = vi.spyOn(repo, 'saveProfiles');
     setProfileName('Neu'); setProfileBall(2); setProfileCountry('AT'); setProfileDevice('arrows');
-    expect(saveP).toHaveBeenCalledTimes(4);
-    expect(S.profile).toMatchObject({ name: 'Neu', ball: 2, country: 'AT', device: 'arrows' });
+    expect(saveP).toHaveBeenCalledTimes(3);
+    expect(S.profile).toMatchObject({ name: 'Neu', ball: 2, country: 'AT' });
     expect(applyBallChoice).toHaveBeenCalledWith(2);
     expect(S.playerNames[0]).toBe('Neu');
     const stored = (await repo.loadProfiles()).profiles.find(q => q.id === S.profile!.id)!;
-    expect(stored).toMatchObject({ name: 'Neu', ball: 2, country: 'AT', device: 'arrows' });
+    expect(stored).toMatchObject({ name: 'Neu', ball: 2, country: 'AT' });
+    expect((await repo.loadSettings())!.inputPreferences.choices['profile:' + stored.id]).toEqual(['arrows']);
   });
 
   it('after a denied tilt permission a profile with stored tilt is adopted as touch', () => {
@@ -344,7 +345,7 @@ describe('profile write protocol (save count and order via the service interface
 describe('Inventar: Vorschau und Direktkauf (#96)', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   const setup = () => {
-    const p = createProfile({ name: 'Ada', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const p = createProfile({ name: 'Ada', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.stats[p.id].gold = 500;
     return p;
   };

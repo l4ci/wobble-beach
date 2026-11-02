@@ -61,6 +61,14 @@ const openSetup = async (page: Page, mode: string) => {
 };
 const startMatch = async (page: Page, mode: string) => {
   await openSetup(page, mode);
+  if (mode === '2p' && page.url().includes('/dist/')) {
+    // Gameplay references keep their original controls; players now resolve assignments explicitly.
+    const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
+    const slots = page.locator('#m-slots > .slot');
+    for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
+      await slots.nth(i).locator(':scope > .chips').last().getByRole('button', { name: new RegExp(label) }).click();
+    }
+  }
   await click(page, '#m-play');
 };
 const openProfileTab = async (page: Page, tab: string) => {

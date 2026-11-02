@@ -1,7 +1,7 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { Profile } from '../../config/types';
-import { effectiveDevice, resolveActiveRef, resolveAutoDevice } from '../../profile/player-slots';
+import { effectiveDevice, resolveActiveRef } from '../../profile/player-slots';
 import type { TourPlayer } from '../../tournament/model';
 import { newPlayerStats } from '../../tournament/model';
 import { dedupeTourColors, tourRandomColors } from '../../tournament/bracket';
@@ -15,6 +15,8 @@ import { ballOptions } from '../components/ball-options';
 import { renderSlot } from '../components/slot';
 import { DEV_LABEL } from '../labels';
 import { devListTour } from '../tournament-devices';
+import { mountTiltSensitivity } from '../components/tilt-sensitivity';
+import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
@@ -28,6 +30,7 @@ const HTML = `<div id="m-tour" hidden>
       <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.setup.ball"></span><span class="chips sw balls" id="t-ball"></span></div>
       <div class="slots" id="t-players"></div>
+      <div id="t-setup-tilt"></div>
     </div>
     <button class="go fly d2" id="t-start"></button>
   </div>`;
@@ -44,10 +47,11 @@ export interface TournamentSetupHandle extends ScreenHandle {
 export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): TournamentSetupHandle {
   const el = insertScreen(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
+  const sensitivity = mountTiltSensitivity($('t-setup-tilt'), ctx);
 
   function tourProfilePlayer(p?: Profile): TourPlayer {
     const q = p || s.profile!;
-    return { name: q.name, color: q.color, device: resolveAutoDevice(effectiveDevice(q.device, ctx.query.tiltDenied), 0, ctx.hasFine), stats: newPlayerStats(), profileId: q.id };
+    return { name: q.name, color: q.color, device: effectiveDevice(ctx.query.inputSelection(q.id)[0], ctx.query.tiltDenied), stats: newPlayerStats(), profileId: q.id };
   }
   function syncTourProfile(): void {   // Profil-Slots mit den aktuellen Profildaten abgleichen; gelöschte Profile lösen
     for (const pl of tour.players) {
@@ -55,19 +59,20 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
       if (!pl.profileId) continue;
       const p = ctx.query.profileById(pl.profileId);
       if (!p) { pl.profileId = null; continue; }
-      pl.name = p.name; pl.color = p.color; if (!pl.device) pl.device = tourProfilePlayer(p).device;
+      pl.name = p.name; pl.color = p.color; if (!pl.device || pl.device === 'auto') pl.device = tourProfilePlayer(p).device;
     }
     dedupeTourColors(tour.players);
   }
   function addTourPlayer(): void {
-    const n = tour.players.length, keys = COLOR_NAMES;
+    const keys = COLOR_NAMES;
     const used = new Set(tour.players.map(p => p.color));
     const color = keys.find(k => !used.has(k)) || keys[Math.floor(Math.random() * keys.length)];
-    const dl = devListTour(ctx), device = dl[n % dl.length];
+    const device = effectiveDevice(ctx.query.inputSelection(null)[0], ctx.query.tiltDenied);
     tour.players.push({ name: randomName(Math.random), color, device, stats: newPlayerStats(), profileId: null });
     ctx.actions.saveSettings(); renderTourSetup();
   }
   function renderTourSetup(): void {
+    sensitivity.render();
     const n = tour.players.length;
     $('t-head').innerHTML = `${t('menu.tsetup.title')}<small>${t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' })}</small>`;
     chips($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], s.setsMode, v => s.setsMode = v);
@@ -75,9 +80,14 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
     chips($('t-ball'), ballOptions(ctx), s.ballChoice, ctx.actions.applyBallChoice);
     const box = $('t-players'); box.innerHTML = '';
-    const rnd = tourRandomColors(tour.players), devl = devListTour(ctx);
+    const rnd = tourRandomColors(tour.players);
     tour.players.forEach((pl, i) => {
       const p = ctx.query.profileById(pl.profileId);
+      if (!pl.device || pl.device === 'auto') pl.device = effectiveDevice(ctx.query.inputSelection(pl.profileId)[0], ctx.query.tiltDenied);
+      const selected = effectiveDevice(pl.device, ctx.query.tiltDenied);
+      const devl = devListTour(ctx, selected);
+      const devOpts = devl.map(d => ({ value: d, label: DEV_LABEL[d] }));
+      const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
       const colors = rnd ? [{ value: pl.color, label: '🎲', title: t('menu.tsetup.colorsRandom') }]
         : COLOR_NAMES.map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
       box.appendChild(renderSlot(ctx, {
@@ -87,8 +97,10 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
         name: pl.name, onName: v => { if (v) { pl.name = v; ctx.actions.saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); ctx.actions.saveSettings(); renderTourSetup(); },
         colors, color: pl.color, onColor: v => { pl.color = v; },
         profiles: s.profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
-        onAttach: v => { const q = ctx.query.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = Object.assign(pp, { device: pl.device || pp.device }); dedupeTourColors(tour.players); },
-        devOpts: devl.length > 1 ? devl.map(d => ({ value: d, label: DEV_LABEL[d] })) : undefined, device: pl.device, onDevice: v => { pl.device = v; },
+        onAttach: v => { const q = ctx.query.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = pp; dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); },
+        devOpts, device: selected, onDevice: pickDevice,
+        renderDevices: picker => deviceSelectionChips(picker, ctx, devOpts, selected, pickDevice,
+          () => !el.hidden && tour.players[i] === pl),
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); } : null
       }));
     });

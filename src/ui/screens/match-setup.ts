@@ -1,3 +1,4 @@
+import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
@@ -7,12 +8,12 @@ import { DEUCE_MARGIN } from '../../config/constants';
 import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { attachProfileDevice, separateDevices } from '../../profile/player-slots';
+import { inputConflict } from '../../profile/player-slots';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
-import { deviceOptions, hasDeviceChoice, onDevicePick } from '../components/device-options';
+import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
@@ -66,7 +67,8 @@ const HTML = `<div id="m-step2" hidden>
       </div>
 
     </div>
-    <button class="go fly d2" id="m-play"></button>
+    <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
+    <button class="go fly d2" id="m-play" aria-describedby="m-input-conflict"></button>
     <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
     <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
   </div>`;
@@ -113,7 +115,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('r-diff').style.display = two ? 'none' : '';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(`menu.diff.${i}` as TextKey) })), s.level, v => s.level = v, locked);
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
-    const inputChoice = two && hasDeviceChoice(ctx) && !!(s.mode === 'tournament' && s.tour.cur);
+    const inputChoice = !botsM && (!two || !!(s.mode === 'tournament' && s.tour.cur));
     $('m-input').style.display = inputChoice ? '' : 'none';
     sensitivity.render(inputChoice);
     const tn = s.mode === 'tournament' && s.tour.cur;
@@ -146,11 +148,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
             s.coopProf[i] = v; const q = ctx.query.profileById(v);
-            if (q) attachProfileDevice(s.devs, side, q.device, hasFine, ctx.query.tiltDenied); else separateDevices(s.devs, side);
+            s.devs[i] = ctx.query.inputSelection(q?.id ?? null)[0];
             a.applyCoopProfiles(); a.applyColors(false);
           },
-          devOpts: hasFine ? deviceOptions(ctx, i) : undefined, device: s.devs[i],
-          onDevice: v => { s.devs[i] = v as Device; separateDevices(s.devs, side); }
+          devOpts: deviceOptions(ctx, i), device: s.devs[i],
+          onDevice: v => { s.devs[i] = v as Device; }
         }));
       }
     }
@@ -160,8 +162,17 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : t('menu.you');
     $('l-col2').textContent = two ? s.playerNames[1] : botsM ? 'Bot 2' : 'Bot';
     $('r-dev2').style.display = two ? '' : 'none';
-    chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], onDevicePick(ctx, v => { s.devs[0] = v; if (two) separateDevices(s.devs, 0); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } }));
-    chips($('c-dev2'), deviceOptions(ctx, 1), s.devs[1], onDevicePick(ctx, v => { s.devs[1] = v; separateDevices(s.devs, 1); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } }));
+    const mode = s.mode;
+    const concretePicker = (side: 0 | 1) => deviceSelectionChips($('c-dev' + (side + 1)), ctx, deviceOptions(ctx, side), s.devs[side], v => {
+      s.devs[side] = v;
+      if (tn) { tn.a.device = s.devs[0]; tn.b.device = s.devs[1]; }
+      a.saveSettings(); renderStep2();
+    }, () => !el.hidden && ctx.query.twoHumans() && s.mode === mode && (!tn || s.tour.cur === tn));
+    if (!two) {
+      const profile = s.profile;
+      inputSelectionChips($('c-dev1'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderStep2(); }, () => !el.hidden && s.profile === profile && !ctx.query.twoHumans());
+    } else concretePicker(0);
+    concretePicker(1);
     // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
     if (s.mode === 'bot' || botsM) s.botColorChoice = 'random';
     $('c-col1').parentElement!.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
@@ -170,6 +181,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(ctx, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
     chips($('c-col2'), colorOptions(ctx, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
+    const conflict = two && !locked ? inputConflict(s.devs, { ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' }) : null;
+    $('m-input-conflict').hidden = !conflict;
+    $('m-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
+    ($('m-play') as HTMLButtonElement).disabled = !!conflict;
     ($('m-back') as HTMLElement).hidden = false; $('m-play').hidden = false;
   }
 

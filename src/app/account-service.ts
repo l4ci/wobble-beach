@@ -1,0 +1,124 @@
+import type { AccountSession, AccountView, AccountActions } from '../ui/context';
+
+/** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
+export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): { login: string | null; deletion: string | null } {
+  const url = new URL(page.href), hash = new URLSearchParams(url.hash.slice(1));
+  const login = hash.get('account-token') || null, deletion = hash.get('account-delete-token') || null;
+  if (hash.has('account-token') || hash.has('account-delete-token')) {
+    hash.delete('account-token'); hash.delete('account-delete-token'); url.hash = hash.toString();
+    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+  return { login, deletion };
+}
+export function takeAccountToken(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): string | null {
+  return takeAccountLinks(page, history).login;
+}
+
+/** Account cookies must stay on the page's origin, including when configuration contains a full URL. */
+export function accountApiOrigin(config: string | undefined, pageOrigin: string): string | null {
+  if (!config?.trim()) return null;
+  try {
+    const url = new URL(config, pageOrigin);
+    return url.origin === pageOrigin && !url.search && !url.hash && !url.username && !url.password
+      ? url.pathname.replace(/\/$/, '') : null;
+  } catch { return null; }
+}
+
+interface AccountDeps {
+  origin: string | null;
+  fetch: typeof fetch;
+  token?: string | null;
+  deletionToken?: string | null;
+  deviceToken?(): string | null;
+  beforeDelete?(): Promise<boolean>;
+  onCloudDeleted?(deviceToken: string | null): Promise<boolean | void>;
+  changed(): void;
+  timeoutMs?: number;
+}
+export interface AccountService extends AccountActions {
+  readonly view: AccountView;
+  /** Called by URL intake only; receiving a link never confirms it. */
+  receiveToken(token: string): void;
+  discardToken(): void;
+  receiveDeletionToken(token: string): void;
+  requestDeletion(): Promise<void>;
+  confirmDeletion(): Promise<void>;
+}
+
+function sessionOf(value: unknown): AccountSession {
+  if (!value || typeof value !== 'object') throw new Error('bad reply');
+  const v = value as Record<string, unknown>;
+  if (typeof v.accountId !== 'string' || !v.accountId || typeof v.isAdmin !== 'boolean' || typeof v.csrfToken !== 'string' || !v.csrfToken) throw new Error('bad reply');
+  return { accountId: v.accountId, isAdmin: v.isAdmin, csrfToken: v.csrfToken };
+}
+
+/** Identity only: this service has no repository or device-token dependency. */
+export function createAccountService(d: AccountDeps): AccountService {
+  let token = d.deletionToken ? null : d.token ?? null, deletionToken = d.deletionToken ?? null;
+  let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
+  let session: AccountSession | null = null;
+  let status: AccountView['status'] = d.origin === null ? 'unavailable' : 'idle';
+  let busy = false;
+  let active: Promise<void> | null = null;
+  const view: AccountView = {
+    get enabled() { return d.origin !== null; }, get session() { return session; },
+    get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
+    get pendingConfirmation() { return !!token; }, get status() { return status; }, get busy() { return busy; },
+  };
+  async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
+    if (busy || d.origin === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
+    if (kind === 'login') { deletionToken = null; deletionStatus = 'idle'; }
+    const confirmingToken = token, deletingToken = deletionToken;
+    const deleting = kind === 'delete-link' || kind === 'delete';
+    busy = true; if (deleting) deletionStatus = 'idle'; else status = 'idle'; d.changed();
+    const ctl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
+      const headers: Record<string, string> = {};
+      if (kind === 'login' || kind === 'confirm' || deleting) headers['Content-Type'] = 'application/json';
+      if (kind === 'confirm') headers['X-Wobble-Confirm'] = '1';
+      if (kind === 'logout' || deleting) headers['X-CSRF-Token'] = session!.csrfToken;
+      const device = d.deviceToken?.();
+      if (device && ((kind === 'refresh' && !token) || deleting)) headers.Authorization = `Bearer ${device}`;
+      // Bound both headers and response parsing; failed logout never pretends the cookie was revoked.
+      const work = async (): Promise<{ res: Response; data: unknown }> => {
+        const res = await d.fetch(`${d.origin}/account${kind === 'refresh' ? '' : `/${kind}`}`, {
+          method: kind === 'refresh' ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', signal: ctl.signal,
+          headers, ...(kind === 'login' ? { body: JSON.stringify({ email }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
+        });
+        const data: unknown = res.ok && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json() : null;
+        return { res, data };
+      };
+      const { res, data } = await Promise.race([work(), new Promise<never>((_, reject) => {
+        timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, d.timeoutMs ?? 15_000);
+      })]);
+      if (res.status === 410) {
+        const applied = await d.onCloudDeleted?.(device ?? null);
+        if (applied !== false) { session = null; status = 'cloud-deleted'; } else status = 'error';
+        if (deleting) deletionStatus = 'error';
+      }
+      else if (res.status === 401) { session = null; if (deleting) deletionStatus = 'error'; else status = kind === 'refresh' ? 'idle' : 'error'; }
+      else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
+      else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
+      else if (!res.ok) throw new Error('request failed');
+      else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; }
+      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; }
+      else if (kind === 'login' || kind === 'delete-link') {
+        if (res.status !== 202 || (data as { status?: unknown })?.status !== 'sent') throw new Error('bad reply');
+        if (deleting) deletionStatus = 'sent'; else status = 'sent';
+      } else { session = sessionOf(data); if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
+    } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
+    finally { clearTimeout(timer); busy = false; d.changed(); }
+  }
+  function launch(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
+    if (busy) return Promise.resolve();
+    const task = run(kind, email); active = task;
+    void task.finally(() => { if (active === task) active = null; });
+    return task;
+  }
+  return { view, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next) {
+    if (!next || d.origin === null) return;
+    token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
+  }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), logout: () => launch('logout') };
+}

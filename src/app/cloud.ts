@@ -1,3 +1,4 @@
+import { guestCloudHeld, markCloudDisabled, readAccountRoot } from '../storage/account-repository';
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { SaveRepository } from '../storage/repository';
@@ -19,7 +20,7 @@ export interface CloudDeps {
   /** Called once per transition into the failing state. */
   onFailing(): void;
 }
-export interface Cloud { repo: SaveRepository; start(): Promise<void> }
+export interface Cloud { repo: SaveRepository; start(): Promise<void>; pause(): Promise<void> }
 
 /**
  * `deps === null` (no API origin configured): the local repository, unchanged.
@@ -32,19 +33,35 @@ export interface Cloud { repo: SaveRepository; start(): Promise<void> }
  * interleave them.
  */
 export function setupCloud(local: SaveRepository, deps: CloudDeps | null): Cloud {
-  if (!deps) return { repo: local, start: async () => {} };
+  if (!deps) return { repo: local, start: async () => {}, pause: async () => {} };
   const { origin, kv, tabs } = deps;
-  const transport = fetchTransport(origin, createTokenSource(origin, kv, deps.fetch), deps.fetch);
-  const repo = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive }, s => { if (s.kind === 'failing') deps.onFailing(); });
+  let suspended = false;
+  const guardedFetch: typeof fetch = (...args) => {
+    if (suspended || guestCloudHeld(kv)) return Promise.reject(new Error('guest cloud paused'));
+    const requestScope = readAccountRoot(kv);
+    return deps.fetch(...args).then(async response => {
+      if (response.status === 410) {
+        suspended = true; repo.pause();
+        await tabs.exclusive(async () => { const current = readAccountRoot(kv); if (current.scope === requestScope.scope && current.epoch === requestScope.epoch) markCloudDisabled(kv); });
+        return response;
+      }
+      if (suspended || guestCloudHeld(kv)) throw new Error('guest cloud paused');
+      return response;
+    });
+  };
+  const transport = fetchTransport(origin, createTokenSource(origin, kv, guardedFetch), guardedFetch);
+  const repo = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive, canAdopt: () => !suspended && !guestCloudHeld(kv) }, s => { if (s.kind === 'failing') deps.onFailing(); });
   repo.pause();
   tabs.onForeignWrite(() => { void repo.refresh(); });
   const takeOver = async (): Promise<void> => {
     try {
+      if (suspended || guestCloudHeld(kv)) return;
       // A sync state without a device secret belongs to a device the server no longer knows (or never did): start over.
       if (kv.get(KEYS.syncToken) === null && kv.get(KEYS.sync) !== null) await repo.reset();
       await repo.resume();
+      if (suspended || guestCloudHeld(kv)) { repo.pause(); return; }
       await repo.start();
     } catch { /* unreadable store: this page stays local-only */ }
   };
-  return { repo, start: () => new Promise<void>(done => tabs.whenOwner(() => { void takeOver().finally(done); })) };
+  return { repo, start: () => new Promise<void>(done => tabs.whenOwner(() => { void takeOver().finally(done); })), pause: async () => { suspended = true; repo.pause(); await repo.quiesce(); } };
 }

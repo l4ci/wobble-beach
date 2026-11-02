@@ -1,13 +1,12 @@
+import { inputSelectionChips } from '../components/input-selection';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext, SettingsFrom } from '../context';
 import type { ScreenDef } from '../router';
-import type { Device, FxFlags, TouchJump } from '../../config/types';
+import type { FxFlags, TouchJump } from '../../config/types';
 import { audio } from '../../audio/context';
 import { $, replay } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
-import { effectiveDevice } from '../../profile/player-slots';
-import { hasDeviceChoice, onDevicePick, profileDeviceOptions } from '../components/device-options';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, langName, t } from '../../i18n';
@@ -43,6 +42,10 @@ export interface SettingsHandle extends ScreenHandle { show(from: SettingsFrom):
 export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
+  if (ctx.account?.view.enabled) {
+    el.querySelector('.actions')!.insertAdjacentHTML('afterbegin', '<button id="m-settings-account" data-i18n="account.title"></button>');
+    $('m-settings-account').addEventListener('click', () => ctx.account?.open());
+  }
   let settingsFrom: SettingsFrom = 'step1';
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
@@ -52,11 +55,11 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
-    $('s-input').style.display = (hasDeviceChoice(ctx) && s.profile) || ctx.hasTilt ? '' : 'none';
-    $('r-settings-device').hidden = !s.profile;
+    $('s-input').style.display = '';
+    $('r-settings-device').hidden = false;
     sensitivity.render();
     const profile = s.profile;
-    if (profile) chips<Device>($('c-devs'), profileDeviceOptions(ctx), effectiveDevice(profile.device, ctx.query.tiltDenied), onDevicePick(ctx, ctx.profileActions.setDevice));
+    inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
     chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));
     chips($('c-sound'), [{ value: false, label: t('screens.settings.sound.on') }, { value: true, label: t('screens.settings.sound.off') }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann

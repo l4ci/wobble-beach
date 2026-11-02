@@ -1,6 +1,9 @@
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
-import { QuotaError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
+import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
+import { pgDeletions } from './pg-deletion-store';
+import { AccountSaveError } from './account-save-store';
+import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
 
 interface DocRow { key: string; body: string | null; updated_at: string; seq: string }
 
@@ -10,7 +13,7 @@ const toDoc = (r: DocRow): SyncDoc => ({
   updatedAt: Number(r.updated_at),
 });
 
-export interface PgStoreOptions {
+export interface PgStoreOptions extends AccountTransactionOptions {
   /** Test hook: runs inside a push transaction right before COMMIT (used to hold a commit open). */
   beforeCommit?: (deviceId: string) => Promise<void>;
 }
@@ -19,7 +22,10 @@ const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
 
 export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   return {
+    accounts: pgAccountSaves(pool,opts),
+    deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {
+      if((await pool.query('SELECT token_hash FROM revoked_device_tokens WHERE token_hash=$1',[secretHash])).rowCount)throw new CloudDeletedError();
       if (maxDevices === undefined) {
         const r = await pool.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
         return r.rows[0]!.id;
@@ -43,8 +49,12 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     },
 
     async deviceBySecretHash(hash) {
-      const r = await pool.query<{ id: string }>('SELECT id FROM devices WHERE secret_hash = $1', [hash]);
-      return r.rows[0]?.id ?? null;
+      // One MVCC snapshot: deletion cannot fall between a deny lookup and a missing-device lookup.
+      const r=await pool.query<{id:string|null;revoked:boolean;pending:boolean}>(`SELECT
+        (SELECT id FROM devices WHERE secret_hash=$1) AS id,
+        EXISTS(SELECT 1 FROM revoked_device_tokens WHERE token_hash=$1) AS revoked,
+        EXISTS(SELECT 1 FROM pending_account_deletions p JOIN devices d ON d.account_id=p.account_id WHERE d.secret_hash=$1) AS pending`,[hash]);
+      const row=r.rows[0];if(row.revoked)throw new CloudDeletedError();if(row.pending)throw new CloudUnavailableError();return row.id;
     },
 
     /**
@@ -60,6 +70,9 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
       try {
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [deviceId]);
+        const device=await client.query<{account_id:string|null}>('SELECT account_id FROM devices WHERE id=$1 FOR UPDATE',[deviceId]);
+        if(!device.rowCount)throw new CloudDeletedError();
+        if(device.rows[0]?.account_id)throw new AccountSaveError('account-linked');
         // Totals of the device under the lock; each accepted write adjusts them. Over a bound: ROLLBACK, nothing stored.
         let count = 0, bytes = 0;
         if (quota) {
@@ -91,6 +104,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
           }
           res.accepted.push(d.key);
         }
+        if(res.accepted.length)await client.query('UPDATE devices SET cloud_revision=cloud_revision+1 WHERE id=$1',[deviceId]);
         await opts.beforeCommit?.(deviceId);
         await client.query('COMMIT');
       } catch (e) {
@@ -103,6 +117,9 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
     },
 
     async since(deviceId, cursor, limit) {
+      const owner=await pool.query<{account_id:string|null}>('SELECT account_id FROM devices WHERE id=$1',[deviceId]);
+      if(!owner.rowCount)throw new CloudDeletedError();
+      if(owner.rows[0]?.account_id)throw new AccountSaveError('account-linked');
       const r = await pool.query<DocRow>(
         'SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND seq > $2 ORDER BY seq LIMIT $3',
         [deviceId, cursor, limit],

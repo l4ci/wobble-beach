@@ -1,3 +1,4 @@
+import { hasFine, hasCoarse, hasTilt } from '../ui/context';
 import { DIFF } from '../config/difficulty';
 import * as G from '../game/session';
 import { startLoop } from '../game/loop';
@@ -7,7 +8,7 @@ import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/hud';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
-import { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, applyColors, resetPositions } from './host';
+import { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
 import { profileById, applyProfileToPlayer1, refreshProfileButton } from './profile-service';
 import { applyDocumentLanguage, applyLanguage } from './language';
@@ -28,8 +29,9 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   applyLanguage(null);
   applyDocumentLanguage();
-  const { step, draw, menu, tournamentSetup, openRoomLink } = wireApp();
+  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
+  const inputsReady = await repo.initializeInputs?.({ hasFine, hasCoarse, hasTilt });
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
   if (st) applySettings(app, st, audio);
@@ -55,6 +57,34 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   resetPositions();
   if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   startLoop(step, draw, () => G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps) drawFpsOverlay(ctx(), view, fpsShown, frameMs); });
-  // 6. Cloud-Sicherung im Hintergrund: der Start wartet nicht darauf, Fehler bleiben im Repository.
-  void startCloud();
+  // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
+  // until this menu state has caught up; an old tab or changing scope must never save stale S.
+  onAccountCollectionChange(async reason => {
+    if (reason !== 'incoming') { location.reload(); return false; }
+    const menuReady = (): boolean => S.match.phase === 'menu' && S.tour.stage !== 'running';
+    if (!accountCloud || !menuReady()) return false;
+    const { scope, epoch } = accountCloud.view;
+    const profiles = await repo.loadProfiles();
+    const [settings, stats, nextStreaks] = await Promise.all([
+      repo.loadSettings(collectSettings()),
+      Promise.all(profiles.profiles.map(async p => [p.id, await repo.loadStats(p.id)] as const)),
+      Promise.all([...DIFF.keys()].map(async level => [level, await repo.loadStreak(level)] as const)),
+    ]);
+    if (scope !== accountCloud.view.scope || epoch !== accountCloud.view.epoch || !menuReady()) return false;
+    S.profiles = profiles.profiles;
+    S.profile = profiles.profiles.find(p => p.id === profiles.activeId) ?? profiles.profiles[0] ?? null;
+    S.stats = Object.fromEntries(stats);
+    for (const [level, value] of nextStreaks) streaks[level] = value;
+    if (settings) S.inputPreferences = settings.inputPreferences;
+    S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile?.id ?? null);
+    tournamentSetup.syncProfiles();
+    applyProfileToPlayer1(); refreshProfileButton(); applyColors(false);
+    refreshAccountViews();
+    return true;
+  });
+  // Identity resolves in the background: play never waits, but guest uploads must wait so a
+  // returning account or an email fragment cannot lose an existing device-cloud candidate.
+  void startAccount().then(() => { if (inputsReady?.ok !== false) return startCloud(); }).catch(() => {
+    // Unknown identity leaves cloud paused. The account screen exposes retry; local play continues.
+  });
 }

@@ -1,8 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { buildApp } from './app';
 import { loadLimits, loadPort } from './config';
+import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate } from './db';
 import { pgStore } from './pg-store';
+import { pgAuthStore } from './pg-auth-store';
+import { loadAuthPolicy } from './auth-config';
+import { loadSmtpConfig, smtpMailer } from './mailer';
+import { prepareCloud } from './cloud-startup';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
@@ -12,15 +17,25 @@ const pool = createPool(url);
 const applied = await migrate(pool);
 if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
 
+const smtpConfig = loadSmtpConfig(process.env);
+const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
+const store=pgStore(pool);
+const journalPath=process.env.DELETION_JOURNAL_PATH;
+let cloudReady=await prepareCloud(store,journalPath);
+if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
 const app = await buildApp({
-  store: pgStore(pool),
+  cloudReady:()=>cloudReady,
+  ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
+  auth: { store: pgAuthStore(pool), policy: loadAuthPolicy(process.env), mailer },
+  store,
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits: loadLimits(process.env),
+  accountLimits: loadAccountSaveLimits(process.env),
   trustProxy: process.env.TRUST_PROXY === '1',
 });
 
-app.addHook('onClose', async () => { await pool.end(); }); // the pool lives exactly as long as the app
+app.addHook('onClose', async () => { mailer?.close(); await pool.end(); }); // the pool lives exactly as long as the app
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => {

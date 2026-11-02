@@ -23,7 +23,11 @@ export const enScreens = {
   'screens.title.achievements': 'Achievements',
 
   // ----- input devices, slots -----
-  'screens.device.auto': '✱ Any device',
+  'screens.input.conflict.shared': 'Both players use the same input. Please choose different inputs.',
+  'screens.input.conflict.unavailable': 'This input is unavailable here. Please change the assignment.',
+  'screens.input.conflict.gamepads': 'There are not enough connected gamepads for these inputs. Connect another or change the assignment.',
+  'screens.input.conflict.tilt-local': 'Tilt is unavailable in local two-player mode. Please choose another input.',
+  'screens.device.gamepad': '🎮 Gamepad',
   'screens.device.mouse': '🖱 Mouse',
   'screens.device.touch': '👆 Touch',
   'screens.device.tilt': '📐 Tilt',
@@ -37,13 +41,13 @@ export const enScreens = {
   // ----- onboarding -----
   'screens.onboard.welcome': 'Welcome! What should we call you?',
   'screens.onboard.namePlaceholder': 'Your name',
-  'screens.onboard.note': 'Your profile is always Player 1. Stats and achievements are counted on it. A login is coming later – everything stays local on this device.',
+  'screens.onboard.note': 'Your profile is always Player 1. Stats and achievements belong to it. You can play locally or optionally connect an email account; local copies are preserved.',
   'screens.onboard.go': "Let's go",
   'screens.onboard.toast': 'Welcome, {name}! Your profile is ready.',
 
   // ----- settings -----
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',
-  'screens.settings.device': 'Device',
+  'screens.settings.device': 'Input',
   'screens.settings.display': 'Display',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Language',

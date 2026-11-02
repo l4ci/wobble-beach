@@ -1,3 +1,7 @@
+import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
+import { mountAccount } from '../ui/screens/account';
+import { effectiveInputs } from '../profile/input-selection';
+import { inputSelection } from './profile-service';
 import * as G from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
@@ -47,7 +51,7 @@ import { mountTiltHud } from '../ui/screens/tilt-hud';
 import {
   app, S, canvas, ctx, devs, fx, streaks, match, fxState, hud, blobs, ball,
   gimmicks, repo, buzz, twoHumans, isBot, nameOf,
-  applyColors, applyBallChoice, CLOUDS,
+  applyColors, applyBallChoice, CLOUDS, accountCloud, onAccountCloudChange,
 } from './host';
 import { createSetLanguage, installLanguageEffects } from './language';
 import { applyI18n } from '../ui/i18n-dom';
@@ -68,10 +72,33 @@ export interface Wired {
   tournamentSetup: ReturnType<typeof mountTournamentSetup>;
   /** `?room=CODE` in the address, if any: joins that waiting room, after the onboarding when there is no profile yet. */
   openRoomLink(): void;
+  startAccount(): Promise<void>;
+  refreshAccountViews(): void;
 }
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
 export function wire(): Wired {
+  const accountLinks = takeAccountLinks(location, history);
+  const accountToken = accountLinks.login;
+  let identityKey: string | undefined;
+  let accountConnection = Promise.resolve();
+  const accountService = createAccountService({
+    origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), token: accountToken, deletionToken: accountLinks.deletion,
+    deviceToken: () => accountCloud?.deviceSecret() ?? null,
+    beforeDelete: () => accountCloud?.prepareDeletion() ?? Promise.resolve(false),
+    onCloudDeleted: async device => {
+      if (!accountCloud) return false;
+      if (device && device !== accountCloud.deviceSecret() && !accountCloud.repo.root().disabled) return false;
+      return accountCloud.prepareDeletion();
+    },
+    changed: () => {
+      if (!accountScreen.el.hidden) accountScreen.render();
+      const v = accountService.view;
+      if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
+      const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
+      if (key !== identityKey) { identityKey = key; accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
+    },
+  });
   // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
   const newGame = () => G.newGame(app, deps);
   const pauseGame = (reason?: PauseReason) => G.pauseGame(app, deps, reason);
@@ -85,6 +112,13 @@ export function wire(): Wired {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
+    inputEnvironment: () => ({ hasFine, hasCoarse, hasTilt, gamepads: deviceEnv().gamepads }),
+    showInputAssignments: () => {
+      inputApi.resetAll(); releasePointerLock();
+      if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
+      menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden');
+      app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render();
+    },
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.flash(humans); },
@@ -143,16 +177,19 @@ export function wire(): Wired {
   const tourHidden = () => $('tour').classList.contains('hidden');
   const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
+  addEventListener('gamepadconnected', rerenderDevicePanels);
+  addEventListener('gamepaddisconnected', rerenderDevicePanels);
   const rerenderAllVisible = createRerenderVisible({
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
+      { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
       { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
     tourHidden, renderTournament: () => tournamentOverlay.render(),
   });
   const tiltDenied = createTiltDenied({
-    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => S.profile, setProfileDevice: d => profileActions.setDevice(d),
+    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
     demoteOnboardingTilt: () => onboarding.demoteTilt(), refreshHelp: () => menu.refreshHelp(),
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
@@ -161,6 +198,18 @@ export function wire(): Wired {
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
     router, hasFine, hasCoarse, hasTilt, deviceEnv,
+    account: {
+      view: accountService.view,
+      actions: { ...accountService, refresh: async () => {
+        await accountService.refresh(); await accountConnection;
+        if (accountService.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(accountService.view.session);
+      }, requestLink: async email => { await accountCloud?.hold(); await accountService.requestLink(email); } },
+      saves: accountCloud ? { view: accountCloud.view, actions: { ...accountCloud, playAsGuest: async () => {
+        if (accountService.view.session) { await accountService.logout(); await accountConnection; if (accountService.view.session) return; }
+        accountService.discardToken(); await accountCloud?.playAsGuest();
+      } } } : undefined,
+      open: () => { accountScreen.show(); void accountCloud?.refresh(); },
+    },
     screens: {
       get mainMenu() { return mainMenu; },
       get matchSetup() { return matchSetup; },
@@ -173,10 +222,11 @@ export function wire(): Wired {
     },
     session: S,
     query: {
+      inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
     },
-    actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
+    actions: { requestTilt: () => inputApi.tilt.request(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: (from: SettingsFrom) => settingsScreen.show(from),
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
@@ -199,6 +249,11 @@ export function wire(): Wired {
   const credits = mountCredits(cardwrap, uiCtx);
   const inventory = mountInventory(cardwrap, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx);
+  const accountScreen = mountAccount(cardwrap, uiCtx, () => {
+    if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
+    else { router.show('m-settings'); settingsScreen.render(); }
+  });
+  onAccountCloudChange(() => { if (!accountScreen.el.hidden) accountScreen.render(); });
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
@@ -213,7 +268,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, credits, shop, inventory]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -223,7 +278,7 @@ export function wire(): Wired {
   });
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu, pauseGame });
   const inputApi = attachInput({
-    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p' },
+    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt }, app.ui.tiltDenied) },
     touchJump: () => S.touchJump,
     tiltSensitivity: () => S.tiltSensitivity,
     canvas: canvas(),
@@ -238,7 +293,7 @@ export function wire(): Wired {
     pauseGame,
     autoPause: inputActions.autoPause,
     gamepadActive: a => controlHint.setGamepad(a),
-    tiltPermission: createTiltPermissionHandler(tiltDenied),
+    tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(tiltDenied)(state); },
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
   });
@@ -261,6 +316,22 @@ export function wire(): Wired {
     router.show('m-online-status'); uiCtx.actions.online.join(code); onlineStatus.render(); replay($('m-online-status'));
   }
   $('ob-go').addEventListener('click', () => { if (pendingRoom && S.profile) { const code = pendingRoom; pendingRoom = null; joinRoom(code); } });
-  const openRoomLink = (): void => { const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
-  return { ...frame, menu, tournamentSetup, openRoomLink };
+  // Following an email link in this tab can be a fragment-only navigation: wire() does not run again.
+  addEventListener('hashchange', () => {
+    const links = takeAccountLinks(location, history);
+    if ((!links.login && !links.deletion) || !accountService.view.enabled) return;
+    void accountCloud?.hold();
+    if (links.login) accountService.receiveToken(links.login);
+    if (links.deletion) accountService.receiveDeletionToken(links.deletion);
+    accountScreen.show();
+  });
+  const openRoomLink = (): void => { if ((accountToken || accountLinks.deletion) && accountService.view.enabled) { accountScreen.show(); return; } const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
+  const startAccount = async (): Promise<void> => {
+    if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
+    await accountService.refresh();
+    if (accountService.view.status === 'error' || accountService.view.status === 'unavailable' || accountService.view.status === 'rate-limited' || accountService.view.status === 'cloud-deleted') await accountCloud?.hold();
+    await accountConnection;
+  };
+  const refreshAccountViews = (): void => { rerenderMenuCards(); rerenderAllVisible(); };
+  return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews };
 }

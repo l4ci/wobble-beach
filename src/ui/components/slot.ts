@@ -14,6 +14,7 @@ export interface SlotOpts<C extends string> {
   colors: ChipOption<C>[]; profiles?: { id: string; name: string }[]; devOpts?: ChipOption<Device>[]; device?: Device;
   onEdit?: (() => void) | null; onDetach: () => void; onName: (v: string) => void; onRnd: () => void;
   onColor: (v: C) => void; onAttach: (v: string) => void; onDevice: (v: Device) => void; onRemove?: (() => void) | null;
+  renderDevices?: (el: HTMLElement) => void;
 }
 
 // Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät
@@ -43,7 +44,9 @@ export function renderSlot<C extends string>(_ctx: UiContext, o: SlotOpts<C>): H
   }
   if (o.devOpts && o.devOpts.length > 1) {
     el.insertAdjacentHTML('beforeend', `<div class="sl">${t('screens.common.input')}</div>`);
-    const dv = document.createElement('div'); dv.className = 'chips'; chips(dv, o.devOpts, o.device, o.onDevice); el.appendChild(dv);
+    const dv = document.createElement('div'); dv.className = 'chips';
+    if (o.renderDevices) o.renderDevices(dv); else chips(dv, o.devOpts, o.device, o.onDevice);
+    el.appendChild(dv);
   }
   if (o.onRemove) el.appendChild(mkChip(t('screens.slot.remove'), o.onRemove));
   if (o.onRemove) (el.lastChild as HTMLElement).classList.add('rm');

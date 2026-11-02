@@ -3,7 +3,8 @@ import { KEYS } from './keys';
 import { decodeProfiles } from './profile-codec';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
-import { validateDoc, wins } from './sync-docs';
+import { projectProfile, validateDoc, wins } from './sync-docs';
+import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import {
   decodeOutbox, decodeSyncState, encodeOutbox, isRecord, parseProfileList, parseRecord, parseSyncRest, readCursor,
   type Outbox, type Proof, type Stamp,
@@ -22,6 +23,8 @@ export interface SyncTransport {
 }
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
 export interface SyncEnv {
+  /** Shared ownership fence, checked under the storage lock before adopting a guest response. */
+  canAdopt?(): boolean;
   clock(): number; schedule(ms: number, fn: () => void): void;
   /**
    * Runs one read-modify-write of the shared store while no other page does (a browser-wide lock). Every transaction of
@@ -100,7 +103,16 @@ export class SyncingRepository implements SaveRepository {
 
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
   loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.inner.loadTourPlayers(); }
-  saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.inner.saveSettings(s, tourPlayers); }
+  saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.serial(() => this.inner.saveSettings(s, tourPlayers)); }
+  initializeInputs(caps: InputCapabilities): Promise<SaveResult> {
+    return this.serial(async () => this.inner.initializeInputs?.(caps) ?? { ok: true });
+  }
+  setInputSelection(id: string | null, selection: InputSelection): Promise<SaveResult> {
+    return this.serial(async () => this.inner.setInputSelection?.(id, selection) ?? { ok: true });
+  }
+  deleteInputSelection(id: string): Promise<SaveResult> {
+    return this.serial(async () => this.inner.deleteInputSelection?.(id) ?? { ok: true });
+  }
   loadStats(profileId: string): Promise<ProfileStats> { return this.inner.loadStats(profileId); }
   loadStreak(level: number): Promise<Streak> { return this.inner.loadStreak(level); }
 
@@ -127,7 +139,7 @@ export class SyncingRepository implements SaveRepository {
       // A corrupt stored list is replaced by the caller's.
       const write = stored === 'corrupt' ? profiles : rebase(stored, profiles, before, after);
       const active = activeId !== null && !write.some(p => p.id === activeId) ? (write[0]?.id ?? null) : activeId;
-      const r = await this.guarded(changed, () => this.inner.saveProfiles(write, active));
+      const r = await this.guarded(changed, () => this.inner.saveProfiles(write, active, stored === 'corrupt' ? [] : stored.map(p => p.id)));
       if (r.ok) this.known = after; // what the caller has seen, not what is stored
       return r;
     });
@@ -178,6 +190,9 @@ export class SyncingRepository implements SaveRepository {
    * adoptions, acknowledgements or the registration of a device.
    */
   pause(): void { this.active = false; }
+
+  /** Account handover waits until any old guest response has finished adopting. */
+  async quiesce(): Promise<void> { await this.starting; await this.running; await this.lock; }
 
   /** Become the network owner: first re-read everything other pages wrote to `bv.sync` meanwhile, then push what is marked. */
   resume(): Promise<void> {
@@ -318,6 +333,7 @@ export class SyncingRepository implements SaveRepository {
         if (!this.record(new Map([[server.key, { t, h }]]), true)) return false; // not durable: nothing changed, page replays
       }
       const local: SyncDoc = { key: server.key, body, updatedAt: t };
+      if (server.key.startsWith('profile:')) local.body = validateDoc(local)?.body ?? body;
       if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
       if (body === null && server.body === null) { // nothing to delete, keep the version
         if (!this.record(new Map([[server.key, { t: server.updatedAt, h: DEL }]]), false)) return false;
@@ -479,7 +495,8 @@ export class SyncingRepository implements SaveRepository {
       const r = raw.get(key)!;
       if (unusable(r)) continue; // stays marked; settle reports the push failing, so it backs off
       const body = r === null ? null : r.body;
-      if (!validateDoc({ key, body, updatedAt: 0 })) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
+      const normalized = validateDoc({ key, body, updatedAt: 0 });
+      if (!normalized) { this.blocked.add(key); continue; } // stays marked, reported via blockedKeys()
       this.blocked.delete(key);
       const h = docHash(key, body);
       const s = this.stamps.get(key);
@@ -494,7 +511,7 @@ export class SyncingRepository implements SaveRepository {
       }
       this.deferred.delete(key);
       if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
-      docs.push({ key, body, updatedAt: t });
+      docs.push({ key, body: key.startsWith('profile:') ? normalized.body : body, updatedAt: t });
     }
     if (stampsChanged) this.writeOutbox();
     return { sent, docs };
@@ -631,7 +648,7 @@ export class SyncingRepository implements SaveRepository {
     const r = this.readRaw([key]).get(key);
     if (unusable(r)) return null;
     const t = provenT(s, docHash(key, r === null ? null : r.body));
-    return t === undefined ? null : { key, body: r === null ? null : r.body, updatedAt: t };
+    return t === undefined ? null : validateDoc({ key, body: r === null ? null : r.body, updatedAt: t });
   }
 
   /** Marked keys whose local body fails validation: kept marked and skipped by every push until they change. */
@@ -649,6 +666,7 @@ export class SyncingRepository implements SaveRepository {
    * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
   private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
+    if (this.env.canAdopt?.() === false) return false;
     const current = local.raw;
     if (current === 'error') return false;
     const [kind, id] = split(doc.key);
@@ -670,7 +688,7 @@ export class SyncingRepository implements SaveRepository {
       const rest = profiles.filter(p => p.id !== id);
       const next = doc.body === null ? rest : [...rest, doc.body as Profile];
       if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
-      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? (rest[0]?.id ?? null) : activeId);
+      const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? (rest[0]?.id ?? null) : activeId, profiles.map(p => p.id));
       ok = r.ok;
     }
     if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h }); // confirmed in memory; the stored body proves it anyway
@@ -783,7 +801,7 @@ export class SyncingRepository implements SaveRepository {
   }
 }
 
-const snapshot = (profiles: Profile[]): Map<string, string> => new Map(profiles.map(p => [p.id, JSON.stringify(p)]));
+const snapshot = (profiles: Profile[]): Map<string, string> => new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
 const split = (key: DocKey): ['profile' | 'stats' | 'streak', string] => {
   const i = key.indexOf(':');
   return [key.slice(0, i) as 'profile' | 'stats' | 'streak', key.slice(i + 1)];

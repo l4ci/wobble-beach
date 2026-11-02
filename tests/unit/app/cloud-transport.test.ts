@@ -12,6 +12,17 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const doc: SyncDoc = { key: 'streak:2', body: { cur: 1, best: 3 }, updatedAt: 5 };
 
 describe('createTokenSource', () => {
+  it('223 guest backup remains independent of an account session cookie', async () => {
+    const calls: RequestInit[] = [];
+    const f = (async (url: string, init: RequestInit) => {
+      calls.push(init);
+      return url.endsWith('/devices') ? json(201, { deviceId: 'd', secret: 'guest' }) : json(200, { accepted: ['streak:2'], rejected: [] });
+    }) as unknown as typeof fetch;
+    const token = createTokenSource('/api', memKv(), f);
+    await fetchTransport('/api', token, f).push([doc]);
+    expect(calls).toHaveLength(2);
+    expect(calls.map(c => c.credentials)).toEqual(['omit', 'omit']);
+  });
   it('requests a device once, stores the secret and reuses it', async () => {
     const kv = memKv();
     const f = vi.fn(async () => json(201, { deviceId: 'd1', secret: 's3cret' }));

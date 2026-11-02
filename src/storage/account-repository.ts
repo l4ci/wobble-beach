@@ -1,0 +1,218 @@
+import { newProfileStats as newStatsFallback } from '../profile/model';
+import { KvRepository, type KeyValueStore } from './kv-repository';
+import type { SaveRepository, SaveResult } from './repository';
+import { normalizeCollection, type AccountCollection } from './account-protocol';
+import { decodeInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
+import { fromDocs, toDocs, projectProfile } from './sync-docs';
+import { decodeProfiles } from './profile-codec';
+import { DIFF } from '../config/difficulty';
+import { KEYS } from './keys';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
+
+export const ACCOUNT_STORE_KEY = 'bv.accounts.v1';
+export interface AccountEnvelope {
+  collection: AccountCollection; base: AccountCollection; revision: number; dirty: boolean; generation: number;
+  preferences: InputPreferences; activeId: string | null; deviceToken: string;
+}
+export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope> }
+export interface LocalCapture { collection: AccountCollection; preferences: InputPreferences; activeId: string | null; scope: string | null; epoch: number; generation: number }
+const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
+const freshPreferences = (): InputPreferences => ({ version: 1, choices: {}, recovery: {}, deleted: [] });
+export const collectionsEqual = (a: AccountCollection, b: AccountCollection): boolean => JSON.stringify(a) === JSON.stringify(b);
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const bad: SaveResult = { ok: false, reason: 'local' };
+
+/** Invalid persisted ownership never becomes a fresh guest namespace. */
+export function readAccountRoot(kv: KeyValueStore): AccountRoot {
+  const raw = kv.get(ACCOUNT_STORE_KEY); if (raw === null) return emptyRoot();
+  const r = JSON.parse(raw) as AccountRoot;
+  if (!r || typeof r.holdGuest !== 'boolean' || typeof r.guestLinked !== 'boolean' || Array.isArray(r.accounts) || r.version !== 1 || (r.scope !== null && typeof r.scope !== 'string') || !Number.isSafeInteger(r.epoch) || r.epoch < 0 || !r.accounts || typeof r.accounts !== 'object') throw new Error('account state invalid');
+  if (r.disabled === undefined) r.disabled = false;
+  if (typeof r.disabled !== 'boolean') throw new Error('cloud disable state invalid');
+  for (const env of Object.values(r.accounts)) {
+    const collection = normalizeCollection(env.collection), base = normalizeCollection(env.base);
+    if (!env || typeof env.dirty !== 'boolean' || (env.activeId !== null && typeof env.activeId !== 'string') || !collection || !base || !Number.isSafeInteger(env.revision) || env.revision < 1 || !Number.isSafeInteger(env.generation) || env.generation < 0 || typeof env.deviceToken !== 'string' || !env.deviceToken) throw new Error('account state invalid');
+    env.collection = collection; env.base = base; env.preferences = decodeInputPreferences(env.preferences);
+    if (env.dirty !== !collectionsEqual(collection, base)) throw new Error('account outbox invalid');
+    if (env.preferences.version !== 1) throw new Error('account preferences invalid');
+  }
+  if (r.scope !== null && !Object.prototype.hasOwnProperty.call(r.accounts, r.scope)) throw new Error('account scope missing');
+  return r;
+}
+export function guestCloudHeld(kv: KeyValueStore): boolean {
+  try { const r = readAccountRoot(kv); return r.disabled || r.holdGuest || r.guestLinked || r.scope !== null; } catch { return true; }
+}
+/** Caller holds the shared storage lock. A failed write must prevent a deletion request. */
+export function markCloudDisabled(kv: KeyValueStore): boolean {
+  try { const r = readAccountRoot(kv); if (!r.disabled || !r.holdGuest) { r.disabled = true; r.holdGuest = true; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); } return true; } catch { return false; }
+}
+function invalidate(preferences: InputPreferences, before: AccountCollection, after: AccountCollection): void {
+  const current = new Set(after.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key));
+  for (const doc of before) if (doc.key.startsWith('profile:') && doc.body !== null && !current.has(doc.key)) {
+    delete preferences.choices[doc.key]; delete preferences.recovery[doc.key];
+    if (!preferences.deleted.includes(doc.key)) preferences.deleted.push(doc.key);
+  }
+}
+interface Deps { guest: SaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
+
+/** Collection, revision/outbox, selected identity and its local input map share a single atomic commit. */
+export class AccountRepository implements SaveRepository {
+  private pinnedScope: string | null = null;
+  private pinnedEpoch = -1;
+  private writable = true;
+  private inputMigrationFailed = false;
+  private profilesBefore = new Map<string, string>();
+  private baseline: AccountCollection = [];
+  constructor(private readonly d: Deps) {
+    try { const r = readAccountRoot(d.kv); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.baseline = this.scope === null ? [] : clone(r.accounts[this.scope].collection); } catch { this.writable = false; }
+  }
+  get scope(): string | null { return this.pinnedScope; }
+  get epoch(): number { return this.pinnedEpoch; }
+  private matches(r: AccountRoot): boolean { return r.scope === this.scope && r.epoch === this.epoch; }
+  state(): AccountEnvelope | null { const r = readAccountRoot(this.d.kv); return this.scope === null ? null : clone(r.accounts[this.scope] ?? null); }
+  root(): AccountRoot { return readAccountRoot(this.d.kv); }
+  acknowledgeHydration(scope: string | null, epoch: number, generation?: number): boolean {
+    try { const r = this.root(); if (scope !== this.scope || epoch !== this.epoch || !this.matches(r) || (generation !== undefined && scope !== null && r.accounts[scope].generation !== generation)) return false; this.writable = true; this.baseline = scope === null ? [] : clone(r.accounts[scope].collection); return true; } catch { return false; }
+  }
+  refreshScope(): boolean {
+    const r = this.root(); if (this.matches(r)) return false;
+    this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; return true;
+  }
+  unreadChanges(): boolean {
+    if (this.scope === null) return false;
+    const state = this.state(); return !!state && !collectionsEqual(state.collection, normalizeCollection(this.baseline)!);
+  }
+  fenceWrites(): void { this.writable = false; }
+  private persist(r: AccountRoot): void { this.d.kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); }
+  inputsReady(): boolean {
+    try { return !this.inputMigrationFailed && (this.scope === null ? decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version : this.state()?.preferences.version) === 1; } catch { return false; }
+  }
+  disableCloud(): Promise<boolean> { return this.d.exclusive(async () => markCloudDisabled(this.d.kv)); }
+  async hold(): Promise<void> { await this.d.exclusive(async () => { const r = this.root(); if (!r.holdGuest) { r.holdGuest = true; this.persist(r); } }); }
+  private guestCapture(): LocalCapture {
+    const raw: Record<string, string> = {};
+    const identities = this.d.kv.get(KEYS.identities); if (identities !== null) raw[KEYS.identities] = identities;
+    const profiles = decodeProfiles(identities, null, this.d.genId).profiles;
+    const keys = new Set([...(this.d.kv.keys?.() ?? []), ...profiles.map(p => KEYS.stats(p.id)), ...[...DIFF.keys()].map(KEYS.streak)]);
+    for (const key of keys) if (/^bv\.(stats|streak)\./.test(key)) { const value = this.d.kv.get(key); if (value !== null) raw[key] = value; }
+    return { collection: normalizeCollection(toDocs(raw, 0))!, preferences: decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences,
+      activeId: this.d.kv.get(KEYS.activeProfile) || null, scope: null, epoch: this.epoch, generation: 0 };
+  }
+  capture(): Promise<LocalCapture> {
+    return this.d.exclusive(async () => {
+      const r = this.root(); if (!this.matches(r)) throw new Error('scope changed');
+      if (this.scope === null) return this.guestCapture();
+      const e = r.accounts[this.scope];
+      return clone({ collection: e.collection, preferences: e.preferences, activeId: e.activeId, scope: this.scope, epoch: this.epoch, generation: e.generation });
+    });
+  }
+  async activate(a: { accountId: string; collection: AccountCollection; revision: number; deviceToken: string; capture: LocalCapture; transferPreferences: boolean; reactivate?: boolean }): Promise<boolean> {
+    try { return await this.d.exclusive(async () => {
+      const r = this.root(); if (!this.matches(r) || a.capture.scope !== this.scope || a.capture.epoch !== this.epoch || this.inputMigrationFailed) return false;
+      if (r.disabled && (!a.reactivate || a.deviceToken === this.d.kv.get(KEYS.syncToken) || Object.values(r.accounts).some(e => e.deviceToken === a.deviceToken))) return false;
+      const current = this.scope === null ? this.guestCapture() : { ...r.accounts[this.scope], preferences: r.accounts[this.scope].preferences };
+      if (current.preferences.version !== 1 || !collectionsEqual(current.collection, a.capture.collection)) return false;
+      const collection = normalizeCollection(a.collection); if (!collection || !Number.isSafeInteger(a.revision) || a.revision < 1) return false;
+      const old = Object.prototype.hasOwnProperty.call(r.accounts, a.accountId) ? r.accounts[a.accountId] : undefined;
+      const preferences = clone(old?.preferences ?? (a.transferPreferences ? current.preferences : freshPreferences()));
+      invalidate(preferences, old?.collection ?? [], collection);
+      const ids = collection.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
+      const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
+      Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken }, enumerable: true, writable: true, configurable: true });
+      if (a.reactivate) r.disabled = false;
+      r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
+      this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; return true;
+    }); } catch { return false; }
+  }
+  async playAsGuest(): Promise<boolean> {
+    try { return await this.d.exclusive(async () => { const r = this.root(); if (!this.matches(r)) return false; r.scope = null; r.epoch++; r.holdGuest = r.guestLinked || r.disabled; this.persist(r); this.pinnedScope = null; this.pinnedEpoch = r.epoch; this.writable = false; return true; }); } catch { return false; }
+  }
+  async adoptIncoming(collection: AccountCollection, revision: number, generation: number): Promise<boolean> {
+    try { return await this.d.exclusive(async () => {
+      const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
+      const e = r.accounts[this.scope]; if (e.dirty || e.generation !== generation || revision < e.revision) return false;
+      const normalized = normalizeCollection(collection); if (!normalized) return false;
+      invalidate(e.preferences, e.collection, normalized); e.collection = normalized; e.base = normalized; e.revision = revision; e.generation++;
+      const ids = normalized.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
+      if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null;
+      r.epoch++; this.persist(r); this.pinnedEpoch = r.epoch; this.writable = false; return true;
+    }); } catch { return false; }
+  }
+  async acknowledgePush(collection: AccountCollection, revision: number, _generation: number): Promise<boolean> {
+    try { return await this.d.exclusive(async () => {
+      const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
+      const e = r.accounts[this.scope]; if (revision < e.revision) return false;
+      e.base = collection; e.revision = revision; e.dirty = !collectionsEqual(e.collection, collection); this.persist(r); return true;
+    }); } catch { return false; }
+  }
+  private virtual(e: AccountEnvelope): { repo: KvRepository; map: Record<string, string> } {
+    const settings = decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()); settings.inputPreferences = e.preferences;
+    const map = fromDocs(e.collection); map[KEYS.settings] = encodeSettings(settings); map[KEYS.activeProfile] = e.activeId ?? '';
+    return { map, repo: new KvRepository({ get: k => map[k] ?? null, set: (k, v) => { map[k] = v; }, remove: k => { delete map[k]; } }, this.d.genId) };
+  }
+  private async read<T>(run: (repo: SaveRepository) => Promise<T>, fallback: T): Promise<T> {
+    try { const r = this.root(); if (!this.matches(r)) return fallback; return await run(this.scope === null ? this.d.guest : this.virtual(r.accounts[this.scope]).repo); } catch { return fallback; }
+  }
+  private async write(run: (repo: SaveRepository) => Promise<SaveResult>): Promise<SaveResult> {
+    try {
+      if (!this.writable || !this.matches(this.root())) return bad;
+      if (this.scope === null) return await run(this.d.guest);
+      const result = await this.d.exclusive(async () => {
+        const r = this.root(); if (!this.writable || !this.matches(r) || this.scope === null) return bad;
+        const e = r.accounts[this.scope], { repo, map } = this.virtual(e);
+        const result = await run(repo); if (!result.ok) return result;
+        const projected = toDocs(map, 0);
+        // Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version.
+        for (const doc of e.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
+        const collection = normalizeCollection(projected); if (!collection) return bad;
+        const oldDocs = new Map(e.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
+        const baseline = new Map(this.baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
+        const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
+        const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
+        // A caller may compose edits to different records, but cannot overwrite a record it never read.
+        if (touched.some(key => oldDocs.get(key) !== baseline.get(key))) return bad;
+        if (!collectionsEqual(collection, e.collection)) { e.collection = collection; e.generation++; e.dirty = !collectionsEqual(collection, e.base); }
+        e.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
+        e.activeId = map[KEYS.activeProfile] || null; this.persist(r);
+        const touchedKeys = new Set(touched);
+        this.baseline = [...this.baseline.filter(doc => !touchedKeys.has(doc.key)), ...collection.filter(doc => touchedKeys.has(doc.key))];
+        return result;
+      });
+      if (result.ok) this.d.onWrite(); return result;
+    } catch { return bad; }
+  }
+  async initializeInputs(c: InputCapabilities): Promise<SaveResult> { const result = await this.write(r => r.initializeInputs?.(c) ?? Promise.resolve({ ok: true })); this.inputMigrationFailed = !result.ok; return result; }
+  setInputSelection(id: string | null, s: InputSelection): Promise<SaveResult> { return this.write(r => r.setInputSelection?.(id, s) ?? Promise.resolve(bad)); }
+  deleteInputSelection(id: string): Promise<SaveResult> { return this.write(r => r.deleteInputSelection?.(id) ?? Promise.resolve(bad)); }
+  loadSettings(defaults?: Settings): Promise<Settings | null> { return this.read(r => r.loadSettings(defaults), null); }
+  loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.d.guest.loadTourPlayers(); }
+  async saveSettings(s: Settings, tour: TourPlayerSeed[]): Promise<SaveResult> {
+    try {
+      if (!this.writable || !this.matches(this.root())) return bad;
+      // Settings stay device-wide; the guest's map must never be replaced with another account's choices.
+      const guest = await this.d.guest.loadSettings();
+      return await this.d.guest.saveSettings({ ...s, inputPreferences: guest?.inputPreferences ?? freshPreferences() }, tour);
+    } catch { return bad; }
+  }
+  async loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
+    const loaded = await this.read(r => r.loadProfiles(), { profiles: [], activeId: null });
+    try { if (this.scope !== null) this.baseline = clone(this.root().accounts[this.scope].collection); } catch { /* reads stay empty on corrupt state */ }
+    this.profilesBefore = new Map(loaded.profiles.map(p => [p.id, JSON.stringify(projectProfile(p))])); return loaded;
+  }
+  saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
+    const before = this.profilesBefore, mine = new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
+    return this.write(async r => {
+      if (this.scope === null || before.size === 0) return r.saveProfiles(profiles, activeId);
+      const stored = (await r.loadProfiles()).profiles;
+      const merged = stored.filter(p => !(before.has(p.id) && !mine.has(p.id)));
+      for (const p of profiles) if (before.get(p.id) !== mine.get(p.id)) { const i = merged.findIndex(q => q.id === p.id); if (i < 0) merged.push(p); else merged[i] = p; }
+      return r.saveProfiles(merged, activeId);
+    });
+  }
+  loadStats(id: string): Promise<ProfileStats> { return this.read(r => r.loadStats(id), { ...newStatsFallback() }); }
+  saveStats(id: string, s: ProfileStats): Promise<SaveResult> { return this.write(r => r.saveStats(id, s)); }
+  deleteStats(id: string): Promise<SaveResult> { return this.write(r => r.deleteStats(id)); }
+  loadStreak(level: number): Promise<Streak> { return this.read(r => r.loadStreak(level), { cur: 0, best: 0 }); }
+  saveStreak(level: number, s: Streak): Promise<SaveResult> { return this.write(r => r.saveStreak(level, s)); }
+}

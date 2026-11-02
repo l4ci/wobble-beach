@@ -1,3 +1,4 @@
+import { enAccount } from './account';
 import type { MsgKey } from '../../keys';
 import type { Msg } from '../../types';
 import { enMenu } from './menu';
@@ -7,4 +8,4 @@ import { enData } from './data';
 import { enMeta } from './meta';
 import { enOnline } from './online';
 
-export const en: Record<MsgKey, Msg> = { ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData, ...enOnline };
+export const en: Record<MsgKey, Msg> = { ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData, ...enOnline, ...enAccount };
