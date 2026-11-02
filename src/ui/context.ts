@@ -1,6 +1,6 @@
 import type { ScreenRouter } from './router';
 import { $ } from './dom';
-import type { Profile, ProfileRef, ProfileStats, Settings } from '../storage/types';
+import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
 import type { ScreenHandle } from './screens/types';

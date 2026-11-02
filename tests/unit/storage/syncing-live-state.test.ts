@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { SyncingRepository, TransportError } from '../../../src/storage/syncing-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 import { FakeEnv, MemoryTransport } from './memory-transport';
 
 const profile = (id: string, name = id): Profile => ({

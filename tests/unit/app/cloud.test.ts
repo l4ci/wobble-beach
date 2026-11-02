@@ -5,7 +5,7 @@ import { SyncingRepository } from '../../../src/storage/syncing-repository';
 import { newProfileStats } from '../../../src/profile/model';
 import { wins } from '../../../src/storage/sync-docs';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 import type { SyncDoc } from '../../../src/storage/sync-protocol';
 
 function memKv(init: Record<string, string> = {}): KeyValueStore & { data: Map<string, string> } {

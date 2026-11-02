@@ -9,10 +9,10 @@ import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { MatchState, Phase } from '../sim/types';
-import { defaultSkinRef } from '../storage/skin';
+import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
-import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../storage/types';
+import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 

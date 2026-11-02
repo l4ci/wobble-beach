@@ -1,4 +1,4 @@
-import type { TouchJump } from '../../storage/types';
+import type { TouchJump } from '../../config/types';
 import { insertBefore } from './types';
 
 const HTML = `<div id="ctrlhint" class="off">

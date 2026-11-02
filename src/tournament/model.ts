@@ -1,4 +1,4 @@
-import type { TourPlayerSeed } from '../storage/types';
+import type { TourPlayerSeed } from '../config/types';
 
 export interface TourPlayerStats { games: number; wins: number; points: number; touches: number; smashes: number; faults: number }
 export interface TourPlayer extends TourPlayerSeed { stats: TourPlayerStats }

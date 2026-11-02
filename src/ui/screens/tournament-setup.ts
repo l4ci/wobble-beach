@@ -1,6 +1,6 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import type { Profile } from '../../storage/types';
+import type { Profile } from '../../config/types';
 import { effectiveDevice, resolveActiveRef, resolveAutoDevice } from '../../profile/player-slots';
 import type { TourPlayer } from '../../tournament/model';
 import { newPlayerStats } from '../../tournament/model';

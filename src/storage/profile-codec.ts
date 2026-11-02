@@ -1,9 +1,9 @@
 import { COLORS } from '../data/colors';
 import { itemById, normInventory, ownedFromSkin } from '../data/items';
 import { newProfileStats } from '../profile/model';
-import { defaultSkinRef } from './skin';
+import { defaultSkinRef } from '../config/skin';
 import { normStats } from './stats-codec';
-import type { Device, Profile, ProfileStats, SkinRef } from './types';
+import type { Device, Profile, ProfileStats, SkinRef } from '../config/types';
 
 export { newProfileStats };
 

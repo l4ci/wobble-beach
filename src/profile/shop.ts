@@ -1,5 +1,5 @@
 import { FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, itemById, type Item } from '../data/items';
-import type { Profile, ProfileStats } from '../storage/types';
+import type { Profile, ProfileStats } from '../config/types';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 

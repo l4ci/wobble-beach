@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
 import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById } from '../../../src/data/items';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 
 const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
   id: 'p1', name: 'T', color: 'Blau', device: 'auto', ball: 'random', country: 'DE',

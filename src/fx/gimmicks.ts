@@ -1,6 +1,6 @@
 import { W } from '../config/constants';
 import type { Rng } from '../sim/rng';
-import type { FxFlags } from '../storage/types';
+import type { FxFlags } from '../config/types';
 import { sandSpray, spawnSplash, whaleBlowParticle } from './particles';
 import { retain, rnd, type FxState } from './state';
 

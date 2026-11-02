@@ -1,6 +1,6 @@
 import { itemById, type ItemSlot } from '../data/items';
-import { defaultSkinRef } from '../storage/skin';
-import type { Profile, SkinRef } from '../storage/types';
+import { defaultSkinRef } from '../config/skin';
+import type { Profile, SkinRef } from '../config/types';
 
 const slotOf = (id: string): ItemSlot | undefined => itemById(id)?.slot;
 
