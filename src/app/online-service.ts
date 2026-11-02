@@ -117,6 +117,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
   let inbox: HelloInbox | null = null;
 
+  /** Releases this attempt's resources; its caller owns generation fencing, timers and presentation state. */
+  function disposeAttemptResources(): void {
+    hs?.close(); hs = null;
+    closeSignaling();
+    link?.close(); link = null; linkAlive = false;
+    inbox?.dispose(); inbox = null;
+  }
+
   /** Quick match: ends an attempt whose link opened but never became a match. */
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   /** Background search, match found: counts `acceptLeft` down to the end of the window. */
@@ -151,10 +159,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function reset(): void {
     clearWatchdog();
     gen++;
-    hs?.close(); hs = null;
-    closeSignaling();
-    link?.close(); link = null; linkAlive = false; relinking = false;
-    inbox?.dispose(); inbox = null;
+    disposeAttemptResources();
+    relinking = false;
     ready = null; selfAccepted = false; peerAccepted = false;
     c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     c.rematch.mine = false; c.quick = false;
@@ -164,10 +170,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Ends the attempt in progress without touching what the screens show. */
   function dropAttempt(): void {
     clearWatchdog();
-    hs?.close(); hs = null;
-    closeSignaling();
-    link?.close(); link = null; linkAlive = false;
-    inbox?.dispose(); inbox = null;
+    disposeAttemptResources();
     ready = null; selfAccepted = false; peerAccepted = false;
   }
   function fail(g: number, e: unknown): void {
@@ -182,19 +185,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (c.background) { endBackground(e); return; }
     }
     c.phase = 'failed'; c.error = failureOf(e);
-    hs?.close(); hs = null;
-    closeSignaling();
-    link?.close(); link = null; linkAlive = false;
-    inbox?.dispose(); inbox = null;
+    disposeAttemptResources();
     d.changed();
   }
 
   /** The background search is over: a notice instead of an error screen, the bot match is not touched. */
   function endBackground(e: unknown): void {
-    hs?.close(); hs = null;
-    closeSignaling();
-    link?.close(); link = null; linkAlive = false;
-    inbox?.dispose(); inbox = null;
+    disposeAttemptResources();
     ready = null;
     const text = e instanceof QuickUnanswered ? t('online.bg.unanswered') : t(`online.err.${failureOf(e)}`);
     c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null; c.quick = false;
