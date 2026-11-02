@@ -44,7 +44,9 @@ legacy/                    Originaldatei (eingefroren, Referenz)
 
 ## Deploy
 
-Statischer Client per Docker Compose und Caddy (automatisches TLS). Nur `web`; API und Postgres kommen mit #10 T8 in denselben Stack.
+Client, API und Postgres per Docker Compose. `web` (Caddy) liefert `dist/` und leitet `/api/*` ohne Präfix an `api` (Fastify, `packages/server`), `db` ist Postgres 16. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
+
+Edge-Modus (Host mit eigenem Edge-Caddy, z. B. eve): die server-lokale Compose veröffentlicht `web` und `api` nur auf Loopback (`127.0.0.1:8092`, `127.0.0.1:8093:3000`), der Edge-Caddy leitet `/api/*` ohne Präfix an `8093`; `api` braucht `TRUST_PROXY=1`.
 
 Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, Ports 80/443 (TCP, 443 auch UDP) frei, DNS-A/AAAA-Eintrag der Domain zeigt auf den VPS.
 
@@ -52,7 +54,7 @@ Ersteinrichtung:
 
 ```
 git clone <repo-url> wobble-beach && cd wobble-beach
-cp deploy/.env.example deploy/.env      # SITE_ADDRESS=deine.domain eintragen
+cp deploy/.env.example deploy/.env      # SITE_ADDRESS und POSTGRES_PASSWORD eintragen
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 

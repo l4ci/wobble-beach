@@ -3,7 +3,11 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_API_ORIGIN: ${API_ORIGIN-/api}
     restart: unless-stopped
+    depends_on:
+      - api
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost}
     ports:
@@ -14,6 +18,43 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
+  # Fastify-API (packages/server). Nicht nach außen veröffentlicht: nur `web` (Caddy) erreicht sie als api:3000.
+  # Migrationen laufen beim Start. Im Edge-Modus (Edge-Caddy des Hosts) zusätzlich `ports: ["127.0.0.1:8093:3000"]`.
+  api:
+    build:
+      context: ..
+      dockerfile: packages/server/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
+      TRUST_PROXY: "1"
+    healthcheck:
+      # Jede HTTP-Antwort (auch 404) heißt: der Server lebt.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/nope').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wobble
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}
+      POSTGRES_DB: wobble
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wobble"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
   caddy_data:
   caddy_config:
+  pgdata:

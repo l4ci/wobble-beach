@@ -518,7 +518,8 @@ describe('SyncingRepository profiles and stats', () => {
     env.now = 9000;
     const { inventory, skin, country, ball, device, color, name, id } = profile('a', 'local');
     const reordered = { inventory, skin, country, ball, device, color, name, id, extra: 'dropped on load' } as Profile; // not the codec's shape
-    fail.get = k => k === 'bv.identities';
+    let reads = 0;
+    fail.get = k => k === 'bv.identities' && ++reads === 2; // the save's own snapshot reads fine; the proof read of the stored body fails
     expect(await repo.saveProfiles([reordered], 'a')).toEqual({ ok: true });
     fail.get = () => false;
     expect(JSON.parse(meta.m.get('bv.sync')!).stamps['profile:a']).toMatchObject({ t: 9000, pending: true });
@@ -932,7 +933,7 @@ describe('SyncingRepository races and failed adoption', () => {
     const { repo, transport, statuses, env } = setup({ meta: kv });
     transport.server.set('streak:2', { key: 'streak:2', body: { cur: 7, best: 8 }, updatedAt: 99999 });
     await repo.saveStreak(2, { cur: 1, best: 1 });
-    transport.failWith = new TransportError('x', 401);
+    transport.failWith = new TransportError('x', 413);
     await env.fire();
     expect(statuses).toEqual([{ kind: 'failing' }]);
     transport.failWith = null; broken = true;
@@ -1835,5 +1836,146 @@ describe('SyncingRepository with two instances over one store', () => {
     transport.pull = async since => { if (++calls > 1) throw netError(); return realPull(since); };
     await b.start(); // merges page 1 (cursor 1), then the network drops
     expect(syncOf(meta).cursor).toBe(2);
+  });
+});
+
+describe('SyncingRepository profile rebase', () => {
+  const stored = (meta: MapKv) => (JSON.parse(meta.m.get('bv.identities') ?? '[]') as Profile[]).map(p => `${p.id}:${p.name}`);
+
+  async function twoProfiles(brittle: ReturnType<typeof brittleKv>) {
+    const inner = new MemoryRepository(gid, brittle.kv);
+    const repo = new SyncingRepository(inner, brittle.kv, new MemoryTransport(), new FakeEnv());
+    await inner.saveProfiles([profile('p1'), profile('p2')], 'p1');
+    const loaded = await repo.loadProfiles();
+    return { repo, inner, loaded };
+  }
+
+  it.each([['bv.activeProfile'], ['bv.identities']])('refuses the save untouched when %s cannot be read after the caller loaded its snapshot', async key => {
+    const brittle = brittleKv();
+    const { repo, loaded } = await twoProfiles(brittle);
+    const sync = brittle.kv.m.get('bv.sync') ?? null;
+    const before = [JSON.stringify([...brittle.kv.m.entries()].sort())][0];
+    brittle.fail.get = k => k === key;
+    const edited = loaded.profiles.map(p => (p.id === 'p1' ? { ...p, name: 'renamed' } : p));
+    expect(await repo.saveProfiles(edited, 'p1')).toEqual({ ok: false, reason: 'local' });
+    brittle.fail.get = () => false;
+    expect(JSON.stringify([...brittle.kv.m.entries()].sort())).toBe(before); // documents and metadata unchanged
+    expect(brittle.kv.m.get('bv.sync') ?? null).toBe(sync);
+    expect(stored(brittle.kv)).toEqual(['p1:p1', 'p2:p2']);
+    // once readable again the edit goes through and keeps p2
+    expect((await repo.saveProfiles(edited, 'p1')).ok).toBe(true);
+    expect(stored(brittle.kv)).toEqual(['p1:renamed', 'p2:p2']);
+  });
+
+  it('an unchanged save with an unreadable active id does not wipe the stored list', async () => {
+    const brittle = brittleKv();
+    const { repo, loaded } = await twoProfiles(brittle);
+    brittle.fail.get = k => k === 'bv.activeProfile';
+    await repo.saveProfiles(loaded.profiles, 'p1');
+    brittle.fail.get = () => false;
+    expect(stored(brittle.kv)).toEqual(['p1:p1', 'p2:p2']);
+  });
+});
+
+describe('SyncingRepository across tabs', () => {
+  /** Browser-wide mutual exclusion: one section at a time over the shared store. */
+  const mutex = () => { let tail: Promise<unknown> = Promise.resolve(); return <T>(fn: () => Promise<T>): Promise<T> => { const r = tail.then(fn); tail = r.catch(() => {}); return r; }; };
+  const tab = (meta: MapKv, exclusive?: <T>(fn: () => Promise<T>) => Promise<T>) => {
+    const inner = new MemoryRepository(gid, meta);
+    const env = new FakeEnv();
+    return { inner, repo: new SyncingRepository(inner, meta, new MemoryTransport(), { clock: env.clock, schedule: env.schedule, exclusive }) };
+  };
+  const names = (meta: MapKv) => (JSON.parse(meta.m.get('bv.identities') ?? '[]') as Profile[]).map(p => `${p.id}:${p.name}`).sort();
+
+  it('concurrent profile edits in two tabs both survive', async () => {
+    const meta = mapKv();
+    const lock = mutex();
+    const a = tab(meta, lock), b = tab(meta, lock);
+    await a.inner.saveProfiles([profile('p1'), profile('p2')], 'p1');
+    const [la, lb] = [await a.repo.loadProfiles(), await b.repo.loadProfiles()];
+    const edit = (l: typeof la, id: string) => l.profiles.map(p => (p.id === id ? { ...p, name: `${id}-edited` } : p));
+    const [ra, rb] = await Promise.all([a.repo.saveProfiles(edit(la, 'p1'), 'p1'), b.repo.saveProfiles(edit(lb, 'p2'), 'p1')]);
+    expect([ra.ok, rb.ok]).toEqual([true, true]);
+    expect(names(meta)).toEqual(['p1:p1-edited', 'p2:p2-edited']);
+  });
+
+  it('a save in one tab and a stamp-bearing save in another keep both documents and marks', async () => {
+    const meta = mapKv();
+    const lock = mutex();
+    const a = tab(meta, lock), b = tab(meta, lock);
+    await Promise.all([a.repo.saveStreak(1, { cur: 1, best: 1 }), b.repo.saveStreak(1, { cur: 2, best: 2 }), b.repo.saveStats('p1', newProfileStats())]);
+    const sync = JSON.parse(meta.m.get('bv.sync')!) as { keys: string[] };
+    expect(sync.keys.sort()).toEqual(['stats:p1', 'streak:1']);
+    expect(await a.repo.loadStreak(1)).toEqual({ cur: 2, best: 2 });
+  });
+
+  /** Held-response scenarios: tab A pushes and waits for the reply while tab B (stamping at `bAt`) saves the same document. */
+  async function heldPush(bAt: number, serverDoc?: SyncDoc) {
+    const meta = mapKv();
+    const lock = mutex();
+    const transport = new MemoryTransport();
+    const a = tabWith(meta, lock, transport), b = tabWith(meta, lock, new MemoryTransport());
+    b.env.now = bAt;
+    if (serverDoc) transport.put(serverDoc);
+    await a.repo.saveStreak(1, { cur: 1, best: 1 });
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    let held!: () => void;
+    const reached = new Promise<void>(r => { held = r; });
+    transport.duringPush = async () => { held(); await gate; };
+    const pushing = a.repo.flush();
+    await reached; // the request is out, the reply is held
+    expect((await b.repo.saveStreak(1, { cur: 2, best: 2 })).ok).toBe(true);
+    release();
+    await pushing;
+    transport.duringPush = null;
+    return { meta, a, b, transport };
+  }
+  const tabWith = (meta: MapKv, exclusive: <T>(fn: () => Promise<T>) => Promise<T>, transport: MemoryTransport) => {
+    const inner = new MemoryRepository(gid, meta);
+    const env = new FakeEnv();
+    return { inner, env, repo: new SyncingRepository(inner, meta, transport, { clock: env.clock, schedule: env.schedule, exclusive }) };
+  };
+
+  it('an acknowledgement does not erase the mark and stamp another tab wrote for the same document meanwhile', async () => {
+    const { meta, a, transport } = await heldPush(2000);
+    expect(JSON.parse(meta.m.get('bv.sync')!).keys).toEqual(['streak:1']); // B's newer save is still to go out
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:1']).toMatchObject({ t: 2000 });
+    await a.repo.flush();
+    expect(transport.server.get('streak:1')).toMatchObject({ body: { cur: 2, best: 2 }, updatedAt: 2000 });
+    expect(JSON.parse(meta.m.get('bv.sync')!).keys ?? []).toEqual([]);
+  });
+
+  it('an adoption of a rejected push does not overwrite a newer save of another tab', async () => {
+    const { meta, a, transport } = await heldPush(9000, { key: 'streak:1', body: { cur: 7, best: 7 }, updatedAt: 5000 });
+    expect(await a.repo.loadStreak(1)).toEqual({ cur: 2, best: 2 }); // B's newer body stands
+    expect(JSON.parse(meta.m.get('bv.sync')!).keys).toEqual(['streak:1']);
+    await a.repo.flush();
+    expect(transport.server.get('streak:1')).toMatchObject({ body: { cur: 2, best: 2 }, updatedAt: 9000 });
+  });
+
+  it('every bv.sync mutation (seed, pull cursor, push, acknowledgement, adoption, reset) holds the shared lock', async () => {
+    const meta = mapKv();
+    const violations: string[] = [];
+    let holding = 0;
+    let tail: Promise<unknown> = Promise.resolve();
+    const exclusive = <T>(fn: () => Promise<T>): Promise<T> => { const r = tail.then(async () => { holding++; try { return await fn(); } finally { holding--; } }); tail = r.catch(() => {}); return r; };
+    const { get, set, remove } = meta;
+    meta.set = (k, v) => { if (k === 'bv.sync' && holding === 0) violations.push(`set ${k}`); set(k, v); };
+    meta.remove = k => { if (k === 'bv.sync' && holding === 0) violations.push(`remove ${k}`); remove(k); };
+    void get;
+    const transport = new MemoryTransport();
+    transport.pageSize = 1;
+    transport.put({ key: 'streak:0', body: { cur: 3, best: 3 }, updatedAt: 4000 });
+    transport.put({ key: 'streak:1', body: { cur: 4, best: 4 }, updatedAt: 4000 });
+    transport.put({ key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 99999 }); // newer than the local one: its push is rejected
+    const t = tabWith(meta, exclusive, transport);
+    await t.repo.saveStreak(2, { cur: 1, best: 1 });
+    await t.repo.saveProfiles([profile('p1')], 'p1');
+    await t.repo.start(); // seed, paged pull with cursor, push, acknowledgement, adoption
+    await t.repo.reset();
+    expect(JSON.parse(meta.m.get('bv.sync') ?? '{}').cursor).toBeUndefined();
+    expect(violations).toEqual([]);
+    expect(transport.pulls.length).toBeGreaterThan(1); // the cursor path ran
   });
 });

@@ -2,7 +2,7 @@ import { validateDoc } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
-import type { DocKey, SyncDoc } from '../store';
+import { QuotaError, type DocKey, type SyncDoc } from '../store';
 
 const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
@@ -44,7 +44,13 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
       if (v) valid.push(v);
       else if (d !== null && typeof d === 'object' && typeof (d as { key?: unknown }).key === 'string') invalid.push((d as { key: string }).key);
     }
-    const res = await store.upsert(device, valid);
+    let res;
+    try { res = await store.upsert(device, valid, { maxDocs: limits.maxDocsPerDevice, maxBytes: limits.maxBytesPerDevice }); }
+    catch (e) {
+      // Storage bound reached: nothing of this push was stored. The client backs off and keeps its local data.
+      if (e instanceof QuotaError) return reply.code(507).send({ error: 'quota' });
+      throw e;
+    }
     const out: PushReply = { accepted: res.accepted, rejected: res.rejected, invalid };
     return out;
   });
