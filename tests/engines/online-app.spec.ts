@@ -299,6 +299,35 @@ test.describe('online duel in the app', () => {
   }
   const checksumAt = (page: Page, tick: number) => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick);
 
+  test('settings return to the online pause menu and resume both sides with the same checksum', async ({ browser }) => {
+    const [a, b] = await runningMatch(browser);
+    await b.page.keyboard.press('Escape');
+    await shown(b.page, '#m-pause');
+    await b.page.click('#p-settings');
+    await shown(b.page, '#m-settings');
+    await expect.poll(() => phase(b.page)).toBe('paused-local');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Menü)');
+    const standing = await ticks(a.page);
+    await a.page.waitForTimeout(1000);
+    expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
+
+    await b.page.click('#m-settings-back');
+    await shown(b.page, '#m-pause');
+    await expect(b.page.locator('#m-step1')).toBeHidden();
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await b.page.click('#p-resume');
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#menu')).toHaveClass(/hidden/);
+      await expect(p.locator('#online-pause')).toBeHidden();
+      await expect.poll(() => phase(p)).toBe('playing');
+    }
+    const checkpoint = Math.ceil((Math.max(standing, await ticks(b.page)) + 60) / 300) * 300 - 1;
+    for (const p of [a.page, b.page]) await expect.poll(() => checksumAt(p, checkpoint), { timeout: 30_000 }).not.toBeNull();
+    expect(await checksumAt(a.page, checkpoint)).toBe(await checksumAt(b.page, checkpoint));
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('the other side opens the menu: "Gegner pausiert (Menü)", no setup in the pause menu, and it goes on after the resume', async ({ browser }) => {
     const [a, b] = await runningMatch(browser);
     await b.page.keyboard.press('Escape');
