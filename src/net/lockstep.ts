@@ -30,6 +30,11 @@ export interface Lockstep {
    * later, into the outbox again: after a new link, for what the old one lost. The other side drops what it has.
    */
   resendFrom(tick: number, checkpointsFrom?: number): void;
+  /**
+   * The frames of ticks `0..ticks-1` as the sim ran them, side 0 first, whichever side this is: the input log of the
+   * match. Throws for a tick that never ran (its frames are missing). A `-0` is stored as `0`, the way the wire has it.
+   */
+  framesThrough(ticks: number): [InputFrame, InputFrame][];
   /** Drains what is to be sent. */
   outbox(): NetMsg[];
   readonly state: LockstepState;
@@ -45,6 +50,9 @@ type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
 function mixFrame(hash: number, f: InputFrame): number {
   return [f.left ? 1 : 0, f.right ? 1 : 0, f.axis + 0, f.jump ? 1 : 0, f.jumpPressed ? 1 : 0, f.dragX === null ? NaN : f.dragX + 0].reduce(mix, hash);
 }
+
+/** A copy that a JSON round trip leaves equal: `-0` becomes `0`. */
+const plain = (f: InputFrame): InputFrame => ({ ...f, axis: f.axis + 0, dragX: f.dragX === null ? null : f.dragX + 0 });
 
 export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
   if (!Number.isInteger(delay) || delay < 0) throw new RangeError(`delay ${delay}`);
@@ -113,6 +121,15 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
     resendFrom(tick, checkpointsFrom = tick) {
       for (const t of [...local.keys()].filter(k => k >= tick).sort((a, b) => a - b)) queue.push({ t: 'input', tick: t, frame: local.get(t)! });
       for (const t of [...localSums.keys()].filter(k => k >= checkpointsFrom).sort((a, b) => a - b)) queue.push(localSums.get(t)!);
+    },
+    framesThrough(ticks) {
+      const out: [InputFrame, InputFrame][] = [];
+      for (let t = 0; t < ticks; t++) {
+        const frames = framesFor(t);
+        if (!frames) throw new Error(`tick ${t} has no frames`);
+        out.push([plain(frames[0]), plain(frames[1])]);
+      }
+      return out;
     },
     outbox() {
       const out = queue;

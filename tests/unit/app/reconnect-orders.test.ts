@@ -162,7 +162,7 @@ async function match() {
   const make = (side: Side, seed: number) => {
     const app: AppState = createAppState({ rng: seededRng(seed), ballStyleCount: 14 });
     const svc: OnlineService = createOnlineService({
-      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {},
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {}, download() {},
       net: { connectSignaling: () => net.connectSignaling(side), connectPeer },
     });
     return { app, svc, o: app.session.online, c: app.session.online.conn };

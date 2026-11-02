@@ -35,7 +35,7 @@ function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) 
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
   } as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(99), controls: () => [script(hold.tick++), IDLE], updateDecor() {}, sinks };
-  startOnline(app, { result: hs, side, channel: link.ends[side] });
+  startOnline(app, { result: hs, side, channel: link.ends[side], build: 'b' });
   return { app, deps, recorded, frames: () => hold.frame, hold };
 }
 
@@ -69,7 +69,7 @@ describe('online match from a handshake (AC-1, AC-2)', () => {
     const s = guest.app.session;
     s.level = 2; s.custom.on = true; s.turbo = false; s.setsMode = 1;
     const before = structuredClone({ level: s.level, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode });
-    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1] });
+    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1], build: 'b' });
     leaveOnline(guest.app);
     expect({ level: s.level, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }).toEqual(before);
     expect(s.mode).toBe('bot');
@@ -223,7 +223,7 @@ describe('start state (peers with different local history)', () => {
     m.bots[0].target = 123; m.bots[1].hitCd = 9; m.bots[0].plan = 'lob'; m.bots[1].noise = 0.7;
     m.blobs[0].wobV = 4; m.blobs[1].cd = 5; m.stats.rally = 8; m.trail.push({ x: 1, y: 2 });
     const ids = [m.blobs, m.blobs[0], m.ball, m.bots, m.stats, m.trail, m.blobs[0].cos];
-    startOnline(dirty.app, { result: result(), side: 0, channel: link.ends[0] });
+    startOnline(dirty.app, { result: result(), side: 0, channel: link.ends[0], build: 'b' });
     expect(checksumMatch(m)).toBe(checksumMatch(clean.app.session.match));
     expect([m.blobs, m.blobs[0], m.ball, m.bots, m.stats, m.trail, m.blobs[0].cos].every((o, i) => o === ids[i])).toBe(true);
     expect(m.trail).toEqual([]);
@@ -233,7 +233,7 @@ describe('start state (peers with different local history)', () => {
     const host = peer(0, link, result(), script(0)), guest = peer(1, link, result(), script(1));
     const m = guest.app.session.match;
     m.frame = 5000; m.autoRestart = 30; m.ball.ang = 1.2; m.bots[1].target = 321;
-    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1] });
+    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1], build: 'b' });
     play(link, [host, guest], ps => ps.every(p => ticks(p) >= 600 || p.app.session.online.phase === 'ended'), 30000, 600);
     for (const p of [host, guest]) expect(p.app.session.online.endReason).toBeNull();
     expect(checksumMatch(host.app.session.match)).toBe(checksumMatch(guest.app.session.match));

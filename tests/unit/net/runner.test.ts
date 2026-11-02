@@ -249,3 +249,30 @@ describe('dispose', () => {
     expect(p.runner.tick()).toBe(false);
   });
 });
+
+describe('stepped', () => {
+  it('counts the ticks that ran stepMatch: frozen ticks count in `ticks` only', () => {
+    const link = fakeLink({ seed: 1 });
+    const cfg = configFromRules(LOG.rules);
+    const peers = ([0, 1] as const).map(side => {
+      const rng = seededRng(LOG.seed);
+      const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
+      restartMatch(match, cfg, rng);
+      let frozen = false;
+      const runner = createRunner({
+        match, cfg, rng, channel: link.ends[side], lockstep: createLockstep({ side, delay: 2, checksumEvery: 30 }),
+        sampleLocal: () => IDLE, onDesync() {}, frozen: () => frozen,
+      });
+      return { runner, freeze: () => { frozen = true; } };
+    });
+    const run = (n: number) => { for (let i = 0; i < n * 4; i++) { link.advance(); for (const p of peers) p.runner.tick(); } };
+    run(50);
+    const [a] = peers;
+    expect(a.runner.stepped).toBe(a.runner.ticks);
+    const before = a.runner.stepped;
+    for (const p of peers) p.freeze();
+    run(20);
+    expect(a.runner.ticks).toBeGreaterThan(before);
+    expect(a.runner.stepped).toBe(before);
+  });
+});

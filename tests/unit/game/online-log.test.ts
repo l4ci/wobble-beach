@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
+import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { createHud } from '../../../src/game/hud-state';
+import { leaveOnline, startOnline } from '../../../src/game/online';
+import { onlineMatchLog, type OnlineLog } from '../../../src/game/online-log';
+import { gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
+import { createAppState, type AppState } from '../../../src/game/state';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { replayMatch } from '../../../src/sim/replay';
+import { seededRng } from '../../../src/sim/rng';
+import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
+import { fakeLink, type FakeLink } from '../net/fake-channel';
+
+const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+const TURBO_BO3: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
+const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6, gravity: 0.55, touches: 2, points: 5, sets: 3 } };
+/** Own mode to 5 points, one set, no lead: a match that ends by itself within a few thousand ticks. */
+const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
+const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] } });
+const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
+  ({ rules, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
+
+interface Peer { app: AppState; deps: TickDeps; recorded: number[] }
+
+function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Peer {
+  const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+  const recorded: number[] = [];
+  let tick = 0;
+  const script = (t: number): InputFrame => {
+    const right = (t + side * 37) % 90 < 45;
+    return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 };
+  };
+  const sinks = {
+    hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+    blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
+    onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
+      burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
+    }),
+    hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
+    buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
+  } as unknown as EffectSinks;
+  const deps: TickDeps = { rng: seededRng(99), controls: () => [script(tick++), IDLE], updateDecor() {}, sinks };
+  startOnline(app, { result: hs, side, channel: link.ends[side], build });
+  return { app, deps, recorded };
+}
+
+const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
+const phase = (p: Peer) => p.app.session.online.phase;
+function play(link: FakeLink, peers: Peer[], until: (p: Peer[]) => boolean, cap = 30000, maxTicks = Infinity): void {
+  for (let i = 0; i < cap && !until(peers); i++) { link.advance(); for (const p of peers) if (ticks(p) < maxTicks) tickGame(p.app, p.deps); }
+}
+const ended = (ps: Peer[]) => ps.every(p => phase(p) === 'ended');
+const logOf = (p: Peer): OnlineLog => {
+  const log = onlineMatchLog(p.app);
+  expect(log).not.toBeNull();
+  return log!;
+};
+const wire = (log: OnlineLog): OnlineLog => JSON.parse(JSON.stringify(log)) as OnlineLog;
+
+describe('the log of a running match (AC-1, AC-2)', () => {
+  it.each([['Turbo, best of 3', TURBO_BO3], ['own mode with another ball, gravity, touches and points', OWN_MODE]] as const)('%s: both sides log the same frames and the replay hits each side\'s checksum', (_, rules) => {
+    const link = fakeLink({ seed: 3, minLatency: 1, maxLatency: 3 });
+    const peers = [peer(0, link, result(rules)), peer(1, link, result(rules))];
+    expect(onlineMatchLog(peers[0].app)).toBeNull();   // a running match has no log yet
+    play(link, peers, ps => ps.every(p => ticks(p) >= 1000), 30000, 1000);
+    for (const p of peers) { p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left'; }   // the log is offered at the end; only the end is faked here
+    const [a, b] = peers.map(logOf) as [OnlineLog, OnlineLog];
+    expect(a.frames).toHaveLength(1000);
+    expect(a.frames).toEqual(b.frames);
+    expect([a.side, b.side]).toEqual([0, 1]);
+    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
+    for (const [log, p] of [[a, peers[0]], [b, peers[1]]] as const) {
+      expect(checksumMatch(replayMatch(log))).toBe(checksumMatch(p.app.session.match));
+      expect(log.end.checksum).toBe(checksumMatch(p.app.session.match));
+      expect(checksumMatch(replayMatch(wire(log)))).toBe(log.end.checksum);   // AC-2
+    }
+  });
+});
+
+describe('a match to its end (AC-3)', () => {
+  it('logs fewer frames than the runner ticked, and the replay ends over with the final score', () => {
+    const link = fakeLink({ seed: 5 });
+    const peers = [peer(0, link, result(SHORT)), peer(1, link, result(SHORT))];
+    play(link, peers, ended);
+    for (const p of peers) {
+      const log = logOf(p), runner = p.app.session.online.runner!;
+      expect(log.frames.length).toBeLessThan(runner.ticks);
+      expect(log.frames.length).toBe(runner.stepped);
+      const m = replayMatch(wire(log));
+      expect(m.phase).toBe('over');
+      expect(log.end).toMatchObject({ reason: 'over', desyncAt: null });
+      expect(m.score).toEqual(log.end.score);
+      expect(m.sets).toEqual(log.end.sets);
+      expect(m.setScores).toEqual(log.end.setScores);
+      expect(checksumMatch(m)).toBe(log.end.checksum);
+    }
+  });
+});
+
+describe('a desync (AC-4)', () => {
+  it('ends both sides within 60 ticks of the forged frame, with a log, without statistics', () => {
+    const FORGED = 400;
+    const tamper = (msg: NetMsg, from: 0 | 1): NetMsg =>
+      from === 1 && msg.t === 'input' && msg.tick === FORGED ? { ...msg, frame: { ...msg.frame, left: !msg.frame.left, axis: -msg.frame.axis } } : msg;
+    const link = fakeLink({ seed: 2, tamper });
+    const peers = [peer(0, link, result(TURBO_BO3)), peer(1, link, result(TURBO_BO3))];
+    play(link, peers, ended, 3000);
+    for (const p of peers) {
+      expect(p.app.session.online.endReason).toBe('desync');
+      expect(ticks(p)).toBeLessThanOrEqual(FORGED + 3 + 60);
+      const log = logOf(p);
+      expect(log.end.reason).toBe('desync');
+      expect(log.end.desyncAt).toBe(p.app.session.online.lockstep!.desyncAt);
+      expect(log.end.desyncAt).not.toBeNull();
+      expect(checksumMatch(replayMatch(wire(log)))).toBe(log.end.checksum);
+      expect(p.recorded).toEqual([]);
+    }
+  });
+});
+
+describe('other ends, leaving and a rematch (AC-5)', () => {
+  it.each(['left', 'abandoned', 'disconnected'] as const)('a match that ended %s has a log with that reason', reason => {
+    const link = fakeLink({ seed: 1 });
+    const peers = [peer(0, link, result(TURBO_BO3)), peer(1, link, result(TURBO_BO3))];
+    play(link, peers, ps => ps.every(p => ticks(p) >= 200), 30000, 200);
+    const o = peers[0].app.session.online;
+    o.phase = 'ended'; o.endReason = reason;
+    const log = logOf(peers[0]);
+    expect(log.end.reason).toBe(reason);
+    expect(checksumMatch(replayMatch(wire(log)))).toBe(checksumMatch(peers[0].app.session.match));
+  });
+  it('has no log without a match or after leaving', () => {
+    const link = fakeLink({ seed: 1 });
+    const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    expect(onlineMatchLog(app)).toBeNull();
+    const p = peer(0, link, result(TURBO_BO3));
+    p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left';
+    expect(onlineMatchLog(p.app)).not.toBeNull();
+    leaveOnline(p.app);
+    expect(onlineMatchLog(p.app)).toBeNull();
+  });
+  it('after a rematch the log holds the new seed and only the new frames', () => {
+    const link = fakeLink({ seed: 4 });
+    const first = result(SHORT), second = result(SHORT, { seed: 777 });
+    const peers = [peer(0, link, first), peer(1, link, first)];
+    play(link, peers, ended);
+    const old = logOf(peers[0]);
+    const link2 = fakeLink({ seed: 4 });
+    for (const [i, p] of peers.entries()) startOnline(p.app, { result: second, side: i as Side, channel: link2.ends[i]!, build: 'b1' });
+    play(link2, peers, ps => ps.every(p => ticks(p) >= 100), 30000, 100);
+    for (const p of peers) { p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left'; }
+    const log = logOf(peers[0]);
+    expect(log.seed).toBe(777);
+    expect(log.frames).toHaveLength(100);
+    expect(log.frames.length).toBeLessThan(old.frames.length);
+    expect(checksumMatch(replayMatch(wire(log)))).toBe(checksumMatch(peers[0].app.session.match));
+  });
+});
