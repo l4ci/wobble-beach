@@ -11,6 +11,7 @@ vi.mock('../../../src/app/host', async () => {
   const repo = new MemoryRepository(() => 'id');
   return {
     app, S: app.session, repo, canvas: {}, ctx: {}, fx: app.session.fx, streaks: app.session.streaks, tour: app.session.tour,
+    startCloud: vi.fn(async () => { calls.push('startCloud'); }),
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
   };
 });
@@ -60,7 +61,7 @@ describe('boot error boundary (#13 AC-3)', () => {
   it('läuft ohne Fehler bis zur Spielschleife und zeigt nichts an', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     await boot();
-    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop']);
+    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startCloud']);
     expect(err).not.toHaveBeenCalled();
     expect(shown).toHaveLength(0);
   });

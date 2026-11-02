@@ -8,6 +8,9 @@ COPY packages/server/package.json packages/server/
 COPY packages/shared/package.json packages/shared/
 RUN pnpm install --frozen-lockfile
 COPY . .
+# Leer = rein lokales Spiel; /api = Cloud-Sicherung über denselben Host.
+ARG VITE_API_ORIGIN=
+ENV VITE_API_ORIGIN=$VITE_API_ORIGIN
 RUN pnpm build
 
 FROM caddy:2-alpine

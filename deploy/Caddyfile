@@ -3,10 +3,10 @@
 	root * /srv
 	encode gzip zstd
 
-	# #10 T8: API-Proxy aktivieren, sobald der Service `api` im Compose-Stack existiert.
-	# handle /api/* {
-	# 	reverse_proxy api:3000
-	# }
+	# /api/* geht ohne Präfix an den api-Container (/api/sync -> /sync).
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
 
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"

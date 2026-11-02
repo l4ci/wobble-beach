@@ -7,7 +7,7 @@ import { view, resize } from '../render/view';
 import { drawFpsOverlay } from '../render/hud';
 import { audio } from '../audio/context';
 import { resolveActiveRef } from '../profile/player-slots';
-import { app, S, canvas, ctx, fx, streaks, tour, repo, applyColors, resetPositions } from './host';
+import { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
 import { profileById, applyProfileToPlayer1, refreshProfileButton } from './profile-service';
 import { reportBootFailure } from './boot-error';
@@ -47,4 +47,6 @@ async function bootSteps(): Promise<void> {
   resetPositions();
   if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   startLoop(step, draw, () => G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps) drawFpsOverlay(ctx, view, fpsShown, frameMs); });
+  // 6. Cloud-Sicherung im Hintergrund: der Start wartet nicht darauf, Fehler bleiben im Repository.
+  void startCloud();
 }

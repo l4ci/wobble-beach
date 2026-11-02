@@ -9,8 +9,8 @@ const BUILD = '/dist/index.html';
 // Screens are zero-size containers, so Playwright visibility is unreliable: check the router's `hidden` flag.
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
 
-async function playThroughMenus(page: Page, query = ''): Promise<void> {
-  await page.goto(BUILD + query);
+async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<void> {
+  await page.goto(build + query);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 
@@ -28,6 +28,9 @@ async function playThroughMenus(page: Page, query = ''): Promise<void> {
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
 }
+
+// Build with VITE_API_ORIGIN=/api (pnpm build:cloud): the API is unreachable, the game must start and play as usual.
+const CLOUD_BUILD = '/dist-cloud/index.html';
 
 test.describe('smoke', () => {
   // The real clock makes timing-dependent flows occasionally unstable on a loaded machine.
@@ -75,6 +78,17 @@ test.describe('smoke', () => {
     await shown(page, '#m-step1');
 
     expect(errors, errors.join('\n')).toEqual([]);
+  });
+
+  test('offline boot with a cloud build @desktop', async ({ page }) => {
+    const errors = collectErrors(page);
+    const hits: string[] = [];
+    await page.route('**/api/**', r => { hits.push(r.request().url()); return r.abort('internetdisconnected'); });
+    await playThroughMenus(page, '', CLOUD_BUILD);
+    await page.waitForTimeout(1500);
+    expect(hits.length).toBeGreaterThan(0); // the sync really tried
+    // The failed requests are logged by the browser as network errors; the game itself raised none.
+    expect(errors.filter(e => !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(e)), errors.join('\n')).toEqual([]);
   });
 
   test('touch stick drag moves the blob @mobile', async ({ page, browserName }) => {
