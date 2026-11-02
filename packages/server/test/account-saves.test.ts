@@ -1,0 +1,72 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+import { memoryAuthStore } from '../src/auth-store';
+import { loadAuthPolicy } from '../src/auth-config';
+import { normalizeCollection } from '@wobble/shared';
+import { DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountSaveLimits } from '../src/account-save-store';
+import { collection } from './account-saves-contract';
+const origin='https://wobble-beach.fun';
+const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+async function fixture(accountLimits:Partial<AccountSaveLimits>={}) {
+ const store=memoryStore();let token='';const auth=memoryAuthStore();const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});
+ await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}});
+ const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}});
+ const device=await store.createDevice(hash('device'));
+ const headers={origin,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken,authorization:'Bearer device'};
+ return {app,store,auth,device,headers,accountId:login.json().accountId};
+}
+describe('223 atomic account collections',()=>{
+ it('requires explicit adoption before replacing guest data and refuses stale account revisions',async()=>{
+  const f=await fixture();await f.store.upsert(f.device,[{key:'streak:1',body:{cur:2,best:3},updatedAt:10}]);
+  const response=await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local:[{key:'streak:1',body:{cur:4,best:5},updatedAt:0}],accountRevision:7,deviceRevision:0,choice:'local'}});
+  expect(response.statusCode).toBe(409);await f.app.close();
+ });
+});
+
+describe('223 account save routes',()=>{
+ it('requires both credentials, exposes candidates without mutation and uses typed linked guest denial',async()=>{
+  const f=await fixture();
+  expect((await f.app.inject({url:'/account/saves',headers:{authorization:'Bearer device'}})).statusCode).toBe(401);
+  expect((await f.app.inject({url:'/account/saves',headers:{cookie:f.headers.cookie}})).statusCode).toBe(401);
+  await f.store.upsert(f.device,[{...collection(1)[0],updatedAt:123}]);
+  const before=await f.app.inject({url:'/account/saves',headers:f.headers});expect(before.json()).toEqual({account:null,device:{collection:collection(1),revision:1,linked:false}});
+  const selected=await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});expect(selected.statusCode).toBe(200);expect(selected.json()).toEqual({collection:collection(2),revision:1});
+  for(const method of ['GET','POST'] as const){const result=await f.app.inject({method,url:'/sync',headers:{authorization:'Bearer device'},...(method==='POST'?{payload:{docs:collection(3)}}:{})});expect(result.statusCode).toBe(409);expect(result.json()).toEqual({error:'account-linked'});}
+  const snapshots=await f.app.inject({url:'/account/saves/snapshots',headers:f.headers});expect(snapshots.statusCode).toBe(200);expect(snapshots.json().snapshots).toHaveLength(2);await f.app.close();
+ });
+ it('applies revision CAS to writes/restore and protects every authenticated mutation from CSRF',async()=>{
+  const f=await fixture();await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
+  const snapshots=(await f.app.inject({url:'/account/saves/snapshots',headers:f.headers})).json().snapshots;
+  for(const [method,url,payload] of [['PUT','/account/saves',{collection:collection(2),revision:1}],['POST','/account/saves/select',{local:collection(2),accountRevision:1,deviceRevision:0,choice:'local'}],['POST','/account/saves/restore',{snapshotId:snapshots[0].id,revision:1,local:collection(2)}]] as const){
+   expect((await f.app.inject({method,url,payload,headers:{...f.headers,'x-csrf-token':''}})).statusCode).toBe(403);
+   expect((await f.app.inject({method,url,payload,headers:{...f.headers,origin:'https://evil.example'}})).statusCode).toBe(403);
+  }
+  expect((await f.app.inject({method:'PUT',url:'/account/saves',headers:f.headers,payload:{collection:collection(2),revision:1}})).statusCode).toBe(200);
+  expect((await f.app.inject({method:'PUT',url:'/account/saves',headers:f.headers,payload:{collection:collection(3),revision:1}})).statusCode).toBe(409);
+  expect((await f.app.inject({method:'POST',url:'/account/saves/restore',headers:f.headers,payload:{snapshotId:snapshots[0].id,revision:1,local:collection(3)}})).statusCode).toBe(409);
+  const restored=await f.app.inject({method:'POST',url:'/account/saves/restore',headers:f.headers,payload:{snapshotId:snapshots.find((s:{collection:unknown})=>JSON.stringify(s.collection)===JSON.stringify(collection(1))).id,revision:2,local:collection(3)}});expect(restored.statusCode).toBe(200);expect(restored.json()).toEqual({collection:collection(1),revision:3});await f.app.close();
+ });
+ it('normalizes projected identities, whole statistics and tombstones; rejects duplicates without partial writes',async()=>{
+  const f=await fixture();const local=[{key:'stats:p',body:{games:4},updatedAt:999},{key:'profile:p',body:{id:'p',name:'Player',device:'tilt',settings:{private:true}},updatedAt:2},{key:'streak:1',body:null,updatedAt:10}];
+  const invalid=await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local:[...local,local[0]],accountRevision:0,deviceRevision:0,choice:'local'}});expect(invalid.statusCode).toBe(400);expect((await f.store.accounts.read({accountId:f.accountId,sessionHash:hash(f.headers.cookie.split('=')[1]),now:Date.now},f.device)).account).toBeNull();
+  const chosen=await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local,accountRevision:0,deviceRevision:0,choice:'local'}});expect(chosen.statusCode).toBe(200);expect(chosen.json().collection).toEqual(normalizeCollection(local));
+  const archives=(await f.app.inject({url:'/account/saves/snapshots',headers:f.headers})).json().snapshots;expect(JSON.stringify(archives)).not.toContain('tilt');expect(JSON.stringify(archives)).not.toContain('private');await f.app.close();
+ });
+ it('permits a full collection larger than guest request bodies and bounds archive quota atomically',async()=>{
+  const f=await fixture();const local=normalizeCollection(Array.from({length:400},(_,i)=>({key:`profile:p${i}`,body:{id:`p${i}`,name:`Player${i}`},updatedAt:0})))!;expect(Buffer.byteLength(JSON.stringify(local))).toBeGreaterThan(65536);
+  expect((await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local,accountRevision:0,deviceRevision:0,choice:'local'}})).statusCode).toBe(200);await f.app.close();
+  const g=await fixture({maxSnapshots:1});await g.store.upsert(g.device,collection(1));expect((await g.app.inject({method:'POST',url:'/account/saves/select',headers:g.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}})).statusCode).toBe(507);
+  expect((await g.app.inject({url:'/account/saves',headers:g.headers})).json().device.linked).toBe(false);expect((await g.store.since(g.device,0,500)).docs).toEqual(collection(1));await g.app.close();
+ });
+});
+
+it('223 account routes refuse a different account cookie with an already-bound device, without leaking owner IDs',async()=>{
+ const f=await fixture();await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
+ await f.auth.issue({hash:hash('other-link'),email:'other@example.com',accountId:null,expiresAt:Date.now()+10000},Date.now());
+ const login=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token:'other-link'}});
+ const other={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};
+ for(const url of ['/account/saves','/account/saves/snapshots']){const response=await f.app.inject({url,headers:other});expect(response.statusCode).toBe(409);expect(response.json()).toEqual({error:'account-linked'});expect(response.body).not.toContain(f.accountId);}
+ await f.app.close();
+});

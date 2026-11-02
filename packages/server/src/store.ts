@@ -1,3 +1,5 @@
+import type { AccountDeletionStore } from './deletion-store';
+import type { AccountSaveStore } from './account-save-store';
 import type { DocKey, PushResult, SyncDoc } from '@wobble/shared';
 
 export type { DocKey, PushResult, SyncDoc };
@@ -12,6 +14,8 @@ export class QuotaError extends Error {}
 export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.body === null ? 0 : Buffer.byteLength(JSON.stringify(d.body)));
 
 export interface DocStore {
+  accounts: AccountSaveStore;
+  deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */
   createDevice(secretHash: string, maxDevices?: number): Promise<string>;
   deviceBySecretHash(hash: string): Promise<string | null>;
@@ -22,3 +26,6 @@ export interface DocStore {
 
 /** Reserved irreversible cloud denial response for account deletion; never retry as guest registration. */
 export interface CloudDeletedResponse { error: 'cloud-deleted' }
+
+export class CloudDeletedError extends Error { constructor(){super('cloud-deleted');} }
+export class CloudUnavailableError extends Error { constructor(){super('cloud-unavailable');} }

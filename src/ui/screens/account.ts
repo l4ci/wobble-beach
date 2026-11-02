@@ -111,7 +111,8 @@ export function mountAccount(root: HTMLElement, ctx: UiContext, back: () => void
     $('account-saves').hidden = !saves;
     if (saves) {
       const state = saves.view;
-      $('account-save-status').textContent = t(`account.save.${state.status}`);
+      $('account-save-status').textContent = t(`account.save.${state.status}`)
+        + (state.status === 'disabled' && !account.view.session ? ` ${t('account.save.disabledSignIn')}` : '');
       $('account-candidates').innerHTML = state.status === 'choose' || state.status === 'conflict'
         ? `<p>${esc(t('account.save.chooseHint'))}</p>` + state.candidates.map(candidate => `<div class="sect" data-candidate="${candidate.source}"><p><b>${esc(t(`account.save.source.${candidate.source}`))}</b></p><p>${esc(collectionSummary(candidate))}</p><button id="account-use-${candidate.source}" class="btn" data-source="${candidate.source}" ${state.busy ? 'disabled' : ''}>${esc(t(`account.save.use.${candidate.source}`))}</button></div>`).join('') : '';
       $('account-candidates').querySelectorAll<HTMLButtonElement>('[data-source]').forEach(button => button.addEventListener('click', () => { void saves.actions.select(button.dataset.source as 'local' | 'device' | 'account'); }));

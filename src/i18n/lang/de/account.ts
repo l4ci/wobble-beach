@@ -54,5 +54,6 @@ export const deAccount = {
   "account.cloud-deleted": "Die Cloud-Sicherung wurde gelöscht oder widerrufen. Lokale Kopien bleiben; ein automatischer Upload ist gesperrt.",
   "account.save.disabled": "Die Cloud wurde nach einem Löschversuch oder einer Widerrufsmeldung angehalten. Lokale Kopien bleiben. Eine neue Sicherung braucht deine ausdrückliche Auswahl.",
   "account.save.reactivate": "Cloud ausdrücklich neu verbinden",
-  "account.save.beforeRevision": "{source} · vor Stand {revision}"
+  "account.save.beforeRevision": "{source} · vor Stand {revision}",
+  "account.save.disabledSignIn": "Für eine neue Cloud-Sicherung musst du dich zuerst per E-Mail anmelden. Verbinde die Cloud danach ausdrücklich neu und wähle den zu sichernden Spielstand."
 } as const;

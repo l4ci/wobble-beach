@@ -54,5 +54,6 @@ export const enAccount = {
   "account.cloud-deleted": "The cloud backup was deleted or revoked. Local copies are preserved; automatic uploads are disabled.",
   "account.save.disabled": "Cloud sync was disabled after a deletion attempt or revocation notice. Local copies are preserved. A new backup requires your explicit choice.",
   "account.save.reactivate": "Explicitly reconnect cloud",
-  "account.save.beforeRevision": "{source} · before revision {revision}"
+  "account.save.beforeRevision": "{source} · before revision {revision}",
+  "account.save.disabledSignIn": "To create a new cloud backup, first sign in by email. Then explicitly reconnect cloud and choose the save to back up."
 } as const;

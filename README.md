@@ -88,6 +88,8 @@ Beim Verbinden zeigt die Kontoansicht die lokale Profilsammlung, die bisherige G
 
 Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückliche Bestätigung. Sie entfernt Konto, Sitzungen, offene Anmeldelinks und alle verknüpften Anwendungs-Cloud-Sicherungen einschließlich Wiederherstellungssicherungen. Lokale Kopien bleiben spielbar, die automatische Cloud-Sicherung bleibt abgeschaltet. Auch ein später wieder online gehendes Gerät darf seinen widerrufenen Geräteschlüssel nicht durch automatische Neuregistrierung ersetzen. Eine erneute Cloud-Aktivierung erfordert eine bewusste Nutzeraktion. Infrastrukturbackups und Versanddienstlogs liegen außerhalb dieser Anwendungstransaktion; deren reale Aufbewahrung ist vor Aktivierung zu dokumentieren.
 
+Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über eine neue E-Mail-Anmeldung, **Cloud ausdrücklich erneut verbinden** und die anschließende Spielstandauswahl. Auch bei gleicher E-Mail-Adresse entsteht eine neue Konto-ID. Ein anonymer Cloud-Neustart nach Kontolöschung wird derzeit nicht angeboten; lokales Gastspiel und die Sicherung zuvor nie verknüpfter Gastgeräte bleiben verfügbar.
+
 ### Separates Löschjournal und Wiederherstellung
 
 Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden.
@@ -128,6 +130,7 @@ docker run --rm -d --name wobble-accounts-pg-w2 \
   -e POSTGRES_DB=wobble_test_w2 -p 127.0.0.1:20410:5432 postgres:16-alpine
 docker exec wobble-accounts-pg-w2 pg_isready -U wobble_test -d wobble_test_w2
 DATABASE_URL=postgres://wobble_test:wobble_test@127.0.0.1:20410/wobble_test_w2 \
+RESTORE_PG_CONTAINER=wobble-accounts-pg-w2 \
   pnpm -F @wobble/server test:int
 SMTP_TEST_PORT=20402 pnpm -F @wobble/server exec vitest run test/smtp.test.ts
 pnpm build:cloud
@@ -136,6 +139,8 @@ docker stop wobble-accounts-pg-w2
 ```
 
 Diese Datenbank ist ausschließlich für Tests: Integrationstests löschen ihre Anwendungstabellen. Die Zugangsdaten oben sind wegwerfbare Testwerte. Erst nach erfolgreicher Bereitschaftsprüfung testen.
+
+`RESTORE_PG_CONTAINER` aktiviert zusätzlich den echten SQL-Backup-/Restore-Test mit `pg_dump` und `psql` aus diesem Container. Er erstellt eine weitere isolierte Datenbank, spielt einen Stand vor der Kontolöschung zurück, wendet das aktuelle externe Journal über die produktive Startprüfung an und prüft erneut Widerruf und Entfernung der Cloud-Daten. Die zusätzliche Datenbank und das Testjournal werden anschließend entfernt; keine Produktionsdatenbank verwenden.
 
 ## Doku
 
