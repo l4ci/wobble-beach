@@ -44,3 +44,19 @@ export const PALETTES: Record<ColorName, Palette> = {
 export function paletteFor(fill: string): Palette {
   return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES.Orange;
 }
+
+/** Haarfarbe als Füll- und Konturfarbe eines Teils. Auch Variantenfarbe (`Tint`) von Items. */
+export interface HairTint { fill: string; edge: string }
+
+/** Standardhaarfarbe (Braun): so zeichnen Frisuren und Schnurrbärte ohne Variante. */
+export const HAIR_BASE: HairTint = { fill: '#7a4a22', edge: '#33200e' };
+
+/** Haarfarben als Varianten; Frisuren und Schnurrbärte teilen sie, damit Haar und Bart zusammenpassen. Eigene Tints, weil die Spielerpaletten kein brauchbares Haar-Schwarz oder -Blond haben. */
+export const HAIR_TINTS: Readonly<Record<string, HairTint>> = {
+  schwarz: { fill: '#2a2620', edge: '#0d0b09' },
+  blond: { fill: '#e8c35a', edge: '#9a7a1c' },
+  rot: { fill: '#c4531f', edge: '#6e2a0c' },
+  grau: { fill: '#b9bec6', edge: '#6b7280' },
+  blau: { fill: '#3f8ff0', edge: '#164a94' },
+  rosa: { fill: '#ff7ab8', edge: '#a8306c' },
+};

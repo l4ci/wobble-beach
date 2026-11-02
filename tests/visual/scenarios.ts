@@ -104,6 +104,21 @@ const openShop = async (page: Page) => {
   await expectShown(page, '#m-shop');
 };
 
+type SkinSel = { id: string; parts: string[] };
+const pair = (a: string[], b: string[]): [SkinSel, SkinSel] => [{ id: 'bumps', parts: a }, { id: 'plain', parts: b }];
+/** Frisuren in Variantenfarben, einmal ohne und einmal mit Kappe; Schnurrbärte, davon einer mit Sonnenbrille. */
+const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
+  { name: 'wobble-hair-a', skins: pair(['shorthair'], ['sidepart:blond']) },
+  { name: 'wobble-hair-b', skins: pair(['curls:rot'], ['mohawk:schwarz']) },
+  { name: 'wobble-hair-c', skins: pair(['longhair:grau'], ['bun:blond']) },
+  { name: 'wobble-hair-cap-a', skins: pair(['shorthair', 'cap'], ['sidepart:blond', 'cap:rot']) },
+  { name: 'wobble-hair-cap-b', skins: pair(['curls:rot', 'cap'], ['mohawk:schwarz', 'cap:gelb']) },
+  { name: 'wobble-hair-cap-c', skins: pair(['longhair:grau', 'cap'], ['bun:blond', 'cap:lila']) },
+  { name: 'wobble-mustache-a', skins: pair(['walrus'], ['handlebar:schwarz']) },
+  { name: 'wobble-mustache-b', skins: pair(['pencil:rot'], ['chevron:blond']) },
+  { name: 'wobble-mustache-c', skins: pair(['fumanchu:grau', 'sunglasses'], ['walrus:schwarz', 'sunglasses:gelb', 'shorthair:schwarz']) },
+];
+
 export const SCENARIOS: Scenario[] = [
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
@@ -360,6 +375,20 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 1);
         },
       },
+      // #126/#127: alle Frisuren (ohne und mit Kappe) und alle Schnurrbärte, je zwei Blobs pro Szenario; nur Desktop, die Geometrie ist viewportunabhängig.
+      ...(viewport === 'desktop' ? HAIR_SCENARIOS.map(({ name, skins }): Scenario => ({
+        ...base, name,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate((s) => {
+            window.__wbDebug!.setSkins(s);
+            window.__wbDebug!.setFaces(['cheer', 'smash']);
+          }, skins);
+          await tick(page, 1);
+        },
+      })) : []),
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

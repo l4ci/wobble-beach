@@ -1,7 +1,7 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { ITEMS, itemById, type ItemSlot, type Tint } from '../../data/items';
-import { paletteFor } from '../../data/colors';
+import { HAIR_BASE, paletteFor } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
 import type { SkinRef } from '../../storage/types';
@@ -22,7 +22,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
-/** Tabs ohne Items blendet render() aus (Haar und Mund haben noch keine). */
+/** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
 const SLOTS: readonly { slot: ItemSlot; label: string; ic: string }[] = [
   { slot: 'headShape', label: 'Kopfform', ic: '🥚' },
   { slot: 'hair', label: 'Haar', ic: '💇' },
@@ -32,9 +32,9 @@ const SLOTS: readonly { slot: ItemSlot; label: string; ic: string }[] = [
   { slot: 'waist', label: 'Hüfte', ic: '🌺' },
 ];
 
-const PART_LABEL: Record<string, string> = { bumps: 'Noppen', plain: 'Glatt', sunglasses: 'Sonnenbrille', cap: 'Kappe', headband: 'Stirnband', napoleon: 'Zweispitz', crown: 'Krone', pirate: 'Piratenhut', bikehelmet: 'Fahrradhelm', soldierhelmet: 'Soldatenhelm', wizard: 'Zauberhut', lei: 'Blumenkette', piratebelt: 'Piratengürtel', leatherbelt: 'Ledergürtel' };
+const PART_LABEL: Record<string, string> = { bumps: 'Noppen', plain: 'Glatt', sunglasses: 'Sonnenbrille', cap: 'Kappe', headband: 'Stirnband', napoleon: 'Zweispitz', crown: 'Krone', pirate: 'Piratenhut', bikehelmet: 'Fahrradhelm', soldierhelmet: 'Soldatenhelm', wizard: 'Zauberhut', lei: 'Blumenkette', piratebelt: 'Piratengürtel', leatherbelt: 'Ledergürtel', shorthair: 'Kurzhaar', sidepart: 'Seitenscheitel', curls: 'Locken', mohawk: 'Irokese', longhair: 'Langhaar', bun: 'Dutt', walrus: 'Walrossbart', handlebar: 'Zwirbelbart', pencil: 'Menjoubärtchen', chevron: 'Oberlippenbart', fumanchu: 'Fu-Manchu' };
 /** Farbe des Basis-Punkts: die Standardfarbe, die das Teil ohne Variante zeichnet. */
-const BASE_DOT: Record<string, string> = { sunglasses: '#1b1b22', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43', piratebelt: '#d63a3a', leatherbelt: '#c58b4a' };
+const BASE_DOT: Record<string, string> = { sunglasses: '#1b1b22', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43', piratebelt: '#d63a3a', leatherbelt: '#c58b4a', shorthair: HAIR_BASE.fill, sidepart: HAIR_BASE.fill, curls: HAIR_BASE.fill, mohawk: HAIR_BASE.fill, longhair: HAIR_BASE.fill, bun: HAIR_BASE.fill, walrus: HAIR_BASE.fill, handlebar: HAIR_BASE.fill, pencil: HAIR_BASE.fill, chevron: HAIR_BASE.fill, fumanchu: HAIR_BASE.fill };
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */

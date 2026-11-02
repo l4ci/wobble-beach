@@ -17,6 +17,17 @@ Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten 
 | bikehelmet | head-top | 100 | rot, gelb, lila | 60 |
 | soldierhelmet | head-top | 100 | grau, braun | 60 |
 | wizard | head-top | 100 | blau, rot, gelb | 60 |
+| shorthair | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| sidepart | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| curls | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| mohawk | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| longhair | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| bun | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| walrus | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| handlebar | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| pencil | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| chevron | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
+| fumanchu | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
 | lei | waist | 100 | rot, gelb, lila | 60 |
 | piratebelt | waist | 100 | blau, lila, gelb | 60 |
 | leatherbelt | waist | 100 | schwarz, braun | 60 |

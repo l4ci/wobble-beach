@@ -1,4 +1,4 @@
-import { PALETTES, type ColorName } from './colors';
+import { HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../storage/types';
 
 export interface Tint { fill: string; edge: string }
@@ -18,6 +18,8 @@ const LEATHER_TINTS: Readonly<Record<string, Tint>> = {
   schwarz: { fill: '#2a2620', edge: '#0d0b09' },
   braun: { fill: '#7a4a22', edge: '#33200e' },
 };
+
+const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
 
 const tintOf = (variant: string, own?: Readonly<Record<string, Tint>>): Tint => {
   if (own?.[variant]) return own[variant];
@@ -42,6 +44,8 @@ export const ITEMS: readonly Item[] = [
   ...partItems('bikehelmet', 'head-top', ['rot', 'gelb', 'lila']),
   ...partItems('soldierhelmet', 'head-top', ['grau', 'braun']),
   ...partItems('wizard', 'head-top', ['blau', 'rot', 'gelb']),
+  ...['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'].flatMap((part) => partItems(part, 'hair', HAIR_VARIANTS, HAIR_TINTS)),
+  ...['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'].flatMap((part) => partItems(part, 'mouth', HAIR_VARIANTS, HAIR_TINTS)),
   ...partItems('lei', 'waist', ['rot', 'gelb', 'lila']),
   ...partItems('piratebelt', 'waist', ['blau', 'lila', 'gelb']),
   ...partItems('leatherbelt', 'waist', ['schwarz', 'braun'], LEATHER_TINTS),
