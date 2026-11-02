@@ -1,11 +1,12 @@
 import { PALETTES } from '../../data/colors';
 import { ITEMS, type Item } from '../../data/items';
 import { buildBodyPath } from './body';
-import { drawFace } from './face';
+import { drawFace, type FaceKind } from './face';
 import { fitViolations, SLOT_FRAMES, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';
-import { partForItem, PARTS } from './registry';
+import { eyesForItem, partForItem, PARTS } from './registry';
+import { EYE_STYLES } from './eyes';
 import type { Anchor, PartFrame } from './types';
 
 /** Verformungszustände des Blobs (Eingaben von `blobGeometry`): Ruhe, Streckung, Stauchung, Neigung, Schrumpfen, Mischung. */
@@ -21,6 +22,7 @@ export const SHEET_STATES = [
 
 const TILE = 128, VIEW_PAD = 10, PAD = 8, HEAD_H = 18, LABEL_H = 16, S = 2;
 const COLS = SHEET_STATES.length;
+export const SHEET_EXPRESSIONS: readonly FaceKind[] = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -45,12 +47,13 @@ export function tileView(anchor: Anchor): TileView {
 }
 type Geom = ReturnType<typeof blobGeometry>;
 
-function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: string, g: Geom, idx: 0 | 1): void {
+function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: string, g: Geom, idx: 0 | 1,
+  kind: FaceKind = 'neutral', gaze = 0, glasses = false): void {
   const palette = PALETTES.Orange, part = item ? partForItem(item.id) : undefined;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TILE, TILE); ctx.clip();
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, TILE, TILE);
-  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot as Anchor), k = TILE / v.size;
+  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = TILE / v.size;
   ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
@@ -58,20 +61,29 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   ctx.fillStyle = palette.base; ctx.fill();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
-  const frames = anchorFrames(g, 0, 0, idx, palette, 0);
-  drawFace(ctx, frames['eye-line'], 'neutral', idx);
+  const frames = anchorFrames(g, 0, 0, idx, palette, gaze);
+  drawFace(ctx, frames['eye-line'], kind, idx, item ? eyesForItem(item.id) : undefined);
   if (part) part.draw(ctx, frames[part.anchor]);
+  if (glasses) PARTS.sunglasses.draw(ctx, frames['eye-line']);
   ctx.restore();
 }
 
 /** Gezeichnete Fläche eines Teils in Anker-Koordinaten (alpha > 0), ohne Verformung; `null` wenn nichts gezeichnet wird. */
-export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1): Box | null {
-  const part = partForItem(item.id); if (!part) return null;
+export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKind = 'neutral'): Box | null {
+  const part = partForItem(item.id), eyes = eyesForItem(item.id); if (!part && !eyes) return null;
   const N = 400, C = N / 2, cv = ctx.canvas;
   cv.width = N; cv.height = N;
   ctx.clearRect(0, 0, N, N);
   const f: PartFrame = { x: C, y: C, scale: 1, rot: 0, palette: PALETTES.Orange, gaze: 0, facing };
-  part.draw(ctx, f);
+  if (eyes) {
+    ctx.save(); ctx.translate(C, C);
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.translate(side * 8, 0);
+      eyes.draw(ctx, kind, side, facing * 1.5, 0, { ...f, tint: eyes.tint });
+      ctx.restore();
+    }
+    ctx.restore();
+  } else part!.draw(ctx, f);
   const d = ctx.getImageData(0, 0, N, N).data;
   let x0 = N, y0 = N, x1 = -1, y1 = -1;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
@@ -92,23 +104,28 @@ export const itemsOfPart = (partId: string): Item[] => ITEMS.filter((i) => i.par
 /** Kontaktbogen eines Teils (Verformung × Blickrichtung × Kopfform, danach alle Varianten) samt Passform-Prüfung. */
 export function renderSheet(partId: string, doc: Document = document): SheetResult {
   if (partId in HEAD_SHAPES) return renderHeadShapeSheet(partId, doc);
-  if (!(partId in PARTS)) throw new Error(`Teil "${partId}" fehlt in PARTS (registry.ts)`);
+  const isEyes = partId in EYE_STYLES;
+  if (!(partId in PARTS) && !isEyes) throw new Error(`Teil "${partId}" fehlt in PARTS/EYE_STYLES (registry.ts)`);
   const items = itemsOfPart(partId);
   if (!items.length) throw new Error(`Teil "${partId}" hat kein Item in ITEMS (data/items.ts, partItems)`);
   const base = items[0];
-  if (PARTS[partId].anchor !== base.slot) throw new Error(`Teil "${partId}": Anker "${PARTS[partId].anchor}" passt nicht zum Slot "${base.slot}" des Items`);
+  const anchor = isEyes ? 'eye-line' : PARTS[partId].anchor;
+  if (isEyes ? base.slot !== 'eyes' : anchor !== base.slot) throw new Error(`Teil "${partId}": Anker "${anchor}" passt nicht zum Slot "${base.slot}" des Items`);
 
   const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const issues: FitIssue[] = [], box: Record<string, Box | null> = {};
   for (const facing of [1, -1] as const) {
-    const b = measureDrawn(probe, base, facing);
+    const bounds = (isEyes ? SHEET_EXPRESSIONS : ['neutral'] as const).map(kind => measureDrawn(probe, base, facing, kind));
+    const drawn = bounds.filter((b): b is Box => b !== null);
+    const b = drawn.length ? { x0: Math.min(...drawn.map(b => b.x0)), y0: Math.min(...drawn.map(b => b.y0)),
+      x1: Math.max(...drawn.map(b => b.x1)), y1: Math.max(...drawn.map(b => b.y1)) } : null;
     box[facing === 1 ? 'rechts' : 'links'] = b;
-    const messages = fitViolations(b, SLOT_FRAMES[PARTS[partId].anchor]);
+    const messages = fitViolations(b, SLOT_FRAMES[anchor]);
     if (messages.length) issues.push({ item: partId, facing, box: b, messages });
   }
 
   const shapeIds = Object.keys(HEAD_SHAPES);
-  const rowsA = shapeIds.length * 2, rowsB = Math.ceil((items.length * 2) / COLS);
+  const rowsA = shapeIds.length * 2, rowsB = isEyes ? items.length * 2 + 2 : Math.ceil((items.length * 2) / COLS);
   const W = PAD + COLS * (TILE + PAD), rowH = TILE + LABEL_H + PAD;
   const H = HEAD_H + (rowsA + rowsB) * rowH + HEAD_H + PAD;
   const cv = doc.createElement('canvas'); cv.width = W * S; cv.height = H * S;
@@ -124,13 +141,37 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     SHEET_STATES.forEach((s, c) => {
       const g = blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0);
       const x = PAD + c * (TILE + PAD);
-      tile(ctx, x, y, base, shapeId, g, idx);
+      tile(ctx, x, y, base, shapeId, g, idx, 'neutral', isEyes && idx === 1 ? Math.PI : 0);
       label(`${shapeId} ${idx === 0 ? '▶' : '◀'} ${s.label}`, x, y + TILE + 2);
     });
     y += rowH;
   }
-  ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('Varianten (Ruhe, Kopfform bumps; ▶ blickt rechts, ◀ blickt links)', PAD, y - 4 + 0); y += HEAD_H - 2;
+  ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText(isEyes ? 'Varianten × 5 Ausdrücke; Sonnenbrille; Blickziele' : 'Varianten (Ruhe, Kopfform bumps; ▶ blickt rechts, ◀ blickt links)', PAD, y - 4);
+  y += HEAD_H - 2;
   const g0 = blobGeometry({ wob: 0, wobT: 0, sway: 0, shrinkT: 0 }, 0, 0);
+  if (isEyes) {
+    for (const it of items) for (const idx of [0, 1] as const) {
+      SHEET_EXPRESSIONS.forEach((kind, c) => {
+        const x = PAD + c * (TILE + PAD);
+        tile(ctx, x, y, it, 'bumps', g0, idx, kind, idx === 0 ? 0 : Math.PI);
+        label(`${it.id} ${idx === 0 ? '▶' : '◀'} ${kind}`, x, y + TILE + 2);
+      });
+      const x = PAD + 5 * (TILE + PAD);
+      tile(ctx, x, y, it, 'bumps', g0, idx, 'neutral', idx === 0 ? 0 : Math.PI, true);
+      label(`${it.id} + sunglasses`, x, y + TILE + 2);
+      y += rowH;
+    }
+    for (const idx of [0, 1] as const) {
+      [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach((gaze, c) => {
+        const x = PAD + c * (TILE + PAD);
+        tile(ctx, x, y, base, 'bumps', g0, idx, 'neutral', gaze);
+        label(`${idx === 0 ? '▶' : '◀'} Blick ${['rechts', 'unten', 'links', 'oben'][c]}`, x, y + TILE + 2);
+      });
+      y += rowH;
+    }
+    return { canvas: cv, issues, box };
+  }
   items.forEach((it, n) => {
     for (const idx of [0, 1] as const) {
       const k = n * 2 + idx, x = PAD + (k % COLS) * (TILE + PAD), yy = y + Math.floor(k / COLS) * rowH;

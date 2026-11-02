@@ -20,7 +20,7 @@ describe('fitViolations', () => {
     expect(fitViolations(null, FRAME)).toHaveLength(1);
   });
   it('definiert einen nicht-leeren Rahmen je Slot', () => {
-    for (const slot of ITEM_SLOT_ORDER.filter((s) => s !== 'headShape')) {
+    for (const slot of ITEM_SLOT_ORDER.filter((s) => s !== 'headShape' && s !== 'eyes')) {
       const f = SLOT_FRAMES[slot as keyof typeof SLOT_FRAMES];
       expect(f.x1 - f.x0, slot).toBeGreaterThan(0);
       expect(f.y1 - f.y0, slot).toBeGreaterThan(0);
