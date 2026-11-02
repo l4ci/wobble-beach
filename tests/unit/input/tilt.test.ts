@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createTilt, tiltAngle, tiltAxis, type TiltSource } from '../../../src/input/tilt';
+import { createTilt, tiltAngle, tiltAxis, tiltFullDeg, type TiltSource } from '../../../src/input/tilt';
 import { newPlayerInput, type InputHost } from '../../../src/input/types';
 import type { Device } from '../../../src/config/types';
 
@@ -38,6 +38,7 @@ describe('tiltAngle', () => {
 });
 
 function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'granted' | 'denied' | 'none'; orientation?: string; tournament?: boolean } = {}) {
+  let sensitivity = 5;
   let phase = opts.phase ?? 'menu';
   let orientation = opts.orientation ?? 'landscape-primary';
   let onEvent: (e: { beta: number | null; gamma: number | null }) => void = () => {};
@@ -46,6 +47,7 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
   const devs = opts.devs ?? ['tilt', 'auto'];
   const host = {
     env: { devs, isBot: (i: number) => !opts.tournament && i === 1, twoHumans: () => !!opts.tournament, localCoop: () => false },
+    tiltSensitivity: () => sensitivity,
     menuOpen: () => false,
     phase: () => phase,
   } as unknown as InputHost;
@@ -63,6 +65,7 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
   const t = createTilt({ host, inputs }, source, s => states.push(s));
   return {
     t, inputs, states, requestPermission,
+    setSensitivity: (v: number) => { sensitivity = v; },
     angle: (beta: number) => onEvent({ beta, gamma: 0 }),
     setPhase: (p: string) => { phase = p; },
     setOrientation: (o: string) => { orientation = o; },
@@ -197,5 +200,40 @@ describe('createTilt', () => {
     c.angle(0); c.angle(30); c.t.poll();
     expect(c.inputs[0].axis).toBe(1);
     expect(c.inputs[1].axis).toBe(0);
+  });
+});
+
+
+describe('tilt sensitivity', () => {
+  it('default 5 preserves the complete legacy curve exactly', () => {
+    expect(tiltFullDeg(5)).toBe(15);
+    for (let angle = -50; angle <= 50; angle += 0.25) {
+      expect(tiltAxis(angle, 0, tiltFullDeg(5))).toBe(tiltAxis(angle, 0));
+    }
+  });
+  it('all ten values preserve deadzone/sign/saturation and strictly increase response', () => {
+    let previous = 0;
+    for (let sensitivity = 1; sensitivity <= 10; sensitivity++) {
+      const full = tiltFullDeg(sensitivity), axis = tiltAxis(6, 0, full);
+      expect(axis).toBeGreaterThan(previous);
+      expect(tiltAxis(-6, 0, full)).toBe(-axis);
+      expect(tiltAxis(2.9, 0, full)).toBe(0);
+      expect(tiltAxis(-2.9, 0, full)).toBe(0);
+      expect(tiltAxis(full, 0, full)).toBe(1);
+      expect(tiltAxis(-100, 0, full)).toBe(-1);
+      previous = axis;
+    }
+    expect(tiltFullDeg(1)).toBe(63);
+    expect(tiltFullDeg(10)).toBe(9);
+  });
+  it('the existing adapter reads changes live, including after a pause', () => {
+    const s = setup({ phase: 'play' });
+    s.angle(20); s.angle(29); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0.5);
+    s.setSensitivity(10); s.t.poll();
+    expect(s.inputs[0].axis).toBe(1);
+    s.setPhase('paused'); s.t.poll(); s.setSensitivity(1);
+    s.setPhase('play'); s.t.poll(); s.angle(20); s.angle(29); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0.1);
   });
 });

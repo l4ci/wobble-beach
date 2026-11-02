@@ -4,10 +4,10 @@ import { defaultSkinRef } from '../config/skin';
 
 export interface Tint { fill: string; edge: string }
 
-export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eyes' | 'eye-line' | 'mouth' | 'waist';
+export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eyes' | 'eye-line' | 'mouth' | 'neck' | 'body';
 
 /** Reihenfolge der Slots in Inventar-Tabs und Shop. */
-export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'waist'];
+export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }
@@ -21,6 +21,11 @@ const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', li
 const LEATHER_TINTS: Readonly<Record<string, Tint>> = {
   schwarz: { fill: '#2a2620', edge: '#0d0b09' },
   braun: { fill: '#7a4a22', edge: '#33200e' },
+};
+
+const METAL_TINTS: Readonly<Record<string, Tint>> = {
+  silber: { fill: '#dce3ec', edge: '#667587' },
+  roségold: { fill: '#e8aa96', edge: '#8d5147' },
 };
 
 const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
@@ -51,9 +56,10 @@ export const ITEMS: readonly Item[] = [
   ...partItems('wizard', 'head-top', ['blau', 'rot', 'gelb']),
   ...['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'].flatMap((part) => partItems(part, 'hair', HAIR_VARIANTS, HAIR_TINTS)),
   ...['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'].flatMap((part) => partItems(part, 'mouth', HAIR_VARIANTS, HAIR_TINTS)),
-  ...partItems('lei', 'waist', ['rot', 'gelb', 'lila']),
-  ...partItems('piratebelt', 'waist', ['blau', 'lila', 'gelb']),
-  ...partItems('leatherbelt', 'waist', ['schwarz', 'braun'], LEATHER_TINTS),
+  ...partItems('lei', 'neck', ['rot', 'gelb', 'lila']),
+  ...partItems('goldchain', 'neck', ['silber', 'roségold'], METAL_TINTS),
+  ...partItems('piratebelt', 'body', ['blau', 'lila', 'gelb']),
+  ...partItems('leatherbelt', 'body', ['schwarz', 'braun'], LEATHER_TINTS),
 ];
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));

@@ -2,7 +2,7 @@ import type { Palette } from '../../data/colors';
 import type { Tint } from '../../data/items';
 import type { FaceKind } from './face';
 
-export type Anchor = 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'waist';
+export type Anchor = 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'neck' | 'body';
 
 export interface PartFrame { x: number; y: number; scale: number; rot: number; palette: Palette; gaze: number;
   /** Blickrichtung der Spielerseite: +1 nach rechts (Seite 0), −1 nach links (Seite 1); gerichtete Teile spiegeln sich daran. */

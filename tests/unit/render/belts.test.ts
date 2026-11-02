@@ -22,11 +22,11 @@ function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, fac
 }
 
 describe('Gürtel', () => {
-  it('liegen im Taillen-Slot, folgen dem Anker und zeichnen balanciert ohne Transparenz', () => {
+  it('liegen im Körper-Slot, folgen dem Anker und zeichnen balanciert ohne Transparenz', () => {
     for (const id of BELTS) {
       expect(PARTS[id], id).toBeDefined();
       expect(PARTS[id].id).toBe(id);
-      expect(PARTS[id].anchor).toBe('waist');
+      expect(PARTS[id].anchor).toBe('body');
       const { calls, colors } = record(PARTS[id].draw, 1);
       const n = (op: string) => calls.filter((c) => c.startsWith(`${op}(`)).length;
       expect(n('save'), id).toBe(n('restore'));
@@ -50,11 +50,11 @@ describe('Gürtel', () => {
     }
   });
 
-  it('sind im Shop: Basis 100, Varianten 60, Taillen-Slot', () => {
+  it('sind im Shop: Basis 100, Varianten 60, Körper-Slot', () => {
     for (const id of BELTS) {
       expect(itemById(id), id).toBeDefined();
       const base = itemById(id)!;
-      expect(base.slot).toBe('waist');
+      expect(base.slot).toBe('body');
       expect(base.price).toBe(100);
       expect(partForItem(id)).toBeDefined();
       for (const v of ITEMS.filter((i) => i.part === id && i.id !== id)) {
