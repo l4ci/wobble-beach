@@ -1,6 +1,7 @@
 import { PALETTES } from '../../data/colors';
 import { ITEMS, type Item } from '../../data/items';
 import { buildBodyPath } from './body';
+import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
 import { fitViolations, SLOT_FRAMES, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
@@ -37,10 +38,12 @@ export function tileView(anchor: Anchor): TileView {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of SHEET_STATES) for (const idx of [0, 1] as const) {
     const f = anchorFrames(blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0), 0, 0, idx, palette, 0)[anchor];
-    const rot = Math.cos(f.rot), rsn = Math.sin(f.rot);
     for (const [lx, ly] of [[fr.x0, fr.y0], [fr.x1, fr.y0], [fr.x0, fr.y1], [fr.x1, fr.y1]]) {
-      const wx = f.x + f.scale * (rot * lx - rsn * ly), wy = f.y + f.scale * (rsn * lx + rot * ly);
-      x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
+      // neck also hosts scalar goldchain: enclose both drawing paths.
+      for (const frame of [f, { ...f, bodyScale: undefined }]) {
+        const { x: wx, y: wy } = bodyTransformPoint(frame, lx, ly);
+        x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
+      }
     }
   }
   return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, size: Math.max(x1 - x0, y1 - y0) + 2 * VIEW_PAD };

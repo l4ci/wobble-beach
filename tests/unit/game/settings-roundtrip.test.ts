@@ -11,6 +11,7 @@ const newApp = () => createAppState({ rng: seededRng(7), ballStyleCount: 6 });
 
 /** Every field differs from its default, so a field missing in any mirror breaks the round-trip. */
 const CHANGED: Settings = {
+  inputPreferences: { version: 1, choices: { guest: ["arrows"] }, recovery: {}, deleted: [] },
   level: 2, setsMode: 3, turbo: true,
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
@@ -63,6 +64,15 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
     applySettings(app, CHANGED, { muted: false });
     expect(app.session.devs).toBe(devs); expect(app.session.fx).toBe(fx); expect(app.session.playerNames).toBe(playerNames);
     expect(devs).toEqual(['wasd', 'mouse']);
+  });
+
+  it('replaces the input map so removed identities cannot survive settings apply', () => {
+    const app = newApp();
+    app.session.inputPreferences.choices['profile:deleted'] = ['wasd'];
+    applySettings(app, CHANGED, { muted: false });
+    expect(app.session.inputPreferences.choices).toEqual({ guest: ['arrows'] });
+    app.session.inputPreferences.choices.guest = ['mouse'];
+    expect(CHANGED.inputPreferences.choices.guest).toEqual(['arrows']);
   });
 });
 

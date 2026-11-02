@@ -21,7 +21,11 @@ export const deScreens = {
   'screens.title.achievements': 'Erfolge',
 
   // ----- Eingabegeräte, Slots -----
-  'screens.device.auto': '✱ Alle Geräte',
+  'screens.input.conflict.shared': 'Beide Spieler nutzen dieselbe Eingabe. Bitte wählt unterschiedliche Eingaben.',
+  'screens.input.conflict.unavailable': 'Diese Eingabe ist hier nicht verfügbar. Bitte ändert die Belegung.',
+  'screens.input.conflict.gamepads': 'Für diese Eingabe fehlen verbundene Gamepads. Bitte verbindet weitere oder ändert die Belegung.',
+  'screens.input.conflict.tilt-local': 'Neigung ist im lokalen Zwei-Spieler-Modus nicht verfügbar. Bitte wählt eine andere Eingabe.',
+  'screens.device.gamepad': '🎮 Gamepad',
   'screens.device.mouse': '🖱 Maus',
   'screens.device.touch': '👆 Touch',
   'screens.device.tilt': '📐 Neigung',
@@ -41,7 +45,7 @@ export const deScreens = {
 
   // ----- Einstellungen -----
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',
-  'screens.settings.device': 'Gerät',
+  'screens.settings.device': 'Eingabe',
   'screens.settings.display': 'Anzeige',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Sprache',

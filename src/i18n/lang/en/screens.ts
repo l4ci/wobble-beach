@@ -23,7 +23,11 @@ export const enScreens = {
   'screens.title.achievements': 'Achievements',
 
   // ----- input devices, slots -----
-  'screens.device.auto': '✱ Any device',
+  'screens.input.conflict.shared': 'Both players use the same input. Please choose different inputs.',
+  'screens.input.conflict.unavailable': 'This input is unavailable here. Please change the assignment.',
+  'screens.input.conflict.gamepads': 'There are not enough connected gamepads for these inputs. Connect another or change the assignment.',
+  'screens.input.conflict.tilt-local': 'Tilt is unavailable in local two-player mode. Please choose another input.',
+  'screens.device.gamepad': '🎮 Gamepad',
   'screens.device.mouse': '🖱 Mouse',
   'screens.device.touch': '👆 Touch',
   'screens.device.tilt': '📐 Tilt',
@@ -43,7 +47,7 @@ export const enScreens = {
 
   // ----- settings -----
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',
-  'screens.settings.device': 'Device',
+  'screens.settings.device': 'Input',
   'screens.settings.display': 'Display',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Language',

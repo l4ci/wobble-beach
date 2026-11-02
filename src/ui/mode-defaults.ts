@@ -1,4 +1,5 @@
-import { resolveActiveRef, resolveAutoDevice, separateDevices } from '../profile/player-slots';
+import { preferredInputs } from '../profile/input-selection';
+import { resolveActiveRef } from '../profile/player-slots';
 import type { SessionView } from './context';
 import type { TouchJump } from '../config/types';
 import { t } from '../i18n';
@@ -6,6 +7,8 @@ import { t } from '../i18n';
 export interface ModeDefaultsEnv {
   session: SessionView;
   hasFine: boolean;
+  hasCoarse?: boolean;
+  hasTilt?: boolean;
   twoHumans(): boolean;
   applyProfileToPlayer1(): void;
   applyCoopProfiles(): void;
@@ -19,8 +22,10 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   if (S.profile && S.mode === 'bot') e.applyProfileToPlayer1();
   if (two) e.applyCoopProfiles();
-  if (two) { devs[0] = resolveAutoDevice(devs[0], 0, e.hasFine); separateDevices(devs, 0); }
-  else if (!e.hasFine && devs[0] !== 'touch' && devs[0] !== 'tilt') devs[0] = 'auto';
+  const caps = { hasFine: e.hasFine, hasCoarse: e.hasCoarse ?? !e.hasFine, hasTilt: e.hasTilt ?? false };
+  if (two && S.mode !== 'tournament') {
+    for (const i of [0, 1] as const) devs[i] = preferredInputs(S.inputPreferences, resolveActiveRef(S.coopProf[i], S.profile?.id ?? null), caps)[0];
+  } else if (!two) devs[0] = preferredInputs(S.inputPreferences, S.profile?.id ?? null, caps)[0];
   e.refreshHelp();
 }
 

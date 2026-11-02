@@ -1,4 +1,5 @@
-import type { InputHost, PlayerInput } from './types';
+import { usesSource } from './devices';
+import { sourceInputs, type InputHost, type PlayerInput, type SourceInputs } from './types';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -22,16 +23,17 @@ export function stickAxis(x: number): number {
 // Gamepads steuern die menschlichen Seiten in Verbindungsreihenfolge. Die Zuordnung ist abgeleitet
 // (kein gespeichertes Gerät): fällt ein Pad weg, gilt sofort wieder das vorherige Gerät der Seite.
 export function createGamepad(
-  core: { host: InputHost; inputs: [PlayerInput, PlayerInput] },
+  core: { host: InputHost; inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs },
   getPads: PadList,
   onActive: (active: boolean) => void = () => {},
 ): PadAdapter {
-  const { host, inputs } = core;
+  const { host } = core;
+  const inputs = sourceInputs(core, 'gamepad');
   let order: number[] = [];                               // Pad-Indizes, älteste Verbindung zuerst
   let owner: [number | null, number | null] = [null, null];   // Pad-Index je Seite
   let active = false;
 
-  function release(i: number): void { inputs[i].axis = 0; inputs[i].jump = false; }
+  function release(i: number): void { inputs[i].axis = 0; inputs[i].jump = false; inputs[i].jumpPressed = false; }
 
   function poll(): void {
     const list = getPads();
@@ -41,7 +43,7 @@ export function createGamepad(
     order = order.filter(ix => live.has(ix));
     for (const ix of live.keys()) if (!order.includes(ix)) order.push(ix);
 
-    const humans = [0, 1].filter(i => !host.env.isBot(i));
+    const humans = [0, 1].filter(i => usesSource({ ...host.env, pad: undefined }, i, 'gamepad'));
     const next: [number | null, number | null] = [null, null];
     humans.forEach((side, k) => { if (k < order.length) next[side] = order[k]; });
 

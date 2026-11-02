@@ -1,3 +1,4 @@
+import type { InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
 import type { Lang } from '../i18n';
 import { $ } from './dom';
@@ -22,7 +23,7 @@ import type { RuleInputs } from '../config/rules';
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
-  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'tiltSensitivity' | 'purist' | 'lang'> {
+  | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'tiltSensitivity' | 'purist' | 'lang'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Statistik je Profil-ID (live). */
@@ -36,6 +37,7 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
 
 /** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
 export interface SessionQuery {
+  inputSelection(id?: string | null): InputSelection;
   readonly phase: string;
   readonly menuMode: 'start' | 'pause';
   /** Was der Puristen-Modus sichtbar lässt (live, aus `profile/features`). */
@@ -105,7 +107,7 @@ export interface OnlineActions {
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
   /** Fragt die Neigungs-Berechtigung an (iOS); nur aus einem Klick-Handler aufrufen. */
-  requestTilt(): void;
+  requestTilt(): Promise<boolean>;
   saveSettings(): void;
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
@@ -152,6 +154,7 @@ export interface ProfileActions {
   setBall(ball: Profile['ball']): void;
   setCountry(country: string): void;
   setDevice(device: Profile['device']): void;
+  setInputs(selection: InputSelection, id?: string | null): void;
   /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
   resetStats(): void;
   /** Creates and activates a new profile ("+ Neu" in the profile switcher). */

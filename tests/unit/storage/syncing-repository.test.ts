@@ -3,6 +3,7 @@ import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { SyncingRepository, TransportError, type SyncStatus } from '../../../src/storage/syncing-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { newProfileStats } from '../../../src/profile/model';
+import { preferredInputs } from '../../../src/profile/input-selection';
 import type { Profile } from '../../../src/config/types';
 import type { SyncDoc } from '../../../src/storage/sync-protocol';
 import { FakeEnv, MemoryTransport, netError } from './memory-transport';
@@ -29,10 +30,10 @@ function brittleKv(m = new Map<string, string>()) {
 }
 
 /** `meta` is the raw store under `inner`, as in production (one localStorage). */
-function setup(opts: { meta?: MapKv; inner?: MemoryRepository } = {}) {
+function setup(opts: { meta?: MapKv; inner?: MemoryRepository; transport?: MemoryTransport } = {}) {
   const meta = opts.meta ?? mapKv();
   const inner = opts.inner ?? new MemoryRepository(gid, meta);
-  const transport = new MemoryTransport();
+  const transport = opts.transport ?? new MemoryTransport();
   const env = new FakeEnv();
   const statuses: SyncStatus[] = [];
   const repo = new SyncingRepository(inner, meta, transport, env, s => statuses.push(s));
@@ -227,6 +228,119 @@ describe('SyncingRepository outbox', () => {
 });
 
 describe('SyncingRepository profiles and stats', () => {
+  it('syncs identities across real device preference maps without importing old remote inputs', async () => {
+    const desktopCaps = { hasFine: true, hasCoarse: false, hasTilt: false };
+    const mobileCaps = { hasFine: false, hasCoarse: true, hasTilt: true };
+    const desktop = setup();
+    desktop.meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'wasd' }]));
+    expect(await desktop.repo.initializeInputs(desktopCaps)).toEqual({ ok: true });
+    expect(await desktop.repo.setInputSelection('a', ['wasd', 'gamepad'])).toEqual({ ok: true });
+    await desktop.repo.start();
+
+    const mobile = setup({ transport: desktop.transport });
+    expect(await mobile.repo.initializeInputs(mobileCaps)).toEqual({ ok: true });
+    desktop.transport.put({ key: 'profile:a', body: { ...profile('a', 'Old cloud'), device: 'arrows' }, updatedAt: 5000 });
+    await mobile.repo.start();
+    const mobileSettings = (await mobile.repo.loadSettings())!;
+    expect(mobileSettings.inputPreferences.choices).not.toHaveProperty('profile:a');
+    expect(mobileSettings.inputPreferences.recovery).not.toHaveProperty('profile:a');
+    expect(preferredInputs(mobileSettings.inputPreferences, 'a', mobileCaps)).toEqual(['touch']);
+    expect(JSON.parse(mobile.meta.m.get('bv.identities')!)[0]).not.toHaveProperty('device');
+
+    expect(await mobile.repo.setInputSelection('a', ['tilt'])).toEqual({ ok: true });
+    const loaded = await mobile.repo.loadProfiles();
+    mobile.env.now = 9000;
+    expect(await mobile.repo.saveProfiles(loaded.profiles.map(p => ({ ...p, name: 'Mobile rename' })), 'a')).toEqual({ ok: true });
+    await mobile.repo.flush();
+    await desktop.restart().start();
+    expect((await desktop.repo.loadProfiles()).profiles[0].name).toBe('Mobile rename');
+    expect((await desktop.repo.loadSettings())!.inputPreferences.choices['profile:a']).toEqual(['wasd', 'gamepad']);
+    expect((await mobile.repo.loadSettings())!.inputPreferences.choices['profile:a']).toEqual(['tilt']);
+
+    const freshMobile = setup({ transport: desktop.transport });
+    expect(await freshMobile.repo.initializeInputs(mobileCaps)).toEqual({ ok: true });
+    await freshMobile.repo.start();
+    expect((await freshMobile.repo.loadProfiles()).profiles[0].name).toBe('Mobile rename');
+    expect(preferredInputs((await freshMobile.repo.loadSettings())!.inputPreferences, 'a', mobileCaps)).toEqual(['touch']);
+    expect((await freshMobile.repo.loadSettings())!.inputPreferences.choices).not.toHaveProperty('profile:a');
+    for (const doc of desktop.transport.pushes.flat()) {
+      if (doc.body !== null) {
+        expect(doc.body).not.toHaveProperty('device');
+        expect(doc.body).not.toHaveProperty('inputPreferences');
+      }
+    }
+    expect(desktop.transport.server.get('profile:a')!.body).toMatchObject({ id: 'a', name: 'Mobile rename' });
+    expect(desktop.transport.server.get('profile:a')!.body).not.toHaveProperty('device');
+  });
+
+  it('invalidates local choices and migration recovery after remote deletion before restoring the same identity', async () => {
+    const caps = { hasFine: true, hasCoarse: false, hasTilt: false };
+    const device = setup();
+    device.meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'wasd' }]));
+    await device.repo.initializeInputs(caps);
+    await device.repo.start();
+    const original = (await device.repo.loadSettings())!.inputPreferences;
+    expect(original.choices['profile:a']).toEqual(['wasd']);
+    expect(original.recovery['profile:a']).toEqual(['wasd']);
+
+    device.transport.put({ key: 'profile:a', body: null, updatedAt: 9000 });
+    await device.restart().start();
+    expect((await device.repo.loadProfiles()).profiles).toEqual([]);
+    const deleted = (await device.repo.loadSettings())!.inputPreferences;
+    expect(deleted.choices).not.toHaveProperty('profile:a');
+    expect(deleted.recovery).not.toHaveProperty('profile:a');
+    expect(deleted.deleted).toContain('profile:a');
+
+    device.transport.put({ key: 'profile:a', body: { ...profile('a', 'Restored'), device: 'arrows' }, updatedAt: 12000 });
+    const restored = device.restart();
+    await restored.initializeInputs(caps);
+    await restored.start();
+    expect((await restored.loadProfiles()).profiles[0].name).toBe('Restored');
+    const prefs = (await restored.loadSettings())!.inputPreferences;
+    expect(prefs.choices).not.toHaveProperty('profile:a');
+    expect(prefs.recovery).not.toHaveProperty('profile:a');
+    expect(preferredInputs(prefs, 'a', caps)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
+    expect(JSON.parse(device.meta.m.get('bv.identities')!)[0]).not.toHaveProperty('device');
+  });
+
+  it('does not publish an input-only profile edit or assign it a new cloud version after restart', async () => {
+    const { repo, meta, transport, env, restart, dirty } = setup();
+    await repo.saveProfiles([{ ...profile('a'), device: 'wasd' }], 'a');
+    await repo.flush();
+    const original = transport.pushes[0][0];
+    env.now = 8000;
+    await repo.saveProfiles([{ ...profile('a'), device: 'mouse' }], 'a');
+    expect(dirty()).toEqual([]);
+
+    meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'tilt' }]));
+    meta.m.set('bv.sync', JSON.stringify({ ...JSON.parse(meta.m.get('bv.sync')!), keys: ['profile:a'] }));
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([original]);
+    expect(transport.pushes.at(-1)![0].body).not.toHaveProperty('device');
+    expect(dirty()).toEqual([]);
+  });
+
+  it('filters old outbox profiles and remote input fields while keeping each device settings local', async () => {
+    const first = setup();
+    first.meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'wasd' }]));
+    first.meta.m.set('bv.settings', '{"inputPreferences":{"a":["wasd"]}}');
+    first.meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['profile:a'] }));
+    await first.restart().flush();
+    const uploaded = first.transport.pushes[0][0];
+    expect(uploaded.body).not.toHaveProperty('device');
+    expect(uploaded.body).toMatchObject({ id: 'a', name: 'a' });
+
+    const second = setup();
+    second.meta.m.set('bv.settings', '{"inputPreferences":{"a":["touch"]}}');
+    second.transport.put({ key: 'profile:a', body: { ...profile('a', 'Remote'), device: 'tilt' }, updatedAt: 9000 });
+    await second.repo.start();
+    const restored = JSON.parse(second.meta.m.get('bv.identities')!)[0];
+    expect(restored).toMatchObject({ id: 'a', name: 'Remote' });
+    expect(restored).not.toHaveProperty('device');
+    expect(first.meta.m.get('bv.settings')).toBe('{"inputPreferences":{"a":["wasd"]}}');
+    expect(second.meta.m.get('bv.settings')).toBe('{"inputPreferences":{"a":["touch"]}}');
+  });
+
   it('derives upserts and tombstones from the diff to the last list', async () => {
     const { repo, transport, dirty } = setup();
     await repo.saveProfiles([profile('a'), profile('b')], 'a');
@@ -643,7 +757,10 @@ describe('SyncingRepository profiles and stats', () => {
     await repo.saveProfiles([profile('a', 'renamed')], 'a');
     fail.get = k => k === 'bv.identities';
     await repo.flush();
-    expect(transport.server.get('profile:a')!.body).toEqual(profile('a'));
+    expect(transport.server.get('profile:a')!.body).toEqual({
+      id: 'a', name: 'a', color: 'Orange', ball: 0, country: 'DE',
+      skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+    });
     expect(dirty()).toEqual(['profile:a']);
   });
 

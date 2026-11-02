@@ -1,6 +1,7 @@
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from './rules';
 import type { Lang } from '../i18n';
+import type { InputPreferences } from '../profile/input-selection';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
 export type TouchJump = 'button' | 'stick';
@@ -13,6 +14,8 @@ export interface SkinRef { id: string; parts: string[] }
 export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea: boolean; shadows: boolean; particles: boolean; fps: boolean }
 
 export interface Settings {
+  /** Device-local preferences; never part of profile sync. */
+  inputPreferences: InputPreferences;
   level: number;
   setsMode: 1 | 3;
   turbo: boolean;

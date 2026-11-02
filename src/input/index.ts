@@ -1,11 +1,11 @@
-import { usesTilt, withPads } from './devices';
+import { usesSource, usesTilt, withPads } from './devices';
 import { createGamepad } from './gamepad';
 import { attachKeyboard } from './keyboard';
 import { attachPointer, look } from './pointer';
-import { sample } from './sample';
+import { sampleSources } from './sample';
 import { createSticks } from './stick';
 import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
-import { mkSide, newPlayerInput, type InputApi, type InputCore, type InputHost } from './types';
+import { clearInput, mkSide, newPlayerInput, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
 
 import type { PlayerInput } from './types';
 
@@ -16,30 +16,43 @@ export function attachInput(rawHost: InputHost): InputApi {
   const sticks = [document.getElementById('stick')!, document.getElementById('stick2')!] as [HTMLElement, HTMLElement];
   const knobs = sticks.map(el => el.querySelector('.knob') as HTMLElement) as [HTMLElement, HTMLElement];
   const inputs: [PlayerInput, PlayerInput] = [newPlayerInput(), newPlayerInput()];
-  const pad = createGamepad({ host: rawHost, inputs }, () => navigator.getGamepads?.() ?? [], a => rawHost.gamepadActive?.(a));
+  const sources = newSourceInputs();
+  const pad = createGamepad({ host: rawHost, inputs, sources }, () => navigator.getGamepads?.() ?? [], a => rawHost.gamepadActive?.(a));
   let tilt: TiltAdapter;
-  // Tastatur/Zeiger sehen Pad-Seiten als 'gamepad'; verweigerte Neigung gilt als Touch
+  // Legacy hosts retain the pad overlay; selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
-  const core: InputCore = { host, inputs, sides: [mkSide(), mkSide()], sticks, knobs };
+  const core: InputCore = { host, inputs, sources, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs };
   tilt = createTilt(core, browserTiltSource(), s => rawHost.tiltPermission?.(s));
   const st = createSticks(core);
   attachKeyboard(core);
   attachPointer(core, st);
+  function resetSource(source: keyof typeof sources): void {
+    for (const input of sources[source]) clearInput(input);
+    core.resetSource?.[source]?.();
+    if (source === 'touch') for (let i = 0; i < 2; i++) { st.stickRelease(i); core.sides[i].extra.clear(); }
+  }
+  function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
+  core.resetAll = resetAll;
+  function refresh(): void {
+    if (host.menuOpen()) { resetAll(); return; }
+    for (const source of Object.keys(sources) as (keyof typeof sources)[]) {
+      for (let i = 0; i < 2; i++) if (!usesSource(host.env, i, source)) {
+        clearInput(sources[source][i]);
+        if (source === 'touch') { st.stickRelease(i); core.sides[i].extra.clear(); }
+      }
+      if (!usesSource(host.env, 0, source) && !usesSource(host.env, 1, source)) core.resetSource?.[source]?.();
+    }
+  }
   return {
-    sample: () => sample(core.inputs),
+    sample() { refresh(); return sampleSources(sources); },
     look,
     // Pro Frame/Tick aus der Game-Loop: Gamepads und Neigung abfragen (kein Timer)
-    poll() { pad.poll(); tilt.poll(); },
+    poll() { refresh(); pad.poll(); tilt.poll(); },
     tilt: {
       wanted: () => usesTilt(host.env, 0) || usesTilt(host.env, 1),
       permission: tilt.permission, request: tilt.request, recalibrate: tilt.recalibrate,
     },
     // Alle Eingaben zurücksetzen (z. B. beim Öffnen des Menüs)
-    resetAll() {
-      for (let i = 0; i < 2; i++) {
-        const inp = core.inputs[i];
-        inp.jump = false; inp.left = inp.right = false; inp.axis = 0; inp.dragX = null; st.stickRelease(i); core.sides[i].extra.clear(); core.sides[i].dragId = null;
-      }
-    },
+    resetAll,
   };
 }

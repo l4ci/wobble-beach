@@ -1,6 +1,6 @@
 import { DEFAULT_TILT_SENSITIVITY, TILT_DEAD_DEG, TILT_FULL_DEG } from '../config/constants';
 import { usesTilt } from './devices';
-import type { InputCore, TiltPermission } from './types';
+import { sourceInputs, type InputCore, type TiltPermission } from './types';
 
 export type { TiltPermission } from './types';
 
@@ -52,11 +52,12 @@ export function tiltAxis(angleDeg: number, neutralDeg: number, fullDeg = TILT_FU
 }
 
 export function createTilt(
-  core: Pick<InputCore, 'host' | 'inputs'>,
+  core: Pick<InputCore, 'host' | 'inputs' | 'sources'>,
   source: TiltSource,
   onPermission: (s: TiltPermission) => void = () => {},
 ): TiltAdapter {
-  const { host, inputs } = core;
+  const { host } = core;
+  const inputs = sourceInputs(core, 'tilt');
   let angle: number | null = null;     // letzter Winkel in der aktuellen Ausrichtung, seit der letzten Neutrallagen-Rücksetzung
   let neutral: number | null = null;   // null = das nächste Ereignis ist die Neutrallage
   let perm: TiltPermission = source.requestPermission ? 'needed' : 'granted';
@@ -87,7 +88,7 @@ export function createTilt(
     lastPhase = phase;
     if (perm !== 'granted' || host.menuOpen()) return;
     for (let i = 0; i < 2; i++) {
-      if (!usesTilt(host.env, i)) continue;
+      if (!usesTilt(host.env, i)) { if (core.sources) inputs[i].axis = 0; continue; }
       inputs[i].axis = angle === null || neutral === null ? 0 : tiltAxis(angle, neutral, tiltFullDeg(host.tiltSensitivity()));
     }
   }

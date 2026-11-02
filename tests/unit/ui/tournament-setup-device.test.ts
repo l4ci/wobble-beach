@@ -2,26 +2,49 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
+import { preferredInputs, type InputPreferences } from '../../../src/profile/input-selection';
 import type { UiContext } from '../../../src/ui/context';
 import type { Profile } from '../../../src/config/types';
 
-/** Minimal DOM-Attrappe: mount legt nur Markup an und hängt Listener; getestet wird die Gerätswahl. */
-function setup(tiltDenied: boolean) {
-  vi.stubGlobal('document', { getElementById: () => ({ addEventListener() {}, querySelectorAll: () => [] }) });
+/** Mount only needs event targets; profilePlayer's return value is the tournament assignment contract. */
+function setup(tiltDenied: boolean, preferences: InputPreferences) {
+  const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
+  vi.stubGlobal('document', { getElementById: element, createElement: element });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
-  const ctx = { session, query: { tiltDenied }, hasFine: true } as unknown as UiContext;
+  const capabilities = { hasFine: true, hasCoarse: false, hasTilt: true };
+  const ctx = {
+    session, ...capabilities,
+    query: { tiltDenied, inputSelection: (id: string | null) => preferredInputs(preferences, id, capabilities) },
+  } as unknown as UiContext;
   return mountTournamentSetup(root, ctx);
 }
 
+const prefs = (choices: InputPreferences['choices']): InputPreferences => ({ version: 1, choices, recovery: {}, deleted: [] });
+const player: Profile = {
+  id: 'p1', name: 'Anna', color: 'Orange', device: 'arrows', ball: 0, country: 'DE',
+  skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
+};
 afterEach(() => vi.unstubAllGlobals());
 
-describe('tourProfilePlayer: übernommenes Profilgerät = tatsächliches Gerät', () => {
-  const tiltProfile = { id: 'p1', name: 'Anna', color: 'red', device: 'tilt' } as unknown as Profile;
-  it('Neigung verweigert: Profil mit tilt wird Touch', () => {
-    expect(setup(true).profilePlayer(tiltProfile).device).toBe('touch');
+describe('tournament profile input projection', () => {
+  it('uses the first local preference instead of the obsolete profile input', () => {
+    const selection = prefs({ 'profile:p1': ['mouse', 'wasd', 'gamepad'] });
+    const first = setup(false, selection).profilePlayer(player);
+    const second = setup(false, selection).profilePlayer({ ...player, id: 'p2' });
+    expect(first.device).toBe('mouse');
+    expect(second.device).toBe('mouse');
+    expect(selection.choices['profile:p1']).toEqual(['mouse', 'wasd', 'gamepad']);
   });
-  it('Neigung erlaubt: tilt bleibt', () => {
-    expect(setup(false).profilePlayer(tiltProfile).device).toBe('tilt');
+  it('keeps unavailable stored choices for conscious correction', () => {
+    expect(setup(false, prefs({ 'profile:p1': ['touch'] })).profilePlayer(player).device).toBe('touch');
+  });
+  it('retains tilt when permission is allowed', () => {
+    expect(setup(false, prefs({ 'profile:p1': ['tilt'] })).profilePlayer(player).device).toBe('tilt');
+  });
+  it('uses the permission denial fallback without rewriting the preference', () => {
+    const selection = prefs({ 'profile:p1': ['tilt'] });
+    expect(setup(true, selection).profilePlayer(player).device).toBe('touch');
+    expect(selection.choices['profile:p1']).toEqual(['tilt']);
   });
 });

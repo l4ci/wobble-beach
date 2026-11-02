@@ -10,6 +10,7 @@ const profile = (id: string): Profile => ({ id, name: id, color: 'Orange', devic
 function setup(mode: 'bot' | '2p' | 'bots', profiles: [Profile | null, Profile | null]) {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
   app.session.mode = mode;
+  app.session.devs = ['wasd', 'arrows'];
   app.session.stats = { a: { ...newProfileStats(), xp: 1600 }, b: { ...newProfileStats(), xp: 99 } };
   newGame(app, { rng: seededRng(1), ballStyleCount: 3, profileOf: (i) => profiles[i] });
   return app.session.playerLevels;
