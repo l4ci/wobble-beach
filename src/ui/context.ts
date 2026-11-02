@@ -1,4 +1,5 @@
 import type { ScreenRouter } from './router';
+import type { Lang } from '../i18n';
 import { $ } from './dom';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
@@ -20,7 +21,7 @@ import type { VisibleFeatures } from '../profile/features';
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
-  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'purist'> {
+  | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'purist' | 'lang'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Statistik je Profil-ID (live). */
@@ -68,6 +69,8 @@ export interface UiActions {
   focusMenuFigure(on: boolean): void;
   /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
   setPurist(v: boolean): void;
+  /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. */
+  setLanguage(lang: Lang): void;
   /** Kauft ein Item für das aktive Profil (zieht Gold ab, speichert Profil und Statistik, toastet). */
   buyItem(id: string): boolean;
   resumeGame(): void;

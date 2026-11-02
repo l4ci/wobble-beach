@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { de } from '../../../src/i18n/lang/de';
+import { en } from '../../../src/i18n/lang/en';
+import { LANGS, detectLang, getLang, langName, onLangChange, setLang, t, tList } from '../../../src/i18n';
+
+afterEach(() => setLang('de'));
+
+describe('detectLang', () => {
+  it('maps German browsers to de and English browsers to en', () => {
+    expect(detectLang('de')).toBe('de');
+    expect(detectLang('de-AT')).toBe('de');
+    expect(detectLang('en-US')).toBe('en');
+    expect(detectLang('EN')).toBe('en');
+  });
+  it('falls back to English for everything else', () => {
+    expect(detectLang('fr-FR')).toBe('en');
+    expect(detectLang('')).toBe('en');
+    expect(detectLang(undefined)).toBe('en');
+    expect(detectLang(null)).toBe('en');
+  });
+});
+
+describe('language state', () => {
+  it('starts German (source language) and switches', () => {
+    expect(getLang()).toBe('de');
+    setLang('en');
+    expect(getLang()).toBe('en');
+  });
+  it('notifies listeners on change only, and unsubscribes', () => {
+    const cb = vi.fn();
+    const off = onLangChange(cb);
+    setLang('en'); setLang('en');
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledWith('en');
+    off(); setLang('de');
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
+  it('names every language in itself', () => {
+    expect(langName('de')).toBe('Deutsch');
+    expect(langName('en')).toBe('English');
+  });
+});
+
+describe('t / tList', () => {
+  // The dictionaries are empty at the core step; areas fill them. These tests use the real tables once they have keys.
+    it('returns the key itself for an unknown key (visible, never throws)', () => {
+    expect(t('does.not.exist' as never)).toBe('does.not.exist');
+    expect(tList('does.not.exist' as never)).toEqual([]);
+  });
+  it('interpolates {params}', () => {
+    // keys are covered by the parity test; interpolation is exercised through a throwaway German entry
+    (de as Record<string, unknown>)['test.hello'] = 'Hallo {name}, {n} mal';
+    (en as Record<string, unknown>)['test.hello'] = 'Hello {name}, {n} times';
+    try {
+      expect(t('test.hello' as never, { name: 'Ann', n: 2 })).toBe('Hallo Ann, 2 mal');
+      setLang('en');
+      expect(t('test.hello' as never, { name: 'Ann', n: 2 })).toBe('Hello Ann, 2 times');
+      expect(t('test.hello' as never)).toBe('Hello {name}, {n} times');
+    } finally { delete (de as Record<string, unknown>)['test.hello']; delete (en as Record<string, unknown>)['test.hello']; }
+  });
+  it('falls back to German when a language lacks a key', () => {
+    (de as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
+    try { setLang('en'); expect(t('test.only-de' as never)).toBe('nur deutsch'); }
+    finally { delete (de as Record<string, unknown>)['test.only-de']; }
+  });
+});
+
+const D: Record<string, string | readonly string[]> = de, E: Record<string, string | readonly string[]> = en;
+describe('dictionary parity', () => {
+  it('registers de and en', () => { expect([...LANGS]).toEqual(['de', 'en']); });
+  it('every language has exactly the German keys', () => {
+    const base = Object.keys(de).sort();
+    expect(Object.keys(en).sort()).toEqual(base);
+  });
+  it('every translation has the same shape (text vs list, same list length, same {params}) as German', () => {
+    const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+    for (const k of Object.keys(de) as string[]) {
+      const d = D[k], e = E[k];
+      expect(Array.isArray(e), k).toBe(Array.isArray(d));
+      if (Array.isArray(d)) {
+        expect((e as readonly string[]).length, k).toBe(d.length);
+        (d as readonly string[]).forEach((s, i) => expect(params((e as readonly string[])[i]), `${k}[${i}]`).toEqual(params(s)));
+      } else expect(params(e as string), k).toEqual(params(d as string));
+      const empty = (s: string) => s.trim() === '';
+      expect(Array.isArray(e) ? (e as readonly string[]).some(empty) : empty(e as string), `${k} is empty`).toBe(false);
+    }
+  });
+});

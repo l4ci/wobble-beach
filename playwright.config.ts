@@ -14,7 +14,7 @@ export default defineConfig({
     port: PORT,
     reuseExistingServer: false,
   },
-  use: { baseURL: `http://localhost:${PORT}`, deviceScaleFactor: 1 },
+  use: { baseURL: `http://localhost:${PORT}`, deviceScaleFactor: 1, locale: 'de-DE' },   // Szenarien laufen deutsch (Legacy-Referenz); Englisch setzt ein Szenario selbst
   projects: [
     {
       name: 'desktop',

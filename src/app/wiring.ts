@@ -39,6 +39,8 @@ import {
   gimmicks, repo, buzz, twoHumans, isBot, nameOf,
   applyColors, applyBallChoice, CLOUDS,
 } from './host';
+import { createSetLanguage, installLanguageEffects } from './language';
+import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
@@ -104,10 +106,24 @@ export function wire(): Wired {
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
     refreshProfileButton, renderMainMenu: () => mainMenu.render(),
   });
+  const tourHidden = () => $('tour').classList.contains('hidden');
+  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
+  // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
+  const rerenderAllVisible = createRerenderVisible({
+    panels: [
+      { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
+      { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
+      { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
+      { get el() { return mainMenu.el; }, render: () => mainMenu.render() }, { get el() { return modeSelect.el; }, render: () => modeSelect.render() },
+      { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return tournamentSetup.el; }, render: () => tournamentSetup.render() },
+      { get el() { return pauseMenu.el; }, render: () => pauseMenu.render() },
+    ],
+    tourHidden, renderTournament: () => tournamentOverlay.render(),
+  });
   const tiltDenied = createTiltDenied({
     uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => S.profile, setProfileDevice: d => profileActions.setDevice(d),
     demoteOnboardingTilt: () => onboarding.demoteTilt(), refreshHelp: () => menu.refreshHelp(),
-    rerenderVisible: createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden: () => $('tour').classList.contains('hidden'), renderTournament: () => tournamentOverlay.render() }),
+    rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
   });
 
@@ -129,7 +145,7 @@ export function wire(): Wired {
     },
     actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: (from: SettingsFrom) => settingsScreen.show(from),
-      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
     profileActions,
   };
@@ -153,6 +169,8 @@ export function wire(): Wired {
   const controlHint = mountControlHint();
   const tiltHud = mountTiltHud(() => inputApi.tilt.recalibrate(), () => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
+  applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
+  installLanguageEffects({ rerenderVisible: () => { rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
   for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);
