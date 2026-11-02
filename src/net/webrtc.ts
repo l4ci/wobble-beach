@@ -66,6 +66,9 @@ const candidateType = (v: unknown): PairType => CANDIDATE_TYPES.find(t => t === 
  * ICE may nominate a peer-reflexive local candidate (learned from the peer's check) even between two hosts on one network,
  * especially under load. The remote side then still names a host address, so that pair is the LAN. A prflx pair whose remote
  * is not host (hole punching through NATs) and any pair with a relay end are not.
+ * Known limit: a heuristic. A local prflx against a remote host can also run over the internet when the other side has a
+ * public address (public IPv4, global IPv6), and the display then wrongly says "Direkt im LAN". The same holds for host
+ * against host. It affects only the display.
  */
 function classifyPair(local: PairType, remote: PairType): PairType {
   if (local === 'relay' || remote === 'relay') return 'relay';
