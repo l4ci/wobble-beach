@@ -87,3 +87,45 @@ describe('gimmicks', () => {
     });
   });
 });
+
+describe('night gimmicks', () => {
+  const night = { fx: flags, view, night: true };
+  const day = { fx: flags, view };
+  /** Index into SPAWN_POOL (21 entries) as an rng draw: gulls 0, swallows 1, heron 2, turtle 15 (sail has weight 2). */
+  const pick = (i: number) => (i + 0.5) / 21;
+  const spawnAt = (i: number, env: typeof night | typeof day) => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([pick(i), 0.5, 0.5, 0.5, 0.5, 0.5]), env);
+    return st.gimmicks.map(g => g.type);
+  };
+  it('replaces gulls, swallows and heron by bats at night', () => {
+    for (const i of [0, 1, 2]) expect(spawnAt(i, night)).toEqual(['bats']);
+  });
+  it('replaces the turtle by a hedgehog at night, on the turtle lane', () => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([pick(15), 0.5, 0.5, 0.5]), night);
+    const g = st.gimmicks[0]!;
+    expect(g.type).toBe('hedgehog');
+    expect(g.y).toBeGreaterThanOrEqual(530); expect(g.y).toBeLessThanOrEqual(580);
+    if (g.type !== 'hedgehog') throw new Error('expected a hedgehog');
+    expect(g.v).toBeGreaterThanOrEqual(0.22); expect(g.v).toBeLessThanOrEqual(0.32);
+  });
+  it('keeps the daytime pick identical to legacy', () => {
+    expect(spawnAt(0, day)).toEqual(['gulls']);
+    expect(spawnAt(1, day)).toEqual(['swallows']);
+    expect(spawnAt(2, day)).toEqual(['heron']);
+    expect(spawnAt(15, day)).toEqual(['turtle']);
+  });
+  it('leaves other types alone at night and draws the same rng values', () => {
+    expect(spawnAt(3, night)).toEqual(['plane']);
+    const a = sequenceRng([pick(0), 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]), b = sequenceRng([pick(0), 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
+    spawnGimmick(createFxState(), a, day, 'gulls'); spawnGimmick(createFxState(), b, night, 'gulls');
+    expect(a.next()).toBe(b.next());
+  });
+  it('moves bats along their lane', () => {
+    const st = createFxState();
+    st.gimmicks.push({ type: 'bats', dir: 1, t: 0, x: 100, y: 120, v: 1.5, n: 3, done: false });
+    updateGimmicks(st, sequenceRng([]), night);
+    expect(st.gimmicks[0]!.x).toBeCloseTo(101.5);
+  });
+});
