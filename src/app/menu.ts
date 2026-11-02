@@ -1,6 +1,7 @@
-import { resolveActiveRef, resolveAutoDevice, separateDevices } from '../profile/player-slots';
 import { $, replay } from '../ui/dom';
 import { menuEl, menuBtn, hasFine } from '../ui/context';
+import { menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
+import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
 import type { ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { configureChips } from '../ui/components/chips';
@@ -39,35 +40,9 @@ export function createMenu(d: MenuDeps): Menu {
   const { menuKey, kbRefocus } = createMenuKeyboard(menuEl, router);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || !$('tour').classList.contains('hidden'); }
-  // Esc = eine Ebene zurück, Pfeile = räumlich zum nächsten Element, Enter/Leertaste = aktivieren (nativ bei Buttons)
-  function menuBack(): void {
-    const id = router.visible(); if (!id) return;
-    const click = (id: string) => $(id).click();
-    switch (id) {
-      case 'm-step2': click('m-back'); break;
-      case 'm-sub': click('m-sub-back'); break;
-      case 'm-settings': click('m-settings-back'); break;
-      case 'm-profile': click('pf-back'); break;
-      case 'm-credits': click('m-credits-back'); break;
-      case 'm-inventory': click('inv-back'); break;
-      case 'm-shop': click('shop-back'); break;
-      case 'm-tour': click('t-back'); break;
-      case 'm-pause': d.resumeGame(); break;
-      case 'tour': if (tour.stage === 'done') $('t-abort').click(); break;   // laufendes Turnier: Esc bricht nicht ab
-      default: break;   // Hauptmenü / Onboarding: nichts
-    }
-  }
+  const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
-  configureChips({ afterPick(el) {
-    saveSettings();
-    if (el.closest('#tour')) return;
-    const s = d.screens();
-    if (el.closest('#m-onboard')) s.onboarding.render();
-    else if (el.closest('#m-profile')) s.profile.render();
-    else if (el.closest('#m-tour')) s.tournamentSetup.render();
-    else if (el.closest('#m-settings')) s.settings.render();
-    else s.matchSetup.render();
-  } });
+  configureChips({ afterPick(el) { saveSettings(); redrawAfterChipPick(d.screens(), el); } });
   function openMenu(kind: 'start' | 'pause'): void {
     const s = d.screens();
     app.ui.menuMode = kind; menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none';
@@ -78,28 +53,8 @@ export function createMenu(d: MenuDeps): Menu {
     d.resetInput();
   }
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
-  function applyModeDefaults(): void {
-    const two = twoHumans();
-    S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
-    if (S.profile && S.mode === 'bot') applyProfileToPlayer1();
-    if (two) applyCoopProfiles();
-    if (two) { devs[0] = resolveAutoDevice(devs[0], 0, hasFine); separateDevices(devs, 0); }
-    else if (!hasFine && devs[0] !== 'touch' && devs[0] !== 'tilt') devs[0] = 'auto';
-    refreshHelp();
-  }
-  /** Steuerungshinweise nach Modus und tatsächlich gewähltem Gerät (nach verweigerter Neigung steht dort wieder Touch). */
-  function refreshHelp(): void {
-    const two = twoHumans(), bots2 = S.mode === 'bots';
-    $('helpkb').textContent = S.mode === 'tournament' ? 'Turnier: Geräte stehen im Spielplan · Esc = Pause' : bots2 ? 'Bot gegen Bot – lehn dich zurück. Esc oder Menü pausiert.'
-      : two ? 'P1: A/D bewegen, W/Leertaste springen · P2: ← → bewegen, ↑ springen · Esc = Pause'
-      : 'Tastatur: ← → / A D bewegen, ↑ W Leertaste springen · Maus: Klick fängt die Maus ein, bewegen = laufen, Klick = springen · Esc = Pause';
-    (document.querySelector('#help .touch') as HTMLElement).textContent = bots2 ? 'Bot gegen Bot – Menü-Button pausiert.'
-      : two ? (S.touchJump === 'stick' ? 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen, nach oben ziehen oder kurz tippen = springen' : 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen')
-      : devs[0] === 'tilt' && !d.tiltDenied() ? 'Gerät kippen = laufen · Tippen = Springen · ⟲ oben = neu ausrichten'
-      : S.touchJump === 'stick' ? 'Linke Hälfte: Finger auflegen & ziehen = Stick, nach oben = Springen · Rechte Hälfte: Tippen = Springen'
-      : 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen';
-    $('help').style.opacity = '';
-  }
+  const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S, hasFine, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
+  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, device0: devs[0], tiltDenied: d.tiltDenied() });
   menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
   return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults, refreshHelp };
 }
