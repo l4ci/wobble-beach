@@ -157,6 +157,9 @@ export function createPauseControl(d: {
             apply(1, msg.reason, msg.seq);
           } else { heardSerial = Math.max(heardSerial, msg.serial); }
           d.reconnected();
+          // Local intent may have changed while disconnected, after this sync was sent.
+          // Re-advertise the current version once the replacement link is live.
+          if (d.side === 1) d.send({ t: 'pause-intent', match: d.match, seq, reason: desired, point });
           if (!msg.reply) sync(true);
           break;
         case 'pause-point':
@@ -164,6 +167,12 @@ export function createPauseControl(d: {
           break;
         case 'pause-intent':
           if (d.side !== 0 || !Number.isSafeInteger(msg.seq) || msg.seq <= remoteSeq) break;
+          // During restore, an intent can legitimately skip versions changed while offline.
+          // The highest sequence is the peer's current choice; older queued versions are stale.
+          if (msg.seq > remoteSeq + 1 && connected && !restoring) waiting.clear();
+          if (msg.seq > remoteSeq + 1 && connected && !restoring) {
+            remoteSeq = msg.seq - 1;
+          }
           waiting.set(msg.seq, msg);
           for (let next = waiting.get(remoteSeq + 1); next; next = waiting.get(remoteSeq + 1)) {
             waiting.delete(next.seq); remoteSeq = next.seq;

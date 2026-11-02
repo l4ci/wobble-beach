@@ -215,6 +215,67 @@ describe('reconnect (AC-4, AC-5)', () => {
     d.clock.ms = t0 + RECONNECT_MS - FRAME_MS; d.step();
     for (const p of d.peers) { expect([phase(p), p.app.session.online.endReason, p.recorded]).toEqual(['ended', 'disconnected', []]); }
   });
+  it('reconciles a guest resume and later pause changes made before reconnect sync arrives', () => {
+    const d = duel(16);
+    const [host, guest] = d.peers;
+    d.step(120);
+    host.app.session.match.score = [1, 0]; guest.app.session.match.score = [1, 0];
+    pauseOnline(guest.app, 'menu'); d.step(30);
+    d.sever();
+    d.clock.ms = 20000;
+    for (const p of d.peers) linkLost(p.app);
+    d.clock.ms = 30000;
+    const fresh = fakeLink({ seed: 116, minLatency: 1, maxLatency: 2 });
+    const held: unknown[] = [];
+    const holdSync = (end: Channel): Channel => ({
+      send: msg => { if (msg.t === 'pause-sync') held.push({ side: fresh.ends.indexOf(end as FakeLink['ends'][number]), msg }); else end.send(msg); },
+      onMessage: cb => end.onMessage(cb),
+    });
+    linkRestored(host.app, holdSync(fresh.ends[0]));
+    linkRestored(guest.app, holdSync(fresh.ends[1]));
+    resumeOnline(guest.app);
+    pauseOnline(guest.app, 'focus');
+    resumeOnline(guest.app);
+    for (const item of held as { side: number; msg: Parameters<Channel['send']>[0] }[]) fresh.ends[item.side]!.send(item.msg);
+    for (let i = 0; i < 10000 && (d.ticks(host) < 1000 || d.ticks(guest) < 1000); i++) {
+      d.clock.ms += FRAME_MS; fresh.advance(); tickGame(host.app, host.deps); tickGame(guest.app, guest.deps);
+    }
+    expect([phase(host), phase(guest)]).toEqual(['playing', 'playing']);
+    expect(host.app.session.online.control?.playing).toBe(true);
+    expect(guest.app.session.online.control?.playing).toBe(true);
+    expect(host.app.session.online.checkpoints.get(989)).toBe(guest.app.session.online.checkpoints.get(989));
+    expect(host.app.session.online.checkpoints.get(989)).toBeDefined();
+  });
+  it.each([['confirmed scoreless', false], ['after a point', true]] as const)(
+    'a delayed reconnect sync cannot cross the %s deadline when only the guest ticks', (_label, scored) => {
+      const d = duel(scored ? 18 : 17);
+      const [host, guest] = d.peers;
+      if (scored) for (const p of d.peers) p.app.session.match.score = [1, 0];
+      d.step(120); pauseOnline(guest.app, 'menu'); d.step(30);
+      if (!scored) expect(host.app.session.online.control?.confirmedScoreless).toBe(true);
+      d.sever(); d.clock.ms = 20000;
+      for (const p of d.peers) linkLost(p.app);
+      const window = scored ? RECONNECT_MS : 15000;
+      const deadline = d.clock.ms + window;
+      d.clock.ms = deadline - 1;
+      const fresh = fakeLink({ seed: scored ? 118 : 117, minLatency: 1, maxLatency: 2 });
+      const held: { side: 0 | 1; msg: Parameters<Channel['send']>[0] }[] = [];
+      const hold = (side: 0 | 1): Channel => ({
+        send: msg => { if (msg.t === 'pause-sync') held.push({ side, msg }); else fresh.ends[side]!.send(msg); },
+        onMessage: cb => fresh.ends[side]!.onMessage(cb),
+      });
+      linkRestored(host.app, hold(0)); linkRestored(guest.app, hold(1));
+      d.clock.ms = deadline + 1;
+      tickGame(guest.app, guest.deps); // model a suspended host animation loop
+      expect(phase(guest)).toBe('ended');
+      for (const item of held) fresh.ends[item.side]!.send(item.msg);
+      for (let i = 0; i < 10; i++) fresh.advance();
+      expect([phase(host), phase(guest)]).toEqual(['ended', 'ended']);
+      expect(host.app.session.online.endReason).toBe('disconnected');
+      expect(guest.app.session.online.endReason).toBe('disconnected');
+      expect([host.recorded, guest.recorded]).toEqual([[], []]);
+    },
+  );
 });
 
 describe('giving up (AC-6)', () => {
