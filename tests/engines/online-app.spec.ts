@@ -374,6 +374,75 @@ test.describe('online duel in the app', () => {
     }, name);
     const quick = async (page: Page) => { await openLobby(page); await page.click('#ol-quick'); };
 
+    for (const locale of ['de-DE', 'en-US']) {
+      test(`quick bar buttons and menu stay independently reachable on phones (${locale})`, async ({ browser }) => {
+        const a = await openApp(browser, 'Anna', 0, { locale, hasTouch: true, viewport: { width: 393, height: 851 } });
+        const b = await openApp(browser, 'Ben', 3);
+        await quick(a.page);
+        await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+        await a.page.locator('#os-bot').tap();
+        await expect(a.page.locator('#online-quick-bar')).toBeVisible();
+
+        const measure = async (state: string) => {
+          for (const width of [320, 360, 393, 480, 481, 600, 768, 844, 900, 901, 1280]) {
+            await a.page.setViewportSize({ width, height: 851 });
+            const metrics = await a.page.evaluate(() => {
+              const menu = document.querySelector('#menubtn')!.getBoundingClientRect();
+              return [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
+                .filter(button => !button.hidden).map(button => {
+                  const r = button.getBoundingClientRect();
+                  // The ::after pseudo-element extends the real touch target above and below the button.
+                  const after = getComputedStyle(button, '::after');
+                  const top = r.top + parseFloat(after.top), bottom = r.bottom - parseFloat(after.bottom);
+                  const overlap = Math.max(0, Math.min(r.right, menu.right) - Math.max(r.left, menu.left))
+                    * Math.max(0, Math.min(bottom, menu.bottom) - Math.max(top, menu.top));
+                  const hit = (x: number, y: number) => button.contains(document.elementFromPoint(x, y));
+                  return {
+                    id: button.id, overlap, left: r.left, right: r.right,
+                    top, bottom, fitsText: button.scrollWidth <= button.clientWidth,
+                    reachable: [r.left + 4, r.x + r.width / 2, r.right - 4].every(x => hit(x, r.y + r.height / 2)),
+                  };
+                });
+            });
+            console.log(JSON.stringify({ locale, state, width, buttons: metrics }));
+            if (width === 393) {
+              const path = test.info().outputPath(`${state}.png`);
+              await a.page.screenshot({ path });
+              await test.info().attach(state, { path, contentType: 'image/png' });
+            }
+            for (const button of metrics) {
+              const label = `${locale} ${state} ${width}px ${button.id}`;
+              expect.soft(button.overlap, `${label}: menu overlap in px²`).toBe(0);
+              expect.soft(button.left, `${label}: left edge`).toBeGreaterThanOrEqual(0);
+              expect.soft(button.right, `${label}: right edge`).toBeLessThanOrEqual(width);
+              expect.soft(button.top, `${label}: top edge`).toBeGreaterThanOrEqual(0);
+              expect.soft(button.bottom, `${label}: bottom edge`).toBeLessThanOrEqual(851);
+              expect.soft(button.fitsText, `${label}: full button label`).toBe(true);
+              expect.soft(button.reachable, `${label}: hit targets`).toBe(true);
+            }
+          }
+        };
+        await measure('searching');
+        await quick(b.page);
+        await expect(a.page.locator('#oq-play')).toBeVisible({ timeout: 20_000 });
+        await measure('found');
+
+        await a.page.setViewportSize({ width: 393, height: 851 });
+        const menu = (await a.page.locator('#menubtn').boundingBox())!;
+        await a.page.touchscreen.tap(menu.x + 5, menu.y + 20);
+        await shown(a.page, '#m-pause');
+        await a.page.locator('#p-resume').tap();
+        await expect(a.page.locator('#oq-play')).toBeVisible();
+        if (locale === 'de-DE') await a.page.locator('#oq-cancel').tap();
+        else {
+          await a.page.locator('#oq-play').tap();
+          await expect.poll(() => phase(a.page), { timeout: 20_000 }).toBe('playing');
+        }
+        await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+        expect([...a.errors, ...b.errors]).toEqual([]);
+      });
+    }
+
     test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await quick(a.page);
