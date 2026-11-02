@@ -311,8 +311,9 @@ describe('reconnect (AC-4, AC-5)', () => {
   it('reconciles a guest resume and later pause changes made before reconnect sync arrives', () => {
     const d = duel(16);
     const [host, guest] = d.peers;
-    d.step(120);
+    // Inject the fixture before either canonical head can cross a checkpoint.
     host.app.session.match.score = [1, 0]; guest.app.session.match.score = [1, 0];
+    d.step(120);
     pauseOnline(guest.app, 'menu'); d.step(30);
     d.sever();
     d.clock.ms = 20000;
@@ -663,4 +664,49 @@ it('222 a real first point lost before evidence exchange gets 60 seconds without
   d.clock.ms = start + 60_000;
   for (const p of d.peers) tickGame(p.app, p.deps);
   expect(d.peers.map(p => [p.app.session.online.endReason, p.forfeits, p.recorded])).toEqual([['disconnected', [], []], ['disconnected', [], []]]);
+});
+
+it('260 reconnect requests missing actual inputs below the presentation head', () => {
+  const wire = queuedLink(), d = duel(260, [0, 0], 0, wire);
+  // Initial control agreement, then withhold all inputs until both preview heads reach the cap.
+  d.step(5);
+  for (let i = 0; i < 12; i++) for (const p of d.peers) tickGame(p.app, p.deps);
+  const heads = d.peers.map(p => [p.app.session.online.runner!.ticks, p.app.session.online.runner!.confirmedTicks]);
+  expect(heads.some(([shown, confirmed]) => shown > confirmed)).toBe(true);
+  d.sever(); for (const p of d.peers) linkLost(p.app);
+  const fresh = queuedLink(); d.net = fresh;
+  for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+  d.step(100);
+  expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
+  expect(d.peers.every((p, i) => p.app.session.online.runner!.confirmedTicks > heads[i]![0]), 'reconnect must resend missing actual input below presentation head').toBe(true);
+  expect(d.peers.map(p => p.app.session.online.lockstep!.state)).not.toContain('desync');
+});
+
+it('260 explicit pause holds both unequal heads, including arriving actual inputs', () => {
+  const wire = queuedLink(), d = duel(260, [0, 0], 0, wire), p = d.peers[0];
+  d.step(5);
+  for (let i = 0; i < 6; i++) tickGame(p.app, p.deps);
+  const r = p.app.session.online.runner!;
+  expect(r.ticks).toBeGreaterThan(r.confirmedTicks);
+  pauseOnline(p.app, 'focus');
+  const heads = [r.ticks, r.confirmedTicks], ball = { ...r.preview.ball };
+  d.step(20);
+  expect([r.ticks, r.confirmedTicks]).toEqual(heads); expect(r.preview.ball).toEqual(ball);
+  resumeOnline(p.app); d.step(30);
+  expect(r.confirmedTicks).toBeGreaterThan(heads[1]!);
+});
+
+it.each([false, true])('260 a speculative point never changes the existing reconnect rule (confirmed pause=%s)', paused => {
+  const wire = queuedLink(), d = duel(260, [0, 0], 0, wire), p = d.peers[0];
+  d.step(5);
+  for (let n = 0; n < 12; n++) tickGame(p.app, p.deps);
+  const m = p.app.session.match, o = p.app.session.online;
+  m.phase = 'play'; Object.assign(m.ball, { x: 750, y: 499, vx: 0, vy: 5 });
+  tickGame(p.app, p.deps);
+  expect(o.runner!.preview.score.some(n => n > 0)).toBe(true);
+  expect(m.score).toEqual([0, 0]);
+  if (paused) { pauseOnline(p.app, 'menu'); d.step(10); }
+  linkLost(p.app);
+  expect(o.reconnectWindow).toBe(paused ? 15_000 : 60_000);
+  expect(p.recorded).toEqual([]); expect(p.forfeits).toEqual([]);
 });

@@ -50,4 +50,4 @@ export type NetMsg =
    * First message on a new link after a loss: `next` = the next tick this side runs, `verified` = its `verifiedThrough`,
    * The other side sends missing frames; PauseWire reconciles control state separately.
    */
-  | { t: 'sync'; match?: number; next: number; verified?: number; pause?: PauseReason | null };
+  | { t: 'sync'; match?: number; next: number; remoteNext?: number; verified?: number; pause?: PauseReason | null };

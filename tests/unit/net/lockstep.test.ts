@@ -269,7 +269,7 @@ describe('framesThrough', () => {
 
 describe('immutable actual ledger and chronological prediction (#260)', () => {
   it('owns each input even if its caller or a transport consumer mutates their frame', () => {
-    const l = lockstep(0, 0), own = frame(1), other = frame(-1);
+    const l = lockstep(0, 0), own = { ...frame(1) }, other = { ...frame(-1) };
     l.pushLocal(0, own); l.pushRemote({ t: 'input', tick: 0, frame: other });
     own.axis = 0; other.axis = 0;
     expect(l.framesThrough(1)[0], 'actual-input replay must retain the original inputs').toEqual([frame(1), frame(-1)]);

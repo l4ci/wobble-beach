@@ -44,6 +44,8 @@ export interface Lockstep {
   readonly desyncAt: number | null;
   /** The last checkpoint tick up to which every checkpoint was compared with the other side's and agrees; -1 before the first. */
   readonly verifiedThrough: number;
+  /** First missing actual remote sampling tick, independent of presentation progress. */
+  readonly remoteNext: number;
 }
 
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
@@ -63,6 +65,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   const local = new Map<number, InputFrame>();
   const remote = new Map<number, InputFrame>();
   const remoteTicks: number[] = [];
+  let remoteNext = 0;
   function upperBound(tick: number): number {
     let lo = 0, hi = remoteTicks.length;
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (remoteTicks[mid]! <= tick) lo = mid + 1; else hi = mid; }
@@ -107,6 +110,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
         if (!remote.has(msg.tick)) {
           remote.set(msg.tick, Object.freeze(plain(msg.frame)));
           remoteTicks.splice(upperBound(msg.tick), 0, msg.tick);
+          while (remote.has(remoteNext)) remoteNext++;
         }
       } else if (msg.t === 'checksum' && !remoteSums.has(msg.tick)) {
         remoteSums.set(msg.tick, Object.freeze({ ...msg }));
@@ -160,6 +164,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       queue = [];
       return out;
     },
+    get remoteNext() { return remoteNext; },
     get state() { return desyncAt !== null ? 'desync' : waiting ? 'waiting' : 'running'; },
     get desyncAt() { return desyncAt; },
     get verifiedThrough() { return nextToVerify - checksumEvery; },

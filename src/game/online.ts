@@ -131,7 +131,7 @@ export function linkRestored(app: AppState, channel: Channel): void {
   if (o.reconnectSince === null) return;
   o.channel.swap(channel); o.connectionAlive = true;
   o.control?.reconnect();
-  o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
+  o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
 }
 
 function onControl(app: AppState, msg: NetMsg): void {
@@ -148,7 +148,9 @@ function onControl(app: AppState, msg: NetMsg): void {
     case 'sync':
       if (msg.match !== o.seed) break;
       if (Number.isInteger(msg.next) && o.lockstep) {
-        o.lockstep.resendFrom(Math.max(0, msg.next - o.delay), (msg.verified ?? -1) + 1);
+        const from = msg.remoteNext ?? Math.max(0, msg.next - o.delay);
+        if (!Number.isInteger(from) || from < 0) break;
+        o.lockstep.resendFrom(from, (msg.verified ?? -1) + 1);
         o.runner?.flush();
       }
       break;
@@ -208,7 +210,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
     reconnected: () => {
       o.reconnectSince = null; refreshPhase(o);
       // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
-      if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
+      if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
     },
     hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
     send: msg => o.channel?.send(msg),

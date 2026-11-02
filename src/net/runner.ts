@@ -74,11 +74,13 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
     reportDesync();
   });
 
+  const isFrozen = (): boolean => match.phase === 'over' || (frozen?.() ?? false);
+
   function confirm(): void {
-    while (confirmed < next && lockstep.state !== 'desync') {
+    while (confirmed < next && lockstep.state !== 'desync' && !held?.()) {
       const inputs = lockstep.inputsFor(confirmed);
       if (!inputs) break;
-      const events = frozen?.() ? [] : (stepped++, stepMatch(match, cfg, inputs, rng));
+      const events = isFrozen() ? [] : (stepped++, stepMatch(match, cfg, inputs, rng));
       const tick = confirmed++;
       lockstep.executed(tick, () => checksumMatch(match));
       onEvents?.(events, tick);
@@ -93,7 +95,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       confirm();
       if (lockstep.desyncAt !== null) return false;
       if (maxPredictionTicks > 0 && next - confirmed >= maxPredictionTicks) {
-        prediction.rebuild(confirmed, next, frozen?.() ?? false);
+        prediction.rebuild(confirmed, next, isFrozen());
         return false;
       }
       if (!sampled) {
@@ -104,7 +106,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (maxPredictionTicks === 0 && !lockstep.inputsFor(next)) return false;
       next++; sampled = false;
       confirm();
-      if (next > confirmed) prediction.rebuild(confirmed, next, frozen?.() ?? false);
+      if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen());
       return true;
     },
     flush,
