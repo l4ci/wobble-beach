@@ -45,11 +45,17 @@ describe('equippedIn', () => {
     const s = { id: 'plain', parts: ['cap:rot'] };
     expect(equippedIn(s, 'headShape')).toBe('plain');
     expect(equippedIn(s, 'head-top')).toBe('cap:rot');
-    expect(equippedIn(s, 'waist')).toBeNull();
+    expect(equippedIn(s, 'neck')).toBeNull();
   });
 });
 
 describe('withItem', () => {
+  it('trägt Lei und Gürtel gleichzeitig und ersetzt nur den Gürtel', () => {
+    const lei = withItem({ id: 'bumps', parts: [] }, 'lei');
+    const both = withItem(lei, 'leatherbelt');
+    expect(both.parts).toEqual(['lei', 'leatherbelt']);
+    expect(withItem(both, 'piratebelt:blau').parts).toEqual(['lei', 'piratebelt:blau']);
+  });
   it('ersetzt nur den Slot und prüft keinen Besitz', () => {
     expect(withItem({ id: 'bumps', parts: ['lei', 'cap'] }, 'cap:rot')).toEqual({ id: 'bumps', parts: ['lei', 'cap:rot'] });
     expect(withItem({ id: 'bumps', parts: ['cap'] }, 'plain')).toEqual({ id: 'plain', parts: ['cap'] });

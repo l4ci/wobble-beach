@@ -64,8 +64,8 @@
   #m-inventory .actions{display:flex;align-items:center;gap:12px}
   @media (orientation:portrait){
     .inv-body{flex-direction:column;gap:10px}
-    .inv-cats{flex-direction:row;width:100%}
-    .inv-cat{flex:1;min-width:0}
+    .inv-cats{flex-direction:row;flex-wrap:wrap;width:100%}
+    .inv-cat{flex:1 0 72px;min-width:max-content}
     .inv-grid{width:100%}
   }
 

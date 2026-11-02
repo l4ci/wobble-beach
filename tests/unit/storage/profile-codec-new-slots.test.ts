@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
+import { equip, equippedIn } from '../../../src/profile/inventory';
+import { itemById } from '../../../src/data/items';
+import type { Profile } from '../../../src/config/types';
 
 import { decodeProfiles, encodeProfiles, normProfile } from '../../../src/storage/profile-codec';
 
@@ -12,5 +17,33 @@ describe('profile codec: Slots hair und mouth', () => {
   it('Alter Skin ohne die neuen Slots lädt unverändert', () => {
     const p = normProfile({ name: 'A', skin: { id: 'bumps', parts: ['cap:rot'] } }, () => 'x')!;
     expect(p.skin).toEqual({ id: 'bumps', parts: ['cap:rot'] });
+  });
+});
+
+// Captured with the original catalogue before #235; do not regenerate from the new slots.
+const before = JSON.parse(readFileSync(new URL('../../fixtures/neck-body-before.json', import.meta.url), 'utf8'));
+
+describe('profile codec: Hals/Körper ohne Speichermigration', () => {
+  const original: Profile[] = JSON.parse(before.profiles);
+  it.each(original)('behält alte Ausrüstung, Besitz und Gold: $id', old => {
+    const { id } = old;
+    const decoded = decodeProfiles(before.profiles, id, () => 'unused');
+    const profile = decoded.profiles.find(p => p.id === id)!;
+    expect(profile.skin).toEqual(old.skin);
+    expect(profile.inventory).toEqual(old.inventory);
+    const slot = itemById(id)!.slot;
+    expect(equippedIn(profile.skin, slot)).toBe(id);
+    expect(equip(profile, id)).toEqual(old.skin);
+    expect(JSON.parse(encodeProfiles(decoded.profiles))).toEqual(original);
+    expect(encodeStats(decodeStats(before.stats))).toBe(before.stats);
+    expect(decodeStats(before.stats).gold).toBe(713);
+  });
+  it('leitet auch bei Profilen ohne Inventarliste den Besitz aus alten IDs ab', () => {
+    for (const old of original) {
+      const { inventory: _inventory, ...legacy } = old;
+      const p = normProfile(legacy, () => 'unused')!;
+      expect(p.skin).toEqual(old.skin);
+      expect(p.inventory).toEqual(['bumps', ...old.skin.parts]);
+    }
   });
 });
