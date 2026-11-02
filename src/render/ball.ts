@@ -1,10 +1,11 @@
 import { GROUND } from '../config/constants';
 import type { BallState } from '../sim/types';
+import { shadowSpan, type Shadow } from './daytime';
 import type { BallStyle } from './ball-styles';
 
-export function drawBall(ctx: CanvasRenderingContext2D, ball: BallState, ballR: number, shadows: boolean, style: BallStyle): void {
-  if (shadows) { ctx.fillStyle = 'rgba(0,0,0,.15)';
-  ctx.beginPath(); ctx.ellipse(ball.x, GROUND + 4, ballR * Math.max(0.3, 1 - (GROUND - ball.y) / 700), 6, 0, 0, Math.PI * 2); ctx.fill(); }
+export function drawBall(ctx: CanvasRenderingContext2D, ball: BallState, ballR: number, shadow: Shadow | null, style: BallStyle): void {
+  if (shadow) { const span = shadowSpan(shadow); ctx.fillStyle = 'rgba(0,0,0,.15)';
+  ctx.beginPath(); ctx.ellipse(ball.x + span.off, GROUND + 4, ballR * span.scale * Math.max(0.3, 1 - (GROUND - ball.y) / 700), 6, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.save();
   ctx.translate(ball.x, ball.y);
   // Muster (rotiert), dann feste Schattierung/Glanz darüber

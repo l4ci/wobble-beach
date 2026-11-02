@@ -51,7 +51,7 @@ describe('drawBlob', () => {
     const ball = { x: 400, y: 200, vx: 0, vy: 0, ang: 0, lastHitBy: 0, grounded: false };
     const r = record();
     drawBlob(r.ctx, b, 0, {
-      shadows: true, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },
+      shadow: { sx: 1, sy: 1 }, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },
       palette: paletteFor('#e8a'), skin: resolveSkin(DEFAULT_SKIN_REF), face: 'neutral',
     });
     expect(r.strokes.length).toBeGreaterThan(0);
@@ -73,7 +73,7 @@ describe('drawBlob', () => {
     // Absichtlich in umgekehrter Reihenfolge der Slots, damit nur PART_ORDER sortiert
     const skin = { ...base, parts: [mk('brille', 'eye-line'), mk('bart', 'mouth'), mk('kette', 'waist'), mk('hut', 'head-top'), mk('haar', 'hair')] };
     drawBlob(record().ctx, b, 0, {
-      shadows: false, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },
+      shadow: null, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },
       palette: paletteFor('#e8a'), skin, face: 'neutral',
     });
     expect(order).toEqual(['haar', 'hut', 'kette', 'bart', 'brille']);

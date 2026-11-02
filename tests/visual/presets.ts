@@ -14,7 +14,11 @@ const profile = {
   skin: { id: 'bumps', parts: ['sunglasses'] },
 };
 
-function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, purist = false): string {
+const FX_OFF = { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: false };
+/** Himmel, Meer und Schatten an (Tageszeit-Szenarien); Gimmicks und Partikel bleiben aus, sie hängen von Zeit und Zufall ab. */
+const FX_SCENERY = { ...FX_OFF, clouds: true, sun: true, sea: true, shadows: true };
+
+function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, purist = false, fx = FX_OFF): string {
   return JSON.stringify({
     level: 1,
     setsMode: 1,
@@ -25,7 +29,7 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, pu
     muted: true,
     vibration: false,
     purist,
-    fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: false },
+    fx,
     mode,
     playerNames: ['Volker', 'Gast'],
     tourFormat: 'single',
@@ -64,6 +68,8 @@ export const PRESETS: Record<string, Record<string, string>> = {
   twoPlayers: withProfile('2p'),
   /** Gastnamen, die im HUD zweizeilig umbrechen (#152). */
   twoLongNames: { ...withProfile('2p'), 'bv.settings': settings('2p').replace('["Volker","Gast"]', '["Maximilian Mustermann","Alexandra Beispiel"]') },
+  /** Wie twoPlayers, aber mit Himmel, Meer, Wolken, Sonne und Schatten (Tageszeit-Szenarien, #166). */
+  twoPlayersScenery: { ...withProfile('2p'), 'bv.settings': settings('2p', 2, false, FX_SCENERY) },
   /** Beide Seiten mit Profil: das Spielende zeigt zwei Belohnungskarten. */
   twoProfiles: {
     ...withProfile('2p'),
