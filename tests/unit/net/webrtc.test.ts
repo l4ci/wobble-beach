@@ -148,10 +148,19 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     expect(r.state).toBe('ok');
     expect(sig.closeCalled).toBe(false);
   });
-  it('a rejoining guest never leaves the room: it listens and says ready; a lost room fails at once with not-found', async () => {
+  const ready = (sig: FakeSignaling) => sig.sent.flatMap(m => (m.t === 'signal' && m.data.kind === 'ready' ? [m.data.listener] : []));
+  const guestIn = (reuse = true) => {
     const sig = fakeSignaling();
-    const r = track(start(sig, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: true } }));
-    expect(sig.sent).toEqual([{ t: 'signal', data: { kind: 'ready' } }]);
+    return { sig, r: track(start(sig, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse } })) };
+  };
+  const hostIn = (rejoin: ConnectOptions['rejoin'] = { reuse: true }) => {
+    const sig = fakeSignaling();
+    return { sig, r: track(start(sig, { code: 'ABCD', keepSignaling: true, rejoin })) };
+  };
+
+  it('a rejoining guest never leaves the room: it listens and says ready; a lost room fails at once with not-found', async () => {
+    const { sig, r } = guestIn();
+    expect(sig.sent).toEqual([{ t: 'signal', data: { kind: 'ready', listener: expect.any(Number) } }]);
     expect(FakePeerConnection.all).toHaveLength(1);
     sig.emit({ t: 'peer-left' });
     sig.emit({ t: 'error', code: 'not-found' });
@@ -159,40 +168,103 @@ describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () =
     expect(r).toMatchObject({ state: 'err', error: { reason: 'not-found' } });
     expect(sig.closeCalled).toBe(false);
   });
-  it('a guest whose ready met an empty room side says it again when the host joins', async () => {
-    const sig = fakeSignaling();
-    track(start(sig, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: true } }));
-    sig.emit({ t: 'error', code: 'bad-request' });   // the host's socket is gone: relay found nobody
+  it('a guest says ready again when the host joins, also when its first ready reached the old socket without an error', async () => {
+    const { sig, r } = guestIn();
+    sig.emit({ t: 'peer-left' });   // the host's old socket, which took the first ready, is gone
     sig.emit({ t: 'peer-joined' });
-    expect(sig.sent.filter(m => m.t === 'signal')).toHaveLength(2);
+    const [first, second] = ready(sig);
+    expect(second).not.toBe(first);
+    expect(FakePeerConnection.all[0]!.closed).toBe(true);   // and listens anew for it
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'off', listener: second } });
+    await flush();
+    expect(FakePeerConnection.all[1]!.remote).toEqual({ type: 'offer', sdp: 'off' });
+    expect(r.state).toBe('pending');
   });
-  it('a guest on a new socket joins the code and says ready once it holds the guest role', async () => {
-    const sig = fakeSignaling();
-    track(start(sig, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: false } }));
+  it('a relay that finds nobody is no failure', async () => {
+    const { sig, r } = guestIn();
+    sig.emit({ t: 'error', code: 'bad-request' });
+    await flush();
+    expect(r.state).toBe('pending');
+  });
+  it('a guest answers only the offer to its current listener', async () => {
+    const { sig } = guestIn();
+    const [first] = ready(sig);
+    sig.emit({ t: 'peer-joined' });
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'old', listener: first } });
+    await flush();
+    expect(FakePeerConnection.all[1]!.remote).toBeNull();
+    expect(sig.sent.some(m => m.t === 'signal' && m.data.kind === 'answer')).toBe(false);
+  });
+  it('a guest that gets a second offer to the same listener starts over: the host retried', async () => {
+    const { sig, r } = guestIn();
+    const [id] = ready(sig);
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'one', listener: id } });
+    await flush();
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'two', listener: id } });
+    await flush();
+    expect(FakePeerConnection.all[0]!.closed).toBe(true);
+    expect(FakePeerConnection.all[1]!.remote).toEqual({ type: 'offer', sdp: 'two' });
+    expect(r.state).toBe('pending');
+  });
+  it('a candidate of a connection the other side replaced does not end the rejoin', async () => {
+    const { sig, r } = guestIn();
+    const [id] = ready(sig);
+    vi.spyOn(FakePeerConnection.prototype, 'addIceCandidate').mockRejectedValue(new Error('unknown ufrag'));
+    sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'stale' } } });
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'off', listener: id } });
+    await flush();
+    expect(r.state).toBe('pending');
+    vi.restoreAllMocks();
+  });
+  it.each(['host', 'guest'] as const)('a guest on a new socket joins the code and says ready in whichever seat it gets (%s)', seat => {
+    const { sig } = guestIn(false);
     expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD' }]);
-    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
-    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready' } });
+    sig.emit({ t: 'joined', code: 'ABCD', role: seat });
+    expect(ready(sig)).toHaveLength(1);
   });
-  it('a rejoining host (its socket died: new socket, joins the code) offers on ready, not on peer-joined, and only once', async () => {
-    const sig = fakeSignaling();
-    track(start(sig, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: false } }));
+  it('a rejoining host (its socket died: new socket, joins the code) offers on ready, not on peer-joined, naming the listener', async () => {
+    const { sig } = hostIn({ reuse: false });
     expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD' }]);
     sig.emit({ t: 'joined', code: 'ABCD', role: 'host' });
     sig.emit({ t: 'peer-joined' });
     await flush();
     expect(FakePeerConnection.all).toHaveLength(0);
-    sig.emit({ t: 'signal', data: { kind: 'ready' } });
+    sig.emit({ t: 'signal', data: { kind: 'ready', listener: 7 } });
     await flush();
-    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
-    sig.emit({ t: 'signal', data: { kind: 'ready' } });
-    await flush();
-    expect(FakePeerConnection.all).toHaveLength(1);
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp', listener: 7 } });
   });
-  it('a host on its open socket with a ready already seen offers at once', async () => {
-    const sig = fakeSignaling();
-    track(start(sig, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: true, peerPresent: true } }));
+  it('a host already offering answers a new ready with a fresh offer: the first one went unanswered', async () => {
+    const { sig, r } = hostIn({ reuse: true, peerReady: 7 });
     await flush();
-    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp', listener: 7 } });
+    sig.emit({ t: 'signal', data: { kind: 'ready', listener: 8 } });
+    await flush();
+    expect(FakePeerConnection.all[0]!.closed).toBe(true);
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp', listener: 8 } });
+    expect(r.state).toBe('pending');
+  });
+  it('a ready arriving while the host still prepares its offer replaces it; the dead one is no failure and sends nothing', async () => {
+    const { sig, r } = hostIn();
+    sig.emit({ t: 'signal', data: { kind: 'ready', listener: 1 } });
+    sig.emit({ t: 'signal', data: { kind: 'ready', listener: 2 } });
+    await flush();
+    const offers = sig.sent.filter(m => m.t === 'signal' && m.data.kind === 'offer');
+    expect(offers).toEqual([{ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp', listener: 2 } }]);
+    expect(r.state).toBe('pending');
+  });
+  it('a host on its open socket offers only once it heard a ready', async () => {
+    const { sig } = hostIn({ reuse: true });
+    await flush();
+    expect(sig.sent).toEqual([]);
+    expect(FakePeerConnection.all).toHaveLength(0);
+  });
+  it('a first connect keeps its plain offer, without a listener', async () => {
+    const sig = fakeSignaling();
+    track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    expect(sig.sent.at(-1)).toStrictEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
   });
 });
 

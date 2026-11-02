@@ -53,8 +53,10 @@ export interface OnlineDeps {
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
 }
 
-/** Pause between two tries to find the other side again. */
+/** Pause between two tries to find the other side again inside the 10 s window. */
 const RELINK_RETRY_MS = 500;
+/** The same while waiting for a rematch, which has no hurry and may last: stays under the server's 10 joins per minute. */
+const REMATCH_RETRY_MS = 7000;
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
 
@@ -73,11 +75,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   let hs: HandshakeHost | HandshakeGuest | null = null;
   /** The signaling socket stays open for the whole session: the room (and its code) lives as long as one member is in it. */
   let sig: Signaling | null = null;
-  let sigAlive = false;
-  /** The other side joined the room again since the link was last up: a rejoining host offers at once. */
-  let peerRejoined = false;
+  /** `outside`: open, but the server has not seated it (not yet, or its join failed); `dead`: a new socket is needed. */
+  let sigState: 'dead' | 'outside' | 'member' = 'dead';
+  /** The listener of the guest's last `ready` on this socket since the link was last up: a rejoining host offers to it at once. */
+  let heardReady: number | undefined;
   let relinking = false;
-  const closeSignaling = (): void => { sig?.close(); sig = null; sigAlive = false; };
+  const closeSignaling = (): void => { sig?.close(); sig = null; sigState = 'dead'; };
   /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
   let gen = 0;
   let ready: HandshakeResult | null = null;
@@ -117,7 +120,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const newBall = (): number => (S.ballChoice === 'random' ? Math.floor(d.rng.next() * d.ballStyleCount) : S.ballChoice);
 
   function watch(g: number, l: PeerLink): void {
-    linkAlive = true; peerRejoined = false;
+    linkAlive = true; heardReady = undefined;
     l.onClose(() => {
       if (g !== gen || l !== link) return;
       linkAlive = false;
@@ -128,12 +131,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /**
-   * Finds the other side again in the room under the same code: the guest leaves and joins, the host (waiting in the
-   * room) offers on that join. Uses the open signaling socket, or a new one that joins the code.
+   * Finds the other side again in the room under the same code; nobody leaves the room for it. The socket is the one
+   * that is open: a member says where it is, one outside joins again, and a dead one is replaced by a new one that joins.
+   * Refuses when the session this attempt belongs to is over: the shared socket and role are the next session's then.
    */
   async function relink(g: number, timeoutMs: number): Promise<PeerLink> {
-    const reuse = sig !== null && sigAlive;
-    if (!reuse) {
+    if (g !== gen) throw new ConnectError('signaling-closed');
+    if (sigState === 'dead') {
       closeSignaling();
       sig = d.net.connectSignaling(d.signalUrl);
       track(sig);
@@ -142,23 +146,27 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const mine = sig!;
     return d.net.connectPeer({
       role: c.role!, code: c.code, signaling: mine, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
-      rejoin: { reuse, peerPresent: c.role === 'host' && reuse && peerRejoined },
-    }).finally(() => { if (g !== gen) { mine.close(); if (sig === mine) { sig = null; sigAlive = false; } } });
+      rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
+    }).finally(() => { if (g !== gen) mine.close(); });
   }
   /** Until the other side is found: only a room that is gone ends it (or the player leaving, which bumps `gen`). */
   async function relinkUntilGone(g: number): Promise<PeerLink> {
     for (;;) {
       try { return await relink(g, HOST_WAIT_MS); } catch (e) {
         if (g !== gen || (e instanceof ConnectError && e.reason === 'not-found')) throw e;
-        await new Promise<void>(resolve => { setTimeout(resolve, RELINK_RETRY_MS); });
+        await new Promise<void>(resolve => { setTimeout(resolve, REMATCH_RETRY_MS); });
       }
     }
   }
-  /** Remembers whether the room is alive and whether the other side came back into it (it may do so before we start to wait). */
+  /** Follows a socket: whether the server seated it, and what it heard of the other side (it may hear before we start to wait). */
   function track(s: Signaling): void {
-    sigAlive = true; peerRejoined = false;
-    s.onClose(() => { if (sig === s) sigAlive = false; });
-    s.onMessage(m => { if (sig === s && m.t === 'signal' && m.data.kind === 'ready') peerRejoined = true; });
+    sigState = 'outside'; heardReady = undefined;
+    s.onClose(() => { if (sig === s) sigState = 'dead'; });
+    s.onMessage(m => {
+      if (sig !== s) return;
+      if (m.t === 'room' || m.t === 'joined') sigState = 'member';
+      else if (m.t === 'signal' && m.data.kind === 'ready') heardReady = m.data.listener;
+    });
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. */
   function adopt(g: number, l: PeerLink): void {
@@ -184,7 +192,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           await new Promise<void>(resolve => { setTimeout(resolve, RELINK_RETRY_MS); });
         }
       }
-    } finally { relinking = false; }
+    } finally { if (g === gen) relinking = false; }
   }
   /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
   function showPair(g: number, l: PeerLink): void {
@@ -275,6 +283,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       relinkUntilGone(g).then(l => {
         if (g !== gen) { l.close(); return; }
         adopt(g, l);
+        l.channel.send({ t: 'leave', lapsed: true });   // the other side may still be in its window: this link is for the rematch, not for that match
         askRematch(g, l);
       }, e => {
         if (g !== gen) return;

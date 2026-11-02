@@ -35,14 +35,18 @@ export interface ConnectOptions {
   keepSignaling?: boolean;
   /**
    * Find the other side again in a room that already exists (`code` is required). Nobody leaves the room, so it
-   * survives while one member is in it: with `reuse` the socket is still a member, otherwise it joins the code (the free
-   * role). The guest listens and tells the host (`ready`); the host offers on that. `peerPresent`: a `ready` came in
-   * before the host started waiting, so it offers at once.
+   * survives while one member is in it: `reuse` says the socket is a member of the room, otherwise it joins the code. The
+   * guest opens a new listener and names it (`ready`) at the start and whenever the host comes back on a new socket; the
+   * host offers to the listener it heard last, over any offer before. `peerReady`: the listener of a `ready` heard before
+   * the host started waiting, so it offers at once. It may be stale: that offer goes unanswered, the next `ready` replaces it.
    */
-  rejoin?: { reuse: boolean; peerPresent?: boolean };
+  rejoin?: { reuse: boolean; peerReady?: number };
 }
 
 const CHANNEL_LABEL = 'wobble';
+
+/** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
+let nextListener = 1;
 
 function parseNetMsg(raw: unknown): NetMsg | null {
   if (typeof raw !== 'string') return null;
@@ -132,10 +136,10 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
     };
     const timer = setTimeout(() => fail('timeout'), timeoutMs);
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
-    const guard = (work: Promise<void>) => { work.catch(() => fail('ice-failed')); };
+    /** Work on a connection that was replaced in the meantime has nothing left to say. */
+    const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
 
-    let offering = false;
-    function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; offering = false; pending = []; }
+    function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; pending = []; }
     function open(): RTCPeerConnection {
       drop();
       const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })) });
@@ -143,16 +147,30 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
       next.addEventListener('icecandidate', e => {
         if (e.candidate) send({ kind: 'ice', candidate: e.candidate.toJSON() });
       });
-      next.addEventListener('iceconnectionstatechange', () => { if (next.iceConnectionState === 'failed') fail('ice-failed'); });
+      next.addEventListener('iceconnectionstatechange', () => { if (next === pc && next.iceConnectionState === 'failed') fail('ice-failed'); });
       return next;
     }
+    /** In a rejoin a candidate may belong to a connection the other side has replaced: the browser refuses it, nothing lost. */
+    function addCandidate(target: RTCPeerConnection, c: unknown): Promise<void> {
+      const added = target.addIceCandidate(c as RTCIceCandidateInit);
+      return rejoin ? added.catch(() => {}) : added;
+    }
     async function setRemote(type: 'offer' | 'answer', sdp: string): Promise<void> {
-      await pc!.setRemoteDescription({ type, sdp });
+      const next = pc!;
+      await next.setRemoteDescription({ type, sdp });
+      if (next !== pc) return;
       remoteSet = true;
-      for (const c of pending.splice(0)) await pc!.addIceCandidate(c as RTCIceCandidateInit);
+      for (const c of pending.splice(0)) await addCandidate(next, c);
     }
 
-    let readyLost = false;
+    /** The listener this rejoining guest told the host about last. */
+    let listener: number | null = null;
+    /** A new listener, and the host hears of it. */
+    function sayReady(): void {
+      listen();
+      listener = nextListener++;
+      send({ kind: 'ready', listener });
+    }
     function listen(): void {
       const next = open();
       next.addEventListener('datachannel', e => {
@@ -160,20 +178,23 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
         if (dc.readyState === 'open') succeed(dc); else dc.addEventListener('open', () => succeed(dc));
       });
     }
-    async function offer(): Promise<void> {
+    async function offer(to?: number): Promise<void> {
       const next = open();
-      offering = true;
       const dc = next.createDataChannel(CHANNEL_LABEL, { ordered: true });
       dc.addEventListener('open', () => succeed(dc));
       const desc = await next.createOffer();
       await next.setLocalDescription(desc);
-      send({ kind: 'offer', sdp: desc.sdp ?? '' });
+      if (next !== pc) return;
+      send(to === undefined ? { kind: 'offer', sdp: desc.sdp ?? '' } : { kind: 'offer', sdp: desc.sdp ?? '', listener: to });
     }
     async function answer(sdp: string): Promise<void> {
+      if (remoteSet) listen();   // the host started over: its earlier offer is dead, and so is what we answered to it
       const next = pc!;
       await setRemote('offer', sdp);
+      if (next !== pc) return;
       const desc = await next.createAnswer();
       await next.setLocalDescription(desc);
+      if (next !== pc) return;
       exchanged = true;
       send({ kind: 'answer', sdp: desc.sdp ?? '' });
     }
@@ -185,34 +206,37 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
         case 'room': onRoom?.(msg.code); break;
         case 'joined': {
           if (role === 'host') break;   // a rejoining host: the guest says `ready`
+          // A rejoin takes whichever seat is free (its old socket may still hold its own): who offers goes by `role`, the server only relays.
+          if (rejoin) { sayReady(); break; }
           if (msg.role !== 'guest') { fail('not-found'); break; }   // the host left: nobody to offer
           listen();
-          if (rejoin) send({ kind: 'ready' });
           break;
         }
         case 'peer-joined':
-          if (rejoin) { if (role === 'guest' && readyLost) { readyLost = false; send({ kind: 'ready' }); } }   // the host is back in the room
-          else if (role === 'host') guard(offer());
+          if (!rejoin) { if (role === 'host') guard(offer()); }
+          else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
           break;
         case 'peer-left':
-          if (exchanged) break;   // it opened its channel and closed the signaling first; ours is on its way
-          if (role === 'guest') { if (!rejoin) fail('not-found'); } else if (!rejoin) drop();
+          if (exchanged || rejoin) break;   // it opened its channel and closed the signaling first, ours is on its way; or it comes back
+          if (role === 'guest') fail('not-found'); else drop();
           break;
         case 'signal': {
           const { data } = msg;
-          if (data.kind === 'ready') { if (role === 'host' && rejoin && !offering) guard(offer()); break; }
+          if (data.kind === 'ready') { if (role === 'host' && rejoin) guard(offer(data.listener)); break; }
           if (!pc) break;
-          if (data.kind === 'offer' && role === 'guest') guard(answer(data.sdp));
+          if (data.kind === 'offer' && role === 'guest') {
+            if (!rejoin || data.listener === listener) guard(answer(data.sdp));   // else an offer to a listener we have replaced
+          }
           else if (data.kind === 'answer' && role === 'host') { exchanged = true; guard(setRemote('answer', data.sdp)); }
           else if (data.kind === 'ice') {
-            if (remoteSet) guard(pc.addIceCandidate(data.candidate as RTCIceCandidateInit));
+            if (remoteSet) guard(addCandidate(pc, data.candidate));
             else pending.push(data.candidate);
           }
           break;
         }
         case 'error':
           if (exchanged) break;   // a relay to a peer that already left
-          if (rejoin && msg.code === 'bad-request') { readyLost = true; break; }   // our `ready` met an empty room side: its owner is on its way back
+          if (rejoin && msg.code === 'bad-request') break;   // a relay met an empty seat: its owner hears `ready` when it is back
           fail(msg.code === 'not-found' || msg.code === 'full' ? msg.code : 'signaling-closed');
           break;
       }
@@ -221,11 +245,9 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
     if (rejoin) {
       if (code === undefined) fail('not-found');
       else if (role === 'guest') {
-        if (rejoin.reuse) { listen(); send({ kind: 'ready' }); } else signaling.send({ t: 'join', code });
-      } else {
-        if (!rejoin.reuse) signaling.send({ t: 'join', code });
-        if (rejoin.peerPresent) guard(offer());
-      }
+        if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code });
+      } else if (!rejoin.reuse) signaling.send({ t: 'join', code });
+      else if (rejoin.peerReady !== undefined) guard(offer(rejoin.peerReady));
     } else if (role === 'host') signaling.send({ t: 'create' });
     else if (code === undefined) fail('not-found');
     else signaling.send({ t: 'join', code });

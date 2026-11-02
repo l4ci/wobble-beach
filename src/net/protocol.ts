@@ -23,8 +23,11 @@ export type NetMsg =
   /** This side stops sampling; the other waits in the lockstep. The match phase is not touched (it is in the checksum). */
   | { t: 'pause'; reason: PauseReason }
   | { t: 'resume' }
-  /** This side gives up (or ran out of patience with a long pause): the match ends for both, without statistics. */
-  | { t: 'leave' }
+  /**
+   * This side gives up (or ran out of patience with a long pause): the match ends for both, without statistics.
+   * `lapsed`: its reconnect window is already over, and the link is up again only for the rematch it asked for.
+   */
+  | { t: 'leave'; lapsed?: boolean }
   /**
    * First message on a new link after a loss: `next` = the next tick this side runs, `verified` = its `verifiedThrough`,
    * `pause` = whether it is paused (a `pause` or `resume` may have been lost). The other side then sends what is missing.

@@ -136,8 +136,8 @@ function onControl(app: AppState, msg: NetMsg): void {
       refreshPhase(o);
       break;
     case 'leave':
-      // Alone in a pause, the other side ran out of patience; paused together, or playing, it gave up.
-      endOnline(o, o.pauseLocal && !o.pauseRemote ? 'abandoned' : 'left');
+      // Its window ended first: the link came back too late for the match. Alone in a pause, the other side ran out of patience; paused together, or playing, it gave up.
+      endOnline(o, msg.lapsed === true ? 'disconnected' : o.pauseLocal && !o.pauseRemote ? 'abandoned' : 'left');
       break;
     case 'sync':
       o.pauseRemote = msg.pause === 'focus' || msg.pause === 'menu' ? msg.pause : null;

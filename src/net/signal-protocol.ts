@@ -9,11 +9,15 @@ export type SignalErrorCode = 'not-found' | 'full' | 'too-large' | 'bad-request'
 
 /** What one side tells the other while they look for a route: a session description or an ICE candidate. */
 export type SignalPayload =
-  | { kind: 'offer'; sdp: string }
+  /** `listener`: in a rejoin, the `ready` this offer answers; a guest answers only the offer for its current listener. */
+  | { kind: 'offer'; sdp: string; listener?: number }
   | { kind: 'answer'; sdp: string }
   | { kind: 'ice'; candidate: unknown }
-  /** A reconnecting guest is listening for an offer: the host in the room may make it. Nobody leaves the room for this. */
-  | { kind: 'ready' };
+  /**
+   * A reconnecting guest has opened a new listener and waits for an offer to it: the host in the room makes one, whatever
+   * it offered before. Every `ready` names a new listener. Nobody leaves the room for this.
+   */
+  | { kind: 'ready'; listener: number };
 
 /** Client to server. */
 export type ClientMsg =
@@ -37,8 +41,9 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 function isPayload(v: unknown): v is SignalPayload {
   if (!isObject(v)) return false;
-  if (v.kind === 'offer' || v.kind === 'answer') return typeof v.sdp === 'string';
-  if (v.kind === 'ready') return true;
+  if (v.kind === 'offer') return typeof v.sdp === 'string' && (v.listener === undefined || typeof v.listener === 'number');
+  if (v.kind === 'answer') return typeof v.sdp === 'string';
+  if (v.kind === 'ready') return typeof v.listener === 'number';
   return v.kind === 'ice' && 'candidate' in v;
 }
 

@@ -135,11 +135,11 @@ describe('rooms', () => {
     rooms.leave(host);   // the host's socket died with its link
     advance(RECONNECT_MS);
     expect(rooms.sweep()).toEqual([]);
-    expect(rooms.relay(guest, { kind: 'ready' })).toBe(false);   // nobody to hear it yet: the client waits for peer-joined
+    expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(false);   // nobody to hear it yet: the client waits for peer-joined
     const back = member();
     expect(rooms.join(code, back)).toEqual({ role: 'host' });
     expect(guest.got.at(-1)).toEqual({ t: 'peer-joined' });
-    expect(rooms.relay(guest, { kind: 'ready' })).toBe(true);
-    expect(back.got.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready' } });
+    expect(rooms.relay(guest, { kind: 'ready', listener: 1 })).toBe(true);
+    expect(back.got.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready', listener: 1 } });
   });
 });
