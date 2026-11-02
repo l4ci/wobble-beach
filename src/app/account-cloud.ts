@@ -1,14 +1,14 @@
 import { AccountRepository, collectionsEqual } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
-import { normalizeCollection, type AccountCollection } from '../storage/account-protocol';
+import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveCandidate, AccountSaveSnapshot, AccountSaveActions } from '../ui/context';
 
 interface Identity { accountId: string; csrfToken: string }
-interface Version { collection: AccountCollection; revision: number }
-interface Candidates { account: Version | null; device: Version & { linked: boolean } }
+type Version = AccountSave;
+type Candidates = AccountSaveCandidates;
 interface Deps {
   guest: Cloud; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string;
   origin: string; fetch: typeof fetch; schedule(ms: number, fn: () => void): void;

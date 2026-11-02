@@ -188,3 +188,14 @@ describe('223 explicit local input ownership adoption', () => {
     expect(JSON.stringify(f.repo.state()?.collection)).not.toContain('arrows');
   });
 });
+
+describe('223 canonical snapshot stability', () => {
+  it('input initialization preserves remote tombstones and does not invent dirty divergence after restore', async () => {
+    const f = fixture(); const capture = await seed(f);
+    const collection = [...capture.collection, { key: 'profile:removed', body: null, updatedAt: 0 }] as never;
+    await f.repo.activate({ accountId: 'a', collection, revision: 1, deviceToken: 't', capture, transferPreferences: false });
+    const boot = f.make(); await boot.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false });
+    expect(boot.state()?.dirty).toBe(false);
+    expect(boot.state()?.collection.find(doc => doc.key === 'profile:removed')?.body).toBeNull();
+  });
+});

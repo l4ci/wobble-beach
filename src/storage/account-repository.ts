@@ -1,7 +1,8 @@
+import { newProfileStats as newStatsFallback } from '../profile/model';
 import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { normalizeCollection, type AccountCollection } from './account-protocol';
-import { decodeInputPreferences, inputKey, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import { decodeInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { decodeProfiles } from './profile-codec';
@@ -161,7 +162,10 @@ export class AccountRepository implements SaveRepository {
         const r = this.root(); if (!this.writable || !this.matches(r) || this.scope === null) return bad;
         const e = r.accounts[this.scope], { repo, map } = this.virtual(e);
         const result = await run(repo); if (!result.ok) return result;
-        const collection = normalizeCollection(toDocs(map, 0)); if (!collection) return bad;
+        const projected = toDocs(map, 0);
+        // Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version.
+        for (const doc of e.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
+        const collection = normalizeCollection(projected); if (!collection) return bad;
         const oldDocs = new Map(e.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const baseline = new Map(this.baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
@@ -212,4 +216,3 @@ export class AccountRepository implements SaveRepository {
   loadStreak(level: number): Promise<Streak> { return this.read(r => r.loadStreak(level), { cur: 0, best: 0 }); }
   saveStreak(level: number, s: Streak): Promise<SaveResult> { return this.write(r => r.saveStreak(level, s)); }
 }
-import { newProfileStats as newStatsFallback } from '../profile/model';
