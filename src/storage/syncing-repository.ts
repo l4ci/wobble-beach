@@ -4,7 +4,7 @@ import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
 import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
-import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** `status` is the HTTP status when the server answered; absent for network errors. */
 export class TransportError extends Error {

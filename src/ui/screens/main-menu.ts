@@ -4,7 +4,7 @@ import { $ } from '../dom';
 import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
 import { insertScreen, type ScreenHandle } from './types';
-import type { Profile } from '../../storage/types';
+import type { Profile } from '../../config/types';
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {

@@ -1,7 +1,7 @@
 import { COLORS, type ColorName } from '../data/colors';
 import type { Rng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
-import type { Device } from '../storage/types';
+import type { Device } from '../config/types';
 import { buildBracket, nextMatch as upcomingMatch, resolveBracket, tourRandomColors } from './bracket';
 import type { CurrentMatch, Tournament } from './model';
 

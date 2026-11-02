@@ -4,7 +4,7 @@ import { COLORS } from '../../../src/data/colors';
 import { bumpSecret, recordProfileSide, recordTournament } from '../../../src/profile/stats';
 import type { MatchResult } from '../../../src/profile/stats';
 import { freeColor, newId, newProfileStats } from '../../../src/profile/model';
-import type { ProfileStats } from '../../../src/storage/types';
+import type { ProfileStats } from '../../../src/config/types';
 
 const mk = (): ProfileStats => newProfileStats();
 const res = (o: Partial<MatchResult> = {}): MatchResult => ({

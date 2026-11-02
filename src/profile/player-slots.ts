@@ -1,4 +1,4 @@
-import type { Device, ProfileRef } from '../storage/types';
+import type { Device, ProfileRef } from '../config/types';
 
 /**
  * Player-slot rules shared by match setup, tournament setup, wiring, profile service and bootstrap.

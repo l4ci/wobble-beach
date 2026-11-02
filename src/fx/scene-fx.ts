@@ -4,7 +4,7 @@ import {
   tweet, whaleBlow, whistle,
 } from '../audio/sfx';
 import type { Rng } from '../sim/rng';
-import type { FxFlags } from '../storage/types';
+import type { FxFlags } from '../config/types';
 import { pokeCloud, type Cloud } from './clouds';
 import { spawnSplash, whaleBlowParticle } from './particles';
 import { hitTestScene } from './scene';

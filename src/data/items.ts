@@ -1,5 +1,5 @@
 import { HAIR_TINTS, PALETTES, type ColorName } from './colors';
-import type { SkinRef } from '../storage/types';
+import type { SkinRef } from '../config/types';
 
 export interface Tint { fill: string; edge: string }
 
