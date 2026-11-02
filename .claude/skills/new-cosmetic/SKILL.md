@@ -51,11 +51,20 @@ Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil 
 pnpm asset:sheet <id> --out docs/asset-sheets/<id>.png
 ```
 
-Ein Befehl rendert mit dem echten Zeichencode: 7 Verformungszustände (Ruhe, gestreckt, gestaucht, Neigung ±, Schrumpfen, Mix) × beide Blickrichtungen × alle Kopfformen, darunter jede Variante in beiden Blickrichtungen. Öffne das PNG und prüfe es mit eigenen Augen: Sitzt das Teil bei jeder Verformung auf dem Kopf (bzw. Hals oder Körper), verdeckt es Augen oder Mund, kippt es in die falsche Richtung?
+Ein Befehl rendert mit dem echten Zeichencode einen kompakten PR-Streifen: 7 Verformungszustände je einmal nach rechts (Ruhe, gestaucht, gestreckt, Neigung ±, Schrumpfen, Mix), dazu die Gegenrichtung in Ruhe, jede weitere Kopfform und jede weitere Farbvariante je einmal. Sieben Kacheln pro Reihe, danach Umbruch; Messwerte stehen darunter. `wob=+0.3` ist breit/flach (gestaucht), `wob=−0.28` schmal/hoch (gestreckt). Die interne Rastermessung prüft weiterhin alle Zustände, Kopfformen, Varianten und Richtungen. Öffne das PNG und prüfe es mit eigenen Augen: Sitzt das Teil bei jeder Verformung auf dem Kopf (bzw. Hals oder Körper), verdeckt es Augen oder Mund, kippt es in die falsche Richtung?
 
 Bei `eyes` ergänzt derselbe Einstieg jede Variante × alle fünf Ausdrücke × beide Blickrichtungen, Sonnenbrille darüber sowie vier Blickziele. Prüfe Formcharakter auch bei Jubel und Schlafaugen im Sprung/Smash. Augen sind wie die eigentlichen Gesichtsprodukte keine Gesichtsüberdeckung durch ein Accessoire; Farbmessungen müssen die Augenzeichnung isolieren, statt Farbe über die ganze Figur zu mitteln. Bestehende Qualitätsgrenzen nicht lockern. `node --test tests/assets/eyes.test.mjs` prüft echte Augenpixel, unveränderte Münder, Blickbewegung, Standardgesichter und dieselbe Auflösung in Spiel/Kachel/Einzelbild.
 
-Der Befehl endet mit Exit 1 und nennt die Seite und den Überstand in px, wenn das Teil den Slot-Rahmen verlässt, nicht in `PARTS` oder `ITEMS` steht oder der Anker nicht zum Slot passt. Beheben, erneut laufen lassen.
+Das PNG wird auch bei einem Qualitätsfehler geschrieben. Danach endet der Befehl mit Exit 1 und nennt Regel, Item und Messwert bei:
+
+- Slot-Rahmen verletzt: unveränderte Bounding Box mit alpha > 0 und 1 px Toleranz, jede Variante und beide Richtungen; leere Zeichnungen sind Fehler.
+- Spiegel-Abweichung **ab 3 %**: XOR-Pixel / Vereinigungsfläche der rechten und registriert gespiegelten linken Teilmaske. Anker und Verformungsphase stimmen überein; die ruhende Zeichnung wird auf einem festen Weltpixelraster am selben Anker gemessen. Gerichtete oder im Raster asymmetrische Formen verwenden `f.facing`.
+- Farbänderung **höchstens 30 %**: Basismaskenpixel mit RGB-Abstandssumme > 30 / alle Basismaskenpixel. Jede Variante wird mit der tatsächlichen Farbe aus `partForItem` bzw. `eyesForItem` gegen die Basis geprüft, beide Richtungen. Ohne Varianten ist der Wert nicht anwendbar.
+- Ruhe-Gesichtsüberdeckung **mehr als 2 %**: Teil-/Gesichtsschnittmenge / Gesichtsfläche; Maximum aller Varianten, Richtungen und Kopfformen. Brille (`eye-line`), Mund und Augen (`eyes`) sind ausgenommen.
+
+Spiegel-, Farb- und Überdeckungsmasken zählen alpha > 40 bei 1 Weltpixel pro Rasterpixel; Rahmenmasken behalten alpha > 0. Der Bericht zeigt Zähler/Nenner in px und Prozent, Worst-Case-Item, Zustand, Kopfform und Richtung. Körperkontakt ist Teil-/Körperschnittmenge / Teilfläche und verwendet die echte Körperfüllkontur. Extrem-Gesichtsüberdeckung und minimaler Körperkontakt stehen als **Warnungen** im Bild und Terminal; sie ändern Exit 0 nicht und haben keinen zusätzlichen Mindestwert. Grenzen nicht lockern, sondern betroffene Zeichnungen korrigieren.
+
+Fehlende Registrierung, fehlende Items und ein falscher Anker/Slot bleiben ebenfalls Fehler. Nach jeder Korrektur erneut ausführen. Reale Browser-/CLI-Proben: `node tests/assets/sheet.test.mjs` und `node tests/assets/sheet-catalogue.mjs --cli`.
 
 ## 5. Einzelbilder für den Katalog erzeugen
 
