@@ -35,7 +35,8 @@ export interface SessionDeps {
 }
 
 // ---------- Regeln: dünne Wrapper um config/rules.ts; Eingaben kommen aus der Session ----------
-function rules(s: Session): R.RuleInputs { return { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
+/** Online: the handshake rules, never the local settings (they survive the match untouched). */
+function rules(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
 export function customOn(app: AppState): boolean { return R.customOn(rules(app.session)); }
 export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
 export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }
@@ -44,17 +45,18 @@ export function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.s
 export function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
 export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(rules(s)); s.maxTouches = R.effMaxTouches(rules(s)); }
 
-export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
+export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament' || m === 'online'; }
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {
-  const { mode, tour, playerNames } = app.session;
+  const { mode, tour, playerNames, online } = app.session;
+  if (mode === 'online') return online.cosmetics[i].name;
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
 }
 
 // Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
 export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
-  return { mode: s.mode, level: s.level, targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
 }
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
@@ -81,12 +83,13 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
 export function applyBallChoice(app: AppState, v: number | 'random'): void { const s = app.session; s.ballChoice = v; if (v !== 'random') s.ballStyle = v; }
 export function pickBallStyle(app: AppState, rng: Rng, count: number): void {
   const s = app.session;
+  if (s.mode === 'online') return;   // the handshake fixed it: both sides show the same ball
   if (s.ballChoice !== 'random') { s.ballStyle = s.ballChoice; return; }
   let n: number; do { n = Math.floor(rng.next() * count); } while (n === s.ballStyle && count > 1); s.ballStyle = n;
 }
 
 /** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
-function resetMatchHud(app: AppState): void {
+export function resetMatchHud(app: AppState): void {
   const s = app.session;
   applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;
 }
@@ -107,6 +110,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.lastAwards = [null, null];
   newGameFx(app, deps);
 }
+/** Countdown zoom text; the ball style is picked by `pickBallStyle` (a no-op online). */
 export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
   pickBallStyle(app, deps.rng, deps.ballStyleCount);
   showZoom(app.session.hud, '3', '#ffffff');
@@ -147,11 +151,25 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   deps.updateDecor(match.frame + 1);
   tickHud(hud);
   if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
+  if (app.session.mode === 'online') { tickOnline(app, deps); return; }
   handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
+}
+
+/**
+ * Online tick: the runner executes at most one sim tick, once the other side's frame for it is here. `controls()` is
+ * read only inside the runner's sampler, i.e. once per executed tick, and only `[0]` is ours whichever net side we play.
+ */
+function tickOnline(app: AppState, deps: TickDeps): void {
+  const { online: o, match } = app.session;
+  if (o.phase !== 'playing' || !o.runner) return;   // ended: no more ticks, in particular no autoRestart draw in `over`
+  o.tickDeps = deps;
+  o.runner.tick();
+  if (match.phase === 'over') { o.phase = 'ended'; o.endReason = 'over'; }
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {
   const s = app.session;
+  if (s.mode === 'online') return;   // mirrored pause comes with its own message flow
   if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(s.match.phase)) return;
   s.pausedFrom = s.match.phase; s.match.phase = 'paused'; deps.openMenu('pause');
 }
@@ -162,6 +180,7 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
 }
 
 export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournamentUi'>): void {
+  if (app.session.mode === 'online') return;   // a rematch is a new handshake
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
 export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint'>): void {

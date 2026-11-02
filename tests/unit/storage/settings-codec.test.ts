@@ -86,3 +86,10 @@ describe('touchJump (#131)', () => {
     expect(decodeSettings(encodeSettings({ ...D, touchJump: 'stick' }), D).touchJump).toBe('stick');
   });
 });
+
+describe('mode online (AC-8)', () => {
+  it('is never loaded from the settings', () => {
+    const d = defaultSettings();
+    expect(decodeSettings('{"mode":"online"}', d).mode).toBe(d.mode);
+  });
+});

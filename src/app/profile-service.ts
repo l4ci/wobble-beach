@@ -19,6 +19,7 @@ import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
+import { onlineProfileAt } from '../game/online';
 import { equip, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
@@ -58,6 +59,7 @@ export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, 
 export function profileAt(i: number): Profile | null {
   if (S.mode === 'bot') return i === 0 ? S.profile : null;
   if (S.mode === '2p') return profileById(S.coopProf[i]);
+  if (S.mode === 'online') return onlineProfileAt(S, i);   // only this device's profile; the opponent's is theirs to record
   if (S.mode === 'tournament' && tour.cur) { const pl = i === 0 ? tour.cur.a : tour.cur.b; return profileById(pl.profileId); }
   return null;
 }

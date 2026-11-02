@@ -1,4 +1,5 @@
 import { checksumMatch } from '../sim/checksum';
+import type { SimEvent } from '../sim/events';
 import { stepMatch } from '../sim/match';
 import type { Rng } from '../sim/rng';
 import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
@@ -19,6 +20,8 @@ export interface RunnerOptions {
   channel: Channel;
   /** Called once per tick and never while waiting, so a `jumpPressed` edge stays in the sampler until it can go out. */
   sampleLocal: (tick: number) => InputFrame;
+  /** Called with the events of every executed tick, in order. */
+  onEvents?: (events: SimEvent[]) => void;
   /** Called once, with `lockstep.desyncAt`. */
   onDesync: (tick: number) => void;
 }
@@ -32,7 +35,7 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onDesync }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync }: RunnerOptions): Runner {
   let next = 0;
   let sampled = false;
   let reported = false;
@@ -61,10 +64,11 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       }
       const inputs = lockstep.inputsFor(next);
       if (!inputs) return false;
-      stepMatch(match, cfg, inputs, rng);
+      const events = stepMatch(match, cfg, inputs, rng);
       lockstep.executed(next, () => checksumMatch(match));
       next++;
       sampled = false;
+      onEvents?.(events);
       flush();   // also on a desync: the other side still needs this checksum to find out
       reportDesync();
       return true;

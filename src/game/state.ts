@@ -1,4 +1,4 @@
-import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
+import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
@@ -6,14 +6,52 @@ import { createFxState, type FxState } from '../fx/state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
-import type { Rng } from '../sim/rng';
-import type { MatchState, Phase } from '../sim/types';
+import type { Cosmetics } from '../net/protocol';
+import type { Runner } from '../net/runner';
+import type { Rng, SeededRng } from '../sim/rng';
+import type { MatchState, Phase, Side } from '../sim/types';
 import { defaultSkinRef } from '../storage/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../storage/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
+import type { TickDeps } from './session';
+
+/** `idle` = no online match; `ended` = over or aborted, `endReason` says which. */
+export type OnlinePhase = 'idle' | 'playing' | 'ended';
+export type OnlineEnd = 'over' | 'desync';
+
+/**
+ * Online match (game/online.ts). Created once, mutated in place. The handshake rules live here and never touch the
+ * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
+ */
+export interface OnlineState {
+  /** The side this device plays on the net (0 = host). Its own controls always drive side 0 locally, `controls()[0]`. */
+  side: Side;
+  rules: RuleInputs;
+  /** `[host, guest]`, as in `HandshakeResult`. */
+  cosmetics: [Cosmetics, Cosmetics];
+  phase: OnlinePhase;
+  endReason: OnlineEnd | null;
+  /** What to tell the player when the match ended abnormally; '' otherwise. */
+  message: string;
+  /** Mode to return to; 'online' is never saved (settings). */
+  prevMode: GameMode;
+  /** Simulation rng of the running match: seeded from the handshake, never `mathRng`. */
+  rng: SeededRng | null;
+  runner: Runner | null;
+  /** The host's tick wiring of the current tick: the runner samples and reports through it. */
+  tickDeps: TickDeps | null;
+}
+
+export function createOnlineState(): OnlineState {
+  const cos = (): Cosmetics => ({ name: '', color: 'Orange', skin: { ...defaultSkinRef() } });
+  return {
+    side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
+    phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null,
+  };
+}
 
 /**
  * All mutable game state. Objects/arrays held by screens, render and input (`match`, `fxState`, `hud`, `tour`,
@@ -47,6 +85,7 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   skins: [SkinRef, SkinRef];
   /** Kamera (Ziel, Ist, Tween); der Loop schreibt sie fort, `app/` kopiert den Ist-Wert vor dem Zeichnen nach `view`. Nur das Menü nutzt sie. */
   camera: CameraState;
+  online: OnlineState;
 }
 
 export interface UiState { menuMode: 'start' | 'pause' }
@@ -84,6 +123,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }],
     skins: [defaultSkinRef(), defaultSkinRef()],
     camera: createCameraState(),
+    online: createOnlineState(),
   };
   return { session, ui: { menuMode: 'start' } };
 }
