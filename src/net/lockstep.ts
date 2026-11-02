@@ -62,6 +62,12 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
 
   const local = new Map<number, InputFrame>();
   const remote = new Map<number, InputFrame>();
+  const remoteTicks: number[] = [];
+  function upperBound(tick: number): number {
+    let lo = 0, hi = remoteTicks.length;
+    while (lo < hi) { const mid = (lo + hi) >>> 1; if (remoteTicks[mid]! <= tick) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
   const localSums = new Map<number, Checkpoint>();
   const remoteSums = new Map<number, Checkpoint>();
   let inputHash = FNV_OFFSET;
@@ -92,14 +98,18 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   return {
     pushLocal(tick, frame) {
       if (local.has(tick)) return;
-      local.set(tick, frame);
-      queue.push({ t: 'input', tick, frame });
+      const actual = Object.freeze(plain(frame));
+      local.set(tick, actual);
+      queue.push({ t: 'input', tick, frame: actual });
     },
     pushRemote(msg) {
       if (msg.t === 'input') {
-        if (!remote.has(msg.tick)) remote.set(msg.tick, msg.frame);
+        if (!remote.has(msg.tick)) {
+          remote.set(msg.tick, Object.freeze(plain(msg.frame)));
+          remoteTicks.splice(upperBound(msg.tick), 0, msg.tick);
+        }
       } else if (msg.t === 'checksum' && !remoteSums.has(msg.tick)) {
-        remoteSums.set(msg.tick, msg);
+        remoteSums.set(msg.tick, Object.freeze({ ...msg }));
         compare(msg.tick);
       }
     },
@@ -116,8 +126,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       if (!own) return null;
       let other = remote.get(at);
       if (!other) {
-        let predecessor = -1;
-        for (const t of remote.keys()) if (t <= at && t > predecessor) predecessor = t;
+        const predecessor = remoteTicks[upperBound(at) - 1] ?? -1;
         other = { ...(remote.get(predecessor) ?? IDLE_FRAME), jumpPressed: false };
       }
       return side === 0 ? [own, other] : [other, own];

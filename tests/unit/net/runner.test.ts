@@ -310,3 +310,52 @@ describe('bounded preview tracer (#260)', () => {
     expect(match.ball).toEqual(previewBall);
   });
 });
+
+describe('contact and phase correction (#260)', () => {
+  it.each(['contact', 'rng-transition', 'wall', 'net'] as const)('%s restores canonical state and RNG from actual inputs only', kind => {
+    const cfg = configFromRules(LOG.rules), channel = handChannel(), rng = seededRng(42);
+    const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']); restartMatch(match, cfg, rng);
+    match.phase = kind === 'rng-transition' ? 'point' : 'play'; match.timer = 1;
+    Object.assign(match.ball, { x: 600, y: 430 - 23 - cfg.ballR - 5, vx: 0, vy: 0 });
+    if (kind === 'wall') Object.assign(match.ball, { x: cfg.ballR + 1, y: 200, vx: -6, vy: 0 });
+    if (kind === 'net') Object.assign(match.ball, { x: 400 - cfg.ballR - 10, y: 400, vx: 8, vy: 0 });
+    const beforeRng = rng.state();
+    const reference = structuredClone(match), refRng = seededRng(0); refRng.seek(beforeRng);
+    const events: string[] = [], ticks: number[] = [];
+    const runner = createRunner({ match, cfg, rng, channel, lockstep: createLockstep({ side: 0, delay: 0, checksumEvery: 1 }), sampleLocal: () => IDLE, onEvents: (es, t) => { events.push(...es.map(e => e.kind)); ticks.push(t); }, onDesync() {} });
+    runner.tick();
+    expect(match.frame).toBe(0); expect(events).toEqual([]);
+    expect(channel.sent.filter(m => m.t === 'checksum')).toHaveLength(0);
+    const predicted = snapshotMatch(runner.preview);
+    const jump = { ...IDLE, jumpPressed: true };
+    channel.deliver({ t: 'input', tick: 0, frame: jump });
+    // Mutation after receipt must not change replay, even across the correction boundary.
+    jump.jumpPressed = false;
+    const expectedEvents = stepMatch(reference, cfg, [IDLE, { ...IDLE, jumpPressed: true }], refRng);
+    runner.tick();
+    if (kind === 'contact') {
+      expect(expectedEvents.some(e => e.kind === 'hit')).toBe(true);
+      expect(predicted.ball.lastHitBy).toBe(-1);
+      expect(match.ball.lastHitBy).toBe(1);
+    } else if (kind === 'rng-transition') expect(refRng.state()).not.toBe(beforeRng);
+    else expect(expectedEvents.some(e => e.kind === kind)).toBe(true);
+    expect(snapshotMatch(match), 'confirmed state and RNG must equal actual-input replay after contact correction').toEqual(snapshotMatch(reference));
+    expect(rng.state()).toBe(refRng.state());
+    expect(events).toEqual(expectedEvents.map(e => e.kind)); expect(ticks).toEqual([0]);
+    runner.tick(); expect(ticks).toEqual([0]);
+  });
+});
+
+it('corrects newly arrived future actual inputs even while the presentation limit waits (#260)', () => {
+  const cfg = configFromRules(LOG.rules), rng = seededRng(42), channel = handChannel();
+  const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']); restartMatch(match, cfg, rng);
+  match.phase = 'play'; Object.assign(match.ball, { x: 400, y: 100, vx: 1, vy: -2 });
+  const runner = createRunner({ match, cfg, rng, channel, lockstep: createLockstep({ side: 0, delay: 0, checksumEvery: 30 }), sampleLocal: () => IDLE, onDesync() {} });
+  for (let n = 0; n < 8; n++) runner.tick();
+  const before = runner.preview.blobs[1].x;
+  channel.deliver({ t: 'input', tick: 3, frame: { ...IDLE, left: true } });
+  expect(runner.tick()).toBe(false);
+  expect(runner.preview.blobs[1].x, 'stored actual inputs must correct the preview without consuming a ninth sample').toBeLessThan(before);
+  expect(runner.confirmedTicks).toBe(0);
+  expect(channel.sent.filter(m => m.t === 'input')).toHaveLength(8);
+});

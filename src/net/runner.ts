@@ -92,7 +92,10 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (held?.()) { flush(); return false; }
       confirm();
       if (lockstep.desyncAt !== null) return false;
-      if (maxPredictionTicks > 0 && next - confirmed >= maxPredictionTicks) return false;
+      if (maxPredictionTicks > 0 && next - confirmed >= maxPredictionTicks) {
+        prediction.rebuild(confirmed, next, frozen?.() ?? false);
+        return false;
+      }
       if (!sampled) {
         lockstep.pushLocal(next, sampleLocal(next));
         sampled = true; flush();
