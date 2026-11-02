@@ -24,6 +24,8 @@ export interface OnlineDebugApi {
   setBuild(id: string | null): void;
   /** Closes the link as if the network dropped: both sides show the reconnect window and try to find each other again. */
   dropLink(): void;
+  /** After a match: saves its input log as a file (no button for players, the format prepares M02). */
+  exportLog(): void;
 }
 
 export interface DebugApi {
@@ -45,6 +47,7 @@ export function createDebugApi(
   setBuild: (id: string | null) => void = () => {},
   spawnGimmick: (type: GimmickType, x?: number) => void = () => {},
   dropLink: () => void = () => {},
+  exportLog: () => void = () => {},
 ): DebugApi {
   const o = session.online;
   return {
@@ -58,6 +61,7 @@ export function createDebugApi(
       blobY: i => session.match.blobs[i].y,
       setBuild,
       dropLink,
+      exportLog,
     },
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
     setScore: s => { session.match.score = [s[0], s[1]]; },

@@ -84,6 +84,8 @@ const QUICK_HANDSHAKE_MS = 15_000;
 const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 
 export interface OnlineService extends OnlineActions {
+  /** Test hook (`__wbDebug.online.exportLog`): after a match, saves its input log as a file; does nothing while there is none. */
+  exportLog(): void;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
   dropLink(): void;
 }

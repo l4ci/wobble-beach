@@ -66,7 +66,6 @@ export const deOnline = {
   'online.end.waiting': 'Warte auf Gegner …',
   'online.end.newRoom': 'Neuen Raum erstellen',
   'online.end.leave': 'Verlassen',
-  'online.end.saveLog': 'Input-Log speichern',
   'online.msg.abandoned': 'Die Pause war zu lang. Das Match wurde ohne Wertung beendet.',
   'online.msg.disconnected': 'Die Verbindung ist abgebrochen. Das Match wurde ohne Wertung beendet.',
   'online.msg.left': 'Der Gegner hat aufgegeben. Das Match wurde ohne Wertung beendet.',

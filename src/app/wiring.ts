@@ -107,7 +107,7 @@ export function wire(): Wired {
   installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(S.daytime) }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink()), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog()), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
@@ -123,7 +123,7 @@ export function wire(): Wired {
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
       notify: text => toast(text),
     });
-    return { host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave(), exportLog: () => svc().exportLog() };
+    return { host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
   const router = new ScreenRouter();
