@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
-import { shouldAutoPause } from '../../../src/game/auto-pause';
 import { createHud } from '../../../src/game/hud-state';
 import { leaveOnline, linkLost, linkRestored, pauseOnline, resumeOnline, startOnline } from '../../../src/game/online';
-import { gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
+import { gameOver, nameOf, pauseGame, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { Channel } from '../../../src/net/channel';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -81,8 +80,15 @@ describe('mirrored pause (AC-1)', () => {
     expect(Math.abs(d.ticks(a) - d.ticks(b))).toBeLessThanOrEqual(HS.delay + 3);
     expect(phases.has('paused')).toBe(false);
   });
-  it('focus loss pauses a running online match', () => {
-    expect(shouldAutoPause('online', 'play')).toBe(true);
+  it('the focus pause of the game pauses A with the reason focus and B waits with it', () => {
+    const d = duel(2);
+    const [a, b] = d.peers;
+    d.step(200);
+    pauseGame(a.app, { openMenu() {} }, 'focus');
+    d.step(60);
+    expect(a.app.session.online.pauseLocal).toBe('focus');
+    expect(b.app.session.online.pauseRemote).toBe('focus');
+    expect(phase(b)).toBe('paused-remote');
   });
 });
 
@@ -139,7 +145,17 @@ describe('60 s pause (AC-3)', () => {
 });
 
 describe('reconnect (AC-4, AC-5)', () => {
-  function reconnect(seed: number, firstLost: 0 | 1): Duel & { fresh: FakeLink } {
+  /** Counts, per side, the `input` ticks that reach it over the new link, and how many of them it had already heard. */
+  function spy(end: Channel, heard: { seen: Set<number>; repeats: number }): Channel {
+    return {
+      send: msg => end.send(msg),
+      onMessage: cb => end.onMessage(msg => {
+        if (msg.t === 'input') { if (heard.seen.has(msg.tick)) heard.repeats++; else heard.seen.add(msg.tick); }
+        cb(msg);
+      }),
+    };
+  }
+  function reconnect(seed: number, firstLost: 0 | 1): Duel & { fresh: FakeLink; heard: [{ seen: Set<number>; repeats: number }, { seen: Set<number>; repeats: number }] } {
     const d = duel(seed);
     d.step(300);
     d.sever();
@@ -152,9 +168,10 @@ describe('reconnect (AC-4, AC-5)', () => {
     d.step();
     const fresh = fakeLink({ seed: seed + 100, minLatency: 1, maxLatency: 3 });
     d.net = fresh;
-    linkRestored(d.peers[0].app, fresh.ends[0]);
-    linkRestored(d.peers[1].app, fresh.ends[1]);
-    return Object.assign(d, { fresh });
+    const heard: [{ seen: Set<number>; repeats: number }, { seen: Set<number>; repeats: number }] = [{ seen: new Set(), repeats: 0 }, { seen: new Set(), repeats: 0 }];
+    linkRestored(d.peers[0].app, spy(fresh.ends[0], heard[0]));
+    linkRestored(d.peers[1].app, spy(fresh.ends[1], heard[1]));
+    return Object.assign(d, { fresh, heard });
   }
   it.each([[0], [1]] as const)('the link of side %i drops, messages are lost, a new link at 9 900 ms: the gap is filled and the checksums agree', side => {
     const d = reconnect(8 + side, side);
@@ -170,11 +187,18 @@ describe('reconnect (AC-4, AC-5)', () => {
   });
   it('frames sent twice after the restore change nothing', () => {
     const d = reconnect(12, 0);
-    const [a, b] = d.peers, fresh = d.fresh;
-    // A second restore of the same link replays the sync and the resend.
-    linkRestored(a.app, fresh.ends[0]); linkRestored(b.app, fresh.ends[1]);
+    const [a, b] = d.peers;
+    d.step(60);   // the first sync and its resend have crossed
+    expect(phase(a)).toBe('playing');
+    const before = d.heard.map(h => h.repeats);
+    // Each side says where it is a second time: the other one resends what it already sent.
+    for (const p of d.peers) { const o = p.app.session.online; o.channel!.send({ t: 'sync', next: o.runner!.ticks, verified: o.runner!.verifiedThrough, pause: null }); }
+    d.step(30);
+    expect(d.heard[0].repeats).toBeGreaterThan(before[0]);
+    expect(d.heard[1].repeats).toBeGreaterThan(before[1]);
     for (let i = 0; i < 20000 && (d.ticks(a) < 1000 || d.ticks(b) < 1000); i++) d.step();
     expect(a.app.session.online.checkpoints.get(989)).toBe(b.app.session.online.checkpoints.get(989));
+    expect(a.app.session.online.checkpoints.get(989)).toBeDefined();
     expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
   });
   it('with no new link after 10 000 ms both end disconnected, nothing recorded', () => {
