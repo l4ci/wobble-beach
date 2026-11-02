@@ -24,18 +24,25 @@ export interface RunnerOptions {
   onEvents?: (events: SimEvent[]) => void;
   /** Called once, with `lockstep.desyncAt`. */
   onDesync: (tick: number) => void;
+  /**
+   * True once the match is decided: the runner then keeps exchanging frames and checksums tick by tick but no longer
+   * steps the sim, so the final state is compared at the next checkpoint without drawing from `rng`.
+   */
+  frozen?: () => boolean;
 }
 
 /** Drives `stepMatch` for one side. */
 export interface Runner {
   /** One attempt at the next tick; false = nothing ran, waiting for the other side or stopped by a desync. */
   tick(): boolean;
-  /** Ticks run so far. */
+  /** Ticks run so far, frozen ones included. */
   readonly ticks: number;
+  /** `Lockstep.verifiedThrough`. */
+  readonly verifiedThrough: number;
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen }: RunnerOptions): Runner {
   let next = 0;
   let sampled = false;
   let reported = false;
@@ -64,7 +71,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       }
       const inputs = lockstep.inputsFor(next);
       if (!inputs) return false;
-      const events = stepMatch(match, cfg, inputs, rng);
+      const events = frozen?.() ? [] : stepMatch(match, cfg, inputs, rng);
       lockstep.executed(next, () => checksumMatch(match));
       next++;
       sampled = false;
@@ -74,6 +81,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       return true;
     },
     get ticks() { return next; },
+    get verifiedThrough() { return lockstep.verifiedThrough; },
     dispose: unsubscribe,
   };
 }

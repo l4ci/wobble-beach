@@ -5,9 +5,9 @@ import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
 import type { Cosmetics } from '../net/protocol';
 import { createRunner } from '../net/runner';
-import { restartMatch } from '../sim/match';
+import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
-import type { Side } from '../sim/types';
+import type { MatchState, Side } from '../sim/types';
 import type { Profile } from '../storage/types';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
@@ -35,6 +35,27 @@ export function onlineProfileAt(s: Pick<Session, 'online' | 'profile'>, side: nu
   return s.online.side === side ? s.profile : null;
 }
 
+/** Overwrites `target` with `src`, keeping every object and array identity (consumers hold `blobs`, `ball`, `trail`, ...). */
+function assignInPlace(target: unknown, src: unknown): void {
+  const t = target as Record<string, unknown>, f = src as Record<string, unknown>;
+  if (Array.isArray(f)) (t as unknown as unknown[]).length = f.length;
+  for (const k of Object.keys(f)) {
+    const a = t[k], b = f[k];
+    if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) assignInPlace(a, b);
+    else t[k] = b;
+  }
+}
+
+/**
+ * Puts every simulation field into the state of a fresh `newMatchState`, so what the menu, an earlier match or a bot
+ * left behind (frame, autoRestart, ball.ang, bot targets, ...) cannot make two peers start from different states.
+ * Colours and names stay: they are no part of the checksum and are set right after.
+ */
+export function resetSimState(m: MatchState): void {
+  const [a, b] = m.blobs;
+  assignInPlace(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
+}
+
 export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel }
 
 /**
@@ -49,7 +70,7 @@ export function startOnline(app: AppState, { result, side, channel }: OnlineStar
   o.side = side;
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
-  o.phase = 'playing'; o.endReason = null; o.message = '';
+  o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.held = [];
   o.rng = seededRng(result.seed);
 
   resetMatchHud(app); applyCustomRules(app);
@@ -57,6 +78,7 @@ export function startOnline(app: AppState, { result, side, channel }: OnlineStar
   for (const i of [0, 1] as const) { s.resolvedColor[i] = colors[i]; [s.match.blobs[i].color, s.match.blobs[i].light] = COLORS[colors[i]]; }
   resetFaces(s.faces); resetCamera(s.camera);
   const cfg = matchConfig(app);
+  resetSimState(s.match);
   restartMatch(s.match, cfg, o.rng);
   assignOnlineSkins(app);
   const mine = s.profile;
@@ -70,10 +92,20 @@ export function startOnline(app: AppState, { result, side, channel }: OnlineStar
     match: s.match, cfg, rng: o.rng, channel,
     lockstep: createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY }),
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
-    onEvents: events => handleSimEvents(events, o.tickDeps!.sinks),
+    frozen: () => s.match.phase === 'over',
+    onEvents: events => {
+      // The result counts only once the checkpoint after the deciding tick agrees on both sides (`tickOnline`), so the
+      // game-over event waits: it records the statistics.
+      if (events.some(e => e.kind === 'gameOver')) {
+        const t = o.runner!.ticks - 1;
+        o.settleAt = Math.ceil((t + 1) / CHECKSUM_EVERY) * CHECKSUM_EVERY - 1;
+      }
+      o.held.push(...events.filter(e => e.kind === 'gameOver'));
+      handleSimEvents(events.filter(e => e.kind !== 'gameOver'), o.tickDeps!.sinks);
+    },
     onDesync: tick => {
-      if (o.phase !== 'playing') return;   // a late checksum after a normal end is no news
-      o.phase = 'ended'; o.endReason = 'desync';
+      if (o.phase !== 'playing') return;   // a late checksum after the result was settled is no news
+      o.phase = 'ended'; o.endReason = 'desync'; o.held = [];
       o.message = `Die Spielstände weichen ab (Tick ${tick}). Das Match wurde beendet.`;
     },
   });
@@ -83,7 +115,7 @@ export function startOnline(app: AppState, { result, side, channel }: OnlineStar
 export function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
   o.runner?.dispose();
-  o.runner = null; o.rng = null; o.tickDeps = null;
+  o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.held = [];
   o.phase = 'idle';
   if (s.mode === 'online') s.mode = o.prevMode;
 }

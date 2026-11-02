@@ -45,7 +45,10 @@ export function effDeuce(app: AppState): boolean { return R.effDeuce(rules(app.s
 export function gravK(app: AppState): number { return R.gravK(rules(app.session)); }
 export function applyCustomRules(app: AppState): void { const s = app.session; s.ballR = R.effBallR(rules(s)); s.maxTouches = R.effMaxTouches(rules(s)); }
 
-export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament' || m === 'online'; }
+/** Two local players at one device. Online there is one: the other side is across the net (HUD names: `bothNamed`). */
+export function twoHumans(app: AppState): boolean { const m = app.session.mode; return m === '2p' || m === 'tournament'; }
+/** Both sides are people (HUD labels show two human names). */
+export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {
   const { mode, tour, playerNames, online } = app.session;
@@ -164,7 +167,13 @@ function tickOnline(app: AppState, deps: TickDeps): void {
   if (o.phase !== 'playing' || !o.runner) return;   // ended: no more ticks, in particular no autoRestart draw in `over`
   o.tickDeps = deps;
   o.runner.tick();
-  if (match.phase === 'over') { o.phase = 'ended'; o.endReason = 'over'; }
+  // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
+  // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
+  if (o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
+    o.phase = 'ended'; o.endReason = 'over';
+    const held = o.held; o.held = [];
+    handleSimEvents(held, deps.sinks);
+  }
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {

@@ -198,3 +198,30 @@ describe('options', () => {
     expect(() => createLockstep({ side: 0, ...o })).toThrow(RangeError);
   });
 });
+
+describe('verifiedThrough', () => {
+  function run(l: Lockstep, ticks: number): Checkpoint[] {
+    const out: Checkpoint[] = [];
+    for (let t = 0; t < ticks; t++) { l.pushLocal(t, frame(0)); l.pushRemote(input(t, 0)); l.inputsFor(t); l.executed(t, () => 7); out.push(...checkpoints(l)); }
+    return out;
+  }
+  it('is the last checkpoint tick up to which every checkpoint has been compared and agrees', () => {
+    const l = lockstep(0, 0, 2);
+    expect(l.verifiedThrough).toBe(-1);
+    const own = run(l, 6);   // checkpoints at ticks 1, 3, 5
+    expect(own.map(c => c.tick)).toEqual([1, 3, 5]);
+    l.pushRemote(own[1]);   // tick 3 first: tick 1 is still unverified
+    expect(l.verifiedThrough).toBe(-1);
+    l.pushRemote(own[0]);
+    expect(l.verifiedThrough).toBe(3);
+    l.pushRemote(own[2]);
+    expect(l.verifiedThrough).toBe(5);
+  });
+  it('a mismatch is a desync and verifies nothing', () => {
+    const l = lockstep(0, 0, 2);
+    const own = run(l, 2);
+    l.pushRemote({ ...own[0], sum: own[0].sum + 1 });
+    expect(l.state).toBe('desync');
+    expect(l.verifiedThrough).toBe(-1);
+  });
+});

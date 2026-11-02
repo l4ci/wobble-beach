@@ -6,6 +6,7 @@ import { createFxState, type FxState } from '../fx/state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
+import type { SimEvent } from '../sim/events';
 import type { Cosmetics } from '../net/protocol';
 import type { Runner } from '../net/runner';
 import type { Rng, SeededRng } from '../sim/rng';
@@ -43,13 +44,17 @@ export interface OnlineState {
   runner: Runner | null;
   /** The host's tick wiring of the current tick: the runner samples and reports through it. */
   tickDeps: TickDeps | null;
+  /** First checkpoint tick at or after the tick the sim reached `over`, null before. The result counts once the checkpoints up to it agree. */
+  settleAt: number | null;
+  /** Events of the deciding tick held back until the result is verified (game over → statistics). */
+  held: SimEvent[];
 }
 
 export function createOnlineState(): OnlineState {
   const cos = (): Cosmetics => ({ name: '', color: 'Orange', skin: { ...defaultSkinRef() } });
   return {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
-    phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null,
+    phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
   };
 }
 
