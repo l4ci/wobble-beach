@@ -4,30 +4,32 @@
 
 Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (bumps).
 
-| Teil | Kategorie | Preis | Varianten | Preis je Variante |
-| --- | --- | --- | --- | --- |
-| bumps | headShape | 0 | – | – |
-| plain | headShape | 150 | – | – |
-| sunglasses | eye-line | 100 | gelb, weiß, rosa | 60 |
-| cap | head-top | 100 | rot, gelb, lila | 60 |
-| headband | head-top | 100 | rot, gelb, lila | 60 |
-| napoleon | head-top | 100 | rot, blau, weiß | 60 |
-| crown | head-top | 100 | weiß, rosa | 60 |
-| pirate | head-top | 100 | rot, blau, lila | 60 |
-| bikehelmet | head-top | 100 | rot, gelb, lila | 60 |
-| soldierhelmet | head-top | 100 | grau, braun | 60 |
-| wizard | head-top | 100 | blau, rot, gelb | 60 |
-| shorthair | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| sidepart | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| curls | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| mohawk | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| longhair | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| bun | hair | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| walrus | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| handlebar | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| pencil | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| chevron | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| fumanchu | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| lei | waist | 100 | rot, gelb, lila | 60 |
-| piratebelt | waist | 100 | blau, lila, gelb | 60 |
-| leatherbelt | waist | 100 | schwarz, braun | 60 |
+Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick nach rechts. Neu erzeugen: `pnpm asset:item` für den ganzen Katalog oder `pnpm asset:item <teil-id>` für ein Teil samt Varianten. Danach `pnpm gen:docs`; `pnpm gen:docs --check` prüft auch, ob alle Bilddateien vorhanden sind.
+
+| Teil | Kategorie | Preis | Bild | Varianten | Preis je Variante |
+| --- | --- | --- | --- | --- | --- |
+| bumps | headShape | 0 | ![bumps](../item-images/bumps.png) | – | – |
+| plain | headShape | 150 | ![plain](../item-images/plain.png) | – | – |
+| sunglasses | eye-line | 100 | ![sunglasses](../item-images/sunglasses.png) | gelb ![sunglasses:gelb](../item-images/sunglasses%253Agelb.png), weiß ![sunglasses:weiß](../item-images/sunglasses%253Awei%25C3%259F.png), rosa ![sunglasses:rosa](../item-images/sunglasses%253Arosa.png) | 60 |
+| cap | head-top | 100 | ![cap](../item-images/cap.png) | rot ![cap:rot](../item-images/cap%253Arot.png), gelb ![cap:gelb](../item-images/cap%253Agelb.png), lila ![cap:lila](../item-images/cap%253Alila.png) | 60 |
+| headband | head-top | 100 | ![headband](../item-images/headband.png) | rot ![headband:rot](../item-images/headband%253Arot.png), gelb ![headband:gelb](../item-images/headband%253Agelb.png), lila ![headband:lila](../item-images/headband%253Alila.png) | 60 |
+| napoleon | head-top | 100 | ![napoleon](../item-images/napoleon.png) | rot ![napoleon:rot](../item-images/napoleon%253Arot.png), blau ![napoleon:blau](../item-images/napoleon%253Ablau.png), weiß ![napoleon:weiß](../item-images/napoleon%253Awei%25C3%259F.png) | 60 |
+| crown | head-top | 100 | ![crown](../item-images/crown.png) | weiß ![crown:weiß](../item-images/crown%253Awei%25C3%259F.png), rosa ![crown:rosa](../item-images/crown%253Arosa.png) | 60 |
+| pirate | head-top | 100 | ![pirate](../item-images/pirate.png) | rot ![pirate:rot](../item-images/pirate%253Arot.png), blau ![pirate:blau](../item-images/pirate%253Ablau.png), lila ![pirate:lila](../item-images/pirate%253Alila.png) | 60 |
+| bikehelmet | head-top | 100 | ![bikehelmet](../item-images/bikehelmet.png) | rot ![bikehelmet:rot](../item-images/bikehelmet%253Arot.png), gelb ![bikehelmet:gelb](../item-images/bikehelmet%253Agelb.png), lila ![bikehelmet:lila](../item-images/bikehelmet%253Alila.png) | 60 |
+| soldierhelmet | head-top | 100 | ![soldierhelmet](../item-images/soldierhelmet.png) | grau ![soldierhelmet:grau](../item-images/soldierhelmet%253Agrau.png), braun ![soldierhelmet:braun](../item-images/soldierhelmet%253Abraun.png) | 60 |
+| wizard | head-top | 100 | ![wizard](../item-images/wizard.png) | blau ![wizard:blau](../item-images/wizard%253Ablau.png), rot ![wizard:rot](../item-images/wizard%253Arot.png), gelb ![wizard:gelb](../item-images/wizard%253Agelb.png) | 60 |
+| shorthair | hair | 100 | ![shorthair](../item-images/shorthair.png) | schwarz ![shorthair:schwarz](../item-images/shorthair%253Aschwarz.png), blond ![shorthair:blond](../item-images/shorthair%253Ablond.png), rot ![shorthair:rot](../item-images/shorthair%253Arot.png), grau ![shorthair:grau](../item-images/shorthair%253Agrau.png), blau ![shorthair:blau](../item-images/shorthair%253Ablau.png), rosa ![shorthair:rosa](../item-images/shorthair%253Arosa.png) | 60 |
+| sidepart | hair | 100 | ![sidepart](../item-images/sidepart.png) | schwarz ![sidepart:schwarz](../item-images/sidepart%253Aschwarz.png), blond ![sidepart:blond](../item-images/sidepart%253Ablond.png), rot ![sidepart:rot](../item-images/sidepart%253Arot.png), grau ![sidepart:grau](../item-images/sidepart%253Agrau.png), blau ![sidepart:blau](../item-images/sidepart%253Ablau.png), rosa ![sidepart:rosa](../item-images/sidepart%253Arosa.png) | 60 |
+| curls | hair | 100 | ![curls](../item-images/curls.png) | schwarz ![curls:schwarz](../item-images/curls%253Aschwarz.png), blond ![curls:blond](../item-images/curls%253Ablond.png), rot ![curls:rot](../item-images/curls%253Arot.png), grau ![curls:grau](../item-images/curls%253Agrau.png), blau ![curls:blau](../item-images/curls%253Ablau.png), rosa ![curls:rosa](../item-images/curls%253Arosa.png) | 60 |
+| mohawk | hair | 100 | ![mohawk](../item-images/mohawk.png) | schwarz ![mohawk:schwarz](../item-images/mohawk%253Aschwarz.png), blond ![mohawk:blond](../item-images/mohawk%253Ablond.png), rot ![mohawk:rot](../item-images/mohawk%253Arot.png), grau ![mohawk:grau](../item-images/mohawk%253Agrau.png), blau ![mohawk:blau](../item-images/mohawk%253Ablau.png), rosa ![mohawk:rosa](../item-images/mohawk%253Arosa.png) | 60 |
+| longhair | hair | 100 | ![longhair](../item-images/longhair.png) | schwarz ![longhair:schwarz](../item-images/longhair%253Aschwarz.png), blond ![longhair:blond](../item-images/longhair%253Ablond.png), rot ![longhair:rot](../item-images/longhair%253Arot.png), grau ![longhair:grau](../item-images/longhair%253Agrau.png), blau ![longhair:blau](../item-images/longhair%253Ablau.png), rosa ![longhair:rosa](../item-images/longhair%253Arosa.png) | 60 |
+| bun | hair | 100 | ![bun](../item-images/bun.png) | schwarz ![bun:schwarz](../item-images/bun%253Aschwarz.png), blond ![bun:blond](../item-images/bun%253Ablond.png), rot ![bun:rot](../item-images/bun%253Arot.png), grau ![bun:grau](../item-images/bun%253Agrau.png), blau ![bun:blau](../item-images/bun%253Ablau.png), rosa ![bun:rosa](../item-images/bun%253Arosa.png) | 60 |
+| walrus | mouth | 100 | ![walrus](../item-images/walrus.png) | schwarz ![walrus:schwarz](../item-images/walrus%253Aschwarz.png), blond ![walrus:blond](../item-images/walrus%253Ablond.png), rot ![walrus:rot](../item-images/walrus%253Arot.png), grau ![walrus:grau](../item-images/walrus%253Agrau.png), blau ![walrus:blau](../item-images/walrus%253Ablau.png), rosa ![walrus:rosa](../item-images/walrus%253Arosa.png) | 60 |
+| handlebar | mouth | 100 | ![handlebar](../item-images/handlebar.png) | schwarz ![handlebar:schwarz](../item-images/handlebar%253Aschwarz.png), blond ![handlebar:blond](../item-images/handlebar%253Ablond.png), rot ![handlebar:rot](../item-images/handlebar%253Arot.png), grau ![handlebar:grau](../item-images/handlebar%253Agrau.png), blau ![handlebar:blau](../item-images/handlebar%253Ablau.png), rosa ![handlebar:rosa](../item-images/handlebar%253Arosa.png) | 60 |
+| pencil | mouth | 100 | ![pencil](../item-images/pencil.png) | schwarz ![pencil:schwarz](../item-images/pencil%253Aschwarz.png), blond ![pencil:blond](../item-images/pencil%253Ablond.png), rot ![pencil:rot](../item-images/pencil%253Arot.png), grau ![pencil:grau](../item-images/pencil%253Agrau.png), blau ![pencil:blau](../item-images/pencil%253Ablau.png), rosa ![pencil:rosa](../item-images/pencil%253Arosa.png) | 60 |
+| chevron | mouth | 100 | ![chevron](../item-images/chevron.png) | schwarz ![chevron:schwarz](../item-images/chevron%253Aschwarz.png), blond ![chevron:blond](../item-images/chevron%253Ablond.png), rot ![chevron:rot](../item-images/chevron%253Arot.png), grau ![chevron:grau](../item-images/chevron%253Agrau.png), blau ![chevron:blau](../item-images/chevron%253Ablau.png), rosa ![chevron:rosa](../item-images/chevron%253Arosa.png) | 60 |
+| fumanchu | mouth | 100 | ![fumanchu](../item-images/fumanchu.png) | schwarz ![fumanchu:schwarz](../item-images/fumanchu%253Aschwarz.png), blond ![fumanchu:blond](../item-images/fumanchu%253Ablond.png), rot ![fumanchu:rot](../item-images/fumanchu%253Arot.png), grau ![fumanchu:grau](../item-images/fumanchu%253Agrau.png), blau ![fumanchu:blau](../item-images/fumanchu%253Ablau.png), rosa ![fumanchu:rosa](../item-images/fumanchu%253Arosa.png) | 60 |
+| lei | waist | 100 | ![lei](../item-images/lei.png) | rot ![lei:rot](../item-images/lei%253Arot.png), gelb ![lei:gelb](../item-images/lei%253Agelb.png), lila ![lei:lila](../item-images/lei%253Alila.png) | 60 |
+| piratebelt | waist | 100 | ![piratebelt](../item-images/piratebelt.png) | blau ![piratebelt:blau](../item-images/piratebelt%253Ablau.png), lila ![piratebelt:lila](../item-images/piratebelt%253Alila.png), gelb ![piratebelt:gelb](../item-images/piratebelt%253Agelb.png) | 60 |
+| leatherbelt | waist | 100 | ![leatherbelt](../item-images/leatherbelt.png) | schwarz ![leatherbelt:schwarz](../item-images/leatherbelt%253Aschwarz.png), braun ![leatherbelt:braun](../item-images/leatherbelt%253Abraun.png) | 60 |
