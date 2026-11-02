@@ -19,6 +19,7 @@ export const deAccount = {
   "account.save.summary": "{count} Profile: {names} · {games} Spiele · {wins} Siege · {xp} XP · beste Serie {best}",
   "account.save.empty": "Keine Profile",
   "account.save.chooseHint": "Wähle bewusst einen Spielstand für dieses Konto. Alle unterschiedlichen Ausgangsstände bleiben als Sicherungen erhalten. Eingabe-Einstellungen bleiben auf diesem Gerät.",
+  "account.save.otherTab": "Abgeschlossener Fortschritt aus einem anderen Tab",
   "account.save.source.local": "Auf diesem Gerät",
   "account.save.source.device": "Bisherige Geräte-Cloud-Sicherung",
   "account.save.source.account": "Im Konto",

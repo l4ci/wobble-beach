@@ -29,6 +29,15 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    expect((await store.accounts.read(proof,device)).device).toEqual({collection:collection(1),revision:1,linked:true});
    await expect(store.upsert(device,collection(3))).rejects.toMatchObject({code:'account-linked'});await expect(store.since(device,0,500)).rejects.toMatchObject({code:'account-linked'});
   });
+  it('preserves all competing local tab collections before selection and rolls back if their backups exceed quota',async()=>{
+   const {store,proof,device}=await make();
+   await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);
+   const selection={local:collection(3),localBackups:[collection(2),collection(3)],accountRevision:1,deviceRevision:0,choice:'local' as const};
+   await expect(store.accounts.select(proof,device,selection,{...limits,maxSnapshots:2})).rejects.toThrow('quota');
+   expect((await store.accounts.read(proof,device)).account?.collection).toEqual(collection(1));
+   await store.accounts.select(proof,device,selection,limits);
+   expect((await store.accounts.snapshots(proof,device)).map(s=>s.collection)).toEqual(expect.arrayContaining([collection(1),collection(2),collection(3)]));
+  });
   it('supports device/account choices, empty collections and same-content dedup across devices',async()=>{
    const {store,proof,device}=await make();await store.upsert(device,collection(1));
    const first=await store.accounts.select(proof,device,{local:collection(1),accountRevision:0,deviceRevision:1,choice:'device'},limits);expect(first.collection).toEqual(collection(1));expect(await store.accounts.snapshots(proof,device)).toHaveLength(1);

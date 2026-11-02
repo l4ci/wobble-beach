@@ -9,7 +9,7 @@ export interface AccountSaveCandidates {
   device: AccountSave & { linked: boolean };
 }
 export type AccountSaveChoice = 'local' | 'device' | 'account';
-export interface AccountSelection { local: AccountCollection; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
+export interface AccountSelection { local: AccountCollection; localBackups?: AccountCollection[]; accountRevision: number; deviceRevision: number; choice: AccountSaveChoice }
 export interface AccountWrite { collection: AccountCollection; revision: number }
 export interface AccountRestore { snapshotId: string; revision: number; local: AccountCollection }
 export interface AccountSnapshot extends AccountSave { id: string; name: string }

@@ -12,7 +12,7 @@ import { initializeDeletionJournal } from '../../packages/server/src/deletion-jo
 
 const port = Number(process.env.PORT ?? 20400);
 const origin = `http://localhost:${port}`;
-const root = resolve('dist-cloud');
+const root = resolve(process.env.ACCOUNT_TEST_BUILD ?? 'dist-cloud');
 const mail: string[] = [];
 let server: Server;
 let guestStore: ReturnType<typeof memoryStore>;
@@ -317,5 +317,53 @@ test('223 a lost deletion response cannot resume uploads after browser restart',
     await account(page);
     await expect(page.locator('#account-save-status')).toContainText('disabled');
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
+  } finally { await context.close(); }
+});
+
+
+test('223 same-origin completed matches and awards survive hydration and reload as explicit choices', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await context.newPage();
+    await profile(first, 'Both matches');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'tabs@example.test'));
+    await first.locator('#account-use-local').click();
+    await expect(first.locator('#m-profile1')).toContainText('Both matches');
+    const second = await context.newPage(); await second.goto('/');
+    await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    await Promise.all([first, second].map(page => page.evaluate(() => {
+      const test = (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest;
+      test.holdMatch();
+    })));
+    const complete = (page: Page, winner: 0 | 1) => page.evaluate(w => (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest.complete(w), winner);
+    const won = await complete(first, 0), lost = await complete(second, 1);
+    expect(won.games).toBe(1); expect(lost.games).toBe(1);
+    expect(won.wins).toBe(1); expect(lost.losses).toBe(1);
+    expect(won.xp).toBeGreaterThan(lost.xp); expect(won.gold).toBeGreaterThan(lost.gold);
+    // Real menu hydration and a completely fresh tab must retain the completed losing-tab result too.
+    await second.evaluate(() => (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest.menu());
+    await second.reload();
+    await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    await account(second);
+    await expect(second.locator('#account-save-status')).toContainText(/conflict|choose/i);
+    await expect(second.locator('[data-source="local"]')).toHaveCount(2);
+    const alternative = second.locator('[data-local-id]');
+    await expect(alternative).toHaveCount(1);
+    await alternative.click();
+    await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    const durableStats = () => second.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      return root.accounts[root.scope].collection.find((doc: { key: string }) => doc.key.startsWith('stats:')).body;
+    });
+    await expect.poll(durableStats).toMatchObject({ wins: 0, losses: 1, xp: lost.xp, gold: lost.gold });
+    await second.reload(); await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    await expect.poll(durableStats).toMatchObject({ wins: 0, losses: 1, xp: lost.xp, gold: lost.gold });
+    await account(second); await second.locator('#account-snapshots-open').click();
+    const winnerBackup = second.locator('[data-snapshot-id]').filter({ hasText: `${won.xp} XP` });
+    await expect(winnerBackup).toHaveCount(1);
+    await winnerBackup.locator('[data-restore-id]').click();
+    await expect.poll(durableStats).toMatchObject({ wins: 1, losses: 0, xp: won.xp, gold: won.gold });
   } finally { await context.close(); }
 });

@@ -122,15 +122,36 @@ describe('223 atomic scoped account repository', () => {
 });
 
 describe('223 concurrent same-origin account edits', () => {
-  it('refuses stale edits to the same stats record instead of silently overwriting newer persisted progress', async () => {
+  it('retains stale edits as durable alternatives instead of silently overwriting newer persisted progress', async () => {
     const f = fixture(); await activate(f); const other = f.make();
     await f.repo.loadProfiles(); await other.loadProfiles();
     await f.repo.saveStats('p', { ...newProfileStats(), games: 4 });
-    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(false);
+    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(true);
     expect((await f.repo.loadStats('p')).games).toBe(4);
+    expect(f.make().state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 5 });
     expect(other.unreadChanges()).toBe(true);
   });
-  it('composes different profile edits, but refuses a stale edit to the same profile', async () => {
+  it('keeps subsequent completed progress in the same alternative and refuses to clear alternatives after a selection race', async () => {
+    const f = fixture(); await activate(f); const other = f.make();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4, xp: 20 });
+    await other.saveStats('p', { ...newProfileStats(), games: 5, xp: 30 });
+    const displayed = await f.repo.capture();
+    await other.saveStats('p', { ...newProfileStats(), games: 6, xp: 40 });
+    const reloaded = f.make();
+    expect(reloaded.state()?.conflicts).toHaveLength(1);
+    expect(reloaded.state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 6, xp: 40 });
+    expect((await reloaded.loadStats('p')).games).toBe(4);
+    expect(await f.repo.activate({ accountId: 'a', collection: displayed.collection, revision: 2, deviceToken: 'token-a', capture: displayed, transferPreferences: false })).toBe(false);
+    expect(f.make().state()?.conflicts).toHaveLength(1);
+  });
+  it('reports a quota failure without replacing the winning collection or claiming the competing result is durable', async () => {
+    const f = fixture(); await activate(f); const other = f.make();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4 }); f.fail();
+    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(false);
+    expect((await f.make().loadStats('p')).games).toBe(4);
+    expect(f.make().state()?.conflicts).toHaveLength(0);
+  });
+  it('composes different profile edits, but retains a stale edit to the same profile separately', async () => {
     const f = fixture(); await activate(f);
     await f.repo.saveProfiles([profile('p', 'One'), profile('q', 'Two')], 'p');
     const other = f.make();
@@ -141,8 +162,9 @@ describe('223 concurrent same-origin account edits', () => {
     const stale = f.make(), fresh = f.make();
     const x = await stale.loadProfiles(), y = await fresh.loadProfiles();
     x.profiles[0].name = 'Newer'; await stale.saveProfiles(x.profiles, 'p');
-    y.profiles[0].name = 'Stale'; expect((await fresh.saveProfiles(y.profiles, 'p')).ok).toBe(false);
+    y.profiles[0].name = 'Stale'; expect((await fresh.saveProfiles(y.profiles, 'p')).ok).toBe(true);
     expect((await stale.loadProfiles()).profiles[0].name).toBe('Newer');
+    expect(f.make().state()?.conflicts[0].collection.find(doc => doc.key === 'profile:p')?.body).toMatchObject({ name: 'Stale' });
   });
   it.each(['holdGuest', 'guestLinked', 'dirty', 'activeId', 'accounts'])('fails closed when persisted %s ownership metadata is invalid', async field => {
     const f = fixture(); await activate(f); const root = JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!);

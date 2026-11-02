@@ -215,7 +215,7 @@ export interface AccountActions {
   confirm(): Promise<void>;
   logout(): Promise<void>;
 }
-export interface AccountSaveCandidate { readonly source: 'local' | 'device' | 'account'; readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
+export interface AccountSaveCandidate { readonly source: 'local' | 'device' | 'account'; readonly localId?: string; readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
 export interface AccountSaveSnapshot extends AccountSaveCandidateSummary { readonly id: string; readonly name: string; readonly revision: number }
 export interface AccountSaveCandidateSummary { readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
 export interface AccountSaveView {
@@ -227,7 +227,7 @@ export interface AccountSaveView {
 export interface AccountSaveActions {
   reactivate?(): Promise<void>;
   refresh(): Promise<void>;
-  select(choice: 'local' | 'device' | 'account'): Promise<void>;
+  select(choice: 'local' | 'device' | 'account', localId?: string): Promise<void>;
   restore(id: string): Promise<void>;
   loadSnapshots(): Promise<void>;
   newDevice(): Promise<void>;

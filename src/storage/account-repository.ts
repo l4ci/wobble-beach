@@ -14,6 +14,7 @@ export const ACCOUNT_STORE_KEY = 'bv.accounts.v1';
 export interface AccountEnvelope {
   collection: AccountCollection; base: AccountCollection; revision: number; dirty: boolean; generation: number;
   preferences: InputPreferences; activeId: string | null; deviceToken: string;
+  conflicts: { id: string; collection: AccountCollection }[];
 }
 export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope> }
 export interface LocalCapture { collection: AccountCollection; preferences: InputPreferences; activeId: string | null; scope: string | null; epoch: number; generation: number }
@@ -34,6 +35,13 @@ export function readAccountRoot(kv: KeyValueStore): AccountRoot {
     const collection = normalizeCollection(env.collection), base = normalizeCollection(env.base);
     if (!env || typeof env.dirty !== 'boolean' || (env.activeId !== null && typeof env.activeId !== 'string') || !collection || !base || !Number.isSafeInteger(env.revision) || env.revision < 1 || !Number.isSafeInteger(env.generation) || env.generation < 0 || typeof env.deviceToken !== 'string' || !env.deviceToken) throw new Error('account state invalid');
     env.collection = collection; env.base = base; env.preferences = decodeInputPreferences(env.preferences);
+    env.conflicts ??= [];
+    if (!Array.isArray(env.conflicts) || new Set(env.conflicts.map(c => c?.id)).size !== env.conflicts.length) throw new Error('account conflicts invalid');
+    for (const candidate of env.conflicts) {
+      const docs = normalizeCollection(candidate?.collection);
+      if (!candidate || typeof candidate.id !== 'string' || !candidate.id || !docs) throw new Error('account conflicts invalid');
+      candidate.collection = docs;
+    }
     if (env.dirty !== !collectionsEqual(collection, base)) throw new Error('account outbox invalid');
     if (env.preferences.version !== 1) throw new Error('account preferences invalid');
   }
@@ -64,6 +72,7 @@ export class AccountRepository implements SaveRepository {
   private inputMigrationFailed = false;
   private profilesBefore = new Map<string, string>();
   private baseline: AccountCollection = [];
+  private pendingId: string | null = null;
   constructor(private readonly d: Deps) {
     try { const r = readAccountRoot(d.kv); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.baseline = this.scope === null ? [] : clone(r.accounts[this.scope].collection); } catch { this.writable = false; }
   }
@@ -112,17 +121,17 @@ export class AccountRepository implements SaveRepository {
       const r = this.root(); if (!this.matches(r) || a.capture.scope !== this.scope || a.capture.epoch !== this.epoch || this.inputMigrationFailed) return false;
       if (r.disabled && (!a.reactivate || a.deviceToken === this.d.kv.get(KEYS.syncToken) || Object.values(r.accounts).some(e => e.deviceToken === a.deviceToken))) return false;
       const current = this.scope === null ? this.guestCapture() : { ...r.accounts[this.scope], preferences: r.accounts[this.scope].preferences };
-      if (current.preferences.version !== 1 || !collectionsEqual(current.collection, a.capture.collection)) return false;
+      if (current.preferences.version !== 1 || !collectionsEqual(current.collection, a.capture.collection) || (this.scope !== null && r.accounts[this.scope].generation !== a.capture.generation)) return false;
       const collection = normalizeCollection(a.collection); if (!collection || !Number.isSafeInteger(a.revision) || a.revision < 1) return false;
       const old = Object.prototype.hasOwnProperty.call(r.accounts, a.accountId) ? r.accounts[a.accountId] : undefined;
       const preferences = clone(old?.preferences ?? (a.transferPreferences ? current.preferences : freshPreferences()));
       invalidate(preferences, old?.collection ?? [], collection);
       const ids = collection.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
       const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
-      Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken }, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === this.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
       if (a.reactivate) r.disabled = false;
       r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
-      this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; return true;
+      this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; this.pendingId = null; return true;
     }); } catch { return false; }
   }
   async playAsGuest(): Promise<boolean> {
@@ -131,7 +140,7 @@ export class AccountRepository implements SaveRepository {
   async adoptIncoming(collection: AccountCollection, revision: number, generation: number): Promise<boolean> {
     try { return await this.d.exclusive(async () => {
       const r = this.root(); if (!this.matches(r) || this.scope === null) return false;
-      const e = r.accounts[this.scope]; if (e.dirty || e.generation !== generation || revision < e.revision) return false;
+      const e = r.accounts[this.scope]; if (e.dirty || e.conflicts.length || e.generation !== generation || revision < e.revision) return false;
       const normalized = normalizeCollection(collection); if (!normalized) return false;
       invalidate(e.preferences, e.collection, normalized); e.collection = normalized; e.base = normalized; e.revision = revision; e.generation++;
       const ids = normalized.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
@@ -160,18 +169,29 @@ export class AccountRepository implements SaveRepository {
       if (this.scope === null) return await run(this.d.guest);
       const result = await this.d.exclusive(async () => {
         const r = this.root(); if (!this.writable || !this.matches(r) || this.scope === null) return bad;
-        const e = r.accounts[this.scope], { repo, map } = this.virtual(e);
+        const e = r.accounts[this.scope];
+        const pending = e.conflicts.find(c => c.id === this.pendingId);
+        const own = pending ? { ...e, collection: pending.collection } : e;
+        const { repo, map } = this.virtual(own);
         const result = await run(repo); if (!result.ok) return result;
         const projected = toDocs(map, 0);
         // Whole-collection snapshots may carry old tombstones. A settings/input save must not drop them and invent a dirty version.
-        for (const doc of e.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
+        for (const doc of own.collection) if (doc.body === null && !projected.some(next => next.key === doc.key)) projected.push(doc);
         const collection = normalizeCollection(projected); if (!collection) return bad;
-        const oldDocs = new Map(e.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
+        const oldDocs = new Map(own.collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const baseline = new Map(this.baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
-        // A caller may compose edits to different records, but cannot overwrite a record it never read.
-        if (touched.some(key => oldDocs.get(key) !== baseline.get(key))) return bad;
+        // A stale match result is a durable alternative, never a silent overwrite or a failed-save toast.
+        if (pending || touched.some(key => oldDocs.get(key) !== baseline.get(key))) {
+          const touchedKeys = new Set(touched);
+          const attempted = pending ? collection : normalizeCollection([...this.baseline.filter(doc => !touchedKeys.has(doc.key)), ...collection.filter(doc => touchedKeys.has(doc.key))])!;
+          const id = pending?.id ?? `${this.d.genId()}-${e.generation}`;
+          if (pending) pending.collection = attempted;
+          else e.conflicts.push({ id, collection: attempted });
+          e.generation++; this.persist(r); this.pendingId = id; this.baseline = clone(attempted);
+          return result;
+        }
         if (!collectionsEqual(collection, e.collection)) { e.collection = collection; e.generation++; e.dirty = !collectionsEqual(collection, e.base); }
         e.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
         e.activeId = map[KEYS.activeProfile] || null; this.persist(r);

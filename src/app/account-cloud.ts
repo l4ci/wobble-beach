@@ -84,6 +84,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   function showCandidates(remote: Candidates, local: LocalCapture): void {
     candidates = [{ source: 'local', collection: local.collection }, { source: 'device', collection: remote.device.collection }, ...(remote.account ? [{ source: 'account' as const, collection: remote.account.collection }] : [])];
+    for (const candidate of repo.state()?.conflicts ?? []) candidates.push({ source: 'local', localId: candidate.id, collection: candidate.collection });
     prepared = { remote, local, connection };
   }
   async function readCandidates(): Promise<Candidates> {
@@ -118,7 +119,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     changed();
     try {
       if (repo.refreshScope()) { status = 'paused'; await notify('scope'); return; }
-      if (repo.unreadChanges() && d.canApplyIncoming()) {
+      if (repo.unreadChanges() && !repo.state()?.conflicts.length && d.canApplyIncoming()) {
         repo.fenceWrites(); await notify('incoming');
         if (!valid(c, scope, epoch)) return;
       }
@@ -128,6 +129,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (!valid(c, scope, epoch)) return;
       showCandidates(remote, local);
       const state = repo.state();
+      if (state?.conflicts.length) { status = 'conflict'; return; }
       if (scope !== session.accountId || !state || !remote.device.linked || !remote.account) { status = 'choose'; return; }
       if (state.dirty && remote.account.revision !== state.revision) {
         if (collectionsEqual(state.collection, remote.account.collection)) {
@@ -154,15 +156,18 @@ export function createAccountCloud(d: Deps): AccountCloud {
       if (rerun) { rerun = false; arm(0); } else arm();
     }
   }
-  async function select(choice: 'local' | 'device' | 'account'): Promise<void> {
+  async function select(choice: 'local' | 'device' | 'account', localId?: string): Promise<void> {
     if (busy || !session || !token || !prepared || prepared.connection !== connection) return;
     if (repo.root().disabled && !reactivating) return;
     if (!repo.inputsReady()) { status = 'local-error'; changed(); return; }
     const selected = prepared, identity = session, secret = token, c = connection;
+    const alternatives = repo.state()?.conflicts ?? [];
+    const chosen = localId === undefined ? selected.local.collection : alternatives.find(candidate => candidate.id === localId)?.collection;
+    if (!chosen || (localId !== undefined && choice !== 'local')) return;
     const scope = repo.scope, epoch = repo.epoch;
     busy = true; changed();
     try {
-      const result = versionOf(await call('/select', 'POST', { local: selected.local.collection, accountRevision: selected.remote.account?.revision ?? 0, deviceRevision: selected.remote.device.revision, choice }));
+      const result = versionOf(await call('/select', 'POST', { local: chosen, ...(alternatives.length ? { localBackups: [selected.local.collection, ...alternatives.map(candidate => candidate.collection)] } : {}), accountRevision: selected.remote.account?.revision ?? 0, deviceRevision: selected.remote.device.revision, choice }));
       if (!valid(c, scope, epoch)) return;
       if (!(await repo.activate({ accountId: identity.accountId, collection: result.collection, revision: result.revision, deviceToken: secret, capture: selected.local, transferPreferences: choice === 'local', reactivate: reactivating }))) { status = 'local-error'; return; }
       prepared = null; candidates = []; reactivating = false; status = 'ready'; await notify('explicit');
@@ -186,6 +191,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   }
   async function restore(id: string): Promise<void> {
     if (busy || !session || !token || repo.root().disabled || repo.scope !== session.accountId) return;
+    if (repo.state()?.conflicts.length) { status = 'conflict'; changed(); return; }
     const c = connection, scope = repo.scope, epoch = repo.epoch;
     const local = await repo.capture(), state = repo.state(); if (!state || !valid(c, scope, epoch)) return;
     busy = true; changed();

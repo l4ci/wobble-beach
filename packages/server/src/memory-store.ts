@@ -84,6 +84,7 @@ export function memoryStore(): DocStore {
         const chosen=selection.choice==='local'?selection.local:selection.choice==='device'?deviceDocs:account?.collection;
         if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
         const candidates:[string,AccountCollection][]=[['local',selection.local],['device',deviceDocs]];
+        for(const backup of selection.localBackups??[]) {checkCollectionQuota(backup,limits);candidates.push(['local',backup]);}
         if(account)candidates.push(['account',account.collection]);
         const next=preserved(proof.accountId,revision,candidates,limits);
         const result={collection:clone(chosen),revision:revision+1};

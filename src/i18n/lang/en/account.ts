@@ -19,6 +19,7 @@ export const enAccount = {
   "account.save.summary": "{count} profiles: {names} · {games} games · {wins} wins · {xp} XP · best streak {best}",
   "account.save.empty": "No profiles",
   "account.save.chooseHint": "Choose which save to use for this account. All distinct original versions remain available as backups. Input preferences stay on this device.",
+  "account.save.otherTab": "Completed progress from another tab",
   "account.save.source.local": "On this device",
   "account.save.source.device": "Existing device cloud backup",
   "account.save.source.account": "In the account",

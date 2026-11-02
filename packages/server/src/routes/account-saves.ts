@@ -28,7 +28,10 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
  app.post('/account/saves/select',options,async(req,reply)=>run(req,reply,async(proof,device)=>{
   const body=req.body as Partial<AccountSelection>|null;const local=collection(body?.local);
   if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||!['local','device','account'].includes(body?.choice??''))return reply.code(400).send({error:'collection'});
-  return deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice!},limits);
+  if(body.localBackups!==undefined&&(!Array.isArray(body.localBackups)||body.localBackups.length>limits.maxSnapshots))return reply.code(400).send({error:'collection'});
+  const backups=(body.localBackups??[]).map(collection);
+  if(backups.some(docs=>docs===null))return reply.code(400).send({error:'collection'});
+  return deps.store.accounts.select(proof,device,{local,localBackups:backups as AccountCollection[],accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice!},limits);
  }));
  app.put('/account/saves',options,async(req,reply)=>run(req,reply,async(proof,device)=>{
   const body=req.body as {collection?:unknown;revision?:unknown}|null;const docs=collection(body?.collection);
