@@ -9,6 +9,8 @@ export interface TiltEvent { beta: number | null; gamma: number | null }
 export interface TiltSource {
   onOrientation(cb: (e: TiltEvent) => void): void;
   onVisible(cb: () => void): void;
+  /** Fenster verliert oder gewinnt den Fokus (auch ohne visibilitychange) */
+  onFocus(cb: () => void): void;
   orientation(): string;
   /** nur iOS (`DeviceOrientationEvent.requestPermission`); fehlt es, gilt die Berechtigung als erteilt */
   requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -26,8 +28,6 @@ export interface TiltAdapter {
   /** Tilt wurde abgelehnt: die Seite fällt auf Touch zurück. */
   denied(): boolean;
 }
-
-const PLAYING = ['countdown', 'serve', 'play', 'point', 'setend'];
 
 /**
  * Neigungswinkel nach Bildschirmausrichtung. Im Querformat kippt beta die Figur nach links/rechts, im Hochformat gamma;
@@ -52,26 +52,34 @@ export function createTilt(
   onPermission: (s: TiltPermission) => void = () => {},
 ): TiltAdapter {
   const { host, inputs } = core;
-  let angle: number | null = null;     // letzter Rohwinkel seit der letzten Neutrallagen-Rücksetzung
+  let angle: number | null = null;     // letzter Winkel in der aktuellen Ausrichtung, seit der letzten Neutrallagen-Rücksetzung
   let neutral: number | null = null;   // null = das nächste Ereignis ist die Neutrallage
   let perm: TiltPermission = source.requestPermission ? 'needed' : 'granted';
   let lastPhase = host.phase(), lastOrientation = source.orientation();
 
   function reset(): void { angle = null; neutral = null; }
-  function setPerm(p: TiltPermission): void { if (p !== perm) { perm = p; onPermission(p); } }
+  // 'denied' wird jedes Mal gemeldet: auch ein erneuter Versuch soll den Hinweis zeigen
+  function setPerm(p: TiltPermission): void { if (p !== perm || p === 'denied') { perm = p; onPermission(p); } }
+
+  // Eine gedrehte Ausrichtung entwertet Winkel und Neutrallage (anderer Messwert, andere Achse): das nächste Ereignis ist die Null
+  function checkRotation(): void { const o = source.orientation(); if (o !== lastOrientation) { lastOrientation = o; reset(); } }
 
   source.onOrientation(e => {
-    const a = tiltAngle(e, source.orientation());
+    checkRotation();
+    const a = tiltAngle(e, lastOrientation);
     if (a === null) return;
     angle = a;
     if (neutral === null) neutral = a;
   });
   source.onVisible(reset);
+  source.onFocus(reset);
 
   function poll(): void {
-    const phase = host.phase(), o = source.orientation();
-    if ((phase === 'countdown' && lastPhase !== 'countdown') || o !== lastOrientation) { neutral = angle; }
-    lastPhase = phase; lastOrientation = o;
+    const phase = host.phase();
+    checkRotation();
+    if (phase === 'countdown' && lastPhase !== 'countdown') neutral = angle;
+    else if (lastPhase === 'paused' && phase !== 'paused') reset();   // Rückkehr aus der Pause: die Haltung von jetzt zählt
+    lastPhase = phase;
     if (perm !== 'granted' || host.menuOpen()) return;
     for (let i = 0; i < 2; i++) {
       if (!usesTilt(host.env, i)) continue;
@@ -102,6 +110,7 @@ export function browserTiltSource(): TiltSource {
   return {
     onOrientation: cb => addEventListener('deviceorientation', e => cb({ beta: e.beta, gamma: e.gamma })),
     onVisible: cb => document.addEventListener('visibilitychange', () => { if (!document.hidden) cb(); }),
+    onFocus: cb => { addEventListener('focus', cb); addEventListener('blur', cb); },
     orientation: () => screen.orientation?.type ?? (innerWidth > innerHeight ? 'landscape-primary' : 'portrait-primary'),
     requestPermission: typeof doe?.requestPermission === 'function' ? async () => ((await doe.requestPermission!()) === 'granted' ? 'granted' : 'denied') : undefined,
   };

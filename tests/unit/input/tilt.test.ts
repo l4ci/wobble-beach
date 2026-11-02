@@ -42,6 +42,7 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
   let orientation = opts.orientation ?? 'landscape-primary';
   let onEvent: (e: { beta: number | null; gamma: number | null }) => void = () => {};
   let onVisible: () => void = () => {};
+  let onFocus: () => void = () => {};
   const devs = opts.devs ?? ['tilt', 'auto'];
   const host = {
     env: { devs, isBot: (i: number) => i === 1, twoHumans: () => false },
@@ -54,6 +55,7 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
   const source: TiltSource = {
     onOrientation: cb => { onEvent = cb; },
     onVisible: cb => { onVisible = cb; },
+    onFocus: cb => { onFocus = cb; },
     orientation: () => orientation,
     requestPermission,
   };
@@ -65,6 +67,9 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
     setPhase: (p: string) => { phase = p; },
     setOrientation: (o: string) => { orientation = o; },
     show: () => onVisible(),
+    focus: () => onFocus(),
+    gamma: (gamma: number) => onEvent({ beta: 0, gamma }),
+    raw: (beta: number, gamma: number) => onEvent({ beta, gamma }),
   };
 }
 
@@ -140,5 +145,46 @@ describe('createTilt', () => {
     const s = setup({ permission: 'granted' });
     expect(await s.t.request()).toBe(true);
     expect(s.states).toEqual(['granted']);
+  });
+  it('Pause → Fortsetzen: Ereignisse während der Pause zählen nicht, das erste danach ist die Null', () => {
+    const s = setup({ phase: 'play' });
+    s.angle(0); s.t.poll();
+    s.setPhase('paused'); s.t.poll();
+    s.angle(40);                       // Gerät wird in der Pause anders gehalten
+    s.setPhase('play'); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0);
+    s.angle(42); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0);  // 42 ist jetzt die Null
+    s.angle(57); s.t.poll();
+    expect(s.inputs[0].axis).toBe(1);
+  });
+  it('Fokus weg und zurück ohne visibilitychange: nächstes Ereignis ist die Null', () => {
+    const s = setup({ phase: 'play' });
+    s.angle(0); s.angle(10);
+    s.focus();
+    s.angle(50); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0);
+    s.angle(65); s.t.poll();
+    expect(s.inputs[0].axis).toBe(1);
+  });
+  it('Drehung: Ereignis kommt zuerst mit neuer Ausrichtung, dann poll', () => {
+    const s = setup({ phase: 'play' });
+    s.raw(30, 0); s.t.poll();          // Querformat: beta 30 ist die Null
+    s.setOrientation('portrait-primary');
+    s.raw(0, 0);                       // Hochformat, gamma 0 (Haltung ruhig)
+    s.t.poll();
+    expect(s.inputs[0].axis).toBe(0);
+    s.raw(0, 0); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0);
+  });
+  it('Drehung: poll zuerst, dann das erste Ereignis der neuen Ausrichtung ist die Null', () => {
+    const s = setup({ phase: 'play' });
+    s.raw(30, 0); s.t.poll();
+    s.setOrientation('portrait-primary');
+    s.t.poll();
+    s.raw(0, 0); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0);
+    s.raw(0, 20); s.t.poll();
+    expect(s.inputs[0].axis).toBe(1);
   });
 });

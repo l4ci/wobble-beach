@@ -28,6 +28,7 @@ export interface Menu extends MenuKeyboard {
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
   applyModeDefaults(): void;
+  refreshHelp(): void;
 }
 
 /** Menü (Start & Pause): Öffnen/Schließen, Esc-Ebene zurück, Tastaturführung, Moduswechsel-Defaults, Chip-Nachlauf. */
@@ -82,7 +83,11 @@ export function createMenu(d: MenuDeps): Menu {
     if (two) applyCoopProfiles();
     if (two) { devs[0] = resolveAutoDevice(devs[0], 0, hasFine); separateDevices(devs, 0); }
     else if (!hasFine && devs[0] !== 'touch' && devs[0] !== 'tilt') devs[0] = 'auto';
-    const bots2 = S.mode === 'bots';
+    refreshHelp();
+  }
+  /** Steuerungshinweise nach Modus und tatsächlich gewähltem Gerät (nach verweigerter Neigung steht dort wieder Touch). */
+  function refreshHelp(): void {
+    const two = twoHumans(), bots2 = S.mode === 'bots';
     $('helpkb').textContent = S.mode === 'tournament' ? 'Turnier: Geräte stehen im Spielplan · Esc = Pause' : bots2 ? 'Bot gegen Bot – lehn dich zurück. Esc oder Menü pausiert.'
       : two ? 'P1: A/D bewegen, W/Leertaste springen · P2: ← → bewegen, ↑ springen · Esc = Pause'
       : 'Tastatur: ← → / A D bewegen, ↑ W Leertaste springen · Maus: Klick fängt die Maus ein, bewegen = laufen, Klick = springen · Esc = Pause';
@@ -94,5 +99,5 @@ export function createMenu(d: MenuDeps): Menu {
     $('help').style.opacity = '';
   }
   menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
-  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults };
+  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults, refreshHelp };
 }

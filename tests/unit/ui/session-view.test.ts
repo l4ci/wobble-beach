@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { effTarget, targetScore } from '../../../src/config/rules';
-import { deviceOptions } from '../../../src/ui/components/device-options';
+import { deviceOptions, hasDeviceChoice, profileDeviceOptions } from '../../../src/ui/components/device-options';
+import { tourDeviceChoices } from '../../../src/ui/tournament-devices';
 import type { SessionQuery, SessionView, UiContext } from '../../../src/ui/context';
 
 /** Echte Session statt Attrappe; nur die Ableitungen, die wiring.ts aus dem Host holt, sind von Hand. */
@@ -50,5 +51,21 @@ describe('SessionView über die echte Session', () => {
     expect(values()).toEqual(['auto', 'mouse', 'wasd', 'arrows', 'touch', 'tilt']);
     ctx.session.mode = '2p';
     expect(values()).not.toContain('tilt');
+  });
+
+  it('Turnier bietet „Neigung“ an, lokaler Coop nicht (#132)', () => {
+    const { ctx } = fixture(true, true);
+    ctx.session.mode = 'tournament';
+    expect(deviceOptions(ctx as UiContext, 0).map(o => o.value)).toContain('tilt');
+    expect(tourDeviceChoices(ctx)).toContain('tilt');
+    expect(tourDeviceChoices({ hasFine: true, hasCoarse: true, hasTilt: false })).not.toContain('tilt');
+  });
+
+  it('Handy (nur grober Zeiger, Sensor): Geräteauswahl sichtbar, mit Touch und Neigung, ohne Desktop-Geräte (#132)', () => {
+    const phone = { hasFine: false, hasCoarse: true, hasTilt: true };
+    expect(hasDeviceChoice(phone)).toBe(true);
+    expect(profileDeviceOptions(phone).map(o => o.value)).toEqual(['auto', 'touch', 'tilt']);
+    expect(hasDeviceChoice({ ...phone, hasTilt: false })).toBe(false);
+    expect(profileDeviceOptions({ hasFine: true, hasCoarse: false, hasTilt: false }).map(o => o.value)).toEqual(['auto', 'mouse', 'wasd', 'arrows']);
   });
 });

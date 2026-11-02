@@ -1,14 +1,15 @@
 import type { Device } from '../storage/types';
 
 // Eingabegerät-Auflösung: rein, alle Laufzeitwerte kommen über DeviceEnv
-export interface DeviceEnv { devs: readonly [Device, Device]; isBot(i: number): boolean; twoHumans(): boolean; /** Seite wird gerade von einem Gamepad gesteuert (überlagert das gespeicherte Gerät) */ pad?(i: number): boolean; /** Neigung wurde verweigert (iOS): 'tilt'-Seiten fallen auf Touch zurück */ tiltDenied?(): boolean }
+export interface DeviceEnv { devs: readonly [Device, Device]; isBot(i: number): boolean; twoHumans(): boolean; /** Lokaler 2-Spieler-Modus auf einem Gerät: beide teilen sich den Sensor, 'tilt' gilt als Touch (Turnier zählt nicht) */ localCoop?(): boolean; /** Seite wird gerade von einem Gamepad gesteuert (überlagert das gespeicherte Gerät) */ pad?(i: number): boolean; /** Neigung wurde verweigert (iOS): 'tilt'-Seiten fallen auf Touch zurück */ tiltDenied?(): boolean }
 export type KeySet = 'wasd' | 'arrows';
 
 export function devOf(env: DeviceEnv, i: number): Device {
   if (!env.isBot(i) && env.pad?.(i)) return 'gamepad';
   const d = env.devs[i];
-  // Neigung braucht eine ganze Bildschirmhälfte fürs Tippen: im 2-Spieler-Modus oder nach verweigerter Berechtigung gilt Touch
-  return d === 'tilt' && (env.twoHumans() || env.tiltDenied?.()) ? 'touch' : d;
+  if (d !== 'tilt') return d;
+  // Touch statt Neigung: lokaler 2-Spieler-Modus (ein Sensor), verweigerte Berechtigung, oder Seite 2 neben einer Neigungs-Seite 1 (Turnier)
+  return env.localCoop?.() || env.tiltDenied?.() || (i === 1 && env.devs[0] === 'tilt' && !env.isBot(0)) ? 'touch' : d;
 }
 export function usesKeys(env: DeviceEnv, i: number, set: KeySet): boolean {
   const d = devOf(env, i);

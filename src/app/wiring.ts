@@ -21,6 +21,7 @@ import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $ } from '../ui/dom';
+import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
@@ -179,8 +180,18 @@ export const menu = createMenu({
   screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup }),
   resumeGame, pauseGame, releasePointerLock, resetInput: () => inputApi.resetAll(),
 });
+/** Neigung verweigert (iOS): alle Neigungs-Auswahlen werden zu Touch, der Hinweis erscheint als Toast (im Menü und im Match sichtbar). */
+function tiltDenied(): void {
+  for (let i = 0; i < 2; i++) if (devs[i] === 'tilt') devs[i] = 'touch';
+  for (const p of S.tour.players) if (p.device === 'tilt') p.device = 'touch';
+  if (S.profile?.device === 'tilt') profileActions.setDevice('touch');
+  menu.refreshHelp();
+  for (const h of [settingsScreen, matchSetup]) if (!h.el.hidden) h.render();
+  if (!$('tour').classList.contains('hidden')) tournamentOverlay.render();
+  toast('Neigung nicht erlaubt – es gilt Touch');
+}
 const inputApi = attachInput({
-  env: { devs, isBot, twoHumans },
+  env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p' },
   touchJump: () => S.touchJump,
   canvas,
   menuOpen: menu.menuOpen,
@@ -194,7 +205,7 @@ const inputApi = attachInput({
   pauseGame,
   autoPause,
   gamepadActive: a => controlHint.setGamepad(a),
-  tiltPermission: s => { if (s === 'denied') (document.querySelector('#help .touch') as HTMLElement).textContent = 'Neigung nicht erlaubt – Touch: Linke Hälfte Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen'; },
+  tiltPermission: s => { if (s === 'denied') tiltDenied(); },
   sceneClick,
   sceneFxAt,
 });

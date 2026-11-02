@@ -81,8 +81,8 @@ describe('devices: tilt (#132)', () => {
   it('Bots nutzen nie Tilt', () => {
     expect(usesTilt(env(['tilt', 'tilt'], [false, true], false), 1)).toBe(false);
   });
-  it('2-Spieler-Modus: tilt verhält sich wie touch', () => {
-    const e = env(['tilt', 'touch'], [false, false], true);
+  it('lokaler 2-Spieler-Modus: tilt verhält sich wie touch', () => {
+    const e = { ...env(['tilt', 'touch'], [false, false], true), localCoop: () => true };
     expect(devOf(e, 0)).toBe('touch');
     expect(usesTilt(e, 0)).toBe(false);
     expect(usesTouch(e, 0)).toBe(true);
@@ -91,5 +91,16 @@ describe('devices: tilt (#132)', () => {
     const e = { ...env(['tilt', 'auto'], [false, true], false), tiltDenied: () => true };
     expect(devOf(e, 0)).toBe('touch');
     expect(usesTouch(e, 0)).toBe(true);
+  });
+  it('Turnier (zwei Menschen, aber nicht lokal-coop): tilt steuert die gewählte Seite', () => {
+    const e = { ...env(['touch', 'tilt'], [false, false], true), localCoop: () => false };
+    expect(devOf(e, 1)).toBe('tilt');
+    expect(usesTilt(e, 1)).toBe(true);
+    expect(usesTilt(e, 0)).toBe(false);
+  });
+  it('Turnier: beide Seiten tilt teilen den Sensor nicht, Seite 2 fällt auf touch', () => {
+    const e = { ...env(['tilt', 'tilt'], [false, false], true), localCoop: () => false };
+    expect(usesTilt(e, 0)).toBe(true);
+    expect(devOf(e, 1)).toBe('touch');
   });
 });

@@ -37,8 +37,9 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       sides[mp].dragId = e.pointerId; inputs[mp].dragX = (e.clientX - view.ox) / view.s;
       return;
     }
-    // Neigung (#132): kein Stick, jeder Tipp aufs Feld springt (im 2-Spieler-Modus gilt 'tilt' als Touch)
-    if (e.pointerType !== 'mouse' && !twoHumans() && usesTilt(host.env, 0)) { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); return; }
+    // Neigung (#132): kein Stick, jeder Tipp auf die eigene Feldhälfte springt (Turnier: nur die Tilt-Seite; lokaler Coop kennt kein 'tilt')
+    const tiltSide = twoHumans() ? (leftHalf ? 0 : 1) : 0;
+    if (e.pointerType !== 'mouse' && usesTilt(host.env, tiltSide)) { sides[tiltSide].extra.add(e.pointerId); pressJump(tiltSide, e.clientX, e.clientY); return; }
     if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
     if (!twoHumans()) {
       if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
