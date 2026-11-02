@@ -1,3 +1,5 @@
+import { effectiveInputs } from '../profile/input-selection';
+import { inputSelection } from './profile-service';
 import * as G from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
@@ -172,10 +174,11 @@ export function wire(): Wired {
     },
     session: S,
     query: {
+      inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
     },
-    actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
+    actions: { requestTilt: () => inputApi.tilt.request(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: (from: SettingsFrom) => settingsScreen.show(from),
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
@@ -222,7 +225,7 @@ export function wire(): Wired {
   });
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu, pauseGame });
   const inputApi = attachInput({
-    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p' },
+    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt }, app.ui.tiltDenied) },
     touchJump: () => S.touchJump,
     tiltSensitivity: () => S.tiltSensitivity,
     canvas: canvas(),

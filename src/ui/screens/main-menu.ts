@@ -14,7 +14,7 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
   return { locked, title: locked ? t('menu.main.inventoryLockedTitle') : t('menu.main.inventory') };
 }
 
-const HTML = `<div id="m-step1">
+const HTML = `<div id="m-step1" hidden>
     <div class="logo head fly">Wobble<br>Beach<small data-i18n="menu.main.tagline"></small></div>
     <div class="stack">
       <button class="pfpill fly" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>

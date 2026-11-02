@@ -21,6 +21,7 @@ export const deScreens = {
   'screens.title.achievements': 'Erfolge',
 
   // ----- Eingabegeräte, Slots -----
+  'screens.device.gamepad': '🎮 Gamepad',
   'screens.device.auto': '✱ Alle Geräte',
   'screens.device.mouse': '🖱 Maus',
   'screens.device.touch': '👆 Touch',
@@ -41,7 +42,7 @@ export const deScreens = {
 
   // ----- Einstellungen -----
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',
-  'screens.settings.device': 'Gerät',
+  'screens.settings.device': 'Eingabe',
   'screens.settings.display': 'Anzeige',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Sprache',

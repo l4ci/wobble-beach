@@ -110,3 +110,28 @@ describe('devices: tilt (#132)', () => {
     expect(tiltTapSide(env(['tilt', 'auto'], [false, true], false), false)).toBe(0);
   });
 });
+
+
+describe('independent input selection', () => {
+  it('keeps selected keyboard available while an idle connected gamepad owns the side', () => {
+    const e = {
+      ...env(['wasd', 'arrows'], [false, true], false),
+      selection: () => ['wasd', 'gamepad'] as const,
+      pad: () => true,
+    };
+    expect(usesKeys(e, 0, 'wasd')).toBe(true);
+  });
+  it('keeps explicit two-human assignments and does not silently convert tilt conflicts', () => {
+    const e: DeviceEnv = {
+      ...env(['tilt', 'tilt'], [false, false], true),
+      localCoop: () => true,
+      selection: () => ['wasd', 'arrows'],
+    };
+    expect(usesKeys(e, 0, 'wasd')).toBe(false);
+    expect(devOf(e, 0)).toBe('tilt');
+    expect(devOf(e, 1)).toBe('tilt');
+    expect(usesTouch(e, 1)).toBe(false);
+    expect(devOf({ ...e, tiltDenied: () => true }, 1)).toBe('touch');
+  });
+
+});

@@ -1,3 +1,4 @@
+import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
 import { BALL_STYLE_COUNT, DEFAULT_TILT_SENSITIVITY } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
@@ -11,6 +12,7 @@ const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
 /** The single source of defaults and of the field list: Session init, collect/apply and encode derive from it. */
 export function defaultSettings(): Settings {
   return {
+    inputPreferences: emptyInputPreferences(),
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
@@ -37,6 +39,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   // legacy: stored settings are untyped JSON; every field is validated below
   const st = parse(raw) as Record<string, any> | null;
   const out: Settings = { ...defaults, devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
+  out.inputPreferences = decodeInputPreferences(st?.inputPreferences);
   if (!st || typeof st !== 'object') return out;
   if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
   if (st.setsMode === 1 || st.setsMode === 3) out.setsMode = st.setsMode;

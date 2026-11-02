@@ -227,6 +227,44 @@ describe('SyncingRepository outbox', () => {
 });
 
 describe('SyncingRepository profiles and stats', () => {
+  it('does not publish an input-only profile edit or assign it a new cloud version after restart', async () => {
+    const { repo, meta, transport, env, restart, dirty } = setup();
+    await repo.saveProfiles([{ ...profile('a'), device: 'wasd' }], 'a');
+    await repo.flush();
+    const original = transport.pushes[0][0];
+    env.now = 8000;
+    await repo.saveProfiles([{ ...profile('a'), device: 'mouse' }], 'a');
+    expect(dirty()).toEqual([]);
+
+    meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'tilt' }]));
+    meta.m.set('bv.sync', JSON.stringify({ ...JSON.parse(meta.m.get('bv.sync')!), keys: ['profile:a'] }));
+    await restart().flush();
+    expect(transport.pushes.at(-1)).toEqual([original]);
+    expect(transport.pushes.at(-1)![0].body).not.toHaveProperty('device');
+    expect(dirty()).toEqual([]);
+  });
+
+  it('filters old outbox profiles and remote input fields while keeping each device settings local', async () => {
+    const first = setup();
+    first.meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'wasd' }]));
+    first.meta.m.set('bv.settings', '{"inputPreferences":{"a":["wasd"]}}');
+    first.meta.m.set('bv.sync', JSON.stringify({ seeded: true, keys: ['profile:a'] }));
+    await first.restart().flush();
+    const uploaded = first.transport.pushes[0][0];
+    expect(uploaded.body).not.toHaveProperty('device');
+    expect(uploaded.body).toMatchObject({ id: 'a', name: 'a' });
+
+    const second = setup();
+    second.meta.m.set('bv.settings', '{"inputPreferences":{"a":["touch"]}}');
+    second.transport.put({ key: 'profile:a', body: { ...profile('a', 'Remote'), device: 'tilt' }, updatedAt: 9000 });
+    await second.repo.start();
+    const restored = JSON.parse(second.meta.m.get('bv.identities')!)[0];
+    expect(restored).toMatchObject({ id: 'a', name: 'Remote' });
+    expect(restored).not.toHaveProperty('device');
+    expect(first.meta.m.get('bv.settings')).toBe('{"inputPreferences":{"a":["wasd"]}}');
+    expect(second.meta.m.get('bv.settings')).toBe('{"inputPreferences":{"a":["touch"]}}');
+  });
+
   it('derives upserts and tombstones from the diff to the last list', async () => {
     const { repo, transport, dirty } = setup();
     await repo.saveProfiles([profile('a'), profile('b')], 'a');
@@ -643,7 +681,10 @@ describe('SyncingRepository profiles and stats', () => {
     await repo.saveProfiles([profile('a', 'renamed')], 'a');
     fail.get = k => k === 'bv.identities';
     await repo.flush();
-    expect(transport.server.get('profile:a')!.body).toEqual(profile('a'));
+    expect(transport.server.get('profile:a')!.body).toEqual({
+      id: 'a', name: 'a', color: 'Orange', ball: 0, country: 'DE',
+      skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+    });
     expect(dirty()).toEqual(['profile:a']);
   });
 

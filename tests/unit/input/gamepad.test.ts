@@ -21,7 +21,7 @@ function setup(opts: { bots?: [boolean, boolean]; two?: boolean; phase?: string;
   const inputs: [ReturnType<typeof newPlayerInput>, ReturnType<typeof newPlayerInput>] = [newPlayerInput(), newPlayerInput()];
   const onActive = vi.fn();
   const g = createGamepad({ host, inputs }, () => pads as unknown as Gamepad[], onActive);
-  return { g, inputs, pauseGame, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
+  return { g, inputs, host, pauseGame, onActive, set(p: (FakePad | null)[]) { pads = p; g.poll(); } };
 }
 
 describe('gamepad adapter', () => {
@@ -92,4 +92,14 @@ describe('gamepad adapter', () => {
     const t = setup(); t.set([pad(0)]); t.set([pad(0)]); t.set([null]);
     expect(t.onActive.mock.calls).toEqual([[true], [false]]);
   });
+  it('assigns connected pads only to sides explicitly using gamepad in two-player mode', () => {
+    const t = setup({ bots: [false, false], two: true });
+    t.host.env.devs = ['wasd', 'gamepad'];
+    t.set([pad(0, 1), pad(1, -1)]);
+    expect(t.g.has(0)).toBe(false);
+    expect(t.g.has(1)).toBe(true);
+    expect(t.inputs[0].axis).toBe(0);
+    expect(t.inputs[1].axis).toBe(1);
+  });
+
 });

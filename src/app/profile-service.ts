@@ -1,3 +1,4 @@
+import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
@@ -14,7 +15,7 @@ import { canAdoptDevice, effectiveDevice } from '../profile/player-slots';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
-import { hasFine, type ProfileActions } from '../ui/context';
+import { hasFine, hasCoarse, hasTilt, type ProfileActions } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
@@ -30,6 +31,20 @@ import { reportSave, saveProfile, saveStatsOf } from './persistence';
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
 // legacy: decodeProfile returns null for garbage, but every caller here passes a well-formed object
 const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRng)) as Profile;
+const inputCaps = { hasFine, hasCoarse, hasTilt };
+export function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
+  const prefs = S.inputPreferences;
+  if (prefs.version === 0 && !prefs.choices[inputKey(id)] && !prefs.deleted.includes(inputKey(id))) {
+    const legacy = legacyInputs(profileById(id)?.device, inputCaps);
+    if (legacy) return legacy;
+  }
+  return preferredInputs(prefs, id, inputCaps);
+}
+export function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
+  S.inputPreferences.choices[inputKey(id)] = [...selection];
+  reportSave(repo.setInputSelection!(id, selection));
+  if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];
+}
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
@@ -46,6 +61,9 @@ export function newProfile(): Profile {
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
 export function deleteActiveProfile(): Profile {
   const gone = S.profile as Profile; S.profiles = S.profiles.filter(p => p !== gone);
+  delete S.inputPreferences.choices[inputKey(gone.id)]; delete S.inputPreferences.recovery[inputKey(gone.id)];
+  if (!S.inputPreferences.deleted.includes(inputKey(gone.id))) S.inputPreferences.deleted.push(inputKey(gone.id));
+  reportSave(repo.deleteInputSelection!(gone.id));
   delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
   S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
   setActiveProfile(S.profiles[0]); return gone;
@@ -79,7 +97,7 @@ export function applyProfileToPlayer1(): void {
   if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
-  if (canAdoptDevice(S.profile.device, hasFine)) devs[0] = effectiveDevice(S.profile.device, app.ui.tiltDenied);   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
+  if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
   if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
 }
 
@@ -100,7 +118,7 @@ export function setProfileBall(ball: Profile['ball']): void {
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
-  editProfile(p => { p.device = device; }, () => { if (!twoHumans()) applyProfileToPlayer1(); });
+  setInputs(legacyInputs(device, inputCaps) ?? defaultInputs(inputCaps));
 }
 /** Statistik und Erfolge des aktiven Profils zurücksetzen. */
 export function resetActiveStats(): void {
@@ -189,7 +207,7 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
 
 /** Die Profil-Operationen, die die UI über den Kontext erreicht (UiContext.profileActions). */
 export const profileActions: ProfileActions = {
-  setName: setProfileName, setColor: setProfileColor, setBall: setProfileBall, setCountry: setProfileCountry, setDevice: setProfileDevice,
+  setInputs, setName: setProfileName, setColor: setProfileColor, setBall: setProfileBall, setCountry: setProfileCountry, setDevice: setProfileDevice,
   resetStats: resetActiveStats, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
   equip: equipItem, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
 };

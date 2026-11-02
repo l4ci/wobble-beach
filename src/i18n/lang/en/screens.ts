@@ -23,6 +23,7 @@ export const enScreens = {
   'screens.title.achievements': 'Achievements',
 
   // ----- input devices, slots -----
+  'screens.device.gamepad': '🎮 Gamepad',
   'screens.device.auto': '✱ Any device',
   'screens.device.mouse': '🖱 Mouse',
   'screens.device.touch': '👆 Touch',
@@ -43,7 +44,7 @@ export const enScreens = {
 
   // ----- settings -----
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',
-  'screens.settings.device': 'Device',
+  'screens.settings.device': 'Input',
   'screens.settings.display': 'Display',
   'screens.settings.extras': 'Extras',
   'screens.settings.language': 'Language',

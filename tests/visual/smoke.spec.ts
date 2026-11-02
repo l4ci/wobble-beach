@@ -37,6 +37,42 @@ const CLOUD_BUILD = '/dist-cloud/index.html';
 // Das Smoke-Skript klickt deutsche Beschriftungen: Browser-Sprache Deutsch (der Test „language“ unten setzt Englisch).
 test.use({ locale: 'de-DE' });
 
+test('input selection desktop keeps independent choices through reload @desktop', async ({ page }) => {
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.fill('#ob-name', 'Inputs');
+  await page.click('#ob-go');
+  await page.click('#m-settings1');
+  const picker = page.locator('#c-devs');
+  await expect(picker.locator('.chip.on')).toHaveCount(4);
+  await expect(picker).not.toContainText('Alle Geräte');
+  await picker.getByRole('button', { name: /Maus/ }).click();
+  await expect(picker.locator('.chip.on')).toHaveCount(3);
+  await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => { const id = localStorage.getItem('bv.activeProfile'); return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id]; })).toEqual(['wasd', 'arrows', 'gamepad']);
+  await page.reload();
+  await page.click('#m-settings1');
+  await expect(picker.locator('.chip.on')).toHaveCount(3);
+  await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'false');
+  await page.click('#m-settings-back');
+  await page.click('#m-profile1');
+  await page.locator('#pf-switch').getByRole('button', { name: '+ Neu', exact: true }).click();
+  await page.click('#pf-back');
+  await page.click('#m-settings1');
+  await expect(picker.locator('.chip.on')).toHaveCount(4);
+  for (const name of [/Maus/, /WASD/, /Gamepad/]) await picker.getByRole('button', { name }).click();
+  await expect(picker.locator('.chip.on')).toHaveCount(1);
+  await picker.locator('.chip.on').click();
+  await expect(picker.locator('.chip.on')).toHaveCount(1);
+  await page.click('#m-settings-back');
+  await page.click('#m-profile1');
+  await page.locator('#pf-switch').getByRole('button', { name: '👤 Inputs', exact: true }).click();
+  await page.click('#pf-back');
+  await page.click('#m-settings1');
+  await expect(picker.locator('.chip.on')).toHaveCount(3);
+});
+
 test('dock icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
   await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());

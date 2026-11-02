@@ -15,8 +15,8 @@ import { browserTabs } from './tabs';
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
 // With VITE_API_ORIGIN the local repository is wrapped for cloud backup; without it nothing changes (pixel builds, dev).
 const apiOrigin = (import.meta.env.VITE_API_ORIGIN as string | undefined) || '';
-const tabs = apiOrigin ? browserTabs() : null; // without Web Locks no tab can be the single owner: stay local
-const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng)), apiOrigin && tabs ? {
+const tabs = browserTabs(); // without Web Locks no tab can be the single owner: stay local
+const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng), undefined, apiOrigin ? undefined : tabs?.exclusive), apiOrigin && tabs ? {
   origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
   clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
   onFailing: () => toast(t('toast.cloudFailing')),
