@@ -7,7 +7,7 @@ import type { Sticks } from './stick';
 import type { InputCore } from './types';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
-const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #tilthud';
+const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #tilthud';
 
 export const look = { x: 400, y: 200 };
 
