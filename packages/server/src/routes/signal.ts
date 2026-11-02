@@ -1,7 +1,8 @@
 import { parseClientMsg, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
-import type { Limits } from '../config';
+import { SIGNAL_MAX_BUFFERED_BYTES, type Limits } from '../config';
 import { createRooms, type Member } from '../rooms';
+import { createBudget, sendBounded } from '../signal-budget';
 
 const SWEEP_EVERY_MS = 10_000;
 
@@ -12,9 +13,15 @@ const SWEEP_EVERY_MS = 10_000;
 export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }): void {
   const rooms = createRooms(clock);
   const sockets = new Map<Member, { close(code: number, reason: string): void }>();
+  // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
+  const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
+  const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
+  const joins = createBudget(clock.now, { messages: limits.signalJoinsPerMinute, bytes: Infinity });
+  let nextConnection = 0;
 
   const timer = setInterval(() => {
     for (const m of rooms.sweep()) sockets.get(m)?.close(1000, 'room expired');
+    perIp.prune();
   }, SWEEP_EVERY_MS);
   timer.unref();
   app.addHook('onClose', async () => { clearInterval(timer); });
@@ -22,12 +29,18 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   app.get('/signal', {
     websocket: true,
     config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${req.ip}` } },
-  }, socket => {
-    const member: Member = { send: msg => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg)); } };
+  }, (socket, req) => {
+    const id = `c${nextConnection++}`;
+    const ipKey = req.ip;
+    const member: Member = { send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
     sockets.set(member, socket);
     const fail = (code: Extract<ServerMsg, { t: 'error' }>['code']) => member.send({ t: 'error', code });
 
     socket.on('message', (raw: Buffer, isBinary: boolean) => {
+      // Both budgets are charged for every message, parsed or not, so garbage and failed joins cost as much as real traffic.
+      const withinConnection = perConnection.take(id, raw.length);
+      const withinIp = perIp.take(ipKey, raw.length);
+      if (!withinConnection || !withinIp) { socket.close(1008, 'rate-limited'); return; }
       if (raw.length > SIGNAL_MAX_BYTES) { fail('too-large'); socket.close(1009, 'too-large'); return; }
       const msg = isBinary ? null : parseClientMsg(raw.toString('utf8'));
       if (!msg) { fail('bad-request'); return; }
@@ -38,6 +51,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
         }
         case 'join': {
+          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member);
           if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role });
           break;
@@ -50,6 +64,6 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
       }
     });
-    socket.on('close', () => { rooms.leave(member); sockets.delete(member); });
+    socket.on('close', () => { rooms.leave(member); sockets.delete(member); perConnection.release(id); joins.release(id); });
   });
 }

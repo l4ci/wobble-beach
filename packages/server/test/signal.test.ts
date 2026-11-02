@@ -106,4 +106,50 @@ describe('GET /signal', () => {
     await connect(a); await connect(a);
     await expect(connect(a)).rejects.toThrow();
   });
+
+  describe('budgets of an accepted socket', () => {
+    it('closes a connection that sends more messages per minute than allowed', async () => {
+      const a = await start({ signalMessagesPerMinute: 3 });
+      const c = await connect(a);
+      for (let i = 0; i < 3; i++) c.send('{nope');
+      for (let i = 0; i < 3; i++) expect(await c.next()).toEqual({ t: 'error', code: 'bad-request' });
+      c.send('{nope');
+      expect(await c.closed).toBe(1008);
+    });
+
+    it('closes a connection that sends more bytes per minute than allowed', async () => {
+      const a = await start({ signalBytesPerMinute: 100 });
+      const c = await connect(a);
+      c.send(JSON.stringify({ t: 'signal', data: { kind: 'offer', sdp: 'x'.repeat(200) } }));
+      expect(await c.closed).toBe(1008);
+    });
+
+    it('shares the message budget between the connections of one IP', async () => {
+      const a = await start({ signalMessagesPerMinutePerIp: 4 });
+      const one = await connect(a), two = await connect(a);
+      one.send('{nope'); two.send('{nope'); one.send('{nope'); two.send('{nope');
+      await one.next(); await two.next(); await one.next(); await two.next();
+      one.send('{nope');
+      expect(await one.closed).toBe(1008);
+    });
+
+    it('counts failed joins: a socket cannot guess room codes without limit', async () => {
+      const a = await start({ signalJoinsPerMinute: 2 });
+      const c = await connect(a);
+      c.send({ t: 'join', code: 'ZZZZ' }); c.send({ t: 'join', code: 'ZZZY' });
+      expect(await c.next()).toEqual({ t: 'error', code: 'not-found' });
+      expect(await c.next()).toEqual({ t: 'error', code: 'not-found' });
+      c.send({ t: 'join', code: 'ZZZX' });
+      expect(await c.closed).toBe(1008);
+    });
+
+    it('does not charge other connections for one that is over budget', async () => {
+      const a = await start({ signalMessagesPerMinute: 1 });
+      const bad = await connect(a), good = await connect(a);
+      bad.send('{nope'); bad.send('{nope');
+      await bad.closed;
+      good.send('{nope');
+      expect(await good.next()).toEqual({ t: 'error', code: 'bad-request' });
+    });
+  });
 });

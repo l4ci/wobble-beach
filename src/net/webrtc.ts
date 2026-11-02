@@ -92,13 +92,16 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
 
 /**
  * Finds the other side through `signaling` and opens one DataChannel. Resolves when it is open, and then closes the
- * signaling; rejects with a `ConnectError` once `timeoutMs` have passed or earlier on a hard failure. Every failure
- * closes the PeerConnection and the signaling.
+ * signaling; rejects with a `ConnectError` once `timeoutMs` have passed or earlier on a hard failure. The other side
+ * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
+ * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
 export function connectPeer({ role, code, onRoom, signaling, iceServers, timeoutMs }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     let pc: RTCPeerConnection | null = null;
     let remoteSet = false;
+    /** Both descriptions are on their way: the other side has what it needs, so it finishing first is not abandonment. */
+    let exchanged = false;
     let pending: unknown[] = [];
     let settled = false;
     const offs: Array<() => void> = [];
@@ -122,7 +125,7 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     const guard = (work: Promise<void>) => { work.catch(() => fail('ice-failed')); };
 
-    function drop(): void { pc?.close(); pc = null; remoteSet = false; pending = []; }
+    function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; pending = []; }
     function open(): RTCPeerConnection {
       drop();
       const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })) });
@@ -152,10 +155,11 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
       await setRemote('offer', sdp);
       const desc = await next.createAnswer();
       await next.setLocalDescription(desc);
+      exchanged = true;
       send({ kind: 'answer', sdp: desc.sdp ?? '' });
     }
 
-    offs.push(signaling.onClose(() => fail('signaling-closed')));
+    offs.push(signaling.onClose(() => { if (!exchanged) fail('signaling-closed'); }));
     offs.push(signaling.onMessage(msg => {
       if (settled) return;
       switch (msg.t) {
@@ -170,12 +174,15 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
           break;
         }
         case 'peer-joined': if (role === 'host') guard(offer()); break;
-        case 'peer-left': if (role === 'guest') fail('not-found'); else drop(); break;
+        case 'peer-left':
+          if (exchanged) break;   // it opened its channel and closed the signaling first; ours is on its way
+          if (role === 'guest') fail('not-found'); else drop();
+          break;
         case 'signal': {
           const { data } = msg;
           if (!pc) break;
           if (data.kind === 'offer' && role === 'guest') guard(answer(data.sdp));
-          else if (data.kind === 'answer' && role === 'host') guard(setRemote('answer', data.sdp));
+          else if (data.kind === 'answer' && role === 'host') { exchanged = true; guard(setRemote('answer', data.sdp)); }
           else if (data.kind === 'ice') {
             if (remoteSet) guard(pc.addIceCandidate(data.candidate as RTCIceCandidateInit));
             else pending.push(data.candidate);
@@ -183,6 +190,7 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
           break;
         }
         case 'error':
+          if (exchanged) break;   // a relay to a peer that already left
           fail(msg.code === 'not-found' || msg.code === 'full' ? msg.code : 'signaling-closed');
           break;
       }

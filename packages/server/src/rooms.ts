@@ -48,8 +48,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt }: RoomsO
 
   const self: Rooms = {
     create(member) {
-      self.sweep();
       if (roomOf.has(member)) return { error: 'bad-request' };
+      self.sweep();
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       rooms.set(code, { host: member, guest: null, lastActivity: now() });
@@ -57,8 +57,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt }: RoomsO
       return { code };
     },
     join(code, member) {
-      self.sweep();
       if (roomOf.has(member)) return { error: 'bad-request' };
+      self.sweep();
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
       if (room.host && room.guest) return { error: 'full' };

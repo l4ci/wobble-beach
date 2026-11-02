@@ -189,3 +189,102 @@ describe('PeerLink', () => {
     expect(await link.pairType()).toBe('unknown');
   });
 });
+
+describe('connectPeer: the other side finishes first', () => {
+  /** Host with both descriptions exchanged, its channel still connecting. */
+  async function hostExchanged() {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    sig.emit({ t: 'signal', data: { kind: 'answer', sdp: 'ans' } });
+    await flush();
+    return { sig, r, pc: FakePeerConnection.all[0]! };
+  }
+  /** Guest that has answered, its channel still connecting. */
+  async function guestExchanged() {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD' }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'off' } });
+    await flush();
+    return { sig, r, pc: FakePeerConnection.all[0]! };
+  }
+  const opens = {
+    host: ({ pc }: { pc: FakePeerConnection }) => pc.channel!.open(),
+    guest: ({ pc }: { pc: FakePeerConnection }) => { const ch = new FakeDataChannel('wobble'); pc.incoming(ch); ch.open(); },
+  };
+  const exchanged = { host: hostExchanged, guest: guestExchanged };
+
+  it.each(['host', 'guest'] as const)('%s: peer-left before the local channel opens does not end the connection', async role => {
+    const s = await exchanged[role]();
+    s.sig.emit({ t: 'peer-left' });
+    await flush();
+    expect(s.r.state).toBe('pending');
+    expect(s.pc.closed).toBe(false);
+    opens[role](s);
+    await flush();
+    expect(s.r.state).toBe('ok');
+    expect(s.pc.closed).toBe(false);
+  });
+
+  it.each(['host', 'guest'] as const)('%s: the signaling closing before the local channel opens does not end the connection', async role => {
+    const s = await exchanged[role]();
+    s.sig.end();
+    await flush();
+    expect(s.r.state).toBe('pending');
+    opens[role](s);
+    await flush();
+    expect(s.r.state).toBe('ok');
+  });
+
+  it.each(['host', 'guest'] as const)('%s: a trailing relay bad-request does not end the connection', async role => {
+    const s = await exchanged[role]();
+    s.sig.emit({ t: 'peer-left' });
+    s.sig.emit({ t: 'error', code: 'bad-request' });
+    await flush();
+    expect(s.r.state).toBe('pending');
+    opens[role](s);
+    await flush();
+    expect(s.r.state).toBe('ok');
+  });
+
+  it.each(['host', 'guest'] as const)('%s: after peer-left only ICE failure or the deadline end it', async role => {
+    const s = await exchanged[role]();
+    s.sig.emit({ t: 'peer-left' });
+    s.pc.setIce('failed');
+    await flush();
+    expect(s.r).toMatchObject({ state: 'err', error: { reason: 'ice-failed' } });
+
+    const t = await exchanged[role]();
+    t.sig.emit({ t: 'peer-left' });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(t.r).toMatchObject({ state: 'err', error: { reason: 'timeout' } });
+  });
+
+  it('a guest still fails with not-found when the host leaves before any offer', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD' }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    sig.emit({ t: 'peer-left' });
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'not-found' } });
+  });
+
+  it('a host whose guest leaves before answering waits for the next guest', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    sig.emit({ t: 'peer-left' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    expect(r.state).toBe('pending');
+    expect(FakePeerConnection.all[0]!.closed).toBe(true);
+    FakePeerConnection.all[1]!.channel!.open();
+    await flush();
+    expect(r.state).toBe('ok');
+  });
+});
