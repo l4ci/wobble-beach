@@ -4,7 +4,25 @@ import { showReason } from '../game/hud-state';
 import type { Session } from '../game/state';
 import type { SkinRef } from '../storage/types';
 
+/** Online state for tests: what both pages of a duel can compare. */
+export interface OnlineDebugApi {
+  /** `idle`, `waiting`, `connecting`, `found`, `failed` before the match; `playing`, `ended` during and after. */
+  readonly phase: string;
+  readonly code: string;
+  /** Ticks the runner has executed. */
+  ticks(): number;
+  /** Hex checksum of the checkpoint after tick `tick` (default 599), null until this side reached it. Equal on both sides. */
+  checksum(tick?: number): string | null;
+  /** What the other side shows: name, colour and skin id as the match renders them. */
+  opponent(): { name: string; color: string; skinId: string };
+  /** x of the blob on `side` in the sim (0 = host's side). */
+  blobX(side: number): number;
+  /** Overrides the build id this page sends and expects (null = the real one): the version-mismatch check. */
+  setBuild(id: string | null): void;
+}
+
 export interface DebugApi {
+  online: OnlineDebugApi;
   setFaces(k: [FaceKind, FaceKind]): void;
   setSkins(r: [SkinRef, SkinRef]): void;
   /** Punktestand setzen, um ein Spielende ohne langes Match zu erreichen. */
@@ -15,8 +33,18 @@ export interface DebugApi {
   pinDaytime(d: Daytime | null): void;
 }
 
-export function createDebugApi(session: Session): DebugApi {
+export function createDebugApi(session: Session, setBuild: (id: string | null) => void = () => {}): DebugApi {
+  const o = session.online;
   return {
+    online: {
+      get phase() { return o.phase !== 'idle' ? o.phase : o.conn.phase; },
+      get code() { return o.conn.code; },
+      ticks: () => o.runner?.ticks ?? 0,
+      checksum: (tick = 599) => { const sum = o.checkpoints.get(tick); return sum === undefined ? null : `0x${sum.toString(16).padStart(8, '0')}`; },
+      opponent: () => { const i = 1 - o.side, c = o.cosmetics[i]; return { name: c.name, color: c.color, skinId: session.skins[i].id }; },
+      blobX: i => session.match.blobs[i].x,
+      setBuild,
+    },
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
     setScore: s => { session.match.score = [s[0], s[1]]; },
     showReason: t => showReason(session.hud, t),

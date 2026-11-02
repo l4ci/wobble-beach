@@ -19,21 +19,25 @@ const HTML = `<div id="m-sub" hidden>
         <button class="modebtn" data-mode="tournament"><div class="pic"><div class="blob" style="left:8%;background:var(--p);width:18%"></div><div class="blob" style="left:34%;background:#2ecc71;width:18%"></div><div class="blob" style="left:60%;background:#ff4fa3;width:18%"></div><div class="blob" style="left:82%;background:#ffd21f;width:18%"></div></div><div class="txt"><b>Turnier</b><small>Single / Double Elimination</small></div></button>
       </div></div>
       <div class="group"><div class="label">Online</div><div class="gcards">
-        <button class="modebtn soon" disabled><div class="soonb">BALD</div><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b>Online Match</b><small>Quickmatch · Ranked · Turnier</small></div></button>
+        <button class="modebtn" data-mode="online"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b>Online Match</b><small>Per Code · LAN und Internet</small></div></button>
       </div></div>
     </div>
   </div>`;
 
 export const MODE_SELECT_DEF: ScreenDef = {
   id: 'm-sub', group: 'menu',
-  primary: root => root.querySelector<HTMLElement>('.modebtn:not(.soon)'),
+  primary: root => root.querySelector<HTMLElement>('.modebtn'),
 };
 
 /** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup. */
 export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
-  el.querySelectorAll<HTMLElement>('.modebtn:not(.soon)').forEach(b => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.mode === 'online') {   // never a saved mode: the match sets it when it starts
+      ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
+      return;
+    }
     const mode = b.dataset.mode as GameMode;
     if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
     s.mode = mode; ctx.actions.saveSettings();

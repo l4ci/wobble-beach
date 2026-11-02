@@ -5,6 +5,9 @@ import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './device
 import type { Sticks } from './stick';
 import type { InputCore } from './types';
 
+/** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
+const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #tilthud';
+
 export const look = { x: 400, y: 200 };
 
 export function attachPointer(core: InputCore, st: Sticks): void {
@@ -18,7 +21,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
-    if (tg.closest('#menu, #menubtn, #tour, #gameover, #tilthud') || host.menuOpen()) {
+    if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
       if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(e.clientX, e.clientY, true);
       return;
@@ -110,8 +113,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   // Doppeltippen soll nichts markieren oder zoomen
   addEventListener('dblclick', e => e.preventDefault(), { passive: false });
   addEventListener('selectstart', e => e.preventDefault());
-  addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover, #tilthud')) e.preventDefault(); }, { passive: false });
-  addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover, #tilthud')) e.preventDefault(); }, { passive: false });
+  addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); }, { passive: false });
+  addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); }, { passive: false });
   addEventListener('gesturestart', e => e.preventDefault());
-  addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover, #tilthud')) e.preventDefault(); });
+  addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); });
 }

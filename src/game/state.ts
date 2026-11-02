@@ -23,6 +23,23 @@ import type { TickDeps } from './session';
 /** `idle` = no online match; `ended` = over or aborted, `endReason` says which. */
 export type OnlinePhase = 'idle' | 'playing' | 'ended';
 export type OnlineEnd = 'over' | 'desync';
+/** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
+export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
+/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `other` = anything else. */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'other';
+
+/** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
+export interface OnlineConn {
+  phase: OnlineConnPhase;
+  role: 'host' | 'guest' | null;
+  /** Room code; '' until the server made the room. */
+  code: string;
+  error: OnlineFailure | null;
+  /** Type of the local ICE candidate in use (`PairType`), null until known. */
+  pairType: string | null;
+  /** After a match: whether this side asked for a rematch (the other side's ask only shows as the start). */
+  rematch: { mine: boolean };
+}
 
 /**
  * Online match (game/online.ts). Created once, mutated in place. The handshake rules live here and never touch the
@@ -49,6 +66,9 @@ export interface OnlineState {
   settleAt: number | null;
   /** Events of the deciding tick held back until the result is verified (game over → statistics). */
   held: SimEvent[];
+  conn: OnlineConn;
+  /** Checksums of the last checkpoints (tick → sum) of the running match; the debug hook compares them across peers. */
+  checkpoints: Map<number, number>;
 }
 
 export function createOnlineState(): OnlineState {
@@ -56,6 +76,8 @@ export function createOnlineState(): OnlineState {
   return {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false } },
+    checkpoints: new Map(),
   };
 }
 

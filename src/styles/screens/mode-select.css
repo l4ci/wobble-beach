@@ -15,7 +15,5 @@
   .modebtn .txt{padding:10px 12px}
   .modebtn b{display:block;font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(18px,2.6vw,24px);letter-spacing:.5px}
   .modebtn small{color:#5a6280;font-weight:600;font-size:12px}
-  .modebtn.soon{cursor:not-allowed;filter:grayscale(.6);opacity:.7!important;transform:none!important}
-  .modebtn .soonb{position:absolute;top:12px;right:-34px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;letter-spacing:.1em;padding:4px 40px;transform:rotate(35deg);z-index:1}
   .vs{position:absolute;left:0;right:0;top:7vh;text-align:center;font-size:clamp(34px,7vw,86px);transform:rotate(-3deg);pointer-events:none;padding:0 70px}
   .vs i{font-style:normal;color:var(--p)}.vs em{font-style:normal;color:var(--o)}

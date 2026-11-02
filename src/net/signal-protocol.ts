@@ -1,6 +1,6 @@
 /** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
-export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const ROOM_CODE_LENGTH = 4;
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../config/net';
+export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH };
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 

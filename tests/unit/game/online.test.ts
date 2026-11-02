@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
@@ -128,6 +128,19 @@ describe('desync (AC-5)', () => {
       expect(p.app.session.online.message).not.toBe('');
       expect(p.recorded).toEqual([]);
     }
+  });
+});
+
+describe('terminal paths release the channel to the rematch handshake', () => {
+  it('a desync that arrives between two ticks still disposes the runner on the next tick', () => {
+    const tamper = (msg: NetMsg, from: 0 | 1): NetMsg =>
+      from === 1 && msg.t === 'input' && msg.tick >= 400 && msg.tick < 440 ? { ...msg, frame: { ...msg.frame, left: msg.frame.right, right: msg.frame.left, axis: -msg.frame.axis } } : msg;
+    const link = fakeLink({ seed: 2, tamper });
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    const spies = [host, guest].map(p => vi.spyOn(p.app.session.online.runner!, 'dispose'));
+    play(link, [host, guest], ps => ps.every(p => p.app.session.online.phase === 'ended'), 3000);
+    for (const p of [host, guest]) tickGame(p.app, p.deps);
+    for (const s of spies) expect(s).toHaveBeenCalled();
   });
 });
 

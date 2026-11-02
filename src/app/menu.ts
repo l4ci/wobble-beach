@@ -14,7 +14,7 @@ export interface MenuDeps {
   router: ScreenRouter;
   screens: () => {
     onboarding: ScreenHandle; mainMenu: ScreenHandle; pauseMenu: ScreenHandle; profile: ScreenHandle;
-    tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: ScreenHandle;
+    tournamentSetup: ScreenHandle; settings: ScreenHandle; matchSetup: ScreenHandle; onlineLobby: ScreenHandle;
   };
   resumeGame(): void;
   pauseGame(): void;
@@ -46,6 +46,8 @@ export function createMenu(d: MenuDeps): Menu {
     switch (id) {
       case 'm-step2': click('m-back'); break;
       case 'm-sub': click('m-sub-back'); break;
+      case 'm-online': click('ol-back'); break;
+      case 'm-online-status': click('os-back'); break;
       case 'm-settings': click('m-settings-back'); break;
       case 'm-profile': click('pf-back'); break;
       case 'm-credits': click('m-credits-back'); break;
@@ -66,6 +68,7 @@ export function createMenu(d: MenuDeps): Menu {
     else if (el.closest('#m-profile')) s.profile.render();
     else if (el.closest('#m-tour')) s.tournamentSetup.render();
     else if (el.closest('#m-settings')) s.settings.render();
+    else if (el.closest('#m-online')) s.onlineLobby.render();
     else s.matchSetup.render();
   } });
   function openMenu(kind: 'start' | 'pause'): void {

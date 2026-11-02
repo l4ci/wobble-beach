@@ -17,6 +17,9 @@ import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
 import { daytimeLook, sunPosition } from '../render/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
+import { createOnlineService, signalUrlFor } from './online-service';
+import { BUILD_ID } from '../config/build';
+import { ICE_SERVERS } from '../config/net';
 import { resolveSkin } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
@@ -27,6 +30,9 @@ import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
+import { mountOnlineLobby } from '../ui/screens/online-lobby';
+import { mountOnlineStatus } from '../ui/screens/online-status';
+import { mountOnlineEnd } from '../ui/screens/online-end';
 import { mountMatchSetup } from '../ui/screens/match-setup';
 import { mountTournamentSetup } from '../ui/screens/tournament-setup';
 import { mountGameOver } from '../ui/screens/game-over';
@@ -95,6 +101,7 @@ export function step(): void {
   stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
   stepGame();
   gameOver.render();
+  onlineEnd.render();
 }
 function stepGame(): void {
   G.tickGame(app, {
@@ -109,7 +116,8 @@ function stepGame(): void {
 }
 
 // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
-installDebugHook(location.search, createDebugApi(S), window);
+let buildOverride: string | null = null;
+installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }), window);
 
 // ---------- Zeichnen ----------
 function buildScene(): Scene {
@@ -125,6 +133,19 @@ function buildScene(): Scene {
 export function draw(): void { applyCamera(S.camera.cur); drawFrame(ctx, buildScene()); }
 
 const router = new ScreenRouter();
+/** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
+let onlineService: ReturnType<typeof createOnlineService> | null = null;
+function onlineActions(): UiContext['actions']['online'] {
+  const svc = () => onlineService ??= createOnlineService({
+    app, iceServers: ICE_SERVERS, rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+    // Tests start their own signaling server on another port; a page link must never redirect the signaling.
+    signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
+    build: () => buildOverride ?? BUILD_ID,
+    openMatch: () => { menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
+    changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
+  });
+  return { host: r => svc().host(r), join: c => svc().join(c), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave() };
+}
 router.onShow = id => cameraForScreen(S.camera, id);
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
 const uiCtx: UiContext = {
@@ -136,14 +157,16 @@ const uiCtx: UiContext = {
     get gameOver() { return gameOver; },
     get shop() { return shop; },
     get modeSelect() { return modeSelect; },
+    get onlineLobby() { return onlineLobby; },
+    get onlineStatus() { return onlineStatus; },
   },
   session: S,
   query: {
     get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-    get tiltDenied() { return app.ui.tiltDenied; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+    get tiltDenied() { return app.ui.tiltDenied; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
   actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
-    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
+    applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
   profileActions,
 };
 // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
@@ -152,6 +175,8 @@ mountTouchSticks();
 const mainMenu = mountMainMenu(menuEl, uiCtx);
 const modeSelect = mountModeSelect(menuEl, uiCtx);
 const matchSetup = mountMatchSetup(menuEl, uiCtx);
+const onlineLobby = mountOnlineLobby(menuEl, uiCtx);
+const onlineStatus = mountOnlineStatus(menuEl, uiCtx);
 export const tournamentSetup = mountTournamentSetup(menuEl, uiCtx);
 const pauseMenu = mountPause(menuEl, uiCtx);
 // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
@@ -172,13 +197,14 @@ function syncTiltUi(): void {
   tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
 }
 const gameOver = mountGameOver(uiCtx);
+const onlineEnd = mountOnlineEnd(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
 for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);
-for (const s of [tournamentSetup, matchSetup, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
+for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
 export const menu = createMenu({
   router,
-  screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup }),
+  screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup, onlineLobby }),
   resumeGame, pauseGame, releasePointerLock, resetInput: () => inputApi.resetAll(),
   tiltDenied: () => inputApi.tilt.permission() === 'denied',
 });

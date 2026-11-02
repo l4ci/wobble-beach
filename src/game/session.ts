@@ -172,6 +172,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
  */
 function tickOnline(app: AppState, deps: TickDeps): void {
   const { online: o, match } = app.session;
+  if (o.phase === 'ended') { o.runner?.dispose(); return; }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
   if (o.phase !== 'playing' || !o.runner) return;   // ended: no more ticks, in particular no autoRestart draw in `over`
   o.tickDeps = deps;
   o.runner.tick();
@@ -183,6 +184,9 @@ function tickOnline(app: AppState, deps: TickDeps): void {
     const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);
   }
+  // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
+  // rematch handshake's from now on, so the runner must not swallow its messages.
+  if (o.phase === 'ended') o.runner.dispose();
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {

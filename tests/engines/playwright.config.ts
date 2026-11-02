@@ -28,6 +28,6 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}` },
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: /webrtc\.spec/ },
+    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: /(webrtc|online-app)\.spec/ },
   ],
 });

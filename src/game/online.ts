@@ -5,6 +5,7 @@ import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
 import type { Cosmetics } from '../net/protocol';
 import { createRunner } from '../net/runner';
+import { checksumMatch } from '../sim/checksum';
 import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { MatchState, Side } from '../sim/types';
@@ -19,6 +20,7 @@ import type { AppState, Session } from './state';
 
 /** Ticks between two checksum checkpoints; with the 2–8 tick delay a forged frame is flagged well inside 60 ticks. */
 export const CHECKSUM_EVERY = 30;
+const CHECKPOINTS_KEPT = 40;
 
 const isColor = (c: string): c is ColorName => Object.prototype.hasOwnProperty.call(COLORS, c);
 const firstFree = (taken: ColorName): ColorName => COLOR_NAMES.find(c => c !== taken) as ColorName;
@@ -72,6 +74,7 @@ export function startOnline(app: AppState, { result, side, channel }: OnlineStar
   o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   o.phase = 'playing'; o.endReason = null; o.message = ''; o.settleAt = null; o.held = [];
   o.rng = seededRng(result.seed);
+  o.checkpoints.clear();
 
   resetMatchHud(app); applyCustomRules(app);
   const colors = onlineColors(o.cosmetics);
@@ -94,6 +97,11 @@ export function startOnline(app: AppState, { result, side, channel }: OnlineStar
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
     onEvents: events => {
+      const tick = o.runner!.ticks - 1;
+      if ((tick + 1) % CHECKSUM_EVERY === 0) {
+        o.checkpoints.set(tick, checksumMatch(s.match));
+        o.checkpoints.delete(tick - CHECKSUM_EVERY * CHECKPOINTS_KEPT);
+      }
       // The result counts only once the checkpoint after the deciding tick agrees on both sides (`tickOnline`), so the
       // game-over event waits: it records the statistics.
       if (events.some(e => e.kind === 'gameOver')) {
