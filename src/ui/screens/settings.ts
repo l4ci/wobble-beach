@@ -5,6 +5,7 @@ import { audio } from '../../audio/context';
 import { $, replay } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
+import { effectiveDevice } from '../../profile/player-slots';
 import { hasDeviceChoice, onDevicePick, profileDeviceOptions } from '../components/device-options';
 import { insertCard, type ScreenHandle } from './types';
 
@@ -46,7 +47,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
     $('s-input').style.display = hasDeviceChoice(ctx) && s.profile ? '' : 'none';
     const profile = s.profile;
-    if (profile) chips<Device>($('c-devs'), profileDeviceOptions(ctx), profile.device, onDevicePick(ctx, ctx.profileActions.setDevice));
+    if (profile) chips<Device>($('c-devs'), profileDeviceOptions(ctx), effectiveDevice(profile.device, ctx.query.tiltDenied), onDevicePick(ctx, ctx.profileActions.setDevice));
     chips($('c-purist'), [{ value: false, label: 'Aus' }, { value: true, label: '✓ An' }], s.purist, v => a.setPurist(v));
     chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
