@@ -163,7 +163,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('m-title').textContent = 'Wobble Beach';   // die Kopfzeile ersetzte den Titel; auf jedem Rückweg wieder setzen
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.syncProfiles(); ctx.screens.tournamentSetup.render(); }
-    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
+    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); }
     ctx.profileActions.refreshButton();
   });
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });

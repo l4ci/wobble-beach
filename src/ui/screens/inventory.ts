@@ -153,7 +153,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     render();
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); });
-  $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
+  $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
   applyI18n(el);
   return { el, def: INVENTORY_DEF, render, show };
 }

@@ -127,7 +127,10 @@ export function wire(): Wired {
   }
 
   const router = new ScreenRouter();
-  router.onShow = id => cameraForScreen(S.camera, id);
+  router.onShow = id => {
+    cameraForScreen(S.camera, id);
+    document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
+  };
   const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   const scene = createSceneInteraction({ view, fx, fxState, rng: mathRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
   const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });

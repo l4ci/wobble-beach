@@ -86,7 +86,7 @@ export function mountShop(root: HTMLElement, ctx: UiContext): ShopHandle {
     if (!id || !itemById(id)) return;
     ctx.actions.buyItem(id); render();
   });
-  $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
+  $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
   function open(): void { ctx.router.show('m-shop'); render(); }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };

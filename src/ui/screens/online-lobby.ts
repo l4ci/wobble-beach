@@ -96,7 +96,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: UiContext): ScreenHandl
     ctx.actions.online.join(code.value);
     showStatus();
   });
-  $('ol-back').addEventListener('click', () => { ctx.router.show('m-sub'); replay($('m-sub')); });
+  $('ol-back').addEventListener('click', () => { ctx.router.show('m-sub'); replay($('m-sub'), true); });
   render();
   return { el, def: ONLINE_LOBBY_DEF, render: () => { render(); sync(); } };
 }
