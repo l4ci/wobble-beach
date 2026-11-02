@@ -1,0 +1,15 @@
+import { KEYS } from '../storage/keys';
+import type { TabCoordinator } from './cloud';
+
+const LOCK = 'wobble-beach-cloud-sync';
+
+/** Web Locks decide the one syncing tab; `null` where they do not exist (the game then stays local-only). */
+export function browserTabs(): TabCoordinator | null {
+  const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+  if (!locks) return null;
+  return {
+    // The lock callback never settles: the right lasts until the tab goes away, then the next queued request is granted.
+    whenOwner: run => { void locks.request(LOCK, () => { run(); return new Promise<never>(() => {}); }); },
+    onForeignWrite: fn => window.addEventListener('storage', e => { if (e.key === KEYS.sync || e.key === null) fn(); }),
+  };
+}

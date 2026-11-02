@@ -4,21 +4,43 @@ import type { SaveRepository } from '../storage/repository';
 import { SyncingRepository } from '../storage/syncing-repository';
 import { createTokenSource, fetchTransport } from './cloud-transport';
 
+/** What the page needs from the browser to share one origin's storage between tabs: one network owner. */
+export interface TabCoordinator {
+  /** Calls `run` once this page is the only one allowed to sync, and keeps that right until the page closes. Other pages queue. */
+  whenOwner(run: () => void): void;
+  /** Calls `fn` whenever another page wrote the sync state (a save marked something to push). */
+  onForeignWrite(fn: () => void): void;
+}
 export interface CloudDeps {
-  origin: string; kv: KeyValueStore; fetch: typeof fetch;
+  origin: string; kv: KeyValueStore; fetch: typeof fetch; tabs: TabCoordinator;
   clock(): number; schedule(ms: number, fn: () => void): void;
   /** Called once per transition into the failing state. */
   onFailing(): void;
 }
 export interface Cloud { repo: SaveRepository; start(): Promise<void> }
 
-/** `deps === null` (no API origin configured): the local repository, unchanged. */
+/**
+ * `deps === null` (no API origin configured): the local repository, unchanged.
+ *
+ * Every tab wraps the shared localStorage in its own repository, and saves from any tab mark documents in `bv.sync`
+ * (merged, never replaced, see SyncingRepository). Only the tab that holds the owner right talks to the server: it
+ * registers the device, seeds, pulls, pushes and adopts. The others stay local and are picked up by the owner through
+ * the storage event; when the owner closes, the next queued tab takes over from the stored state.
+ */
 export function setupCloud(local: SaveRepository, deps: CloudDeps | null): Cloud {
   if (!deps) return { repo: local, start: async () => {} };
-  const { origin, kv } = deps;
-  // A sync state without a device secret belongs to a device the server no longer knows (or never did): start over.
-  try { if (kv.get(KEYS.syncToken) === null && kv.get(KEYS.sync) !== null) kv.remove(KEYS.sync); } catch { /* unreadable store: local-only behaviour */ }
+  const { origin, kv, tabs } = deps;
   const transport = fetchTransport(origin, createTokenSource(origin, kv, deps.fetch), deps.fetch);
   const repo = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule }, s => { if (s.kind === 'failing') deps.onFailing(); });
-  return { repo, start: () => repo.start().catch(() => {}) };
+  repo.pause();
+  tabs.onForeignWrite(() => { void repo.refresh(); });
+  const takeOver = async (): Promise<void> => {
+    try {
+      // A sync state without a device secret belongs to a device the server no longer knows (or never did): start over.
+      if (kv.get(KEYS.syncToken) === null && kv.get(KEYS.sync) !== null) await repo.reset();
+      await repo.resume();
+      await repo.start();
+    } catch { /* unreadable store: this page stays local-only */ }
+  };
+  return { repo, start: () => new Promise<void>(done => tabs.whenOwner(() => { void takeOver().finally(done); })) };
 }

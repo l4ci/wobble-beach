@@ -85,6 +85,8 @@ export class SyncingRepository implements SaveRepository {
   private starting: Promise<void> | null = null;
   private seeded = false;
   private cursor = 0;
+  /** False while another page owns the network (see `pause`): saves still mark and stamp, nothing is sent or pulled. */
+  private active = true;
   /** What memory and the store agreed on at the last read or write of `bv.sync`: the diff against memory is what this instance changed. */
   private synced: Synced = { stamps: new Map(), keys: new Map() };
 
@@ -120,8 +122,14 @@ export class SyncingRepository implements SaveRepository {
       const changed: Change[] = [];
       for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: `profile:${p.id}`, h: docHash(`profile:${p.id}`, p) });
       for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, h: DEL });
-      const r = await this.guarded(changed, () => this.inner.saveProfiles(profiles, activeId));
-      if (r.ok) this.known = after;
+      // The caller's list is a view that may predate adoptions (a pull, a rejected push, another tab): write its changes
+      // onto the stored list, never the list itself, so documents it never saw are neither dropped nor resurrected.
+      // Decoded like every load; only trusted when the raw read says the list is readable (a failed read decodes to empty).
+      const readable = this.rawProfiles() instanceof Map;
+      const write = readable ? rebase((await this.inner.loadProfiles()).profiles, profiles, before, after) : profiles; // else as before
+      const active = activeId !== null && !write.some(p => p.id === activeId) ? (write[0]?.id ?? null) : activeId;
+      const r = await this.guarded(changed, () => this.inner.saveProfiles(write, active));
+      if (r.ok) this.known = after; // what the caller has seen, not what is stored
       return r;
     });
   }
@@ -144,6 +152,7 @@ export class SyncingRepository implements SaveRepository {
    * state at the next boot.
    */
   start(): Promise<void> {
+    if (!this.active) return Promise.resolve();
     this.starting ??= (async () => {
       try {
         // No pull and no push over unseeded local documents: they would compete at 0. The next boot retries the seed.
@@ -157,10 +166,53 @@ export class SyncingRepository implements SaveRepository {
 
   /** Push everything marked now. Never rejects; concurrent calls share the running push. */
   flush(): Promise<void> {
+    if (!this.active) return Promise.resolve();
     if (this.running) { this.rerun = true; return this.running; }
     const run = this.drain().finally(() => { this.running = null; });
     this.running = run;
     return run;
+  }
+
+  /**
+   * Hand the network to another page: saves keep marking and stamping in `bv.sync`, but nothing is pushed, pulled,
+   * seeded or retried until `resume`. One page per origin owns the network, so tabs cannot interleave pushes,
+   * adoptions, acknowledgements or the registration of a device.
+   */
+  pause(): void { this.active = false; }
+
+  /** Become the network owner: first re-read everything other pages wrote to `bv.sync` meanwhile, then push what is marked. */
+  resume(): Promise<void> {
+    return this.serial(async () => {
+      this.reloadFromStore();
+      this.active = true;
+      if (this.dirty.size > 0) this.arm(BATCH_MS);
+    });
+  }
+
+  /** `bv.sync` changed in another page: pick up its marks and push them. No-op while paused. */
+  async refresh(): Promise<void> {
+    if (!this.active) return;
+    await this.serial(async () => { this.writeOutbox(); }); // merges the store's marks and stamps into memory
+    await this.flush();
+  }
+
+  /**
+   * The sync state belongs to a device the server does not know (new device, empty server): forget marks, stamps, seed
+   * marker and cursor. The next `start` stamps and uploads every local document again. Local documents stay as they are.
+   */
+  reset(): Promise<void> {
+    return this.serial(async () => {
+      try { this.meta.remove(KEYS.sync); } catch { this.outboxFailing = true; this.report(); return; }
+      this.reloadFromStore();
+      this.starting = null;
+    });
+  }
+
+  private reloadFromStore(): void {
+    this.dirty.clear(); this.stamps.clear(); this.blocked.clear(); this.deferred.clear();
+    this.seeded = false; this.cursor = 0;
+    this.synced = { stamps: new Map(), keys: new Map() };
+    this.readOutbox();
   }
 
   /** Local writes, snapshots for a push and adoption of server documents run one at a time. */
@@ -344,7 +396,7 @@ export class SyncingRepository implements SaveRepository {
   }
 
   private arm(ms: number): void {
-    if (this.armed) return;
+    if (this.armed || !this.active) return;
     this.armed = true;
     this.env.schedule(ms, () => { this.armed = false; void this.flush(); });
   }
@@ -600,7 +652,6 @@ export class SyncingRepository implements SaveRepository {
       const next = doc.body === null ? rest : [...rest, doc.body as Profile];
       if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
       const r = await this.inner.saveProfiles(next, activeId === id && doc.body === null ? (rest[0]?.id ?? null) : activeId);
-      if (r.ok) this.known = snapshot(next);
       ok = r.ok;
     }
     if (ok) this.stamps.set(doc.key, { t: doc.updatedAt, h }); // confirmed in memory; the stored body proves it anyway
@@ -622,7 +673,9 @@ export class SyncingRepository implements SaveRepository {
     const status = e instanceof TransportError ? e.status : undefined;
     if (this.failures >= FAILING_AFTER || status === 401 || status === 413) this.netFailing = true;
     this.report();
-    if (backoff) this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
+    // 401: the server does not know this device. Nothing here can fix that; the host starts over with a new device on
+    // the next boot (reset + seed), so no timer keeps knocking.
+    if (backoff && status !== 401) this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
   }
 
   /** Emit on transitions only: failing once, ok once on recovery. */
@@ -866,6 +919,20 @@ function readStamp(v: unknown): Stamp | null {
 /** A stored stats or streak value: an object body, or corrupt. */
 function parseRecord(raw: string): { body: unknown } | 'corrupt' {
   try { const body: unknown = JSON.parse(raw); return isRecord(body) ? { body } : 'corrupt'; } catch { return 'corrupt'; }
+}
+
+/**
+ * The caller's profile changes (`before` -> `after`: edits, additions, removals) applied to the stored list. Stored order
+ * stays, additions go last; everything the caller did not touch stays as stored.
+ */
+function rebase(stored: Profile[], mine: Profile[], before: Map<string, string>, after: Map<string, string>): Profile[] {
+  const out = [...stored];
+  for (const p of mine) {
+    if (before.get(p.id) === after.get(p.id)) continue;
+    const i = out.findIndex(q => q.id === p.id);
+    if (i < 0) out.push(p); else out[i] = p;
+  }
+  return out.filter(p => !(before.has(p.id) && !after.has(p.id)));
 }
 
 const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };

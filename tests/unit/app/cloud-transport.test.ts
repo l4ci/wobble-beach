@@ -19,7 +19,7 @@ describe('createTokenSource', () => {
     expect(await src.get()).toBe('s3cret');
     expect(await src.get()).toBe('s3cret');
     expect(f).toHaveBeenCalledTimes(1);
-    expect(f.mock.calls[0]).toEqual(['/api/devices', { method: 'POST' }]);
+    expect(f.mock.calls[0]).toEqual(['/api/devices', expect.objectContaining({ method: 'POST' })]);
     expect(kv.get('bv.sync.token')).toBe('s3cret');
   });
   it('shares one in-flight request between concurrent callers', async () => {
@@ -39,6 +39,28 @@ describe('createTokenSource', () => {
     const src = createTokenSource('/api', kv, f as unknown as typeof fetch);
     await expect(src.get()).rejects.toMatchObject({ status: 429 });
     expect(await src.get()).toBe('ok');
+  });
+  it('keeps the secret for the session when it cannot be stored: no second device', async () => {
+    const kv = memKv(); kv.set = () => { throw new Error('quota'); };
+    const f = vi.fn(async () => json(201, { deviceId: 'd1', secret: 'once' }));
+    const src = createTokenSource('/api', kv, f as unknown as typeof fetch);
+    expect(await src.get()).toBe('once');
+    expect(await src.get()).toBe('once');
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it('after drop this session never registers another device', async () => {
+    const f = vi.fn(async () => json(201, { deviceId: 'd2', secret: 'new' }));
+    const src = createTokenSource('/api', memKv({ 'bv.sync.token': 'old' }), f as unknown as typeof fetch);
+    expect(await src.get()).toBe('old');
+    src.drop();
+    await expect(src.get()).rejects.toMatchObject({ status: 401 });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it('drop holds even when the stored secret cannot be removed', async () => {
+    const kv = memKv({ 'bv.sync.token': 'old' }); kv.remove = () => { throw new Error('denied'); };
+    const src = createTokenSource('/api', kv, vi.fn() as unknown as typeof fetch);
+    src.drop();
+    await expect(src.get()).rejects.toMatchObject({ status: 401 });
   });
   it('drop forgets the stored secret', async () => {
     const kv = memKv({ 'bv.sync.token': 'old' });
@@ -86,6 +108,28 @@ describe('fetchTransport', () => {
     const err = await t.pull(0).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(TransportError);
     expect((err as TransportError).status).toBeUndefined();
+  });
+  it('a response that never finishes ends as TransportError at the deadline, and a later call works', async () => {
+    let hang = true;
+    const f = vi.fn((_url: string, init?: RequestInit) => hang
+      ? new Promise<Response>((_, rej) => init?.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))))
+      : Promise.resolve(json(200, { docs: [], cursor: 0 })));
+    const t = fetchTransport('/api', token(), f as unknown as typeof fetch, 20);
+    const err = await t.pull(0).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TransportError);
+    hang = false;
+    await expect(t.pull(0)).resolves.toEqual({ docs: [], cursor: 0 });
+  });
+  it('a body that never finishes ends as TransportError at the deadline', async () => {
+    const stalled = new Response(new ReadableStream({ start() { /* never enqueues, never closes */ } }), { status: 200 });
+    const f = vi.fn(async (_url: string, init?: RequestInit) => {
+      const res = stalled;
+      init?.signal?.addEventListener('abort', () => { /* the stream errors on abort in real fetch; jsdom-less node: handled below */ });
+      return res;
+    });
+    const t = fetchTransport('/api', token(), f as unknown as typeof fetch, 20);
+    const err = await t.pull(0).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TransportError);
   });
   it('rejects a malformed reply as TransportError', async () => {
     const t = fetchTransport('/api', token(), (async () => json(200, { nope: 1 })) as unknown as typeof fetch);

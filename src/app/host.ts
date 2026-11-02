@@ -8,12 +8,14 @@ import { createSandTexture } from '../render/background';
 import { LocalStorageRepository, localStorageKv } from '../storage/local-storage-repository';
 import { toast } from '../ui/components/toast';
 import { setupCloud } from './cloud';
+import { browserTabs } from './tabs';
 
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
 // With VITE_API_ORIGIN the local repository is wrapped for cloud backup; without it nothing changes (pixel builds, dev).
 const apiOrigin = (import.meta.env.VITE_API_ORIGIN as string | undefined) || '';
-const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng)), apiOrigin ? {
-  origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a),
+const tabs = apiOrigin ? browserTabs() : null; // without Web Locks no tab can be the single owner: stay local
+const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng)), apiOrigin && tabs ? {
+  origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
   clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
   onFailing: () => toast('Cloud-Sicherung gerade nicht möglich, lokal gespeichert'),
 } : null);

@@ -932,7 +932,7 @@ describe('SyncingRepository races and failed adoption', () => {
     const { repo, transport, statuses, env } = setup({ meta: kv });
     transport.server.set('streak:2', { key: 'streak:2', body: { cur: 7, best: 8 }, updatedAt: 99999 });
     await repo.saveStreak(2, { cur: 1, best: 1 });
-    transport.failWith = new TransportError('x', 401);
+    transport.failWith = new TransportError('x', 413);
     await env.fire();
     expect(statuses).toEqual([{ kind: 'failing' }]);
     transport.failWith = null; broken = true;
