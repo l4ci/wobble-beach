@@ -4,7 +4,7 @@ import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
 import { onlineMatchLog } from '../game/online-log';
-import { isLive, leaveOnline, linkLost, linkRestored, startOnline } from '../game/online';
+import { endForPause, isLive, leaveOnline, linkLost, linkRestored, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
@@ -404,6 +404,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   const api: OnlineService = {
+    endPause() { endForPause(app); d.changed(); },
     dropLink() { link?.close(); },
     host(rules) {
       reset();

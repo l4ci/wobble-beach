@@ -3,6 +3,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
+import * as onlineActions from '../../../src/game/online';
 import { leaveOnline, linkLost, linkRestored, pauseOnline, resumeOnline, startOnline } from '../../../src/game/online';
 import { gameOver, nameOf, pauseGame, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -30,7 +31,7 @@ function severable(link: FakeLink): { link: FakeLink; sever(): void } {
   return { link: { ends: [wrap(link.ends[0]), wrap(link.ends[1])], advance: () => link.advance() }, sever() { alive = false; } };
 }
 
-interface Peer { app: AppState; deps: TickDeps; recorded: number[] }
+interface Peer { app: AppState; deps: TickDeps; recorded: number[]; forfeits: number[] }
 interface Duel { peers: [Peer, Peer]; clock: { ms: number }; net: { advance(): void }; sever(): void; step(n?: number): void; ticks(p: Peer): number }
 
 function duel(seed = 3): Duel {
@@ -39,10 +40,11 @@ function duel(seed = 3): Duel {
   const s = severable(raw);
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
-    const recorded: number[] = [];
+    const recorded: number[] = [], forfeits: number[] = [];
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
+      onOnlineForfeit: (w: Side) => forfeits.push(w),
       onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
         burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
       }),
@@ -52,7 +54,7 @@ function duel(seed = 3): Duel {
     let n = 0;
     const deps: TickDeps = { rng: seededRng(99), controls: () => { const t = n++; const right = (t + side * 37) % 90 < 45; return [{ ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 }, IDLE]; }, updateDecor() {}, sinks };
     startOnline(app, { result: HS, side, channel: s.link.ends[side], build: 'b', now: () => clock.ms });
-    return { app, deps, recorded };
+    return { app, deps, recorded, forfeits };
   }) as [Peer, Peer];
   const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
   const self: Duel = {
@@ -223,5 +225,67 @@ describe('giving up (AC-6)', () => {
     leaveOnline(a.app);
     d.step(20);
     expect([phase(b), b.app.session.online.endReason, b.recorded]).toEqual(['ended', 'left', []]);
+  });
+});
+
+
+describe('222 cumulative pause forfeit', () => {
+  it('offers a scored end at 30 seconds accumulated across pauses and later sets', () => {
+    const d = duel();
+    const [a, b] = d.peers;
+    for (const p of d.peers) p.app.session.match.score = [1, 0];
+    d.step(10);
+    pauseOnline(a.app, 'menu'); d.step(10);
+    const start = d.clock.ms;
+    d.clock.ms = start + 20_000; resumeOnline(a.app); d.step(10);
+    for (const p of d.peers) { p.app.session.match.score = [0, 0]; p.app.session.match.sets = [1, 0]; }
+    pauseOnline(a.app, 'focus'); d.step(10);
+    d.clock.ms += 10_000; d.step(10);
+    expect(b.app.session.online).toHaveProperty('canEndPause', true);
+    const end = (onlineActions as unknown as { endForPause?: (app: AppState) => void }).endForPause;
+    expect(end).toBeTypeOf('function');
+    end?.(b.app); d.step(20);
+    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
+    expect(d.peers.map(p => p.app.session.online)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ forfeitWinner: 1 }),
+    ]));
+    expect(d.peers.map(p => p.recorded)).toEqual([[], []]);
+    d.step(100); end?.(b.app); d.step(10);
+    expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
+  });
+});
+
+
+describe('222 cumulative pause forfeit boundaries', () => {
+  const pump = (d: Duel): void => { for (let n = 0; n < 40; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); } };
+  it.each([0, 1] as const)('side %i owns its 30-second account and the terminal result persists once', side => {
+    const d = duel(55), paused = d.peers[side], active = d.peers[1 - side]!;
+    for (const p of d.peers) p.app.session.match.score = [1, 0];
+    pauseOnline(paused.app, 'menu'); pump(d);
+    d.clock.ms = 29_999; pump(d);
+    expect(active.app.session.online.canEndPause).toBe(false);
+    onlineActions.endForPause(active.app); pump(d);
+    expect(active.forfeits).toEqual([]);
+    d.clock.ms = 30_000; pump(d);
+    expect(active.app.session.online.canEndPause).toBe(true);
+    onlineActions.endForPause(active.app); pump(d);
+    onlineActions.endForPause(active.app); pump(d);
+    expect(d.peers.map(p => p.forfeits)).toEqual([[1 - side], [1 - side]]);
+    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
+  });
+  it.each([false, true])('concurrent stale requests after both accounts expire cannot create opposing winners (reverse=%s)', reverse => {
+    const d = duel(57), [a, b] = d.peers;
+    for (const p of d.peers) p.app.session.match.score = [1, 0];
+    pauseOnline(a.app, 'menu'); pump(d); d.clock.ms = 30_000; pump(d);
+    resumeOnline(a.app); pauseOnline(b.app, 'menu'); pump(d);
+    d.clock.ms = 60_000; pump(d);
+    // The guest resumes and pauses the host before those intents have crossed.
+    resumeOnline(b.app); pauseOnline(a.app, 'menu');
+    for (const p of reverse ? [b, a] : [a, b]) onlineActions.endForPause(p.app);
+    pump(d);
+    onlineActions.endForPause(b.app); pump(d);
+    expect(a.forfeits).toEqual(b.forfeits);
+    expect(a.forfeits.length).toBeLessThanOrEqual(1);
+    expect(a.forfeits).not.toContain(0);
   });
 });

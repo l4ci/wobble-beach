@@ -7,8 +7,23 @@ export type RejectReason = 'version' | 'invalid';
 /** Why a side stopped sampling: it opened the pause menu, or the window lost focus. */
 export type PauseReason = 'menu' | 'focus';
 
+export interface PauseAccount { reason: PauseReason | null; used: number; elapsed: number; seq: number }
+export interface PauseSnapshot { serial: number; rev: number; accounts: [PauseAccount, PauseAccount]; point: boolean }
+export interface PauseTerminal { id: number; winner: 0 | 1 | null; reason: 'forfeit' | 'scoreless' | 'simultaneous' }
+export type PauseWire = { match: number } & (
+  | { t: 'pause-intent'; seq: number; reason: PauseReason | null; point: boolean }
+  | ({ t: 'pause-state' } & PauseSnapshot)
+  | { t: 'pause-state-ack'; rev: number; seq: number; point: boolean }
+  | { t: 'pause-point' }
+  | { t: 'pause-end-request'; rev: number; seq: number }
+  | { t: 'pause-prepare'; rev: number; result: PauseTerminal }
+  | { t: 'pause-accept'; rev: number }
+  | { t: 'pause-commit'; result: PauseTerminal }
+);
+
 /** Everything two lockstep peers say to each other: plain, structured-cloneable objects. */
 export type NetMsg =
+  | PauseWire
   | { t: 'input'; tick: number; frame: InputFrame }
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }

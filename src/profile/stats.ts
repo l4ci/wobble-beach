@@ -22,6 +22,12 @@ export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
   st.secret[key] = (st.secret[key] || 0) + n;
 }
 
+/** A scored forfeit counts only the game and its outcome, without played-match feats or rewards. */
+export function recordForfeitSide(st: ProfileStats, side: 0 | 1, winner: 0 | 1): void {
+  st.games++;
+  if (winner === side) st.wins++; else st.losses++;
+}
+
 /** Records one finished game for the profile playing `side`. No save, no achievements check. */
 export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult): void {
   const won = r.winner === side, other = 1 - side;

@@ -4,7 +4,7 @@ import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
-import type { Cosmetics, NetMsg, PauseReason } from '../net/protocol';
+import type { Cosmetics, NetMsg, PauseReason, PauseWire } from '../net/protocol';
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
@@ -18,6 +18,7 @@ import { resetFaces } from './faces';
 import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
+import { createPauseControl } from './online-control';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
@@ -89,17 +90,17 @@ function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, mes
 /** This side pauses (menu or lost focus): it stops sampling, the other side waits in the lockstep and shows why. */
 export function pauseOnline(app: AppState, reason: PauseReason): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || o.pauseLocal) return;
+  if (!isLive(o.phase) || o.pauseLocal || o.control?.locked) return;
   o.pauseLocal = reason;
   o.pauseSince ??= o.now();
-  o.channel?.send({ t: 'pause', reason });
+  o.control?.change(reason);
   refreshPhase(o);
 }
 export function resumeOnline(app: AppState): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || !o.pauseLocal) return;
+  if (!isLive(o.phase) || !o.pauseLocal || o.control?.locked) return;
   o.pauseLocal = null;
-  o.channel?.send({ t: 'resume' });
+  o.control?.change(null);
   refreshPhase(o);
 }
 
@@ -126,6 +127,7 @@ export function linkRestored(app: AppState, channel: Channel): void {
 function onControl(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   if (!isLive(o.phase)) return;
+  if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
   switch (msg.t) {
     case 'pause':
       o.pauseRemote = msg.reason === 'focus' ? 'focus' : 'menu';
@@ -156,6 +158,11 @@ function onControl(app: AppState, msg: NetMsg): void {
 /** Judges the pause and reconnect deadlines against `now()`; called every tick, also while nothing else runs. */
 export function checkDeadlines(app: AppState): void {
   const o = app.session.online, now = o.now();
+  o.control?.tick();
+  if (o.control) {
+    o.canEndPause = o.control.canEnd;
+    o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((30_000 - a.used - a.elapsed) / 1000))) as [number, number];
+  }
   if (o.reconnectSince !== null) {
     const left = RECONNECT_MS - (now - o.reconnectSince);
     if (left <= 0) endOnline(o, 'disconnected'); else o.reconnectLeft = Math.ceil(left / 1000);
@@ -167,6 +174,9 @@ export function checkDeadlines(app: AppState): void {
     endOnline(o, 'abandoned');
   }
 }
+
+/** The active player may end an opponent's exhausted pause; agreement precedes persistence. */
+export function endForPause(app: AppState): void { app.session.online.control?.requestEnd(); }
 
 /**
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
@@ -188,6 +198,22 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
+  o.connectionAlive = true;
+  o.forfeitWinner = null; o.forfeitRecorded = false; o.canEndPause = false; o.pauseBudgetLeft = [30, 30];
+  o.control = createPauseControl({
+    side, match: result.seed, now,
+    hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
+    send: msg => o.channel?.send(msg),
+    changed: reasons => {
+      o.pauseRemote = reasons[1 - side]!;
+      if (o.pauseRemote || o.pauseLocal) o.pauseSince ??= now();
+      refreshPhase(o);
+    },
+    ended: result => {
+      o.forfeitWinner = result.winner;
+      endOnline(o, result.reason, result.winner === null ? t(`online.msg.${result.reason === 'scoreless' ? 'scoreless' : 'simultaneous'}`) : t('online.msg.forfeit', { name: o.cosmetics[result.winner].name }));
+    },
+  });
   o.stopControl = o.channel.onMessage(msg => onControl(app, msg));
 
   resetMatchHud(app); applyCustomRules(app);

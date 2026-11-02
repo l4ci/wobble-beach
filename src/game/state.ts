@@ -20,6 +20,7 @@ import { defaultSettings } from '../storage/settings-codec';
 import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
+import type { PauseControl } from './online-control';
 import type { TickDeps } from './session';
 
 /**
@@ -29,7 +30,7 @@ import type { TickDeps } from './session';
  */
 export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
 /** `abandoned` = a pause ran 60 s, `disconnected` = no new link within 10 s, `left` = the other side gave up. */
-export type OnlineEnd = 'over' | 'desync' | 'abandoned' | 'disconnected' | 'left';
+export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'desync' | 'abandoned' | 'disconnected' | 'left';
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
 /** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
@@ -96,6 +97,13 @@ export interface OnlineState {
   /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
   now: () => number;
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
+  control: PauseControl | null;
+  connectionAlive: boolean;
+  canEndPause: boolean;
+  pauseLeft: number;
+  pauseBudgetLeft: [number, number];
+  forfeitWinner: Side | null;
+  forfeitRecorded: boolean;
   pauseLocal: PauseReason | null;
   pauseRemote: PauseReason | null;
   /** `now()` of the first pause of the pair, null while nobody is paused. */
@@ -116,6 +124,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, ballStyle: 0, build: '', now: () => 0,
+    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseBudgetLeft: [30, 30], forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectLeft: 0, stopControl: null,
   };
 }
