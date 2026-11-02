@@ -61,8 +61,10 @@ const startMatch = async (page: Page, mode: string) => {
 const openProfileTab = async (page: Page, tab: string) => {
   await click(page, '#m-profile1');
   await tick(page, 2);
-  await click(page, `#pf-tabs button[data-tab="${tab}"]`);
+  if (tab === 'settings') return;
+  await click(page, '#pf-stats-open');
   await tick(page, 2);
+  if (tab !== 'stats') { await click(page, `#pf-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
 };
 
 const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'desktop'): Scenario => ({
