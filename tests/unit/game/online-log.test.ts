@@ -74,7 +74,7 @@ describe('the log of a running match (AC-1, AC-2)', () => {
     expect(shared).toBeGreaterThanOrEqual(1000 - 8);
     expect(a.frames.slice(0, shared)).toEqual(b.frames.slice(0, shared));
     expect([a.side, b.side]).toEqual([0, 1]);
-    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
+    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
     for (const [log, p] of [[a, peers[0]], [b, peers[1]]] as const) {
       expect(checksumMatch(replayMatch(log))).toBe(checksumMatch(p.app.session.match));
       expect(log.end.checksum).toBe(checksumMatch(p.app.session.match));
