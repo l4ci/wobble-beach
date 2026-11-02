@@ -18,7 +18,7 @@ import { fakeLink, handChannel, type FakeLink } from '../net/fake-channel';
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] } });
-const HS: HandshakeResult = { rules: RULES, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
+const HS: HandshakeResult = { rules: RULES, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 const FRAME_MS = 1000 / 60;
 
 /** A link the test can sever: while severed nothing crosses in either direction, and what was in flight is gone. */

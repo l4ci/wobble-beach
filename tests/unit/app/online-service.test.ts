@@ -58,7 +58,7 @@ async function liveGuest() {
   await flush();
   link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
   await flush();
-  link.channel.deliver({ t: 'start', delay: 3 });
+  link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
   await flush();
   expect(t.app.session.online.phase).toBe('playing');
   return { ...t, link };
@@ -516,7 +516,7 @@ describe('quick match', () => {
 });
 
 describe('exportLog (AC-6)', () => {
-  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
+  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, maxPredictionTicks: 8, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
   it('hands one parsable JSON file named after the seed and the side to download', () => {
     const files: Array<[string, string]> = [];
     const { app, svc } = setup((name, text) => { files.push([name, text]); });
@@ -815,7 +815,7 @@ describe('a premature start (issue 205 bounce 2)', () => {
     const ch = link.channel as ReturnType<typeof handChannel>;
     ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
     await flush();
-    ch.deliver({ t: 'start', delay: 3 });
+    ch.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
     await flush();
     expect(t.app.session.mode).toBe('bot');
     expect(ch.sent.some(m => m.t === 'accept')).toBe(false);

@@ -17,7 +17,7 @@ const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jump
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
 const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] } });
 const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules: RULES, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
+  ({ rules: RULES, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; frames: () => InputFrame; hold: { frame: InputFrame; tick: number } }
 

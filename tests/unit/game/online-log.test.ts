@@ -21,7 +21,7 @@ const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom
 const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] } });
 const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
+  ({ rules, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[] }
 
@@ -74,7 +74,7 @@ describe('the log of a running match (AC-1, AC-2)', () => {
     expect(shared).toBeGreaterThanOrEqual(1000 - 8);
     expect(a.frames.slice(0, shared)).toEqual(b.frames.slice(0, shared));
     expect([a.side, b.side]).toEqual([0, 1]);
-    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
+    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
     for (const [log, p] of [[a, peers[0]], [b, peers[1]]] as const) {
       expect(checksumMatch(replayMatch(log))).toBe(checksumMatch(p.app.session.match));
       expect(log.end.checksum).toBe(checksumMatch(p.app.session.match));

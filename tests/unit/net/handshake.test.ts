@@ -29,10 +29,10 @@ function setup(opts: { hostBuild?: string; guestBuild?: string; duplicate?: numb
 }
 
 describe('delayFor', () => {
-  it('maps rtt to frames, clamped to 2..8', () => {
+  it('maps rtt to frames, clamped to 2..4', () => {
     expect(delayFor(100, TICK)).toBe(4);
     expect(delayFor(0, TICK)).toBe(2);
-    expect(delayFor(1000, TICK)).toBe(8);
+    expect(delayFor(1000, TICK)).toBe(4);
   });
 });
 
@@ -86,7 +86,7 @@ describe('handshake', () => {
     await s.pump();
     s.host.start();
     await s.pump(5);
-    expect(s.sent.find(m => m.t === 'start')).toEqual({ t: 'start', delay: 4 });
+    expect(s.sent.find(m => m.t === 'start')).toEqual({ t: 'start', delay: 4, maxPredictionTicks: 8 });
     expect(s.started.value!.delay).toBe(4);
   });
 
@@ -169,4 +169,26 @@ describe('handshake', () => {
     expect(h.ballStyle).toBe(3);
     expect(h.cosmetics).toEqual([HOST_COS, GUEST_COS]);
   });
+});
+
+describe('260 negotiated timing budgets', () => {
+  it.each([.75, 1, 1.25, 1.5])('uses speed %s and caps delay at four ticks', async speed => {
+    const link = fakeLink({ seed: 1, minLatency: 1, maxLatency: 1, jitter: 0 }); let now = 0;
+    const rules = { ...RULES, custom: { ...RULES.custom, on: true, speed } };
+    const host = hostHandshake({ channel: link.ends[0], build: 'b', rules, seed: 42, ballStyle: 0, cosmetics: HOST_COS, now: () => now });
+    const guest = guestHandshake({ channel: link.ends[1], build: 'b', cosmetics: GUEST_COS });
+    for (let n = 0; n < 25; n++) { now += 30; link.advance(); await Promise.resolve(); }
+    const result = await host.result;
+    expect(result.delay, 'delay must use negotiated game tick duration and remain within 2..4').toBe(Math.min(4, Math.max(2, Math.ceil(38 / (TICK / speed)))));
+    expect(result.maxPredictionTicks).toBe(8);
+    host.start(); for (let n = 0; n < 3; n++) link.advance();
+    expect(await guest.started).toEqual(result); host.close(); guest.close();
+  });
+  it('never expands the local input buffer beyond four ticks', () => expect(delayFor(1000, TICK)).toBe(4));
+});
+
+it.each([undefined, 0, 7, 8.5, 9])('260 rejects invalid prediction limit %s', async limit => {
+  const s = setup({ tamper: m => m.t === 'start' ? { ...m, maxPredictionTicks: limit as number } : m });
+  await s.pump(); s.host.start(); await s.pump(5);
+  expect(s.started.error).toMatchObject({ reason: 'invalid' });
 });

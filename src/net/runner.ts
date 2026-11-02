@@ -5,6 +5,7 @@ import type { SeededRng } from '../sim/rng';
 import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Channel } from './channel';
 import type { Lockstep } from './lockstep';
+import { createDiagnostics, type NetStats } from './diagnostics';
 import { createPrediction } from './prediction';
 
 export interface RunnerOptions {
@@ -15,6 +16,7 @@ export interface RunnerOptions {
   rng: SeededRng;
   /** Zero is useful for strict lockstep baselines; production negotiates eight. */
   maxPredictionTicks?: number;
+  now?: () => number;
   lockstep: Lockstep;
   channel: Channel;
   /** Called once per tick and never while waiting, so a `jumpPressed` edge stays in the sampler until it can go out. */
@@ -42,6 +44,8 @@ export interface Runner {
   readonly ticks: number;
   readonly confirmedTicks: number;
   readonly preview: MatchState;
+  netStats(): NetStats;
+  recordFrame(at: number): void;
   /** Ticks that ran `stepMatch`: the first `stepped` ticks are the ones a replay must play; frozen ticks (after the match was decided) are no part of it. */
   readonly stepped: number;
   /** `Lockstep.verifiedThrough`. */
@@ -49,8 +53,9 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held, maxPredictionTicks = 8 }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held, maxPredictionTicks = 8, now = () => 0 }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
+  const diagnostics = createDiagnostics(channel, now);
   let next = 0;
   let confirmed = 0;
   let disposed = false;
@@ -70,6 +75,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   }
 
   const unsubscribe = channel.onMessage(msg => {
+    diagnostics.receive(msg);
     lockstep.pushRemote(msg);
     reportDesync();
   });
@@ -91,11 +97,14 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   return {
     tick() {
       if (disposed || lockstep.state === 'desync') return false;
-      if (held?.()) { flush(); return false; }
+      if (held?.()) { diagnostics.hold(); flush(); return false; }
+      const started = now(), before = confirmed;
+      diagnostics.pulse();
       confirm();
       if (lockstep.desyncAt !== null) return false;
       if (maxPredictionTicks > 0 && next - confirmed >= maxPredictionTicks) {
-        prediction.rebuild(confirmed, next, isFrozen());
+        const rebuilt = prediction.rebuild(confirmed, next, isFrozen());
+        diagnostics.work(confirmed - before, rebuilt.steps, rebuilt.corrections, now() - started, true);
         return false;
       }
       if (!sampled) {
@@ -106,15 +115,19 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (maxPredictionTicks === 0 && !lockstep.inputsFor(next)) return false;
       next++; sampled = false;
       confirm();
-      if (next > confirmed) prediction.rebuild(confirmed, next, isFrozen());
+      const rebuilt = next > confirmed ? prediction.rebuild(confirmed, next, isFrozen()) : prediction.reconcile();
+      diagnostics.work(confirmed - before, rebuilt.steps, rebuilt.corrections, now() - started, false);
       return true;
     },
     flush,
+    recordFrame: diagnostics.frame,
+    netStats: () => ({ ...diagnostics.snapshot(), ticks: next, confirmedTicks: confirmed, verifiedThrough: lockstep.verifiedThrough, remoteNext: lockstep.remoteNext,
+      delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed }),
     get ticks() { return next; },
     get confirmedTicks() { return confirmed; },
     get preview() { return next === confirmed ? match : prediction.preview; },
     get stepped() { return stepped; },
     get verifiedThrough() { return lockstep.verifiedThrough; },
-    dispose() { disposed = true; unsubscribe(); },
+    dispose() { disposed = true; unsubscribe(); diagnostics.dispose(); },
   };
 }

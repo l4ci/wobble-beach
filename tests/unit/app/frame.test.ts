@@ -14,7 +14,7 @@ it('draws the online preview world and the confirmed score through the real rend
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
   const channel = handChannel();
   startOnline(app, { side: 0, channel, build: 'test', result: {
-    seed: 42, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+    seed: 42, maxPredictionTicks: 8, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
     cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }],
   } });
   const match = app.session.match;
@@ -30,7 +30,8 @@ it('draws the online preview world and the confirmed score through the real rend
     },
   }) as unknown as CanvasRenderingContext2D;
   const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces }, { get: (t, k) => Reflect.get(t, k) ?? (() => {}) }) as unknown as EffectSinks;
-  const frame = createFrame({ app, ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
+  const poll = vi.fn(); let now = 0;
+  const frame = createFrame({ app, ctx, now: () => now, visibleScreen: () => null, input: { poll, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
   frame.step(); frame.step();
   const before = match.ball.x;
   frame.step(); frame.draw();
@@ -42,4 +43,9 @@ it('draws the online preview world and the confirmed score through the real rend
   const scoreText = calls.filter(c => c.method === 'fillText' && c.args[2] === 0).map(c => c.args[0]);
   expect(scoreText).toContain('3'); expect(scoreText).toContain('4');
   expect(scoreText).not.toContain('7'); expect(scoreText).not.toContain('8');
+  for (let i = 0; i < 20; i++) frame.step();
+  expect(poll, 'device observations must continue while sampling waits').toHaveBeenCalledTimes(23);
+  expect(app.session.online.runner!.netStats().maxFrameGapMs).toBe(0);
+  now = 250; frame.draw();
+  expect(app.session.online.runner!.netStats().frameGapMs).toBe(250);
 });

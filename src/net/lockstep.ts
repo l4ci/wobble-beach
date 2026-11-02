@@ -46,6 +46,7 @@ export interface Lockstep {
   readonly verifiedThrough: number;
   /** First missing actual remote sampling tick, independent of presentation progress. */
   readonly remoteNext: number;
+  readonly delay: number;
 }
 
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
@@ -164,6 +165,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       queue = [];
       return out;
     },
+    get delay() { return delay; },
     get remoteNext() { return remoteNext; },
     get state() { return desyncAt !== null ? 'desync' : waiting ? 'waiting' : 'running'; },
     get desyncAt() { return desyncAt; },

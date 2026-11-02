@@ -243,7 +243,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
 
   o.runner = createRunner({
     match: s.match, cfg, rng: o.rng, channel: o.channel,
-    lockstep: o.lockstep,
+    lockstep: o.lockstep, now, maxPredictionTicks: result.maxPredictionTicks,
     held: () => o.phase !== 'playing' || !o.control?.playing,
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',

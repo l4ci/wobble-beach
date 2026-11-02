@@ -359,3 +359,23 @@ it('corrects newly arrived future actual inputs even while the presentation limi
   expect(runner.confirmedTicks).toBe(0);
   expect(channel.sent.filter(m => m.t === 'input')).toHaveLength(8);
 });
+
+it('260 diagnoses RTT, bounded work and waiting without mistaking runner calls for browser frames', () => {
+  const cfg = configFromRules(LOG.rules), rng = seededRng(42), match = newMatchState([['orange', 'white'], ['blue', 'white']], ['P1', 'P2']);
+  restartMatch(match, cfg, rng); const ch = handChannel(); let now = 0;
+  const r = createRunner({ match, cfg, rng, channel: ch, lockstep: createLockstep({ side: 0, delay: 2, checksumEvery: 30 }), sampleLocal: () => IDLE, onDesync() {}, now: () => now });
+  for (let n = 0; n < 100; n++) { now += 10; r.tick(); }
+  const pings = ch.sent.filter(m => m.t === 'netPing');
+  expect(pings.length, 'runtime RTT sampling must send a bounded diagnostic ping').toBe(1);
+  const ping = pings[0]!;
+  now += 100; ch.deliver({ t: 'netPong', n: ping.n });
+  const stats = r.netStats();
+  expect(stats.rttMs).toBe(1090);
+  expect(stats.waitPhases).toBe(1); expect(stats.predictedTicks).toBe(8);
+  expect(stats.maxConfirmedSteps).toBeLessThanOrEqual(9); expect(stats.maxPreviewSteps).toBeLessThanOrEqual(8);
+  expect(stats.frameGapMs).toBeNull();
+  r.recordFrame(100); r.recordFrame(350);
+  expect(r.netStats().frameGapMs).toBe(250);
+  r.dispose(); now += 5000; r.tick();
+  expect(ch.sent.filter(m => m.t === 'netPing')).toHaveLength(1);
+});

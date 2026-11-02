@@ -33,6 +33,7 @@ export interface FrameDeps {
   renderGameOver(): void;
   renderOnlineOverlays(): void;
   ctx: CanvasRenderingContext2D;
+  now?: () => number;
 }
 
 export function createFrame(d: FrameDeps) {
@@ -40,8 +41,9 @@ export function createFrame(d: FrameDeps) {
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
 
   function stepGame(): void {
+    if (S.mode === 'online' && S.online.phase === 'playing') { d.input.poll(); d.syncTiltUi(); }
     G.tickGame(app, {
-      rng: mathRng, controls: () => { d.input.poll(); d.syncTiltUi(); return d.input.sample(); }, sinks: d.sinks,
+      rng: mathRng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
         updateClouds(CLOUDS, mathRng, view);
         updateGimmicks(fxState, mathRng, { fx, view, night: isNight(S.daytime) });
@@ -73,6 +75,6 @@ export function createFrame(d: FrameDeps) {
       d.renderGameOver();
       d.renderOnlineOverlays();
     },
-    draw(): void { applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
+    draw(): void { if (S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
   };
 }
