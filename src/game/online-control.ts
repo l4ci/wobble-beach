@@ -30,6 +30,7 @@ export function createPauseControl(d: {
   // serial orders time snapshots within that epoch. Old snapshots must never restart a clock.
   let rev = 0, agreed = -1, seq = 0, remoteSeq = 0, point = false, serial = 0, heardSerial = -1;
   let desired: PauseReason | null = null;
+  let recoveryIntent: { seq: number; reason: PauseReason | null } | null = null;
   let terminal: PauseTerminal | null = null, pending: PauseTerminal | null = null;
   let accepted: PauseTerminal | null = null;
   let connected = true, restoring = false, resumePending = false;
@@ -38,6 +39,10 @@ export function createPauseControl(d: {
     { reason: null, used: 0, elapsed: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, seq: 0 },
   ];
   const waiting = new Map<number, Extract<PauseWire, { t: 'pause-intent' }>>();
+  const unconfirmed = new Map<number, Extract<PauseWire, { t: 'pause-intent' }>>();
+  const advertise = (): void => {
+    if (d.side === 1 && connected && !terminal) for (const intent of unconfirmed.values()) d.send(intent);
+  };
   const current = (): PauseSnapshot['accounts'] => accounts.map(a => ({ ...a,
     elapsed: a.elapsed + (connected && a.reason ? Math.max(0, d.now() - snapshotAt) : 0),
   })) as PauseSnapshot['accounts'];
@@ -45,7 +50,12 @@ export function createPauseControl(d: {
   const snapshot = (): void => {
     d.send({ t: 'pause-state', match: d.match, serial: ++serial, rev, accounts: current(), point });
   };
-  const sync = (reply = false): void => { d.send({ t: 'pause-sync', match: d.match, seq, reason: desired, point: point || d.hasPoint(), serial, reply, result: terminal }); };
+  const sync = (reply = false): void => {
+    // Only the opening checkpoint may skip offline versions. Later changes travel as
+    // ordered intents, even if a sync retry/reply overtakes the original checkpoint.
+    const intent = recoveryIntent ?? { seq, reason: desired };
+    d.send({ t: 'pause-sync', match: d.match, ...intent, point: point || d.hasPoint(), serial, reply, result: terminal });
+  };
   const notify = (): void => d.changed(accounts.map(a => a.reason) as [PauseReason | null, PauseReason | null]);
   const observePoint = (): void => {
     if (point || !d.hasPoint()) return;
@@ -103,6 +113,8 @@ export function createPauseControl(d: {
       for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; }
     },
     reconnect() {
+      recoveryIntent = { seq, reason: desired };
+      unconfirmed.clear();
       restoring = true;
       sync();
     },
@@ -114,9 +126,10 @@ export function createPauseControl(d: {
     change(reason) {
       if (terminal || pending || desired === reason) return;
       observePoint(); desired = reason; seq++;
+      if (d.side === 1) unconfirmed.set(seq, { t: 'pause-intent', match: d.match, seq, reason, point });
       if (!connected) return;
       if (d.side === 0) apply(0, reason, seq);
-      else d.send({ t: 'pause-intent', match: d.match, seq, reason, point });
+      else advertise();
     },
     requestEnd() {
       observePoint();
@@ -127,6 +140,7 @@ export function createPauseControl(d: {
     tick() {
       observePoint();
       if (restoring) sync();
+      advertise();
       if (d.side === 1 && connected && !terminal && !pending && automatic()) d.send({ t: 'pause-expire', match: d.match, rev, seq });
       if (d.side === 0 && connected && !terminal) {
         if (agreed !== rev) snapshot();
@@ -157,9 +171,9 @@ export function createPauseControl(d: {
             apply(1, msg.reason, msg.seq);
           } else { heardSerial = Math.max(heardSerial, msg.serial); }
           d.reconnected();
-          // Local intent may have changed while disconnected, after this sync was sent.
-          // Re-advertise the current version once the replacement link is live.
-          if (d.side === 1) d.send({ t: 'pause-intent', match: d.match, seq, reason: desired, point });
+          // The host may still be restoring and drop this advertisement. Keep every
+          // transition until an authoritative state confirms its sequence.
+          advertise();
           if (!msg.reply) sync(true);
           break;
         case 'pause-point':
@@ -167,12 +181,8 @@ export function createPauseControl(d: {
           break;
         case 'pause-intent':
           if (d.side !== 0 || !Number.isSafeInteger(msg.seq) || msg.seq <= remoteSeq) break;
-          // During restore, an intent can legitimately skip versions changed while offline.
-          // The highest sequence is the peer's current choice; older queued versions are stale.
-          if (msg.seq > remoteSeq + 1 && connected && !restoring) waiting.clear();
-          if (msg.seq > remoteSeq + 1 && connected && !restoring) {
-            remoteSeq = msg.seq - 1;
-          }
+          // A later pause may follow a resume that ends the previous continuous pause.
+          // Only pause-sync above reconciles offline gaps; live transitions stay contiguous.
           waiting.set(msg.seq, msg);
           for (let next = waiting.get(remoteSeq + 1); next; next = waiting.get(remoteSeq + 1)) {
             waiting.delete(next.seq); remoteSeq = next.seq;
@@ -185,8 +195,10 @@ export function createPauseControl(d: {
           heardSerial = msg.serial;
           if (msg.rev !== rev) { pending = null; accepted = null; }
           rev = msg.rev; accounts = structuredClone(msg.accounts); snapshotAt = d.now(); point ||= msg.point;
+          for (const version of unconfirmed.keys()) if (version <= accounts[1].seq) unconfirmed.delete(version);
           notify();
           d.send({ t: 'pause-state-ack', match: d.match, rev, seq, point });
+          advertise();
           break;
         case 'pause-state-ack':
           if (d.side !== 0 || msg.rev !== rev || msg.seq !== accounts[1].seq) break;
