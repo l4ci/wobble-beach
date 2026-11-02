@@ -98,9 +98,15 @@ try {
     }
     let combinations;
     if (sheet) {
-      const r = renderSheet('spiky');
+      const labels = [], fillText = CanvasRenderingContext2D.prototype.fillText;
+      let r;
+      try {
+        CanvasRenderingContext2D.prototype.fillText = function(text, ...args) { labels.push(text); return fillText.call(this, text, ...args); };
+        r = renderSheet('spiky');
+      } finally { CanvasRenderingContext2D.prototype.fillText = fillText; }
       check(r.canvas.width > 0 && r.canvas.height > 0, 'empty head-shape sheet');
       const expected = ITEMS.filter(i => ['head-top', 'hair'].includes(i.slot) && !i.id.includes(':')).map(i => i.id);
+      check(labels.filter(text => text.startsWith('MAX ')).length === expected.length + 1, 'sheet must mark one worst view per hat/hair and the bare contour');
       check(JSON.stringify(r.combinations) === JSON.stringify(expected), 'sheet must cover every hat and hair base');
       check(r.issues.length === 0, 'head-shape sheet reported issues');
       for (const id of ['(frei)', ...expected]) {

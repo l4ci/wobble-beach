@@ -179,5 +179,14 @@ function renderHeadShapeSheet(shapeId: string, doc: Document): SheetResult {
     });
     y += rowH;
   }
+  // Mark the largest visible difference across both facings, not merely the resting pose.
+  for (const [n, item] of [undefined, ...combinations].entries()) {
+    const worst = observations.filter(o => o.item === (item?.id ?? '(frei)')).reduce((a, b) => b.exposedPixels > a.exposedPixels ? b : a);
+    const col = SHEET_STATES.findIndex(s => s.label === worst.state), row = n * 2 + (worst.facing === 1 ? 0 : 1);
+    const x = PAD + col * (TILE + PAD) + 3, yy = HEAD_H + row * rowH + 3;
+    ctx.fillStyle = '#ffe781'; ctx.fillRect(x, yy, 65, 14);
+    ctx.fillStyle = '#222'; ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(`MAX Δ${worst.exposedPixels}`, x + 3, yy + 2);
+  }
   return { canvas, issues: [], box: {}, combinations: combinations.map(i => i.id), observations };
 }
