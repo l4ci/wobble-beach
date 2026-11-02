@@ -18,6 +18,8 @@ export interface OnlineDebugApi {
   opponent(): { name: string; color: string; skinId: string };
   /** x of the blob on `side` in the sim (0 = host's side). */
   blobX(side: number): number;
+  /** y of the blob on `side` in the sim; falls while it jumps. */
+  blobY(side: number): number;
   /** Overrides the build id this page sends and expects (null = the real one): the version-mismatch check. */
   setBuild(id: string | null): void;
   /** Closes the link as if the network dropped: both sides show the reconnect window and try to find each other again. */
@@ -53,6 +55,7 @@ export function createDebugApi(
       checksum: (tick = 599) => { const sum = o.checkpoints.get(tick); return sum === undefined ? null : `0x${sum.toString(16).padStart(8, '0')}`; },
       opponent: () => { const i = 1 - o.side, c = o.cosmetics[i]; return { name: c.name, color: c.color, skinId: session.skins[i].id }; },
       blobX: i => session.match.blobs[i].x,
+      blobY: i => session.match.blobs[i].y,
       setBuild,
       dropLink,
     },

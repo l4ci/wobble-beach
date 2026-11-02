@@ -48,6 +48,12 @@ export interface OnlineConn {
   rematch: { mine: boolean };
   /** Quick match: the opponent is found by the server, not by a code; `waiting` then means searching. */
   quick: boolean;
+  /** Quick match, 20 s after the first click and until it ends: the search offers a shared link and a bot match. */
+  alternatives: boolean;
+  /** Quick match: the player plays the bot while the search goes on; a match found shows a bar instead of starting. */
+  background: boolean;
+  /** Background search, match found: whole seconds left to accept it; null otherwise. */
+  acceptLeft: number | null;
 }
 
 /**
@@ -107,7 +113,7 @@ export function createOnlineState(): OnlineState {
   return {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
-    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false },
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, ballStyle: 0, build: '', now: () => 0,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectLeft: 0, stopControl: null,

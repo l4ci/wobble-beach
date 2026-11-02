@@ -7,12 +7,12 @@ import type { OnlineFailure, OnlineView } from '../../../src/ui/context';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
-import { linkLabel, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
+import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
-  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, ...over },
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
   ...rest,
 });
 
@@ -118,5 +118,35 @@ describe('pauseNote', () => {
     expect(at({ phase: 'playing' })).toBe('');
     expect(at({ phase: 'ended' })).toBe('');
     expect(at({ phase: 'paused-remote', pauseRemote: 'menu' }, 'bot')).toBe('');
+  });
+});
+
+describe('the alternatives of a quick-match search (issue 205)', () => {
+  it('shows the code, share and bot only once the alternatives are on', () => {
+    const early = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: false }));
+    expect([early.title, early.code, early.canShare, early.canBot]).toEqual(['Suche Gegner …', null, false, false]);
+    const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }));
+    expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', 'K7QD', true, true]);
+  });
+  it('offers nothing before the server named the room', () => {
+    const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }));
+    expect([m.code, m.canShare, m.canBot]).toEqual([null, false, true]);
+  });
+  it('is no quick search for a room opened by code', () => {
+    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', alternatives: true }));
+    expect([m.canShare, m.canBot]).toEqual([false, false]);
+  });
+});
+
+describe('room links', () => {
+  it('builds ?room=CODE on the page address', () => {
+    expect(roomLink({ origin: 'https://wobble-beach.fun', pathname: '/' }, 'K7QD')).toBe('https://wobble-beach.fun/?room=K7QD');
+  });
+  it('reads a complete code from the address, upper-cased', () => {
+    expect(roomFromSearch('?room=abcd')).toBe('ABCD');
+    expect(roomFromSearch('?wbdebug=1&room=K7QD')).toBe('K7QD');
+    expect(roomFromSearch('?room=ZZ')).toBeNull();
+    expect(roomFromSearch('?room=ABC1')).toBeNull();
+    expect(roomFromSearch('')).toBeNull();
   });
 });

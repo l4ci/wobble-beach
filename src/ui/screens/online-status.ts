@@ -3,7 +3,10 @@ import type { ScreenDef } from '../router';
 import { t } from '../../i18n';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS } from '../../data/colors';
+import { ROOM_CODE_LENGTH } from '../../config/net';
 import { $, esc, replay } from '../dom';
+import { toast } from '../components/toast';
+import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
@@ -28,6 +31,15 @@ export function linkLabel(pairType: string | null): string | null {
   return t(pairType === 'host' ? 'online.link.lan' : 'online.link.net');
 }
 
+/** The address that opens the waiting room `code` for a friend. */
+export const roomLink = (loc: Pick<Location, 'origin' | 'pathname'>, code: string): string => `${loc.origin}${loc.pathname}?room=${code}`;
+
+/** The room code in an address like `?room=abcd`, upper-cased; null when it is missing or no complete code. */
+export function roomFromSearch(search: string): string | null {
+  const raw = new URLSearchParams(search).get('room')?.toUpperCase() ?? '';
+  return raw.length === ROOM_CODE_LENGTH && isCompleteCode(raw) ? raw : null;
+}
+
 export interface StatusModel {
   kind: 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
   title: string;
@@ -39,18 +51,25 @@ export interface StatusModel {
   link: string | null;
   canStart: boolean;
   canReload: boolean;
+  /** Quick match, 20 s without an opponent: the room link can be handed on. */
+  canShare: boolean;
+  /** The same: a bot match can fill the wait. */
+  canBot: boolean;
 }
 
 export function statusModel(v: OnlineView): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, canBot: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
       return { ...base, title: onlineErrorText(error), canReload: error === 'version' };
     }
     case 'waiting':
-      if (conn.quick) return { ...base, title: t('online.status.searching') };
+      if (conn.quick) {
+        const alt = conn.alternatives;
+        return { ...base, title: t('online.status.searching'), detail: alt ? t('online.status.altHint') : '', code: alt && conn.code ? conn.code : null, canShare: alt && !!conn.code, canBot: alt };
+      }
       return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null };
     case 'connecting':
       return { ...base, title: t('online.status.connecting'), detail: host || conn.quick ? '' : t('online.status.room', { code: conn.code }) };
@@ -75,10 +94,13 @@ const HTML = `<div id="m-online-status" hidden>
         <div class="ostitle" id="os-title" role="status"></div>
         <div class="osdetail" id="os-detail"></div>
         <div class="oscode" id="os-code" hidden></div>
+        <div class="osurl" id="os-url" hidden></div>
         <div class="osplayers" id="os-players" hidden></div>
         <div class="osrules" id="os-rules" hidden></div>
         <div class="oslink" id="os-link" hidden></div>
         <button class="go" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
+        <button class="go" id="os-share" data-i18n="online.status.share" hidden></button>
+        <button class="go" id="os-bot" data-i18n="online.status.bot" hidden></button>
         <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
       </div>
     </div>
@@ -104,7 +126,24 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
     set('os-link', m.link);
     $('os-start').hidden = !m.canStart;
     $('os-reload').hidden = !m.canReload;
+    $('os-share').hidden = !m.canShare;
+    $('os-bot').hidden = !m.canBot;
+    if (!m.canShare) set('os-url', null);
   }
+  /** `navigator.share`, else the clipboard with a toast, else the address as text under the code. */
+  async function share(): Promise<void> {
+    const url = roomLink(location, ctx.query.online.conn.code);
+    const showText = (): void => set('os-url', url);
+    if (navigator.share) {
+      try { await navigator.share({ title: t('online.status.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }
+    }
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); return; } catch { /* falls through to the text */ }
+    }
+    showText();
+  }
+  $('os-share').addEventListener('click', () => { void share(); });
+  $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());
   $('os-reload').addEventListener('click', () => location.reload());
   $('os-back').addEventListener('click', () => {

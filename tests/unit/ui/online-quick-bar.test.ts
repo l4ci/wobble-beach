@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import type { OnlineView } from '../../../src/ui/context';
+import { quickBarModel } from '../../../src/ui/screens/online-quick-bar';
+
+const view = (over: Partial<OnlineView['conn']> = {}, names: [string, string] = ['Ann', 'Ben']): OnlineView => ({
+  side: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+  cosmetics: [{ name: names[0], color: 'Orange' }, { name: names[1], color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
+  conn: { phase: 'waiting', role: 'host', code: 'K7QD', error: null, pairType: null, rematch: { mine: false }, quick: true, alternatives: true, background: true, acceptLeft: null, ...over },
+});
+
+describe('quickBarModel', () => {
+  it('shows the running search with Cancel', () => {
+    expect(quickBarModel('bot', view())).toMatchObject({ visible: true, text: 'Suche Gegner …', canPlay: false });
+  });
+  it('shows the opponent and the seconds left on a match found; the host can play', () => {
+    expect(quickBarModel('bot', view({ phase: 'found', acceptLeft: 12 }))).toMatchObject({ visible: true, text: 'Ben · 12 s', canPlay: true });
+  });
+  it('names the host to the guest, who cannot start', () => {
+    expect(quickBarModel('bot', view({ phase: 'found', role: 'guest', acceptLeft: 9 }))).toMatchObject({ text: 'Ann · 9 s', canPlay: false });
+  });
+  it('is invisible in the online match and without a background search', () => {
+    expect(quickBarModel('online', view()).visible).toBe(false);
+    expect(quickBarModel('bot', view({ background: false })).visible).toBe(false);
+    expect(quickBarModel('bot', view({ phase: 'idle', background: false, quick: false })).visible).toBe(false);
+  });
+});
+
+describe('the name', () => {
+  it('stays plain text in the model: the bar writes it with textContent, so <img> is never markup', () => {
+    const m = quickBarModel('bot', view({ phase: 'found', acceptLeft: 3 }, ['Ann', '<img src=x>']));
+    expect(m.text).toBe('<img src=x> · 3 s');
+  });
+});
