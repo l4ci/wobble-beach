@@ -10,9 +10,9 @@
   @media (hover:hover){.sub button:hover{background:var(--p);transform:skewX(-8deg) translateY(-2px)}}
   .sub button.dim,.sub button.locked{opacity:.55;cursor:default}
   .dock{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
-  .dock button{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;font-size:22px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;display:grid;place-items:center;font-family:inherit}
+  .dock button{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-size:22px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;display:grid;place-items:center;font-family:inherit}
   .dock button.locked{opacity:.45;box-shadow:0 2px 0 var(--ink);transform:translateY(3px)}
-  .gear{display:block}
+  .dock-icon{display:block;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .dock button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill{display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 12px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:17px;color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0 6px 28px 0;transition:transform .1s,box-shadow .1s;max-width:min(360px,80vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}

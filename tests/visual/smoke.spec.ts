@@ -37,6 +37,64 @@ const CLOUD_BUILD = '/dist-cloud/index.html';
 // Das Smoke-Skript klickt deutsche Beschriftungen: Browser-Sprache Deutsch (der Test „language“ unten setzt Englisch).
 test.use({ locale: 'de-DE' });
 
+test('dock icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await shown(page, '#m-onboard');
+  const dock = page.locator('#m-step1 .dock');
+  await expect(dock.locator('button > svg')).toHaveCount(4);
+  const inventory = page.locator('#m-inv1');
+  await expect(inventory).toHaveAttribute('aria-disabled', 'true');
+  await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
+  await expect(inventory).toHaveCSS('opacity', '0.45');
+  await page.fill('#ob-name', 'Icons');
+  await page.click('#ob-go');
+  await shown(page, '#m-step1');
+  await expect(inventory).toHaveAttribute('aria-disabled', 'false');
+  await expect(inventory).toHaveAttribute('title', 'Inventar');
+  await expect(inventory).toHaveCSS('opacity', '1');
+
+  const names = async (labels: readonly string[]) => {
+    for (const [index, id] of ['m-settings1', 'm-inv1', 'm-shop1', 'm-ach1'].entries()) {
+      const button = page.locator(`#${id}`);
+      // The shop stays hidden, but its translated name is ready for its eventual return.
+      await expect(button).toHaveAttribute('aria-label', labels[index]!);
+      if (id !== 'm-shop1') await expect(button).toHaveAccessibleName(labels[index]!);
+      await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
+    }
+    await expect(page.locator('#m-shop1')).toBeHidden();
+  };
+  await names(['Einstellungen', 'Inventar', 'Shop', 'Erfolge']);
+  await page.click('#m-settings1');
+  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await page.click('#m-settings-back');
+  await shown(page, '#m-step1');
+  await names(['Settings', 'Inventory', 'Shop', 'Achievements']);
+  await expect(inventory).toHaveAttribute('title', 'Inventory');
+
+  // Exercise CSS inheritance on every painted shape, including the hidden shop.
+  await dock.locator('button').evaluateAll(buttons => {
+    for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
+  });
+  const shapes = await dock.locator('svg path, svg circle').evaluateAll(elements => elements.map(element => {
+    const css = getComputedStyle(element);
+    return { stroke: css.stroke, fill: css.fill };
+  }));
+  expect(shapes.length).toBeGreaterThanOrEqual(4);
+  for (const shape of shapes) expect(shape).toEqual({ stroke: 'rgb(189, 55, 71)', fill: 'none' });
+
+  await page.locator('#m-settings1').focus();
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(inventory).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(page.locator('#m-ach1')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await shown(page, '#m-profile');
+});
+
 test.describe('language', () => {
   test.use({ locale: 'en-US' });
   test('English browser starts English; the switch applies at once and survives a reload @desktop', async ({ page }) => {
