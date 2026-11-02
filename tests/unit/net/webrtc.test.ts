@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NetMsg } from '../../../src/net/protocol';
+import { connectPeer, type ConnectOptions } from '../../../src/net/webrtc';
+import { FakeDataChannel, fakeSignaling, FakePeerConnection, type FakeSignaling } from './fake-webrtc';
+
+const flush = () => vi.advanceTimersByTimeAsync(0);
+const ICE = [{ urls: 'stun:example.test' }];
+
+function start(sig: FakeSignaling, over: Partial<ConnectOptions> = {}) {
+  return connectPeer({ role: 'host', signaling: sig, iceServers: ICE, timeoutMs: 15_000, ...over });
+}
+/** Settles `p` as a pending promise the test inspects later, so a rejection is never unhandled. */
+function track<T>(p: Promise<T>) {
+  const out: { state: 'pending' | 'ok' | 'err'; value?: T; error?: unknown } = { state: 'pending' };
+  p.then(v => { out.state = 'ok'; out.value = v; }, e => { out.state = 'err'; out.error = e; });
+  return out;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  FakePeerConnection.all = [];
+  vi.stubGlobal('RTCPeerConnection', FakePeerConnection);
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('connectPeer: failures', () => {
+  it('times out after 15000 ms without an open DataChannel and closes the PeerConnection', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(r.state).toBe('pending');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'timeout' } });
+    expect(FakePeerConnection.all[0]!.closed).toBe(true);
+  });
+
+  it('times out when the signaling never opens or never answers join', async () => {
+    const silent = fakeSignaling();
+    const r = track(start(silent, { role: 'guest', code: 'ABCD' }));
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'timeout' } });
+    expect(silent.sent).toEqual([{ t: 'join', code: 'ABCD' }]);
+  });
+
+  it('fails at once with ice-failed when ICE fails', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    FakePeerConnection.all[0]!.setIce('failed');
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'ice-failed' } });
+    expect(FakePeerConnection.all[0]!.closed).toBe(true);
+  });
+
+  it.each(['not-found', 'full'] as const)('fails at once with %s when the server says so', async code => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD' }));
+    sig.emit({ t: 'error', code });
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: code } });
+  });
+
+  it('fails with signaling-closed when the signaling ends before the channel opens', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.end();
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'signaling-closed' } });
+  });
+
+  it('fails with not-found when a guest is handed the host role', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD' }));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'host' });
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'not-found' } });
+  });
+});
+
+describe('connectPeer: host', () => {
+  it('creates a room, offers when the guest arrives and resolves when the channel opens', async () => {
+    const sig = fakeSignaling();
+    const rooms: string[] = [];
+    const r = track(start(sig, { onRoom: c => rooms.push(c) }));
+    expect(sig.sent).toEqual([{ t: 'create' }]);
+    sig.emit({ t: 'room', code: 'ABCD' });
+    expect(rooms).toEqual(['ABCD']);
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    const pc = FakePeerConnection.all[0]!;
+    expect(pc.config).toMatchObject({ iceServers: ICE });
+    expect(pc.channel!.options?.ordered).toBe(true);
+    expect(pc.channel!.options?.maxRetransmits).toBeUndefined();
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+
+    pc.candidate({ candidate: 'cand-1', toJSON() { return { candidate: 'cand-1' }; } });
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'cand-1' } } });
+    sig.emit({ t: 'signal', data: { kind: 'answer', sdp: 'ans' } });
+    sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'remote-1' } } });
+    await flush();
+    expect(pc.remote).toEqual({ type: 'answer', sdp: 'ans' });
+    expect(pc.added).toEqual([{ candidate: 'remote-1' }]);
+
+    expect(r.state).toBe('pending');
+    pc.channel!.open();
+    await flush();
+    expect(r.state).toBe('ok');
+  });
+});
+
+describe('connectPeer: guest', () => {
+  it('joins, answers the offer, queues early candidates and resolves on the incoming channel', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD' }));
+    expect(sig.sent).toEqual([{ t: 'join', code: 'ABCD' }]);
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    await flush();
+    const pc = FakePeerConnection.all[0]!;
+    sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'early' } } });
+    await flush();
+    expect(pc.added).toEqual([]);
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'off' } });
+    await flush();
+    expect(pc.remote).toEqual({ type: 'offer', sdp: 'off' });
+    expect(pc.added).toEqual([{ candidate: 'early' }]);
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'answer-sdp' } });
+    const ch = new FakeDataChannel('wobble');
+    pc.incoming(ch);
+    ch.open();
+    await flush();
+    expect(r.state).toBe('ok');
+  });
+});
+
+describe('PeerLink', () => {
+  async function connected() {
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    const pc = FakePeerConnection.all[0]!;
+    pc.channel!.open();
+    await flush();
+    return { sig, pc, link: r.value! };
+  }
+
+  it('sends NetMsg as JSON and delivers received ones, also those that came before the first listener', async () => {
+    const { pc, link } = await connected();
+    link.channel.send({ t: 'hello' });
+    expect(pc.channel!.sent).toEqual(['{"t":"hello"}']);
+    pc.channel!.receive('{"t":"hello"}');
+    const got: NetMsg[] = [];
+    const off = link.channel.onMessage(m => got.push(m));
+    expect(got).toEqual([{ t: 'hello' }]);
+    pc.channel!.receive('{"t":"checksum","tick":30,"sum":1,"inputs":2}');
+    pc.channel!.receive('not json');
+    off();
+    pc.channel!.receive('{"t":"hello"}');
+    expect(got).toEqual([{ t: 'hello' }, { t: 'checksum', tick: 30, sum: 1, inputs: 2 }]);
+  });
+
+  it('closes the signaling once connected, calls onClose when the channel closes, and close() closes the PeerConnection', async () => {
+    const { sig, pc, link } = await connected();
+    expect(sig.closeCalled).toBe(true);
+    let closed = 0;
+    link.onClose(() => closed++);
+    pc.channel!.close();
+    expect(closed).toBe(1);
+    link.close();
+    expect(pc.closed).toBe(true);
+    expect(closed).toBe(1);
+  });
+
+  it('reports the type of the local candidate of the selected pair', async () => {
+    const { pc, link } = await connected();
+    pc.stats = [
+      { type: 'local-candidate', id: 'L1', candidateType: 'host' },
+      { type: 'local-candidate', id: 'L2', candidateType: 'srflx' },
+      { type: 'candidate-pair', id: 'P1', state: 'succeeded', nominated: true, localCandidateId: 'L1' },
+      { type: 'candidate-pair', id: 'P2', state: 'failed', nominated: false, localCandidateId: 'L2' },
+    ];
+    expect(await link.pairType()).toBe('host');
+    pc.stats = [];
+    expect(await link.pairType()).toBe('unknown');
+  });
+});

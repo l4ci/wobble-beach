@@ -21,9 +21,9 @@ const streak = (id: number, updatedAt = 1) => ({ key: `streak:${id}`, body: { cu
 
 describe('config', () => {
   it('defaults match the plan and env overrides them', () => {
-    expect(DEFAULT_LIMITS).toEqual({ bodyBytes: 65536, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10 });
-    expect(loadLimits({ BODY_LIMIT_BYTES: '1000', MAX_DOCS_PER_PUSH: '5', RATE_PER_MINUTE: '7', DEVICES_PER_HOUR_PER_IP: '2' }))
-      .toEqual({ bodyBytes: 1000, maxDocsPerPush: 5, requestsPerMinute: 7, devicesPerHourPerIp: 2 });
+    expect(DEFAULT_LIMITS).toEqual({ bodyBytes: 65536, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20 });
+    expect(loadLimits({ BODY_LIMIT_BYTES: '1000', MAX_DOCS_PER_PUSH: '5', RATE_PER_MINUTE: '7', DEVICES_PER_HOUR_PER_IP: '2', SIGNAL_CONNECTS_PER_MINUTE_PER_IP: '3' }))
+      .toEqual({ bodyBytes: 1000, maxDocsPerPush: 5, requestsPerMinute: 7, devicesPerHourPerIp: 2, signalConnectsPerMinutePerIp: 3 });
     expect(loadLimits({})).toEqual(DEFAULT_LIMITS);
     expect(() => loadLimits({ MAX_DOCS_PER_PUSH: 'abc' })).toThrow(/MAX_DOCS_PER_PUSH/);
   });

@@ -132,8 +132,8 @@ describe('import direction', () => {
 describe('net layer', () => {
   const NET_ALLOWED = new Set(['net', 'sim', 'config']);
   const NEVER_NET = ['ui', 'render', 'fx', 'audio', 'input'];
-  /** The one adapter, as `storage/local-storage-repository.ts` is for storage. */
-  const NET_ADAPTER = 'net/channel-broadcast.ts';
+  /** The adapters that bind a browser transport, as `storage/local-storage-repository.ts` is for storage. */
+  const NET_ADAPTERS = new Set(['net/channel-broadcast.ts', 'net/signaling.ts', 'net/webrtc.ts']);
   const NET_BROWSER_API = new RegExp(`${BROWSER_API.source}|\\b(BroadcastChannel|RTCPeerConnection|WebSocket|setInterval|performance|Date)\\b`);
 
   /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */
@@ -153,7 +153,7 @@ describe('net layer', () => {
     const r = rel(file);
     const text = readFileSync(file, 'utf8');
     it(`${r} imports only sim and config`, () => expect(netViolations(file, text), r).toEqual([]));
-    it.skipIf(r === NET_ADAPTER)(`${r} touches no browser API or clock`, () => {
+    it.skipIf(NET_ADAPTERS.has(r))(`${r} touches no browser API or clock`, () => {
       expect(stripImports(stripComments(text)).match(NET_BROWSER_API)).toBeNull();
     });
     it(`${r} calls no engine-dependent Math function`, () => {
