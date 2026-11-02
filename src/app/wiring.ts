@@ -1,5 +1,4 @@
 import * as G from '../game/session';
-import { shouldAutoPause } from '../game/auto-pause';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
 import { mathRng } from '../sim/rng';
@@ -47,7 +46,7 @@ import {
 } from './profile-service';
 import { createFrame } from './frame';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
-import { createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from './screen-actions';
+import { createScreenNav, createSetPurist, createTiltDenied, createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from './screen-actions';
 
 /** Was der Bootstrap vom aufgebauten Spiel braucht. */
 export interface Wired {
@@ -62,7 +61,6 @@ export function wire(): Wired {
   // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
   const newGame = () => G.newGame(app, deps);
   const pauseGame = () => G.pauseGame(app, deps);
-  const autoPause = () => { if (!menu.menuOpen() && shouldAutoPause(S.mode, app.session.match.phase)) pauseGame(); };
   const resumeGame = () => G.resumeGame(app, deps);
   const startOrRestart = () => G.startOrRestart(app, deps);
   const startMatch = () => G.startMatch(app, deps);
@@ -74,7 +72,7 @@ export function wire(): Wired {
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
-    openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: () => { menu.closeMenu(); menuBtn.classList.add('hidden'); releasePointerLock(); tournamentOverlay.show(); },
+    openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.flash(humans); },
   };
   // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
@@ -109,10 +107,7 @@ export function wire(): Wired {
   const tiltDenied = createTiltDenied({
     uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => S.profile, setProfileDevice: d => profileActions.setDevice(d),
     demoteOnboardingTilt: () => onboarding.demoteTilt(), refreshHelp: () => menu.refreshHelp(),
-    rerenderVisible: () => {
-      for (const h of [settingsScreen, matchSetup]) if (!h.el.hidden) h.render();
-      if (!$('tour').classList.contains('hidden')) tournamentOverlay.render();
-    },
+    rerenderVisible: createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden: () => $('tour').classList.contains('hidden'), renderTournament: () => tournamentOverlay.render() }),
     toast: text => toast(text),
   });
 
@@ -168,6 +163,7 @@ export function wire(): Wired {
     resumeGame, pauseGame, releasePointerLock, resetInput: () => inputApi.resetAll(),
     tiltDenied: () => inputApi.tilt.permission() === 'denied',
   });
+  const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu, pauseGame });
   const inputApi = attachInput({
     env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p' },
     touchJump: () => S.touchJump,
@@ -178,12 +174,12 @@ export function wire(): Wired {
     mode: () => S.mode,
     blobX: i => blobs[i].x,
     startOrRestart,
-    escape: () => { if (menu.menuOpen()) { menu.menuBack(); menu.kbRefocus(); } else if (match.phase === 'over' && S.mode !== 'tournament') toMainMenu(); else pauseGame(); },   // im Menü: immer eine Ebene zurück (Pause → weiterspielen)
+    escape: inputActions.escape,
     menuKey: menu.menuKey,
     pauseGame,
-    autoPause,
+    autoPause: inputActions.autoPause,
     gamepadActive: a => controlHint.setGamepad(a),
-    tiltPermission: s => { if (s === 'denied') tiltDenied(); },
+    tiltPermission: createTiltPermissionHandler(tiltDenied),
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
   });
@@ -196,9 +192,6 @@ export function wire(): Wired {
       tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
     },
   });
-  addEventListener('resize', () => {
-    resize(canvas());
-    if (router.visible() === 'm-inventory') wardrobe.reorient();
-  });
+  addEventListener('resize', createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
   return { ...frame, menu, tournamentSetup };
 }

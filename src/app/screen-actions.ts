@@ -1,3 +1,5 @@
+import { shouldAutoPause } from '../game/auto-pause';
+import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { VisibleFeatures } from '../profile/features';
 import type { ScreenRouter } from '../ui/router';
@@ -70,4 +72,63 @@ export function createTiltDenied(d: TiltDeniedDeps): () => void {
 /** Mauszeiger freigeben, damit Menü, Spielende-Overlay und Spielplan klickbar sind. */
 export function releasePointerLock(doc: Pick<Document, 'pointerLockElement' | 'exitPointerLock'> = document): void {
   try { if (doc.pointerLockElement) doc.exitPointerLock(); } catch (e) {}
+}
+
+export interface InputActionsDeps {
+  menu: { menuOpen(): boolean; menuBack(): void; kbRefocus(): void };
+  state(): { mode: GameMode; phase: string };
+  toMainMenu(): void;
+  pauseGame(): void;
+}
+
+/** Tastatur-/Fokus-Entscheidungen des Inputs: Escape und Auto-Pause. */
+export function createInputActions(d: InputActionsDeps) {
+  return {
+    /** Im Menü: immer eine Ebene zurück (Pause → weiterspielen); Spielende: Hauptmenü; sonst Pause. */
+    escape(): void {
+      const { mode, phase } = d.state();
+      if (d.menu.menuOpen()) { d.menu.menuBack(); d.menu.kbRefocus(); }
+      else if (phase === 'over' && mode !== 'tournament') d.toMainMenu();
+      else d.pauseGame();
+    },
+    autoPause(): void {
+      const { mode, phase } = d.state();
+      if (!d.menu.menuOpen() && shouldAutoPause(mode, phase)) d.pauseGame();
+    },
+  };
+}
+
+export interface TournamentUiDeps {
+  closeMenu(): void;
+  hideMenuButton(): void;
+  releasePointerLock(): void;
+  showOverlay(): void;
+}
+
+export function createShowTournamentUi(d: TournamentUiDeps): () => void {
+  return () => { d.closeMenu(); d.hideMenuButton(); d.releasePointerLock(); d.showOverlay(); };
+}
+
+/** Sichtbare Screens mit Geräte-Auswahl neu zeichnen (nach "Neigung verweigert"). */
+export function createRerenderVisible(d: { panels: readonly { el: { hidden: boolean }; render(): void }[]; tourHidden(): boolean; renderTournament(): void }): () => void {
+  return () => {
+    for (const h of d.panels) if (!h.el.hidden) h.render();
+    if (!d.tourHidden()) d.renderTournament();
+  };
+}
+
+export interface ResizeDeps {
+  resizeCanvas(): void;
+  visibleScreen(): string | null;
+  reorientWardrobe(): void;
+}
+
+/** Skalierung; bei offener Umkleide zusätzlich die Kamera an die neue Ausrichtung anpassen. */
+export function createResizeHandler(d: ResizeDeps): () => void {
+  return () => { d.resizeCanvas(); if (d.visibleScreen() === 'm-inventory') d.reorientWardrobe(); };
+}
+
+/** iOS meldet die Neigungs-Berechtigung; nur "denied" löst die Umstellung auf Touch aus. */
+export function createTiltPermissionHandler(onDenied: () => void): (state: string) => void {
+  return s => { if (s === 'denied') onDenied(); };
 }

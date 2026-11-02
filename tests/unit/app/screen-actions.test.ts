@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from '../../../src/app/screen-actions';
+import type { GameMode } from '../../../src/config/rules';
+import { createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from '../../../src/app/screen-actions';
 
 describe('createScreenNav (Puristen-Modus sperrt Shop und Inventar)', () => {
   const mk = (shop: boolean, inventory: boolean) => {
@@ -75,5 +76,56 @@ describe('releasePointerLock', () => {
     releasePointerLock({ pointerLockElement: {} as Element, exitPointerLock: exit });
     expect(exit).toHaveBeenCalledOnce();
     expect(() => releasePointerLock({ pointerLockElement: {} as Element, exitPointerLock: () => { throw new Error('x'); } })).not.toThrow();
+  });
+});
+
+describe('createInputActions', () => {
+  const mk = (menuOpen: boolean, mode: GameMode, phase: string) => {
+    const log: string[] = [];
+    const a = createInputActions({
+      menu: { menuOpen: () => menuOpen, menuBack: () => log.push('back'), kbRefocus: () => log.push('refocus') },
+      state: () => ({ mode, phase }), toMainMenu: () => log.push('main'), pauseGame: () => log.push('pause'),
+    });
+    return { a, log };
+  };
+  it('Escape im Menü geht eine Ebene zurück', () => { const { a, log } = mk(true, 'bot', 'over'); a.escape(); expect(log).toEqual(['back', 'refocus']); });
+  it('Escape nach Spielende führt ins Hauptmenü, im Turnier pausiert es', () => {
+    const r = mk(false, 'bot', 'over'); r.a.escape(); expect(r.log).toEqual(['main']);
+    const t = mk(false, 'tournament', 'over'); t.a.escape(); expect(t.log).toEqual(['pause']);
+  });
+  it('Escape im Spiel pausiert', () => { const { a, log } = mk(false, 'bot', 'rally'); a.escape(); expect(log).toEqual(['pause']); });
+  it('autoPause pausiert nicht bei offenem Menü', () => {
+    const { a, log } = mk(true, 'bot', 'rally'); a.autoPause(); expect(log).toEqual([]);
+  });
+  it('autoPause pausiert im laufenden Spiel', () => {
+    const { a, log } = mk(false, 'bot', 'play'); a.autoPause(); expect(log).toEqual(['pause']);
+  });
+});
+
+describe('Verdrahtungs-Helfer', () => {
+  it('showTournamentUi: Menü zu, Knopf weg, Zeiger frei, Overlay', () => {
+    const log: string[] = [];
+    createShowTournamentUi({ closeMenu: () => log.push('close'), hideMenuButton: () => log.push('hide'), releasePointerLock: () => log.push('release'), showOverlay: () => log.push('show') })();
+    expect(log).toEqual(['close', 'hide', 'release', 'show']);
+  });
+  it('rerenderVisible zeichnet nur sichtbare Panels und das sichtbare Turnier', () => {
+    const a = vi.fn(), b = vi.fn(), t = vi.fn();
+    createRerenderVisible({ panels: [{ el: { hidden: false }, render: a }, { el: { hidden: true }, render: b }], tourHidden: () => false, renderTournament: t })();
+    expect([a.mock.calls.length, b.mock.calls.length, t.mock.calls.length]).toEqual([1, 0, 1]);
+    const t2 = vi.fn();
+    createRerenderVisible({ panels: [], tourHidden: () => true, renderTournament: t2 })();
+    expect(t2).not.toHaveBeenCalled();
+  });
+  it('resize richtet die Umkleide nur bei offenem Inventar neu aus', () => {
+    const resizeCanvas = vi.fn(), reorientWardrobe = vi.fn();
+    createResizeHandler({ resizeCanvas, visibleScreen: () => 'm-inventory', reorientWardrobe })();
+    createResizeHandler({ resizeCanvas, visibleScreen: () => null, reorientWardrobe })();
+    expect(resizeCanvas).toHaveBeenCalledTimes(2);
+    expect(reorientWardrobe).toHaveBeenCalledTimes(1);
+  });
+  it('tiltPermission reagiert nur auf denied', () => {
+    const f = vi.fn(), h = createTiltPermissionHandler(f);
+    h('needed'); h('granted'); expect(f).not.toHaveBeenCalled();
+    h('denied'); expect(f).toHaveBeenCalledOnce();
   });
 });
