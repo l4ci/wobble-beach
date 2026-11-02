@@ -72,7 +72,6 @@ Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `g
 
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)
 - Plan: [docs/superpowers/plans/2026-11-01-modular-refactor.md](docs/superpowers/plans/2026-11-01-modular-refactor.md)
-- Entscheidungen: [DECISION-LOG.md](DECISION-LOG.md)
 - Spielmechanik (generiert, `pnpm gen:docs`): [docs/mechanics/](docs/mechanics/)
 - Architektur und Eigenheiten: [KNOWLEDGE.md](KNOWLEDGE.md)
 - Offene Punkte: [GitHub-Issues](https://github.com/l4ci/wobble-beach/issues)
