@@ -44,7 +44,13 @@ export const curls = hair('curls', false, (ctx, fill, edge) => {
   }
 });
 
+/** Irokese: Kamm plus rasierte Seiten mit kurzen Koteletten außen am Kopf, die neben Hüten sichtbar bleiben. */
 export const mohawk = hair('mohawk', false, (ctx, fill, edge) => {
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.moveTo(s * 19, 5); ctx.bezierCurveTo(s * 24, 8, s * 26, 15, s * 23, 22);
+    ctx.quadraticCurveTo(s * 20, 21, s * 19, 17); ctx.quadraticCurveTo(s * 18, 11, s * 19, 5); ctx.closePath();
+    fillStroke(ctx, fill, edge);
+  }
   ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-9, -4); ctx.lineTo(-5, -1); ctx.lineTo(-3, -8); ctx.lineTo(1, -2);
   ctx.lineTo(4, -8); ctx.lineTo(6, -1); ctx.lineTo(10, -5); ctx.lineTo(11, 6); ctx.quadraticCurveTo(0, 1, -11, 6); ctx.closePath();
   fillStroke(ctx, fill, edge);

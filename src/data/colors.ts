@@ -57,4 +57,6 @@ export const HAIR_TINTS: Readonly<Record<string, HairTint>> = {
   blond: { fill: '#e8c35a', edge: '#9a7a1c' },
   rot: { fill: '#c4531f', edge: '#6e2a0c' },
   grau: { fill: '#b9bec6', edge: '#6b7280' },
+  blau: { fill: '#3f8ff0', edge: '#164a94' },
+  rosa: { fill: '#ff7ab8', edge: '#a8306c' },
 };
