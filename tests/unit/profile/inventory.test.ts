@@ -50,6 +50,17 @@ describe('equippedIn', () => {
 });
 
 describe('withItem', () => {
+  it('eyes and glasses replace only their own slot and can be removed independently', () => {
+    const skin = { id: 'bumps', parts: ['cap', 'sunglasses'] };
+    const eyes = withItem(skin, 'roundeyes:blau');
+    expect(eyes.parts).toEqual(['cap', 'sunglasses', 'roundeyes:blau']);
+    const changed = withItem(eyes, 'roundeyes:grün');
+    expect(changed.parts).toEqual(['cap', 'sunglasses', 'roundeyes:grün']);
+    const glasses = withItem(changed, 'sunglasses:rosa');
+    expect(glasses.parts).toEqual(['cap', 'roundeyes:grün', 'sunglasses:rosa']);
+    expect(unequip({ skin: glasses }, 'eyes').parts).toEqual(['cap', 'sunglasses:rosa']);
+    expect(unequip({ skin: glasses }, 'eye-line').parts).toEqual(['cap', 'roundeyes:grün']);
+  });
   it('trägt Lei und Gürtel gleichzeitig und ersetzt nur den Gürtel', () => {
     const lei = withItem({ id: 'bumps', parts: [] }, 'lei');
     const both = withItem(lei, 'leatherbelt');
