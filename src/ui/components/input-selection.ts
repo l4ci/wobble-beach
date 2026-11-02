@@ -6,6 +6,7 @@ import { effectiveInputs, toggleInput, type InputSelection, type InputDevice } f
 
 // A render or any later click invalidates the previous permission request for this picker.
 const intents = new WeakMap<HTMLElement, number>();
+const visiblePicker = (el: HTMLElement) => el.isConnected && !el.closest('[hidden], .hidden');
 
 /** Concrete assignments commit only after permission, while their original picker is current. */
 export function deviceSelectionChips(el: HTMLElement, ctx: UiContext, options: readonly ChipOption<Device>[],
@@ -21,7 +22,7 @@ export function deviceSelectionChips(el: HTMLElement, ctx: UiContext, options: r
       const intent = (intents.get(el) ?? 0) + 1;
       intents.set(el, intent);
       const commit = () => {
-        if (current() && el.isConnected && el.contains(b) && intents.get(el) === intent) set(option.value);
+        if (current() && visiblePicker(el) && el.contains(b) && intents.get(el) === intent) set(option.value);
       };
       if (option.value === 'tilt') {
         // Keep the user gesture for iOS; do not run the generic chips afterPick before resolution.
@@ -49,7 +50,7 @@ export function inputSelectionChips(el: HTMLElement, ctx: UiContext, selected: I
     b.addEventListener('click', () => {
       const intent = (intents.get(el) ?? 0) + 1;
       intents.set(el, intent);
-      const stillCurrent = () => current() && el.contains(b) && intents.get(el) === intent;
+      const stillCurrent = () => current() && visiblePicker(el) && el.contains(b) && intents.get(el) === intent;
       if (!stillCurrent()) return;
       const latest = () => effectiveInputs(getSelected(), ctx, ctx.query.tiltDenied);
       const commit = () => { if (stillCurrent()) set(toggleInput(latest(), device)); };

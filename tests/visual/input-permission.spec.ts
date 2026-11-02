@@ -161,7 +161,7 @@ test.describe('tournament permission', () => {
       await answer(page, 'granted');
       await expect(picker.getByRole('button', { name: /Neigung/ })).toHaveClass(/\bon\b/);
       await expect.poll(() => tourDevices(page)).toContain('tilt');
-      if (stage === 'paused') await page.click('#m-resume');
+      if (stage === 'paused') await page.click('#m-play');
       else {
         if (stage === 'setup') await page.click('#t-start');
         await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
@@ -183,11 +183,23 @@ test.describe('tournament permission', () => {
     test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
       await picker.getByRole('button', { name: /Neigung/ }).click();
-      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-resume' : '#t-go');
+      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-play' : '#t-go');
       await answer(page, 'granted');
       await expect.poll(() => tourDevices(page)).not.toContain('tilt');
       if (stage === 'setup') await page.click('#t-go');
       await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
     });
   }
+
+  test('solo paused setup ignores a grant after resuming @mobile', async ({ page }) => {
+    await boot(page);
+    await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
+    await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
+    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-setup');
+    await tilt(page, 'c-dev1').click();
+    await expect(touch(page, 'c-dev1')).toHaveAttribute('aria-pressed', 'true');
+    await page.click('#m-play'); await answer(page, 'granted');
+    await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
+    await expect.poll(() => saved(page)).toEqual(['touch']);
+  });
 });
