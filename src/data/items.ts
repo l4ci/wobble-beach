@@ -5,6 +5,9 @@ export interface Tint { fill: string; edge: string }
 
 export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'waist';
 
+/** Reihenfolge der Slots in Inventar-Tabs und Shop. */
+export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eye-line', 'mouth', 'waist'];
+
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }
 

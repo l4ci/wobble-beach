@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
-import { ITEMS, FREE_ITEMS, itemById } from '../../../src/data/items';
+import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById } from '../../../src/data/items';
 import type { Profile } from '../../../src/storage/types';
 
 const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
@@ -14,6 +14,13 @@ describe('shopItems', () => {
   it('lists every item except the free ones', () => {
     expect(shopItems().map(i => i.id)).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id));
     expect(shopItems().every(i => i.price > 0)).toBe(true);
+  });
+  it('groups items by slot in ITEM_SLOT_ORDER, keeping catalog order inside a slot', () => {
+    const rank = (id: string) => ITEM_SLOT_ORDER.indexOf(itemById(id)!.slot);
+    const ranks = shopItems().map(i => rank(i.id));
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    const eye = shopItems().filter(i => i.slot === 'eye-line').map(i => i.id);
+    expect(eye).toEqual(ITEMS.filter(i => i.slot === 'eye-line').map(i => i.id));
   });
 });
 
