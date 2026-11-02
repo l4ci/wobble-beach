@@ -82,8 +82,9 @@ test.describe('language across screens', () => {
       if (!v) continue;
       for (const w of v.split(' ')) expect(german.has(w), `${id}="${v}"`).toBe(false);
     }
-    const stored = await page.evaluate(() => localStorage.getItem('bv.settings') ?? '');
-    for (const w of german) if (w.length > 4) expect(stored.includes(w), `stored settings contain German-only "${w}"`).toBe(false);
+    // Stored names are checked word by word on the parsed settings, not as substrings of the raw JSON ("Kraken" contains "Krake").
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').playerNames ?? []) as string[];
+    for (const v of stored) for (const w of v.split(' ')) expect(german.has(w), `stored name "${v}"`).toBe(false);
   });
 });
 
