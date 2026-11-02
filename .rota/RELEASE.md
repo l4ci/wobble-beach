@@ -8,7 +8,6 @@ Quelle der Version ist `VERSION` im Repo-Root (`release.versionFile`). `rota rel
 
 - [ ] `VERSION` trägt die neue Nummer (schreibt `rota release bump`; von Hand nur ohne rota)
 - [ ] `package.json`, `packages/shared/package.json`, `packages/server/package.json`: `version` gleich `VERSION` (manual)
-- [ ] `index.html`: `<div id="version">vX.Y.Z</div>` gleich `VERSION`; die Zeile ist im Hauptmenü sichtbar, Pixel-Szenarien `canvas-menu-*` vergleichen sie, also Refs nur erneuern, wenn sich die Zeile verschiebt, nicht wegen der Nummer (manual)
 - [ ] `CHANGELOG.md` hat einen Abschnitt für die Version (schreibt `rota release changelog`)
 - [ ] Merge-Gate der letzten PR war grün (`pnpm check && pnpm test:visual` liefen auf dem Release-Commit; nicht erneut laufen lassen)
 - [ ] Git-Tag `vX.Y.Z` auf dem Release-Commit (`rota release push` schiebt Tag und Branch)
