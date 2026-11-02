@@ -1,5 +1,6 @@
 import type { Palette } from '../../data/colors';
 import type { Tint } from '../../data/items';
+import type { FaceKind } from './face';
 
 export type Anchor = 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'neck' | 'body';
 
@@ -25,4 +26,12 @@ export interface HeadShape {
   arc(ctx: CanvasRenderingContext2D, ux: number, uy: number, r: number): void;
 }
 
-export interface Skin { id: string; headShape: HeadShape; parts: SkinPart[] }
+/** Augenersatz im Gesichtspfad, kein Overlay und kein zusätzlicher Anker. */
+export interface EyeStyle {
+  id: string;
+  tint?: Tint;
+  /** Lokale Koordinaten eines Auges; Blickversatz wie beim Standardgesicht. */
+  draw(ctx: CanvasRenderingContext2D, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void;
+}
+
+export interface Skin { id: string; headShape: HeadShape; parts: SkinPart[]; eyes?: EyeStyle }

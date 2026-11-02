@@ -4,10 +4,10 @@ import { defaultSkinRef } from '../config/skin';
 
 export interface Tint { fill: string; edge: string }
 
-export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'neck' | 'body';
+export type ItemSlot = 'headShape' | 'hair' | 'head-top' | 'eyes' | 'eye-line' | 'mouth' | 'neck' | 'body';
 
 /** Reihenfolge der Slots in Inventar-Tabs und Shop. */
-export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eye-line', 'mouth', 'neck', 'body'];
+export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }
@@ -15,7 +15,7 @@ export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; p
 const PRICE = { headShape: 150, base: 100, variant: 60 } as const;
 
 /** Variantenfarben stammen aus den Paletten in colors.ts. */
-const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink', blau: 'Blau', grau: 'Grau', braun: 'Braun' };
+const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink', blau: 'Blau', grün: 'Grün', grau: 'Grau', braun: 'Braun' };
 
 /** Eigene Tints für Teile, die Farben außerhalb der Spielerpaletten brauchen (Leder). Schlüssel: Variante. */
 const LEATHER_TINTS: Readonly<Record<string, Tint>> = {
@@ -45,6 +45,7 @@ export const ITEMS: readonly Item[] = [
   { id: 'bumps', slot: 'headShape', part: 'bumps', price: 0 },
   { id: 'plain', slot: 'headShape', part: 'plain', price: PRICE.headShape },
   { id: 'spiky', slot: 'headShape', part: 'spiky', price: PRICE.headShape },
+  ...['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes'].flatMap(part => partItems(part, 'eyes', ['blau', 'grün', 'braun', 'lila'])),
   ...partItems('sunglasses', 'eye-line', ['gelb', 'weiß', 'rosa']),
   ...partItems('cap', 'head-top', ['rot', 'gelb', 'lila']),
   ...partItems('headband', 'head-top', ['rot', 'gelb', 'lila']),
