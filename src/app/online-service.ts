@@ -1,0 +1,203 @@
+import { CONNECT_TIMEOUT_MS, SIGNAL_PATH } from '../config/net';
+import { COLOR_NAMES } from '../data/colors';
+import type { RuleInputs } from '../config/rules';
+import type { OnlineActions, OnlineFailure } from '../ui/context';
+import { leaveOnline, startOnline } from '../game/online';
+import type { AppState } from '../game/state';
+import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
+import type { Cosmetics } from '../net/protocol';
+import { connectSignaling } from '../net/signaling';
+import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
+import type { Rng } from '../sim/rng';
+import { defaultSkinRef } from '../storage/skin';
+
+/** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. */
+export const HOST_WAIT_MS = 10 * 60_000;
+export const GUEST_CONNECT_MS = CONNECT_TIMEOUT_MS;
+
+/** What the player sees for a way the connection or handshake ended. */
+export function failureOf(e: unknown): OnlineFailure {
+  if (e instanceof ConnectError) {
+    switch (e.reason) {
+      case 'not-found': return 'not-found';
+      case 'full': return 'full';
+      default: return 'no-direct';   // timeout, ICE, or a signaling server that cannot be reached
+    }
+  }
+  if (e instanceof HandshakeError) return e.reason === 'version' ? 'version' : e.reason === 'closed' ? 'closed' : 'other';
+  return 'other';
+}
+
+/** `ws://host/api/signal` next to the page; Caddy (production) and the Vite proxy (dev) forward `/api`. */
+export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
+  return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host}${SIGNAL_PATH}`;
+}
+
+export interface OnlineDeps {
+  app: AppState;
+  signalUrl: string;
+  iceServers: readonly { urls: string }[];
+  /** The build id both sides compare; a function so the debug hook can override it. */
+  build(): string;
+  /** Monotonic milliseconds (`performance.now`). */
+  now(): number;
+  /** The one non-simulation random source: seeds, a random ball. */
+  rng: Rng;
+  ballStyleCount: number;
+  /** The match begins: close the menu, hide the screens. */
+  openMatch(): void;
+  /** Something the screens show changed behind their back. */
+  changed(): void;
+}
+
+/** Wires signaling, WebRTC, handshake and the online mode (`game/online.ts`) to the screens' `OnlineActions`. */
+export function createOnlineService(d: OnlineDeps): OnlineActions {
+  const { app } = d, S = app.session, o = S.online, c = o.conn;
+  let link: PeerLink | null = null;
+  let hs: HandshakeHost | HandshakeGuest | null = null;
+  let closeSignaling: (() => void) | null = null;
+  /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
+  let gen = 0;
+  let ready: HandshakeResult | null = null;
+
+  function reset(): void {
+    gen++;
+    hs?.close(); hs = null;
+    closeSignaling?.(); closeSignaling = null;
+    link?.close(); link = null;
+    ready = null;
+    c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
+    c.rematch.mine = false;
+  }
+  function fail(g: number, e: unknown): void {
+    if (g !== gen) return;
+    c.phase = 'failed'; c.error = failureOf(e);
+    hs?.close(); hs = null;
+    closeSignaling?.(); closeSignaling = null;
+    link?.close(); link = null;
+    d.changed();
+  }
+
+  /** The profile of this device, or the typed name and chosen colour of a guest session. */
+  function own(): Cosmetics {
+    const p = S.profile;
+    const name = (p?.name ?? S.playerNames[0]).slice(0, 18) || 'Spieler';
+    const choice = p?.color ?? S.playerColor;
+    const color = choice === 'random' ? COLOR_NAMES[Math.floor(d.rng.next() * COLOR_NAMES.length)] : choice;
+    const skin = p?.skin ?? defaultSkinRef();
+    return { name, color, skin: { id: skin.id, parts: [...skin.parts] } };
+  }
+  const newSeed = (): number => Math.floor(d.rng.next() * 0x100000000);
+  const newBall = (): number => (S.ballChoice === 'random' ? Math.floor(d.rng.next() * d.ballStyleCount) : S.ballChoice);
+
+  function watch(g: number, l: PeerLink): void {
+    l.onClose(() => {
+      if (g !== gen) return;
+      if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
+      else if (o.phase === 'ended' && !c.error) { c.error = 'closed'; d.changed(); }   // nobody left to rematch with
+      // During a match the loss of the link is the abort handling of the lockstep mode, not this service's.
+    });
+  }
+  /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
+  function showPair(g: number, l: PeerLink): void {
+    void l.pairType().then(t => { if (g === gen) { c.pairType = t; d.changed(); } }, () => {});
+  }
+  function begin(result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+    // The handshake is over; its listener would swallow the hello of the next one.
+    hs?.close(); hs = null;
+    c.rematch.mine = false;
+    startOnline(app, { result, side, channel: l.channel });
+    d.openMatch();
+  }
+  function show(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void {
+    o.rules = { ...result.rules, custom: { ...result.rules.custom } };
+    o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
+  }
+  function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
+    const signaling = connectSignaling(d.signalUrl);
+    closeSignaling = () => signaling.close();
+    return connectPeer({
+      role, code, signaling, iceServers: d.iceServers, timeoutMs,
+      onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
+    });
+  }
+
+  async function runHost(g: number, rules: RuleInputs): Promise<void> {
+    const l = await connect('host', undefined, HOST_WAIT_MS, g);
+    if (g !== gen) { l.close(); return; }
+    link = l; watch(g, l);
+    c.phase = 'connecting'; d.changed();
+    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
+    hs = host;
+    const result = await host.result;
+    if (g !== gen) return;
+    ready = result; show(result);
+    c.phase = 'found'; d.changed();
+    showPair(g, l);
+  }
+  async function runGuest(g: number, code: string): Promise<void> {
+    const l = await connect('guest', code, GUEST_CONNECT_MS, g);
+    if (g !== gen) { l.close(); return; }
+    link = l; watch(g, l);
+    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own() });
+    hs = guest;
+    const preview = await guest.preview;
+    if (g !== gen) return;
+    show({ rules: preview.rules, cosmetics: [preview.host, own()] });
+    c.phase = 'found'; d.changed();
+    showPair(g, l);
+    const result = await guest.started;
+    if (g !== gen) return;
+    begin(result, 1, l);
+  }
+
+  return {
+    host(rules) {
+      reset();
+      const g = gen;
+      c.role = 'host'; c.phase = 'waiting';
+      const r: RuleInputs = { ...rules, mode: 'online', custom: { ...rules.custom } };
+      show({ rules: r, cosmetics: [own(), own()] });
+      d.changed();
+      runHost(g, r).catch(e => fail(g, e));
+    },
+    join(code) {
+      reset();
+      const g = gen;
+      c.role = 'guest'; c.phase = 'connecting'; c.code = code;
+      d.changed();
+      runGuest(g, code).catch(e => fail(g, e));
+    },
+    start() {
+      if (c.role !== 'host' || c.phase !== 'found' || !ready || !link || !hs) return;
+      (hs as HandshakeHost).start();
+      begin(ready, 0, link);
+    },
+    rematch() {
+      if (!link || o.phase !== 'ended' || c.rematch.mine || c.error) return;
+      const g = gen, l = link;
+      c.rematch.mine = true;
+      if (c.role === 'host') {
+        const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
+        hs = host;
+        // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
+        void host.result.then(result => {
+          if (g !== gen) return;
+          host.start();
+          begin(result, 0, l);
+        }, e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
+      } else {
+        const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own() });
+        hs = guest;
+        void guest.preview.catch(e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
+        void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
+      }
+      d.changed();
+    },
+    leave() {
+      reset();
+      leaveOnline(app);
+      d.changed();
+    },
+  };
+}

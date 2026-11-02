@@ -183,6 +183,9 @@ function tickOnline(app: AppState, deps: TickDeps): void {
     const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);
   }
+  // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
+  // rematch handshake's from now on, so the runner must not swallow its messages.
+  if (o.phase === 'ended') o.runner.dispose();
 }
 
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>): void {

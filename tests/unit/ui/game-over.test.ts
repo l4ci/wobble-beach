@@ -24,6 +24,7 @@ describe('gameOverVisible', () => {
   });
   it('nie bei Bot gegen Bot (startet selbst neu)', () => {
     expect(gameOverVisible('over', 'bots')).toBe(false);
+    expect(gameOverVisible('over', 'online')).toBe(false);   // online-end
   });
 });
 

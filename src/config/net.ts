@@ -4,3 +4,6 @@ export const ICE_SERVERS: readonly { urls: string }[] = [{ urls: 'stun:stun.l.go
 export const CONNECT_TIMEOUT_MS = 15_000;
 /** The signaling WebSocket on the app's own origin; Caddy and the Vite dev server strip the `/api` prefix. */
 export const SIGNAL_PATH = '/api/signal';
+/** The characters of a room code (no 0, 1, I, O) and its length: the server hands them out, the lobby checks what was typed. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 4;

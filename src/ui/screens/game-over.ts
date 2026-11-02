@@ -76,9 +76,9 @@ function animateCard(card: HTMLElement, segs: readonly LevelSegment[]): void {
   ], timing);
 }
 
-/** Bot gegen Bot startet selbst neu, dort gibt es nichts zu bestätigen. */
+/** Bot gegen Bot startet selbst neu, dort gibt es nichts zu bestätigen; online hat das Overlay `online-end`. */
 export function gameOverVisible(phase: string, mode: GameMode): boolean {
-  return phase === 'over' && mode !== 'bots';
+  return phase === 'over' && mode !== 'bots' && mode !== 'online';
 }
 
 const HTML = `<div id="gameover" hidden>

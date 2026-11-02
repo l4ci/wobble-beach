@@ -10,6 +10,7 @@ import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
+import type { RuleInputs } from '../config/rules';
 
 /**
  * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
@@ -40,14 +41,53 @@ export interface SessionQuery {
   readonly features: VisibleFeatures;
   /** Neigung verweigert (live): Anzeigen zeigen das effektive Gerät. */
   readonly tiltDenied: boolean;
+  readonly online: OnlineView;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
   blobColor(i: number): string;
 }
 
+/** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
+export interface OnlineLook { name: string; color: string }
+export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'other';
+
+/** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
+export interface OnlineView {
+  /** 0 = host. */
+  readonly side: number;
+  readonly rules: RuleInputs;
+  /** `[host, guest]`. */
+  readonly cosmetics: readonly [OnlineLook, OnlineLook];
+  /** The match: `idle` (none), `playing`, `ended`. */
+  readonly phase: 'idle' | 'playing' | 'ended';
+  readonly message: string;
+  readonly conn: {
+    readonly phase: OnlineConnPhase;
+    readonly role: 'host' | 'guest' | null;
+    readonly code: string;
+    readonly error: OnlineFailure | null;
+    readonly pairType: string | null;
+    readonly rematch: { readonly mine: boolean };
+  };
+}
+
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
 export type SettingsFrom = 'step1' | 'step2' | 'pause';
+
+/** Online flow (app/online-service.ts). The screens only call these and read `query.online`. */
+export interface OnlineActions {
+  /** Opens a room with these rules; the code arrives in `query.online.conn.code`. */
+  host(rules: RuleInputs): void;
+  join(code: string): void;
+  /** Host only, once `conn.phase` is `found`: begins the match. */
+  start(): void;
+  /** After a match: asks for another one; it starts when both asked. */
+  rematch(): void;
+  /** Closes the room or link and forgets the match; the screens decide where to go next. */
+  leave(): void;
+}
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
@@ -86,6 +126,7 @@ export interface UiActions {
   exitToMenu(): void;
   /** Tournament overlay aborted: back to the start menu. */
   leaveTournament(): void;
+  online: OnlineActions;
 }
 
 /** Profil-Operationen (bereitgestellt von app/profile-service.ts): ändern, anlegen, wechseln, ausrüsten; speichern und wenden die Folgen an. */
@@ -125,6 +166,8 @@ export interface ScreenRegistry {
   readonly gameOver: ScreenHandle;
   readonly shop: ShopHandle;
   readonly modeSelect: ScreenHandle;
+  readonly onlineLobby: ScreenHandle;
+  readonly onlineStatus: ScreenHandle;
 }
 
 export interface UiContext {
