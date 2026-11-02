@@ -254,3 +254,15 @@ describe('resendFrom', () => {
     expect(b.state).toBe('running');
   });
 });
+
+describe('framesThrough', () => {
+  it('lists the frames of ticks 0..n-1 as the sim ran them, side 0 first, whichever side this is', () => {
+    const l = lockstep(1, 3);
+    for (let t = 0; t < 3; t++) { l.pushLocal(t, frame(10 + t)); l.pushRemote(input(t, 20 + t)); }
+    const axes = l.framesThrough(5).map(([a, b]) => [a.axis, b.axis]);
+    expect(axes).toEqual([[0, 0], [0, 0], [0, 0], [20, 10], [21, 11]]);
+  });
+  it('throws for a tick whose frames are missing', () => {
+    expect(() => lockstep(0, 2).framesThrough(3)).toThrow();
+  });
+});

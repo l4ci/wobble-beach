@@ -95,6 +95,8 @@ export interface OnlineActions {
   rematch(): void;
   /** Closes the room or link and forgets the match; the screens decide where to go next. */
   leave(): void;
+  /** After a match: saves its input log as a file; does nothing while there is none. */
+  exportLog(): void;
 }
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */

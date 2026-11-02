@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
+import { onlineMatchLog } from '../game/online-log';
 import { isLive, leaveOnline, linkLost, linkRestored, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
@@ -55,6 +56,8 @@ export interface OnlineDeps {
   openMatch(): void;
   /** Something the screens show changed behind their back. */
   changed(): void;
+  /** Hands a file to the player (a browser download); `app/wiring.ts` implements it. */
+  download(name: string, text: string): void;
   /** The network adapters; tests pass fakes. */
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
 }
@@ -249,7 +252,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     inbox?.clear();
     c.rematch.mine = false;
     searching = false; clearWatchdog();
-    startOnline(app, { result, side, channel: l.channel, now: d.now });
+    startOnline(app, { result, side, channel: l.channel, build: d.build(), now: d.now });
     d.openMatch();
   }
   function show(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void {
@@ -374,6 +377,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         c.error = e instanceof ConnectError && e.reason === 'not-found' ? 'room-gone' : failureOf(e);
         d.changed();
       });
+    },
+    exportLog() {
+      const log = onlineMatchLog(app);
+      if (log) d.download(`wobble-beach-log-${log.seed}-${log.side === 0 ? 'host' : 'guest'}.json`, JSON.stringify(log));
     },
     leave() {
       // Giving up in a match: the other side hears `leave` (`leaveOnline`); the link stays open a moment so it gets out.

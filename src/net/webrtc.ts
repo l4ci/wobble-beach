@@ -9,7 +9,10 @@ export class ConnectError extends Error {
   constructor(readonly reason: ConnectErrorReason) { super(`connect failed: ${reason}`); this.name = 'ConnectError'; }
 }
 
-/** Type of the local candidate of the pair in use: `host` = same network, `srflx` = through STUN, `relay` = through TURN. */
+/**
+ * Kind of the path in use: `host` = same network, `srflx` = through STUN, `relay` = through TURN. It is the type of the local
+ * candidate of the pair, except that a peer-reflexive local candidate against a host remote is `host` (see `pairTypeOf`).
+ */
 export type PairType = 'host' | 'srflx' | 'prflx' | 'relay' | 'unknown';
 
 export interface PeerLink {
@@ -62,14 +65,32 @@ function parseNetMsg(raw: unknown): NetMsg | null {
   } catch { return null; }
 }
 
+const CANDIDATE_TYPES = ['host', 'srflx', 'prflx', 'relay'] as const;
+const candidateType = (v: unknown): PairType => CANDIDATE_TYPES.find(t => t === v) ?? 'unknown';
+
+/**
+ * ICE may nominate a peer-reflexive local candidate (learned from the peer's check) even between two hosts on one network,
+ * especially under load. The remote side then still names a host address, so that pair is the LAN. A prflx pair whose remote
+ * is not host (hole punching through NATs) and any pair with a relay end are not.
+ * Known limit: a heuristic. A local prflx against a remote host can also run over the internet when the other side has a
+ * public address (public IPv4, global IPv6), and the display then wrongly says "Direkt im LAN". The same holds for host
+ * against host. It affects only the display.
+ */
+function classifyPair(local: PairType, remote: PairType): PairType {
+  if (local === 'relay' || remote === 'relay') return 'relay';
+  if (local === 'prflx' && remote === 'host') return 'host';
+  return local;
+}
+
 async function pairTypeOf(pc: RTCPeerConnection): Promise<PairType> {
   const reports: Record<string, unknown>[] = [];
   (await pc.getStats()).forEach(r => { reports.push(r as Record<string, unknown>); });
   const byId = (id: unknown) => reports.find(r => r.id === id);
   const selected = byId(reports.find(r => r.type === 'transport')?.selectedCandidatePairId);
   const pair = selected ?? reports.find(r => r.type === 'candidate-pair' && r.state === 'succeeded' && r.nominated === true);
-  const type = byId(pair?.localCandidateId)?.candidateType;
-  return type === 'host' || type === 'srflx' || type === 'prflx' || type === 'relay' ? type : 'unknown';
+  const local = candidateType(byId(pair?.localCandidateId)?.candidateType);
+  if (local === 'unknown') return local;
+  return classifyPair(local, candidateType(byId(pair?.remoteCandidateId)?.candidateType));
 }
 
 function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {

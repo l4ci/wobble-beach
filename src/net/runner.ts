@@ -41,6 +41,8 @@ export interface Runner {
   flush(): void;
   /** Ticks run so far, frozen ones included. */
   readonly ticks: number;
+  /** Ticks that ran `stepMatch`: the first `stepped` ticks are the ones a replay must play; frozen ticks (after the match was decided) are no part of it. */
+  readonly stepped: number;
   /** `Lockstep.verifiedThrough`. */
   readonly verifiedThrough: number;
   dispose(): void;
@@ -48,6 +50,7 @@ export interface Runner {
 
 export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held }: RunnerOptions): Runner {
   let next = 0;
+  let stepped = 0;
   let sampled = false;
   let reported = false;
 
@@ -76,7 +79,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       }
       const inputs = lockstep.inputsFor(next);
       if (!inputs) return false;
-      const events = frozen?.() ? [] : stepMatch(match, cfg, inputs, rng);
+      const events = frozen?.() ? [] : (stepped++, stepMatch(match, cfg, inputs, rng));
       lockstep.executed(next, () => checksumMatch(match));
       next++;
       sampled = false;
@@ -87,6 +90,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
     },
     flush,
     get ticks() { return next; },
+    get stepped() { return stepped; },
     get verifiedThrough() { return lockstep.verifiedThrough; },
     dispose: unsubscribe,
   };

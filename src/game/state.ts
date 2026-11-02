@@ -83,6 +83,10 @@ export interface OnlineState {
   lockstep: Lockstep | null;
   /** Ticks between sampling and running a frame (from the handshake). */
   delay: number;
+  /** Seed, ball style and build id of the running match: what the input log needs besides the rules and the frames. */
+  seed: number;
+  ballStyle: number;
+  build: string;
   /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
   now: () => number;
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
@@ -105,7 +109,7 @@ export function createOnlineState(): OnlineState {
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false },
     checkpoints: new Map(),
-    channel: null, lockstep: null, delay: 0, now: () => 0,
+    channel: null, lockstep: null, delay: 0, seed: 0, ballStyle: 0, build: '', now: () => 0,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectLeft: 0, stopControl: null,
   };
 }

@@ -61,7 +61,7 @@ export function resetSimState(m: MatchState): void {
   assignInPlace(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
 }
 
-export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel; /** Monotonic milliseconds; the pause and reconnect deadlines run on it. Default: a clock that stands still. */ now?: () => number }
+export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel; /** The build id both sides agreed on; it goes into the input log. */ build: string; /** Monotonic milliseconds; the pause and reconnect deadlines run on it. Default: a clock that stands still. */ now?: () => number }
 
 /** A match is on: playing, or held by a pause or a lost link. */
 export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
@@ -172,7 +172,7 @@ export function checkDeadlines(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-export function startOnline(app: AppState, { result, side, channel, now = () => 0 }: OnlineStart): void {
+export function startOnline(app: AppState, { result, side, channel, build, now = () => 0 }: OnlineStart): void {
   const s = app.session, o = s.online;
   o.runner?.dispose(); o.stopControl?.();
   if (s.mode !== 'online') o.prevMode = s.mode;
@@ -184,7 +184,7 @@ export function startOnline(app: AppState, { result, side, channel, now = () => 
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
   o.now = now;
-  o.delay = result.delay;
+  o.delay = result.delay; o.seed = result.seed; o.ballStyle = result.ballStyle; o.build = build;
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });

@@ -320,6 +320,28 @@ describe('PeerLink', () => {
     pc.stats = [];
     expect(await link.pairType()).toBe('unknown');
   });
+
+  it('counts a peer-reflexive local candidate against a host remote as the LAN', async () => {
+    // Under load ICE can nominate a prflx local candidate (learned from the peer's check) on the same network.
+    const { pc, link } = await connected();
+    const pairWith = (local: string, remote: string) => [
+      { type: 'local-candidate', id: 'L', candidateType: local },
+      { type: 'remote-candidate', id: 'R', candidateType: remote },
+      { type: 'transport', id: 'T', selectedCandidatePairId: 'P' },
+      { type: 'candidate-pair', id: 'P', state: 'succeeded', nominated: true, localCandidateId: 'L', remoteCandidateId: 'R' },
+    ];
+    pc.stats = pairWith('prflx', 'host');
+    expect(await link.pairType()).toBe('host');
+    // Not the LAN: a hole-punched pair, STUN or TURN on either end.
+    pc.stats = pairWith('prflx', 'prflx');
+    expect(await link.pairType()).toBe('prflx');
+    pc.stats = pairWith('prflx', 'srflx');
+    expect(await link.pairType()).toBe('prflx');
+    pc.stats = pairWith('host', 'relay');
+    expect(await link.pairType()).toBe('relay');
+    pc.stats = pairWith('srflx', 'host');
+    expect(await link.pairType()).toBe('srflx');
+  });
 });
 
 describe('connectPeer: the other side finishes first', () => {

@@ -51,7 +51,7 @@ function duel(seed = 3): Duel {
     } as unknown as EffectSinks;
     let n = 0;
     const deps: TickDeps = { rng: seededRng(99), controls: () => { const t = n++; const right = (t + side * 37) % 90 < 45; return [{ ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 }, IDLE]; }, updateDecor() {}, sinks };
-    startOnline(app, { result: HS, side, channel: s.link.ends[side], now: () => clock.ms });
+    startOnline(app, { result: HS, side, channel: s.link.ends[side], build: 'b', now: () => clock.ms });
     return { app, deps, recorded };
   }) as [Peer, Peer];
   const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;

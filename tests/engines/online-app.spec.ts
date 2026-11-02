@@ -1,4 +1,6 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { checksumMatch } from '../../src/sim/checksum';
+import { replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
 
 // The built app, twice, over a real WebRTC link and the local signaling server (see playwright.config.ts).
@@ -192,6 +194,37 @@ test.describe('online duel in the app', () => {
     for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
     const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
     expect(sa).toBe(sb);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('after the match each side saves its input log, and the replay in Node hits the final checksum', async ({ browser }) => {
+    test.setTimeout(200_000);   // nobody steers: five points take a while
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    // Own mode to 5 points, one set, no lead; nobody steers, so the points fall by themselves. The score is not forced:
+    // a replay only knows the frames, and a score set from outside is no frame.
+    await pair(a, b, async page => {
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    const logs: Array<InputLog & { side: number; seed: number; end: { reason: string; checksum: number } }> = [];
+    const names: string[] = [];
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 100_000 });
+      await expect(p.locator('#oe-log')).toHaveText('Input-Log speichern');
+      const [download] = await Promise.all([p.waitForEvent('download'), p.click('#oe-log')]);
+      names.push(download.suggestedFilename());
+      logs.push(JSON.parse(await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8')));
+    }
+    expect(names[0]).toMatch(/^wobble-beach-log-\d+-host\.json$/);
+    expect(names[1]).toBe(names[0]!.replace('-host', '-guest'));
+    expect(logs[1]!.frames).toEqual(logs[0]!.frames);
+    for (const log of logs) {
+      expect(log.end.reason).toBe('over');
+      expect(checksumMatch(replayMatch(log))).toBe(log.end.checksum);
+    }
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 

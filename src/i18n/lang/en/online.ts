@@ -57,6 +57,7 @@ export const enOnline = {
   'online.end.waiting': 'Waiting for opponent …',
   'online.end.newRoom': 'Create new room',
   'online.end.leave': 'Leave',
+  'online.end.saveLog': 'Save input log',
   'online.msg.abandoned': 'The pause ran too long. The match ended without a result.',
   'online.msg.disconnected': 'The connection dropped. The match ended without a result.',
   'online.msg.left': 'Your opponent gave up. The match ended without a result.',
