@@ -1,7 +1,7 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { ColorName } from '../../data/colors';
-import type { Device } from '../../storage/types';
+import type { Device } from '../../config/types';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';

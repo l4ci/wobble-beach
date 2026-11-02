@@ -5,7 +5,7 @@ import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import { seededRng } from '../../../src/sim/rng';
 import { CUSTOM_DEFAULT, effTarget, targetScore } from '../../../src/config/rules';
-import type { Settings } from '../../../src/storage/types';
+import type { Settings } from '../../../src/config/types';
 
 const newApp = () => createAppState({ rng: seededRng(7), ballStyleCount: 6 });
 

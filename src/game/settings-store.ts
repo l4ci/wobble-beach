@@ -1,5 +1,5 @@
 import { defaultSettings } from '../storage/settings-codec';
-import type { Settings } from '../storage/types';
+import type { Settings } from '../config/types';
 import { applyBallChoice } from './session';
 import type { AppState } from './state';
 

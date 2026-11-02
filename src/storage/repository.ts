@@ -1,4 +1,4 @@
-import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from './types';
+import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** `local`: the device store rejected the write; `sync`: reserved for the cloud layer. */
 export type SaveResult = { ok: true } | { ok: false; reason: 'local' | 'sync' };

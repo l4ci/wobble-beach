@@ -1,5 +1,5 @@
 import type { DeviceEnv } from './devices';
-import type { TouchJump } from '../storage/types';
+import type { TouchJump } from '../config/types';
 import type { PlayerInput } from '../sim/types';
 export type { PlayerInput } from '../sim/types';
 

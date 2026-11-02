@@ -3,7 +3,7 @@ import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { SyncingRepository, TransportError, type SyncStatus } from '../../../src/storage/syncing-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { newProfileStats } from '../../../src/profile/model';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 import type { SyncDoc } from '../../../src/storage/sync-protocol';
 import { FakeEnv, MemoryTransport, netError } from './memory-transport';
 import { repositoryContract } from './repository-contract';

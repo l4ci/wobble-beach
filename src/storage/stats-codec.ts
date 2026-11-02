@@ -1,5 +1,5 @@
 import { newProfileStats } from '../profile/model';
-import type { ProfileStats } from './types';
+import type { ProfileStats } from '../config/types';
 
 /** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
 function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; }

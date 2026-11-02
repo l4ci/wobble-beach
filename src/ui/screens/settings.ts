@@ -1,6 +1,6 @@
 import type { UiContext, SettingsFrom } from '../context';
 import type { ScreenDef } from '../router';
-import type { Device, FxFlags, TouchJump } from '../../storage/types';
+import type { Device, FxFlags, TouchJump } from '../../config/types';
 import { audio } from '../../audio/context';
 import { $, replay } from '../dom';
 import { mountHelpTip } from '../components/help-tip';

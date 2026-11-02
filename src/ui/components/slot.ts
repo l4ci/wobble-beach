@@ -1,4 +1,4 @@
-import type { Device } from '../../storage/types';
+import type { Device } from '../../config/types';
 import type { UiContext } from '../context';
 import { COLORS } from '../../data/colors';
 import { COUNTRIES } from '../../data/countries';

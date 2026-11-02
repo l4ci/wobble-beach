@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ACTIVE_PROFILE, resolveActiveRef, resolveAutoDevice, separateDevices, attachProfileDevice, canAdoptDevice, effectiveDevice, effectivePairing,
 } from '../../../src/profile/player-slots';
-import type { Device } from '../../../src/storage/types';
+import type { Device } from '../../../src/config/types';
 
 describe('resolveActiveRef (__active sentinel)', () => {
   it('maps the sentinel to the active profile id', () => {

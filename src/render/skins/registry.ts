@@ -1,6 +1,6 @@
 import { ITEMS } from '../../data/items';
-import { defaultSkinRef } from '../../storage/skin';
-import type { SkinRef } from '../../storage/types';
+import { defaultSkinRef } from '../../config/skin';
+import type { SkinRef } from '../../config/types';
 import { HEAD_SHAPES } from './head-shapes';
 import { bikehelmet } from './parts/bikehelmet';
 import { cap } from './parts/cap';
