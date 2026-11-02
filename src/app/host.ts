@@ -9,6 +9,7 @@ import { LocalStorageRepository, localStorageKv } from '../storage/local-storage
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { setupCloud } from './cloud';
+import { createAccountCloud } from './account-cloud';
 import { applyLanguage } from './language';
 import { browserTabs } from './tabs';
 
@@ -16,14 +17,29 @@ import { browserTabs } from './tabs';
 // With VITE_API_ORIGIN the local repository is wrapped for cloud backup; without it nothing changes (pixel builds, dev).
 const apiOrigin = (import.meta.env.VITE_API_ORIGIN as string | undefined) || '';
 const tabs = browserTabs(); // without Web Locks no tab can be the single owner: stay local
-const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng), undefined, apiOrigin ? undefined : tabs?.exclusive), apiOrigin && tabs ? {
+const guestCloud = setupCloud(new LocalStorageRepository(() => newId(mathRng), undefined, apiOrigin ? undefined : tabs?.exclusive), apiOrigin && tabs ? {
   origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
   clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
   onFailing: () => toast(t('toast.cloudFailing')),
 } : null);
-export const repo = cloud.repo;
-/** Background sync after the first frame; never rejects, never waits for the network. */
-export const startCloud = cloud.start;
+const accountListeners = new Set<() => void>();
+type CollectionReason = 'explicit' | 'incoming' | 'scope';
+let collectionHandler: (reason: CollectionReason) => Promise<boolean> | boolean = () => false;
+/** Screen updates never own storage or session transitions. */
+export function onAccountCloudChange(listener: () => void): void { accountListeners.add(listener); }
+/** Bootstrap installs the handler once local state and screens are ready. */
+export function onAccountCollectionChange(handler: (reason: CollectionReason) => Promise<boolean> | boolean): void { collectionHandler = handler; }
+export const accountCloud = apiOrigin && tabs ? createAccountCloud({
+  guest: guestCloud, kv: localStorageKv(), exclusive: tabs.exclusive, genId: () => newId(mathRng),
+  origin: apiOrigin, fetch: (...args) => globalThis.fetch(...args),
+  schedule: (ms, fn) => { setTimeout(fn, ms); },
+  canApplyIncoming: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
+  changed: () => { for (const listener of accountListeners) listener(); },
+  onCollectionChanged: reason => collectionHandler(reason),
+}) : null;
+export const repo = accountCloud?.repo ?? guestCloud.repo;
+/** Started after local play is ready and the initial identity query has settled. */
+export const startCloud = (): Promise<void> => (accountCloud ?? guestCloud).start();
 
 // Lazy: first lookup happens in wire()/boot(), not at module evaluation.
 let canvasEl: HTMLCanvasElement | undefined, ctx2d: CanvasRenderingContext2D | undefined;

@@ -23,6 +23,8 @@ export interface SyncTransport {
 }
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
 export interface SyncEnv {
+  /** Shared ownership fence, checked under the storage lock before adopting a guest response. */
+  canAdopt?(): boolean;
   clock(): number; schedule(ms: number, fn: () => void): void;
   /**
    * Runs one read-modify-write of the shared store while no other page does (a browser-wide lock). Every transaction of
@@ -188,6 +190,9 @@ export class SyncingRepository implements SaveRepository {
    * adoptions, acknowledgements or the registration of a device.
    */
   pause(): void { this.active = false; }
+
+  /** Account handover waits until any old guest response has finished adopting. */
+  async quiesce(): Promise<void> { await this.starting; await this.running; await this.lock; }
 
   /** Become the network owner: first re-read everything other pages wrote to `bv.sync` meanwhile, then push what is marked. */
   resume(): Promise<void> {
@@ -661,6 +666,7 @@ export class SyncingRepository implements SaveRepository {
    * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
   private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
+    if (this.env.canAdopt?.() === false) return false;
     const current = local.raw;
     if (current === 'error') return false;
     const [kind, id] = split(doc.key);

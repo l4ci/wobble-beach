@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountModel, mountAccount } from '../../../src/ui/screens/account';
+import { accountModel, mountAccount, snapshotTitle } from '../../../src/ui/screens/account';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang } from '../../../src/i18n';
@@ -103,5 +103,61 @@ describe('223 account card', () => {
     expect(accountModel(guest).identity).toBe(lang === 'de' ? 'Du spielst als Gast.' : 'You are playing as a guest.');
     expect(accountModel({ ...guest, session: { accountId: 'a1', isAdmin: true, csrfToken: 'c' } }).identity).toContain('Admin');
     expect(accountModel({ ...guest, busy: true }).status).toBe(lang === 'de' ? 'Bitte warten …' : 'Please wait …');
+  });
+});
+
+describe('223 explicit account save choices and recovery UI', () => {
+  it('shows progress for every candidate with escaped profile names and stable explicit action hooks', () => {
+    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, csrfToken: 'c' } });
+    const collection = [{ key: 'profile:p', updatedAt: 0, body: { name: '<script>remote</script>' } }, { key: 'stats:p', updatedAt: 0, body: { games: 12, wins: 5, xp: 100 } }];
+    const actions = { refresh: vi.fn(async () => {}), select: vi.fn(async () => {}), restore: vi.fn(async () => {}), loadSnapshots: vi.fn(async () => {}), newDevice: vi.fn(async () => {}), playAsGuest: vi.fn(async () => {}) };
+    c.ctx.account = { ...c.ctx.account!, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'conflict', candidates: ['local', 'device', 'account'].map(source => ({ source: source as 'local' | 'device' | 'account', collection })), snapshots: [{ id: 's1', name: 'Before choice', revision: 2, collection }] }, actions } };
+    mountAccount(d.root, c.ctx, () => {}).render();
+    const html = d.get('account-candidates').innerHTML;
+    expect(html).toContain('&lt;script&gt;remote&lt;/script&gt;'); expect(html).not.toContain('<script>');
+    for (const source of ['local', 'device', 'account']) expect(html).toContain(`id="account-use-${source}"`);
+    expect(html).toContain('12 Spiele'); expect(html).toContain('5 Siege'); expect(html).toContain('100 XP');
+    expect(d.get('account-snapshots').innerHTML).toContain('data-restore-id="s1"');
+    expect(d.get('account-snapshots').innerHTML).toContain('data-snapshot-id="s1"');
+    d.get('account-snapshots-open').fire('click'); expect(actions.loadSnapshots).toHaveBeenCalledOnce();
+    d.get('account-new-device').fire('click'); expect(actions.newDevice).toHaveBeenCalledOnce();
+    d.get('account-play-guest').fire('click'); expect(actions.playAsGuest).toHaveBeenCalledOnce();
+  });
+  it('keeps all mutation controls disabled while a collection request is active', () => {
+    const d = dom(), c = context();
+    c.ctx.account = { ...c.ctx.account!, saves: { view: { scope: 'a', epoch: 1, busy: true, status: 'pending', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {} } } };
+    mountAccount(d.root, c.ctx, () => {}).render();
+    for (const id of ['account-save-refresh', 'account-new-device', 'account-play-guest', 'account-snapshots-open']) expect(d.get(id).disabled).toBe(true);
+    expect(d.get('account-back').disabled).toBe(false);
+  });
+});
+
+describe('223 account deletion UI', () => {
+  it('offers a separate email request and a final destructive confirmation without confirming on render', () => {
+    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, csrfToken: 'c' }, pendingDeletion: true, deletionStatus: 'idle' });
+    const requestDeletion = vi.fn(async () => {}), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
+    c.ctx.account = { ...c.ctx.account!, actions: { ...c.actions, requestDeletion, confirmDeletion }, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'disabled', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
+    mountAccount(d.root, c.ctx, () => {}).render();
+    expect(confirmDeletion).not.toHaveBeenCalled(); expect(d.get('account-delete-final').hidden).toBe(false);
+    d.get('account-delete-link').fire('click'); expect(requestDeletion).toHaveBeenCalledOnce();
+    d.get('account-delete-confirm').fire('click'); expect(confirmDeletion).toHaveBeenCalledOnce();
+    expect(d.get('account-cloud-reactivate').hidden).toBe(false);
+    d.get('account-cloud-reactivate').fire('click'); expect(reactivate).toHaveBeenCalledOnce();
+  });
+  it('requires an authenticated session for the final button even with a deletion token', () => {
+    const d = dom(), c = context({ ...guest, pendingDeletion: true, deletionStatus: 'error' });
+    mountAccount(d.root, c.ctx, () => {}).render();
+    expect(d.get('account-delete-confirm').disabled).toBe(true);
+    expect(d.get('account-delete-status').textContent).toContain('Löschung nicht bestätigt');
+  });
+});
+
+
+describe('223 localized snapshot labels', () => {
+  it('translates generated sources and emits the revision once while preserving unknown-name fallback', () => {
+    expect(snapshotTitle({ name: 'device before revision 3', revision: 3 })).toBe('Bisherige Geräte-Cloud-Sicherung · vor Stand 3');
+    setLang('en');
+    expect(snapshotTitle({ name: 'account before revision 4', revision: 4 })).toBe('In the account · before revision 4');
+    expect(snapshotTitle({ name: '<custom>', revision: 7 })).toBe('<custom> · revision 7');
   });
 });

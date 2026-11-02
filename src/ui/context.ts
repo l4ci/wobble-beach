@@ -195,15 +195,38 @@ export interface AccountView {
   readonly session: AccountSession | null;
   readonly pendingConfirmation: boolean;
   readonly busy: boolean;
-  readonly status: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited';
+  readonly status: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
+  readonly pendingDeletion?: boolean;
+  readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
 }
 export interface AccountActions {
+  requestDeletion?(): Promise<void>;
+  confirmDeletion?(): Promise<void>;
   refresh(): Promise<void>;
   requestLink(email: string): Promise<void>;
   confirm(): Promise<void>;
   logout(): Promise<void>;
 }
-export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; open(): void }
+export interface AccountSaveCandidate { readonly source: 'local' | 'device' | 'account'; readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
+export interface AccountSaveSnapshot extends AccountSaveCandidateSummary { readonly id: string; readonly name: string; readonly revision: number }
+export interface AccountSaveCandidateSummary { readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
+export interface AccountSaveView {
+  readonly scope: string | null; readonly epoch: number; readonly busy: boolean;
+  readonly status: 'disabled' | 'signed-out' | 'choose' | 'conflict' | 'ready' | 'pending' | 'paused' | 'device-bound' | 'rate-limited' | 'error' | 'local-error';
+  readonly candidates: readonly AccountSaveCandidate[];
+  readonly snapshots: readonly AccountSaveSnapshot[];
+}
+export interface AccountSaveActions {
+  reactivate?(): Promise<void>;
+  refresh(): Promise<void>;
+  select(choice: 'local' | 'device' | 'account'): Promise<void>;
+  restore(id: string): Promise<void>;
+  loadSnapshots(): Promise<void>;
+  newDevice(): Promise<void>;
+  playAsGuest(): Promise<void>;
+}
+export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void }
+
 
 export interface UiContext {
   account?: AccountUi;

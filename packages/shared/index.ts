@@ -9,3 +9,5 @@ export { wins, validateDoc, toDocs, fromDocs } from '../../src/storage/sync-docs
 export type { ClientMsg, ServerMsg, SignalMsg, SignalPayload, SignalRole, SignalErrorCode } from '../../src/net/signal-protocol';
 export { RECONNECT_MS } from '../../src/config/net';
 export { parseClientMsg, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, SIGNAL_MAX_BYTES } from '../../src/net/signal-protocol';
+export { normalizeCollection } from '../../src/storage/account-protocol';
+export type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSaveChoice, AccountSelection, AccountWrite, AccountRestore, AccountSnapshot, AccountSnapshotsReply, AccountSaveErrorCode } from '../../src/storage/account-protocol';

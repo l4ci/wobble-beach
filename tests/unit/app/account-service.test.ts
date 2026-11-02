@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountApiOrigin, createAccountService, takeAccountToken } from '../../../src/app/account-service';
+import { accountApiOrigin, createAccountService, takeAccountToken, takeAccountLinks } from '../../../src/app/account-service';
 
 const identity = { accountId: 'server-account', isAdmin: false, csrfToken: 'server-csrf' };
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -130,5 +130,102 @@ describe('223 links arriving on an already open page', () => {
     await service.confirm();
     expect(fetch.mock.calls[1][1]?.body).toBe('{"token":"new-token"}');
     expect(service.view).toMatchObject({ pendingConfirmation: false, session: { accountId: 'new-account' } });
+  });
+});
+
+describe('223 startup account identity ordering', () => {
+  it('a second refresh waits for the active identity read before guest cloud may start', async () => {
+    let resolve!: (response: Response) => void;
+    const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise(done => { resolve = done; }));
+    const service = createAccountService({ origin: '/api', fetch, changed() {} });
+    const first = service.refresh(); let finished = false;
+    const boot = service.refresh().then(() => { finished = true; });
+    await Promise.resolve(); expect(finished).toBe(false); expect(fetch).toHaveBeenCalledOnce();
+    resolve(reply(identity)); await first; await boot;
+    expect(service.view.session).toEqual(identity); expect(finished).toBe(true);
+  });
+});
+
+describe('223 deletion link intake', () => {
+  it('removes a deletion secret from the URL before any request without consuming it', () => {
+    const replaceState = vi.fn();
+    expect(takeAccountToken({ href: 'https://game.test/?room=ABCD#account-delete-token=delete-secret&other=x' }, { replaceState })).toBeNull();
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/?room=ABCD#other=x');
+  });
+});
+
+describe('223 explicit account deletion', () => {
+  it('captures both secret fragments in memory and cleans them in one operation without a network action', () => {
+    const replaceState = vi.fn();
+    expect(takeAccountLinks({ href: 'https://game.test/play#account-token=login&account-delete-token=delete&other=x' }, { replaceState })).toEqual({ login: 'login', deletion: 'delete' });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/play#other=x');
+  });
+  it('requests a separate deletion email with session CSRF, and never treats that request as final confirmation', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({ status: 'sent' }, 202));
+    const service = createAccountService({ origin: '/api', fetch, changed() {} });
+    await service.refresh(); await service.requestDeletion();
+    expect(fetch.mock.calls[1]).toMatchObject(['/api/account/delete-link', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'server-csrf' }, body: '{}' }]);
+    expect(service.view).toMatchObject({ deletionStatus: 'sent', session: identity, pendingDeletion: false });
+  });
+  it('reading a deletion link does not consume it; final confirmation first persists the cloud fence then sends the bound token', async () => {
+    let durable = false;
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockImplementationOnce(async (_url, init) => {
+      expect(durable).toBe(true); expect(init?.body).toBe('{"token":"delete-secret","confirm":true}'); return reply(null, 204);
+    });
+    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'delete-secret', beforeDelete: async () => { durable = true; return true; }, changed() {} });
+    await service.refresh(); expect(fetch).toHaveBeenCalledOnce(); expect(service.view.pendingDeletion).toBe(true);
+    await service.confirmDeletion();
+    expect(fetch.mock.calls[1]).toMatchObject(['/api/account/delete', { method: 'POST', headers: { 'X-CSRF-Token': 'server-csrf' } }]);
+    expect(service.view).toMatchObject({ deletionStatus: 'deleted', session: null, pendingDeletion: false });
+  });
+  it('refuses deletion if the disable marker could not be committed, retaining the grant and local identity', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply(identity));
+    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => false, changed() {} });
+    await service.refresh(); await service.confirmDeletion();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true, session: identity });
+  });
+  it('a failed or response-lost deletion never claims success or revives cloud sync', async () => {
+    const beforeDelete = vi.fn(async () => true);
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockRejectedValueOnce(new Error('response lost'));
+    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete, changed() {} });
+    await service.refresh(); await service.confirmDeletion();
+    expect(beforeDelete).toHaveBeenCalledOnce();
+    expect(service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true, session: identity });
+  });
+  it.each([[403, 'error'], [429, 'rate-limited'], [503, 'unavailable']])('reports deletion HTTP %s as %s without discarding local state', async (code, status) => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, code as number));
+    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
+    await service.refresh(); await service.confirmDeletion(); expect(service.view.deletionStatus).toBe(status); expect(service.view.pendingDeletion).toBe(true);
+  });
+  it('a stale browser grant needs a current session and cannot trigger a request while signed out', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
+    await service.confirmDeletion(); await service.requestDeletion(); expect(fetch).not.toHaveBeenCalled();
+  });
+  it('probes the retained scoped bearer before cookie401 can hide a deleted cloud, and persists the disable signal', async () => {
+    const onCloudDeleted = vi.fn(async () => {});
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply({ error: 'cloud-deleted' }, 410));
+    const service = createAccountService({ origin: '/api', fetch, deviceToken: () => 'retained-device', onCloudDeleted, changed() {} });
+    await service.refresh(); expect(fetch.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer retained-device' });
+    expect(onCloudDeleted).toHaveBeenCalledOnce(); expect(service.view).toMatchObject({ status: 'cloud-deleted', session: null });
+  });
+  it('a fresh explicit login link does not attach a revoked old bearer to account discovery or confirmation', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply(identity));
+    const service = createAccountService({ origin: '/api', fetch, token: 'fresh-login', deviceToken: () => 'revoked-device', changed() {} });
+    await service.refresh(); await service.confirm();
+    expect((fetch.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect((fetch.mock.calls[1][1]?.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(service.view.session).toEqual(identity);
+  });
+});
+
+describe('223 stale account discovery revocation', () => {
+  it('does not claim a newly selected cloud was deleted when the intake callback identifies an obsolete bearer response', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply({ error: 'cloud-deleted' }, 410));
+    const onCloudDeleted = vi.fn(async (_device: string | null) => false);
+    const service = createAccountService({ origin: '/api', fetch, deviceToken: () => 'old-scope', onCloudDeleted, changed() {} });
+    await service.refresh(); expect(onCloudDeleted).toHaveBeenCalledWith('old-scope');
+    expect(service.view.status).toBe('error');
   });
 });

@@ -291,3 +291,52 @@ describe('several tabs over one storage', () => {
     expect(JSON.parse(kv.get('bv.sync')!).seeded).toBe(true); // the queued tab did not reset the owner's state
   });
 });
+
+describe('223 account handover guest boundary', () => {
+  it('can pause guest cloud before presenting account candidates without discarding local saves', async () => {
+    const server = fakeServer(); const d = deps({ fetch: server.f });
+    const cloud = setupCloud(page(d.kv), d);
+    await cloud.start();
+    const pause = (cloud as typeof cloud & { pause?: () => void }).pause;
+    expect(typeof pause).toBe('function');
+    pause!();
+    const count = server.log.length;
+    await cloud.repo.saveStreak(1, { cur: 4, best: 5 });
+    await runTimers(d.timers);
+    expect(await cloud.repo.loadStreak(1)).toEqual({ cur: 4, best: 5 });
+    expect(server.log).toHaveLength(count);
+  });
+});
+
+describe('223 cross-tab guest ownership fence', () => {
+  it('a guest response already in flight cannot overwrite local bytes after another tab holds account linking', async () => {
+    const kv = memKv(); const inner = page(kv); await inner.saveProfiles([profile('p')], 'p');
+    let resolve!: (value: Response) => void;
+    const f = vi.fn<typeof fetch>().mockImplementation(async url => {
+      if (String(url).endsWith('/devices')) return json(201, { secret: 'device' });
+      return new Promise(done => { resolve = done; });
+    });
+    const cloud = setupCloud(inner, deps({ kv, fetch: f }));
+    const running = cloud.start();
+    for (let i = 0; i < 20 && !resolve; i++) await settle();
+    kv.set('bv.accounts.v1', JSON.stringify({ version: 1, scope: null, epoch: 0, holdGuest: true, guestLinked: false, accounts: {} }));
+    resolve(json(200, { docs: [{ key: 'profile:p', body: { ...profile('p'), name: 'Stale cloud' }, updatedAt: 99999 }], cursor: 2 }));
+    await running;
+    expect((await inner.loadProfiles()).profiles[0].name).toBe('p');
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('223 deleted device cloud stays disabled', () => {
+  it('persists typed410 across restart while retaining local progress and the revoked bearer', async () => {
+    const kv = memKv({ 'bv.sync.token': 'revoked' }); const inner = page(kv); await inner.saveProfiles([profile('p')], 'p');
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(json(410, { error: 'cloud-deleted' }));
+    const d = deps({ kv, fetch }); const first = setupCloud(inner, d); await first.start();
+    expect(JSON.parse(kv.get('bv.accounts.v1')!).disabled).toBe(true);
+    expect(kv.get('bv.sync.token')).toBe('revoked'); expect((await first.repo.loadProfiles()).profiles[0].name).toBe('p');
+    const count = fetch.mock.calls.length;
+    const second = setupCloud(page(kv), deps({ kv, fetch })); await second.start(); await runTimers(d.timers);
+    expect(fetch).toHaveBeenCalledTimes(count);
+    expect(fetch.mock.calls.every(([url]) => !String(url).endsWith('/devices'))).toBe(true);
+  });
+});

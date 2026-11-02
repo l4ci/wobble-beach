@@ -41,7 +41,7 @@ export const enScreens = {
   // ----- onboarding -----
   'screens.onboard.welcome': 'Welcome! What should we call you?',
   'screens.onboard.namePlaceholder': 'Your name',
-  'screens.onboard.note': 'Your profile is always Player 1. Stats and achievements are counted on it. A login is coming later – everything stays local on this device.',
+  'screens.onboard.note': 'Your profile is always Player 1. Stats and achievements belong to it. You can play locally or optionally connect an email account; local copies are preserved.',
   'screens.onboard.go': "Let's go",
   'screens.onboard.toast': 'Welcome, {name}! Your profile is ready.',
 
