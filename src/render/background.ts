@@ -5,7 +5,7 @@ import type { FxState } from '../fx/state';
 import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../storage/types';
 import { drawClouds } from './clouds';
-import { drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
+import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
 import type { View } from './view';
 
 export interface BackgroundEnv {
@@ -64,7 +64,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   const cloudLift = Math.min(0, view.y0) * 0.75;
   if (fx.clouds) drawClouds(ctx, clouds, cloudLift);
   ctx.globalAlpha = 1;
-  drawSkyGimmicks(ctx, gimmicks, dark, rng);
+  drawSkyGimmicks(ctx, gimmicks, dark, rng, fx.sea);
   // Meer: Tiefenverlauf, Horizontglanz, Sonnenglitzer, laufende Wellenkämme
   const x0 = view.x0, x1 = view.x1;
   if (!fx.sea) {
@@ -78,6 +78,7 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   ctx.fillStyle = seaG; ctx.fillRect(x0, 440, x1 - x0, 32);
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, 440, x1 - x0, 1.2);       // Horizontlinie
   drawSeaGimmicks(ctx, gimmicks, true);
+  drawKiteBoats(ctx, gimmicks, true);
   // Sonnenglitzer um die Sonnenposition
   if (fx.sun) for (const g of glitter) {
     const a = 0.5 + 0.5 * Math.sin(frame * 0.25 + g.p);
