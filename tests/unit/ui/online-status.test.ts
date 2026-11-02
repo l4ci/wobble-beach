@@ -1,17 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { failureOf, signalUrlFor } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
 import { ConnectError } from '../../../src/net/webrtc';
-import type { OnlineFailure, OnlineView } from '../../../src/ui/context';
+import type { OnlineFailure, OnlineView, UiContext } from '../../../src/ui/context';
 import { endModel } from '../../../src/ui/screens/online-end';
-import { pauseNote } from '../../../src/ui/screens/online-pause';
+import { mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { isCompleteCode, normalizeCode } from '../../../src/ui/screens/online-lobby';
 import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
+  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
   ...rest,
 });
@@ -103,9 +103,47 @@ describe('endModel after an abort', () => {
 
 describe('pauseNote', () => {
   const at = (rest: Partial<OnlineView>, mode = 'online') => pauseNote(mode, view({}, rest));
+  it('222 pause countdown and disconnected end', () => {
+    const local = view({}, { phase: 'paused-local', pauseLeft: 42, pauseBudgetLeft: [12, 25] });
+    expect(pauseNote('online', local)).toContain('42 s');
+    expect(pauseNote('online', local)).toContain('12 s');
+    const remote = view({}, { phase: 'paused-remote', pauseRemote: 'menu', side: 1, pauseLeft: 30, pauseBudgetLeft: [0, 17] });
+    expect(pauseNote('online', remote)).toContain('30 s');
+    expect(pauseNote('online', remote)).toContain('17 s');
+    const ended = view({ error: 'closed' }, { phase: 'ended', message: 'Ann gewinnt wegen Zeitüberschreitung.', connectionAlive: false });
+    expect(endModel('online', ended)).toMatchObject({ newRoom: true, rematchDisabled: true, note: ended.message });
+    expect(endModel('online', view({}, { phase: 'ended', connectionAlive: false }))).toMatchObject({ newRoom: true, rematchDisabled: true });
+  });
+  it('222 pause end action rechecks live eligibility', () => {
+    let online = view({}, { phase: 'paused-remote', pauseRemote: 'menu', canEndPause: true });
+    const endPause = vi.fn();
+    let click: () => void = () => {};
+    const note = { textContent: '' };
+    const button = { hidden: true, disabled: true, textContent: '', addEventListener: (_: string, handler: () => void) => { click = handler; } };
+    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : button };
+    vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
+    try {
+      const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } } as unknown as UiContext;
+      const screen = mountOnlinePause(ctx);
+      screen.render();
+      expect([element.hidden, button.hidden, button.disabled]).toEqual([false, false, false]);
+      click();
+      expect(endPause).toHaveBeenCalledTimes(1);
+      online = { ...online, canEndPause: false };
+      click();
+      expect(endPause).toHaveBeenCalledTimes(1);
+      screen.render();
+      expect([button.hidden, button.disabled]).toEqual([true, true]);
+      online = { ...online, phase: 'paused-local', canEndPause: true };
+      screen.render();
+      click();
+      expect(button.hidden).toBe(true);
+      expect(endPause).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('names the reason of the other side and counts the reconnect window', () => {
-    expect(at({ phase: 'paused-remote', pauseRemote: 'menu' })).toBe('Gegner pausiert (Menü)');
-    expect(at({ phase: 'paused-remote', pauseRemote: 'focus' })).toBe('Gegner pausiert (Fenster verlassen)');
+    expect(at({ phase: 'paused-remote', pauseRemote: 'menu' })).toBe('Gegner pausiert (Menü) · Automatisches Ende in 60 s · Dein Pausenkonto: 30 s');
+    expect(at({ phase: 'paused-remote', pauseRemote: 'focus' })).toBe('Gegner pausiert (Fenster verlassen) · Automatisches Ende in 60 s · Dein Pausenkonto: 30 s');
     expect(at({ phase: 'reconnecting', reconnectLeft: 7 })).toBe('Verbindung unterbrochen – noch 7 s');
   });
   it('says nothing while playing, after the end, or in another mode', () => {

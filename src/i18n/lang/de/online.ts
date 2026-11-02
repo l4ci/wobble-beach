@@ -59,6 +59,10 @@ export const deOnline = {
   // ----- Pause und Verbindungsabbruch -----
   'online.pause.reconnecting': 'Verbindung unterbrochen – noch {n} s',
   'online.pause.remote': 'Gegner pausiert ({why})',
+  'online.pause.local': 'Du pausierst',
+  'online.pause.countdown': 'Automatisches Ende in {n} s',
+  'online.pause.remaining': 'Dein Pausenkonto: {n} s',
+  'online.pause.end': 'Match beenden und gewinnen',
   'online.pause.focus': 'Fenster verlassen',
   'online.pause.menu': 'Menü',
   // ----- Spielende -----
@@ -69,5 +73,8 @@ export const deOnline = {
   'online.msg.abandoned': 'Die Pause war zu lang. Das Match wurde ohne Wertung beendet.',
   'online.msg.disconnected': 'Die Verbindung ist abgebrochen. Das Match wurde ohne Wertung beendet.',
   'online.msg.left': 'Der Gegner hat aufgegeben. Das Match wurde ohne Wertung beendet.',
+  'online.msg.forfeit': 'Die Pause war zu lang. {name} gewinnt das Match.',
+  'online.msg.scoreless': 'Vor dem ersten Punkt zu lange unterbrochen. Das Match endet ohne Wertung.',
+  'online.msg.simultaneous': 'Beide Pausenfristen sind abgelaufen. Das Match endet ohne Wertung.',
   'online.msg.desync': 'Die Spielstände weichen ab (Tick {tick}). Das Match wurde beendet.',
 } as const;
