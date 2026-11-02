@@ -85,12 +85,6 @@ describe('endModel', () => {
     expect(endModel('online', view({}, { phase: 'playing' })).visible).toBe(false);
     expect(endModel('bot', view({}, { phase: 'ended' })).visible).toBe(false);
   });
-  it('offers the log export only while the overlay shows (AC-6)', () => {
-    expect(endModel('online', view({}, { phase: 'ended' })).canExport).toBe(true);
-    expect(endModel('online', view({}, { phase: 'playing' })).canExport).toBe(false);
-    expect(endModel('bot', view({}, { phase: 'ended' })).canExport).toBe(false);
-    expect(endModel('online', view({ error: 'closed' }, { phase: 'ended' })).canExport).toBe(true);
-  });
   it('follows our rematch ask and locks when the other side is gone', () => {
     const at = (c: Partial<OnlineView['conn']>) => endModel('online', view(c, { phase: 'ended' }));
     expect(at({}).rematchDisabled).toBe(false);

@@ -6,16 +6,16 @@ import { onlineErrorText } from './online-status';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 
-export interface OnlineEndModel { visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; /** The input log of the match can be saved: whenever the overlay shows. */ canExport: boolean }
+export interface OnlineEndModel { visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; }
 
 /** The end-of-match overlay of an online match: after our ask the button waits, after the other side left it is locked. */
 export function endModel(mode: string, v: OnlineView): OnlineEndModel {
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
   const note = error ? onlineErrorText(error) : v.message;
-  if (error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: error === 'room-gone', canExport: visible };
-  if (rematch.mine) return { visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false, canExport: visible };
-  return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false, canExport: visible };
+  if (error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: error === 'room-gone'};
+  if (rematch.mine) return { visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false};
+  return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false};
 }
 
 const HTML = `<div id="online-end" hidden>
@@ -23,7 +23,6 @@ const HTML = `<div id="online-end" hidden>
     <div class="plist">
       <button class="fly d1" id="oe-rematch"></button>
       <button class="fly d2" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
-      <button class="fly d2 dim" id="oe-log" data-i18n="online.end.saveLog"></button>
       <button class="fly d2 dim" id="oe-leave" data-i18n="online.end.leave"></button>
     </div>
   </div>`;
@@ -41,8 +40,6 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
     ctx.actions.online.host({ ...rules, custom: { ...rules.custom } });
     ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status'));
   });
-  const log = el.querySelector<HTMLButtonElement>('#oe-log')!;
-  log.addEventListener('click', () => ctx.actions.online.exportLog());
   el.querySelector('#oe-leave')!.addEventListener('click', () => { ctx.actions.online.leave(); ctx.actions.exitToMenu(); });
   return {
     el, def: { id: 'online-end', group: 'overlay' },
@@ -54,7 +51,6 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
       if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
       if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
       if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;
-      if (log.hidden === m.canExport) log.hidden = !m.canExport;
       if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     },
   };

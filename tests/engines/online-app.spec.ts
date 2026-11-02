@@ -222,8 +222,8 @@ test.describe('online duel in the app', () => {
     const names: string[] = [];
     for (const p of [a.page, b.page]) {
       await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 100_000 });
-      await expect(p.locator('#oe-log')).toHaveText('Input-Log speichern');
-      const [download] = await Promise.all([p.waitForEvent('download'), p.click('#oe-log')]);
+      await expect(p.locator('#oe-log')).toHaveCount(0);   // players get no button; the export stays behind the debug hook
+      const [download] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => window.__wbDebug!.online.exportLog())]);
       names.push(download.suggestedFilename());
       logs.push(JSON.parse(await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8')));
     }
