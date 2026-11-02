@@ -7,7 +7,9 @@ export interface PartFrame { x: number; y: number; scale: number; rot: number; p
   /** Blickrichtung der Spielerseite: +1 nach rechts (Seite 0), −1 nach links (Seite 1); gerichtete Teile spiegeln sich daran. */
   facing: 1 | -1;
   /** Variantenfarbe eines Items; fehlt sie, zeichnet das Teil seine Standardfarben. */
-  tint?: Tint }
+  tint?: Tint;
+  /** Render-only body axes, including shrink; parts opt in via the body transform helper. */
+  bodyScale?: { x: number; y: number } }
 
 export interface SkinPart {
   id: string;
