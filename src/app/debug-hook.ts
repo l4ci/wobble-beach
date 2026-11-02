@@ -1,4 +1,5 @@
 import type { Daytime } from '../data/daytime';
+import type { GimmickType } from '../fx/gimmicks';
 import type { FaceKind } from '../game/faces';
 import { showReason } from '../game/hud-state';
 import type { Session } from '../game/state';
@@ -13,14 +14,17 @@ export interface DebugApi {
   showReason(text: string): void;
   /** Tageszeit festnageln (statt Zufall pro Satz) und sofort setzen; `null` hebt den Pin auf. */
   pinDaytime(d: Daytime | null): void;
+  /** Gimmick erzwingen (Typ, optional feste x-Position), z. B. Fledermaus oder Igel bei Nacht. */
+  spawnGimmick(type: GimmickType, x?: number): void;
 }
 
-export function createDebugApi(session: Session): DebugApi {
+export function createDebugApi(session: Session, spawnGimmick: (type: GimmickType, x?: number) => void = () => {}): DebugApi {
   return {
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
     setScore: s => { session.match.score = [s[0], s[1]]; },
     showReason: t => showReason(session.hud, t),
     pinDaytime: d => { session.daytimePin = d; if (d) session.daytime = d; },
+    spawnGimmick,
     setSkins: r => { for (const i of [0, 1] as const) session.skins[i] = { id: r[i].id, parts: [...r[i].parts] }; },
   };
 }

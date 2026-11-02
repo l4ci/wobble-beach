@@ -1,6 +1,6 @@
 # Visual regression harness
 
-32 pixel scenarios (desktop and mobile variants) plus the smoke spec, in four Playwright projects (see Projects).
+33 pixel scenarios (desktop and mobile variants) plus the smoke spec, in four Playwright projects (see Projects).
 
 Loads the built app (`dist/index.html`) and, depending on the compare mode, `legacy/Wobble Beach.html` in the project's browser with identical
 deterministic stubs (fake clock, constant `Math.random`, preset localStorage) and pixel-compares
