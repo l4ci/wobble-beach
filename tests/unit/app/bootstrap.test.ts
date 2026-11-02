@@ -28,6 +28,7 @@ const wired = (): Wired => ({
   step: vi.fn(), draw: vi.fn(),
   tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
   menu: { openMenu: vi.fn(() => calls.push('openMenu')) } as unknown as Wired['menu'],
+  openRoomLink: vi.fn(),
 });
 
 interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; setAttribute(k: string, v: string): void }

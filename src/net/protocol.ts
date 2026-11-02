@@ -18,6 +18,8 @@ export type NetMsg =
   | { t: 'reject'; reason: RejectReason }
   | { t: 'ping'; n: number }
   | { t: 'pong'; n: number }
+  /** Quick match, guest to host, after the handshake: the guest's player wants this match. The host starts once it wants it too. */
+  | { t: 'accept' }
   /** Host to guest, last handshake message: the match begins, inputs are delayed by `delay` frames. */
   | { t: 'start'; delay: number }
   /** This side stops sampling; the other waits in the lockstep. The match phase is not touched (it is in the checksum). */

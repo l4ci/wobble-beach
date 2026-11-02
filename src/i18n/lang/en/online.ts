@@ -26,6 +26,17 @@ export const enOnline = {
   'online.status.reload': 'RELOAD',
   'online.link.lan': 'Direct on the LAN',
   'online.link.net': 'Over the internet',
+  'online.status.altHint': 'Nobody yet. Share the link or play the bot meanwhile.',
+  'online.status.share': 'SHARE LINK',
+  'online.status.bot': 'PLAY THE BOT',
+  'online.status.copied': 'Link copied',
+  'online.status.shareTitle': 'Wobble Beach: play me',
+  // ----- bar of the background search -----
+  'online.bar.searching': 'Looking for an opponent …',
+  'online.bar.found': '{name} · {n} s',
+  'online.bar.play': 'PLAY',
+  'online.bar.cancel': 'Cancel',
+  'online.bg.unanswered': 'Search ended: no match accepted',
   // ----- errors -----
   'online.err.not-found': 'Room not found',
   'online.err.full': 'Room is full',

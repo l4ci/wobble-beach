@@ -1,4 +1,4 @@
-import { CONNECT_TIMEOUT_MS, RECONNECT_MS, SIGNAL_PATH } from '../config/net';
+import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, RECONNECT_MS, SIGNAL_PATH } from '../config/net';
 import { t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
@@ -35,6 +35,8 @@ export function failureOf(e: unknown): OnlineFailure {
 
 /** The quick-match socket closed while it waited and nobody came. */
 class QuickNobody extends Error {}
+/** A match found in the background got no "SPIELEN" within `QUICK_ACCEPT_MS`. */
+class QuickUnanswered extends Error {}
 
 /** `ws://host/api/signal` next to the page; Caddy (production) and the Vite proxy (dev) forward `/api`. */
 export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
@@ -56,6 +58,10 @@ export interface OnlineDeps {
   openMatch(): void;
   /** Something the screens show changed behind their back. */
   changed(): void;
+  /** A local bot match begins (mode, settings and a new game); the quick-match search goes on behind it. */
+  startBot(): void;
+  /** A short message outside any screen (a toast): the background search ended. */
+  notify(text: string): void;
   /** Hands a file to the player (a browser download); `app/wiring.ts` implements it. */
   download(name: string, text: string): void;
   /** The network adapters; tests pass fakes. */
@@ -74,6 +80,8 @@ const QUICK_START_MS = 1500;
 const QUICK_TRIES = 3;
 /** Quick match: from the open link, the handshake and the auto start have this long; a silent stranger counts as a failed pairing. */
 const QUICK_HANDSHAKE_MS = 15_000;
+/** Quick match: after our own yes, the other side may still take its whole `QUICK_ACCEPT_MS` window (it started a little later than ours). */
+const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 
 export interface OnlineService extends OnlineActions {
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
@@ -109,11 +117,35 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** Quick match: ends an attempt whose link opened but never became a match. */
   let watchdog: ReturnType<typeof setTimeout> | undefined;
-  const clearWatchdog = (): void => { if (watchdog !== undefined) { clearTimeout(watchdog); watchdog = undefined; } };
-  function armWatchdog(g: number): void {
+  /** Background search, match found: counts `acceptLeft` down to the end of the window. */
+  let acceptTimer: ReturnType<typeof setInterval> | undefined;
+  /** Quick match: switches the alternatives on 20 s after the first click. */
+  let altTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearWatchdog = (): void => {
+    if (watchdog !== undefined) { clearTimeout(watchdog); watchdog = undefined; }
+    if (acceptTimer !== undefined) { clearInterval(acceptTimer); acceptTimer = undefined; }
+    c.acceptLeft = null;
+  };
+  const clearAlternatives = (): void => {
+    if (altTimer !== undefined) { clearTimeout(altTimer); altTimer = undefined; }
+    c.alternatives = false; c.background = false;
+  };
+  /** Background search: the player decides on the bar; 15 s without an answer count as a failed pairing. */
+  function armAccept(g: number): void {
     clearWatchdog();
-    watchdog = setTimeout(() => { watchdog = undefined; fail(g, new ConnectError('timeout')); }, QUICK_HANDSHAKE_MS);
+    c.acceptLeft = Math.ceil(QUICK_ACCEPT_MS / 1000);
+    acceptTimer = setInterval(() => {
+      if (g !== gen) return;
+      c.acceptLeft = Math.max(0, (c.acceptLeft ?? 0) - 1);
+      if (c.acceptLeft === 0) fail(g, new QuickUnanswered()); else d.changed();
+    }, 1000);
   }
+  function armWatchdog(g: number, ms = QUICK_HANDSHAKE_MS): void {
+    clearWatchdog();
+    watchdog = setTimeout(() => { watchdog = undefined; fail(g, new ConnectError('timeout')); }, ms);
+  }
+  /** Quick match: this side's player wants the match (foreground: at once; background: pressed SPIELEN), the other side's `accept` is in. */
+  let selfAccepted = false, peerAccepted = false;
   function reset(): void {
     clearWatchdog();
     gen++;
@@ -121,9 +153,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     closeSignaling();
     link?.close(); link = null; linkAlive = false; relinking = false;
     inbox?.dispose(); inbox = null;
-    ready = null;
+    ready = null; selfAccepted = false; peerAccepted = false;
     c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     c.rematch.mine = false; c.quick = false;
+    clearAlternatives();
     searching = false;
   }
   /** Ends the attempt in progress without touching what the screens show. */
@@ -133,7 +166,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     closeSignaling();
     link?.close(); link = null; linkAlive = false;
     inbox?.dispose(); inbox = null;
-    ready = null;
+    ready = null; selfAccepted = false; peerAccepted = false;
   }
   function fail(g: number, e: unknown): void {
     if (g !== gen) return;
@@ -144,12 +177,27 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (lonely) e = new QuickNobody();
       searching = false; clearWatchdog();
       gen++;   // the handshake closed below rejects: that late "closed" must not replace this error
+      if (c.background) { endBackground(e); return; }
     }
     c.phase = 'failed'; c.error = failureOf(e);
     hs?.close(); hs = null;
     closeSignaling();
     link?.close(); link = null; linkAlive = false;
     inbox?.dispose(); inbox = null;
+    d.changed();
+  }
+
+  /** The background search is over: a notice instead of an error screen, the bot match is not touched. */
+  function endBackground(e: unknown): void {
+    hs?.close(); hs = null;
+    closeSignaling();
+    link?.close(); link = null; linkAlive = false;
+    inbox?.dispose(); inbox = null;
+    ready = null;
+    const text = e instanceof QuickUnanswered ? t('online.bg.unanswered') : t(`online.err.${failureOf(e)}`);
+    c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null; c.quick = false;
+    clearAlternatives();
+    d.notify(text);
     d.changed();
   }
 
@@ -251,7 +299,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     hs?.close(); hs = null;
     inbox?.clear();
     c.rematch.mine = false;
-    searching = false; clearWatchdog();
+    searching = false; selfAccepted = false; peerAccepted = false; clearWatchdog(); clearAlternatives();
     startOnline(app, { result, side, channel: l.channel, build: d.build(), now: d.now });
     d.openMatch();
   }
@@ -276,6 +324,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (g !== gen) { l.close(); return; }
     if (searching) armWatchdog(g);
     link = l; watch(g, l);
+    if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
     c.phase = 'connecting'; d.changed();
     const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
     hs = host;
@@ -284,7 +333,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     ready = result; show(result);
     c.phase = 'found'; d.changed();
     showPair(g, l);
-    if (searching) setTimeout(() => { if (g === gen) api.start(); }, QUICK_START_MS);
+    if (!searching) return;
+    if (c.background) armAccept(g);   // the player is in a bot match: they decide on the bar
+    else {
+      armWatchdog(g, QUICK_WAIT_PEER_MS);   // the other side may be in a bot match and take its whole window
+      setTimeout(() => acceptSelf(g), QUICK_START_MS);
+    }
   }
   async function runGuest(g: number, code: string): Promise<void> {
     const l = await connect('guest', code, GUEST_CONNECT_MS, g);
@@ -302,9 +356,31 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     show({ rules: preview.rules, cosmetics: [preview.host, own()] });
     c.phase = 'found'; d.changed();
     showPair(g, l);
+    if (searching && c.background) armAccept(g);   // the player decides on the bar; the host starts after our `accept`
+    else {
+      if (searching) armWatchdog(g, QUICK_WAIT_PEER_MS);
+      l.channel.send({ t: 'accept' });
+    }
     const result = await guest.started;
     if (g !== gen) return;
+    // A host that starts before our player said yes cannot replace their bot match: the pairing counts as failed.
+    if (searching && c.background && !selfAccepted) { fail(g, new HandshakeError('invalid')); return; }
     begin(result, 1, l);
+  }
+
+  /** The host starts a quick match once both players want it. */
+  function tryStart(g: number): void {
+    if (g !== gen || !searching || c.role !== 'host' || c.phase !== 'found' || !selfAccepted || !peerAccepted || !ready || !link || !hs) return;
+    (hs as HandshakeHost).start();
+    begin(ready, 0, link);
+  }
+  /** This side's player wants the match: the guest says so, the host starts as soon as the guest did too. */
+  function acceptSelf(g: number): void {
+    if (g !== gen || !searching || c.phase !== 'found' || selfAccepted) return;
+    selfAccepted = true;
+    armWatchdog(g, QUICK_WAIT_PEER_MS);   // also ends the countdown
+    if (c.role === 'guest') link?.channel.send({ t: 'accept' }); else tryStart(g);
+    d.changed();
   }
 
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
@@ -343,8 +419,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       reset();
       const g = gen;
       c.quick = true; searching = true; quickTries = 0;
+      altTimer = setTimeout(() => { altTimer = undefined; c.alternatives = true; d.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try (`gen` moves on); reset() clears it
       show({ rules: QUICK_RULES, cosmetics: [own(), own()] });
       startQuickAttempt(g);
+    },
+    playBotWhileWaiting() {
+      if (!c.quick || !searching || c.phase !== 'waiting' || c.background) return;
+      c.background = true;
+      d.startBot();
+      d.changed();
     },
     join(code) {
       reset();
@@ -354,6 +437,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       runGuest(g, code).catch(e => fail(g, e));
     },
     start() {
+      if (searching) { acceptSelf(gen); return; }   // quick match: both sides say yes
       if (c.role !== 'host' || c.phase !== 'found' || !ready || !link || !hs) return;
       (hs as HandshakeHost).start();
       begin(ready, 0, link);

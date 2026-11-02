@@ -76,6 +76,9 @@ export interface OnlineView {
     readonly pairType: string | null;
     readonly rematch: { readonly mine: boolean };
     readonly quick: boolean;
+    readonly alternatives: boolean;
+    readonly background: boolean;
+    readonly acceptLeft: number | null;
   };
 }
 
@@ -89,6 +92,8 @@ export interface OnlineActions {
   join(code: string): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
   quick(): void;
+  /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */
+  playBotWhileWaiting(): void;
   /** Host only, once `conn.phase` is `found`: begins the match. */
   start(): void;
   /** After a match: asks for another one; it starts when both asked. */

@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
@@ -10,9 +10,15 @@ const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSPro
 
 interface Side { page: Page; errors: string[] }
 
+/** Contexts `openApp` made; closed after each test, or a page still searching would pair with the next test's quick match. */
+const opened: BrowserContext[] = [];
+test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
+
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
 async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}): Promise<Side> {
-  const page = await (await browser.newContext({ locale: 'de-DE', ...options })).newPage();   // the texts below are German; manual contexts do not take `test.use`
+  const context = await browser.newContext({ locale: 'de-DE', ...options });
+  opened.push(context);
+  const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
   const errors = collectErrors(page);
   await page.goto(APP);
   await page.evaluate(() => localStorage.clear());
@@ -371,6 +377,63 @@ test.describe('online duel in the app', () => {
       await a.page.waitForTimeout(3000);
       for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Suche Gegner …');
       expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('after 20 s: share and bot; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await quick(a.page);
+      await expect(a.page.locator('#os-share')).toBeHidden();
+      await expect(a.page.locator('#os-bot')).toBeHidden();
+      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
+      await expect(a.page.locator('#os-bot')).toBeVisible();
+      await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+
+      await a.page.click('#os-bot');
+      await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
+      await expect(a.page.locator('#online-quick-bar')).toBeVisible();
+      await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
+
+      // The bar takes no focus: Space still makes the blob jump (y falls below its standing height).
+      await a.page.waitForTimeout(4500);   // the 3-2-1
+      const ground = await a.page.evaluate(() => window.__wbDebug!.online.blobY(0));
+      await a.page.keyboard.press('Space');
+      await expect.poll(() => a.page.evaluate(g => window.__wbDebug!.online.blobY(0) < g - 5, ground), { timeout: 2000 }).toBe(true);
+
+      await quick(b.page);
+      await expect(a.page.locator('#oq-text')).toHaveText(/^Ben · \d+ s$/, { timeout: 20_000 });
+      await a.page.click('#oq-play');
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
+      await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+      const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+      expect(sa).toBe(sb);
+      expect(await ticks(a.page)).toBeGreaterThanOrEqual(600);
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('a friend opens ?room=CODE without a profile, finishes the onboarding and is paired; the address loses room', async ({ browser }) => {
+      test.setTimeout(150_000);
+      const a = await openApp(browser, 'Anna', 0);
+      await quick(a.page);
+      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
+      const code = (await a.page.locator('#os-code').textContent())!;
+
+      const context = await browser.newContext({ locale: 'de-DE' });
+      opened.push(context);
+      const page = await context.newPage();
+      const errors = collectErrors(page);
+      await page.goto(`${APP}&room=${code}`);
+      await page.evaluate(() => localStorage.clear());
+      await page.goto(`${APP}&room=${code}`);
+      await shown(page, '#m-onboard');
+      expect(page.url()).toContain(`room=${code}`);
+      await page.fill('#ob-name', 'Ben');
+      await page.click('#ob-go');
+      for (const p of [a.page, page]) await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
+      expect(page.url()).not.toContain('room=');
+      expect(page.url()).toContain('wbdebug=1');
+      expect([...a.errors, ...errors]).toEqual([]);
     });
 
     test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
