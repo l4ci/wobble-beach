@@ -1,3 +1,4 @@
+import { setLang } from '../../../src/i18n';
 import { describe, expect, it } from 'vitest';
 import { shopButton, itemLabel } from '../../../src/ui/screens/shop';
 
@@ -19,4 +20,10 @@ describe('itemLabel', () => {
     expect(itemLabel('cap:rot')).toBe('Kappe (Rot)');
     expect(itemLabel('plain')).toBe('Glatzkopf');
   });
+});
+
+it('names spiky in both shop languages', () => {
+  expect(itemLabel('spiky')).toBe('Stachelig');
+  setLang('en');
+  try { expect(itemLabel('spiky')).toBe('Spiky'); } finally { setLang('de'); }
 });

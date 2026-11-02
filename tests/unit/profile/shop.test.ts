@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buy, buyStatus, shopItems } from '../../../src/profile/shop';
 import { newProfileStats } from '../../../src/profile/model';
 import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById } from '../../../src/data/items';
+import { withItem } from '../../../src/profile/inventory';
+import { resolveSkin } from '../../../src/render/skins/registry';
 import type { Profile } from '../../../src/config/types';
 import { equip } from '../../../src/profile/inventory';
 
@@ -12,6 +14,15 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
 const withGold = (gold: number) => ({ ...newProfileStats(), gold });
 
 describe('shopItems', () => {
+  it('buys and equips the five-spike head through the existing catalog', () => {
+    expect(shopItems().find(i => i.id === 'spiky')).toMatchObject({ slot: 'headShape', price: 150 });
+    const p = profile(), st = withGold(250);
+    buy(p, st, 'spiky');
+    expect(st.gold).toBe(100);
+    expect(p.inventory).toContain('spiky');
+    p.skin = withItem(p.skin, 'spiky');
+    expect(resolveSkin(p.skin).headShape.id).toBe('spiky');
+  });
   it('lists every item except the free ones', () => {
     expect(shopItems().map(i => i.id).sort()).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id).sort());
     expect(shopItems().every(i => i.price > 0)).toBe(true);

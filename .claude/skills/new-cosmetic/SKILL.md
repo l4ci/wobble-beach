@@ -75,3 +75,20 @@ Committe `docs/asset-sheets/<id>.png` und binde es im PR-Body mit der Commit-URL
 ```
 
 Der Bogen gehört in jeden PR, der ein Item oder eine Variante hinzufügt.
+
+## Kopfformen
+
+Kopfformen sind keine Overlay-Teile: in `HEAD_SHAPES` als `HeadShape.arc` und
+in `ITEMS` im Slot `headShape` registrieren, ohne `PARTS`-Eintrag oder Part-Anker.
+`pnpm asset:sheet <kopfform-id> --out docs/asset-sheets/<kopfform-id>.png`
+zeigt die freie Kontur und jedes aktuelle Hut-/Haar-Grundteil in allen sieben
+Zuständen und beiden Richtungen. Δ in jeder Kachel zählt sichtbare Konturpixel
+gegenüber `plain`; die CLI nennt je Teil den schlechtesten Zustand. Alle Bilder
+öffnen und prüfen: sichtbare Kontur bei offenen Bändern/Frisuren ist möglich,
+ein Durchstich durch einen geschlossenen Hut braucht eine konkrete Entscheidung.
+Bestehende Kopfformen bei identischen Eingaben pixelgenau vergleichen.
+Für die bestehenden Konturen und `spiky` prüft
+`node scripts/check-head-shapes.mjs --sheet` echte Canvas-Pixel, radiale Spitzen,
+Füllung, UI-Namen und vollständige Kombinationsabdeckung. Der Test verwendet
+`ROTA_PORT_BASE`; die eingefrorenen Pixel-Hashes nur bei einer beabsichtigten
+Änderung der alten Konturen erneuern.

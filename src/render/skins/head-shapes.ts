@@ -30,4 +30,25 @@ const bumps: HeadShape = {
   },
 };
 
-export const HEAD_SHAPES: Record<string, HeadShape> = { plain, bumps };
+// Five separated radial spikes. Cubic handles follow the circle tangent at each
+// root, so only the apex has a corner. The low crown fits beneath closed hats.
+const spiky: HeadShape = {
+  id: 'spiky',
+  arc(ctx, ux, uy, r) {
+    const point = (a: number, radius = r) => [ux + Math.cos(a) * radius, uy + Math.sin(a) * radius] as const;
+    let from = A0;
+    for (let i = -2; i <= 2; i++) {
+      const a = Math.PI * 1.5 + i * 0.35, start = a - 0.15, end = a + 0.15;
+      const [x0, y0] = point(start), [x1, y1] = point(end), [px, py] = point(a, r + 3);
+      ctx.arc(ux, uy, r, from, start);
+      ctx.bezierCurveTo(x0 - Math.sin(start) * 1.4, y0 + Math.cos(start) * 1.4,
+        px - Math.cos(a) * 2 + Math.sin(a) * 0.8, py - Math.sin(a) * 2 - Math.cos(a) * 0.8, px, py);
+      ctx.bezierCurveTo(px - Math.cos(a) * 2 - Math.sin(a) * 0.8, py - Math.sin(a) * 2 + Math.cos(a) * 0.8,
+        x1 + Math.sin(end) * 1.4, y1 - Math.cos(end) * 1.4, x1, y1);
+      from = end;
+    }
+    ctx.arc(ux, uy, r, from, A1);
+  },
+};
+
+export const HEAD_SHAPES: Record<string, HeadShape> = { plain, bumps, spiky };
