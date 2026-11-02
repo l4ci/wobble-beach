@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRooms, type Member } from '../../../packages/server/src/rooms';
-import { createOnlineService, HOST_WAIT_MS, type OnlineService } from '../../../src/app/online-service';
+import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { checkDeadlines } from '../../../src/game/online';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -188,7 +188,7 @@ async function match() {
   const windowLapses = async () => {
     net.iceOpen = false;
     net.cut('guest'); net.cut('host');
-    await advance(10_100);
+    await advance(60_100, 500);
     expect(phases()).toEqual(['ended', 'ended']);
     expect([host.o.endReason, guest.o.endReason]).toEqual(['disconnected', 'disconnected']);
     await advance(1000);   // the last attempts are over
@@ -256,7 +256,7 @@ describe('reconnect inside the window, the host socket dies', () => {
     const { net, advance, phases } = await match();
     const release = net.killSocket('host', { zombie: true });
     net.cut('guest'); net.cut('host');
-    await advance(3000);
+    await advance(12_000);
     expect(phases()).toEqual(['reconnecting', 'reconnecting']);
     release();
     await advance(1500);
@@ -276,7 +276,7 @@ describe('reconnect inside the window, the guest socket dies', () => {
     const { net, advance, phases } = await match();
     const release = net.killSocket('guest', { zombie: true });
     net.cut('host'); net.cut('guest');
-    await advance(3000);
+    await advance(12_000);
     expect(phases()).toEqual(['reconnecting', 'reconnecting']);
     release();
     await advance(1500);
@@ -290,7 +290,7 @@ describe('reconnect inside the window, both sockets die', () => {
     const release = net.killSocket('host', { zombie: true });
     net.killSocket('guest');
     net.cut('host'); net.cut('guest');
-    await advance(3000);
+    await advance(12_000);
     release();
     await advance(1500);
     expect(phases()).toEqual(['playing', 'playing']);
@@ -322,112 +322,99 @@ describe('reconnect inside the window, both sockets die', () => {
     await advance(2000);
     expect(phases()).toEqual(['playing', 'playing']);
   });
-  it('the room is gone: both end disconnected and the rematch says so', async () => {
+  it('the room is gone: both end disconnected and rematch stays unavailable', async () => {
     const { net, advance, phases, host, guest } = await match();
     net.killSocket('host'); net.killSocket('guest');
     net.cut('host'); net.cut('guest');
-    await advance(10_100);
+    await advance(60_100, 500);
     expect(phases()).toEqual(['ended', 'ended']);
     expect(host.o.endReason).toBe('disconnected');
+    const socketCount = net.sockets.length, pcCount = net.nextPc;
     host.svc.rematch(); guest.svc.rematch();
     await advance(1000);
-    expect([host.c.error, guest.c.error]).toEqual(['room-gone', 'room-gone']);
-    expect(host.c.rematch.mine).toBe(false);
-  });
-});
-
-describe('rematch after the window lapsed', () => {
-  it('a ready heard in the window, the host asks first, the guest 30 s later', async () => {
-    const { host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    host.svc.rematch();
-    await advance(30_000, 500);
     expect(phases()).toEqual(['ended', 'ended']);
-    guest.svc.rematch();
-    await advance(1500);
-    expect(phases()).toEqual(['playing', 'playing']);
+    expect([host.o.connectionAlive, guest.o.connectionAlive]).toEqual([false, false]);
+    expect([host.c.error, guest.c.error]).toEqual([null, null]);
     expect([host.c.rematch.mine, guest.c.rematch.mine]).toEqual([false, false]);
-  });
-  it('the guest asks first, the host 30 s later', async () => {
-    const { host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    guest.svc.rematch();
-    await advance(30_000, 500);
-    expect(phases()).toEqual(['ended', 'ended']);
-    host.svc.rematch();
-    await advance(1500);
-    expect(phases()).toEqual(['playing', 'playing']);
-  });
-  it('both ask at once', async () => {
-    const { host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    host.svc.rematch(); guest.svc.rematch();
-    await advance(1500);
-    expect(phases()).toEqual(['playing', 'playing']);
-  });
-  it('the host asks first and its attempt runs out before the guest asks: the retry finds the guest', async () => {
-    const { host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    host.svc.rematch();
-    await advance(HOST_WAIT_MS + 60_000, 5000);
-    expect(host.c.rematch.mine).toBe(true);
-    expect(host.c.error).toBeNull();
-    guest.svc.rematch();
-    await advance(1500);
-    expect(phases()).toEqual(['playing', 'playing']);
-  });
-  it('the guest asks first, the host socket has died in the meantime and joins later', async () => {
-    const { net, host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    guest.svc.rematch();
-    await advance(1000);
-    net.killSocket('host');
-    await advance(1000);
-    host.svc.rematch();
-    await advance(1500);
-    expect(phases()).toEqual(['playing', 'playing']);
-  });
-  it('the host asks first, the guest socket died and joins when it asks', async () => {
-    const { net, host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    net.killSocket('guest');
-    host.svc.rematch();
-    await advance(5000);
-    guest.svc.rematch();
-    await advance(1500);
-    expect(phases()).toEqual(['playing', 'playing']);
-  });
-  it('a join answered `full` is tried again and gets through once the server freed the slot', async () => {
-    const { net, host, guest, advance, phases, windowLapses } = await match();
-    await windowLapses();
-    const release = net.killSocket('guest', { zombie: true });
-    guest.svc.rematch(); host.svc.rematch();
-    await advance(20_000, 200);
-    expect(phases()).toEqual(['ended', 'ended']);
-    expect([guest.c.rematch.mine, guest.c.error]).toEqual([true, null]);
-    release();
-    await advance(10_000, 200);
-    expect(phases()).toEqual(['playing', 'playing']);
-    expect(net.sockets.filter(s => s.side === 'guest')).toHaveLength(2);   // one new socket, not one per try
+    expect([net.sockets.length, net.nextPc]).toEqual([socketCount, pcCount]);
   });
 });
 
-describe('one side still in its window when the other asks for the rematch', () => {
-  it.each([['host', 'guest'], ['guest', 'host']] as const)('%s asks: the %s stops waiting for frames and can rematch', async (asker, other) => {
+describe('new room after the reconnect window lapsed', () => {
+  it.each([['host', 'guest'], ['guest', 'host']] as const)('%s asks first, %s 30 s later: neither can restart the disconnected match', async (first, second) => {
+    const t = await match();
+    await t.windowLapses();
+    const sockets = t.net.sockets.length, pcs = t.net.nextPc;
+    t[first].svc.rematch();
+    await t.advance(30_000, 500);
+    expect(t.phases()).toEqual(['ended', 'ended']);
+    t[second].svc.rematch();
+    await t.advance(1500);
+    expect(t.phases()).toEqual(['ended', 'ended']);
+    expect([t.host.c.rematch.mine, t.guest.c.rematch.mine]).toEqual([false, false]);
+    expect([t.host.o.connectionAlive, t.guest.o.connectionAlive]).toEqual([false, false]);
+    expect([t.net.sockets.length, t.net.nextPc]).toEqual([sockets, pcs]);
+  });
+
+  it('both ask at once: no reconnect attempt or late resurrection, however long they wait', async () => {
+    const { net, host, guest, advance, phases, windowLapses } = await match();
+    await windowLapses();
+    const sockets = net.sockets.length, pcs = net.nextPc;
+    host.svc.rematch(); guest.svc.rematch();
+    await advance(120_000, 1000);
+    expect(phases()).toEqual(['ended', 'ended']);
+    expect([host.c.rematch.mine, guest.c.rematch.mine]).toEqual([false, false]);
+    expect([host.o.endReason, guest.o.endReason]).toEqual(['disconnected', 'disconnected']);
+    expect([net.sockets.length, net.nextPc]).toEqual([sockets, pcs]);
+  });
+
+  it.each(['host', 'guest'] as const)('a dead %s signaling socket is not reopened for rematch', async side => {
+    const t = await match();
+    await t.windowLapses();
+    t.net.killSocket(side);
+    const sockets = t.net.sockets.length, pcs = t.net.nextPc;
+    t.host.svc.rematch(); t.guest.svc.rematch();
+    await t.advance(10_000, 200);
+    expect(t.phases()).toEqual(['ended', 'ended']);
+    expect([t.host.c.rematch.mine, t.guest.c.rematch.mine]).toEqual([false, false]);
+    expect([t.net.sockets.length, t.net.nextPc]).toEqual([sockets, pcs]);
+  });
+
+  it.each(['host', 'guest'] as const)('freeing a zombie %s signaling seat after expiry cannot revive the match', async side => {
+    const t = await match();
+    await t.windowLapses();
+    const release = t.net.killSocket(side, { zombie: true });
+    const sockets = t.net.sockets.length, pcs = t.net.nextPc;
+    t.host.svc.rematch(); t.guest.svc.rematch();
+    await t.advance(20_000, 200);
+    release();
+    await t.advance(10_000, 200);
+    expect(t.phases()).toEqual(['ended', 'ended']);
+    expect([t.host.c.rematch.mine, t.guest.c.rematch.mine]).toEqual([false, false]);
+    expect([t.net.sockets.length, t.net.nextPc]).toEqual([sockets, pcs]);
+  });
+});
+
+describe('one side still in its reconnect window after the other expired', () => {
+  it.each([['host', 'guest'], ['guest', 'host']] as const)('%s cannot rematch or revive the %s still waiting for frames', async (asker, other) => {
     const t = await match();
     t.net.iceOpen = false;
     t.net.cut(asker);
-    await t.advance(10_200);   // the asker's window is over, the other side has not noticed yet
+    await t.advance(60_200, 500);
     expect(t[asker].o.phase).toBe('ended');
+    expect(t[other].o.phase).toBe('playing');
     t.net.iceOpen = true;
     t.net.cut(other);
     await t.advance(1000);
     t[asker].svc.rematch();
     await t.advance(1500);
-    expect(t[other].o.phase).toBe('ended');
-    expect(t[other].o.endReason).toBe('disconnected');
+    expect(t[asker].o.phase).toBe('ended');
+    expect(t[other].o.phase).toBe('reconnecting');
     t[other].svc.rematch();
-    await t.advance(1500);
-    expect(t.phases()).toEqual(['playing', 'playing']);
+    await t.advance(60_000, 500);
+    expect(t.phases()).toEqual(['ended', 'ended']);
+    expect([t.host.o.endReason, t.guest.o.endReason]).toEqual(['disconnected', 'disconnected']);
+    expect([t.host.c.rematch.mine, t.guest.c.rematch.mine]).toEqual([false, false]);
+    expect([t.host.o.connectionAlive, t.guest.o.connectionAlive]).toEqual([false, false]);
   });
 });

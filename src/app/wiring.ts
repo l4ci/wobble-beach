@@ -54,7 +54,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, refreshProfileButton,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
@@ -96,6 +96,7 @@ export function wire(): Wired {
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, mathRng, fx.particles, x, y, color, n),
     sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
+    onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
     onNextSet: () => { G.pickBallStyle(app, mathRng, BALL_STYLES.length); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
@@ -123,7 +124,7 @@ export function wire(): Wired {
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
       notify: text => toast(text),
     });
-    return { host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
+    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
   const router = new ScreenRouter();
@@ -242,7 +243,7 @@ export function wire(): Wired {
     sceneFxAt: scene.sceneFxAt,
   });
   const frame = createFrame({
-    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
+    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { if (S.mode === 'online' && S.online.phase === 'ended' && menu.menuOpen()) menu.closeMenu(); onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

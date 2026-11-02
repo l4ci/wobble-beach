@@ -12,8 +12,8 @@ export interface OnlineEndModel { visible: boolean; note: string; rematchLabel: 
 export function endModel(mode: string, v: OnlineView): OnlineEndModel {
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
-  const note = error ? onlineErrorText(error) : v.message;
-  if (error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: error === 'room-gone'};
+  const note = v.message || (error ? onlineErrorText(error) : '');
+  if (!v.connectionAlive || error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true };
   if (rematch.mine) return { visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false};
   return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false};
 }
@@ -33,7 +33,9 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
   applyI18n(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
-  rematch.addEventListener('click', () => ctx.actions.online.rematch());
+  rematch.addEventListener('click', () => {
+    if (!endModel(ctx.session.mode, ctx.query.online).rematchDisabled) ctx.actions.online.rematch();
+  });
   newRoom.addEventListener('click', () => {
     const rules = ctx.query.online.rules;
     ctx.actions.online.leave(); ctx.actions.exitToMenu();
@@ -51,6 +53,7 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
       if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
       if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
       if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;
+      rematch.hidden = m.newRoom;
       if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     },
   };

@@ -7,8 +7,25 @@ export type RejectReason = 'version' | 'invalid';
 /** Why a side stopped sampling: it opened the pause menu, or the window lost focus. */
 export type PauseReason = 'menu' | 'focus';
 
+export interface PauseAccount { reason: PauseReason | null; used: number; elapsed: number; seq: number }
+export interface PauseSnapshot { serial: number; rev: number; accounts: [PauseAccount, PauseAccount]; point: boolean }
+export interface PauseTerminal { id: number; winner: 0 | 1 | null; reason: 'forfeit' | 'scoreless' | 'simultaneous' }
+export type PauseWire = { match: number } & (
+  | { t: 'pause-intent'; seq: number; reason: PauseReason | null; point: boolean }
+  | ({ t: 'pause-state' } & PauseSnapshot)
+  | { t: 'pause-state-ack'; rev: number; seq: number; point: boolean }
+  | { t: 'pause-point' }
+  | { t: 'pause-sync'; seq: number; reason: PauseReason | null; point: boolean; serial: number; reply?: boolean; result?: PauseTerminal | null }
+  | { t: 'pause-end-request'; rev: number; seq: number }
+  | { t: 'pause-expire'; rev: number; seq: number }
+  | { t: 'pause-prepare'; rev: number; result: PauseTerminal }
+  | { t: 'pause-accept'; rev: number }
+  | { t: 'pause-commit'; result: PauseTerminal }
+);
+
 /** Everything two lockstep peers say to each other: plain, structured-cloneable objects. */
 export type NetMsg =
+  | PauseWire
   | { t: 'input'; tick: number; frame: InputFrame }
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }
@@ -22,16 +39,15 @@ export type NetMsg =
   | { t: 'accept' }
   /** Host to guest, last handshake message: the match begins, inputs are delayed by `delay` frames. */
   | { t: 'start'; delay: number }
-  /** This side stops sampling; the other waits in the lockstep. The match phase is not touched (it is in the checksum). */
+  /** Legacy transport messages; current matches accept only the bound, ordered PauseWire controls. */
   | { t: 'pause'; reason: PauseReason }
   | { t: 'resume' }
   /**
-   * This side gives up (or ran out of patience with a long pause): the match ends for both, without statistics.
-   * `lapsed`: its reconnect window is already over, and the link is up again only for the rematch it asked for.
+   * This side gives up without statistics. Unbound legacy messages are ignored.
    */
-  | { t: 'leave'; lapsed?: boolean }
+  | { t: 'leave'; match?: number; lapsed?: boolean }
   /**
    * First message on a new link after a loss: `next` = the next tick this side runs, `verified` = its `verifiedThrough`,
-   * `pause` = whether it is paused (a `pause` or `resume` may have been lost). The other side then sends what is missing.
+   * The other side sends missing frames; PauseWire reconciles control state separately.
    */
-  | { t: 'sync'; next: number; verified?: number; pause?: PauseReason | null };
+  | { t: 'sync'; match?: number; next: number; verified?: number; pause?: PauseReason | null };

@@ -11,7 +11,7 @@ afterEach(() => setLang('de'));
 const rules = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } as const;
 const customRules = { ...rules, custom: { ...CUSTOM_DEFAULT, on: true } };
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
-  side: 0, rules, cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
+  side: 0, rules, cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
   ...rest,
 });
@@ -29,7 +29,7 @@ describe('Online-Texte folgen der Sprache', () => {
     expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' })).title).toBe('Waiting for opponent');
     expect(ruleLabels({ ...rules, setsMode: 1 })).toEqual(['Turbo', '1 set']);
     expect(pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 7 }))).toBe('Connection lost – 7 s left');
-    expect(pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'focus' }))).toBe('Opponent paused (switched away)');
+    expect(pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'focus' }))).toBe('Opponent paused (switched away) · Match ends automatically in 60 s · Your pause budget: 30 s');
   });
   it('en: kein deutscher Rest im Bildschirmtext', () => {
     setLang('en');
