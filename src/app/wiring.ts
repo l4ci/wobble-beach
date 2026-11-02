@@ -116,7 +116,7 @@ export function wire(): Wired {
       openMatch: () => { menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
     });
-    return { host: r => svc().host(r), join: c => svc().join(c), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave() };
+    return { host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave() };
   }
 
   const router = new ScreenRouter();

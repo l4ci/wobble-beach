@@ -50,16 +50,17 @@ export function statusModel(v: OnlineView): StatusModel {
       return { ...base, title: onlineErrorText(error), canReload: error === 'version' };
     }
     case 'waiting':
+      if (conn.quick) return { ...base, title: t('online.status.searching') };
       return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null };
     case 'connecting':
-      return { ...base, title: t('online.status.connecting'), detail: host ? '' : t('online.status.room', { code: conn.code }) };
+      return { ...base, title: t('online.status.connecting'), detail: host || conn.quick ? '' : t('online.status.room', { code: conn.code }) };
     case 'found':
       return {
         ...base, title: t('online.status.found'),
-        detail: host ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
-        code: host ? conn.code || null : null,
+        detail: host || conn.quick ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
+        code: host && !conn.quick ? conn.code || null : null,
         players: v.cosmetics.map(c => ({ name: c.name, color: c.color })),
-        rules: ruleLabels(v.rules), link: linkLabel(conn.pairType), canStart: host,
+        rules: ruleLabels(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
       };
     default:
       return base;

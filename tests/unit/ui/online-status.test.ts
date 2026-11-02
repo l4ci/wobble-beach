@@ -12,7 +12,7 @@ import { linkLabel, ruleLabels, statusModel } from '../../../src/ui/screens/onli
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, message: '',
-  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, ...over },
+  conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, ...over },
   ...rest,
 });
 

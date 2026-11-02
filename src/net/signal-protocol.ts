@@ -5,7 +5,9 @@ export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH };
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
 export type SignalRole = 'host' | 'guest';
-export type SignalErrorCode = 'not-found' | 'full' | 'too-large' | 'bad-request';
+export type SignalErrorCode = 'not-found' | 'full' | 'too-large' | 'bad-request' | 'queue-full';
+/** Longest build id a `quick` message may carry. */
+export const SIGNAL_BUILD_MAX = 64;
 
 /** What one side tells the other while they look for a route: a session description or an ICE candidate. */
 export type SignalPayload =
@@ -23,6 +25,8 @@ export type SignalPayload =
 export type ClientMsg =
   | { t: 'create' }
   | { t: 'join'; code: string }
+  /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
+  | { t: 'quick'; build: string }
   | { t: 'signal'; data: SignalPayload }
   | { t: 'leave' };
 
@@ -47,7 +51,7 @@ function isPayload(v: unknown): v is SignalPayload {
   return v.kind === 'ice' && 'candidate' in v;
 }
 
-/** The client message in `raw`, or null when it is not JSON or not one of the four shapes. */
+/** The client message in `raw`, or null when it is not JSON or not one of the five shapes. */
 export function parseClientMsg(raw: string): ClientMsg | null {
   let v: unknown;
   try { v = JSON.parse(raw); } catch { return null; }
@@ -55,6 +59,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   switch (v.t) {
     case 'create': case 'leave': return { t: v.t };
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code } : null;
+    case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build } : null;
     case 'signal': return isPayload(v.data) ? { t: 'signal', data: v.data } : null;
     default: return null;
   }
@@ -70,7 +75,7 @@ export function parseServerMsg(raw: string): ServerMsg | null {
     case 'room': return typeof v.code === 'string' ? { t: 'room', code: v.code } : null;
     case 'joined': return typeof v.code === 'string' && (v.role === 'host' || v.role === 'guest') ? { t: 'joined', code: v.code, role: v.role } : null;
     case 'signal': return isPayload(v.data) ? { t: 'signal', data: v.data } : null;
-    case 'error': return v.code === 'not-found' || v.code === 'full' || v.code === 'too-large' || v.code === 'bad-request' ? { t: 'error', code: v.code } : null;
+    case 'error': return v.code === 'not-found' || v.code === 'full' || v.code === 'too-large' || v.code === 'bad-request' || v.code === 'queue-full' ? { t: 'error', code: v.code } : null;
     default: return null;
   }
 }

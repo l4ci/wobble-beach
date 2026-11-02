@@ -32,8 +32,8 @@ export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' 
 export type OnlineEnd = 'over' | 'desync' | 'abandoned' | 'disconnected' | 'left';
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `other` = anything else. */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'other';
+/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
 
 /** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
@@ -46,6 +46,8 @@ export interface OnlineConn {
   pairType: string | null;
   /** After a match: whether this side asked for a rematch (the other side's ask only shows as the start). */
   rematch: { mine: boolean };
+  /** Quick match: the opponent is found by the server, not by a code; `waiting` then means searching. */
+  quick: boolean;
 }
 
 /**
@@ -101,7 +103,7 @@ export function createOnlineState(): OnlineState {
   return {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
-    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false } },
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, now: () => 0,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectLeft: 0, stopControl: null,

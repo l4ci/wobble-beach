@@ -11,7 +11,7 @@ const SWEEP_EVERY_MS = 10_000;
  * members. Takes no device token; connections are limited per IP.
  */
 export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }): void {
-  const rooms = createRooms(clock);
+  const rooms = createRooms({ ...clock, quickKeys: limits.signalQuickKeys });
   const sockets = new Map<Member, { close(code: number, reason: string): void }>();
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
@@ -54,6 +54,14 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member);
           if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role });
+          break;
+        }
+        case 'quick': {
+          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
+          const r = rooms.quick(member, msg.build);
+          if ('error' in r) fail(r.error);
+          else if (r.waiting) member.send({ t: 'room', code: r.code });
+          else member.send({ t: 'joined', code: r.code, role: r.role });
           break;
         }
         case 'signal':

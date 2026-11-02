@@ -8,7 +8,11 @@ export const deOnline = {
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Raum-Code',
   'online.join.go': 'BEITRETEN',
+  'online.quick.title': 'Quick-Match',
+  'online.quick.hint': 'Spiele gegen den Nächsten, der sucht. Normal, ein Satz.',
+  'online.quick.go': 'GEGNER SUCHEN',
   // ----- Status -----
+  'online.status.searching': 'Suche Gegner …',
   'online.status.waiting': 'Warte auf Gegner',
   'online.status.shareCode': 'Gib diesen Code weiter:',
   'online.status.creating': 'Raum wird erstellt …',
@@ -27,6 +31,8 @@ export const deOnline = {
   'online.err.version': 'Andere Version – Seite neu laden',
   'online.err.closed': 'Der Gegner hat die Verbindung beendet',
   'online.err.room-gone': 'Raum nicht mehr da',
+  'online.err.queue-full': 'Gerade zu viel los – versuch es später noch mal',
+  'online.err.nobody': 'Gerade ist niemand da',
   'online.err.other': 'Verbindung fehlgeschlagen',
   // ----- Regeln des Hosts (Gast sieht sie nur) -----
   'online.rule.turbo': 'Turbo',

@@ -20,6 +20,8 @@ export interface Limits {
   signalBytesPerMinutePerIp: number;
   /** `join` attempts one /signal connection may make per minute, successful or not (a guessing budget for room codes). */
   signalJoinsPerMinute: number;
+  /** Distinct build ids that may wait in the quick-match queue at once (`queue-full` above). */
+  signalQuickKeys: number;
   /** Documents (tombstones included) one device may keep (507 above). */
   maxDocsPerDevice: number;
   /** Stored bytes (keys plus bodies) one device may keep (507 above). */
@@ -29,7 +31,7 @@ export interface Limits {
 }
 
 export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
-  signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10,
+  signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalQuickKeys: 64,
   maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000,
 };
 
@@ -44,6 +46,7 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   signalMessagesPerMinutePerIp: 'SIGNAL_MESSAGES_PER_MINUTE_PER_IP',
   signalBytesPerMinutePerIp: 'SIGNAL_BYTES_PER_MINUTE_PER_IP',
   signalJoinsPerMinute: 'SIGNAL_JOINS_PER_MINUTE',
+  signalQuickKeys: 'SIGNAL_QUICK_KEYS',
   maxDocsPerDevice: 'MAX_DOCS_PER_DEVICE',
   maxBytesPerDevice: 'MAX_BYTES_PER_DEVICE',
   maxDevices: 'MAX_DEVICES',

@@ -107,6 +107,46 @@ describe('GET /signal', () => {
     await expect(connect(a)).rejects.toThrow();
   });
 
+  describe('quick match', () => {
+    it('opens a room for the first seeker and seats the second as guest', async () => {
+      const a = await start();
+      const first = await connect(a), second = await connect(a);
+      first.send({ t: 'quick', build: 'b1' });
+      const room = (await first.next()) as { t: string; code: string };
+      expect(room).toMatchObject({ t: 'room' });
+      second.send({ t: 'quick', build: 'b1' });
+      expect(await second.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' });
+      expect(await first.next()).toEqual({ t: 'peer-joined' });
+    });
+
+    it('rejects a build of 65 characters with bad-request', async () => {
+      const a = await start();
+      const c = await connect(a);
+      c.send({ t: 'quick', build: 'x'.repeat(65) });
+      expect(await c.next()).toEqual({ t: 'error', code: 'bad-request' });
+    });
+
+    it('counts quick against the join budget together with join', async () => {
+      const a = await start({ signalJoinsPerMinute: 2 });
+      const c = await connect(a);
+      c.send({ t: 'join', code: 'ZZZZ' });
+      expect(await c.next()).toEqual({ t: 'error', code: 'not-found' });
+      c.send({ t: 'quick', build: 'b1' });
+      expect(await c.next()).toMatchObject({ t: 'room' });
+      c.send({ t: 'quick', build: 'b2' });
+      expect(await c.closed).toBe(1008);
+    });
+
+    it('leaves the room flow by code unchanged', async () => {
+      const a = await start();
+      const host = await connect(a), guest = await connect(a);
+      host.send({ t: 'create' });
+      const { code } = (await host.next()) as { code: string };
+      guest.send({ t: 'join', code });
+      expect(await guest.next()).toEqual({ t: 'joined', code, role: 'guest' });
+    });
+  });
+
   describe('budgets of an accepted socket', () => {
     it('closes a connection that sends more messages per minute than allowed', async () => {
       const a = await start({ signalMessagesPerMinute: 3 });

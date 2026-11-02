@@ -294,4 +294,60 @@ test.describe('online duel in the app', () => {
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
   }
+
+  test.describe('quick match', () => {
+    const wobble = (page: Page, name: string) => page.evaluate(n => {
+      const id = (JSON.parse(localStorage.getItem('bv.identities')!) as { id: string }[])[0]!.id;
+      const st = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as { wins?: number; losses?: number };
+      return { name: n, wins: st.wins ?? 0, losses: st.losses ?? 0 };
+    }, name);
+    const quick = async (page: Page) => { await openLobby(page); await page.click('#ol-quick'); };
+
+    test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await quick(a.page);
+      await expect(a.page.locator('#os-title')).toHaveText('Suche Gegner …');
+      await quick(b.page);
+      for (const p of [a.page, b.page]) {
+        await expect(p.locator('#os-start')).toBeHidden();
+        await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
+      }
+      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+      const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+      expect(sa).toBe(sb);
+
+      for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([14, 0]));
+      for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 90_000 });
+      const [ra, rb] = await Promise.all([wobble(a.page, 'a'), wobble(b.page, 'b')]);
+      expect([ra.wins + rb.wins, ra.losses + rb.losses]).toEqual([1, 1]);
+      expect(ra.wins + ra.losses).toBe(1);
+
+      await a.page.click('#oe-rematch');
+      await b.page.click('#oe-rematch');
+      for (const p of [a.page, b.page]) {
+        await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
+        await expect.poll(() => phase(p)).toBe('playing');
+      }
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('two sides on different builds keep searching', async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      await b.page.evaluate(() => window.__wbDebug!.online.setBuild('other-build'));
+      await quick(a.page); await quick(b.page);
+      await a.page.waitForTimeout(3000);
+      for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Suche Gegner …');
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0, { hasTouch: true, viewport: { width: 844, height: 390 } });
+      await openLobby(a.page);
+      for (const sel of ['#ol-quick', '#ol-join']) {
+        await a.page.locator(sel).scrollIntoViewIfNeeded();
+        await expect(a.page.locator(sel)).toBeInViewport();
+      }
+      expect(a.errors).toEqual([]);
+    });
+  });
 });

@@ -4,6 +4,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
+import type { NetMsg } from '../../../src/net/protocol';
 import { handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
@@ -110,3 +111,90 @@ describe('a stale reconnect', () => {
     expect(app.session.online.conn.role).toBe('host');
   });
 });
+
+describe('quick match', () => {
+  /** A quick host whose link is up and whose handshake completed: `found`, waiting for the auto start. */
+  async function foundHost() {
+    const t = setup();
+    t.svc.quick();
+    t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    const ch = link.channel as ReturnType<typeof handChannel>;
+    const hello = ch.sent[0] as Extract<NetMsg, { t: 'hello' }>;
+    ch.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+    for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    await flush();
+    return { ...t, link, ch };
+  }
+
+  it('sends its own build id and plays the quick rules', async () => {
+    const { svc, attempts, app } = setup();
+    svc.quick();
+    expect(attempts[0]!.opts).toMatchObject({ role: 'quick', quick: { build: 'b', pairedTimeoutMs: 15_000 } });
+    expect(app.session.online.conn).toMatchObject({ phase: 'waiting', quick: true });
+    expect(app.session.online.rules).toMatchObject({ mode: 'online', turbo: false, setsMode: 1 });
+  });
+
+  it('starts the host 1500 ms after found, not before', async () => {
+    const { app, ch } = await foundHost();
+    expect(app.session.online.conn.phase).toBe('found');
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+  });
+
+  it('opens a new socket and tries again, without a message, when the link drops in found', async () => {
+    const { app, svc, attempts, sockets, link } = await foundHost();
+    link.drop();
+    await flush();
+    expect(sockets).toHaveLength(2);
+    expect(attempts).toHaveLength(2);
+    expect(sockets[0]!.closeCalled).toBe(true);
+    expect(app.session.online.conn).toMatchObject({ phase: 'waiting', error: null });
+    svc.leave();
+  });
+
+  it('fails after three failed pairings with the last error and exactly three sockets', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    for (let i = 0; i < 3; i++) {
+      sockets[i]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+      attempts[i]!.reject(new ConnectError('timeout'));
+      await flush();
+    }
+    expect(sockets).toHaveLength(3);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
+  });
+
+  it('says nobody is there when the socket closes while waiting', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'nobody' });
+  });
+
+  it('shows queue-full without trying again', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    attempts[0]!.reject(new ConnectError('queue-full'));
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(app.session.online.conn.error).toBe('queue-full');
+  });
+
+  it('ignores a late result after leave()', async () => {
+    const { app, svc, attempts, sockets } = setup();
+    svc.quick();
+    svc.leave();
+    attempts[0]!.reject(new ConnectError('timeout'));
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(app.session.online.conn).toMatchObject({ phase: 'idle', error: null, quick: false });
+  });
+});
+
