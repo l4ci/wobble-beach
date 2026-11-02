@@ -1,5 +1,5 @@
 import { PALETTES } from '../../data/colors';
-import type { FaceKind } from '../../game/faces';
+import type { FaceKind } from './face';
 import type { EyeStyle, PartFrame } from './types';
 
 type Ctx = CanvasRenderingContext2D;

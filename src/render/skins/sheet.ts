@@ -1,8 +1,7 @@
 import { PALETTES } from '../../data/colors';
 import { ITEMS, type Item } from '../../data/items';
-import type { FaceKind } from '../../game/faces';
 import { buildBodyPath } from './body';
-import { drawFace } from './face';
+import { drawFace, type FaceKind } from './face';
 import { fitViolations, SLOT_FRAMES, type Box } from './fit';
 import { anchorFrames, blobGeometry } from './geometry';
 import { HEAD_SHAPES } from './head-shapes';

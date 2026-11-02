@@ -1,6 +1,6 @@
 import type { Palette } from '../../data/colors';
 import type { Tint } from '../../data/items';
-import type { FaceKind } from '../../game/faces';
+import type { FaceKind } from './face';
 
 export type Anchor = 'hair' | 'head-top' | 'eye-line' | 'mouth' | 'waist';
 
