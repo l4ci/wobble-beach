@@ -67,6 +67,9 @@ describe('handshake', () => {
     ['points 1000', m => ({ ...m, rules: { ...m.rules, custom: { ...m.rules.custom, points: 1000 } } })],
     ['40-char name', m => ({ ...m, cosmetics: { ...m.cosmetics, name: 'x'.repeat(40) } })],
     ['parts as number', m => ({ ...m, cosmetics: { ...m.cosmetics, skin: { id: 'bumps', parts: 5 } } })],
+    ['ballStyle 14 (one past the last)', m => ({ ...m, ballStyle: 14 })],
+    ['ballStyle 20', m => ({ ...m, ballStyle: 20 })],
+    ['ballStyle -1', m => ({ ...m, ballStyle: -1 })],
     ['mode bot', m => ({ ...m, rules: { ...m.rules, mode: 'bot' } })],
   ];
   for (const [label, mutate] of bad) {
@@ -99,5 +102,71 @@ describe('handshake', () => {
     expect(dup.host_.value).toEqual(plain.host_.value);
     expect(dup.started.value).toEqual(plain.started.value);
     expect(dup.sent.filter(m => m.t === 'ping').length).toBe(5);
+  });
+
+  it('close() before hello rejects both sides with closed and blocks start', async () => {
+    const link = fakeLink({ seed: 1, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
+    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, ballStyle: 0, cosmetics: HOST_COS, now: () => 0, tickMs: TICK });
+    const guest = guestHandshake({ channel: link.ends[1], build: 'aaa', cosmetics: GUEST_COS });
+    host.close(); guest.close(); host.close(); guest.close();
+    await expect(host.result).rejects.toMatchObject({ reason: 'closed' });
+    await expect(guest.preview).rejects.toMatchObject({ reason: 'closed' });
+    await expect(guest.started).rejects.toMatchObject({ reason: 'closed' });
+    expect(() => host.start()).toThrow();
+  });
+
+  it('close() during rtt measurement rejects the host result and the guest started', async () => {
+    const s = setup();
+    await s.pump(3);
+    expect(s.preview.done).toBe(true);
+    expect(s.host_.done).toBe(false);
+    s.host.close(); s.guest.close();
+    await s.pump(1);
+    expect(s.host_.error).toMatchObject({ reason: 'closed' });
+    expect(s.started.error).toMatchObject({ reason: 'closed' });
+    expect(s.preview.error).toBeUndefined();
+    expect(() => s.host.start()).toThrow();
+  });
+
+  it('close() after readiness keeps the result but blocks start', async () => {
+    const s = setup();
+    await s.pump();
+    expect(s.host_.done).toBe(true);
+    s.host.close(); s.host.close();
+    expect(() => s.host.start()).toThrow();
+    await s.pump(5);
+    expect(s.sent.some(m => m.t === 'start')).toBe(false);
+    expect(s.host_.error).toBeUndefined();
+    s.guest.close();
+    await s.pump(1);
+    expect(s.started.error).toMatchObject({ reason: 'closed' });
+  });
+
+  it('results come from the transmitted snapshot, not live inputs or the returned preview', async () => {
+    const rules: RuleInputs = { ...RULES, custom: { ...RULES.custom } };
+    const hostCos: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] } };
+    const guestCos: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] } };
+    const opts = { channel: undefined as never, build: 'aaa', rules, seed: 12345, ballStyle: 3, cosmetics: hostCos, now: () => clock, tickMs: TICK };
+    const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
+    let clock = 0;
+    const host = hostHandshake({ ...opts, channel: link.ends[0] });
+    const gOpts = { channel: link.ends[1], build: 'aaa', cosmetics: guestCos };
+    const guest = guestHandshake(gOpts);
+    const pump = async (n: number) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
+    await pump(2);
+    const preview = await guest.preview;
+    // mutate everything between phases
+    rules.turbo = true; rules.custom.points = 20; opts.seed = 1; opts.ballStyle = 9; hostCos.name = 'Mutant'; hostCos.skin.parts.push('evil');
+    guestCos.name = 'Mutant2'; guestCos.skin.parts.push('evil');
+    preview.rules.turbo = true; preview.rules.custom.points = 99; preview.host.skin.parts.push('evil');
+    await pump(40);
+    host.start();
+    await pump(5);
+    const [h, g] = [await host.result, await guest.started];
+    expect(g).toEqual(h);
+    expect(h.rules).toEqual(RULES);
+    expect(h.seed).toBe(12345);
+    expect(h.ballStyle).toBe(3);
+    expect(h.cosmetics).toEqual([HOST_COS, GUEST_COS]);
   });
 });
