@@ -69,6 +69,8 @@ const LEAVE_GRACE_MS = 300;
 const QUICK_START_MS = 1500;
 /** Quick match: pairings tried before the last error is shown. */
 const QUICK_TRIES = 3;
+/** Quick match: from the open link, the handshake and the auto start have this long; a silent stranger counts as a failed pairing. */
+const QUICK_HANDSHAKE_MS = 15_000;
 
 export interface OnlineService extends OnlineActions {
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
@@ -102,7 +104,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
   let inbox: HelloInbox | null = null;
 
+  /** Quick match: ends an attempt whose link opened but never became a match. */
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  const clearWatchdog = (): void => { if (watchdog !== undefined) { clearTimeout(watchdog); watchdog = undefined; } };
+  function armWatchdog(g: number): void {
+    clearWatchdog();
+    watchdog = setTimeout(() => { watchdog = undefined; fail(g, new ConnectError('timeout')); }, QUICK_HANDSHAKE_MS);
+  }
   function reset(): void {
+    clearWatchdog();
     gen++;
     hs?.close(); hs = null;
     closeSignaling();
@@ -115,6 +125,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Ends the attempt in progress without touching what the screens show. */
   function dropAttempt(): void {
+    clearWatchdog();
     hs?.close(); hs = null;
     closeSignaling();
     link?.close(); link = null; linkAlive = false;
@@ -128,7 +139,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const retry = !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quickTries < QUICK_TRIES;
       if (retry) { const next = ++gen; dropAttempt(); startQuickAttempt(next); return; }
       if (lonely) e = new QuickNobody();
-      searching = false;
+      searching = false; clearWatchdog();
+      gen++;   // the handshake closed below rejects: that late "closed" must not replace this error
     }
     c.phase = 'failed'; c.error = failureOf(e);
     hs?.close(); hs = null;
@@ -236,7 +248,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     hs?.close(); hs = null;
     inbox?.clear();
     c.rematch.mine = false;
-    searching = false;
+    searching = false; clearWatchdog();
     startOnline(app, { result, side, channel: l.channel, now: d.now });
     d.openMatch();
   }
@@ -259,6 +271,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   async function hostLink(g: number, l: PeerLink, rules: RuleInputs): Promise<void> {
     if (g !== gen) { l.close(); return; }
+    if (searching) armWatchdog(g);
     link = l; watch(g, l);
     c.phase = 'connecting'; d.changed();
     const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
@@ -276,6 +289,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   async function guestLink(g: number, l: PeerLink): Promise<void> {
     if (g !== gen) { l.close(); return; }
+    if (searching) armWatchdog(g);
     link = l; watch(g, l);
     inbox = bufferHello(l.channel);
     const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own() });

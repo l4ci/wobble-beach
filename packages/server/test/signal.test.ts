@@ -10,12 +10,13 @@ import { memoryStore } from '../src/memory-store';
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
-async function start(limits?: Partial<Limits>) {
+async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number }) {
   app = await buildApp({
     store: memoryStore(),
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
+    signal,
   });
   await app.ready();
   return app;
@@ -135,6 +136,18 @@ describe('GET /signal', () => {
       expect(await c.next()).toMatchObject({ t: 'room' });
       c.send({ t: 'quick', build: 'b2' });
       expect(await c.closed).toBe(1008);
+    });
+
+    it('closes the socket of a seeker that a later quick expired, before the timer ran', async () => {
+      let now = 0;
+      const a = await start({}, { now: () => now, idleMs: 1000 });
+      const first = await connect(a), second = await connect(a);
+      first.send({ t: 'quick', build: 'b1' });
+      await first.next();
+      now = 1000;
+      second.send({ t: 'quick', build: 'b1' });
+      expect(await second.next()).toMatchObject({ t: 'room' });
+      expect(await first.closed).toBe(1000);
     });
 
     it('leaves the room flow by code unchanged', async () => {

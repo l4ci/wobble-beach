@@ -196,5 +196,39 @@ describe('quick match', () => {
     expect(sockets).toHaveLength(1);
     expect(app.session.online.conn).toMatchObject({ phase: 'idle', error: null, quick: false });
   });
+
+  it('counts a silent host stranger (link open, no welcome) as a failed pairing after 15 s, three times, then no-direct', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    for (let i = 0; i < 3; i++) {
+      attempts[i]!.opts.quick!.onSeat('host', 'ABCD');
+      attempts[i]!.resolve(fakeLink());
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(app.session.online.conn.phase).not.toBe('failed');
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(sockets).toHaveLength(3);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
+  });
+
+  it('does the same for a silent guest stranger (link open, no hello)', async () => {
+    const { app, attempts, sockets, svc } = setup();
+    svc.quick();
+    attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    attempts[0]!.resolve(fakeLink());
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sockets).toHaveLength(2);
+    expect(app.session.online.conn).toMatchObject({ phase: 'waiting', error: null });
+  });
+
+  it('cancels the watchdog once the match starts and on leave()', async () => {
+    const { app, svc, ch } = await foundHost();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ch.sent.some(m => m.t === 'start')).toBe(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(app.session.online.conn.phase).toBe('found');
+    expect(app.session.online.conn.error).toBeNull();
+    svc.leave();
+  });
 });
 

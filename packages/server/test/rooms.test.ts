@@ -212,5 +212,21 @@ describe('rooms: quick match', () => {
     seated(rooms.quick(a, 'x'));
     expect(rooms.quick(a, 'x')).toEqual({ error: 'bad-request' });
   });
+
+  it('reports the members of every room a create, join or quick swept, not only a timer sweep', () => {
+    let now = 0;
+    const expired: Member[][] = [];
+    const rooms = createRooms({ now: () => now, idleMs: 1000, randomInt: (() => { let n = 0; return (max: number) => (n += 7) % max; })(), onExpire: ms => expired.push(ms) });
+    const a = member(), b = member(), c = member(), d = member();
+    rooms.quick(a, 'x'); now = 1000;
+    rooms.quick(b, 'x');
+    expect(expired).toEqual([[a]]);
+    now = 3000;
+    rooms.create(c);
+    expect(expired).toEqual([[a], [b]]);
+    now = 5000;
+    rooms.join('ZZZZ', d);
+    expect(expired).toEqual([[a], [b], [c]]);
+  });
 });
 

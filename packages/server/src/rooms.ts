@@ -12,6 +12,8 @@ export interface RoomsOptions {
   randomInt?(max: number): number;
   /** Distinct build ids that may wait in the quick-match queue at once. Default 64. */
   quickKeys?: number;
+  /** Called with the members of every room a sweep dropped, whichever call ran it (create, join, quick or the timer), so the caller can close their sockets. */
+  onExpire?(members: Member[]): void;
 }
 
 export type CreateResult = { code: string } | { error: 'bad-request' };
@@ -42,7 +44,7 @@ interface Room { host: Member | null; guest: Member | null; lastActivity: number
 
 const MAX_CODE_TRIES = 64;
 
-export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64 }: RoomsOptions): Rooms {
+export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, onExpire }: RoomsOptions): Rooms {
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
   /** Build id -> code of the one listed room waiting for a partner. */
@@ -138,6 +140,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         roomOf.delete(alone);
         expired.push(alone);
       }
+      if (expired.length > 0) onExpire?.(expired);
       return expired;
     },
     get size() { return rooms.size; },
