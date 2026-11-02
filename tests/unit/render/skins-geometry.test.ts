@@ -33,7 +33,7 @@ describe('anchorFrames', () => {
   });
 
   it('scale = √(sx·sy)·shr', () => {
-    expect(f.waist.scale).toBe(Math.sqrt(g.sx * g.sy) * g.shr);
+    expect(f.neck.scale).toBe(Math.sqrt(g.sx * g.sy) * g.shr);
   });
 
   it('rot ist 0 ohne sway, positiv mit sway', () => {
@@ -128,5 +128,17 @@ describe('facing', () => {
     // Gewollt: Glanz wandert mit dem ganzen Teil auf die andere Seite (kein eigener Gegenzug zu `facing`).
     expect(record(sunglasses.draw, 1).xs.slice(-2)).toEqual([-12, -9]);
     expect(record(sunglasses.draw, -1).xs.slice(-2)).toEqual([12, 9]);
+  });
+});
+
+describe('Hals und Körper', () => {
+  it('behält den Hals und setzt den Körper zehn Ruhepixel tiefer, mit der Körperhöhe skaliert', () => {
+    for (const wob of [0, 0.3, -0.28]) for (const sway of [-12, 0, 12]) for (const shrinkT of [0, 55]) {
+      const g = blobGeometry({ wob, sway, shrinkT, wobT: 0 }, 0, 0);
+      const f = anchorFrames(g, 100, 400, 0, PALETTES.Orange, 0);
+      expect(f.neck.y).toBe(400 - 52 * g.sy * g.shr);
+      expect(f.body.x).toBe(f.neck.x);
+      expect(f.body.y - f.neck.y).toBeCloseTo(10 * g.sy * g.shr, 9);
+    }
   });
 });

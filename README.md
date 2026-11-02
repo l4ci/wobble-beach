@@ -4,6 +4,8 @@ Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus eine
 
 Dieses Repo ist die Quelle für **[wobble-beach.fun](https://wobble-beach.fun)**. Gebaut wird es mit [rota](https://github.com/l4ci/rota): Backlog, Planung und Umsetzung laufen über rota-Skills und parallele Worker, der Zustand liegt in `.rota/`.
 
+Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung über Pause → Einstellungen.
+
 ## Online-Pausen
 
 Für Code-Räume und Quick-Match gilt pro Spieler ein Pausenkonto von 30 Sekunden über alle Sätze. Menüpause und Fokusverlust zählen gleich. Nach dem ersten Punkt darf der aktive Gegner ein verbrauchtes Konto mit einer Niederlage für den Pausierenden beenden. Nach 60 Sekunden durchgehender bestätigter Pause endet das Match automatisch. Laufen beide Pausen gleichzeitig ab, bleibt es ungewertet.
@@ -76,7 +78,6 @@ Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `g
 
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)
 - Plan: [docs/superpowers/plans/2026-11-01-modular-refactor.md](docs/superpowers/plans/2026-11-01-modular-refactor.md)
-- Entscheidungen: [DECISION-LOG.md](DECISION-LOG.md)
 - Spielmechanik (generiert, `pnpm gen:docs`): [docs/mechanics/](docs/mechanics/)
 - Architektur und Eigenheiten: [KNOWLEDGE.md](KNOWLEDGE.md)
 - Offene Punkte: [GitHub-Issues](https://github.com/l4ci/wobble-beach/issues)

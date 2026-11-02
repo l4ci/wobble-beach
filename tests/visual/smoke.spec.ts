@@ -37,6 +37,64 @@ const CLOUD_BUILD = '/dist-cloud/index.html';
 // Das Smoke-Skript klickt deutsche Beschriftungen: Browser-Sprache Deutsch (der Test „language“ unten setzt Englisch).
 test.use({ locale: 'de-DE' });
 
+test('dock icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await shown(page, '#m-onboard');
+  const dock = page.locator('#m-step1 .dock');
+  await expect(dock.locator('button > svg')).toHaveCount(4);
+  const inventory = page.locator('#m-inv1');
+  await expect(inventory).toHaveAttribute('aria-disabled', 'true');
+  await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
+  await expect(inventory).toHaveCSS('opacity', '0.45');
+  await page.fill('#ob-name', 'Icons');
+  await page.click('#ob-go');
+  await shown(page, '#m-step1');
+  await expect(inventory).toHaveAttribute('aria-disabled', 'false');
+  await expect(inventory).toHaveAttribute('title', 'Inventar');
+  await expect(inventory).toHaveCSS('opacity', '1');
+
+  const names = async (labels: readonly string[]) => {
+    for (const [index, id] of ['m-settings1', 'm-inv1', 'm-shop1', 'm-ach1'].entries()) {
+      const button = page.locator(`#${id}`);
+      // The shop stays hidden, but its translated name is ready for its eventual return.
+      await expect(button).toHaveAttribute('aria-label', labels[index]!);
+      if (id !== 'm-shop1') await expect(button).toHaveAccessibleName(labels[index]!);
+      await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+      await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
+    }
+    await expect(page.locator('#m-shop1')).toBeHidden();
+  };
+  await names(['Einstellungen', 'Inventar', 'Shop', 'Erfolge']);
+  await page.click('#m-settings1');
+  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await page.click('#m-settings-back');
+  await shown(page, '#m-step1');
+  await names(['Settings', 'Inventory', 'Shop', 'Achievements']);
+  await expect(inventory).toHaveAttribute('title', 'Inventory');
+
+  // Exercise CSS inheritance on every painted shape, including the hidden shop.
+  await dock.locator('button').evaluateAll(buttons => {
+    for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
+  });
+  const shapes = await dock.locator('svg path, svg circle').evaluateAll(elements => elements.map(element => {
+    const css = getComputedStyle(element);
+    return { stroke: css.stroke, fill: css.fill };
+  }));
+  expect(shapes.length).toBeGreaterThanOrEqual(4);
+  for (const shape of shapes) expect(shape).toEqual({ stroke: 'rgb(189, 55, 71)', fill: 'none' });
+
+  await page.locator('#m-settings1').focus();
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(inventory).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(page.locator('#m-ach1')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await shown(page, '#m-profile');
+});
+
 test.describe('language', () => {
   test.use({ locale: 'en-US' });
   test('English browser starts English; the switch applies at once and survives a reload @desktop', async ({ page }) => {
@@ -276,4 +334,115 @@ test.describe('menu motion', () => {
     await startMenu(page);
     expect(parseFloat((await firstFly(page, '#m-step1')).duration)).toBeLessThan(0.001);
   });
+});
+
+
+async function tiltCapability(page: Page, available = true): Promise<void> {
+  await page.addInitScript(available => {
+    Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: available ? class extends Event {} : undefined });
+  }, available);
+}
+
+const tiltSlider = (page: Page, label = 'Neigungssensibilität') => page.getByRole('slider', { name: label, exact: true });
+const tiltNumber = (page: Page) => page.getByRole('spinbutton', { name: 'Neigungssensibilität', exact: true });
+
+for (const available of [true, false]) {
+  test(`tilt sensitivity follows capability at all input choices (${available}) @mobile`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await tiltCapability(page, available);
+    await page.goto(BUILD);
+    await shown(page, '#m-onboard');
+    const check = async (value = '5') => {
+      await expect(tiltSlider(page)).toHaveCount(available ? 1 : 0);
+      if (available) { await expect(tiltSlider(page)).toBeVisible(); await expect(tiltSlider(page)).toHaveValue(value); }
+    };
+    await check();
+    if (available) {
+      for (const [raw, value] of [['3.6', '4'], ['0', '1'], ['12', '10'], ['', '5']]) {
+        await tiltNumber(page).fill(raw);
+        await expect(tiltSlider(page)).toHaveValue(value);
+        await expect(tiltNumber(page)).toHaveValue(value);
+      }
+      await tiltSlider(page).focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(tiltNumber(page)).toHaveValue('6');
+    }
+    await page.fill('#ob-name', 'Tilt');
+    await page.click('#ob-go');
+    await page.click('#m-settings1');
+    await check('6');
+    if (available) {
+      await tiltNumber(page).fill('8');
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).tiltSensitivity)).toBe(8);
+      await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+      await expect(tiltSlider(page, 'Tilt sensitivity')).toHaveValue('8');
+      await page.locator('#c-lang .chip', { hasText: 'Deutsch' }).click();
+    }
+    await page.click('#m-settings-back');
+    // Creating and switching profiles must preserve the shared device preference.
+    await page.click('#m-profile1');
+    await page.locator('#pf-switch .chip', { hasText: '+ Neu' }).click();
+    await page.locator('#pf-switch .chip', { hasText: 'Tilt' }).click();
+    await page.click('#pf-back');
+    await page.reload();
+    await page.click('#m-settings1');
+    await check('8');
+    await page.click('#m-settings-back');
+    await page.click('#m-playbig');
+    await page.click('.modebtn[data-mode="tournament"]');
+    await expect(tiltSlider(page)).toHaveCount(0); // setup offers Touch, never Tilt
+    await page.click('#t-start');
+    await check('8');
+    if (available) await tiltNumber(page).fill('9');
+    await page.click('#t-go');
+    await page.keyboard.press('Escape');
+    await shown(page, '#m-pause');
+    await page.click('#p-setup');
+    await shown(page, '#m-step2');
+    await check('9');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('tilt sensitivity changed in pause affects the running match @mobile', async ({ page }) => {
+  await tiltCapability(page);
+  // A fixed RNG needs a pinned ball: choosing a different random style would otherwise loop.
+  await page.addInitScript(() => {
+    (window as unknown as { __preset: object }).__preset = { 'bv.settings': JSON.stringify({ ballChoice: 2 }) };
+  });
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto(BUILD + '?wbdebug=1');
+  await page.waitForFunction(() => !!window.__wbDebug);
+  await page.evaluate(() => window.__tick(5));
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await page.fill('#ob-name', 'Tilt');
+  await page.locator('#ob-dev .chip', { hasText: 'Neigung' }).click();
+  await page.click('#ob-go');
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
+  await page.click('#m-play');
+  await page.evaluate(() => window.__tick(220));
+  const angle = (degrees: number) => page.evaluate(degrees => {
+    const event = new Event('deviceorientation');
+    Object.assign(event, { beta: degrees, gamma: degrees });
+    dispatchEvent(event); window.__tick(1);
+  }, degrees);
+  const x = () => page.evaluate(() => window.__wbDebug!.online.blobX(0));
+  await angle(0);
+  const initial = await x();
+  await angle(9);
+  const beforePause = await x(), defaultMovement = beforePause - initial;
+  expect(defaultMovement).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__tick(1));
+  await page.click('#p-settings');
+  await tiltNumber(page).fill('10');
+  await page.click('#m-settings-back');
+  await shown(page, '#m-pause');
+  await page.click('#p-resume');
+  await page.evaluate(() => window.__tick(1));
+  await angle(0);
+  expect(await x()).toBe(beforePause); // a restart would reset the position
+  await angle(9);
+  expect((await x()) - beforePause).toBeCloseTo(defaultMovement * 2, 8);
 });

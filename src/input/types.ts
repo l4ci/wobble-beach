@@ -13,6 +13,8 @@ export interface InputHost {
   env: DeviceEnv;
   /** Sprung per Touch (#131): Extra-Taste oder Stick nach oben; live gelesen */
   touchJump(): TouchJump;
+  /** Gerätweite Neigungssensibilität, bei jedem Poll live gelesen. */
+  tiltSensitivity(): number;
   canvas: HTMLCanvasElement;
   menuOpen(): boolean;
   tourHidden(): boolean;
