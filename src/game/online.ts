@@ -136,6 +136,8 @@ export function linkRestored(app: AppState, channel: Channel): void {
 
 function onControl(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
+  const deadline = reconnectDeadline(app);
+  if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
   if (!isLive(o.phase) && !(o.phase === 'ended' && o.control?.result && msg.t === 'pause-sync')) return;
   if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
   switch (msg.t) {
