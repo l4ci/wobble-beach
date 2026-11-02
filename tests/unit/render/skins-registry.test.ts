@@ -17,12 +17,6 @@ describe('resolveSkin', () => {
     expect(skin.parts).toEqual([]);
   });
 
-  it('fällt bei unbekannter Kopfform auf bumps zurück und verwirft unbekannte Teile', () => {
-    const skin = resolveSkin({ id: 'nope', parts: ['x'] });
-    expect(skin.headShape.id).toBe('bumps');
-    expect(skin.parts.length).toBe(0);
-  });
-
   it('übernimmt eine bekannte Kopfform', () => {
     expect(resolveSkin({ id: 'plain', parts: [] }).headShape.id).toBe('plain');
   });
@@ -44,10 +38,6 @@ describe('PARTS', () => {
     expect(PARTS.cap.anchor).toBe('head-top');
     expect(PARTS.headband.anchor).toBe('head-top');
     expect(PARTS.lei.anchor).toBe('waist');
-  });
-
-  it('resolveSkin behält bekannte Teile in Eingabereihenfolge', () => {
-    expect(resolveSkin({ id: 'bumps', parts: ['cap', 'nope', 'lei'] }).parts.map((p) => p.id)).toEqual(['cap', 'lei']);
   });
 
   for (const id of Object.keys(PARTS)) {

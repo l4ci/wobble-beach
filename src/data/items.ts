@@ -1,5 +1,6 @@
 import { HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
+import { defaultSkinRef } from '../config/skin';
 
 export interface Tint { fill: string; edge: string }
 
@@ -62,6 +63,16 @@ export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 export const FREE_ITEMS: readonly string[] = ['bumps'];
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
+
+/**
+ * Einzige Gültigkeitsregel für Skins (Codec und Renderer): die Kopfform muss ein Kopfform-Item sein, sonst Standard;
+ * Teile müssen bekannte Nicht-Kopfform-Items sein, andere fallen weg. Reihenfolge und Duplikate bleiben.
+ * Dass jedes Katalog-Item eine Zeichnung hat, sichert `tests/unit/data/items.test.ts`.
+ */
+export function normSkinRef(skin: SkinRef): SkinRef {
+  const head = BY_ID.get(skin.id)?.slot === 'headShape' ? skin.id : defaultSkinRef().id;
+  return { id: head, parts: skin.parts.filter((id) => { const it = BY_ID.get(id); return !!it && it.slot !== 'headShape'; }) };
+}
 
 /** Alle bekannten Item-IDs eines ausgerüsteten Skins (Kopfform zuerst). */
 export function ownedFromSkin(skin: SkinRef): string[] {
