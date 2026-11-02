@@ -74,7 +74,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
           const cv = face(kind, facing, gaze, skin.eyes), old = face(kind, facing, gaze);
           check(same(crop(cv, 0, 55, 96, 41), crop(old, 0, 55, 96, 41)), `${item.id}/${kind}: mouth changed`);
           check(!same(crop(cv, 0, 0, 96, 54), crop(old, 0, 0, 96, 54)), `${item.id}/${kind}: eyes not replaced`);
-          expressions[facing].add(JSON.stringify(pixels(cv)));
+          expressions[facing].add(JSON.stringify(crop(cv, 0, 0, 96, 54)));
           const rgb = (item.tint?.fill ?? '#d9a400').match(/\w\w/g).map(v => parseInt(v, 16));
           const data = pixels(cv);
           check(data.some((_, n) => n % 4 === 0 && rgb.every((v, k) => data[n + k] === v) && data[n + 3] === 255), `${item.id}/${kind}: color absent`);
