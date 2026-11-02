@@ -1,0 +1,23 @@
+import { buildBodyPath } from './body';
+import type { BlobGeom } from './geometry';
+import type { HeadShape, PartFrame, SkinPart } from './types';
+
+/** Rear cloth precedes the body; the existing front anchor order stays unchanged. */
+export const PART_ORDER = ['hair', 'head-top', 'body', 'neck', 'mouth', 'eye-line'] as const;
+export interface PartBody { g: BlobGeom; shape: HeadShape; x: number; y: number }
+
+/** Shared game/preview/sheet passes. Body clipping is opt-in and cannot escape this call. */
+export function drawPartPass(ctx: CanvasRenderingContext2D, part: SkinPart, frame: PartFrame,
+  pass: 'behind' | 'front', body?: PartBody): void {
+  const draw = pass === 'behind' ? part.drawBehind : part.draw;
+  if (!draw) return;
+  if (!part.clipToBody || !body) { draw(ctx, frame); return; }
+  ctx.save();
+  ctx.save();
+  ctx.translate(body.x, body.y); ctx.scale(body.g.sx * body.g.shr, body.g.sy * body.g.shr);
+  buildBodyPath(ctx, body.g, body.shape);
+  ctx.restore();
+  ctx.clip();
+  draw(ctx, frame);
+  ctx.restore();
+}

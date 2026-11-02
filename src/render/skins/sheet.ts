@@ -1,5 +1,6 @@
 import { PALETTES } from '../../data/colors';
 import { ITEMS, type Item } from '../../data/items';
+import { drawPartPass } from './part-pass';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
@@ -58,15 +59,17 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, TILE, TILE);
   const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = TILE / v.size;
   ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
+  const frames = anchorFrames(g, 0, 0, idx, palette, gaze);
+  const body = { g, shape: HEAD_SHAPES[shapeId], x: 0, y: 0 };
+  if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
   buildBodyPath(ctx, g, HEAD_SHAPES[shapeId]);
   ctx.fillStyle = palette.base; ctx.fill();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
-  const frames = anchorFrames(g, 0, 0, idx, palette, gaze);
   drawFace(ctx, frames['eye-line'], kind, idx, item ? eyesForItem(item.id) : undefined);
-  if (part) part.draw(ctx, frames[part.anchor]);
+  if (part) drawPartPass(ctx, part, frames[part.anchor], 'front', body);
   if (glasses) PARTS.sunglasses.draw(ctx, frames['eye-line']);
   ctx.restore();
 }
@@ -86,7 +89,7 @@ export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKin
       ctx.restore();
     }
     ctx.restore();
-  } else part!.draw(ctx, f);
+  } else { drawPartPass(ctx, part!, f, 'behind'); drawPartPass(ctx, part!, f, 'front'); }
   const d = ctx.getImageData(0, 0, N, N).data;
   let x0 = N, y0 = N, x1 = -1, y1 = -1;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
