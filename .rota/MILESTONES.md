@@ -4,6 +4,6 @@ Wobble Beach soll vom lokalen Browser-Volleyball zum Spiel gegen Menschen im Net
 
 ## Active milestones
 
-- M01 — Online-Duell über WebRTC
+_(none active — set with `/rota-vision`)_
 
 ## Milestones
