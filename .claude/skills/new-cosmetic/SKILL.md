@@ -38,7 +38,7 @@ Für Augen: Eine `EyeStyle.draw` zeichnet ein Auge in lokalen Koordinaten; `draw
 2. `src/data/items.ts`: `...partItems('<id>', '<slot>', [<Varianten>], <eigeneTints?>)`. Varianten sind Namen aus `VARIANT_COLORS`, `HAIR_TINTS` (Haare und Bärte) oder eigene Tints. Slot muss dem `anchor` des Teils entsprechen.
 3. `src/ui/screens/inventory.ts`: `BASE_DOT` (Punktfarbe der Basisvariante).
 4. `src/ui/screens/shop.ts`: Icon; Namen in `src/i18n/lang/{de,en}/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`).
-5. `tests/unit/render/skins-registry.test.ts`: `<id>` in die sortierte `PARTS`-Liste.
+5. `tests/unit/render/skins-registry.test.ts`: Overlay-`<id>` in die sortierte `PARTS`-Liste. Augen bleiben außerhalb dieser Liste; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
 
 Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil des Items.
 

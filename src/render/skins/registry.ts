@@ -37,7 +37,7 @@ const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
   ]),
 );
 
-/** Zeichenbares Teil eines Items (mit Variantenfarbe); Kopfformen und unbekannte IDs haben keins. */
+/** Overlay-Teil eines Items (mit Variantenfarbe); Kopfformen, Augen und unbekannte IDs haben keins. */
 export function partForItem(id: string): SkinPart | undefined { return ITEM_PARTS[id]; }
 
 const ITEM_EYES: Record<string, EyeStyle> = Object.fromEntries(
