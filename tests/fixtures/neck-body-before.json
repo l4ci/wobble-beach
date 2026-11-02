@@ -1,0 +1,250 @@
+{
+  "profiles": "[{\"id\":\"lei\",\"name\":\"lei\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"lei\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"lei:rot\",\"name\":\"lei:rot\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"lei:rot\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"lei:gelb\",\"name\":\"lei:gelb\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"lei:gelb\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"lei:lila\",\"name\":\"lei:lila\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"lei:lila\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"piratebelt\",\"name\":\"piratebelt\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"piratebelt\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"piratebelt:blau\",\"name\":\"piratebelt:blau\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"piratebelt:blau\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"piratebelt:lila\",\"name\":\"piratebelt:lila\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"piratebelt:lila\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"piratebelt:gelb\",\"name\":\"piratebelt:gelb\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"piratebelt:gelb\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"leatherbelt\",\"name\":\"leatherbelt\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"leatherbelt\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"leatherbelt:schwarz\",\"name\":\"leatherbelt:schwar\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"leatherbelt:schwarz\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]},{\"id\":\"leatherbelt:braun\",\"name\":\"leatherbelt:braun\",\"color\":\"Orange\",\"device\":\"auto\",\"ball\":\"random\",\"country\":\"DE\",\"skin\":{\"id\":\"bumps\",\"parts\":[\"leatherbelt:braun\"]},\"inventory\":[\"bumps\",\"lei\",\"lei:rot\",\"lei:gelb\",\"lei:lila\",\"piratebelt\",\"piratebelt:blau\",\"piratebelt:lila\",\"piratebelt:gelb\",\"leatherbelt\",\"leatherbelt:schwarz\",\"leatherbelt:braun\"]}]",
+  "stats": "{\"games\":8,\"wins\":0,\"losses\":0,\"points\":0,\"pointsAgainst\":0,\"touches\":0,\"smashes\":0,\"faults\":0,\"longestRally\":0,\"botWins\":[0,0,0],\"tournaments\":0,\"tournamentWins\":0,\"seconds\":0,\"bestStreak\":0,\"streak\":0,\"shutouts\":0,\"comebacks\":0,\"turboWins\":0,\"bo3Wins\":0,\"cleanWins\":0,\"maxSmashGame\":0,\"secret\":{},\"gold\":713,\"xp\":241}",
+  "images": {
+    "lei/ruhe/0": "c23242b790e300d5fcc2c6bc0534fea01b387ab0b590de42ec5385f72dda4336",
+    "lei:rot/ruhe/0": "9d4a4df1c4fa16af8c4347f15e2833f8ca3a102d3b8df23dacb3573cbe4ae6af",
+    "lei:gelb/ruhe/0": "9a3513388a12e8a283fa1b1f1f32ac7c68fed1ac9ff4cdc6bdf0f5d64d54d099",
+    "lei:lila/ruhe/0": "daa82f906e797e182603ba725777e6d65fa7d45d2c4f5c2d6e9fcd851d73eb1d",
+    "lei/ruhe/1": "5b14736acd8412fe4dc4c5b5b34466410e2899fc11c3f14334bd30a7857e7a41",
+    "lei:rot/ruhe/1": "ea4622cb9ddd1aa3ca1a21250b940ee4d2a05eda4286fab3140a2a5b52d956f1",
+    "lei:gelb/ruhe/1": "48f6659b6116809fd13d948314d1f016bc79edf87023c5a5c4f94a85e086574b",
+    "lei:lila/ruhe/1": "9c3b327a15703a180c7ad4b4d2fd9f1898c248f8a61032ecc151b8600d4d9c4f",
+    "lei/gestreckt/0": "90a36de88395680f10aaa710477802b5b4cd7207b5fac82bd095f83b95eb6052",
+    "lei:rot/gestreckt/0": "2d7271b422bd8743c8cb1cc4b60e731bc062853a03cbd7c24a7f29d6918a5f5a",
+    "lei:gelb/gestreckt/0": "5ef6b9c81f61ba037b887a0e16a3b4288a58a931ef866809654596337264e4e8",
+    "lei:lila/gestreckt/0": "f824da761d2beec6ecce2b3c2cfc10e9ae1ce0350052db04d0d6780c94ceae89",
+    "lei/gestreckt/1": "8fa9367c0bc6bc35c2f6a105b73de86ae79ab15cd395a0018d68e49755014f70",
+    "lei:rot/gestreckt/1": "730af602f91de2ad3558647488640d8d55ef5cef7f3ecdaa57dafda91e773d1c",
+    "lei:gelb/gestreckt/1": "305a8bae2cb3975238f46b0ada6a84f05933e963427f333ec034b5577b7d7b0f",
+    "lei:lila/gestreckt/1": "e0d930ad00e81dd94421e1a8468cf96a442d32f339d8079054c8a0093d3db991",
+    "lei/gestaucht/0": "b0baa4387d5b82035be80b2c1082350f7cc52323c703103fc95867881eae8a5e",
+    "lei:rot/gestaucht/0": "d1976a845cc80fa65a18280fa2a8a3a9185d7541b68ac7f06d5bb5f57b7cf01f",
+    "lei:gelb/gestaucht/0": "314c8f0baa5dd68391938fb15d78a0f79f7fd6642d9f8f2c675e2f06e0d4f826",
+    "lei:lila/gestaucht/0": "c5f280060ec2fe6f87c15e4a70ce48e145cbeb47c069d5369cc3cf64f40d2330",
+    "lei/gestaucht/1": "80f415fcd3354cbb956384fc100bea4c127a02750c53370bbf8ee25fb99386b0",
+    "lei:rot/gestaucht/1": "24f8283a93bdef234c136ec59bbcbcb85fecec9bdb231118ef07c155f41dc6b3",
+    "lei:gelb/gestaucht/1": "2bb91f31a56aacc492b201ec1e7e2b3d9a7d763c78c0a5b0fc95325e56dca9b8",
+    "lei:lila/gestaucht/1": "98fecc031431d2ff0a355d2de55af51ca6d9e197593170d836d5c21eeb0332e4",
+    "lei/neigung −/0": "e6cc38c022903ce06d6c2a6442ef94b1fb4c89a552e739af68a6420f39cccf98",
+    "lei:rot/neigung −/0": "d95febdf0c3633dae027d2321d056104f2ff3530ac4513028da86bfe9bfc7daa",
+    "lei:gelb/neigung −/0": "b86540e2e8f5b2895291a7b9f1c1e2e48b2dae125b6f8cb9e0d56e1c87c91ea9",
+    "lei:lila/neigung −/0": "ea3e1b094bb615e1bcb402b7a0132c5ee85120e8f458fa67b92a1e5c6a367729",
+    "lei/neigung −/1": "0b32e079dc4607216287b4979ad606c15ff0887604a8388448ee4434f90a1ead",
+    "lei:rot/neigung −/1": "941fd95eb161c770d680fe588cc759c38d2937278e31d9730117774471265756",
+    "lei:gelb/neigung −/1": "f3019f894940060861657a8db7b9ce31f52c0ab86d39e545ef912d7ee0dd10ad",
+    "lei:lila/neigung −/1": "94ed48842052ec49e247f880bbb22ff040f1f6bc1f6e87fdde13ee20c7e57610",
+    "lei/neigung +/0": "6f9747e4f13c375651ffc1d242d4528d756d7ae48b3d981600a6382e03a102b4",
+    "lei:rot/neigung +/0": "d992ba41d62e1d689b470ff560f2d49f4fc055f0c0cf27e13ce0cd9ccf11fed6",
+    "lei:gelb/neigung +/0": "f1d2392dc105f1d897e9a9702d365ca9eb9889371da7221297892beaa78a94a4",
+    "lei:lila/neigung +/0": "b3a2583574f9734eb451f5b3949fad2803c919ddb4ad9618fb39ce7947789dc1",
+    "lei/neigung +/1": "fb1df9a149ca4bd6454196350c45e256a290fb654595579b9547d900db15b37a",
+    "lei:rot/neigung +/1": "7f9b8d98a916e17b6fdfb65d310c79141cbd47e079e3d9151ce076a788eccea0",
+    "lei:gelb/neigung +/1": "efb9bd7d6fa45d4c70e8d85fa9ac71a4a3efcbcd494f6de7de3265195ede0fc9",
+    "lei:lila/neigung +/1": "e6698e2d0bcf43e195be234b0f4eb999452b044b6fdd6138ea11028d929cd95c",
+    "lei/schrumpf/0": "0192bb5dd30df115fb4282f01d6b4d68c29bd2e547beb71644a7168d63fd30fe",
+    "lei:rot/schrumpf/0": "220e4d32b4f59ee1c5f491d39f79df9e8df2c7887e65f25e298aec8d0610b391",
+    "lei:gelb/schrumpf/0": "23a0840fdabd04775e4191e814853dbeed5e265bb82bd915c898023c7243c147",
+    "lei:lila/schrumpf/0": "380caf478464556e7e6882c634cf30d647f9c553095256bf261ffced9834d807",
+    "lei/schrumpf/1": "601c4f28b2bdddd769b00ec8ddc7ad4a1193ec8e8dd708f515cc1a5d38fa5b09",
+    "lei:rot/schrumpf/1": "0db90c5e446cd6d63576540248be7dfec0601f71cb8d8baa5d69d1f14fcb3e16",
+    "lei:gelb/schrumpf/1": "013fdd749bbf1efafe029d172b5ba47649066eca23526d5fab0d931511462b95",
+    "lei:lila/schrumpf/1": "6178420230bf7c48ef38710eb44ede0f544dfd424f56cd8087d80164a25ede92",
+    "lei/mix/0": "c88f5e12cadc0cd5744bbbdc0bf777e6a0c3ffb3b857b98f1067703a3ea679f8",
+    "lei:rot/mix/0": "8e0ad4d6853258d38242c53a6de20eec76781dc16a8858b6e1459baf298dc587",
+    "lei:gelb/mix/0": "f0bc19cbe140d6e1572de0db06ca54c19df129ac172b021968ebef1ad7110bf5",
+    "lei:lila/mix/0": "91c9f1a3d4f49cb30ed57fc1e746bc8841eb164c1bb4d06fc89f307a712da387",
+    "lei/mix/1": "52b2e5f2ddfd6b4a5a3c2c5554050824a1897aa5ed24e7825fec584eef2cf6f3",
+    "lei:rot/mix/1": "27edb7f2132abf0b334446b58fd165e14f988e6a70caebab5fab2b23d4ed7b44",
+    "lei:gelb/mix/1": "3fe7705dbd160e00ac83680d92c1508f8e538bd25a93d99c554f93902ce5a6dc",
+    "lei:lila/mix/1": "f27078fd3af17f05f17e78ad42166084f5b723913574090c2ed6bb0300c29065"
+  },
+  "anchors": {
+    "ruhe/0": {
+      "neckY": 178,
+      "bodyY": 178,
+      "gap": 0
+    },
+    "ruhe/1": {
+      "neckY": 178,
+      "bodyY": 178,
+      "gap": 0
+    },
+    "gestreckt/0": {
+      "neckY": 190.48,
+      "bodyY": 190.48,
+      "gap": 0
+    },
+    "gestreckt/1": {
+      "neckY": 190.48,
+      "bodyY": 190.48,
+      "gap": 0
+    },
+    "gestaucht/0": {
+      "neckY": 166.352,
+      "bodyY": 166.352,
+      "gap": 0
+    },
+    "gestaucht/1": {
+      "neckY": 166.352,
+      "bodyY": 166.352,
+      "gap": 0
+    },
+    "neigung −/0": {
+      "neckY": 178,
+      "bodyY": 178,
+      "gap": 0
+    },
+    "neigung −/1": {
+      "neckY": 178,
+      "bodyY": 178,
+      "gap": 0
+    },
+    "neigung +/0": {
+      "neckY": 178,
+      "bodyY": 178,
+      "gap": 0
+    },
+    "neigung +/1": {
+      "neckY": 178,
+      "bodyY": 178,
+      "gap": 0
+    },
+    "schrumpf/0": {
+      "neckY": 191,
+      "bodyY": 191,
+      "gap": 0
+    },
+    "schrumpf/1": {
+      "neckY": 191,
+      "bodyY": 191,
+      "gap": 0
+    },
+    "mix/0": {
+      "neckY": 200.36,
+      "bodyY": 200.36,
+      "gap": 0
+    },
+    "mix/1": {
+      "neckY": 200.36,
+      "bodyY": 200.36,
+      "gap": 0
+    }
+  },
+  "boxes": {
+    "lei": {
+      "x0": -27,
+      "y0": -3,
+      "x1": 27,
+      "y1": 14
+    },
+    "lei:rot": {
+      "x0": -27,
+      "y0": -3,
+      "x1": 27,
+      "y1": 14
+    },
+    "lei:gelb": {
+      "x0": -27,
+      "y0": -3,
+      "x1": 27,
+      "y1": 14
+    },
+    "lei:lila": {
+      "x0": -27,
+      "y0": -3,
+      "x1": 27,
+      "y1": 14
+    },
+    "piratebelt": {
+      "x0": -27,
+      "y0": -4,
+      "x1": 27,
+      "y1": 12
+    },
+    "piratebelt:blau": {
+      "x0": -27,
+      "y0": -4,
+      "x1": 27,
+      "y1": 12
+    },
+    "piratebelt:lila": {
+      "x0": -27,
+      "y0": -4,
+      "x1": 27,
+      "y1": 12
+    },
+    "piratebelt:gelb": {
+      "x0": -27,
+      "y0": -4,
+      "x1": 27,
+      "y1": 12
+    },
+    "leatherbelt": {
+      "x0": -27,
+      "y0": -2,
+      "x1": 27,
+      "y1": 10
+    },
+    "leatherbelt:schwarz": {
+      "x0": -27,
+      "y0": -2,
+      "x1": 27,
+      "y1": 10
+    },
+    "leatherbelt:braun": {
+      "x0": -27,
+      "y0": -2,
+      "x1": 27,
+      "y1": 10
+    }
+  },
+  "fits": {
+    "lei": [],
+    "lei:rot": [],
+    "lei:gelb": [],
+    "lei:lila": [],
+    "piratebelt": [],
+    "piratebelt:blau": [],
+    "piratebelt:lila": [],
+    "piratebelt:gelb": [],
+    "leatherbelt": [],
+    "leatherbelt:schwarz": [],
+    "leatherbelt:braun": []
+  },
+  "chainImages": {},
+  "frames": {
+    "hair": {
+      "x0": -34,
+      "y0": -12,
+      "x1": 34,
+      "y1": 38
+    },
+    "head-top": {
+      "x0": -48,
+      "y0": -42,
+      "x1": 48,
+      "y1": 18
+    },
+    "eye-line": {
+      "x0": -24,
+      "y0": -10,
+      "x1": 24,
+      "y1": 8
+    },
+    "mouth": {
+      "x0": -18,
+      "y0": -8,
+      "x1": 18,
+      "y1": 14
+    },
+    "waist": {
+      "x0": -30,
+      "y0": -6,
+      "x1": 30,
+      "y1": 14
+    }
+  },
+  "overlap": 0,
+  "wrongLayer": 0
+}

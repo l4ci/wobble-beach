@@ -1,3 +1,4 @@
+import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext, SettingsFrom } from '../context';
 import type { ScreenDef } from '../router';
 import type { Device, FxFlags, TouchJump } from '../../config/types';
@@ -15,7 +16,8 @@ import type { TextKey } from '../../i18n';
 const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
         <div class="label" data-i18n="screens.common.input"></div>
-        <div class="row"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
+        <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
+        <div id="settings-tilt"></div>
       </div>
       <div class="sect">
         <div class="label" data-i18n="screens.settings.display"></div>
@@ -42,6 +44,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsFrom = 'step1';
+  const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
 
   function renderSettings(): void {
@@ -49,7 +52,9 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
-    $('s-input').style.display = hasDeviceChoice(ctx) && s.profile ? '' : 'none';
+    $('s-input').style.display = (hasDeviceChoice(ctx) && s.profile) || ctx.hasTilt ? '' : 'none';
+    $('r-settings-device').hidden = !s.profile;
+    sensitivity.render();
     const profile = s.profile;
     if (profile) chips<Device>($('c-devs'), profileDeviceOptions(ctx), effectiveDevice(profile.device, ctx.query.tiltDenied), onDevicePick(ctx, ctx.profileActions.setDevice));
     chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));

@@ -10,7 +10,7 @@ describe('ITEMS', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
   it('Slot passt zum Anker des Teils', () => {
-    const slotOf = { hair: 'hair', 'head-top': 'head-top', 'eye-line': 'eye-line', mouth: 'mouth', waist: 'waist' } as const;
+    const slotOf = { hair: 'hair', 'head-top': 'head-top', 'eye-line': 'eye-line', mouth: 'mouth', neck: 'neck', body: 'body' } as const;
     for (const i of ITEMS.filter((x) => x.slot !== 'headShape')) {
       expect(PARTS[i.part], i.id).toBeDefined();
       expect(slotOf[PARTS[i.part].anchor], i.id).toBe(i.slot);

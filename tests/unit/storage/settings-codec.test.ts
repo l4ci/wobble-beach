@@ -107,3 +107,18 @@ describe('mode online (AC-8)', () => {
     expect(decodeSettings('{"mode":"online"}', d).mode).toBe(d.mode);
   });
 });
+
+
+describe('device-wide tilt sensitivity', () => {
+  it('defaults to 5 and rejects missing/invalid stored values instead of clamping them', () => {
+    expect(D.tiltSensitivity).toBe(5);
+    for (const value of [undefined, null, '', '7', true, 0, 11, -1, 5.5, NaN, Infinity]) {
+      expect(dec({ tiltSensitivity: value }).tiltSensitivity).toBe(5);
+    }
+  });
+  it('persists every integer from 1 through 10', () => {
+    for (let value = 1; value <= 10; value++) {
+      expect(decodeSettings(encodeSettings({ ...D, tiltSensitivity: value }), D).tiltSensitivity).toBe(value);
+    }
+  });
+});

@@ -6,7 +6,7 @@ description: Use when adding a new cosmetic item (hat, hair, mustache, glasses, 
 # Neues Cosmetic anlegen
 
 Ein Teil = eine Canvas-Zeichenfunktion in `src/render/skins/parts/<id>.ts` plus Registrierung. Vorlage je Slot:
-`head-top` → `parts/cap.ts`, `hair` → `parts/hair.ts`, `mouth` → `parts/mustache.ts`, `eye-line` → `parts/sunglasses.ts`, `waist` → `parts/leatherbelt.ts`.
+`head-top` → `parts/cap.ts`, `hair` → `parts/hair.ts`, `mouth` → `parts/mustache.ts`, `eye-line` → `parts/sunglasses.ts`, `neck` → `parts/lei.ts`, `body` → `parts/leatherbelt.ts`.
 
 ## 1. Slot und Rahmen wählen
 
@@ -15,9 +15,12 @@ Ein Teil = eine Canvas-Zeichenfunktion in `src/render/skins/parts/<id>.ts` plus 
 | `head-top`, `hair` | Kopfscheitel | hair x ±34, y −12…38; head-top x ±48, y −42…18 |
 | `eye-line` | Mitte zwischen den Augen, Blickseite | x ±24, y −10…8 |
 | `mouth` | 12 px unter der Augenlinie | x ±18, y −8…14 |
-| `waist` | Taille | x ±30, y −6…14 |
+| `neck` | Hals, bisheriger Schmuckanker | x ±30, y −6…14 |
+| `body` | Körper, 10 Ruhepixel unter dem Hals | x ±42, y −16…44 (bis zum Fußpunkt; Platz für spätere Kleidung) |
 
-Die Zahlen sind die Hülle der vorhandenen Teile. Zeichne innerhalb; weite den Rahmen nicht auf, nur damit ein Teil passt.
+Hals übernimmt den bisherigen Schmuckrahmen unverändert. Körper liegt bei `(mx, −42)`, Hals bei `(mx, −52)`; Körperteile werden vor Halsschmuck gezeichnet.
+
+Die Zahlen sind die Hülle der vorhandenen Teile; der neue Körperrahmen reserviert außerdem Platz für Kleidung bis zum Boden. Zeichne innerhalb; weite den Rahmen nicht auf, nur damit ein Teil passt.
 
 ## 2. Teil schreiben
 
@@ -31,8 +34,8 @@ Die Zahlen sind die Hülle der vorhandenen Teile. Zeichne innerhalb; weite den R
 
 1. `src/render/skins/registry.ts`: Import und Eintrag in `PARTS`.
 2. `src/data/items.ts`: `...partItems('<id>', '<slot>', [<Varianten>], <eigeneTints?>)`. Varianten sind Namen aus `VARIANT_COLORS`, `HAIR_TINTS` (Haare und Bärte) oder eigene Tints. Slot muss dem `anchor` des Teils entsprechen.
-3. `src/ui/screens/inventory.ts`: `PART_LABEL` (deutscher Name) und `BASE_DOT` (Punktfarbe der Basisvariante).
-4. `src/ui/screens/shop.ts`: Eintrag mit Name und Icon.
+3. `src/ui/screens/inventory.ts`: `BASE_DOT` (Punktfarbe der Basisvariante). Namen für Teil und Varianten in `src/i18n/lang/{de,en}/screens.ts` ergänzen.
+4. `src/ui/screens/shop.ts`: Icon in `PART_ICON` ergänzen.
 5. `tests/unit/render/skins-registry.test.ts`: `<id>` in die sortierte `PARTS`-Liste.
 
 Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil des Items.
@@ -43,7 +46,7 @@ Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil 
 pnpm asset:sheet <id> --out docs/asset-sheets/<id>.png
 ```
 
-Ein Befehl rendert mit dem echten Zeichencode: 7 Verformungszustände (Ruhe, gestreckt, gestaucht, Neigung ±, Schrumpfen, Mix) × beide Blickrichtungen × alle Kopfformen, darunter jede Variante in beiden Blickrichtungen. Öffne das PNG und prüfe es mit eigenen Augen: Sitzt das Teil bei jeder Verformung auf dem Kopf (bzw. Taille), verdeckt es Augen oder Mund, kippt es in die falsche Richtung?
+Ein Befehl rendert mit dem echten Zeichencode: 7 Verformungszustände (Ruhe, gestreckt, gestaucht, Neigung ±, Schrumpfen, Mix) × beide Blickrichtungen × alle Kopfformen, darunter jede Variante in beiden Blickrichtungen. Öffne das PNG und prüfe es mit eigenen Augen: Sitzt das Teil bei jeder Verformung auf dem Kopf (bzw. Hals oder Körper), verdeckt es Augen oder Mund, kippt es in die falsche Richtung?
 
 Der Befehl endet mit Exit 1 und nennt die Seite und den Überstand in px, wenn das Teil den Slot-Rahmen verlässt, nicht in `PARTS` oder `ITEMS` steht oder der Anker nicht zum Slot passt. Beheben, erneut laufen lassen.
 

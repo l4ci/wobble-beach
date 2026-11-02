@@ -29,6 +29,7 @@ export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, p
     'head-top': at(g.ux, g.uy - BLOB_R_UP),
     'eye-line': at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2),
     mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // unter der Augenlinie, gleiche Blickseite
-    waist: at(g.mx, -52),
+    neck: at(g.mx, -52),
+    body: at(g.mx, -42),
   };
 }

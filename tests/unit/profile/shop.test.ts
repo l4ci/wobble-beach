@@ -5,6 +5,7 @@ import { ITEMS, FREE_ITEMS, ITEM_SLOT_ORDER, itemById } from '../../../src/data/
 import { withItem } from '../../../src/profile/inventory';
 import { resolveSkin } from '../../../src/render/skins/registry';
 import type { Profile } from '../../../src/config/types';
+import { equip } from '../../../src/profile/inventory';
 
 const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
   id: 'p1', name: 'T', color: 'Blau', device: 'auto', ball: 'random', country: 'DE',
@@ -48,6 +49,25 @@ describe('buyStatus', () => {
 });
 
 describe('buy', () => {
+  it('kauft Goldkettchen und Metallvarianten, ersetzt Lei und behält den Gürtel', () => {
+    const ids = ['goldchain', 'goldchain:silber', 'goldchain:roségold'];
+    expect(shopItems().filter(i => i.part === 'goldchain').map(i => i.id)).toEqual(ids);
+    const p = profile(['bumps', 'lei', 'leatherbelt']);
+    p.skin.parts = ['lei', 'leatherbelt'];
+    const st = withGold(220);
+    for (const id of ids) {
+      buy(p, st, id);
+      expect(buyStatus(p, st, id)).toEqual({ kind: 'owned' });
+      p.skin = equip(p, id);
+      expect(p.skin.parts).toEqual(['leatherbelt', id]);
+      expect(itemById(id)!.slot).toBe('neck');
+    }
+    expect(st.gold).toBe(0);
+    expect(p.inventory).toEqual(['bumps', 'lei', 'leatherbelt', ...ids]);
+    expect(itemById('goldchain')!.price).toBe(100);
+    expect(itemById('goldchain:silber')!.price).toBe(60);
+    expect(itemById('goldchain:roségold')!.price).toBe(60);
+  });
   it('deducts the price and adds the item to the inventory', () => {
     const p = profile(), st = withGold(250);
     buy(p, st, 'plain');

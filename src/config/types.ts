@@ -23,6 +23,8 @@ export interface Settings {
   vibration: boolean;
   /** Sprung per Touch (#131): Extra-Taste (Tipp auf der anderen Hälfte) oder Stick nach oben. Gilt gerätweit. */
   touchJump: TouchJump;
+  /** Gerätweite Neigungssensibilität (1–10); 5 erhält den bisherigen Verlauf. */
+  tiltSensitivity: number;
   /** Puristen-Modus (#81): blendet Skins, Shop, Inventar, Erfolge und Fortschritt lokal aus; Werte laufen weiter. */
   purist: boolean;
   /** Gewählte Sprache; `null` = der Browser entscheidet (Erkennung in app/). */

@@ -60,7 +60,7 @@ describe('drawBlob', () => {
     expect(r.minDepth()).toBe(0);
   });
 
-  it('Zeichenreihenfolge der Slots: Haar < Kopf < Taille < Mund < Augenlinie', () => {
+  it('Zeichenreihenfolge der Slots: Haar < Kopf < Körper < Hals < Mund < Augenlinie', () => {
     const b = {
       x: 300, y: 400, vx: 0, vy: 0, onGround: true, cd: 0, color: '#e8a', light: '#fcd', name: 'x',
       wobV: 0, swayV: 0,
@@ -71,11 +71,11 @@ describe('drawBlob', () => {
     const mk = (id: string, anchor: Anchor): SkinPart => ({ id, anchor, draw: () => { order.push(id); } });
     const base = resolveSkin(DEFAULT_SKIN_REF);
     // Absichtlich in umgekehrter Reihenfolge der Slots, damit nur PART_ORDER sortiert
-    const skin = { ...base, parts: [mk('brille', 'eye-line'), mk('bart', 'mouth'), mk('kette', 'waist'), mk('hut', 'head-top'), mk('haar', 'hair')] };
+    const skin = { ...base, parts: [mk('brille', 'eye-line'), mk('bart', 'mouth'), mk('kette', 'neck'), mk('gürtel', 'body'), mk('hut', 'head-top'), mk('haar', 'hair')] };
     drawBlob(record().ctx, b, 0, {
       shadow: null, frame: 0, phase: 'play', ball, look: { x: 0, y: 0 },
       palette: paletteFor('#e8a'), skin, face: 'neutral',
     });
-    expect(order).toEqual(['haar', 'hut', 'kette', 'bart', 'brille']);
+    expect(order).toEqual(['haar', 'hut', 'gürtel', 'kette', 'bart', 'brille']);
   });
 });

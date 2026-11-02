@@ -13,7 +13,9 @@ export const SLOT_FRAMES: Record<Anchor, Box> = {
   'head-top': { x0: -48, y0: -42, x1: 48, y1: 18 },
   'eye-line': { x0: -24, y0: -10, x1: 24, y1: 8 },
   mouth: { x0: -18, y0: -8, x1: 18, y1: 14 },
-  waist: { x0: -30, y0: -6, x1: 30, y1: 14 },
+  // Körpermitte bei y −42: der Rahmen reicht bis zum Fußpunkt (lokal y 42) plus Konturluft.
+  body: { x0: -42, y0: -16, x1: 42, y1: 44 },
+  neck: { x0: -30, y0: -6, x1: 30, y1: 14 },
 };
 
 /** Verständliche Meldungen, wenn `drawn` den Rahmen verlässt; leer = passt. `drawn === null`: Teil zeichnet nichts. */

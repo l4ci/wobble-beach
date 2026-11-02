@@ -29,6 +29,7 @@ const PART_ICON: Record<string, string> = {
   soldierhelmet: '🪖',
   wizard: '🧙',
   lei: '🌺',
+  goldchain: '📿',
   piratebelt: '🏴‍☠️',
   leatherbelt: '🥋',
   shorthair: '💇',
