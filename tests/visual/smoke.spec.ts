@@ -70,7 +70,8 @@ test.describe('smoke', () => {
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
     await expect(games.locator('b')).toHaveText('0');
-    await page.click('#pf-back');
+    await page.click('#pf-back');   // Statistik -> Profil
+    await page.click('#pf-back');   // Profil -> Menü
     await shown(page, '#m-step1');
 
     expect(errors, errors.join('\n')).toEqual([]);
