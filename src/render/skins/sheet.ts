@@ -49,7 +49,7 @@ export function tileView(anchor: Anchor): TileView {
 type Geom = ReturnType<typeof blobGeometry>;
 
 function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Geom, idx: 0 | 1,
-  kind: FaceKind = 'neutral', gaze = idx === 0 ? 0 : Math.PI, glasses = false): void {
+  kind: FaceKind = 'neutral', gaze = 0, glasses = false): void {
   const palette = PALETTES.Orange, part = partForItem(item.id);
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TILE, TILE); ctx.clip();
@@ -70,7 +70,7 @@ function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Ge
 }
 
 /** Gezeichnete Fläche eines Teils in Anker-Koordinaten (alpha > 0), ohne Verformung; `null` wenn nichts gezeichnet wird. */
-export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1): Box | null {
+export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKind = 'neutral'): Box | null {
   const part = partForItem(item.id), eyes = eyesForItem(item.id); if (!part && !eyes) return null;
   const N = 400, C = N / 2, cv = ctx.canvas;
   cv.width = N; cv.height = N;
@@ -80,7 +80,7 @@ export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1): Box | null {
     ctx.save(); ctx.translate(C, C);
     for (const side of [-1, 1]) {
       ctx.save(); ctx.translate(side * 8, 0);
-      eyes.draw(ctx, 'neutral', side, facing * 1.5, 0, { ...f, tint: eyes.tint });
+      eyes.draw(ctx, kind, side, facing * 1.5, 0, { ...f, tint: eyes.tint });
       ctx.restore();
     }
     ctx.restore();
@@ -110,7 +110,10 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
   const probe = doc.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const issues: FitIssue[] = [], box: Record<string, Box | null> = {};
   for (const facing of [1, -1] as const) {
-    const b = measureDrawn(probe, base, facing);
+    const bounds = (isEyes ? SHEET_EXPRESSIONS : ['neutral'] as const).map(kind => measureDrawn(probe, base, facing, kind));
+    const drawn = bounds.filter((b): b is Box => b !== null);
+    const b = drawn.length ? { x0: Math.min(...drawn.map(b => b.x0)), y0: Math.min(...drawn.map(b => b.y0)),
+      x1: Math.max(...drawn.map(b => b.x1)), y1: Math.max(...drawn.map(b => b.y1)) } : null;
     box[facing === 1 ? 'rechts' : 'links'] = b;
     const messages = fitViolations(b, SLOT_FRAMES[anchor]);
     if (messages.length) issues.push({ item: partId, facing, box: b, messages });
@@ -133,7 +136,7 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     SHEET_STATES.forEach((s, c) => {
       const g = blobGeometry({ wob: s.wob, wobT: 0, sway: s.sway, shrinkT: s.shrinkT }, 0, 0);
       const x = PAD + c * (TILE + PAD);
-      tile(ctx, x, y, base, shapeId, g, idx);
+      tile(ctx, x, y, base, shapeId, g, idx, 'neutral', isEyes && idx === 1 ? Math.PI : 0);
       label(`${shapeId} ${idx === 0 ? '▶' : '◀'} ${s.label}`, x, y + TILE + 2);
     });
     y += rowH;
@@ -146,7 +149,7 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     for (const it of items) for (const idx of [0, 1] as const) {
       SHEET_EXPRESSIONS.forEach((kind, c) => {
         const x = PAD + c * (TILE + PAD);
-        tile(ctx, x, y, it, 'bumps', g0, idx, kind);
+        tile(ctx, x, y, it, 'bumps', g0, idx, kind, idx === 0 ? 0 : Math.PI);
         label(`${it.id} ${idx === 0 ? '▶' : '◀'} ${kind}`, x, y + TILE + 2);
       });
       const x = PAD + 5 * (TILE + PAD);

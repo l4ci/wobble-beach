@@ -39,7 +39,7 @@ const partItems = (part: string, slot: Exclude<ItemSlot, 'headShape'>, variants:
 export const ITEMS: readonly Item[] = [
   { id: 'bumps', slot: 'headShape', part: 'bumps', price: 0 },
   { id: 'plain', slot: 'headShape', part: 'plain', price: PRICE.headShape },
-  ...partItems('roundeyes', 'eyes', ['blau', 'grün', 'braun', 'lila']),
+  ...['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes'].flatMap(part => partItems(part, 'eyes', ['blau', 'grün', 'braun', 'lila'])),
   ...partItems('sunglasses', 'eye-line', ['gelb', 'weiß', 'rosa']),
   ...partItems('cap', 'head-top', ['rot', 'gelb', 'lila']),
   ...partItems('headband', 'head-top', ['rot', 'gelb', 'lila']),

@@ -58,7 +58,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
       drawFace(cv.getContext('2d'), { x: 48, y: 32, scale: 2, rot: 0, palette, gaze, facing }, kind, facing === 1 ? 0 : 1, eyes);
       return cv;
     };
-    const parts = ['roundeyes'];
+    const parts = ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes'];
     let matrix = 0, colorChecks = 0, gazeChecks = 0, consumers = 0;
     for (const part of parts) {
       const items = ITEMS.filter(i => i.part === part);
@@ -68,13 +68,13 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
         const skin = resolveSkin({ id: 'bumps', parts: [item.id, 'sunglasses'] });
         check(skin.eyes?.id === part && !partForItem(item.id), `${item.id}: real eye product`);
         check(skin.parts.length === 1 && skin.parts[0].id === 'sunglasses', `${item.id}: independent glasses`);
-        const variants = new Set();
+        const expressions = { 1: new Set(), '-1': new Set() };
         for (const kind of kinds) for (const facing of [1, -1]) {
           const gaze = facing === 1 ? 0 : Math.PI;
           const cv = face(kind, facing, gaze, skin.eyes), old = face(kind, facing, gaze);
           check(same(crop(cv, 0, 55, 96, 41), crop(old, 0, 55, 96, 41)), `${item.id}/${kind}: mouth changed`);
           check(!same(crop(cv, 0, 0, 96, 54), crop(old, 0, 0, 96, 54)), `${item.id}/${kind}: eyes not replaced`);
-          variants.add(JSON.stringify(pixels(cv)));
+          expressions[facing].add(JSON.stringify(pixels(cv)));
           const rgb = (item.tint?.fill ?? '#d9a400').match(/\w\w/g).map(v => parseInt(v, 16));
           const data = pixels(cv);
           check(data.some((_, n) => n % 4 === 0 && rgb.every((v, k) => data[n + k] === v) && data[n + 3] === 255), `${item.id}/${kind}: color absent`);
@@ -83,7 +83,7 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
           check(!same(pixels(cv), data), `${item.id}/${kind}: glasses not layered`);
           matrix++; colorChecks++;
         }
-        check(variants.size >= 5, `${item.id}: expressions do not change pixels`);
+        check(Object.values(expressions).every(v => v.size === 5), `${item.id}: expressions do not change pixels`);
         colors.add(JSON.stringify(pixels(face('neutral', 1, 0, skin.eyes))));
         // At native geometry compare the actual colored eye pixels, excluding the body/gloss.
         const image = renderItemImage(item.id), thumb = canvas(78);
@@ -92,7 +92,9 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
           const rgb = (item.tint?.fill ?? '#d9a400').match(/\w\w/g).map(v => parseInt(v, 16));
           return data.filter((_, n) => n % 4 === 0).map((_, n) => rgb.every((v, k) => data[n * 4 + k] === v) ? 1 : 0);
         };
-        check(same(mask(crop(image, 69, 60, 40, 24)), mask(crop(thumb, 28, 27, 40, 24))), `${item.id}: thumbnail/image eyes differ`);
+        const imageMask = mask(crop(image, 69, 60, 40, 24));
+        check(imageMask.some(v => v === 1), `${item.id}: empty comparison mask`);
+        check(same(imageMask, mask(crop(thumb, 28, 27, 40, 24))), `${item.id}: thumbnail/image eyes differ`);
         const game = canvas(160), blob = mkBlob(80, palette.base, palette.shade, ''); blob.y = 144;
         drawBlob(game.getContext('2d'), blob, 0, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
           look: { x: 180, y: 74 }, ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
@@ -104,9 +106,28 @@ test('eye products replace eyes, preserve mouths, follow gaze and agree across c
       const eyes = resolveSkin({ id: 'bumps', parts: [`${part}:blau`] }).eyes;
       const directions = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(g => pixels(face('neutral', 1, g, eyes)));
       check(new Set(directions.map(d => JSON.stringify(d))).size === 4, `${part}: gaze does not move`);
+      const pupilCenter = data => {
+        let x = 0, y = 0, count = 0;
+        for (let n = 0; n < data.length; n += 4) if (data[n] === 36 && data[n + 1] === 26 && data[n + 2] === 20 && data[n + 3] === 255) {
+          x += (n / 4) % 96; y += Math.floor(n / 4 / 96); count++;
+        }
+        check(count > 0, `${part}: no pupil pixels`);
+        return { x: x / count, y: y / count };
+      };
+      const [right, down, left, up] = directions.map(pupilCenter);
+      check(right.x > left.x && down.y > up.y, `${part}: pupil does not follow gaze`);
       gazeChecks += 4;
-      const sheet = renderSheet(part);
-      check(sheet.issues.length === 0 && sheet.canvas.height > 0, `${part}: expression sheet invalid`);
+      const labels = [], fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (...args) { labels.push(args[0]); return fillText.apply(this, args); };
+      try {
+        const sheet = renderSheet(part);
+        check(sheet.issues.length === 0 && sheet.canvas.height > 0, `${part}: expression sheet invalid`);
+        for (const item of items) for (const facing of ['▶', '◀']) for (const kind of kinds) {
+          check(labels.includes(`${item.id} ${facing} ${kind}`), `${item.id}/${facing}/${kind}: missing sheet cell`);
+        }
+        check(labels.some(l => l.includes('+ sunglasses')), `${part}: no glasses cell`);
+        for (const direction of ['rechts', 'unten', 'links', 'oben']) check(labels.some(l => l.endsWith(`Blick ${direction}`)), `${part}: missing gaze cell`);
+      } finally { CanvasRenderingContext2D.prototype.fillText = fillText; }
     }
     return { forms: parts.length, colorsPerForm: 4, expressions: 5, directions: 2, matrix, colorChecks, gazeChecks, consumers };
   });

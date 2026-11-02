@@ -16,6 +16,15 @@ describe('shopItems', () => {
       'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
     ]);
   });
+  it('sells all four eye shapes in blue, green, brown and purple', () => {
+    const eyes = shopItems().filter(i => i.slot === 'eyes');
+    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes']);
+    for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes']) {
+      expect(eyes.filter(i => i.part === part).map(i => i.id)).toEqual([
+        part, ...['blau', 'grün', 'braun', 'lila'].map(v => `${part}:${v}`),
+      ]);
+    }
+  });
   it('lists every item except the free ones', () => {
     expect(shopItems().map(i => i.id).sort()).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id).sort());
     expect(shopItems().every(i => i.price > 0)).toBe(true);

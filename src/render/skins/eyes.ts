@@ -50,6 +50,67 @@ function round(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
   brow(ctx, kind, side, f.palette.line);
 }
 
+function cat(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  const c = colors(f), top = kind === 'jump' ? -6 : kind === 'smash' ? -1 : kind === 'lost' ? -2 : -4;
+  ctx.beginPath(); ctx.moveTo(-6, 1); ctx.quadraticCurveTo(0, top, 6, 1); ctx.quadraticCurveTo(0, 6, -6, 1);
+  ctx.fillStyle = '#fff8ee'; ctx.fill(); stroke(ctx, c.edge, 1.3);
+  ctx.save(); ctx.clip();
+  if (kind === 'cheer') {
+    ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(0, -2, 5, 2); stroke(ctx, c.fill, 3);
+    ctx.beginPath(); ctx.moveTo(-5, 3); ctx.quadraticCurveTo(0, 0, 5, 3); stroke(ctx, INK, 1.1);
+  } else {
+    ctx.beginPath(); ctx.ellipse(gx, 1 + gy, 3.2, 4.8, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, 1 + gy, 0.85, 3.7, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(gx + 1, gy, 0.7, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+  }
+  ctx.restore();
+  // Zugespitzte äußere Augenwinkel erhalten den Katzencharakter auch bei Jubel.
+  ctx.beginPath(); ctx.moveTo(side * 4, 0); ctx.lineTo(side * 7.5, -2); ctx.lineTo(side * 6, 2); stroke(ctx, c.edge, 1.3);
+  brow(ctx, kind, side, f.palette.line);
+}
+
+function button(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  const c = colors(f), ry = kind === 'jump' ? 5.8 : kind === 'lost' ? 4 : 4.9;
+  ctx.beginPath(); ctx.ellipse(0, 0, 5.1, ry, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 1.5);
+  ctx.beginPath(); ctx.ellipse(0, 0, 3.8, ry - 1.2, 0, 0, TAU); stroke(ctx, c.edge, 0.7);
+  if (kind === 'cheer') {
+    ctx.beginPath(); ctx.moveTo(-2.8, 1); ctx.quadraticCurveTo(0, -3, 2.8, 1); stroke(ctx, INK, 1.2);
+    for (const x of [-1.7, 1.7]) { ctx.beginPath(); ctx.arc(x, 2.3, 0.75, 0, TAU); ctx.fillStyle = INK; ctx.fill(); }
+  } else {
+    // Die vier Knopflöcher und der Faden bewegen sich zusammen mit dem Blick.
+    const x = gx * 0.65, y = gy * 0.65;
+    for (const dx of [-1.4, 1.4]) for (const dy of [-1.3, 1.3]) {
+      ctx.beginPath(); ctx.arc(x + dx, y + dy, 0.8, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+    }
+    ctx.beginPath(); ctx.moveTo(x - 1.4, y - 1.3); ctx.lineTo(x + 1.4, y + 1.3);
+    ctx.moveTo(x + 1.4, y - 1.3); ctx.lineTo(x - 1.4, y + 1.3); stroke(ctx, INK, 0.65);
+  }
+  brow(ctx, kind, side, f.palette.line);
+}
+
+function sleepy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  const c = colors(f), ry = kind === 'jump' ? 3.8 : kind === 'smash' ? 1.8 : kind === 'lost' ? 1.6 : 2.5;
+  if (kind === 'cheer') {
+    // Geschlossene, flache Lider statt der offenen Sprungaugen anderer Stile.
+    ctx.beginPath(); ctx.moveTo(-5.5, 1); ctx.quadraticCurveTo(0, -1, 5.5, 1); stroke(ctx, c.fill, 3);
+    ctx.beginPath(); ctx.moveTo(-5.5, 2); ctx.quadraticCurveTo(0, 0, 5.5, 2); stroke(ctx, INK, 1.1);
+  } else {
+    ctx.beginPath(); ctx.ellipse(0, 2, 6.1, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill(); stroke(ctx, c.edge, 1);
+    ctx.save(); ctx.clip();
+    ctx.beginPath(); ctx.ellipse(gx, 2 + gy * 0.5, 2.9, ry + 1, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, 2 + gy * 0.5, 1, ry, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+    ctx.restore();
+    // Gerade schwere Oberlider bleiben bei Sprung und Smash sichtbar.
+    ctx.beginPath(); ctx.moveTo(-6, 2 - ry * 0.45); ctx.quadraticCurveTo(0, 2 - ry * 0.15, 6, 2 - ry * 0.45); stroke(ctx, c.fill, 2.1);
+    ctx.beginPath(); ctx.moveTo(-6, 1 - ry * 0.45); ctx.quadraticCurveTo(0, 1 - ry * 0.15, 6, 1 - ry * 0.45); stroke(ctx, c.edge, 1);
+  }
+  ctx.beginPath(); ctx.moveTo(side * 5.5, 1); ctx.quadraticCurveTo(side * 7, 1, side * 7, 3); stroke(ctx, c.edge, 1.1);
+  brow(ctx, kind, side, f.palette.line);
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
   roundeyes: { id: 'roundeyes', draw: round },
+  cateyes: { id: 'cateyes', draw: cat },
+  buttoneyes: { id: 'buttoneyes', draw: button },
+  sleepyeyes: { id: 'sleepyeyes', draw: sleepy },
 };
