@@ -1,0 +1,65 @@
+// Sprachschicht: browserfrei. Die Erkennung (navigator.language) und das Anwenden aufs DOM leben in `app/` und `ui/`.
+import { de } from './lang/de';
+import { en } from './lang/en';
+import type { ListKey, MsgKey, TextKey } from './keys';
+import type { Msg, Params } from './types';
+
+/**
+ * Eine Datei je Sprache: `lang/<code>/…` anlegen, hier die Tabelle und den Namen eintragen. Sonst nichts.
+ * Deutsch ist die Quellsprache und der Rückfall für fehlende Schlüssel.
+ */
+const TABLES = { de, en } as const satisfies Record<string, Record<string, Msg>>;
+export type Lang = keyof typeof TABLES;
+export const LANGS = Object.keys(TABLES) as Lang[];
+export const DEFAULT_LANG: Lang = 'de';
+/** Sprache, wenn die des Browsers keine Übersetzung hat. */
+export const FALLBACK_LANG: Lang = 'en';
+/** Eigenbezeichnung für den Umschalter (nie übersetzt: man muss die eigene Sprache wiederfinden). */
+const NAMES: Record<Lang, string> = { de: 'Deutsch', en: 'English' };
+
+export const isLang = (v: unknown): v is Lang => typeof v === 'string' && Object.prototype.hasOwnProperty.call(TABLES, v);
+
+/** BCP-47-Tag (`navigator.language`) → unterstützte Sprache; alles andere → Englisch. */
+export function detectLang(tag: string | null | undefined): Lang {
+  const base = (tag ?? '').toLowerCase().split('-')[0];
+  return isLang(base) ? base : FALLBACK_LANG;
+}
+
+let current: Lang = DEFAULT_LANG;
+const listeners = new Set<(l: Lang) => void>();
+
+export const getLang = (): Lang => current;
+export const langName = (l: Lang): string => NAMES[l];
+
+export function setLang(l: Lang): void {
+  if (l === current) return;
+  current = l;
+  for (const cb of [...listeners]) cb(l);
+}
+
+/** Meldet jeden Sprachwechsel; gibt die Abmeldung zurück. */
+export function onLangChange(cb: (l: Lang) => void): () => void {
+  listeners.add(cb);
+  return () => { listeners.delete(cb); };
+}
+
+const lookup = (key: string): Msg | undefined =>
+  (TABLES[current] as Record<string, Msg>)[key] ?? (TABLES[DEFAULT_LANG] as Record<string, Msg>)[key];
+
+function fill(text: string, p?: Params): string {
+  return p ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in p ? String(p[k]) : m)) : text;
+}
+
+/** Text zum Schlüssel in der aktiven Sprache; `{name}` wird aus `params` gefüllt. Unbekannter Schlüssel → der Schlüssel selbst (sichtbar statt Absturz). */
+export function t(key: TextKey, params?: Params): string {
+  const m = lookup(key);
+  return typeof m === 'string' ? fill(m, params) : key;
+}
+
+/** Liste zum Schlüssel (Quips, Namenslisten) in der aktiven Sprache. */
+export function tList(key: ListKey): readonly string[] {
+  const m = lookup(key);
+  return typeof m === 'string' || m === undefined ? [] : m;
+}
+
+export type { MsgKey, TextKey, ListKey, Msg, Params };

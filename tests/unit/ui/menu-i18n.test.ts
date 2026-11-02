@@ -1,0 +1,43 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLang } from '../../../src/i18n';
+import { controlHelpText } from '../../../src/ui/mode-defaults';
+import { inventoryTile } from '../../../src/ui/screens/main-menu';
+import { pauseMainLabel } from '../../../src/ui/screens/pause';
+import { twoPlayerLock } from '../../../src/ui/device-lock';
+import { DEV_LABEL } from '../../../src/ui/labels';
+import { buildBracket, relabel } from '../../../src/tournament/bracket';
+import { newTournament } from '../../../src/tournament/model';
+import { seededRng } from '../../../src/sim/rng';
+
+afterEach(() => setLang('de'));
+
+describe('Menütexte folgen der Sprache', () => {
+  it('Pause, Inventar-Kachel, 2-Spieler-Sperre', () => {
+    expect(pauseMainLabel('play')).toBe('Aufgeben');
+    expect(inventoryTile(null).title).toBe('Inventar: erst ein Profil anlegen');
+    setLang('en');
+    expect(pauseMainLabel('play')).toBe('Give up');
+    expect(pauseMainLabel('over')).toBe('Leave');
+    expect(inventoryTile(null).title).toBe('Inventory: create a profile first');
+    expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
+  });
+  it('Steuerungshilfe und Gerätenamen', () => {
+    const base = { mode: 'bot', two: false, touchJump: 'tap', device0: 'auto', tiltDenied: false };
+    expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot gegen Bot – Menü-Button pausiert.');
+    expect(DEV_LABEL.mouse).toBe('🖱 Maus');
+    setLang('en');
+    expect(controlHelpText({ ...base, mode: 'bots' }).touch).toBe('Bot vs bot – the Menu button pauses.');
+    expect(DEV_LABEL.tilt).toBe('📐 Tilt');
+  });
+  it('relabel setzt Spielnamen in der aktiven Sprache neu', () => {
+    const tour = newTournament();
+    tour.format = 'single';
+    for (let i = 0; i < 4; i++) tour.players.push({ name: 'P' + i, color: 'red', device: 'auto', profileId: null, stats: { games: 0, wins: 0, points: 0, touches: 0, smashes: 0, faults: 0 } } as never);
+    buildBracket(tour, seededRng(1));
+    expect(tour.rounds[1][0].label).toBe('Finale');
+    setLang('en');
+    relabel(tour);
+    expect(tour.rounds[1][0].label).toBe('Final');
+    expect(tour.third!.label).toBe('Third-place match');
+  });
+});

@@ -7,7 +7,9 @@ import { BALL_STYLES } from '../render/ball-styles';
 import { createSandTexture } from '../render/background';
 import { LocalStorageRepository, localStorageKv } from '../storage/local-storage-repository';
 import { toast } from '../ui/components/toast';
+import { t } from '../i18n';
 import { setupCloud } from './cloud';
+import { applyLanguage } from './language';
 import { browserTabs } from './tabs';
 
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
@@ -17,16 +19,20 @@ const tabs = apiOrigin ? browserTabs() : null; // without Web Locks no tab can b
 const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng)), apiOrigin && tabs ? {
   origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
   clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
-  onFailing: () => toast('Cloud-Sicherung gerade nicht möglich, lokal gespeichert'),
+  onFailing: () => toast(t('toast.cloudFailing')),
 } : null);
 export const repo = cloud.repo;
 /** Background sync after the first frame; never rejects, never waits for the network. */
 export const startCloud = cloud.start;
 
-export const canvas = document.getElementById('c') as HTMLCanvasElement;
-export const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+// Lazy: first lookup happens in wire()/boot(), not at module evaluation.
+let canvasEl: HTMLCanvasElement | undefined, ctx2d: CanvasRenderingContext2D | undefined;
+export const canvas = (): HTMLCanvasElement => canvasEl ??= document.getElementById('c') as HTMLCanvasElement;
+export const ctx = (): CanvasRenderingContext2D => ctx2d ??= canvas().getContext('2d') as CanvasRenderingContext2D;
 
 // ---------- Zustand (lebt in src/game/state.ts; hier nur Aliase auf dieselben Objekte) ----------
+// Browser-Sprache vor dem ersten Zufallsnamen: createAppState würfelt die Namen schon beim Laden des Moduls (sie werden mitgespeichert)
+applyLanguage(null);
 export const app = createAppState({ rng: mathRng, ballStyleCount: BALL_STYLES.length });
 export const S = app.session;
 export const { devs, playerNames, fx, streaks, tour, match, fxState, hud } = S;

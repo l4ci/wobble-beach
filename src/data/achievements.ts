@@ -1,42 +1,55 @@
 import type { ProfileStats } from '../config/types';
+import { t, type TextKey } from '../i18n';
 export type { ProfileStats };
 
 export function fmtTime(sec: number): string { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }
 
 // Field names `ic`/`name` kept from legacy so call sites stay untouched.
 export interface AchievementDef {
-  id: string; ic: string; name: string; hidden?: boolean;
-  tiers: [number, string][];
+  id: string; ic: string; hidden?: boolean;
+  /** Name in der aktiven Sprache (Getter, liest bei jedem Zugriff). */
+  readonly name: string;
+  /** Stufen als [Schwelle, Titel in der aktiven Sprache] (Getter). */
+  readonly tiers: [number, string][];
   val(st: ProfileStats): number;
   fmt?: (v: number) => string;
 }
 
 
+/** Erfolg anlegen: Name und Stufentitel kommen als Getter aus dem Wörterbuch (`ach.<id>.name`, `ach.<id>.t<n>`). */
+function def(id: string, ic: string, thresholds: readonly number[], val: (st: ProfileStats) => number, extra: { hidden?: boolean } = {}, fmt?: (v: number) => string): AchievementDef {
+  return {
+    id, ic, ...extra, val, ...(fmt ? { fmt } : {}),
+    get name() { return t(`ach.${id}.name` as TextKey); },
+    get tiers() { return thresholds.map((n, i): [number, string] => [n, t(`ach.${id}.t${i}` as TextKey)]); },
+  };
+}
+
 // Erfolge mit Stufen: jede Stufe hat Schwelle und Titel; der Fortschritt zur nächsten Stufe wird angezeigt
 export const ACH: readonly AchievementDef[] = [
-  { id: 'games', ic: '🏖', name: 'Spiele', val: (st) => st.games, tiers: [[10, 'Warmgespielt'], [50, 'Stammgast'], [200, 'Strandläufer'], [1000, 'Sandlegende']] },
-  { id: 'wins', ic: '🏅', name: 'Siege', val: (st) => st.wins, tiers: [[1, 'Erster Sieg'], [20, 'Siegertyp'], [100, 'Dominator'], [500, 'Strandkönig']] },
-  { id: 'points', ic: '🎯', name: 'Punkte', val: (st) => st.points, tiers: [[100, 'Punktesammler'], [1000, 'Punktemaschine'], [5000, 'Punktelawine']] },
-  { id: 'touches', ic: '🖐', name: 'Ballkontakte', val: (st) => st.touches, tiers: [[100, 'Fingerspitzengefühl'], [1000, 'Tausendsassa'], [10000, 'Ballmagnet'], [50000, 'Ballflüsterer']] },
-  { id: 'smashes', ic: '💥', name: 'Schmetterbälle', val: (st) => st.smashes, tiers: [[25, 'Hammerhand'], [100, 'Vorschlaghammer'], [500, 'Presslufthammer'], [2000, 'Thor']] },
-  { id: 'smashgame', ic: '🌋', name: 'Schmetterbälle in einem Spiel', val: (st) => st.maxSmashGame, tiers: [[5, 'Heißer Tag'], [10, 'Gewitter'], [20, 'Vulkan']] },
-  { id: 'rally', ic: '🏐', name: 'Längster Ballwechsel', val: (st) => st.longestRally, tiers: [[10, 'Ausdauernd'], [20, 'Marathon'], [30, 'Ultramarathon'], [50, 'Unendlich']] },
-  { id: 'streak', ic: '🔥', name: 'Siege in Folge', val: (st) => st.bestStreak, tiers: [[3, 'Lauf'], [5, 'Heiße Serie'], [10, 'Unaufhaltsam'], [20, 'Unsterblich']] },
-  { id: 'bothard', ic: '🤖', name: 'Siege gegen schweren Bot', val: (st) => st.botWins[2], tiers: [[1, 'Bot-Bezwinger'], [10, 'Bot-Schreck'], [50, 'Bot-Flüsterer']] },
-  { id: 'shutouts', ic: '🧹', name: 'Zu-null-Siege', val: (st) => st.shutouts, tiers: [[1, 'Zu null'], [5, 'Mauer'], [25, 'Festung']] },
-  { id: 'comebacks', ic: '🔄', name: 'Comebacks (5 Punkte aufgeholt)', val: (st) => st.comebacks, tiers: [[1, 'Comeback'], [5, 'Stehaufmännchen'], [20, 'Nie aufgeben']] },
-  { id: 'turbo', ic: '⚡', name: 'Turbo-Siege', val: (st) => st.turboWins, tiers: [[1, 'Turbo-Sieger'], [10, 'Blitz'], [50, 'Lichtgeschwindigkeit']] },
-  { id: 'bo3', ic: '🥇', name: 'Best-of-3-Siege', val: (st) => st.bo3Wins, tiers: [[1, 'Satzkönig'], [10, 'Satzkaiser'], [50, 'Satzgott']] },
-  { id: 'clean', ic: '🧊', name: 'Siege ohne Vierfach-Fehler', val: (st) => st.cleanWins, tiers: [[1, 'Kühler Kopf'], [25, 'Eiskalt'], [100, 'Absolute Null']] },
-  { id: 'tours', ic: '🏆', name: 'Turniersiege', val: (st) => st.tournamentWins, tiers: [[1, 'Turniersieger'], [5, 'Seriensieger'], [20, 'Dynastie']] },
+  def('games', '🏖', [10, 50, 200, 1000], (st) => st.games),
+  def('wins', '🏅', [1, 20, 100, 500], (st) => st.wins),
+  def('points', '🎯', [100, 1000, 5000], (st) => st.points),
+  def('touches', '🖐', [100, 1000, 10000, 50000], (st) => st.touches),
+  def('smashes', '💥', [25, 100, 500, 2000], (st) => st.smashes),
+  def('smashgame', '🌋', [5, 10, 20], (st) => st.maxSmashGame),
+  def('rally', '🏐', [10, 20, 30, 50], (st) => st.longestRally),
+  def('streak', '🔥', [3, 5, 10, 20], (st) => st.bestStreak),
+  def('bothard', '🤖', [1, 10, 50], (st) => st.botWins[2]),
+  def('shutouts', '🧹', [1, 5, 25], (st) => st.shutouts),
+  def('comebacks', '🔄', [1, 5, 20], (st) => st.comebacks),
+  def('turbo', '⚡', [1, 10, 50], (st) => st.turboWins),
+  def('bo3', '🥇', [1, 10, 50], (st) => st.bo3Wins),
+  def('clean', '🧊', [1, 25, 100], (st) => st.cleanWins),
+  def('tours', '🏆', [1, 5, 20], (st) => st.tournamentWins),
   // Versteckte Erfolge: erscheinen erst nach dem Freischalten
-  { id: 'sun', hidden: true, ic: '🕶', name: 'Zehnmal in die Sonne geklickt', val: (st) => (st.secret || {}).sun || 0, tiers: [[10, 'Sonnenbrand']] },
-  { id: 'turtle', hidden: true, ic: '🐢', name: 'Die Schildkröte angetippt', val: (st) => (st.secret || {}).turtle || 0, tiers: [[1, 'Langsam, aber stetig']] },
-  { id: 'fish', hidden: true, ic: '🐟', name: 'Den springenden Fisch angetippt', val: (st) => (st.secret || {}).fish || 0, tiers: [[1, 'Petri Heil']] },
-  { id: 'post', hidden: true, ic: '🪵', name: 'Fünfmal gegen den Pfosten geklopft', val: (st) => (st.secret || {}).post || 0, tiers: [[5, 'Klopf, klopf']] },
-  { id: 'deadball', hidden: true, ic: '🫧', name: 'Den ausrollenden Ball angetippt', val: (st) => (st.secret || {}).deadball || 0, tiers: [[1, 'Rollt noch']] },
-  { id: 'owl', hidden: true, ic: '🦉', name: 'Zwischen 0 und 5 Uhr gespielt', val: (st) => (st.secret || {}).owl || 0, tiers: [[1, 'Nachteule']] },
-  { id: 'zero', hidden: true, ic: '🫠', name: 'Ein Spiel zu null verloren', val: (st) => (st.secret || {}).zero || 0, tiers: [[1, 'Charakterbildung']] },
-  { id: 'credits', hidden: true, ic: '🎬', name: 'Die Credits gelesen', val: (st) => (st.secret || {}).credits || 0, tiers: [[1, 'Abspann-Gucker']] },
-  { id: 'time', ic: '⏱', name: 'Spielzeit', val: (st) => st.seconds, tiers: [[3600, 'Eine Stunde Sand'], [5 * 3600, 'Strandurlaub'], [24 * 3600, 'Ein ganzer Tag']], fmt: fmtTime },
+  def('sun', '🕶', [10], (st) => (st.secret || {}).sun || 0, { hidden: true }),
+  def('turtle', '🐢', [1], (st) => (st.secret || {}).turtle || 0, { hidden: true }),
+  def('fish', '🐟', [1], (st) => (st.secret || {}).fish || 0, { hidden: true }),
+  def('post', '🪵', [5], (st) => (st.secret || {}).post || 0, { hidden: true }),
+  def('deadball', '🫧', [1], (st) => (st.secret || {}).deadball || 0, { hidden: true }),
+  def('owl', '🦉', [1], (st) => (st.secret || {}).owl || 0, { hidden: true }),
+  def('zero', '🫠', [1], (st) => (st.secret || {}).zero || 0, { hidden: true }),
+  def('credits', '🎬', [1], (st) => (st.secret || {}).credits || 0, { hidden: true }),
+  def('time', '⏱', [3600, 5 * 3600, 24 * 3600], (st) => st.seconds, {}, fmtTime),
 ];

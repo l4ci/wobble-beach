@@ -1,3 +1,5 @@
+import { t, type TextKey } from '../i18n';
+
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
   | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz';
 
@@ -12,6 +14,9 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
 };
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
+
+/** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
+export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 
 export interface Palette { base: string; line: string; shade: string; patch: string; gloss: boolean }
 

@@ -11,6 +11,7 @@ import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
 import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
+import { t } from '../i18n';
 import { clearMessage, clearReason, clearZoom, showZoom, tickHud } from './hud-state';
 import { resetCamera } from './camera';
 import { checkDeadlines, isLive, pauseOnline, resumeOnline } from './online';
@@ -136,7 +137,8 @@ export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 
 // Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
-  const txt = (s.mode !== 'bot' || idx === 0) ? nameOf(app, idx).toUpperCase() + '\nGEWINNT!' : 'BOT\nGEWINNT!';
+  const who = (s.mode !== 'bot' || idx === 0) ? nameOf(app, idx).toUpperCase() : 'BOT';
+  const txt = t('hud.gameWin', { name: who });
   showZoom(hud, txt, blobs[idx].color, true);
   clearReason(hud);
   deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);

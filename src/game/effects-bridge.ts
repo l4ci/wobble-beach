@@ -1,5 +1,6 @@
 import type { GameMode } from '../config/rules';
 import { QUIPS, quip } from '../data/quips';
+import { t } from '../i18n';
 import type { Side } from '../sim/types';
 import type { SimEvent } from '../sim/events';
 import { pointReasonText } from './hud-text';
@@ -72,11 +73,11 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         showReason(hud, pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf));
         break;
       }
-      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); showZoom(hud, 'SATZ FÜR\n' + s.nameOf(e.winner).toUpperCase() + '!', s.blobColor(e.winner), true); clearReason(hud); break;
+      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); showZoom(hud, t('hud.setWin', { name: s.nameOf(e.winner).toUpperCase() }), s.blobColor(e.winner), true); clearReason(hud); break;
       case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
       case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
       case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(); break;
-      case 'serveStart': resetFaces(s.faces); showZoom(hud, 'LOS GEHT\'S!', '#ffffff'); s.serveSound(); break;
+      case 'serveStart': resetFaces(s.faces); showZoom(hud, t('hud.serve'), '#ffffff'); s.serveSound(); break;
       // Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); der Host macht den Rest von newGame()
       case 'matchRestarted': resetFaces(s.faces); s.onMatchRestarted(); break;
       case 'tournamentDue': s.onTournamentDue(); break;

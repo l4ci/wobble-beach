@@ -2,6 +2,7 @@ import { collectSettings as collectSettingsFor } from '../game/settings-store';
 import { audio } from '../audio/context';
 import type { SaveResult } from '../storage/repository';
 import { toast } from '../ui/components/toast';
+import { t } from '../i18n';
 import { repo, app, S, tour } from './host';
 
 // ---------- Persistenz (SaveRepository) ----------
@@ -18,7 +19,7 @@ export function createSaveReporter(now: () => number, notify: () => void): (r: P
     });
   };
 }
-export const reportSave = createSaveReporter(() => performance.now(), () => toast('Speichern fehlgeschlagen'));
+export const reportSave = createSaveReporter(() => performance.now(), () => toast(t('toast.saveFailed')));
 export function saveProfile(): void { reportSave(repo.saveProfiles(S.profiles, S.profile ? S.profile.id : null)); }
 export function saveStatsOf(id: string): void { const st = S.stats[id]; if (st) reportSave(repo.saveStats(id, st)); }
 export const collectSettings = () => collectSettingsFor(app, audio);

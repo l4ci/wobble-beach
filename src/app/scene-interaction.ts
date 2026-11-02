@@ -1,0 +1,83 @@
+import { GROUND } from '../config/constants';
+import type { FxFlags, Profile } from '../config/types';
+import type { Daytime } from '../data/daytime';
+import { daytimeLook, sunPosition } from '../render/daytime';
+import { hitTestScene } from '../fx/scene';
+import { sceneFx } from '../fx/scene-fx';
+import type { Cloud } from '../fx/clouds';
+import type { Gimmick } from '../fx/gimmicks';
+import type { FxState } from '../fx/state';
+import type { Rng } from '../sim/rng';
+import { naturalAnchor } from '../render/view';
+import { setCameraTarget, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState } from '../game/camera';
+
+/** Was Klicks in die Szene brauchen. Alles Lesende ist ein Live-Objekt oder Thunk; die Sim bleibt unberührt. */
+export interface SceneInteractionDeps {
+  view: { ox: number; oy: number; s: number; y0: number };
+  fx: FxFlags;
+  fxState: FxState;
+  rng: Rng;
+  session: { readonly profile: Profile | null; readonly ballR: number; readonly daytime: Daytime };
+  match: { readonly phase: string; readonly ball: { x: number; y: number } };
+  blobs: readonly { x: number; y: number }[];
+  gimmicks: readonly Gimmick[];
+  clouds: readonly Cloud[];
+  menuOpen(): boolean;
+  /** Geheimnis-Zähler des Profils (Erfolge). */
+  secret(key: string): void;
+}
+
+export interface SceneInteraction {
+  /** Klick-Ziele in der Szene (Weltkoordinaten): zählt Geheimnisse, solange das Menü zu ist. */
+  sceneClick(clientX: number, clientY: number): void;
+  /** Klick-Effekte (Sand staubt, Wasser spritzt). */
+  sceneFxAt(clientX: number, clientY: number, ground: boolean): void;
+}
+
+export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
+  /** Sonne der aktuellen Tageszeit als Klickziel (undefined bei Nacht). */
+  const sunHit = () => sunPosition(daytimeLook(d.session.daytime), d.view.y0) ?? undefined;
+  const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
+  return {
+    sceneClick(clientX, clientY) {
+      if (!d.session.profile || d.menuOpen()) return;
+      const [wx, wy] = world(clientX, clientY), sun = sunHit();
+      // legacy: der alte Test `sunHit() !== null` war immer wahr (undefined, nie null); Verhalten bleibt, daher kein Nacht-Check
+      const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
+      if (!hit) return;
+      d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
+    },
+    sceneFxAt(clientX, clientY, ground) {
+      const [wx, wy] = world(clientX, clientY), sun = sunHit();
+      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs: d.blobs, clouds: d.clouds }, wx, wy, ground);
+    },
+  };
+}
+
+export interface WardrobeCameraDeps {
+  camera: CameraState;
+  /** x von Blob 0 (Umkleide-Fokus). */
+  blobX(): number;
+  isPortrait(): boolean;
+  reducedMotion(): boolean;
+}
+
+export interface WardrobeCamera {
+  /** Umkleide-Kamera ein/aus: Fokus auf den Kopf von Blob 0. Aus = zurück zum natürlichen Bild (Tween). */
+  focus(on: boolean): void;
+  /** Rotation bei offener Umkleide: Ziel aus der neuen Ausrichtung ableiten statt das alte zu behalten. */
+  reorient(): void;
+}
+
+export function createWardrobeCamera(d: WardrobeCameraDeps): WardrobeCamera {
+  const headY = GROUND - WARDROBE_HEAD_ABOVE_GROUND;
+  return {
+    focus(on) {
+      const cam = d.camera, x = d.blobX();
+      const natural: Camera = { x, y: headY, zoom: 1, ...naturalAnchor(x, headY) };
+      const to = on ? wardrobeTarget(d.isPortrait(), x, headY) : natural;
+      setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
+    },
+    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY); },
+  };
+}

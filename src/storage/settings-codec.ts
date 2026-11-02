@@ -1,6 +1,7 @@
 import { DIFF } from '../config/difficulty';
 import { BALL_STYLE_COUNT } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
+import { isLang } from '../i18n';
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
 import type { Device, FxFlags, Settings, TourPlayerSeed } from '../config/types';
@@ -13,7 +14,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, vibration: true, touchJump: 'button', purist: false,
+    muted: false, vibration: true, touchJump: 'button', purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playerNames: ['', ''],
@@ -47,6 +48,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';
   out.purist = st.purist === true;
+  out.lang = isLang(st.lang) ? st.lang : null;
   if (st.fx) for (const k of Object.keys(out.fx) as (keyof FxFlags)[]) if (typeof st.fx[k] === 'boolean') out.fx[k] = st.fx[k];
   if (MODES.includes(st.mode)) out.mode = st.mode;
   if (st.tourFormat === 'double' || st.tourFormat === 'single') out.tourFormat = st.tourFormat;

@@ -6,6 +6,15 @@ const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
 
 describe('decodeSettings', () => {
+  it('lang: Standard null (Browser entscheidet), nur bekannte Sprachen überleben Encode/Decode', () => {
+    expect(D.lang).toBeNull();
+    expect(dec({ level: 1 }).lang).toBeNull();
+    expect(dec({ lang: 'en' }).lang).toBe('en');
+    expect(dec({ lang: 'de' }).lang).toBe('de');
+    expect(dec({ lang: 'xx' }).lang).toBeNull();
+    expect(dec({ lang: 5 }).lang).toBeNull();
+    expect(decodeSettings(encodeSettings({ ...D, lang: 'en' }), D).lang).toBe('en');
+  });
   it('purist: Standard aus, alter Datensatz ohne Feld lädt aus, true überlebt Encode/Decode', () => {
     expect(D.purist).toBe(false);
     expect(dec({ level: 1 }).purist).toBe(false);
