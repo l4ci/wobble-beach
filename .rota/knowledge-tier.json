@@ -13,17 +13,17 @@
     },
     "Visual Tests::Refs under tolerance can hide a real change": {
       "tier": "provisional",
-      "hits": 0,
+      "hits": 1,
       "lastSeen": "2026-11-02"
     },
     "Visual Tests::Conflicting PNG refs are regenerated, never picked": {
       "tier": "provisional",
-      "hits": 0,
+      "hits": 1,
       "lastSeen": "2026-11-02"
     },
     "Visual Tests::Known ref noise and one flaky rewrite": {
       "tier": "provisional",
-      "hits": 0,
+      "hits": 1,
       "lastSeen": "2026-11-02"
     },
     "Rounds::The autopilot gates and merges on its own": {
@@ -57,6 +57,16 @@
       "lastSeen": "2026-11-02"
     },
     "Rounds::Landing milestone PRs from a shared checkout": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Build & Tooling::Pass pnpm install checks through the rota environment": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Rounds::Validate inherited herdr workspace before dispatch": {
       "tier": "provisional",
       "hits": 0,
       "lastSeen": "2026-11-02"
