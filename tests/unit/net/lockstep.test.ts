@@ -78,9 +78,9 @@ describe('remote messages (AC-3)', () => {
     l.pushRemote(input(0, 0.9));
     expect(l.inputsFor(0)).toEqual([frame(1), frame(0.5)]);
   });
-  it('a hello changes nothing', () => {
+  it('a handshake message changes nothing', () => {
     const l = lockstep(0, 0);
-    l.pushRemote({ t: 'hello' });
+    l.pushRemote({ t: 'ping', n: 0 });
     expect(l.state).toBe('running');
     expect(l.inputsFor(0)).toBeNull();
   });

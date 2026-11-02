@@ -151,17 +151,17 @@ describe('PeerLink', () => {
 
   it('sends NetMsg as JSON and delivers received ones, also those that came before the first listener', async () => {
     const { pc, link } = await connected();
-    link.channel.send({ t: 'hello' });
-    expect(pc.channel!.sent).toEqual(['{"t":"hello"}']);
-    pc.channel!.receive('{"t":"hello"}');
+    link.channel.send({ t: 'ping', n: 1 });
+    expect(pc.channel!.sent).toEqual(['{"t":"ping","n":1}']);
+    pc.channel!.receive('{"t":"ping","n":1}');
     const got: NetMsg[] = [];
     const off = link.channel.onMessage(m => got.push(m));
-    expect(got).toEqual([{ t: 'hello' }]);
+    expect(got).toEqual([{ t: 'ping', n: 1 }]);
     pc.channel!.receive('{"t":"checksum","tick":30,"sum":1,"inputs":2}');
     pc.channel!.receive('not json');
     off();
-    pc.channel!.receive('{"t":"hello"}');
-    expect(got).toEqual([{ t: 'hello' }, { t: 'checksum', tick: 30, sum: 1, inputs: 2 }]);
+    pc.channel!.receive('{"t":"ping","n":1}');
+    expect(got).toEqual([{ t: 'ping', n: 1 }, { t: 'checksum', tick: 30, sum: 1, inputs: 2 }]);
   });
 
   it('closes the signaling once connected, calls onClose when the channel closes, and close() closes the PeerConnection', async () => {
