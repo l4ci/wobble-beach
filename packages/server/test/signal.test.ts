@@ -10,12 +10,13 @@ import { memoryStore } from '../src/memory-store';
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
-async function start(limits?: Partial<Limits>) {
+async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number }) {
   app = await buildApp({
     store: memoryStore(),
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
+    signal,
   });
   await app.ready();
   return app;
@@ -105,6 +106,58 @@ describe('GET /signal', () => {
     const a = await start({ signalConnectsPerMinutePerIp: 2 });
     await connect(a); await connect(a);
     await expect(connect(a)).rejects.toThrow();
+  });
+
+  describe('quick match', () => {
+    it('opens a room for the first seeker and seats the second as guest', async () => {
+      const a = await start();
+      const first = await connect(a), second = await connect(a);
+      first.send({ t: 'quick', build: 'b1' });
+      const room = (await first.next()) as { t: string; code: string };
+      expect(room).toMatchObject({ t: 'room' });
+      second.send({ t: 'quick', build: 'b1' });
+      expect(await second.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' });
+      expect(await first.next()).toEqual({ t: 'peer-joined' });
+    });
+
+    it('rejects a build of 65 characters with bad-request', async () => {
+      const a = await start();
+      const c = await connect(a);
+      c.send({ t: 'quick', build: 'x'.repeat(65) });
+      expect(await c.next()).toEqual({ t: 'error', code: 'bad-request' });
+    });
+
+    it('counts quick against the join budget together with join', async () => {
+      const a = await start({ signalJoinsPerMinute: 2 });
+      const c = await connect(a);
+      c.send({ t: 'join', code: 'ZZZZ' });
+      expect(await c.next()).toEqual({ t: 'error', code: 'not-found' });
+      c.send({ t: 'quick', build: 'b1' });
+      expect(await c.next()).toMatchObject({ t: 'room' });
+      c.send({ t: 'quick', build: 'b2' });
+      expect(await c.closed).toBe(1008);
+    });
+
+    it('closes the socket of a seeker that a later quick expired, before the timer ran', async () => {
+      let now = 0;
+      const a = await start({}, { now: () => now, idleMs: 1000 });
+      const first = await connect(a), second = await connect(a);
+      first.send({ t: 'quick', build: 'b1' });
+      await first.next();
+      now = 1000;
+      second.send({ t: 'quick', build: 'b1' });
+      expect(await second.next()).toMatchObject({ t: 'room' });
+      expect(await first.closed).toBe(1000);
+    });
+
+    it('leaves the room flow by code unchanged', async () => {
+      const a = await start();
+      const host = await connect(a), guest = await connect(a);
+      host.send({ t: 'create' });
+      const { code } = (await host.next()) as { code: string };
+      guest.send({ t: 'join', code });
+      expect(await guest.next()).toEqual({ t: 'joined', code, role: 'guest' });
+    });
   });
 
   describe('budgets of an accepted socket', () => {

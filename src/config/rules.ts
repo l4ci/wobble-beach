@@ -17,6 +17,8 @@ export const CUSTOM_CHOICES = {
 } as const;
 
 export const CUSTOM_DEFAULT: CustomRules = { on: false, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 };
+/** Quick match: normal speed, one set, no custom mode. */
+export const QUICK_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
 
 /** Bot level of an online match: only bots read it, so any fixed value keeps both sides' `MatchConfig` equal. */
 export const ONLINE_LEVEL = 1;

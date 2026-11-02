@@ -11,8 +11,9 @@ const SWEEP_EVERY_MS = 10_000;
  * members. Takes no device token; connections are limited per IP.
  */
 export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }): void {
-  const rooms = createRooms(clock);
   const sockets = new Map<Member, { close(code: number, reason: string): void }>();
+  // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
+  const rooms = createRooms({ ...clock, quickKeys: limits.signalQuickKeys, onExpire: ms => { for (const m of ms) sockets.get(m)?.close(1000, 'room expired'); } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -20,7 +21,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   let nextConnection = 0;
 
   const timer = setInterval(() => {
-    for (const m of rooms.sweep()) sockets.get(m)?.close(1000, 'room expired');
+    rooms.sweep();
     perIp.prune();
   }, SWEEP_EVERY_MS);
   timer.unref();
@@ -54,6 +55,14 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member);
           if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role });
+          break;
+        }
+        case 'quick': {
+          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
+          const r = rooms.quick(member, msg.build);
+          if ('error' in r) fail(r.error);
+          else if (r.waiting) member.send({ t: 'room', code: r.code });
+          else member.send({ t: 'joined', code: r.code, role: r.role });
           break;
         }
         case 'signal':

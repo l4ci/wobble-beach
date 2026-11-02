@@ -118,7 +118,7 @@ export function wire(): Wired {
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
       download: saveFile,
     });
-    return { host: r => svc().host(r), join: c => svc().join(c), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave(), exportLog: () => svc().exportLog() };
+    return { host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), leave: () => svc().leave(), exportLog: () => svc().exportLog() };
   }
 
   const router = new ScreenRouter();

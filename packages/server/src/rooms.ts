@@ -10,15 +10,27 @@ export interface RoomsOptions {
   idleMs: number;
   /** Uniform integer in [0, max). Defaults to a CSPRNG; tests pass a script. */
   randomInt?(max: number): number;
+  /** Distinct build ids that may wait in the quick-match queue at once. Default 64. */
+  quickKeys?: number;
+  /** Called with the members of every room a sweep dropped, whichever call ran it (create, join, quick or the timer), so the caller can close their sockets. */
+  onExpire?(members: Member[]): void;
 }
 
 export type CreateResult = { code: string } | { error: 'bad-request' };
 export type JoinResult = { role: SignalRole } | { error: 'not-found' | 'full' | 'bad-request' };
 
+export type QuickResult = { code: string; role: SignalRole; waiting: boolean } | { error: 'bad-request' | 'queue-full' };
+
 export interface Rooms {
   create(member: Member): CreateResult;
   /** Takes the free role: guest, or host when the host has left. */
   join(code: string, member: Member): JoinResult;
+  /**
+   * Atomic quick match: joins the listed room that waits for `build` (role guest, the waiting host hears `peer-joined`),
+   * else opens a listed room of its own and waits (`waiting`). At most one room per build is listed; a room leaves the
+   * list when it fills, empties or expires.
+   */
+  quick(member: Member, build: string): QuickResult;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
   relay(from: Member, data: SignalPayload): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. */
@@ -28,13 +40,19 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { host: Member | null; guest: Member | null; lastActivity: number }
+interface Room { host: Member | null; guest: Member | null; lastActivity: number; /** Build id this room is listed under in the quick queue. */ listed?: string }
 
 const MAX_CODE_TRIES = 64;
 
-export function createRooms({ now, idleMs, randomInt: pick = randomInt }: RoomsOptions): Rooms {
+export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, onExpire }: RoomsOptions): Rooms {
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
+  /** Build id -> code of the one listed room waiting for a partner. */
+  const queue = new Map<string, string>();
+  function delist(code: string, room: Room) {
+    if (room.listed !== undefined && queue.get(room.listed) === code) queue.delete(room.listed);
+    room.listed = undefined;
+  }
 
   function newCode(): string | null {
     for (let i = 0; i < MAX_CODE_TRIES; i++) {
@@ -65,10 +83,33 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt }: RoomsO
       const role: SignalRole = room.host === null ? 'host' : 'guest';
       const waiting = room.host ?? room.guest;
       room[role] = member;
+      if (room.host && room.guest) delist(code, room);
       roomOf.set(member, code);
       room.lastActivity = now();
       waiting?.send({ t: 'peer-joined' });
       return { role };
+    },
+    quick(member, build) {
+      if (roomOf.has(member)) return { error: 'bad-request' };
+      self.sweep();
+      const listed = queue.get(build);
+      if (listed !== undefined) {
+        const room = rooms.get(listed)!;
+        const host = room.host!;
+        room.guest = member;
+        roomOf.set(member, listed);
+        room.lastActivity = now();
+        delist(listed, room);
+        host.send({ t: 'peer-joined' });
+        return { code: listed, role: 'guest', waiting: false };
+      }
+      if (queue.size >= quickKeys) return { error: 'queue-full' };
+      const code = newCode();
+      if (!code) return { error: 'bad-request' };
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build });
+      roomOf.set(member, code);
+      queue.set(build, code);
+      return { code, role: 'host', waiting: true };
     },
     relay(from, data) {
       const room = rooms.get(roomOf.get(from) ?? '');
@@ -85,7 +126,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt }: RoomsO
       const room = rooms.get(code)!;
       if (room.host === member) room.host = null; else room.guest = null;
       const left = room.host ?? room.guest;
-      if (!left) { rooms.delete(code); return; }
+      if (!left) { delist(code, room); rooms.delete(code); return; }
       room.lastActivity = now();
       left.send({ t: 'peer-left' });
     },
@@ -94,10 +135,12 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt }: RoomsO
       for (const [code, room] of rooms) {
         const alone = room.host && room.guest ? null : room.host ?? room.guest;
         if (!alone || now() - room.lastActivity < idleMs) continue;
+        delist(code, room);
         rooms.delete(code);
         roomOf.delete(alone);
         expired.push(alone);
       }
+      if (expired.length > 0) onExpire?.(expired);
       return expired;
     },
     get size() { return rooms.size; },

@@ -13,6 +13,11 @@ const HTML = `<div id="m-online" hidden>
     <button class="back btn" id="ol-back" data-i18n="menu.back"></button>
     <div class="screentitle head" data-i18n="online.title"></div>
     <div class="olwrap fly d1">
+      <div class="olcard" id="ol-quick-card">
+        <div class="label" data-i18n="online.quick.title"></div>
+        <div class="olhint" data-i18n="online.quick.hint"></div>
+        <button class="go" id="ol-quick" data-i18n="online.quick.go"></button>
+      </div>
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="ol-speed"></span></div>
@@ -29,7 +34,7 @@ const HTML = `<div id="m-online" hidden>
     </div>
   </div>`;
 
-export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-create' };
+export const ONLINE_LOBBY_DEF: ScreenDef = { id: 'm-online', group: 'menu', primary: 'ol-quick' };
 
 /** Turns what was typed into a room code: upper case, only characters the server hands out, at most `ROOM_CODE_LENGTH`. */
 export function normalizeCode(raw: string): string {
@@ -78,6 +83,10 @@ export function mountOnlineLobby(root: HTMLElement, ctx: UiContext): ScreenHandl
   code.addEventListener('input', sync);
   code.addEventListener('keydown', e => { if (e.key === 'Enter' && !join.disabled) join.click(); });
   const showStatus = (): void => { ctx.router.show('m-online-status'); ctx.screens.onlineStatus.render(); replay($('m-online-status')); };
+  $('ol-quick').addEventListener('click', () => {
+    ctx.actions.online.quick();
+    showStatus();
+  });
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
     showStatus();

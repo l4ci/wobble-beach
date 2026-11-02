@@ -10,7 +10,11 @@ export const enOnline = {
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Room code',
   'online.join.go': 'JOIN',
+  'online.quick.title': 'Quick match',
+  'online.quick.hint': 'Play whoever searches next. Normal speed, one set.',
+  'online.quick.go': 'FIND AN OPPONENT',
   // ----- status -----
+  'online.status.searching': 'Looking for an opponent …',
   'online.status.waiting': 'Waiting for opponent',
   'online.status.shareCode': 'Share this code:',
   'online.status.creating': 'Creating room …',
@@ -29,6 +33,8 @@ export const enOnline = {
   'online.err.version': 'Different version – reload the page',
   'online.err.closed': 'Your opponent ended the connection',
   'online.err.room-gone': 'Room is gone',
+  'online.err.queue-full': 'Too busy right now – try again later',
+  'online.err.nobody': 'Nobody is around right now',
   'online.err.other': 'Connection failed',
   // ----- host rules (the guest only reads them) -----
   'online.rule.turbo': 'Turbo',

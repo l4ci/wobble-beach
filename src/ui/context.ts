@@ -52,7 +52,7 @@ export interface SessionQuery {
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
 export interface OnlineLook { name: string; color: string }
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'other';
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
 
 /** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
 export interface OnlineView {
@@ -75,6 +75,7 @@ export interface OnlineView {
     readonly error: OnlineFailure | null;
     readonly pairType: string | null;
     readonly rematch: { readonly mine: boolean };
+    readonly quick: boolean;
   };
 }
 
@@ -86,6 +87,8 @@ export interface OnlineActions {
   /** Opens a room with these rules; the code arrives in `query.online.conn.code`. */
   host(rules: RuleInputs): void;
   join(code: string): void;
+  /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
+  quick(): void;
   /** Host only, once `conn.phase` is `found`: begins the match. */
   start(): void;
   /** After a match: asks for another one; it starts when both asked. */

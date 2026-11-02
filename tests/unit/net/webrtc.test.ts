@@ -442,3 +442,74 @@ describe('connectPeer: the other side finishes first', () => {
     expect(r.state).toBe('ok');
   });
 });
+
+describe('connectPeer: quick match', () => {
+  const quickOpts = (seats: string[] = []) => ({
+    role: 'quick' as const, timeoutMs: 0,
+    quick: { build: 'b1', pairedTimeoutMs: 15_000, onSeat: (role: 'host' | 'guest', code: string) => { seats.push(`${role}:${code}`); } },
+  });
+
+  it('sends quick and, once seated by room, waits as host without a deadline and offers on peer-joined', async () => {
+    const sig = fakeSignaling();
+    const seats: string[] = [];
+    const r = track(start(sig, quickOpts(seats)));
+    expect(sig.sent).toEqual([{ t: 'quick', build: 'b1' }]);
+    sig.emit({ t: 'room', code: 'ABCD' });
+    expect(seats).toEqual(['host:ABCD']);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(r.state).toBe('pending');
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+    FakePeerConnection.all[0]!.channel!.open();
+    await flush();
+    expect(r.state).toBe('ok');
+  });
+
+  it('listens as guest after joined', async () => {
+    const sig = fakeSignaling();
+    const seats: string[] = [];
+    const r = track(start(sig, quickOpts(seats)));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    expect(seats).toEqual(['guest:ABCD']);
+    sig.emit({ t: 'signal', data: { kind: 'offer', sdp: 'off' } });
+    await flush();
+    const pc = FakePeerConnection.all[0]!;
+    expect(sig.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'answer-sdp' } });
+    const ch = new FakeDataChannel('wobble');
+    pc.incoming(ch); ch.open();
+    await flush();
+    expect(r.state).toBe('ok');
+  });
+
+  it('ends 15000 ms after the pairing with timeout, for host and guest', async () => {
+    const host = fakeSignaling(), guest = fakeSignaling();
+    const h = track(start(host, quickOpts())), g = track(start(guest, quickOpts()));
+    host.emit({ t: 'room', code: 'ABCD' }); host.emit({ t: 'peer-joined' });
+    guest.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect([h.state, g.state]).toEqual(['pending', 'pending']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect([h.state, g.state]).toEqual(['err', 'err']);
+    expect(h.error).toMatchObject({ reason: 'timeout' });
+    expect(g.error).toMatchObject({ reason: 'timeout' });
+  });
+
+  it('fails with peer-left when the other side leaves before the channel opens', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, quickOpts()));
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    sig.emit({ t: 'peer-left' });
+    await flush();
+    expect(r.error).toMatchObject({ reason: 'peer-left' });
+  });
+
+  it('fails with queue-full', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, quickOpts()));
+    sig.emit({ t: 'error', code: 'queue-full' });
+    await flush();
+    expect(r.error).toMatchObject({ reason: 'queue-full' });
+  });
+});
+

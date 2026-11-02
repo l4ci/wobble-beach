@@ -3,7 +3,7 @@ import type { NetMsg } from './protocol';
 import type { Signaling } from './signaling';
 import type { SignalPayload } from './signal-protocol';
 
-export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed';
+export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full';
 
 export class ConnectError extends Error {
   constructor(readonly reason: ConnectErrorReason) { super(`connect failed: ${reason}`); this.name = 'ConnectError'; }
@@ -25,7 +25,13 @@ export interface PeerLink {
 }
 
 export interface ConnectOptions {
-  role: 'host' | 'guest';
+  /**
+   * `quick`: the server decides which seat we get (`room` = host, `joined` = guest) once it paired us by build id; `quick` is required.
+   * The deadline starts at the pairing, not at the call: waiting for someone has no end here.
+   */
+  role: 'host' | 'guest' | 'quick';
+  /** Quick match: the build id the server pairs by, who we turned out to be, and the deadline from the pairing. */
+  quick?: { build: string; onSeat: (role: 'host' | 'guest', code: string) => void; pairedTimeoutMs: number };
   /** Room to join; required for the guest. */
   code?: string;
   /** The host's room code as soon as the server made the room: show it to the guest. */
@@ -130,8 +136,10 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
+    /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
+    let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
     let pc: RTCPeerConnection | null = null;
     let remoteSet = false;
     /** Both descriptions are on their way: the other side has what it needs, so it finishing first is not abandonment. */
@@ -140,7 +148,7 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
     let settled = false;
     const offs: Array<() => void> = [];
 
-    const finish = () => { settled = true; clearTimeout(timer); for (const off of offs) off(); };
+    const finish = () => { settled = true; if (timer !== undefined) clearTimeout(timer); for (const off of offs) off(); };
     const fail = (reason: ConnectErrorReason) => {
       if (settled) return;
       finish();
@@ -155,7 +163,9 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
       if (!keepSignaling) signaling.close();
       resolve(link);
     };
-    const timer = setTimeout(() => fail('timeout'), timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | undefined = wanted === 'quick' ? undefined : setTimeout(() => fail('timeout'), timeoutMs);
+    /** Quick match: the 15 s clock starts when the server pairs us. */
+    const startClock = () => { if (quick && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), quick.pairedTimeoutMs); };
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     /** Work on a connection that was replaced in the meantime has nothing left to say. */
     const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
@@ -224,8 +234,11 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
     offs.push(signaling.onMessage(msg => {
       if (settled) return;
       switch (msg.t) {
-        case 'room': onRoom?.(msg.code); break;
+        case 'room':
+          if (wanted === 'quick') { role = 'host'; quick?.onSeat('host', msg.code); } else onRoom?.(msg.code);
+          break;
         case 'joined': {
+          if (wanted === 'quick') { role = 'guest'; quick?.onSeat('guest', msg.code); startClock(); listen(); break; }
           if (role === 'host') break;   // a rejoining host: the guest says `ready`
           // A rejoin takes whichever seat is free (its old socket may still hold its own): who offers goes by `role`, the server only relays.
           if (rejoin) { sayReady(); break; }
@@ -234,11 +247,12 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
           break;
         }
         case 'peer-joined':
-          if (!rejoin) { if (role === 'host') guard(offer()); }
+          if (!rejoin) { if (role === 'host') { startClock(); guard(offer()); } }
           else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
           break;
         case 'peer-left':
           if (exchanged || rejoin) break;   // it opened its channel and closed the signaling first, ours is on its way; or it comes back
+          if (wanted === 'quick') { fail('peer-left'); break; }   // the room is no longer listed: nobody to wait for
           if (role === 'guest') fail('not-found'); else drop();
           break;
         case 'signal': {
@@ -258,12 +272,14 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
         case 'error':
           if (exchanged) break;   // a relay to a peer that already left
           if (rejoin && msg.code === 'bad-request') break;   // a relay met an empty seat: its owner hears `ready` when it is back
-          fail(msg.code === 'not-found' || msg.code === 'full' ? msg.code : 'signaling-closed');
+          fail(msg.code === 'not-found' || msg.code === 'full' || msg.code === 'queue-full' ? msg.code : 'signaling-closed');
           break;
       }
     }));
 
-    if (rejoin) {
+    if (wanted === 'quick') {
+      if (!quick) fail('not-found'); else signaling.send({ t: 'quick', build: quick.build });
+    } else if (rejoin) {
       if (code === undefined) fail('not-found');
       else if (role === 'guest') {
         if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code });
