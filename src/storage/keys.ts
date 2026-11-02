@@ -11,4 +11,6 @@ export const KEYS = {
   streak: (level: number) => `bv.streak.${level}`,
   /** Sync outbox (dirty documents); device-local metadata, never synced itself. */
   sync: 'bv.sync',
+  /** Device secret for the cloud API (app/ owns it); losing it means a new device and a fresh seed. */
+  syncToken: 'bv.sync.token',
 } as const;

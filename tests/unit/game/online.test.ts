@@ -10,7 +10,7 @@ import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 import { fakeLink, handChannel, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };

@@ -10,7 +10,7 @@ import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
-import { defaultSkinRef } from '../storage/skin';
+import { defaultSkinRef } from '../config/skin';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. */
 export const HOST_WAIT_MS = 10 * 60_000;

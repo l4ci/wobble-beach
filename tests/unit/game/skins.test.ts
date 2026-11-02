@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { assignMenuSkins, assignSkins, clearPreview, equipSkin, previewSkin } from '../../../src/game/skins';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
-import { defaultSkinRef } from '../../../src/storage/skin';
+import { defaultSkinRef } from '../../../src/config/skin';
 import { seededRng } from '../../../src/sim/rng';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 
 const mk = () => createAppState({ rng: seededRng(1), ballStyleCount: 3 });
 const skin = { id: 'plain', parts: ['cap'] };

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-cloud/
 test-results/
 playwright-report/
 .DS_Store
@@ -36,3 +37,6 @@ tests/fixtures/legacy-harness.html
 
 # Deploy secrets
 deploy/.env
+
+# Kontaktbögen (pnpm asset:sheet), Scratch
+tmp/

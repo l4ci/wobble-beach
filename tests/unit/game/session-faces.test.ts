@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { leaveTournament, tickGame, toMainMenu, type TickDeps } from '../../../src/game/session';
 import { setFace } from '../../../src/game/faces';
-import { defaultSkinRef } from '../../../src/storage/skin';
-import type { Profile } from '../../../src/storage/types';
+import { defaultSkinRef } from '../../../src/config/skin';
+import type { Profile } from '../../../src/config/types';
 import { seededRng } from '../../../src/sim/rng';
 
 function setup() {

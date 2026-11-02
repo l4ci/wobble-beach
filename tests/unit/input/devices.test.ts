@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Device } from '../../../src/storage/types';
+import type { Device } from '../../../src/config/types';
 import { devOf, mousePlayer, pointerControlled, usesKeys, tiltTapSide, usesTilt, usesTouch, type DeviceEnv } from '../../../src/input/devices';
 
 function env(devs: [Device, Device], bots: [boolean, boolean], two: boolean): DeviceEnv {

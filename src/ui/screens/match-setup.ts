@@ -1,6 +1,6 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import type { Device } from '../../storage/types';
+import type { Device } from '../../config/types';
 import { DIFF } from '../../config/difficulty';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { CUSTOM_CHOICES as CC } from '../../config/rules';

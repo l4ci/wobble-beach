@@ -1,6 +1,6 @@
 import type { GameMode } from '../config/rules';
 import type { MatchStats } from '../sim/types';
-import type { ProfileStats } from '../storage/types';
+import type { ProfileStats } from '../config/types';
 
 export interface MatchResult {
   winner: 0 | 1;

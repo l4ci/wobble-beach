@@ -1,4 +1,4 @@
-import type { Device } from '../storage/types';
+import type { Device } from '../config/types';
 import type { UiContext } from './context';
 
 /** Eingabegeräte, die ein Turnierspieler auf diesem Gerät wählen kann (Zeiger-Fähigkeiten des Browsers). */

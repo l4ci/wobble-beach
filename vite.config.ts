@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 /** Every file under `dir`, sorted by path, so the hash does not depend on directory order. */
@@ -18,9 +19,19 @@ function buildId(): string {
   return hash.digest('hex').slice(0, 12);
 }
 
+/** Setzt `%VERSION%` in index.html aus der Datei `VERSION` (Dev und Build). */
+function versionPlugin(): Plugin {
+  return {
+    name: 'wobble-version',
+    transformIndexHtml: (html) =>
+      html.replaceAll('%VERSION%', readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim()),
+  };
+}
+
 export default defineConfig({
   base: './',
   define: { __WB_BUILD__: JSON.stringify(buildId()) },
+  plugins: [versionPlugin()],
   build: { target: 'es2022', outDir: 'dist' },
   server: {
     // The signaling server (pnpm -F @wobble/server dev); Caddy does the same in production.

@@ -4,7 +4,7 @@ import type { Gimmick } from '../fx/gimmicks';
 import type { FxState } from '../fx/state';
 import type { Daytime } from '../data/daytime';
 import type { Rng } from '../sim/rng';
-import type { FxFlags } from '../storage/types';
+import type { FxFlags } from '../config/types';
 import { drawClouds } from './clouds';
 import { daytimeLook, glitterSource, STAR_FIELD, sunPosition, type Shadow } from './daytime';
 import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';

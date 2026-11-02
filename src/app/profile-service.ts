@@ -12,7 +12,7 @@ import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '..
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { canAdoptDevice, effectiveDevice } from '../profile/player-slots';
 import { visibleFeatures } from '../profile/features';
-import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
+import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
 import { hasFine, type ProfileActions } from '../ui/context';
 import { toast } from '../ui/components/toast';

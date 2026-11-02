@@ -3,7 +3,7 @@ import { BALL_STYLE_COUNT } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
-import type { Device, FxFlags, Settings, TourPlayerSeed } from './types';
+import type { Device, FxFlags, Settings, TourPlayerSeed } from '../config/types';
 
 const MODES: readonly GameMode[] = ['bot', '2p', 'bots', 'tournament'];
 

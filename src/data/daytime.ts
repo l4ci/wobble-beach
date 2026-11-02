@@ -12,3 +12,6 @@ export function pickDaytime(rng: Rng): Daytime {
   for (const d of DAYTIMES) { if (k < WEIGHTS[d]) return d; k -= WEIGHTS[d]; }
   return 'deepnight';
 }
+
+/** Nacht und tiefe Nacht: Nacht-Gimmicks statt der Tag-Auswahl. */
+export const isNight = (d: Daytime): boolean => d === 'night' || d === 'deepnight';

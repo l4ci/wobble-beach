@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { profileHeader } from '../../../src/ui/screens/profile';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 
 const p = { id: 'p1', name: 'Malik <b>', country: 'DE', color: 'Orange' } as Profile;
 

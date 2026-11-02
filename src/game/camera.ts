@@ -49,11 +49,6 @@ export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, 
   else setCameraTarget(st, to, 0);
 }
 
-/** Ansicht wird sichtbar: nur Umkleide und Hauptmenü (Rück-Tween) behalten den Zoom, alles andere sieht sofort Zoom 1. */
-export function cameraForScreen(st: CameraState, screenId: string): void {
-  if (screenId !== 'm-inventory' && screenId !== 'm-step1') resetCamera(st);
-}
-
 /** Harter Reset auf Zoom 1, ohne Tween: für jede Ansicht, die nicht Umkleide oder Hauptmenü ist, und für den Matchstart. */
 export function resetCamera(st: CameraState): void {
   if (st.cur.zoom === 1 && st.to.zoom === 1) return;   // Normalfall im Match: nichts allozieren

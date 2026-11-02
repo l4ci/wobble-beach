@@ -1,5 +1,5 @@
-import { defaultSkinRef } from '../storage/skin';
-import type { Profile, SkinRef } from '../storage/types';
+import { defaultSkinRef } from '../config/skin';
+import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { withItem } from '../profile/inventory';
 import { visibleFeatures } from '../profile/features';

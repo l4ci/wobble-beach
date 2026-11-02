@@ -7,14 +7,16 @@ import { mathRng } from '../sim/rng';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray, updateParticles } from '../fx/particles';
 import { burstConfetti as fxBurstConfetti, updateConfetti } from '../fx/confetti';
 import { updateClouds } from '../fx/clouds';
-import { reactToLanding, updateGimmicks } from '../fx/gimmicks';
+import { reactToLanding, spawnGimmick, updateGimmicks } from '../fx/gimmicks';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
+import { cameraForScreen } from './camera-policy';
 import { view, resize, applyCamera, naturalAnchor } from '../render/view';
-import { setCameraTarget, stepCamera, resetCamera, cameraForScreen, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera } from '../game/camera';
+import { setCameraTarget, stepCamera, resetCamera, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera } from '../game/camera';
 import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
+import { isNight } from '../data/daytime';
 import { daytimeLook, sunPosition } from '../render/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
 import { createOnlineService, signalUrlFor } from './online-service';
@@ -108,7 +110,7 @@ function stepGame(): void {
     rng: mathRng, controls: () => { inputApi.poll(); syncTiltUi(); return inputApi.sample(); }, sinks,
     updateDecor(tickFrame) {
       updateClouds(CLOUDS, mathRng, view);
-      updateGimmicks(fxState, mathRng, { fx, view });
+      updateGimmicks(fxState, mathRng, { fx, view, night: isNight(S.daytime) });
       updateParticles(fxState);
       updateConfetti(fxState, mathRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs, faces: S.faces });
     },
@@ -117,7 +119,10 @@ function stepGame(): void {
 
 // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
 let buildOverride: string | null = null;
-installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }), window);
+installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
+  spawnGimmick(fxState, mathRng, { fx, view, night: isNight(S.daytime) }, type);
+  if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
+}), window);
 
 // ---------- Zeichnen ----------
 function buildScene(): Scene {

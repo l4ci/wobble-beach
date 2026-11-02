@@ -5,7 +5,7 @@ import { pickDaytime } from '../data/daytime';
 import { levelFor } from '../profile/economy';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import type { Rng } from '../sim/rng';
-import type { Profile } from '../storage/types';
+import type { Profile } from '../config/types';
 import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
 import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';

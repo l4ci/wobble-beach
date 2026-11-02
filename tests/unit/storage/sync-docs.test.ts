@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromDocs, toDocs, validateDoc, wins } from '../../../src/storage/sync-docs';
 import { newProfileStats } from '../../../src/profile/model';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 import type { DocKey, SyncDoc } from '../../../src/storage/sync-protocol';
 
 const profile: Profile = {

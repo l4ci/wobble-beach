@@ -9,10 +9,11 @@ pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
-pnpm test:visual  # build + Playwright: 32 Pixel-Szenarien (je Szenario gegen Legacy oder gespeicherte Referenzbilder) + Smoke-Spec
+pnpm test:visual  # build + Playwright: 33 Pixel-Szenarien (je Szenario gegen Legacy oder gespeicherte Referenzbilder) + Smoke-Spec
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
 pnpm check        # typecheck + test + build
+pnpm asset:sheet <teil-id> [--out f.png]  # Kontaktbogen + Passform-Prüfung eines Cosmetic-Teils (Skill new-cosmetic)
 pnpm gen:golden   # Golden-Fixtures aus instrumentierter Legacy-Kopie neu erzeugen
 ```
 
