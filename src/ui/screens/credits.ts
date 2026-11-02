@@ -29,7 +29,7 @@ export function mountCredits(root: HTMLElement, ctx: UiContext): CreditsHandle {
     ctx.router.show('m-credits'); title();
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).credits) ctx.actions.secret('credits');
   }
-  $('m-credits-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
+  $('m-credits-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
   applyI18n(el);
   return { el, def: CREDITS_DEF, render: title, open };
 }

@@ -1,0 +1,6 @@
+  /* Bewegung reduzieren: Einflüge springen ans Ziel (Endzustand kommt aus den Keyframes), nichts läuft in Schleife */
+  @media (prefers-reduced-motion:reduce){
+    .fly,.modebtn{animation-duration:.01ms!important;animation-delay:0s!important}
+    .ghostknob,.ghostjump{animation:none}
+    #toast,#toast.show{transition:opacity .2s}
+  }

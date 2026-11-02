@@ -148,7 +148,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
   $('os-reload').addEventListener('click', () => location.reload());
   $('os-back').addEventListener('click', () => {
     ctx.actions.online.leave();
-    ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
+    ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'), true);
   });
   return { el, def: ONLINE_STATUS_DEF, render };
 }

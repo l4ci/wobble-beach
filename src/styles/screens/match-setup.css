@@ -14,7 +14,7 @@
   .slot .chips{gap:6px}
   .slot .rm{align-self:flex-end;opacity:.7;margin-top:2px}
   .slot.add{justify-content:center;align-items:center;background:rgba(255,255,255,.45);border-style:dashed;cursor:pointer;font-family:"Luckiest Guy",Impact,sans-serif;font-size:26px;color:var(--ink);min-height:120px;flex:0 1 180px}
-  .slot.add:hover{background:rgba(255,255,255,.7)}
+  @media (hover:hover){.slot.add:hover{background:rgba(255,255,255,.7)}}
   .go:disabled{opacity:.5;cursor:default}
   #menu :focus{outline:none}
   #menu.kb :focus,#menu :focus-visible{outline:4px solid var(--sun);outline-offset:3px;border-radius:999px}

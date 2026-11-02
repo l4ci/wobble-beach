@@ -1,3 +1,5 @@
   .head{font-family:"Luckiest Guy",Impact,sans-serif;letter-spacing:1px;line-height:.9;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .3em rgba(0,0,0,.35)}
   .ptitle{font-family:"Luckiest Guy",Impact,sans-serif;font-size:44px;letter-spacing:1px;text-align:center;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:0 0 8px}
   .label{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
+  .head,.ptitle,.label,.slot .sh{text-wrap:balance}
+  .helppanel,#toast .ts{text-wrap:pretty}

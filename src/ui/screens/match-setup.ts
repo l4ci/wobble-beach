@@ -168,7 +168,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     ($('m-back') as HTMLElement).hidden = false; $('m-play').hidden = false;
   }
 
-  $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause')); } else ctx.router.show('m-sub'); });
+  $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });
   $('m-settings2').addEventListener('click', () => a.showSettings('step2'));
   $('m-play').addEventListener('click', () => a.startMatch());
   $('m-resume').addEventListener('click', () => a.resumeGame());

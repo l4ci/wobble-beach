@@ -71,9 +71,9 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     settingsFrom = from; ctx.router.show('m-settings'); renderSettings();
   }
   function settingsBack(): void {
-    if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause')); }
-    else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); }
-    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
+    if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); }
+    else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
+    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); }
   }
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);

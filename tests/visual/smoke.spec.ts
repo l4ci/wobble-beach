@@ -234,3 +234,46 @@ test.describe('smoke', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });
+
+test.describe('menu motion', () => {
+  const firstFly = (page: Page, sel: string) => page.locator(`${sel} .fly`).first().evaluate(e => {
+    const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
+  });
+  const startMenu = async (page: Page) => {
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.fill('#ob-name', 'Mira');
+    await page.locator('#ob-color .chip').nth(1).click();
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+  };
+  test('a return to the menu flies in shorter than a first open @desktop', async ({ page }) => {
+    await startMenu(page);
+    expect((await firstFly(page, '#m-step1')).duration).toBe('0.5s');
+    await page.click('#m-settings1');
+    await shown(page, '#m-settings');
+    await page.click('#m-settings-back');
+    await shown(page, '#m-step1');
+    expect(await firstFly(page, '#m-step1')).toEqual({ duration: '0.25s', delay: '0s' });
+  });
+  test('a return to mode select shortens the cards, a first open does not @desktop', async ({ page }) => {
+    const card = () => page.locator('#m-sub .group:nth-child(3) .modebtn').first().evaluate(e => {
+      const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
+    });
+    await startMenu(page);
+    await page.click('#m-playbig');
+    await shown(page, '#m-sub');
+    expect(await card()).toEqual({ duration: '0.45s', delay: '0.16s' });
+    await page.click('.modebtn[data-mode="online"]');
+    await shown(page, '#m-online');
+    await page.click('#ol-back');
+    await shown(page, '#m-sub');
+    expect(await card()).toEqual({ duration: '0.25s', delay: '0s' });
+  });
+  test('reduced motion lands the menu at once @desktop', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await startMenu(page);
+    expect(parseFloat((await firstFly(page, '#m-step1')).duration)).toBeLessThan(0.001);
+  });
+});

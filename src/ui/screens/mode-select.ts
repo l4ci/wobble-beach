@@ -52,7 +52,7 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
     ctx.actions.applyModeDefaults();
     ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
   }));
-  $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1')); });
+  $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
