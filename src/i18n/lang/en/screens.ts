@@ -127,6 +127,7 @@ export const enScreens = {
   'screens.inv.cat.mouth': 'Mouth',
   'screens.inv.cat.waist': 'Waist',
   'screens.part.bumps': 'Bumpy',
+  'screens.item.spiky': 'Spiky',
   'screens.part.plain': 'Smooth',
   'screens.item.plain': 'Baldie',
   'screens.item.sunglasses': 'Sunglasses',

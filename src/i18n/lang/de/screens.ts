@@ -125,6 +125,7 @@ export const deScreens = {
   'screens.inv.cat.mouth': 'Mund',
   'screens.inv.cat.waist': 'Hüfte',
   'screens.part.bumps': 'Noppen',
+  'screens.item.spiky': 'Stachelig',
   'screens.part.plain': 'Glatt',
   'screens.item.plain': 'Glatzkopf',
   'screens.item.sunglasses': 'Sonnenbrille',

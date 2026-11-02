@@ -45,12 +45,12 @@ export function tileView(anchor: Anchor): TileView {
 }
 type Geom = ReturnType<typeof blobGeometry>;
 
-function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Geom, idx: 0 | 1): void {
-  const palette = PALETTES.Orange, part = partForItem(item.id);
+function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: string, g: Geom, idx: 0 | 1): void {
+  const palette = PALETTES.Orange, part = item ? partForItem(item.id) : undefined;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TILE, TILE); ctx.clip();
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, TILE, TILE);
-  const v = tileView(item.slot as Anchor), k = TILE / v.size;
+  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot as Anchor), k = TILE / v.size;
   ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
@@ -79,13 +79,19 @@ export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1): Box | null {
 }
 
 export interface FitIssue { item: string; facing: 1 | -1; box: Box | null; messages: string[] }
-export interface SheetResult { canvas: HTMLCanvasElement; issues: FitIssue[]; box: Record<string, Box | null> }
+export interface HeadShapeObservation { item: string; state: string; facing: 1 | -1; exposedPixels: number }
+export interface SheetResult {
+  canvas: HTMLCanvasElement; issues: FitIssue[]; box: Record<string, Box | null>;
+  /** Head shapes use silhouette comparisons, never a SkinPart anchor frame. */
+  combinations?: string[]; observations?: HeadShapeObservation[];
+}
 
 /** Alle Items eines Teils (Basis zuerst, dann Varianten). */
 export const itemsOfPart = (partId: string): Item[] => ITEMS.filter((i) => i.part === partId && i.slot !== 'headShape');
 
 /** Kontaktbogen eines Teils (Verformung × Blickrichtung × Kopfform, danach alle Varianten) samt Passform-Prüfung. */
 export function renderSheet(partId: string, doc: Document = document): SheetResult {
+  if (partId in HEAD_SHAPES) return renderHeadShapeSheet(partId, doc);
   if (!(partId in PARTS)) throw new Error(`Teil "${partId}" fehlt in PARTS (registry.ts)`);
   const items = itemsOfPart(partId);
   if (!items.length) throw new Error(`Teil "${partId}" hat kein Item in ITEMS (data/items.ts, partItems)`);
@@ -133,4 +139,45 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     }
   });
   return { canvas: cv, issues, box };
+}
+
+/** Head contour alone, then every hat/hair base in every state and facing.
+ * Pixel differences against plain expose any crown still visible after the overlay.
+ * An open band or sparse hair may intentionally leave the crown visible; the sheet
+ * reports that evidence without treating it as a Part anchor violation.
+ */
+function renderHeadShapeSheet(shapeId: string, doc: Document): SheetResult {
+  const combinations = ITEMS.filter(i => (i.slot === 'head-top' || i.slot === 'hair') && !i.tint);
+  const W = PAD + COLS * (TILE + PAD), rowH = TILE + LABEL_H + PAD;
+  const H = HEAD_H + (combinations.length + 1) * 2 * rowH + PAD;
+  const canvas = doc.createElement('canvas'); canvas.width = W * S; canvas.height = H * S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(S, S); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
+  ctx.fillText(`${shapeId} · Kopfform · alle Hüte/Haare · Δ = sichtbare Konturpixel gegenüber plain`, PAD, 3);
+  const probes = [doc.createElement('canvas'), doc.createElement('canvas')];
+  probes.forEach(cv => { cv.width = TILE * S; cv.height = TILE * S; });
+  const observations: HeadShapeObservation[] = [];
+  let y = HEAD_H;
+  for (const item of [undefined, ...combinations]) for (const idx of [0, 1] as const) {
+    SHEET_STATES.forEach((state, col) => {
+      const g = blobGeometry({ ...state, wobT: 0 }, 0, 0), x = PAD + col * (TILE + PAD);
+      const images = probes.map((cv, n) => {
+        const c = cv.getContext('2d', { willReadFrequently: true })!;
+        c.setTransform(S, 0, 0, S, 0, 0);
+        tile(c, 0, 0, item, n === 0 ? 'plain' : shapeId, g, idx);
+        return c.getImageData(0, 0, cv.width, cv.height).data;
+      });
+      let exposedPixels = 0;
+      for (let p = 0; p < images[0].length; p += 4) {
+        if (Math.max(...[0, 1, 2].map(c => Math.abs(images[0][p + c] - images[1][p + c]))) > 16) exposedPixels++;
+      }
+      observations.push({ item: item?.id ?? '(frei)', state: state.label, facing: idx === 0 ? 1 : -1, exposedPixels });
+      tile(ctx, x, y, item, shapeId, g, idx);
+      ctx.fillStyle = '#555'; ctx.font = '10px sans-serif';
+      ctx.fillText(`${item?.id ?? 'frei'} ${idx === 0 ? '▶' : '◀'} ${state.label} Δ${exposedPixels}`, x, y + TILE + 2);
+    });
+    y += rowH;
+  }
+  return { canvas, issues: [], box: {}, combinations: combinations.map(i => i.id), observations };
 }

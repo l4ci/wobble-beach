@@ -1,0 +1,131 @@
+// Targeted real-Canvas regression check; run on a worker-owned port.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+
+const server = await createServer({ configFile: false, logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 5199), strictPort: true, hmr: false }, optimizeDeps: { noDiscovery: true, entries: [] } });
+const browser = await chromium.launch();
+try {
+  await server.listen();
+  const page = await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
+  const result = await page.evaluate(async ({ baseline, sheet }) => {
+    const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
+    const { buildBodyPath } = await import('/src/render/skins/body.ts');
+    const { blobGeometry } = await import('/src/render/skins/geometry.ts');
+    const { SHEET_STATES, renderSheet } = await import('/src/render/skins/sheet.ts');
+    const { ITEMS } = await import('/src/data/items.ts');
+    const rasters = {}, counts = [];
+    const check = (ok, message) => { if (!ok) throw new Error(message); };
+    for (const id of baseline ? ['plain', 'bumps'] : ['plain', 'bumps', 'spiky']) {
+      check(!!HEAD_SHAPES[id], `missing head shape ${id}`);
+      for (const state of SHEET_STATES) for (const idx of [0, 1]) {
+        const g = blobGeometry({ ...state, wobT: 0 }, idx, 0);
+        const cv = document.createElement('canvas'); cv.width = 240; cv.height = 280;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.translate(120, 250); ctx.scale(2 * g.sx * g.shr, 2 * g.sy * g.shr);
+        buildBodyPath(ctx, g, HEAD_SHAPES[id]); ctx.fill();
+        rasters[`${id}/${state.label}/${idx}`] = cv.toDataURL();
+        if (id === 'plain') continue;
+        // Flood-fill both the body and the background: one solid component, no enclosed holes.
+        const pixels = ctx.getImageData(0, 0, cv.width, cv.height).data;
+        const mask = Uint8Array.from({ length: cv.width * cv.height }, (_, n) => pixels[n * 4 + 3] > 127 ? 1 : 0);
+        for (const value of [0, 1]) {
+          const seen = new Set(), components = [];
+          for (let n = 0; n < mask.length; n++) if (mask[n] === value && !seen.has(n)) {
+            const queue = [n]; seen.add(n);
+            for (let k = 0; k < queue.length; k++) {
+              const p = queue[k], x = p % cv.width, y = Math.floor(p / cv.width);
+              for (const q of [x > 0 ? p - 1 : -1, x + 1 < cv.width ? p + 1 : -1, y > 0 ? p - cv.width : -1, y + 1 < cv.height ? p + cv.width : -1]) {
+                if (q >= 0 && mask[q] === value && !seen.has(q)) { seen.add(q); queue.push(q); }
+              }
+            }
+            components.push(queue.length);
+          }
+          check(components.length === 1, `disconnected silhouette/holes ${state.label}/${idx}: ${components}`);
+        }
+        // Probe the real path along upper radial rays; each ray has exactly one exit.
+        const radii = [];
+        for (let n = 0; n <= 1600; n++) {
+          const a = Math.PI + .25 + n / 1600 * (Math.PI - .5);
+          const inside = r => ctx.isPointInPath(120 + 2 * g.sx * g.shr * (g.ux + Math.cos(a) * r), 250 + 2 * g.sy * g.shr * (g.uy + Math.sin(a) * r));
+          let lo = 0, hi = 40;
+          for (let k = 0; k < 18; k++) { const mid = (lo + hi) / 2; if (inside(mid)) lo = mid; else hi = mid; }
+          radii.push((lo + hi) / 2);
+          for (let r = .5; r < 38; r += .5) if (Math.abs(r - lo) > .01) check(inside(r) === (r < lo), `overlap/hole ${state.label}/${idx}/${n}/${r}`);
+        }
+        let peaks = 0, rising = false;
+        for (let n = 1; n < radii.length; n++) {
+          const delta = radii[n] - radii[n - 1];
+          if (delta > .005) rising = true;
+          if (delta < -.005 && rising) { peaks++; rising = false; }
+        }
+        check(peaks === (id === 'spiky' ? 5 : 2), `unexpected radial peaks: ${id}/${state.label}/${idx}: ${peaks}`);
+        counts.push({ id, state: state.label, idx, peaks });
+      }
+    }
+    if (!baseline) {
+      const { mountShop } = await import('/src/ui/screens/shop.ts');
+      const { mountInventory } = await import('/src/ui/screens/inventory.ts');
+      const { setLang } = await import('/src/i18n/index.ts');
+      const { newProfileStats } = await import('/src/profile/model.ts');
+      const { withItem } = await import('/src/profile/inventory.ts');
+      const { resolveSkin } = await import('/src/render/skins/registry.ts');
+      const p = { id: 'test', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'spiky'] };
+      const session = { profile: p, stats: { test: { ...newProfileStats(), gold: 250 } } };
+      document.body.insertAdjacentHTML('beforeend', '<h1 id="m-title"></h1><div id="screens"></div>');
+      const ctx = {
+        session, query: { blobColor: () => 'Orange' },
+        router: { show: id => { document.getElementById(id).hidden = false; } },
+        actions: { focusMenuFigure() {} },
+        profileActions: { equip: id => { p.skin = withItem(p.skin, id); } },
+      };
+      const root = document.getElementById('screens');
+      const shop = mountShop(root, ctx), inventory = mountInventory(root, ctx);
+      for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']]) {
+        setLang(lang); shop.open(); inventory.show();
+        document.querySelector('[data-cat="headShape"]').click();
+        check(document.querySelector('[data-buy="spiky"]').parentElement.querySelector('b').textContent === name, `shop name ${lang}`);
+        const button = document.querySelector('.inv-main[data-part="spiky"]');
+        check(button.querySelector('b').textContent === name, `inventory name ${lang}`);
+        check(button.querySelector('canvas').getContext('2d').getImageData(0, 0, 64, 64).data.some(v => v !== 0), 'empty spiky thumbnail');
+        button.click();
+        check(resolveSkin(p.skin).headShape.id === 'spiky', 'inventory click did not equip spiky');
+      }
+      setLang('de');
+    }
+    let combinations;
+    if (sheet) {
+      const r = renderSheet('spiky');
+      check(r.canvas.width > 0 && r.canvas.height > 0, 'empty head-shape sheet');
+      const expected = ITEMS.filter(i => ['head-top', 'hair'].includes(i.slot) && !i.id.includes(':')).map(i => i.id);
+      check(JSON.stringify(r.combinations) === JSON.stringify(expected), 'sheet must cover every hat and hair base');
+      check(r.issues.length === 0, 'head-shape sheet reported issues');
+      for (const id of ['(frei)', ...expected]) {
+        const observed = r.observations.filter(o => o.item === id);
+        const views = new Set(observed.map(o => `${o.state}/${o.facing}`));
+        check(observed.length === 14 && views.size === 14, `incomplete state/facing coverage for ${id}`);
+      }
+      combinations = r.combinations;
+      check(renderSheet('cap').canvas.width > 0, 'part sheet regression');
+    }
+    const spiky = HEAD_SHAPES.spiky;
+    let partPng;
+    try {
+      delete HEAD_SHAPES.spiky;
+      partPng = renderSheet('cap').canvas.toDataURL();
+    } finally { if (spiky) HEAD_SHAPES.spiky = spiky; }
+    return { rasters, counts, combinations, partPng };
+  }, { baseline: process.argv.includes('--write-baseline'), sheet: process.argv.includes('--sheet') });
+  const hashes = Object.fromEntries(Object.entries(result.rasters).filter(([key]) => !key.startsWith('spiky/')).map(([key, png]) => [key, createHash('sha256').update(png).digest('hex')]));
+  const fixture = new URL('../tests/fixtures/head-shape-pixels.json', import.meta.url);
+  if (process.argv.includes('--write-baseline')) writeFileSync(fixture, JSON.stringify(hashes, null, 2) + '\n');
+  else assert.deepEqual(hashes, JSON.parse(readFileSync(fixture, 'utf8')), 'plain/bumps pixels changed');
+  const partFixture = new URL('../tests/fixtures/cap-sheet-pixels.json', import.meta.url);
+  const partHash = createHash('sha256').update(result.partPng).digest('hex');
+  if (process.argv.includes('--write-baseline')) writeFileSync(partFixture, JSON.stringify({ cap: partHash }, null, 2) + '\n');
+  else assert.equal(partHash, JSON.parse(readFileSync(partFixture, 'utf8')).cap, 'existing cap-sheet pixels changed');
+  console.log(JSON.stringify({ unchangedRasters: Object.keys(hashes).length, views: result.counts.length, peaks: result.counts, combinations: result.combinations }));
+} finally { await browser.close(); await server.close(); }

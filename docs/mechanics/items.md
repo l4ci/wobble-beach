@@ -8,6 +8,7 @@ Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten 
 | --- | --- | --- | --- | --- |
 | bumps | headShape | 0 | – | – |
 | plain | headShape | 150 | – | – |
+| spiky | headShape | 150 | – | – |
 | sunglasses | eye-line | 100 | gelb, weiß, rosa | 60 |
 | cap | head-top | 100 | rot, gelb, lila | 60 |
 | headband | head-top | 100 | rot, gelb, lila | 60 |

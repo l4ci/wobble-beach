@@ -32,7 +32,13 @@ try {
     writeFileSync(outFile, Buffer.from(r.png.split(',')[1], 'base64'));
     console.log(`Kontaktbogen: ${outFile}`);
     const fmt = (b) => (b ? `x ${b.x0}…${b.x1}, y ${b.y0}…${b.y1}` : 'leer');
-    console.log(`Gezeichnet (Anker-px): rechts ${fmt(r.box.rechts)}; links ${fmt(r.box.links)}`);
+    if (r.combinations) {
+      console.log(`Kopfform: ${r.combinations.length} Hut-/Haar-Grundteile × 7 Zustände × 2 Blickrichtungen`);
+      for (const id of r.combinations) {
+        const worst = r.observations.filter(o => o.item === id).sort((a, b) => b.exposedPixels - a.exposedPixels)[0];
+        console.log(`${id}: maximal ${worst.exposedPixels} sichtbare Konturpixel gegenüber plain (${worst.state}, ${worst.facing === 1 ? 'rechts' : 'links'})`);
+      }
+    } else console.log(`Gezeichnet (Anker-px): rechts ${fmt(r.box.rechts)}; links ${fmt(r.box.links)}`);
     if (r.issues.length) {
       for (const i of r.issues) console.error(`PASSFORM ${i.item} (${i.facing === 1 ? 'blickt rechts' : 'blickt links'}): ${i.messages.join('; ')}`);
       console.error('Das Teil verlässt seinen Slot-Rahmen (src/render/skins/fit.ts, SLOT_FRAMES). Teil anpassen, nicht den Rahmen aufweiten.');
