@@ -1,6 +1,6 @@
 import { PALETTES } from '../../data/colors';
 import { ITEMS, type Item } from '../../data/items';
-import { drawPartPass } from './part-pass';
+import { drawPartPass, type PartBody } from './part-pass';
 import { buildBodyPath } from './body';
 import { bodyTransformPoint } from './body-transform';
 import { drawFace, type FaceKind } from './face';
@@ -166,9 +166,13 @@ function worldRaster(ctx: Ctx, draw: (ctx: Ctx) => void): Uint8ClampedArray {
   return ctx.getImageData(0, 0, 300, 300).data;
 }
 
-function drawProduct(ctx: Ctx, item: Item, f: PartFrame, kind: FaceKind = 'neutral'): void {
+function drawProduct(ctx: Ctx, item: Item, f: PartFrame, kind: FaceKind = 'neutral', body?: PartBody, pass: 'all' | 'front' = 'all'): void {
   const part = partForItem(item.id), eyes = eyesForItem(item.id);
-  if (part) { part.draw(ctx, f); return; }
+  if (part) {
+    if (pass === 'all') drawPartPass(ctx, part, f, 'behind', body);
+    drawPartPass(ctx, part, f, 'front', body);
+    return;
+  }
   if (!eyes) return;
   const a = f.gaze - f.rot;
   ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
@@ -197,6 +201,7 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
   for (const [stateIndex, state] of SHEET_STATES.entries()) for (const shape of Object.keys(HEAD_SHAPES)) for (const idx of [0, 1] as const) {
     const g = blobGeometry({ ...state, wobT: 0 }, 0, 0), gaze = idx === 0 ? 0 : Math.PI;
     const frames = anchorFrames(g, 150, 260, idx, PALETTES.Orange, gaze);
+    const scene: PartBody = { g, shape: HEAD_SHAPES[shape], x: 150, y: 260 };
     const body = worldRaster(ctx, c => {
       c.translate(150, 260); c.scale(g.sx * g.shr, g.sy * g.shr);
       buildBodyPath(c, g, HEAD_SHAPES[shape]); c.fillStyle = '#000'; c.fill();
@@ -204,7 +209,7 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
     const face = exemptFace ? null : worldRaster(ctx, c => drawFace(c, frames['eye-line'], 'neutral', idx));
     for (const it of items) {
       const part = partForItem(it.id), anchor = part?.anchor ?? 'eye-line';
-      const raster = worldRaster(ctx, c => drawProduct(c, it, frames[anchor]));
+      const raster = worldRaster(ctx, c => drawProduct(c, it, frames[anchor], 'neutral', scene));
       const context = { item: it.id, state: state.label, shape, facing: frames[anchor].facing };
       try {
         // Body intersection / part area: swapping the reducer arguments sets the correct denominator.
@@ -212,7 +217,11 @@ function measureColorAndOverlap(items: Item[], isEyes: boolean, probe: Ctx, issu
           value: m.fraction, numerator: m.intersectionPixels, denominator: m.referencePixels };
         if (!metrics.bodyContact || metric.value < metrics.bodyContact.value) metrics.bodyContact = metric;
         if (face) {
-          const m = overlapMetric(raster, face), metric: SheetMetric = { ...context,
+          // Rear cloth is below the body and face and cannot occlude the face.
+          // Bounds/mirror/color still measure both passes; only foreground ink can cover it.
+          const foreground = part?.drawBehind
+            ? worldRaster(ctx, c => drawProduct(c, it, frames[anchor], 'neutral', scene, 'front')) : raster;
+          const m = overlapMetric(foreground, face), metric: SheetMetric = { ...context,
             value: m.fraction, numerator: m.intersectionPixels, denominator: m.referencePixels };
           const key = stateIndex === 0 ? 'faceRest' : 'faceExtreme';
           if (!metrics[key] || metric.value > metrics[key].value) metrics[key] = metric;

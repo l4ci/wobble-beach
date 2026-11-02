@@ -1,6 +1,6 @@
 // Real Chromium raster proof for #236. Baseline captured before adding the rear pass.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,8 +11,8 @@ const selected = process.argv.find(a=>a.startsWith('--parts='))?.slice(8).split(
 const fixture = new URL('../fixtures/clothing-before.json', import.meta.url);
 const before = capture ? null : JSON.parse(readFileSync(fixture, 'utf8'));
 const baseRef = process.argv.find(a=>a.startsWith('--base-ref='))?.slice(11);
-const baseRoot = baseRef ? mkdtempSync(join(tmpdir(), 'w1-clothing-base-')) : undefined;
-if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html']) });
+const baseRoot = baseRef ? realpathSync(mkdtempSync(join(tmpdir(), `w1-clothing-base-${process.env.ROTA_DB_SUFFIX??'w1'}-`))) : undefined;
+if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html', 'package.json', 'tsconfig.json'], { maxBuffer: 16 * 1024 * 1024 }) });
 const server = await createServer({ root:baseRoot, configFile: false, logLevel: 'error', server: {
   host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE), strictPort: true, hmr: false,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
@@ -28,6 +28,7 @@ try {
     const { resolveSkin } = await import('/src/render/skins/registry.ts');
     const { drawItemThumb } = await import('/src/render/skins/thumbnail.ts');
     const { HEAD_SHAPES } = await import('/src/render/skins/head-shapes.ts');
+    const { SLOT_FRAMES } = await import('/src/render/skins/fit.ts');
     // Numeric states keep this baseline independent of sheet label corrections.
     const states = [{ wob:0,sway:0,shrinkT:0 },{ wob:.3,sway:0,shrinkT:0 },{ wob:-.28,sway:0,shrinkT:0 },
       { wob:0,sway:-12,shrinkT:0 },{ wob:0,sway:12,shrinkT:0 },{ wob:0,sway:0,shrinkT:55 },{ wob:.3,sway:12,shrinkT:55 }];
@@ -129,10 +130,14 @@ try {
       }
     }
     const catalog = Object.fromEntries(['vampirecape','overalls','tutu'].map(id=>[id,ITEMS.filter(i=>i.part===id).length]));
-    return { controls, catalog, metrics, shapes:Object.keys(HEAD_SHAPES) };
+    const variants=Object.fromEntries(['vampirecape','overalls','tutu'].map(id=>[id,ITEMS.filter(i=>i.part===id&&i.tint).length]));
+    return { controls, catalog, variants, frame:SLOT_FRAMES.body, metrics, shapes:Object.keys(HEAD_SHAPES) };
   }, { oldIds:before ? Object.keys(before.controls) : null, capture, selected });
   if(capture) writeFileSync(fixture,JSON.stringify(result,null,2)+'\n');
-  else assert.deepEqual(result.controls,before.controls,'existing item game/thumbnail pixels changed');
+  else {
+    assert.deepEqual(result.controls,before.controls,'existing item game/thumbnail pixels changed');
+    assert.deepEqual(result.frame,before.frame,'body frame changed');
+  }
   console.log(`Exact old-item controls: ${Object.keys(result.controls).length} items × 7 poses × 2 facings × ${result.shapes.length} shapes + thumbnails`);
   for(const [id,m] of Object.entries(result.metrics)) {
     assert.ok(m.rows.length>0,`${id}: missing registered drawing`);
@@ -147,5 +152,5 @@ try {
     }
     console.log(`${id}: ${m.rows.length} raster cases; max face overlap ${Math.max(...m.rows.map(r=>r.faceOverlap))}; max solid outside ${Math.max(...m.rows.map(r=>r.outside))}; min coverage ${Math.min(...m.rows.map(r=>r.coverage)).toFixed(4)}; min belly coverage ${Math.min(...m.rows.map(r=>r.bellyCoverage)).toFixed(4)}; AA edge max ${Math.max(...m.rows.map(r=>r.antialias))} pixels; both preview compositions exact`);
   }
-  console.log(`Catalog: ${JSON.stringify(result.catalog)}`);
+  console.log(`Catalog base ${JSON.stringify(before?.catalog??result.catalog)}; branch ${JSON.stringify(result.catalog)}; variants ${JSON.stringify(result.variants)}; body frame ${JSON.stringify(result.frame)}`);
 } finally { await browser.close(); await server.close(); if(baseRoot)rmSync(baseRoot,{recursive:true,force:true}); }
