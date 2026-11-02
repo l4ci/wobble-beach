@@ -128,6 +128,18 @@ test.describe('online duel in the app', () => {
     expect([a, b, c, d, e].flatMap(s => s.errors)).toEqual([]);
   });
 
+  test('B losing window focus pauses the match and A reads why', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    await b.page.waitForTimeout(3500);   // countdown and serve: the pause applies to a live phase
+    await b.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Fenster verlassen)');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('the guest steers its blob with the touch stick, on both sides', async ({ browser }) => {
     const a = await openApp(browser, 'Anna', 0);
     const b = await openApp(browser, 'Ben', 3, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
