@@ -215,7 +215,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     l.onClose(() => {
       if (g !== gen || l !== link) return;
       linkAlive = false; o.connectionAlive = false;
-      if (isLive(o.phase)) { linkLost(app); void reconnect(g); d.changed(); }
+      if (isLive(o.phase) || (o.phase === 'ended' && o.control?.result)) { linkLost(app); void reconnect(g); d.changed(); }
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
       else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
     });
@@ -258,22 +258,24 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (c.role === 'guest') { inbox?.dispose(); inbox = bufferHello(l.channel); }
     showPair(g, l);
   }
-  /** During a match: tries again until the window is over (`checkDeadlines` ends the match then). */
+  /** A committed result may need replay after loss; the match stays ended during that bounded recovery. */
+  const canRelink = (): boolean => o.phase === 'reconnecting' || (o.phase === 'ended' && !!o.control?.result && o.reconnectSince !== null);
+  /** Retries a held match or terminal result replay until the shared deadline. */
   async function reconnect(g: number): Promise<void> {
     if (relinking) return;
     relinking = true;
     try {
-      while (g === gen && o.phase === 'reconnecting') {
+      while (g === gen && canRelink()) {
         checkDeadlines(app);
         const deadline = reconnectDeadline(app);
-        if (o.phase !== 'reconnecting' || deadline === null || d.now() >= deadline) { d.changed(); return; }
+        if (!canRelink() || deadline === null || d.now() >= deadline) { d.changed(); return; }
         try {
           const l = await relink(g, deadline - d.now());
           if (g !== gen) { l.close(); return; }
           // A suspended tab may not have ticked while the transport promise was pending.
           checkDeadlines(app);
           const currentDeadline = reconnectDeadline(app);
-          if (o.phase !== 'reconnecting' || currentDeadline === null || d.now() >= currentDeadline) {
+          if (!canRelink() || currentDeadline === null || d.now() >= currentDeadline) {
             l.close(); d.changed(); return;
           }
           adopt(g, l);

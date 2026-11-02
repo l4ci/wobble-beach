@@ -107,7 +107,7 @@ export function resumeOnline(app: AppState): void {
 /** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
 export function linkLost(app: AppState): void {
   const o = app.session.online;
-  if (!isLive(o.phase)) return;
+  if (!isLive(o.phase) && !(o.phase === 'ended' && o.control?.result)) return;
   if (o.reconnectSince !== null) { o.connectionAlive = false; o.control?.disconnect(); return; }
   o.reconnectWindow = o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
@@ -125,9 +125,10 @@ export function reconnectDeadline(app: AppState): number | null {
  */
 export function linkRestored(app: AppState, channel: Channel): void {
   const o = app.session.online;
-  if (o.phase !== 'reconnecting' || !o.channel || !o.runner) return;
+  if (o.reconnectSince === null || !o.channel || !o.runner) return;
+  if (o.phase !== 'reconnecting' && !(o.phase === 'ended' && o.control?.result)) return;
   checkDeadlines(app);
-  if (o.phase !== 'reconnecting') return;
+  if (o.reconnectSince === null) return;
   o.channel.swap(channel); o.connectionAlive = true;
   o.control?.reconnect();
   o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
@@ -135,7 +136,7 @@ export function linkRestored(app: AppState, channel: Channel): void {
 
 function onControl(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
-  if (!isLive(o.phase)) return;
+  if (!isLive(o.phase) && !(o.phase === 'ended' && o.control?.result && msg.t === 'pause-sync')) return;
   if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
   switch (msg.t) {
     case 'leave':
@@ -164,7 +165,10 @@ export function checkDeadlines(app: AppState): void {
   }
   if (o.reconnectSince !== null) {
     const left = o.reconnectWindow - (now - o.reconnectSince);
-    if (left <= 0) endOnline(o, 'disconnected'); else o.reconnectLeft = Math.ceil(left / 1000);
+    if (left <= 0) {
+      if (o.phase === 'ended') { o.reconnectSince = null; o.control?.disconnect(); }
+      else endOnline(o, 'disconnected');
+    } else o.reconnectLeft = Math.ceil(left / 1000);
     return;
   }
 }

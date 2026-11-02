@@ -181,7 +181,10 @@ function tickOnline(app: AppState, deps: TickDeps): void {
       o.forfeitRecorded = true; deps.sinks.onOnlineForfeit?.(o.forfeitWinner);
     }
   };
-  if (o.phase === 'ended') { consumeForfeit(); o.runner?.dispose(); return; }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
+  if (o.phase === 'ended') {
+    if (o.reconnectSince !== null) checkDeadlines(app);   // replay a committed terminal without restarting its runner
+    consumeForfeit(); o.runner?.dispose(); return;
+  }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
   if (!isLive(o.phase) || !o.runner) return;   // idle: nothing to run
   checkDeadlines(app);   // judged here, so a tab that was hidden (no rAF) finds its pause or reconnect deadline over at the next tick
   if (!isLive(o.phase)) { consumeForfeit(); o.runner.dispose(); return; }   // a deadline just ended the match

@@ -11,6 +11,7 @@ export interface PauseControl {
   requestEnd(): void;
   disconnect(): void;
   reconnect(): void;
+  readonly result: PauseTerminal | null;
   readonly playing: boolean;
   readonly confirmedScoreless: boolean;
   readonly accounts: PauseSnapshot['accounts'];
@@ -30,6 +31,7 @@ export function createPauseControl(d: {
   let rev = 0, agreed = -1, seq = 0, remoteSeq = 0, point = false, serial = 0, heardSerial = -1;
   let desired: PauseReason | null = null;
   let terminal: PauseTerminal | null = null, pending: PauseTerminal | null = null;
+  let accepted: PauseTerminal | null = null;
   let connected = true, restoring = false, resumePending = false;
   let snapshotAt = d.now();
   let accounts: PauseSnapshot['accounts'] = [
@@ -43,7 +45,7 @@ export function createPauseControl(d: {
   const snapshot = (): void => {
     d.send({ t: 'pause-state', match: d.match, serial: ++serial, rev, accounts: current(), point });
   };
-  const sync = (reply = false): void => { d.send({ t: 'pause-sync', match: d.match, seq, reason: desired, point: point || d.hasPoint(), serial, reply }); };
+  const sync = (reply = false): void => { d.send({ t: 'pause-sync', match: d.match, seq, reason: desired, point: point || d.hasPoint(), serial, reply, result: terminal }); };
   const notify = (): void => d.changed(accounts.map(a => a.reason) as [PauseReason | null, PauseReason | null]);
   const observePoint = (): void => {
     if (point || !d.hasPoint()) return;
@@ -89,6 +91,7 @@ export function createPauseControl(d: {
     notify(); snapshot();
   };
   return {
+    get result() { return terminal; },
     get accounts() { return current(); },
     get canEnd() { return connected && !terminal && !pending && desired === null && eligible(d.side); },
     get point() { return point; },
@@ -100,7 +103,6 @@ export function createPauseControl(d: {
       for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; }
     },
     reconnect() {
-      if (terminal) return;
       restoring = true;
       sync();
     },
@@ -133,10 +135,20 @@ export function createPauseControl(d: {
       }
     },
     receive(msg) {
-      if (msg.match !== d.match || terminal || (!connected && !(restoring && msg.t === 'pause-sync'))) return;
+      if (msg.match !== d.match || (terminal && msg.t !== 'pause-sync') || (!connected && !(restoring && msg.t === 'pause-sync'))) return;
       observePoint();
       switch (msg.t) {
         case 'pause-sync':
+          if (terminal) {
+            if (restoring) { restoring = false; connected = true; d.reconnected(); }
+            if (!msg.reply) sync(true);
+            break;
+          }
+          // A lost commit is replayed only to a peer that accepted precisely this outcome.
+          // An unrelated/stale terminal can never award a new result or restart the match.
+          if (msg.result && accepted && msg.result.id === accepted.id && msg.result.winner === accepted.winner && msg.result.reason === accepted.reason) {
+            restoring = false; connected = true; d.reconnected(); finish(accepted); break;
+          }
           if (!restoring) { if (connected && !msg.reply) { sync(true); if (d.side === 0) snapshot(); } break; }
           restoring = false; connected = true; snapshotAt = d.now(); point ||= msg.point;
           if (d.side === 0) {
@@ -162,7 +174,7 @@ export function createPauseControl(d: {
         case 'pause-state':
           if (d.side !== 1 || msg.rev < rev || msg.serial <= heardSerial) break;
           heardSerial = msg.serial;
-          if (msg.rev !== rev) pending = null;
+          if (msg.rev !== rev) { pending = null; accepted = null; }
           rev = msg.rev; accounts = structuredClone(msg.accounts); snapshotAt = d.now(); point ||= msg.point;
           notify();
           d.send({ t: 'pause-state-ack', match: d.match, rev, seq, point });
@@ -184,13 +196,14 @@ export function createPauseControl(d: {
           const matchesAuto = auto && auto.reason === msg.result.reason && auto.winner === msg.result.winner;
           if (!matchesAuto && !(msg.result.reason === 'forfeit' && msg.result.winner !== null && eligible(msg.result.winner))) break;
           if (pending && (pending.winner !== msg.result.winner || pending.reason !== msg.result.reason)) break;
-          pending = msg.result;
+          pending = msg.result; accepted = msg.result;
           d.send({ t: 'pause-accept', match: d.match, rev });
           break;
         case 'pause-accept':
           if (d.side !== 0 || !pending || msg.rev !== rev) break;
-          d.send({ t: 'pause-commit', match: d.match, result: pending });
-          finish(pending);
+          const result = pending;
+          d.send({ t: 'pause-commit', match: d.match, result });
+          if (connected && pending === result) finish(result);
           break;
         case 'pause-commit':
           if (d.side === 1 && pending && msg.result.id === pending.id && msg.result.winner === pending.winner && msg.result.reason === pending.reason) finish(pending);

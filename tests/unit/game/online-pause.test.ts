@@ -470,3 +470,21 @@ it('222 the waiting guest ends an expired host pause even while host animation t
   tickGame(host.app, host.deps);
   expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
 });
+
+it('222 reconnect replays an agreed terminal when the commit packet was lost', () => {
+  const d = duel(120), [host, guest] = d.peers;
+  const pump = () => { for (let n = 0; n < 60; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); } };
+  for (const p of d.peers) p.app.session.match.score = [1, 0];
+  const channel = host.app.session.online.channel!, send = channel.send;
+  channel.send = msg => { if (msg.t !== 'pause-commit') send(msg); };
+  pauseOnline(host.app, 'menu'); pump(); d.clock.ms = 30_000; pump();
+  onlineActions.endForPause(guest.app); pump();
+  expect(host.forfeits).toEqual([1]); expect(guest.forfeits).toEqual([]);
+  d.sever(); for (const p of d.peers) linkLost(p.app);
+  d.clock.ms = 40_000;
+  const fresh = fakeLink({ seed: 121, duplicate: 1 }); d.net = fresh;
+  for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+  pump(); pump();
+  expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
+  expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
+});

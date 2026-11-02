@@ -15,7 +15,7 @@ export type PauseWire = { match: number } & (
   | ({ t: 'pause-state' } & PauseSnapshot)
   | { t: 'pause-state-ack'; rev: number; seq: number; point: boolean }
   | { t: 'pause-point' }
-  | { t: 'pause-sync'; seq: number; reason: PauseReason | null; point: boolean; serial: number; reply?: boolean }
+  | { t: 'pause-sync'; seq: number; reason: PauseReason | null; point: boolean; serial: number; reply?: boolean; result?: PauseTerminal | null }
   | { t: 'pause-end-request'; rev: number; seq: number }
   | { t: 'pause-expire'; rev: number; seq: number }
   | { t: 'pause-prepare'; rev: number; result: PauseTerminal }

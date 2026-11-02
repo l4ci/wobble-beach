@@ -5,7 +5,7 @@ import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import type { NetMsg } from '../../../src/net/protocol';
-import { startOnline } from '../../../src/game/online';
+import { checkDeadlines, pauseOnline, reconnectDeadline, startOnline } from '../../../src/game/online';
 import { onlineMatchLog } from '../../../src/game/online-log';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
@@ -67,6 +67,34 @@ async function reconnectingGuest() {
   const t = await liveGuest();
   t.link.drop();
   return t;
+}
+
+/** The host committed a scoreless terminal result, but its final commit may have been lost. */
+async function terminalHost() {
+  const t = setup();
+  t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+  t.attempts[0]!.opts.onRoom!('ABCD');
+  t.sockets[0]!.emit({ t: 'room', code: 'ABCD' });
+  const link = fakeLink();
+  t.attempts[0]!.resolve(link);
+  await flush();
+  const hello = link.channel.sent[0] as Extract<NetMsg, { t: 'hello' }>;
+  link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+  for (let n = 0; n < 5; n++) link.channel.deliver({ t: 'pong', n });
+  await flush();
+  t.svc.start();
+  const o = t.app.session.online;
+  pauseOnline(t.app, 'menu');
+  const snapshot = link.channel.sent.filter(m => m.t === 'pause-state').at(-1) as Extract<NetMsg, { t: 'pause-state' }>;
+  link.channel.deliver({ t: 'pause-state-ack', match: o.seed, rev: snapshot.rev, seq: 0, point: false });
+  await vi.advanceTimersByTimeAsync(15_000);
+  checkDeadlines(t.app);
+  const prepare = link.channel.sent.filter(m => m.t === 'pause-prepare').at(-1) as Extract<NetMsg, { t: 'pause-prepare' }>;
+  expect(prepare).toBeDefined();
+  link.channel.deliver({ t: 'pause-accept', match: o.seed, rev: prepare.rev });
+  expect(o.phase).toBe('ended');
+  expect(o.endReason).toBe('scoreless');
+  return { ...t, link, result: prepare.result };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -157,6 +185,54 @@ describe('222 reconnect uses match deadline', () => {
     expect(app.session.online.endReason).toBe('disconnected');
     expect(app.session.online.connectionAlive).toBe(false);
     expect(late.channel.sent.some(m => m.t === 'sync')).toBe(false);
+    svc.leave();
+  });
+});
+
+describe('222 terminal result reconnect', () => {
+  it('reconnects an ended match only to replay its committed result', async () => {
+    const { app, svc, attempts, link, result } = await terminalHost();
+    const o = app.session.online;
+    link.drop();
+    expect(attempts).toHaveLength(2);
+    expect(o.phase).toBe('ended');
+    expect(o.connectionAlive).toBe(false);
+    svc.rematch();
+    expect(o.conn.rematch.mine).toBe(false);
+    await vi.advanceTimersByTimeAsync(11_000);
+    const replay = fakeLink();
+    attempts[1]!.resolve(replay);
+    await flush();
+    expect(o.phase).toBe('ended');
+    expect(o.endReason).toBe('scoreless');
+    expect(o.connectionAlive).toBe(true);
+    expect(replay.channel.sent).toContainEqual(expect.objectContaining({ t: 'pause-sync', match: o.seed, result }));
+    replay.channel.deliver({ t: 'pause-sync', match: o.seed, seq: 0, reason: null, point: false, serial: 0, result: null });
+    expect(o.reconnectSince).toBeNull();
+    expect(o.phase).toBe('ended');
+    expect(o.control?.result).toEqual(result);
+    expect(replay.channel.sent.some(m => m.t === 'input')).toBe(false);
+    svc.leave();
+  });
+
+  it('closes a replay link arriving at the deadline while preserving the committed result', async () => {
+    const { app, svc, attempts, link } = await terminalHost();
+    const o = app.session.online;
+    link.drop();
+    expect(attempts).toHaveLength(2);
+    const deadline = reconnectDeadline(app);
+    expect(deadline).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(deadline! - o.now());
+    const late = fakeLink();
+    attempts[1]!.resolve(late);
+    await flush();
+    expect(late.close).toHaveBeenCalledTimes(1);
+    expect(o.phase).toBe('ended');
+    expect(o.endReason).toBe('scoreless');
+    expect(o.connectionAlive).toBe(false);
+    expect(late.channel.sent).toEqual([]);
+    svc.rematch();
+    expect(o.conn.rematch.mine).toBe(false);
     svc.leave();
   });
 });
