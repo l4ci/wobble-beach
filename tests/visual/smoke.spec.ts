@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { diffPng } from './compare';
 import { collectErrors } from './errors';
+import { de } from '../../src/i18n/lang/de';
+import { en } from '../../src/i18n/lang/en';
 
 // Smoke flow on the production build with the real clock (no determinism script).
 // Fails on any uncaught page error or console error.
@@ -57,6 +59,65 @@ test.describe('language', () => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('language across screens', () => {
+  test.use({ locale: 'en-US' });
+  test('first-run random names come from the English lists @desktop', async ({ page }) => {
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await shown(page, '#m-onboard');
+    await page.fill('#ob-name', 'Names');
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+    await page.click('#m-playbig');
+    await page.click('.modebtn[data-mode="2p"]');
+    await shown(page, '#m-step2');
+    const german = new Set((['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const).flatMap(k => de[k].flatMap(n => n.split(' '))));
+    for (const k of ['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const) for (const n of en[k]) for (const w of n.split(' ')) german.delete(w);
+    for (const id of ['#n-name1', '#n-name2']) {
+      const v = await page.locator(id).inputValue();
+      if (!v) continue;
+      for (const w of v.split(' ')) expect(german.has(w), `${id}="${v}"`).toBe(false);
+    }
+    const stored = await page.evaluate(() => localStorage.getItem('bv.settings') ?? '');
+    for (const w of german) if (w.length > 4) expect(stored.includes(w), `stored settings contain German-only "${w}"`).toBe(false);
+  });
+});
+
+test.describe('language switch reaches hidden screens', () => {
+  test('pause and main menu show the new language when returned to @desktop', async ({ page }) => {
+    await playThroughMenus(page);
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await shown(page, '#m-pause');
+    await expect(page.locator('#p-main')).toHaveText('Aufgeben');
+    await page.click('#p-settings');
+    await shown(page, '#m-settings');
+    await page.locator('.chip', { hasText: 'English' }).click();
+    await page.click('#m-settings-back');
+    await shown(page, '#m-pause');
+    await expect(page.locator('#p-main')).toHaveText('Give up');
+    await expect(page.locator('#p-resume')).toHaveText(en['menu.pause.resume']);
+  });
+  test('main-menu tooltips follow a switch made in settings @desktop', async ({ page }) => {
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.fill('#ob-name', 'Tip');
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+    const before = await page.locator('#m-inv1').getAttribute('title');
+    await page.click('#m-settings1');
+    await shown(page, '#m-settings');
+    await page.locator('.chip', { hasText: 'English' }).click();
+    await page.click('#m-settings-back');
+    await shown(page, '#m-step1');
+    const after = await page.locator('#m-inv1').getAttribute('title');
+    expect(after).not.toBe(before);
+    expect(after).toBeTruthy();
   });
 });
 

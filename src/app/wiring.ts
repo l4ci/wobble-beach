@@ -114,9 +114,6 @@ export function wire(): Wired {
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
       { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
-      { get el() { return mainMenu.el; }, render: () => mainMenu.render() }, { get el() { return modeSelect.el; }, render: () => modeSelect.render() },
-      { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return tournamentSetup.el; }, render: () => tournamentSetup.render() },
-      { get el() { return pauseMenu.el; }, render: () => pauseMenu.render() },
     ],
     tourHidden, renderTournament: () => tournamentOverlay.render(),
   });
@@ -170,7 +167,9 @@ export function wire(): Wired {
   const tiltHud = mountTiltHud(() => inputApi.tilt.recalibrate(), () => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
-  installLanguageEffects({ rerenderVisible: () => { rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
+  // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
+  const rerenderMenuCards = (): void => { for (const h of [mainMenu, modeSelect, pauseMenu, matchSetup, tournamentSetup]) h.render(); };
+  installLanguageEffects({ rerenderVisible: () => { rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
   for (const s of [onboarding, profileScreen, settingsScreen, credits, shop, inventory]) router.register(s.def, s.el);

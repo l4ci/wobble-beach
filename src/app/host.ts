@@ -9,6 +9,7 @@ import { LocalStorageRepository, localStorageKv } from '../storage/local-storage
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { setupCloud } from './cloud';
+import { applyLanguage } from './language';
 import { browserTabs } from './tabs';
 
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
@@ -30,6 +31,8 @@ export const canvas = (): HTMLCanvasElement => canvasEl ??= document.getElementB
 export const ctx = (): CanvasRenderingContext2D => ctx2d ??= canvas().getContext('2d') as CanvasRenderingContext2D;
 
 // ---------- Zustand (lebt in src/game/state.ts; hier nur Aliase auf dieselben Objekte) ----------
+// Browser-Sprache vor dem ersten Zufallsnamen: createAppState würfelt die Namen schon beim Laden des Moduls (sie werden mitgespeichert)
+applyLanguage(null);
 export const app = createAppState({ rng: mathRng, ballStyleCount: BALL_STYLES.length });
 export const S = app.session;
 export const { devs, playerNames, fx, streaks, tour, match, fxState, hud } = S;
