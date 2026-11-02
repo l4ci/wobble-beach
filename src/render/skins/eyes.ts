@@ -28,6 +28,9 @@ function brow(ctx: Ctx, kind: FaceKind, side: number, ink: string): void {
 }
 
 function round(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {
+  // Register the raster contour to facing as well as its gaze. Canvas ellipse
+  // tessellation is not pixel-symmetric when the same path is merely redrawn.
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing; side *= f.facing;
   const c = colors(f), ry = kind === 'jump' ? 6.4 : kind === 'lost' ? 4.5 : 5.7;
   // Auch beim Jubel bleibt die runde weiße Augenform mit farbigem Bogen sichtbar.
   ctx.beginPath(); ctx.ellipse(0, 0, 6.1, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
@@ -48,6 +51,7 @@ function round(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f
   }
   ctx.restore();
   brow(ctx, kind, side, f.palette.line);
+  ctx.restore();
 }
 
 function cat(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void {

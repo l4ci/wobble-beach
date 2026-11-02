@@ -27,7 +27,7 @@ function cap(ctx: CanvasRenderingContext2D, front: number): void {
   ctx.quadraticCurveTo(14, front, 0, front); ctx.quadraticCurveTo(-14, 2, -22, 14); ctx.closePath();
 }
 
-export const shorthair = hair('shorthair', false, (ctx, fill, edge) => { cap(ctx, 5); fillStroke(ctx, fill, edge); });
+export const shorthair = hair('shorthair', true, (ctx, fill, edge) => { cap(ctx, 5); fillStroke(ctx, fill, edge); });
 
 /** Seitenscheitel: der Pony fällt nach vorne (+x) in die Stirn, hinten liegt das Haar tiefer an. */
 export const sidepart = hair('sidepart', true, (ctx, fill, edge) => {
@@ -38,17 +38,17 @@ export const sidepart = hair('sidepart', true, (ctx, fill, edge) => {
   ctx.beginPath(); ctx.moveTo(3, -8); ctx.quadraticCurveTo(7, -3, 5, 2); ctx.stroke();   // Scheitellinie
 });
 
-export const curls = hair('curls', false, (ctx, fill, edge) => {
+export const curls = hair('curls', true, (ctx, fill, edge) => {
   for (const [x, y, r] of [[-19, 7, 5.5], [-13, 0, 6], [-5, -3.5, 6], [4, -3.5, 6], [12, 0, 6], [18, 7, 5.5]]) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); fillStroke(ctx, fill, edge);
   }
 });
 
 /** Irokese: Kamm plus rasierte Seiten mit kurzen Koteletten außen am Kopf, die neben Hüten sichtbar bleiben. */
-export const mohawk = hair('mohawk', false, (ctx, fill, edge) => {
+export const mohawk = hair('mohawk', true, (ctx, fill, edge) => {
   for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(s * 19, 5); ctx.bezierCurveTo(s * 24, 8, s * 26, 15, s * 23, 22);
-    ctx.quadraticCurveTo(s * 20, 21, s * 19, 17); ctx.quadraticCurveTo(s * 18, 11, s * 19, 5); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(s * 19, 3); ctx.bezierCurveTo(s * 24, 5, s * 26, 10, s * 23, 13);
+    ctx.quadraticCurveTo(s * 20, 12, s * 19, 10); ctx.quadraticCurveTo(s * 18, 7, s * 19, 3); ctx.closePath();
     fillStroke(ctx, fill, edge);
   }
   ctx.beginPath(); ctx.moveTo(-11, 6); ctx.lineTo(-9, -4); ctx.lineTo(-5, -1); ctx.lineTo(-3, -8); ctx.lineTo(1, -2);
@@ -57,10 +57,10 @@ export const mohawk = hair('mohawk', false, (ctx, fill, edge) => {
 });
 
 /** Langhaar: Haarkappe plus zwei Strähnen, die außen am Kopf bis zur Schulter fallen. */
-export const longhair = hair('longhair', false, (ctx, fill, edge) => {
+export const longhair = hair('longhair', true, (ctx, fill, edge) => {
   for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(s * 20, 6); ctx.bezierCurveTo(s * 27, 12, s * 28, 26, s * 24, 34);
-    ctx.quadraticCurveTo(s * 21, 36, s * 20, 31); ctx.bezierCurveTo(s * 22, 22, s * 20, 14, s * 17, 10); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(s * 22, 6); ctx.bezierCurveTo(s * 31, 12, s * 32, 26, s * 28, 34);
+    ctx.quadraticCurveTo(s * 25, 36, s * 24, 31); ctx.bezierCurveTo(s * 26, 22, s * 24, 14, s * 21, 10); ctx.closePath();
     fillStroke(ctx, fill, edge);
   }
   cap(ctx, 5); fillStroke(ctx, fill, edge);

@@ -6,7 +6,6 @@ import type { PartFrame } from '../../../src/render/skins/types';
 
 const HAIR = ['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'] as const;
 const MUSTACHES = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
-const DIRECTED_HAIR = ['sidepart', 'bun'] as const;
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1, tint?: PartFrame['tint']) {
   const calls: string[] = [];
@@ -76,12 +75,13 @@ describe.each([
 });
 
 describe('Haar-Blickrichtung', () => {
-  it('Seitenscheitel und Dutt spiegeln über facing, die übrigen sind symmetrisch', () => {
+  it('alle aktuellen Frisuren spiegeln ihre Rasterkontur über facing', () => {
     for (const id of HAIR) expect(PARTS[id], id).toBeDefined();
     for (const id of HAIR) {
       const a = record(PARTS[id].draw, 1).calls, b = record(PARTS[id].draw, -1).calls;
-      if ((DIRECTED_HAIR as readonly string[]).includes(id)) expect(a, id).not.toEqual(b);
-      else expect(a, id).toEqual(b);
+      // Native sheet metrics cover the actual pixels; this keeps the frame contract explicit.
+      expect(a, id).not.toEqual(b);
+      expect(b, id).toContain('scale(-1,1)');
     }
   });
 });
