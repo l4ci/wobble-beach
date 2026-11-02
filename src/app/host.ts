@@ -23,8 +23,10 @@ export const repo = cloud.repo;
 /** Background sync after the first frame; never rejects, never waits for the network. */
 export const startCloud = cloud.start;
 
-export const canvas = document.getElementById('c') as HTMLCanvasElement;
-export const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+// Lazy: first lookup happens in wire()/boot(), not at module evaluation.
+let canvasEl: HTMLCanvasElement | undefined, ctx2d: CanvasRenderingContext2D | undefined;
+export const canvas = (): HTMLCanvasElement => canvasEl ??= document.getElementById('c') as HTMLCanvasElement;
+export const ctx = (): CanvasRenderingContext2D => ctx2d ??= canvas().getContext('2d') as CanvasRenderingContext2D;
 
 // ---------- Zustand (lebt in src/game/state.ts; hier nur Aliase auf dieselben Objekte) ----------
 export const app = createAppState({ rng: mathRng, ballStyleCount: BALL_STYLES.length });

@@ -10,32 +10,32 @@ vi.mock('../../../src/app/host', async () => {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
   const repo = new MemoryRepository(() => 'id');
   return {
-    app, S: app.session, repo, canvas: {}, ctx: {}, fx: app.session.fx, streaks: app.session.streaks, tour: app.session.tour,
+    app, S: app.session, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: app.session.fx, streaks: app.session.streaks, tour: app.session.tour,
     startCloud: vi.fn(async () => { calls.push('startCloud'); }),
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
   };
 });
-vi.mock('../../../src/app/wiring', () => ({
-  step: vi.fn(), draw: vi.fn(), tournamentSetup: { syncProfiles: vi.fn() },
-  menu: { openMenu: vi.fn(() => calls.push('openMenu')) },
-}));
 vi.mock('../../../src/app/persistence', () => ({ collectSettings: () => ({}), saveProfile: vi.fn() }));
 vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() }));
-vi.mock('../../../src/render/view', () => ({ view: {}, resize: vi.fn() }));
-vi.mock('../../../src/render/hud', () => ({ drawFpsOverlay: vi.fn() }));
-vi.mock('../../../src/audio/context', () => ({ audio: {} }));
-vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn(() => calls.push('startLoop')) }));
-vi.mock('../../../src/game/session', () => ({ speedFactor: () => 1 }));
 
 import { repo } from '../../../src/app/host';
 import { boot } from '../../../src/app/bootstrap';
+import type { Wired } from '../../../src/app/wiring';
+
+// Naht: boot() bekommt den Aufbau als Parameter; die echte Verdrahtung (DOM, Screens) läuft hier nicht.
+const wired = (): Wired => ({
+  step: vi.fn(), draw: vi.fn(),
+  tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
+  menu: { openMenu: vi.fn(() => calls.push('openMenu')) } as unknown as Wired['menu'],
+});
 
 interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; setAttribute(k: string, v: string): void }
 const shown: FakeEl[] = [];
 
 beforeEach(() => {
   calls.length = 0; shown.length = 0;
+  vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('document', {
     fonts: undefined,
     createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
@@ -48,7 +48,7 @@ describe('boot error boundary (#13 AC-3)', () => {
   it('meldet einen Fehler beim Laden sichtbar und auf der Konsole, statt still zu hängen', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(repo, 'loadSettings').mockRejectedValue(new Error('storage kaputt'));
-    await expect(boot()).resolves.toBeUndefined();
+    await expect(boot(wired)).resolves.toBeUndefined();
     expect(err).toHaveBeenCalledOnce();
     expect(String(err.mock.calls[0][1] ?? err.mock.calls[0][0])).toContain('storage kaputt');
     expect(shown).toHaveLength(1);
@@ -60,7 +60,7 @@ describe('boot error boundary (#13 AC-3)', () => {
 
   it('läuft ohne Fehler bis zur Spielschleife und zeigt nichts an', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await boot();
+    await boot(wired);
     expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startCloud']);
     expect(err).not.toHaveBeenCalled();
     expect(shown).toHaveLength(0);
