@@ -136,6 +136,45 @@ describe('connectPeer: guest', () => {
   });
 });
 
+describe('connectPeer: a session that lives on (keepSignaling) and rejoin', () => {
+  it('leaves the signaling open once the channel is up', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { keepSignaling: true }));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    FakePeerConnection.all[0]!.channel!.open();
+    await flush();
+    expect(r.state).toBe('ok');
+    expect(sig.closeCalled).toBe(false);
+  });
+  it('a rejoining guest on its open socket leaves the room and joins it again; a lost room fails at once with not-found', async () => {
+    const sig = fakeSignaling();
+    const r = track(start(sig, { role: 'guest', code: 'ABCD', keepSignaling: true, rejoin: { reuse: true } }));
+    expect(sig.sent).toEqual([{ t: 'leave' }, { t: 'join', code: 'ABCD' }]);
+    sig.emit({ t: 'peer-left' });   // the host hears us leave and we hear nothing of it: no failure
+    sig.emit({ t: 'error', code: 'not-found' });
+    await flush();
+    expect(r).toMatchObject({ state: 'err', error: { reason: 'not-found' } });
+    expect(sig.closeCalled).toBe(false);
+  });
+  it('a rejoining host waits for the guest to come back and offers then; with the guest already there it offers at once', async () => {
+    const waiting = fakeSignaling();
+    track(start(waiting, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: true } }));
+    expect(waiting.sent).toEqual([]);
+    expect(FakePeerConnection.all).toHaveLength(0);
+    waiting.emit({ t: 'peer-joined' });
+    await flush();
+    expect(waiting.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+
+    const present = fakeSignaling();
+    track(start(present, { code: 'ABCD', keepSignaling: true, rejoin: { reuse: false, peerPresent: true } }));
+    await flush();
+    expect(present.sent[0]).toEqual({ t: 'join', code: 'ABCD' });
+    expect(present.sent.at(-1)).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'offer-sdp' } });
+  });
+});
+
 describe('PeerLink', () => {
   async function connected() {
     const sig = fakeSignaling();

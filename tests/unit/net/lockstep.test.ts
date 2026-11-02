@@ -225,3 +225,32 @@ describe('verifiedThrough', () => {
     expect(l.verifiedThrough).toBe(-1);
   });
 });
+
+describe('resendFrom', () => {
+  it('puts exactly the local frames from the tick on back into the outbox, and nothing the other side sent', () => {
+    const l = lockstep(0, 2);
+    for (let t = 0; t < 6; t++) { l.pushLocal(t, frame(t / 10)); l.pushRemote(input(t, -t / 10)); }
+    l.outbox();
+    l.resendFrom(3);
+    expect(l.outbox()).toEqual([input(3, 0.3), input(4, 0.4), input(5, 0.5)]);
+    expect(l.outbox()).toEqual([]);
+  });
+  it('sends the local checkpoints from the second tick (default: the same tick) again', () => {
+    const l = lockstep(0, 0, 2);
+    for (let t = 0; t < 6; t++) { l.pushLocal(t, frame(0)); l.pushRemote(input(t, 0)); l.inputsFor(t); l.executed(t, () => 7); }
+    l.outbox();
+    l.resendFrom(6, 3);
+    expect(l.outbox().map(m => m.t === 'checksum' ? m.tick : -1)).toEqual([3, 5]);
+  });
+  it('a frame sent twice changes nothing on the other side', () => {
+    const [a, b] = [lockstep(0, 1), lockstep(1, 1)];
+    a.pushLocal(0, frame(0.5)); b.pushLocal(0, frame(-0.5));
+    for (const m of a.outbox()) b.pushRemote(m);
+    for (const m of b.outbox()) a.pushRemote(m);
+    const before = b.inputsFor(1);
+    a.resendFrom(0);
+    for (const m of a.outbox()) b.pushRemote(m);
+    expect(b.inputsFor(1)).toEqual(before);
+    expect(b.state).toBe('running');
+  });
+});

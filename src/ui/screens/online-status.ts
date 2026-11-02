@@ -11,6 +11,7 @@ export const ONLINE_ERRORS: Record<OnlineFailure, string> = {
   'no-direct': 'Keine direkte Verbindung möglich',
   'version': 'Andere Version – Seite neu laden',
   'closed': 'Der Gegner hat die Verbindung beendet',
+  'room-gone': 'Raum nicht mehr da',
   'other': 'Verbindung fehlgeschlagen',
 };
 

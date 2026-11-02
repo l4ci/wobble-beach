@@ -1,13 +1,13 @@
-import { CONNECT_TIMEOUT_MS, SIGNAL_PATH } from '../config/net';
+import { CONNECT_TIMEOUT_MS, RECONNECT_MS, SIGNAL_PATH } from '../config/net';
 import { COLOR_NAMES } from '../data/colors';
 import type { RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
-import { leaveOnline, startOnline } from '../game/online';
+import { isLive, leaveOnline, linkLost, linkRestored, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
-import { connectSignaling } from '../net/signaling';
+import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { defaultSkinRef } from '../config/skin';
@@ -51,12 +51,30 @@ export interface OnlineDeps {
   changed(): void;
 }
 
+/** Pause between two tries to find the other side again. */
+const RELINK_RETRY_MS = 500;
+/** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
+const LEAVE_GRACE_MS = 300;
+
+export interface OnlineService extends OnlineActions {
+  /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
+  dropLink(): void;
+}
+
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online.ts`) to the screens' `OnlineActions`. */
-export function createOnlineService(d: OnlineDeps): OnlineActions {
+export function createOnlineService(d: OnlineDeps): OnlineService {
   const { app } = d, S = app.session, o = S.online, c = o.conn;
   let link: PeerLink | null = null;
+  /** The link is open; false from its close until a reconnect found a new one. */
+  let linkAlive = false;
   let hs: HandshakeHost | HandshakeGuest | null = null;
-  let closeSignaling: (() => void) | null = null;
+  /** The signaling socket stays open for the whole session: the room (and its code) lives as long as one member is in it. */
+  let sig: Signaling | null = null;
+  let sigAlive = false;
+  /** The other side joined the room again since the link was last up: a rejoining host offers at once. */
+  let peerRejoined = false;
+  let relinking = false;
+  const closeSignaling = (): void => { sig?.close(); sig = null; sigAlive = false; };
   /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
   let gen = 0;
   let ready: HandshakeResult | null = null;
@@ -66,8 +84,8 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
   function reset(): void {
     gen++;
     hs?.close(); hs = null;
-    closeSignaling?.(); closeSignaling = null;
-    link?.close(); link = null;
+    closeSignaling();
+    link?.close(); link = null; linkAlive = false; relinking = false;
     inbox?.dispose(); inbox = null;
     ready = null;
     c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
@@ -77,8 +95,8 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
     if (g !== gen) return;
     c.phase = 'failed'; c.error = failureOf(e);
     hs?.close(); hs = null;
-    closeSignaling?.(); closeSignaling = null;
-    link?.close(); link = null;
+    closeSignaling();
+    link?.close(); link = null; linkAlive = false;
     inbox?.dispose(); inbox = null;
     d.changed();
   }
@@ -96,12 +114,63 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
   const newBall = (): number => (S.ballChoice === 'random' ? Math.floor(d.rng.next() * d.ballStyleCount) : S.ballChoice);
 
   function watch(g: number, l: PeerLink): void {
+    linkAlive = true; peerRejoined = false;
     l.onClose(() => {
-      if (g !== gen) return;
-      if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
-      else if (o.phase === 'ended' && !c.error) { c.error = 'closed'; d.changed(); }   // nobody left to rematch with
-      // During a match the loss of the link is the abort handling of the lockstep mode, not this service's.
+      if (g !== gen || l !== link) return;
+      linkAlive = false;
+      if (isLive(o.phase)) { linkLost(app); void reconnect(g); d.changed(); }   // 10 s to find each other again (`conn.phase` still says `found`)
+      else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
+      else if (o.phase === 'ended' && !c.error && o.endReason !== 'disconnected') { c.error = 'closed'; d.changed(); }   // nobody left to rematch with
     });
+  }
+
+  /**
+   * Finds the other side again in the room under the same code: the guest leaves and joins, the host (waiting in the
+   * room) offers on that join. Uses the open signaling socket, or a new one that joins the code.
+   */
+  async function relink(g: number, timeoutMs: number): Promise<PeerLink> {
+    const reuse = sig !== null && sigAlive;
+    if (!reuse) {
+      closeSignaling();
+      sig = connectSignaling(d.signalUrl);
+      track(sig);
+    }
+    return connectPeer({
+      role: c.role!, code: c.code, signaling: sig!, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
+      rejoin: { reuse, peerPresent: c.role === 'host' && peerRejoined },
+    }).finally(() => { if (g !== gen) closeSignaling(); });
+  }
+  /** Remembers whether the room is alive and whether the other side came back into it (it may do so before we start to wait). */
+  function track(s: Signaling): void {
+    sigAlive = true; peerRejoined = false;
+    s.onClose(() => { if (sig === s) sigAlive = false; });
+    s.onMessage(m => { if (sig === s && m.t === 'peer-joined') peerRejoined = true; });
+  }
+  /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. */
+  function adopt(g: number, l: PeerLink): void {
+    link = l; watch(g, l);
+    if (c.role === 'guest') { inbox?.dispose(); inbox = bufferHello(l.channel); }
+    showPair(g, l);
+  }
+  /** During a match: tries again until the window is over (`checkDeadlines` ends the match then). */
+  async function reconnect(g: number): Promise<void> {
+    if (relinking) return;
+    relinking = true;
+    try {
+      const deadline = d.now() + RECONNECT_MS;
+      while (g === gen && o.phase === 'reconnecting' && d.now() < deadline) {
+        try {
+          const l = await relink(g, deadline - d.now());
+          if (g !== gen || o.phase !== 'reconnecting') { l.close(); return; }
+          adopt(g, l);
+          linkRestored(app, l.channel);
+          d.changed();
+          return;
+        } catch {
+          await new Promise<void>(resolve => { setTimeout(resolve, RELINK_RETRY_MS); });
+        }
+      }
+    } finally { relinking = false; }
   }
   /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
   function showPair(g: number, l: PeerLink): void {
@@ -112,7 +181,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
     hs?.close(); hs = null;
     inbox?.clear();
     c.rematch.mine = false;
-    startOnline(app, { result, side, channel: l.channel });
+    startOnline(app, { result, side, channel: l.channel, now: d.now });
     d.openMatch();
   }
   function show(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void {
@@ -121,9 +190,9 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     const signaling = connectSignaling(d.signalUrl);
-    closeSignaling = () => signaling.close();
+    sig = signaling; track(signaling);
     return connectPeer({
-      role, code, signaling, iceServers: d.iceServers, timeoutMs,
+      role, code, signaling, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
       onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
     });
   }
@@ -159,6 +228,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
   }
 
   return {
+    dropLink() { link?.close(); },
     host(rules) {
       reset();
       const g = gen;
@@ -182,30 +252,49 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
     },
     rematch() {
       if (!link || o.phase !== 'ended' || c.rematch.mine || c.error) return;
-      const g = gen, l = link;
+      const g = gen;
       c.rematch.mine = true;
       o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
-      if (c.role === 'host') {
-        const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
-        hs = host;
-        // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
-        void host.result.then(result => {
-          if (g !== gen) return;
-          host.start();
-          begin(result, 0, l);
-        }, e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
-      } else {
-        const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own() });
-        hs = guest;
-        void guest.preview.catch(e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
-        void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
-      }
+      if (linkAlive) { askRematch(g, link); return; }
+      // The link was lost for good: look for the other side in the same room first. A room that is gone is the answer.
       d.changed();
+      relink(g, RECONNECT_MS).then(l => {
+        if (g !== gen) { l.close(); return; }
+        adopt(g, l);
+        askRematch(g, l);
+      }, e => {
+        if (g !== gen) return;
+        c.rematch.mine = false;
+        c.error = e instanceof ConnectError && e.reason === 'not-found' ? 'room-gone' : failureOf(e);
+        d.changed();
+      });
     },
     leave() {
+      // Giving up in a match: the other side hears `leave` (`leaveOnline`); the link stays open a moment so it gets out.
+      const l = isLive(o.phase) ? link : null;
+      if (l) { link = null; setTimeout(() => l.close(), LEAVE_GRACE_MS); }
       reset();
       leaveOnline(app);
       d.changed();
     },
   };
+  /** The rematch handshake on a link that is up. */
+  function askRematch(g: number, l: PeerLink): void {
+    if (c.role === 'host') {
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
+      hs = host;
+      // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
+      void host.result.then(result => {
+        if (g !== gen) return;
+        host.start();
+        begin(result, 0, l);
+      }, e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
+    } else {
+      const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own() });
+      hs = guest;
+      void guest.preview.catch(e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
+      void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
+    }
+    d.changed();
+  }
 }

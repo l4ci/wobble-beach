@@ -29,12 +29,16 @@ export interface RunnerOptions {
    * steps the sim, so the final state is compared at the next checkpoint without drawing from `rng`.
    */
   frozen?: () => boolean;
+  /** True while this side must not sample or run (pause, lost link): nothing is sampled, so the other side waits in the lockstep. */
+  held?: () => boolean;
 }
 
 /** Drives `stepMatch` for one side. */
 export interface Runner {
-  /** One attempt at the next tick; false = nothing ran, waiting for the other side or stopped by a desync. */
+  /** One attempt at the next tick; false = nothing ran, waiting for the other side, held or stopped by a desync. */
   tick(): boolean;
+  /** Sends what the lockstep has queued (a resend) without waiting for the next tick. */
+  flush(): void;
   /** Ticks run so far, frozen ones included. */
   readonly ticks: number;
   /** `Lockstep.verifiedThrough`. */
@@ -42,7 +46,7 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held }: RunnerOptions): Runner {
   let next = 0;
   let sampled = false;
   let reported = false;
@@ -64,6 +68,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
   return {
     tick() {
       if (lockstep.state === 'desync') return false;
+      if (held?.()) { flush(); return false; }
       if (!sampled) {
         lockstep.pushLocal(next, sampleLocal(next));
         sampled = true;
@@ -80,6 +85,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       reportDesync();
       return true;
     },
+    flush,
     get ticks() { return next; },
     get verifiedThrough() { return lockstep.verifiedThrough; },
     dispose: unsubscribe,

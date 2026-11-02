@@ -8,7 +8,9 @@ import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import { newMatchState } from '../sim/match';
 import type { SimEvent } from '../sim/events';
-import type { Cosmetics } from '../net/protocol';
+import type { Cosmetics, PauseReason } from '../net/protocol';
+import type { Lockstep } from '../net/lockstep';
+import type { SwitchChannel } from '../net/switch-channel';
 import type { Runner } from '../net/runner';
 import type { Rng, SeededRng } from '../sim/rng';
 import type { MatchState, Phase, Side } from '../sim/types';
@@ -20,13 +22,18 @@ import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import type { TickDeps } from './session';
 
-/** `idle` = no online match; `ended` = over or aborted, `endReason` says which. */
-export type OnlinePhase = 'idle' | 'playing' | 'ended';
-export type OnlineEnd = 'over' | 'desync';
+/**
+ * `idle` = no online match; `ended` = over or aborted, `endReason` says which. The three between are the net
+ * events over the runner: this side paused, the other side paused (both: `paused-local`), the link is lost.
+ * `match.phase` is none of them: it is in the checksum.
+ */
+export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
+/** `abandoned` = a pause ran 60 s, `disconnected` = no new link within 10 s, `left` = the other side gave up. */
+export type OnlineEnd = 'over' | 'desync' | 'abandoned' | 'disconnected' | 'left';
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `other` = anything else. */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'other';
+/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `other` = anything else. */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'other';
 
 /** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
@@ -69,6 +76,24 @@ export interface OnlineState {
   conn: OnlineConn;
   /** Checksums of the last checkpoints (tick → sum) of the running match; the debug hook compares them across peers. */
   checkpoints: Map<number, number>;
+  /** The runner's line to the other side, exchanged by a reconnect. */
+  channel: SwitchChannel | null;
+  lockstep: Lockstep | null;
+  /** Ticks between sampling and running a frame (from the handshake). */
+  delay: number;
+  /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
+  now: () => number;
+  /** Who has paused: this side (`local`) and/or the other (`remote`). */
+  pauseLocal: PauseReason | null;
+  pauseRemote: PauseReason | null;
+  /** `now()` of the first pause of the pair, null while nobody is paused. */
+  pauseSince: number | null;
+  /** `now()` of the lost link, null while there is one. */
+  reconnectSince: number | null;
+  /** Whole seconds left of the reconnect window; what the screen shows. */
+  reconnectLeft: number;
+  /** Stops listening for the control messages (pause, resume, leave, sync). */
+  stopControl: (() => void) | null;
 }
 
 export function createOnlineState(): OnlineState {
@@ -78,6 +103,8 @@ export function createOnlineState(): OnlineState {
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false } },
     checkpoints: new Map(),
+    channel: null, lockstep: null, delay: 0, now: () => 0,
+    pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectLeft: 0, stopControl: null,
   };
 }
 

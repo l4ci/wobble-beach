@@ -31,6 +31,8 @@ const profileOf = (page: Page) => page.evaluate(() => {
   return { name: p.name, color: p.color, skinId: p.skin.id };
 });
 const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
+/** Ticks the paused side may still run while its frames drain (input delay and the other side's lead). */
+const HOLD_SLACK = 30;
 const ticks = (page: Page) => page.evaluate(() => window.__wbDebug!.online.ticks());
 
 /** Both sides on the status screen with "Match gefunden"; the host is `a`. */
@@ -231,4 +233,53 @@ test.describe('online duel in the app', () => {
     await shown(b.page, '#m-step1');
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
+
+  /** A running match of two fresh pages, the host `a` (Turbo, best of 3), after the first ticks. */
+  async function runningMatch(browser: Browser): Promise<[Side, Side]> {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await expect.poll(() => ticks(p)).toBeGreaterThan(120);
+    return [a, b];
+  }
+  const checksumAt = (page: Page, tick: number) => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick);
+
+  test('the other side opens the menu: "Gegner pausiert (Menü)", no setup in the pause menu, and it goes on after the resume', async ({ browser }) => {
+    const [a, b] = await runningMatch(browser);
+    await b.page.keyboard.press('Escape');
+    await expect(b.page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+    await expect(b.page.locator('#p-setup')).toBeHidden();
+    await expect(b.page.locator('#p-main')).toHaveText('Aufgeben');
+    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Menü)');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    const standing = await ticks(a.page);
+    await a.page.waitForTimeout(1000);
+    expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
+    await b.page.keyboard.press('Escape');
+    await expect(a.page.locator('#online-pause')).toBeHidden();
+    await expect.poll(() => phase(a.page)).toBe('playing');
+    await expect.poll(() => ticks(a.page)).toBeGreaterThan(standing + 60);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  for (const dropper of ['guest', 'host'] as const) {
+    test(`the link of the ${dropper} drops: both show "Verbindung unterbrochen", rebuild it and go on with the same checksum`, async ({ browser }) => {
+      const [a, b] = await runningMatch(browser);
+      const drop = dropper === 'guest' ? b : a;
+      // On a local link the window is over within a second: record what the note said instead of catching it live.
+      for (const p of [a.page, b.page]) await p.evaluate(() => {
+        const el = document.getElementById('online-pause')!, notes: string[] = [];
+        (window as unknown as { __notes: string[] }).__notes = notes;
+        new MutationObserver(() => { if (el.textContent) notes.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true });
+      });
+      await drop.page.evaluate(() => window.__wbDebug!.online.dropLink());
+      for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => (window as unknown as { __notes: string[] }).__notes.join('|')), { timeout: 5000 }).toContain('Verbindung unterbrochen – noch');
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 12_000 }).toBe('playing');
+      for (const p of [a.page, b.page]) await expect(p.locator('#online-pause')).toBeHidden();
+      for (const p of [a.page, b.page]) await expect.poll(() => checksumAt(p, 899), { timeout: 40_000 }).not.toBeNull();
+      expect(await checksumAt(a.page, 899)).toBe(await checksumAt(b.page, 899));
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+  }
 });
