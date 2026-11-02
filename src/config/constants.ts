@@ -13,3 +13,6 @@ export const TICK_HZ = 60;
 export const DEUCE_MARGIN = 2;
 /** Number of entries in BALL_STYLES (the draw functions stay with the renderer). */
 export const BALL_STYLE_COUNT = 14;
+/** Neigungssteuerung (#132): Winkel gegen die Neutrallage, bis zu dem die Figur steht (Totzone) bzw. voll läuft (Vollausschlag). */
+export const TILT_DEAD_DEG = 3;
+export const TILT_FULL_DEG = 15;

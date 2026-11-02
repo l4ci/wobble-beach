@@ -5,6 +5,7 @@ import type { Device } from '../../storage/types';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
+import { hasDeviceChoice, onDevicePick, profileDeviceOptions } from '../components/device-options';
 import { toast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
@@ -25,7 +26,12 @@ export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', prima
 /** The profile being set up; replaces the old window-global draft. */
 export interface OnboardDraft { name: string; color: ColorName; device: Device; country: string }
 
-export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export interface OnboardingHandle extends ScreenHandle {
+  /** Neigung wurde verweigert: ein Entwurf mit „Neigung“ wird zu Touch. */
+  demoteTilt(): void;
+}
+
+export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHandle {
   const el = insertCard(root, ONBOARDING_DEF.id, HTML);
   let draft: OnboardDraft | null = null;
 
@@ -33,8 +39,8 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', device: ctx.hasFine ? 'auto' : 'touch', country: 'DE' });
     ($('ob-name') as HTMLInputElement).value = d.name;
     chips($('ob-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), d.color, v => d.color = v);
-    $('ob-devrow').style.display = ctx.hasFine ? '' : 'none';
-    chips<Device>($('ob-dev'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }, ...(ctx.hasCoarse ? [{ value: 'touch', label: '👆 Touch' } satisfies ChipOption<Device>] : [])], d.device, v => d.device = v);
+    $('ob-devrow').style.display = hasDeviceChoice(ctx) ? '' : 'none';
+    chips<Device>($('ob-dev'), profileDeviceOptions(ctx), d.device, onDevicePick(ctx, v => d.device = v));
     renderCountrySelect($('ob-country') as HTMLSelectElement, d.country);
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); ($('ob-name') as HTMLInputElement).value = draft!.name; });
@@ -45,5 +51,5 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle
     ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
   });
-  return { el, def: ONBOARDING_DEF, render: renderOnboard };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, demoteTilt() { if (draft?.device === 'tilt') { draft.device = 'touch'; if (!el.hidden) renderOnboard(); } } };
 }
