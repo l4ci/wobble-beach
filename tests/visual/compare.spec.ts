@@ -41,7 +41,10 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
-    if (url.startsWith(BUILD)) await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
+    if (url.startsWith(BUILD)) {   // the app boots asynchronously: wait for the hook before pinning
+      await page.waitForFunction(() => !!window.__wbDebug, null, { polling: 50 });
+      await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
+    }
     // game script has queued its first rAF once it ran
     await page.waitForFunction(() => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, null, { polling: 50 });
     await page.evaluate(() => window.__tick(5));
