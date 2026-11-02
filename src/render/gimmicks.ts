@@ -4,7 +4,26 @@ import type { Rng } from '../sim/rng';
 
 export interface SandEnv { frame: number }
 
-export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], dark: string, rng: Rng): void {
+/** Horizontal distance (px) of the kite boat behind the kite; < despawn margin (220) so both leave the view together. */
+export const KITE_BOAT_DX = 190;
+/** Boat waterline on the horizon edge (sea spans y 440–472). */
+export const KITE_BOAT_Y = 446;
+export const kiteBoatX = (g: { x: number; dir: number }): number => g.x - KITE_BOAT_DX * g.dir;
+/** Distant boat holding the kite string, drawn in the far-sea pass (the sky pass is painted over by the sea). Only with sea. */
+export function drawKiteBoats(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], sea: boolean): void {
+  if (!sea) return;
+  for (const g of gimmicks) {
+    if (g.type !== 'kite') continue;
+    ctx.save();
+    ctx.translate(kiteBoatX(g), KITE_BOAT_Y + Math.sin(g.t * 0.05) * 0.6); ctx.scale(g.dir, 1);
+    ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-9, -1); ctx.lineTo(9, -1); ctx.lineTo(6, 3); ctx.lineTo(-7, 3); ctx.closePath(); ctx.fill();   // Rumpf
+    ctx.fillStyle = g.col[0]; ctx.fillRect(-9, -1, 18, 1);                                                                                              // Streifen
+    ctx.fillStyle = '#4a2a12'; ctx.fillRect(-0.5, -8, 1, 7);                                                                                           // Mast (Schnurhalter)
+    ctx.restore();
+  }
+}
+
+export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], dark: string, rng: Rng, sea: boolean): void {
   for (const g of gimmicks) {
     if (!inLayer(g, 'sky')) continue;
     ctx.save();
@@ -93,11 +112,13 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       break;
     }
     case 'kite': {
-      // Lenkdrachen: schlingert im Wind, Schnur läuft schräg nach unten aus dem Bild
+      // Lenkdrachen: schlingert im Wind; die Schnur führt mit Meer zum fernen Boot (drawKiteBoats), sonst schräg nach unten aus dem Bild
       const sway = Math.sin(g.t * 0.03) * 22, bob = Math.sin(g.t * 0.05) * 8;
       const kx = g.x + sway, ky = g.y + bob;
       ctx.strokeStyle = 'rgba(60,60,80,.45)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(kx, ky + 10); ctx.quadraticCurveTo(kx - 120 * g.dir, ky + 220, kx - 260 * g.dir, GROUND + 60); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(kx, ky + 10); if (sea) ctx.quadraticCurveTo(kx - 90 * g.dir, ky + 190, kiteBoatX(g), KITE_BOAT_Y - 8);
+      else ctx.quadraticCurveTo(kx - 120 * g.dir, ky + 220, kx - 260 * g.dir, GROUND + 60);
+      ctx.stroke();
       ctx.translate(kx, ky); ctx.rotate(Math.sin(g.t * 0.03) * 0.25 - g.dir * 0.35);
       // Schwanz mit Schleifen
       ctx.strokeStyle = g.col[1]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 18);
