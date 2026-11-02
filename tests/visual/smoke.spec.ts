@@ -32,6 +32,34 @@ async function playThroughMenus(page: Page, query = '', build = BUILD): Promise<
 // Build with VITE_API_ORIGIN=/api (pnpm build:cloud): the API is unreachable, the game must start and play as usual.
 const CLOUD_BUILD = '/dist-cloud/index.html';
 
+// Das Smoke-Skript klickt deutsche Beschriftungen: Browser-Sprache Deutsch (der Test „language“ unten setzt Englisch).
+test.use({ locale: 'de-DE' });
+
+test.describe('language', () => {
+  test.use({ locale: 'en-US' });
+  test('English browser starts English; the switch applies at once and survives a reload @desktop', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await shown(page, '#m-onboard');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle(/Beach Volleyball in Your Browser/);
+    await page.fill('#ob-name', 'Lang');
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+    await page.click('#m-settings1');
+    await shown(page, '#m-settings');
+    await page.locator('.chip', { hasText: 'Deutsch' }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page).toHaveTitle(/Beach-Volleyball im Browser/);
+    await expect(page.locator('#m-title')).toHaveText('Einstellungen');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('smoke', () => {
   // The real clock makes timing-dependent flows occasionally unstable on a loaded machine.
   test.describe.configure({ retries: 1 });
