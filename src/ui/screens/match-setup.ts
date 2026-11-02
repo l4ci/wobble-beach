@@ -1,4 +1,4 @@
-import { inputSelectionChips } from '../components/input-selection';
+import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
@@ -13,7 +13,7 @@ import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
-import { deviceOptions, onDevicePick } from '../components/device-options';
+import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
@@ -162,11 +162,17 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : t('menu.you');
     $('l-col2').textContent = two ? s.playerNames[1] : botsM ? 'Bot 2' : 'Bot';
     $('r-dev2').style.display = two ? '' : 'none';
+    const mode = s.mode;
+    const concretePicker = (side: 0 | 1) => deviceSelectionChips($('c-dev' + (side + 1)), ctx, deviceOptions(ctx, side), s.devs[side], v => {
+      s.devs[side] = v;
+      if (tn) { tn.a.device = s.devs[0]; tn.b.device = s.devs[1]; }
+      a.saveSettings(); renderStep2();
+    }, () => !el.hidden && ctx.query.twoHumans() && s.mode === mode && (!tn || s.tour.cur === tn));
     if (!two) {
       const profile = s.profile;
       inputSelectionChips($('c-dev1'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderStep2(); }, () => !el.hidden && s.profile === profile && !ctx.query.twoHumans());
-    } else chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], onDevicePick(ctx, v => { s.devs[0] = v; if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } }));
-    chips($('c-dev2'), deviceOptions(ctx, 1), s.devs[1], onDevicePick(ctx, v => { s.devs[1] = v; if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } }));
+    } else concretePicker(0);
+    concretePicker(1);
     // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
     if (s.mode === 'bot' || botsM) s.botColorChoice = 'random';
     $('c-col1').parentElement!.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
