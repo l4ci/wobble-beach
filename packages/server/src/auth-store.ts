@@ -19,14 +19,15 @@ export interface AuthStore {
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
 export function memoryAuthStore():AuthStore {
- const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant>();
+ const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number}>();const activated=new Set<string>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
  const fenced=new Set<string>();let pending:Promise<void>|undefined;
- const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id);
+ const accountOf=(id:string)=>[...accounts.values()].find(a=>a.accountId===id&&activated.has(id));
  const live=(hash:string,id:string,now:number)=>{const s=sessions.get(hash);return !!s&&s.accountId===id&&s.idleAt>now&&s.absoluteAt>now&&!!accountOf(id)&&!fenced.has(id);};
  function cleanup(now:number):void {
   for(const [k,g] of grants)if(g.expiresAt<=now)grants.delete(k);
+  for(const [email,a]of accounts)if(!activated.has(a.accountId)&&![...grants.values()].some(g=>g.accountId===a.accountId)){accounts.delete(email);epochs.delete(a.accountId);}
   for(const [k,s] of sessions)if(s.idleAt<=now||s.absoluteAt<=now)sessions.delete(k);
   for(const [k,g] of deletionGrants)if(g.expiresAt<=now||!sessions.has(g.sessionHash))deletionGrants.delete(k);
  }
@@ -35,7 +36,7 @@ export function memoryAuthStore():AuthStore {
   for(const [k,g] of grants)if(g.accountId===id||(email!==undefined&&g.email===email))grants.delete(k);
   for(const [k,s] of sessions)if(s.accountId===id)sessions.delete(k);
   for(const [k,g] of deletionGrants)if(g.accountId===id)deletionGrants.delete(k);
-  if(email!==undefined)accounts.delete(email);epochs.delete(id);fenced.delete(id);
+  if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);fenced.delete(id);
  }
  const memoryDeletion:MemoryDeletionAuth={
   wait:()=>pending,purge,
@@ -50,19 +51,19 @@ export function memoryAuthStore():AuthStore {
  };
  return {
   memoryDeletion,isSessionLive:live,
-  async accountByEmail(email){const a=accounts.get(email);return a?{...a}:null;},
+  async accountByEmail(email){const a=accounts.get(email);return a&&activated.has(a.accountId)?{...a}:null;},
   async issue(g,now){
-   if(pending)await pending;cleanup(now);const a=accounts.get(g.email);
+   if(pending)await pending;cleanup(now);let a=accounts.get(g.email);
    if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    if(g.accountId&&a?.accountId!==g.accountId)throw new CloudUnavailableError();
-   grants.set(g.hash,{...g,accountId:a?.accountId??null,authEpoch:a?epochs.get(a.accountId)??0:undefined});
+   if(!a){a={accountId:randomUUID(),isAdmin:false};accounts.set(g.email,a);epochs.set(a.accountId,0);}
+   grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0});
   },
   async redeem(hash,s,replaced){
    if(pending)await pending;const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant)return null;
-   let a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
-   grants.delete(hash);if(grant.accountId&&(a?.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0)))return null;
-   if(!a){a={accountId:randomUUID(),isAdmin:false};accounts.set(grant.email,a);epochs.set(a.accountId,0);}
-   for(const g of grants.values())if(g.email===grant.email&&!g.accountId){g.accountId=a.accountId;g.authEpoch=epochs.get(a.accountId)??0;}
+   const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
+   grants.delete(hash);if(!a||a.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0))return null;
+   activated.add(a.accountId);
    if(replaced)sessions.delete(replaced);
    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});return {...a};
   },

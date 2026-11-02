@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type pg from 'pg';
@@ -34,8 +34,8 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
  const unrelated=await store.createDevice(hash('unrelated'));await store.upsert(unrelated,collection(9));
  await auth.issue({hash:hash('bound-unused'),email:'p@example.com',accountId:account.accountId,expiresAt:1000000},now);
- // A pre-T3 database can still contain an unbound precreation link for an existing email.
- await pool.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch) VALUES($1,$2,NULL,$3,NULL)',[hash('legacy-null-unused'),'p@example.com',1000000]);
+ // Historical ownerless grants are invalidated by migration; this remaining grant has its original owner.
+ await pool.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch) VALUES($1,$2,$3,$4,0)',[hash('legacy-null-unused'),'p@example.com',account.accountId,1000000]);
  await auth.issueDeletion(hash('delete-spare'),proof,1000000);await auth.issueDeletion(hash('delete-token'),proof,1000000);
  const mails:string[]=[];
  const headers={origin,cookie:'wobble_session='+secret,'x-csrf-token':csrf,authorization:'Bearer device-one'};
@@ -125,6 +125,38 @@ describe('223 PostgreSQL deletion and replicas',()=>{
 });
 
 describe('223 real PostgreSQL snapshot restore with external journal',()=>{
+ it.runIf(!!process.env.RESTORE_PG_CONTAINER)('revokes both preconfirmation links after actual SQL restore without retaining the deleted email',async()=>{
+  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
+  const dir=await mkdtemp(join(tmpdir(),'wobble-preconfirmation-w2-'));dirs.push(dir);const path=join(dir,'journal');await initializeDeletionJournal(path);
+  const auth=pgAuthStore(pool);const email='preconfirmation@example.com';const tokens=['first-preconfirmation','unused-preconfirmation'];
+  for(const token of tokens)await auth.issue({hash:hash(token),email,accountId:null,expiresAt:1000000},1000);
+  expect(await auth.accountByEmail(email)).toBeNull();
+  const container=process.env.RESTORE_PG_CONTAINER!;const source=new URL(process.env.DATABASE_URL!);const user=decodeURIComponent(source.username);
+  const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',decodeURIComponent(source.pathname.slice(1)),'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});
+  const account=(await auth.redeem(hash(tokens[0]),{hash:hash('preconfirmation-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000}))!;
+  const proof:AccountProof={accountId:account.accountId,sessionHash:hash('preconfirmation-session'),now:()=>1000};
+  await auth.issueDeletion(hash('preconfirmation-delete'),proof,1000000);
+  await pgStore(pool).deletions.delete(proof,hash('preconfirmation-delete'),fileDeletionJournal(path));
+  expect(await readDeletionJournal(path)).toEqual([{accountId:account.accountId,deviceHashes:[]}]);
+  expect(await readFile(path,'utf8')).not.toContain(email);
+  const database='wobble_preconfirmation_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);let restored:pg.Pool|undefined;
+  try{
+   execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
+   const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
+   expect((await restored.query('SELECT * FROM account_sessions')).rowCount).toBe(0);
+   expect((await restored.query('SELECT * FROM account_login_grants WHERE email=$1',[email])).rowCount).toBe(2);
+   expect(await prepareCloud(pgStore(restored),path)).toBe(true);
+   expect((await restored.query('SELECT * FROM account_login_grants WHERE email=$1',[email])).rowCount).toBe(0);
+   expect((await restored.query('SELECT * FROM accounts WHERE email=$1',[email])).rowCount).toBe(0);
+   const recoveredAuth=pgAuthStore(restored);
+   for(const token of tokens)expect(await recoveredAuth.redeem(hash(token),{hash:hash('revived-'+token),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000})).toBeNull();
+   await recoveredAuth.issue({hash:hash('explicit-new-link'),email,accountId:null,expiresAt:1000000},1000);
+   expect(await recoveredAuth.accountByEmail(email)).toBeNull();
+   const replacement=(await recoveredAuth.redeem(hash('explicit-new-link'),{hash:hash('new-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000}))!;
+   expect(replacement.accountId).not.toBe(account.accountId);expect(replacement.isAdmin).toBe(false);
+  }finally{await restored?.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+ },60000);
+
  it.runIf(!!process.env.RESTORE_PG_CONTAINER)('restores actual pg_dump bytes into a fresh database, then production replay purges old credentials and every cloud copy',async()=>{
   const f=await fresh();const container=process.env.RESTORE_PG_CONTAINER!;const source=new URL(process.env.DATABASE_URL!);const sourceDb=decodeURIComponent(source.pathname.slice(1));const user=decodeURIComponent(source.username);
   const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',sourceDb,'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { createPool, migrate } from '../src/db';
@@ -8,6 +9,39 @@ beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL r
 afterAll(async()=>{await pool.end();});
 authStoreContract('postgres',async()=>{await pool.query('TRUNCATE accounts CASCADE');return pgAuthStore(pool);});
 describe('223 additive ownership and token lifecycle',()=>{
+ it('invalidates ownerless grants when upgrading an old SQL backup while preserving activated account roles',async()=>{
+  const database='wobble_legacy_auth_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);
+  const url=new URL(process.env.DATABASE_URL!);url.pathname='/'+database;const legacy=createPool(url.toString());
+  try{
+   // Materialize the pre-fix schema, as restored from an old SQL snapshot.
+   const {readFile}=await import('node:fs/promises');
+   for(const file of ['001_init.sql','002_accounts.sql','003_account_saves.sql','004_account_deletion.sql'])await legacy.query(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
+   await legacy.query("CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())");
+   for(const file of ['001_init.sql','002_accounts.sql','003_account_saves.sql','004_account_deletion.sql'])await legacy.query('INSERT INTO schema_migrations(name) VALUES($1)',[file]);
+   const a=(await legacy.query("INSERT INTO accounts(email,is_admin) VALUES('admin@example.com',true) RETURNING id")).rows[0];
+   await legacy.query("INSERT INTO account_login_grants(token_hash,email,expires_at) VALUES('unowned','deleted@example.com',10000)");
+   await legacy.query("INSERT INTO account_login_grants(token_hash,email,account_id,auth_epoch,expires_at) VALUES('owned','admin@example.com',$1,0,10000)",[a.id]);
+   expect(await migrate(legacy)).toContain('005_login_grant_owners.sql');
+   expect((await legacy.query("SELECT * FROM account_login_grants WHERE token_hash='unowned'")).rowCount).toBe(0);
+   expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true});
+   expect(await pgAuthStore(legacy).redeem('owned',{hash:'s',csrfHash:'c',now:100,idleMs:100,absoluteMs:200})).toEqual({accountId:a.id,isAdmin:true});
+  }finally{await legacy.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+ });
+
+ it('owns grants before confirmation without registering the email or exposing role administration',async()=>{
+  await pool.query('TRUNCATE accounts CASCADE');const auth=pgAuthStore(pool);
+  await auth.issue({hash:'pending-one',email:'pending@example.com',accountId:null,expiresAt:200},100);
+  await auth.issue({hash:'pending-two',email:'pending@example.com',accountId:null,expiresAt:200},100);
+  const grants=(await pool.query('SELECT account_id,auth_epoch FROM account_login_grants ORDER BY token_hash')).rows;
+  expect(grants[0].account_id).toEqual(expect.any(String));expect(grants[1]).toEqual(grants[0]);
+  expect(await auth.accountByEmail('pending@example.com')).toBeNull();
+  expect(await auth.setRole(grants[0].account_id,true)).toBe(false);
+  const account=await auth.redeem('pending-one',{hash:'activated-session',csrfHash:'c',now:100,idleMs:100,absoluteMs:200});
+  expect(account).toEqual({accountId:grants[0].account_id,isAdmin:false});
+  expect(await auth.accountByEmail('pending@example.com')).toEqual(account);
+  expect((await pool.query("SELECT account_id,auth_epoch FROM account_login_grants WHERE token_hash='pending-two'")).rows[0]).toEqual(grants[0]);
+ });
+
  it('keeps device documents untouched and reserves cascading collection/snapshot ownership',async()=>{
   await pool.query('TRUNCATE accounts,devices CASCADE');const d=await pool.query("INSERT INTO devices(secret_hash) VALUES('device-w2') RETURNING id");
   await pool.query("INSERT INTO docs(device_id,key,body,updated_at) VALUES($1,'streak:1','{\"cur\":3}',1)",[d.rows[0].id]);
