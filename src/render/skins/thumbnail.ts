@@ -1,5 +1,6 @@
 import type { Palette } from '../../data/colors';
 import { itemById } from '../../data/items';
+import { drawPartPass } from './part-pass';
 import { buildBodyPath } from './body';
 import { drawFace } from './face';
 import { anchorFrames, blobGeometry } from './geometry';
@@ -21,12 +22,13 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   const k = size / (item.slot === 'body' ? 100 : WINDOW);
   ctx.save();
   ctx.translate(size / 2, size / 2); ctx.scale(k, k); ctx.translate(0, -(item.slot === 'body' ? BODY_Y : item.slot === 'neck' ? NECK_Y : HEAD_Y));
+  const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0);
+  const part = partForItem(itemId), body = { g: NEUTRAL, shape: headShape, x: 0, y: 0 };
+  if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   buildBodyPath(ctx, NEUTRAL, headShape);
   ctx.fillStyle = palette.base; ctx.fill();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
-  const frames = anchorFrames(NEUTRAL, 0, 0, 0, palette, 0);
   drawFace(ctx, frames['eye-line'], 'neutral', 0, eyesForItem(itemId));
-  const part = partForItem(itemId);
-  if (part) part.draw(ctx, frames[part.anchor]);
+  if (part) drawPartPass(ctx, part, frames[part.anchor], 'front', body);
   ctx.restore();
 }
