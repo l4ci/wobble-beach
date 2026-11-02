@@ -1,3 +1,4 @@
+import { setLang } from '../../../src/i18n';
 import { describe, expect, it } from 'vitest';
 import { tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
 import type { SkinRef } from '../../../src/config/types';
@@ -59,6 +60,18 @@ describe('tilesFor', () => {
   });
   it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
     expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard']);
-    expect(tilesFor('headShape', prof(bare, [])).map(t => t.part)).toEqual(['bumps', 'plain']);
+    expect(tilesFor('headShape', prof(bare, [])).map(t => t.part)).toEqual(['bumps', 'plain', 'spiky']);
   });
 });
+
+for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']] as const) {
+  it(`names and equips spiky in ${lang}`, () => {
+    setLang(lang);
+    try {
+      const t = tile('headShape', prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky']), 'spiky');
+      expect(t.name).toBe(name);
+      expect(t).toMatchObject({ owned: true, worn: true, price: 150 });
+      expect(tapTarget(t)).toEqual({ kind: 'equip', id: 'spiky' });
+    } finally { setLang('de'); }
+  });
+}
