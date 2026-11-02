@@ -182,6 +182,8 @@ export class AccountRepository implements SaveRepository {
         const baseline = new Map(this.baseline.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const nextDocs = new Map(collection.map(doc => [doc.key, JSON.stringify(doc.body)]));
         const touched = [...new Set([...oldDocs.keys(), ...nextDocs.keys()])].filter(key => oldDocs.get(key) !== nextDocs.get(key));
+        e.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
+        e.activeId = map[KEYS.activeProfile] || null;
         // A stale match result is a durable alternative, never a silent overwrite or a failed-save toast.
         if (pending || touched.some(key => oldDocs.get(key) !== baseline.get(key))) {
           const touchedKeys = new Set(touched);
@@ -193,8 +195,7 @@ export class AccountRepository implements SaveRepository {
           return result;
         }
         if (!collectionsEqual(collection, e.collection)) { e.collection = collection; e.generation++; e.dirty = !collectionsEqual(collection, e.base); }
-        e.preferences = decodeSettings(map[KEYS.settings], defaultSettings()).inputPreferences;
-        e.activeId = map[KEYS.activeProfile] || null; this.persist(r);
+        this.persist(r);
         const touchedKeys = new Set(touched);
         this.baseline = [...this.baseline.filter(doc => !touchedKeys.has(doc.key)), ...collection.filter(doc => touchedKeys.has(doc.key))];
         return result;

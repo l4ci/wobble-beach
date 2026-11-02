@@ -144,6 +144,26 @@ describe('223 concurrent same-origin account edits', () => {
     expect(await f.repo.activate({ accountId: 'a', collection: displayed.collection, revision: 2, deviceToken: 'token-a', capture: displayed, transferPreferences: false })).toBe(false);
     expect(f.make().state()?.conflicts).toHaveLength(1);
   });
+  it('persists local inputs, active selection and input invalidation while keeping a competing result', async () => {
+    const f = fixture(); await activate(f);
+    await f.repo.saveProfiles([profile('p', 'One'), profile('q', 'Two')], 'p');
+    const other = f.make(), loaded = await other.loadProfiles();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4 });
+    await other.saveStats('p', { ...newProfileStats(), games: 5 });
+    expect(await other.setInputSelection!('p', ['arrows'])).toEqual({ ok: true });
+    expect(await other.saveProfiles(loaded.profiles, 'q')).toEqual({ ok: true });
+    const reloaded = f.make();
+    expect((await reloaded.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['arrows']);
+    expect((await reloaded.loadProfiles()).activeId).toBe('q');
+    expect((await reloaded.loadStats('p')).games).toBe(4);
+    expect(reloaded.state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 5 });
+    expect(await other.deleteInputSelection!('p')).toEqual({ ok: true });
+    const afterDelete = await f.make().loadSettings();
+    expect(afterDelete?.inputPreferences.choices['profile:p']).toBeUndefined();
+    expect(afterDelete?.inputPreferences.recovery['profile:p']).toBeUndefined();
+    expect(afterDelete?.inputPreferences.deleted).toContain('profile:p');
+    expect(f.make().state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 5 });
+  });
   it('reports a quota failure without replacing the winning collection or claiming the competing result is durable', async () => {
     const f = fixture(); await activate(f); const other = f.make();
     await f.repo.saveStats('p', { ...newProfileStats(), games: 4 }); f.fail();
