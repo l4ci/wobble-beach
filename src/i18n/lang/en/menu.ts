@@ -16,13 +16,13 @@ export const enMenu = {
   'menu.diff.2': 'Hard',
 
   // main menu
-  'menu.main.tagline': 'BEACH VOLLEYBALL · v0.1.0',
+  'menu.main.tagline': 'BEACH VOLLEYBALL',
   'menu.main.profile': 'Profile',
   'menu.main.play': 'PLAY',
   'menu.main.quickBot': '🤖 Vs Bot',
   'menu.main.quick2p': '👥 2 Players',
   'menu.main.quickTour': '🏆 Tournament',
-  'menu.main.online': '🌐 Online · soon',
+  'menu.main.online': '🌐 Online',
   'menu.main.credits': 'Credits',
   'menu.main.settings': 'Settings',
   'menu.main.inventory': 'Inventory',

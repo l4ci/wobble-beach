@@ -26,6 +26,11 @@ Run: `pnpm test:visual` (rebuilds first). Inspect `tests/visual/__out__/<scenari
 
 Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag, fails on page or console errors.
 
+`main-menu-shortcuts.spec.ts` covers the title/credits/footer text in both languages, the Online shortcut by
+mouse, touch and keyboard, and the hidden Shop entry across settings changes and menu returns. It also buys,
+previews and equips through Inventory. The `shop` pixel scenarios invoke the hidden dock entry's handler
+programmatically so the retained Shop still has visual coverage (#243).
+
 Not covered: animation parity. Finite CSS animations are jumped to their end state and infinite ones
 frozen at t=0 before each click and screenshot, so only end states are compared, not keyframes or timing.
 
