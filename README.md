@@ -144,8 +144,9 @@ DATABASE_URL=postgres://wobble_test:wobble_test@127.0.0.1:20410/wobble_test_w2 \
 RESTORE_PG_CONTAINER=wobble-accounts-pg-w2 \
   pnpm -F @wobble/server test:int
 SMTP_TEST_PORT=20402 pnpm -F @wobble/server exec vitest run test/smtp.test.ts
-pnpm build:cloud
-PORT=20400 pnpm exec playwright test --config tests/accounts/playwright.config.ts
+VITE_API_ORIGIN=/api pnpm exec vite build --config tests/accounts/vite.config.ts
+PORT=20400 ACCOUNT_TEST_BUILD=tests/visual/__out__/accounts \
+  pnpm exec playwright test --config tests/accounts/playwright.config.ts
 docker stop wobble-accounts-pg-w2
 ```
 
