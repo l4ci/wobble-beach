@@ -11,7 +11,7 @@ import { checksumMatch } from '../../../src/sim/checksum';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
 import type { Profile } from '../../../src/storage/types';
-import { fakeLink, type FakeLink } from '../net/fake-channel';
+import { fakeLink, handChannel, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
@@ -156,6 +156,38 @@ describe('desync near the end of the match', () => {
         expect(p.recorded).toEqual([]);
       }
     }
+  });
+  it('a mismatching later checkpoint already buffered beats the late terminal checksum: desync, nothing recorded', () => {
+    const [a, b] = [handChannel(), handChannel()];
+    const link = { ends: [a, b], advance() {} } as unknown as FakeLink;
+    const [host, guest] = [peer(0, link, result(), script(0)), peer(1, link, result(), script(1))];
+    for (const p of [host, guest]) p.app.session.match.score = [9, 0];
+    const o = host.app.session.online;
+    const sent = [0, 0];
+    const held: NetMsg[] = [];
+    let released = false;
+    const pump = () => {
+      for (; sent[0] < a.sent.length; sent[0]++) {
+        const msg = a.sent[sent[0]], at = guest.app.session.online.settleAt;
+        if (msg.t === 'checksum' && at !== null && msg.tick === at) continue;   // the guest must not settle yet, or it stops sending
+        b.deliver(msg);
+      }
+      for (; sent[1] < b.sent.length; sent[1]++) {
+        const msg = b.sent[sent[1]], at = guest.app.session.online.settleAt;   // the guest is ahead: it knows first
+        if (msg.t !== 'checksum' || at === null || msg.tick < at) { a.deliver(msg); continue; }
+        if (msg.tick === at) { held.push(msg); continue; }   // the terminal checksum is delayed
+        a.deliver({ ...msg, sum: msg.sum + 1 });   // a later checkpoint arrives first, forged
+        if (!released && msg.tick === at + 30) { released = true; for (const m of held) a.deliver(m); }
+      }
+    };
+    for (let i = 0; i < 30000 && o.phase === 'playing'; i++) {
+      pump(); tickGame(guest.app, guest.deps);   // the guest runs ahead by the input delay
+      pump(); tickGame(host.app, host.deps);
+    }
+    expect(released).toBe(true);
+    expect(o.phase).toBe('ended');
+    expect(o.endReason).toBe('desync');
+    expect(host.recorded).toEqual([]);
   });
   it('an honest match is recorded only once the final checksums agree', () => {
     const link = fakeLink({ seed: 7, minLatency: 3, maxLatency: 3, jitter: 0 });

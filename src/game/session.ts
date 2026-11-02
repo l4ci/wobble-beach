@@ -169,7 +169,8 @@ function tickOnline(app: AppState, deps: TickDeps): void {
   o.runner.tick();
   // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
   // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
-  if (o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
+  // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
+  if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
     o.phase = 'ended'; o.endReason = 'over';
     const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);
