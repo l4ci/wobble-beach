@@ -172,14 +172,14 @@ describe('handshake', () => {
 });
 
 describe('260 negotiated timing budgets', () => {
-  it.each([.75, 1, 1.25, 1.5])('uses speed %s and caps delay at four ticks', async speed => {
+  it.each([[.75, 2], [1, 3], [1.25, 3], [1.5, 4]])('uses speed %s and caps delay at four ticks', async (speed, expectedDelay) => {
     const link = fakeLink({ seed: 1, minLatency: 1, maxLatency: 1, jitter: 0 }); let now = 0;
     const rules = { ...RULES, custom: { ...RULES.custom, on: true, speed } };
     const host = hostHandshake({ channel: link.ends[0], build: 'b', rules, seed: 42, ballStyle: 0, cosmetics: HOST_COS, now: () => now });
     const guest = guestHandshake({ channel: link.ends[1], build: 'b', cosmetics: GUEST_COS });
     for (let n = 0; n < 25; n++) { now += 30; link.advance(); await Promise.resolve(); }
     const result = await host.result;
-    expect(result.delay, 'delay must use negotiated game tick duration and remain within 2..4').toBe(Math.min(4, Math.max(2, Math.ceil(38 / (TICK / speed)))));
+    expect(result.delay, 'delay must use negotiated game tick duration and remain within 2..4').toBe(expectedDelay);
     expect(result.maxPredictionTicks).toBe(8);
     host.start(); for (let n = 0; n < 3; n++) link.advance();
     expect(await guest.started).toEqual(result); host.close(); guest.close();

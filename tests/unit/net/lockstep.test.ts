@@ -274,7 +274,9 @@ describe('immutable actual ledger and chronological prediction (#260)', () => {
     own.axis = 0; other.axis = 0;
     expect(l.framesThrough(1)[0], 'actual-input replay must retain the original inputs').toEqual([frame(1), frame(-1)]);
     const sent = l.outbox()[0];
-    expect(Object.isFrozen(sent.t === 'input' && sent.frame)).toBe(true);
+    if (sent.t !== 'input') throw new Error('expected outbound input');
+    Reflect.set(sent.frame, 'axis', 0);
+    expect(l.framesThrough(1)[0]).toEqual([frame(1), frame(-1)]);
   });
   it('repeats held fields but never a predicted edge or a future actual input', () => {
     const l = lockstep(0, 0);
