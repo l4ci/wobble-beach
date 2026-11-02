@@ -1,7 +1,18 @@
 import type { Device } from '../config/types';
 
 // Eingabegerät-Auflösung: rein, alle Laufzeitwerte kommen über DeviceEnv
-export interface DeviceEnv { devs: readonly [Device, Device]; isBot(i: number): boolean; twoHumans(): boolean; /** Lokaler 2-Spieler-Modus auf einem Gerät: beide teilen sich den Sensor, 'tilt' gilt als Touch (Turnier zählt nicht) */ localCoop?(): boolean; /** Seite wird gerade von einem Gamepad gesteuert (überlagert das gespeicherte Gerät) */ pad?(i: number): boolean; /** Neigung wurde verweigert (iOS): 'tilt'-Seiten fallen auf Touch zurück */ tiltDenied?(): boolean }
+export interface DeviceEnv {
+  devs: readonly [Device, Device];
+  /** Solo preference, read live; two humans retain concrete assignments from devs. */
+  selection?(i: number): readonly Exclude<Device, 'auto'>[];
+  isBot(i: number): boolean;
+  twoHumans(): boolean;
+  /** Compatibility for legacy hosts without selections: shared sensor becomes touch. */
+  localCoop?(): boolean;
+  /** Assigned gamepad; only legacy hosts use it as an exclusive overlay. */
+  pad?(i: number): boolean;
+  tiltDenied?(): boolean;
+}
 export type KeySet = 'wasd' | 'arrows';
 
 export function devOf(env: DeviceEnv, i: number): Device {
@@ -9,22 +20,33 @@ export function devOf(env: DeviceEnv, i: number): Device {
   const d = env.devs[i];
   if (d !== 'tilt') return d;
   // Touch statt Neigung: lokaler 2-Spieler-Modus (ein Sensor), verweigerte Berechtigung, oder Seite 2 neben einer Neigungs-Seite 1 (Turnier)
-  return env.localCoop?.() || env.tiltDenied?.() || (i === 1 && env.devs[0] === 'tilt' && !env.isBot(0)) ? 'touch' : d;
+  if (env.tiltDenied?.()) return 'touch';
+  if (env.selection) return d;
+  return env.localCoop?.() || (i === 1 && env.devs[0] === 'tilt' && !env.isBot(0)) ? 'touch' : d;
+}
+/** Live source eligibility; explicit two-player assignments retain their own devices. */
+export function usesSource(env: DeviceEnv, i: number, source: Exclude<Device, 'auto'>): boolean {
+  if (env.isBot(i)) return false;
+  if (env.selection && !env.twoHumans()) {
+    const selected = env.selection(i);
+    if (source === 'touch' && env.tiltDenied?.() && selected.includes('tilt')) return true;
+    if (source === 'tilt' && env.tiltDenied?.()) return false;
+    return selected.includes(source);
+  }
+  const d = devOf(env, i);
+  if (source === 'gamepad') return d === 'gamepad' || d === 'auto';
+  if (d === source) return true;
+  return d === 'auto' && (source === 'touch' || ((source === 'wasd' || source === 'arrows') && (!env.twoHumans() || i === 0)) || (source === 'mouse' && !env.twoHumans() && i === 0));
 }
 export function usesKeys(env: DeviceEnv, i: number, set: KeySet): boolean {
-  const d = devOf(env, i);
-  return !env.isBot(i) && (d === set || (d === 'auto' && (!env.twoHumans() || i === 0)));
+  return usesSource(env, i, set);
 }
-export function usesTouch(env: DeviceEnv, i: number): boolean {
-  const d = devOf(env, i);
-  return !env.isBot(i) && (d === 'touch' || d === 'auto');
-}
+export function usesTouch(env: DeviceEnv, i: number): boolean { return usesSource(env, i, 'touch'); }
 /** Seite wird per Gerätekipp gesteuert; kein Stick (`usesTouch` bleibt falsch), Tippen aufs Feld springt. */
-export function usesTilt(env: DeviceEnv, i: number): boolean { return !env.isBot(i) && devOf(env, i) === 'tilt'; }
+export function usesTilt(env: DeviceEnv, i: number): boolean { return usesSource(env, i, 'tilt'); }
 export function mousePlayer(env: DeviceEnv): number {
   for (let i = 0; i < 2; i++) {
-    const d = devOf(env, i);
-    if (!env.isBot(i) && (d === 'mouse' || (d === 'auto' && !env.twoHumans() && i === 0))) return i;
+    if (usesSource(env, i, 'mouse')) return i;
   }
   return -1;
 }

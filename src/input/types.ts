@@ -8,6 +8,16 @@ export type TiltPermission = 'needed' | 'granted' | 'denied';
 export type PlayerInput = { -readonly [K in keyof InputFrame]: InputFrame[K] };
 export function newPlayerInput(): PlayerInput { return { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }; }
 
+export type InputSource = 'wasd' | 'arrows' | 'mouse' | 'gamepad' | 'touch' | 'tilt';
+export type SourceInputs = Record<InputSource, [PlayerInput, PlayerInput]>;
+export function newSourceInputs(): SourceInputs {
+  return Object.fromEntries(['wasd', 'arrows', 'mouse', 'gamepad', 'touch', 'tilt'].map(source => [source, [newPlayerInput(), newPlayerInput()]])) as SourceInputs;
+}
+export function sourceInputs(core: { inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs }, source: InputSource): [PlayerInput, PlayerInput] {
+  return core.sources?.[source] ?? core.inputs;
+}
+export function clearInput(input: PlayerInput): void { Object.assign(input, newPlayerInput()); }
+
 // Alles, was die Eingabeschicht von der Spiel-App braucht
 export interface InputHost {
   env: DeviceEnv;
@@ -38,6 +48,9 @@ export function mkSide(): Side { return { stickId: null, ox: 0, oy: 0, jumpArmed
 // Geteilter Zustand der Eingabemodule
 export interface InputCore {
   host: InputHost;
+  sources?: SourceInputs;
+  resetSource?: Partial<Record<InputSource, () => void>>;
+  resetAll?(): void;
   inputs: [PlayerInput, PlayerInput];
   sides: [Side, Side];
   sticks: [HTMLElement, HTMLElement];

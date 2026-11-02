@@ -1,0 +1,206 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const BUILD = '/dist/index.html';
+type PermissionState = { calls: number; activated: boolean; resolve?: (value: 'granted' | 'denied') => void };
+declare global { interface Window { inputPermission: PermissionState } }
+
+async function boot(page: Page, mode: 'deferred' | 'throw' | 'absent' = 'deferred', lang = 'de'): Promise<void> {
+  await page.addInitScript(({ mode }) => {
+    const state: PermissionState = { calls: 0, activated: false };
+    window.inputPermission = state;
+    if (mode === 'absent') Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: undefined });
+    else {
+      class OrientationEvent extends Event {
+        static requestPermission(): Promise<'granted' | 'denied'> {
+          state.calls++; state.activated = navigator.userActivation?.isActive ?? true;
+          if (mode === 'throw') throw new Error('Sensor unavailable');
+          return new Promise(resolve => { state.resolve = resolve; });
+        }
+      }
+      Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: OrientationEvent });
+    }
+  }, { mode, lang });
+  await page.goto(BUILD);
+  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('html')).toHaveAttribute('lang', lang);
+}
+const touch = (page: Page, id = 'ob-dev') => page.locator(`#${id}`).getByRole('button', { name: /Touch/ });
+const tilt = (page: Page, id = 'ob-dev') => page.locator(`#${id}`).getByRole('button', { name: /Neigung|Tilt/ });
+async function answer(page: Page, value: 'granted' | 'denied'): Promise<void> {
+  await page.evaluate(value => window.inputPermission.resolve?.(value), value);
+}
+async function saved(page: Page): Promise<unknown> {
+  return page.evaluate(() => {
+    const id = localStorage.getItem('bv.activeProfile');
+    return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id];
+  });
+}
+
+for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
+  test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
+
+  test('tilt grant starts in the click and saves the explicit onboarding draft @mobile', async ({ page }) => {
+    await boot(page, 'deferred', lang);
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await tilt(page).click();
+    expect(await page.evaluate(() => ({ calls: window.inputPermission.calls, activated: window.inputPermission.activated }))).toEqual({ calls: 1, activated: true });
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await answer(page, 'granted');
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.fill('#ob-name', 'Tilt draft'); await page.click('#ob-go');
+    await expect.poll(() => saved(page)).toEqual(['tilt']);
+    await page.click('#m-settings1');
+    await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+  });
+  for (const failure of ['denied', 'throw'] as const) test(`${failure} keeps Touch usable and saves defaults @mobile`, async ({ page }) => {
+    await boot(page, failure === 'throw' ? 'throw' : 'deferred', lang);
+    await tilt(page).click();
+    if (failure === 'denied') await answer(page, 'denied');
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.fill('#ob-name', 'Keep touch'); await page.click('#ob-go');
+    await page.click('#m-settings1');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await page.reload(); await page.click('#m-settings1');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('reselecting last active Touch cancels a pending grant @mobile', async ({ page }) => {
+    await boot(page, 'deferred', lang);
+    await tilt(page).click();
+    await touch(page).click(); // Touch stays active, but this is a new user intent.
+    await answer(page, 'granted');
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.fill('#ob-name', 'Touch choice'); await page.click('#ob-go');
+    await expect.poll(() => saved(page)).toEqual(['touch']);
+  });
+
+  test('a grant after submitting onboarding does not change the created profile @mobile', async ({ page }) => {
+    await boot(page, 'deferred', lang);
+    await tilt(page).click();
+    await page.fill('#ob-name', 'Submitted'); await page.click('#ob-go');
+    await answer(page, 'granted');
+    await page.click('#m-settings1');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
+    await page.reload(); await page.click('#m-settings1');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  for (const result of ['granted', 'denied'] as const) test(`late ${result} after a profile switch preserves the new profile choice @mobile`, async ({ page }) => {
+    await boot(page, 'deferred', lang);
+    await page.fill('#ob-name', 'First'); await page.click('#ob-go');
+    await page.click('#m-settings1'); await tilt(page, 'c-devs').click();
+    await page.click('#m-settings-back'); await page.click('#m-profile1');
+    await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
+    await page.click('#pf-back'); await page.click('#m-settings1');
+    await page.locator('#c-devs').getByRole('button', { name: /Gamepad/ }).click();
+    await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
+    await answer(page, result);
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
+  });
+
+  test('without tilt, onboarding defaults independently of the guest and saves Gamepad plus Touch @mobile', async ({ page }) => {
+    await page.addInitScript(() => { if (!localStorage.getItem('bv.settings')) localStorage.setItem('bv.settings', JSON.stringify({ inputPreferences: { version: 1, choices: { guest: ['gamepad'] }, recovery: {}, deleted: [] } })); });
+    await boot(page, 'absent', lang);
+    await expect(tilt(page)).toHaveCount(0);
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    const gamepad = page.locator('#ob-dev').getByRole('button', { name: /Gamepad/ });
+    await expect(gamepad).toHaveAttribute('aria-pressed', 'false');
+    await gamepad.click();
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(gamepad).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#ob-dev')).not.toContainText(/Alle Geräte|All devices/);
+    await page.fill('#ob-name', 'Both sources'); await page.click('#ob-go');
+    await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
+    await page.reload(); await page.click('#m-settings1');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+});
+
+test.describe('tournament permission', () => {
+  test.use({ locale: 'de-DE' });
+  async function openTournament(page: Page, stage: 'setup' | 'pairing' | 'paused') {
+    await page.addInitScript(() => {
+      const native = window.matchMedia.bind(window);
+      window.matchMedia = query => {
+        const result = native(query);
+        if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });
+        return result;
+      };
+    });
+    await boot(page);
+    await page.fill('#ob-name', 'Tournament input'); await page.click('#ob-go');
+    await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="tournament"]').click();
+    if (stage !== 'setup') await page.click('#t-start');
+    if (stage === 'paused') {
+      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-setup');
+      return page.locator('#c-dev1');
+    }
+    return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-players > .slot').first().locator(':scope > .chips').last();
+  }
+  const tourDevices = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.tourPlayers') ?? '[]').map((p: { device: string }) => p.device));
+
+  for (const stage of ['setup', 'pairing', 'paused'] as const) {
+    test(`${stage} retains Touch until grant and redraws a successful retry @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage);
+      const chooseTilt = () => picker.getByRole('button', { name: /Neigung/ }).click();
+      const activeTouch = () => expect(picker.getByRole('button', { name: /Touch/ })).toHaveClass(/\bon\b/);
+      await chooseTilt();
+      expect(await page.evaluate(() => window.inputPermission.activated)).toBe(true);
+      await activeTouch();
+      await answer(page, 'denied');
+      await activeTouch();
+      await chooseTilt(); await activeTouch();
+      await answer(page, 'granted');
+      await expect(picker.getByRole('button', { name: /Neigung/ })).toHaveClass(/\bon\b/);
+      await expect.poll(() => tourDevices(page)).toContain('tilt');
+      if (stage === 'paused') await page.click('#m-play');
+      else {
+        if (stage === 'setup') await page.click('#t-start');
+        await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
+        await page.click('#t-go');
+      }
+      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', false);
+      await expect(page.locator('#tiltperm')).toHaveJSProperty('hidden', true);
+    });
+
+    test(`${stage} ignores a grant after a newer choice @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage);
+      await picker.getByRole('button', { name: /Neigung/ }).click();
+      await picker.getByRole('button', { name: /Touch/ }).click();
+      await answer(page, 'granted');
+      await expect(picker.getByRole('button', { name: /Touch/ })).toHaveClass(/\bon\b/);
+      await expect.poll(() => tourDevices(page)).not.toContain('tilt');
+    });
+
+    test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage);
+      await picker.getByRole('button', { name: /Neigung/ }).click();
+      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-play' : '#t-go');
+      await answer(page, 'granted');
+      await expect.poll(() => tourDevices(page)).not.toContain('tilt');
+      if (stage === 'setup') await page.click('#t-go');
+      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
+    });
+  }
+
+  test('solo paused setup ignores a grant after resuming @mobile', async ({ page }) => {
+    await boot(page);
+    await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
+    await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
+    await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
+    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-setup');
+    await tilt(page, 'c-dev1').click();
+    await expect(touch(page, 'c-dev1')).toHaveAttribute('aria-pressed', 'true');
+    await page.click('#m-play'); await answer(page, 'granted');
+    await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
+    await expect.poll(() => saved(page)).toEqual(['touch']);
+  });
+});

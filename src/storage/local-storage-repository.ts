@@ -6,7 +6,7 @@ export function localStorageKv(getStorage: () => Storage = () => globalThis.loca
 }
 
 export class LocalStorageRepository extends KvRepository {
-  constructor(genId: () => string, getStorage: () => Storage = () => globalThis.localStorage) {
-    super(localStorageKv(getStorage), genId);
+  constructor(genId: () => string, getStorage: () => Storage = () => globalThis.localStorage, exclusive?: <T>(fn: () => Promise<T>) => Promise<T>) {
+    super(localStorageKv(getStorage), genId, exclusive);
   }
 }

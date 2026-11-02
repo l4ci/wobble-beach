@@ -8,9 +8,23 @@ const profile: Profile = {
   id: 'p', name: 'Player', color: 'Orange', device: 'auto', ball: 0, country: 'DE',
   skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
 };
+const identity = {
+  id: 'p', name: 'Player', color: 'Orange', ball: 0, country: 'DE',
+  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+};
 const doc = (body: unknown, key: DocKey = 'profile:p', updatedAt = 10): SyncDoc => ({ key, body, updatedAt });
 
 describe('sync documents', () => {
+  it('never transfers a legacy input preference through profile sync', () => {
+    const local = { 'bv.identities': JSON.stringify([{ ...profile, device: 'wasd' }]), 'bv.settings': '{"localInput":"mouse"}' };
+    const exported = toDocs(local, 10);
+    expect(exported[0].body).not.toHaveProperty('device');
+    const imported = fromDocs([doc({ ...profile, device: 'tilt' })], local);
+    expect(JSON.parse(imported['bv.identities'])[0]).not.toHaveProperty('device');
+    expect(imported['bv.settings']).toBe('{"localInput":"mouse"}');
+    expect(validateDoc(doc({ ...profile, device: 'touch' }))?.body).not.toHaveProperty('device');
+  });
+
   it('breaks equal timestamps by body string regardless of arrival order', () => {
     const a = { key: 'profile:p', body: { name: 'a' }, updatedAt: 10 } as const;
     const b = { key: 'profile:p', body: { name: 'b' }, updatedAt: 10 } as const;
@@ -46,10 +60,10 @@ describe('sync documents', () => {
     const docs = toDocs(local, 123);
     expect(docs.map(d => d.key)).toEqual(['profile:p', 'profile:q', 'stats:p', 'stats:q', 'streak:2', 'streak:0']);
     expect(docs.every(d => d.updatedAt === 123)).toBe(true);
-    expect(docs[0].body).toEqual(profile);
+    expect(docs[0].body).toEqual(identity);
     expect(docs[2].body).toEqual(stats);
     expect(docs[4].body).toEqual({ cur: 3, best: 5 });
-    expect(fromDocs(docs)).toEqual(local);
+    expect(fromDocs(docs)).toEqual({ ...local, 'bv.identities': JSON.stringify([identity, { ...identity, id: 'q', name: 'Other' }]) });
   });
 
   it('does not turn corrupt or null local values into remote deletions', () => {
@@ -71,7 +85,7 @@ describe('sync documents', () => {
     expect(toDocs(local, 10)).toEqual([]);
     expect(fromDocs([], local)).toEqual(local);
     const restored = fromDocs([doc(profile)], local);
-    expect(restored).toEqual({ ...local, 'bv.identities': JSON.stringify([profile]) });
+    expect(restored).toEqual({ ...local, 'bv.identities': JSON.stringify([identity]) });
     expect(Object.hasOwn(local, 'bv.identities')).toBe(false);
   });
 
@@ -89,7 +103,7 @@ describe('sync documents', () => {
     ];
     const result = fromDocs(docs, local);
     expect(JSON.parse(result['bv.identities'])).toEqual([
-      { ...profile, id: 'q', name: 'Updated' }, { ...profile, id: 'r', name: 'New' },
+      { ...identity, id: 'q', name: 'Updated' }, { ...identity, id: 'r', name: 'New' },
     ]);
     expect(Object.hasOwn(result, 'bv.stats.p')).toBe(false);
     expect(Object.hasOwn(result, 'bv.streak.0')).toBe(false);
@@ -104,7 +118,7 @@ describe('sync documents', () => {
   it('normalizes profile and stats bodies through the existing codecs', () => {
     const normalized = validateDoc(doc({ id: 'p', name: 'A'.repeat(30), color: 'nope', junk: 1 }));
     expect(normalized).toEqual(doc({
-      id: 'p', name: 'A'.repeat(18), color: 'Orange', device: 'auto', ball: 'random', country: 'DE',
+      id: 'p', name: 'A'.repeat(18), color: 'Orange', ball: 'random', country: 'DE',
       skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
     }));
     expect(validateDoc(normalized!)).toEqual(normalized);

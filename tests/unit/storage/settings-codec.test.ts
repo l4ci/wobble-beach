@@ -6,6 +6,11 @@ const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
 
 describe('decodeSettings', () => {
+  it('retains the versioned local input map with canonical nonempty choices', () => {
+    expect(dec({ inputPreferences: { version: 1, choices: { 'profile:p': ['arrows', 'mouse', 'mouse'], guest: [] }, recovery: {}, deleted: [] } })).toMatchObject({
+      inputPreferences: { version: 1, choices: { 'profile:p': ['mouse', 'arrows'] }, recovery: {}, deleted: [] },
+    });
+  });
   it('lang: Standard null (Browser entscheidet), nur bekannte Sprachen überleben Encode/Decode', () => {
     expect(D.lang).toBeNull();
     expect(dec({ level: 1 }).lang).toBeNull();

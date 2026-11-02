@@ -39,12 +39,45 @@ describe('applyDocumentLanguage', () => {
 });
 
 describe('language change', () => {
-  it('createSetLanguage stores the choice, saves and switches; the effects re-render on change', () => {
+  it('publishes the language only after the queued settings write completes', async () => {
+    setLang('en');
+    const session = { lang: null as 'de' | 'en' | null };
+    let persist!: () => void;
+    const saved = new Promise<void>(resolve => { persist = resolve; });
+    const change = createSetLanguage({ session, saveSettings: () => saved });
+    const pending = change('de');
+    expect(session.lang).toBe('de');
+    expect(getLang()).toBe('en');
+    persist();
+    await pending;
+    expect(getLang()).toBe('de');
+  });
+
+  it('ignores an older completed write after a newer language choice', async () => {
+    setLang('en');
+    const session = { lang: null as 'de' | 'en' | null };
+    let first!: () => void;
+    let second!: () => void;
+    const save = vi.fn()
+      .mockImplementationOnce(() => new Promise<void>(resolve => { first = resolve; }))
+      .mockImplementationOnce(() => new Promise<void>(resolve => { second = resolve; }));
+    const change = createSetLanguage({ session, saveSettings: save });
+    const older = change('de');
+    const latest = change('en');
+    second();
+    await latest;
+    first();
+    await older;
+    expect(session.lang).toBe('en');
+    expect(getLang()).toBe('en');
+  });
+
+  it('createSetLanguage stores the choice, saves and switches; the effects re-render on change', async () => {
     const { doc } = fakeDoc();
     const rerender = vi.fn();
     const off = installLanguageEffects({ rerenderVisible: rerender, doc });
-    const session = { lang: null as 'de' | 'en' | null }, save = vi.fn();
-    createSetLanguage({ session, saveSettings: save })('en');
+    const session = { lang: null as 'de' | 'en' | null }, save = vi.fn().mockResolvedValue({ ok: true });
+    await createSetLanguage({ session, saveSettings: save })('en');
     expect(session.lang).toBe('en');
     expect(save).toHaveBeenCalledOnce();
     expect(getLang()).toBe('en');

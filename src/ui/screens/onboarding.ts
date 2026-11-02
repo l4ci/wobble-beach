@@ -2,11 +2,11 @@ import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { ColorName } from '../../data/colors';
-import type { Device } from '../../config/types';
+import { defaultInputs, type InputSelection } from '../../profile/input-selection';
+import { inputSelectionChips } from '../components/input-selection';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips, type ChipOption } from '../components/chips';
-import { hasDeviceChoice, onDevicePick, profileDeviceOptions } from '../components/device-options';
 import { toast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
@@ -28,7 +28,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
 export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', primary: 'ob-go' };
 
 /** The profile being set up; replaces the old window-global draft. */
-export interface OnboardDraft { name: string; color: ColorName; device: Device; country: string }
+export interface OnboardDraft { name: string; color: ColorName; inputs: InputSelection; explicitInputs: boolean; country: string }
 
 export interface OnboardingHandle extends ScreenHandle {
   /** Neigung wurde verweigert: ein Entwurf mit „Neigung“ wird zu Touch. */
@@ -42,21 +42,26 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHa
 
   function renderOnboard(): void {
     sensitivity.render();
-    const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', device: ctx.hasFine ? 'auto' : 'touch', country: 'DE' });
+    const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: 'DE' });
     ($('ob-name') as HTMLInputElement).value = d.name;
     chips($('ob-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), d.color, v => d.color = v);
-    $('ob-devrow').style.display = hasDeviceChoice(ctx) ? '' : 'none';
-    chips<Device>($('ob-dev'), profileDeviceOptions(ctx), d.device, onDevicePick(ctx, v => d.device = v));
+    $('ob-devrow').style.display = '';
+    inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
+      d.inputs = value; d.explicitInputs = true; renderOnboard();
+    }, () => draft === d && !el.hidden, () => d.inputs);
     renderCountrySelect($('ob-country') as HTMLSelectElement, d.country);
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); ($('ob-name') as HTMLInputElement).value = draft!.name; });
   $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value.trim() || draft!.name; });
   $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; });
   $('ob-go').addEventListener('click', () => {
-    const profile = ctx.profileActions.createFromDraft(draft!);
+    const completed = draft;
+    draft = null; // Invalidate pending permission callbacks before creating the profile.
+    if (!completed) return;
+    const profile = ctx.profileActions.createFromDraft(completed);
     ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(t('screens.onboard.toast', { name: profile.name }));
   });
   applyI18n(el);
-  return { el, def: ONBOARDING_DEF, render: renderOnboard, demoteTilt() { if (draft?.device === 'tilt') { draft.device = 'touch'; if (!el.hidden) renderOnboard(); } } };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };
 }
