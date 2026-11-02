@@ -18,6 +18,8 @@ export interface Scenario {
   query?: string;
   /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon' = Legacy-Stand, damit die Szenarien nicht vom Zufall abhängen. */
   daytime?: Daytime;
+  /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch, Legacy ist deutsch). */
+  locale?: string;
   run(page: Page): Promise<void>;
 }
 
@@ -129,6 +131,11 @@ export const SCENARIOS: Scenario[] = [
   { name: 'profile-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
   { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: async () => {} },
   { name: 'profile-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
+  // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
+  { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async () => {} },
+  { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#m-settings1'); await tick(page, 2); } },
+  { name: 'profile-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openProfileTab(page, 'ach') },
+  { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: openModes },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-2p', '2p'), compare: 'ref' },
@@ -256,6 +263,23 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 20);
       await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
       await tick(page, 1);
+    },
+  },
+  {
+    // Englisch (#150): HUD-Overlays auf dem Canvas (Anpfiff, Namensschilder, Hinweise) mit den längeren englischen Wörtern
+    name: 'canvas-play-2p-en', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', locale: 'en-US',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+    },
+  },
+  {
+    name: 'game-over-en', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1', locale: 'en-US',
+    run: async (page) => {
+      await reachGameOver(page);
+      await page.mouse.click(200, 200);
+      await tick(page, 100);
+      await finishAnimations(page);
     },
   },
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
