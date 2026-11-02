@@ -139,6 +139,26 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
       ctx.fillStyle = '#8a5a3a'; ctx.beginPath(); ctx.arc(1, 0, 3, 0, Math.PI * 2); ctx.fill();
       break;
     }
+    case 'bats': {
+      // Fledermäuse: dunkle Silhouette mit hellem Rand, schnell flatternd, leicht sinusförmige Bahn
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < g.n; i++) {
+        const bx = g.x - i * 30 * g.dir + Math.sin(g.t * 0.06 + i * 2.1) * 8, by = g.y + Math.sin(g.t * 0.08 + i * 1.7) * 16 + (i % 3) * 10;
+        const f = Math.sin(g.t * 0.4 + i * 1.1);     // Flügelschlag -1..1
+        ctx.save(); ctx.translate(bx, by); ctx.scale(g.dir, 1);
+        ctx.beginPath();
+        ctx.moveTo(0, -3);
+        ctx.quadraticCurveTo(-7, -9 - f * 5, -17, -3 - f * 9); ctx.lineTo(-13, -1 - f * 4);   // linker Flügel, Zacken
+        ctx.lineTo(-9, 1 - f * 2); ctx.lineTo(-5, 1); ctx.lineTo(0, 5);
+        ctx.lineTo(5, 1); ctx.lineTo(9, 1 - f * 2); ctx.lineTo(13, -1 - f * 4); ctx.lineTo(17, -3 - f * 9);
+        ctx.quadraticCurveTo(7, -9 - f * 5, 0, -3); ctx.closePath();
+        ctx.fillStyle = '#0a0d1e'; ctx.fill();
+        ctx.strokeStyle = 'rgba(150,165,220,.55)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(-3, -8); ctx.lineTo(0, -5); ctx.lineTo(3, -8); ctx.lineTo(2, -4); ctx.closePath(); ctx.fillStyle = '#0a0d1e'; ctx.fill();   // Ohren
+        ctx.restore();
+      }
+      break;
+    }
     default: { const _exhaustive: never = g; void _exhaustive; }
     }
     ctx.restore();
@@ -267,6 +287,20 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       ctx.fillStyle = '#2f5223'; ctx.fillRect(-17, -1, 34, 3);
       ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
       for (const [hx, hy] of [[-7, -4], [0, -6], [7, -4]]) { ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore(); continue;
+    }
+    case 'hedgehog': {
+      ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 7, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
+      const pad = Math.sin(g.t * 0.2) * 2;
+      ctx.fillStyle = '#c9a07a';              // Füße, Schnauze
+      ctx.beginPath(); ctx.ellipse(-8 + pad, 6, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8 - pad, 6, 4, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(17, 1, 8, 5.5, 0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4a3322'; ctx.beginPath(); ctx.ellipse(0, -1, 16, 11, 0, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();   // Stachelkleid
+      ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.11); ctx.beginPath(); ctx.moveTo(Math.cos(a) * 12, -1 + Math.sin(a) * 8); ctx.lineTo(Math.cos(a) * 19, -1 + Math.sin(a) * 14); ctx.stroke(); }
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(22, -1, 1.2, 0, Math.PI * 2); ctx.arc(24.5, 2, 1.6, 0, Math.PI * 2); ctx.fill();   // Auge, Nase
       ctx.restore(); continue;
     }
     case 'castle': {

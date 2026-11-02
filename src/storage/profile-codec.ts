@@ -1,9 +1,9 @@
 import { COLORS } from '../data/colors';
-import { itemById, normInventory, ownedFromSkin } from '../data/items';
+import { normInventory, normSkinRef, ownedFromSkin } from '../data/items';
 import { newProfileStats } from '../profile/model';
-import { defaultSkinRef } from './skin';
+import { defaultSkinRef } from '../config/skin';
 import { normStats } from './stats-codec';
-import type { Device, Profile, ProfileStats, SkinRef } from './types';
+import type { Device, Profile, ProfileStats, SkinRef } from '../config/types';
 
 export { newProfileStats };
 
@@ -12,8 +12,8 @@ function normSkin(s: unknown): SkinRef {
   const o = s as Record<string, any> | null;
   if (!o || typeof o.id !== 'string') return defaultSkinRef();
   const parts: string[] = Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [];
-  // Unbekannte Item-IDs fallen weg; eine unbekannte Kopfform wird zum Standard
-  return { id: itemById(o.id)?.slot === 'headShape' ? o.id : defaultSkinRef().id, parts: parts.filter((id) => itemById(id) && itemById(id)!.slot !== 'headShape') };
+  // Gültigkeit (unbekannte Kopfform, unbekannte Items) entscheidet allein `normSkinRef` aus dem Katalog
+  return normSkinRef({ id: o.id, parts });
 }
 
 /** Returns null for entries without a name (legacy filtered those out). `newId` is injected. Builds identity fields one by one: leftover `stats`, `ach` and unknown fields are ignored. */

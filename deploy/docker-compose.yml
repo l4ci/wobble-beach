@@ -1,5 +1,5 @@
 # Edge-Modus: 80/443 gehören dem Edge-Caddy des Hosts (deploy/caddy/wobble-beach.fun.caddy).
-# Der Web-Container spricht Klartext-HTTP und ist nur über Loopback erreichbar.
+# Web-Container (Klartext-HTTP) und API sind nur über Loopback erreichbar, die Datenbank gar nicht.
 name: wobble-beach
 
 services:
@@ -7,7 +7,11 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_API_ORIGIN: ${API_ORIGIN-/api}
     restart: unless-stopped
+    depends_on:
+      - api
     environment:
       # Catch-all Klartext-HTTP: der Edge-Proxy reicht den Host-Header unverändert durch.
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
@@ -19,3 +23,44 @@ services:
       timeout: 3s
       retries: 3
       start_period: 5s
+
+  # Fastify-API samt Signaling (packages/server), nur über Loopback: der Edge-Caddy leitet /api/* ohne Präfix hierher.
+  # Migrationen laufen beim Start.
+  api:
+    build:
+      context: ..
+      dockerfile: packages/server/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_PORT:-8093}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
+      TRUST_PROXY: "1"
+    healthcheck:
+      # Jede HTTP-Antwort (auch 404) heißt: der Server lebt.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/nope').then(() => process.exit(0), () => process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wobble
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}
+      POSTGRES_DB: wobble
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wobble"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:

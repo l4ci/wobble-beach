@@ -1,4 +1,4 @@
-import type { Settings } from '../storage/types';
+import type { Settings } from '../config/types';
 
 /** Was die UI auf diesem Gerät zeigt. Die einzige Stelle, die Sichtbarkeit entscheidet (#81). */
 export interface VisibleFeatures {

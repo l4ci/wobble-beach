@@ -1,10 +1,12 @@
-import { FREE_ITEMS, ITEMS, itemById, type Item } from '../data/items';
-import type { Profile, ProfileStats } from '../storage/types';
+import { FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, itemById, type Item } from '../data/items';
+import type { Profile, ProfileStats } from '../config/types';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
-/** Alles, was der Shop anbietet: der Katalog ohne die freien Items. */
-export function shopItems(): Item[] { return ITEMS.filter((i) => !FREE_ITEMS.includes(i.id)); }
+/** Alles, was der Shop anbietet: der Katalog ohne die freien Items, nach Slot in `ITEM_SLOT_ORDER` gruppiert (Katalogreihenfolge innerhalb des Slots). */
+export function shopItems(): Item[] {
+  return ITEM_SLOT_ORDER.flatMap((slot) => ITEMS.filter((i) => i.slot === slot && !FREE_ITEMS.includes(i.id)));
+}
 
 function itemOrThrow(id: string): Item {
   const item = itemById(id);

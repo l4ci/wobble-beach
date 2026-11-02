@@ -185,7 +185,7 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 **Entscheidung:** Env-Variable `UPDATE_REFS=1`, gebündelt im Script `pnpm test:visual:refs` (build + Playwright). Mit gesetzter Variable schreiben `ref`-Szenarien ihr Bild und bestehen ohne Vergleich.
 **Prüfen:** Refs nur in einem eigenen Commit erneuern und die PNG-Diffs vorher ansehen; sonst wäre ein Regress per Regenerieren versteckbar.
 
-## D31 ✅ Skin-Codec prüft nur die Form; `resolveSkin` verwirft unbekannte IDs → Teil von #16
+## D31 ✅ (abgelöst durch D34) Skin-Codec prüft nur die Form; `resolveSkin` verwirft unbekannte IDs → Teil von #16
 
 **Befund:** Der Profil-Codec müsste für eine ID-Prüfung die Registry kennen (`HEAD_SHAPES`, `PARTS`), die in `render/` liegt. `storage` darf `render` nicht importieren.
 **Entscheidung:** Der Codec normalisiert `Profile.skin` nur strukturell (Typen, Länge). Unbekannte IDs filtert `resolveSkin` in `render/skins/registry.ts` beim Zeichnen heraus.
@@ -203,3 +203,9 @@ Status-Legende: ✅ vom User bestätigt (Durchgang 2026-11-01); „→ #N“ ver
 **Befund:** Spec §6 sah `Skin.name`, `palette?: Partial<Palette>` und `face?: FaceSet` vor. Die Umsetzung hat sie ohne Beschluss weggelassen.
 **Entscheidung:** Als YAGNI gestrichen, bis das Inventar-/Shop-Projekt sie braucht: `name` für die UI, Palette-Override etwa für weiße Skins, Gesichtssätze pro Skin. Nichts im Code verhindert das Nachrüsten.
 **Prüfen:** Beim Start des Inventar-Projekts die drei Felder in `render/skins/types.ts` ergänzen.
+
+## D34 ✅ Skin-Gültigkeit hat einen Besitzer: `normSkinRef` im Katalog (`data/items.ts`) → #160
+
+**Befund:** Codec (Katalog-Slot) und `resolveSkin` (`HEAD_SHAPES`/`ITEM_PARTS`) prüften gegen verschiedene Tabellen; D31 begründete das mit der Importrichtung, aber der Katalog liegt in `data/` und ist für `storage` und `render` erreichbar.
+**Entscheidung:** `normSkinRef` im Katalog ist die einzige Regel. Der Codec ruft sie nach der Formprüfung, `resolveSkin` ruft sie und schlägt dann nur Zeichnungen nach (keine eigenen Fallbacks). Dass jedes Katalog-Item eine Zeichnung hat, sichert `items.test.ts`. Verhalten und Speicherformat unverändert.
+**Prüfen:** Neue Kopfform/Teil nur im Katalog eintragen und zeichnen; `items.test.ts` schlägt sonst fehl.

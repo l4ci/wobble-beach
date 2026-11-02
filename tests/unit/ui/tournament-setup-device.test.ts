@@ -3,7 +3,7 @@ import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentSetup } from '../../../src/ui/screens/tournament-setup';
 import type { UiContext } from '../../../src/ui/context';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 
 /** Minimal DOM-Attrappe: mount legt nur Markup an und hängt Listener; getestet wird die Gerätswahl. */
 function setup(tiltDenied: boolean) {

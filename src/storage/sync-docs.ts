@@ -2,7 +2,7 @@ import { KEYS } from './keys';
 import { decodeProfiles, encodeProfiles } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import type { SyncDoc } from './sync-protocol';
-import type { Profile, ProfileStats } from './types';
+import type { Profile, ProfileStats } from '../config/types';
 
 /** Compare versions of the same key. Callers pass validated JSON documents. */
 export function wins(incoming: SyncDoc, stored: SyncDoc): boolean {

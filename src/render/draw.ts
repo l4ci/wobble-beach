@@ -2,7 +2,7 @@ import { GROUND } from '../config/constants';
 import { paletteFor } from '../data/colors';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { FxState } from '../fx/state';
-import type { FxFlags } from '../storage/types';
+import type { FxFlags } from '../config/types';
 import type { Daytime } from '../data/daytime';
 import { drawBackground } from './background';
 import type { BallStyle } from './ball-styles';

@@ -1,5 +1,5 @@
 import type { DeviceEnv } from './devices';
-import type { TouchJump } from '../storage/types';
+import type { TouchJump } from '../config/types';
 import type { InputFrame } from '../sim/types';
 
 export type TiltPermission = 'needed' | 'granted' | 'denied';

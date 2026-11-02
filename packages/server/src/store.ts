@@ -2,9 +2,20 @@ import type { DocKey, PushResult, SyncDoc } from '@wobble/shared';
 
 export type { DocKey, PushResult, SyncDoc };
 
+/** Bounds on what one device may keep. Tombstones are documents too. */
+export interface DeviceQuota { maxDocs: number; maxBytes: number }
+
+/** A push or registration would exceed a storage bound. Nothing of the request is stored. */
+export class QuotaError extends Error {}
+
+/** Stored size of a document: key plus body text (a tombstone has no body). */
+export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.body === null ? 0 : Buffer.byteLength(JSON.stringify(d.body)));
+
 export interface DocStore {
-  createDevice(secretHash: string): Promise<string>;
+  /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */
+  createDevice(secretHash: string, maxDevices?: number): Promise<string>;
   deviceBySecretHash(hash: string): Promise<string | null>;
-  upsert(deviceId: string, docs: SyncDoc[]): Promise<PushResult>;
+  /** All or nothing: with `quota`, a push that would leave the device over a bound throws QuotaError and stores nothing. */
+  upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<PushResult>;
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }

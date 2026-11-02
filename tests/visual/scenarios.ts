@@ -246,6 +246,18 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 1);
     },
   })),
+  // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
+  {
+    name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => { window.__wbDebug!.spawnGimmick('bats', 400); window.__wbDebug!.spawnGimmick('hedgehog', 560); });
+      await tick(page, 20);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await tick(page, 1);
+    },
+  },
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
     const sfx = viewport === 'mobile' ? '-mobile' : '';
     return [{

@@ -16,5 +16,13 @@ wobble-beach.fun {
 		-Server
 	}
 
-	reverse_proxy 127.0.0.1:8092
+	# API und Signaling (WebSocket) laufen als eigener Dienst nur auf Loopback.
+	# Das Präfix fällt weg: /api/signal kommt als /signal an.
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8093
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8092
+	}
 }

@@ -9,7 +9,7 @@ import { checksumMatch } from '../sim/checksum';
 import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { MatchState, Side } from '../sim/types';
-import type { Profile } from '../storage/types';
+import type { Profile } from '../config/types';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';

@@ -118,6 +118,11 @@ describe('import direction', () => {
       }
     }
   });
+  it('render, fx, audio, input never import storage (domain types live in config/)', () => {
+    for (const f of inDirs(['render', 'fx', 'audio', 'input'])) {
+      for (const { spec } of imports(readFileSync(f, 'utf8'))) expect(/(^|\/)storage(\/|$)/.test(spec), `${rel(f)} imports ${spec}`).toBe(false);
+    }
+  });
   it('sim kennt den Puristen-Schalter nicht: kein profile/-Import, kein `purist` (#81 AC-8)', () => {
     const simFiles = files(join(SRC, 'sim'));
     expect(simFiles.length).toBeGreaterThan(0);

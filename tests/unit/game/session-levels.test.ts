@@ -3,7 +3,7 @@ import { createAppState } from '../../../src/game/state';
 import { newGame } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 import { newProfileStats } from '../../../src/profile/model';
-import type { Profile } from '../../../src/storage/types';
+import type { Profile } from '../../../src/config/types';
 
 const profile = (id: string): Profile => ({ id, name: id, color: 'Orange', device: 'auto', ball: 'random', country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] });
 

@@ -1,6 +1,6 @@
 import { W } from '../config/constants';
 import type { Rng } from '../sim/rng';
-import type { FxFlags } from '../storage/types';
+import type { FxFlags } from '../config/types';
 import { sandSpray, spawnSplash, whaleBlowParticle } from './particles';
 import { retain, rnd, type FxState } from './state';
 
@@ -25,6 +25,8 @@ interface GimmickFields {
   worm: Record<never, never>;
   crab: { v: number };
   turtle: { v: number };
+  bats: { v: number; n: number };
+  hedgehog: { v: number };
   kite: { v: number; col: string[] };
   dolphin: { v: number; jumps: number };
   whale: Record<never, never>;
@@ -38,6 +40,8 @@ type MovingGimmick = Extract<Gimmick, { v: number }>;
 export interface GimmickEnv {
   fx: Pick<FxFlags, 'gimmicks' | 'sea' | 'particles'>;
   view: { x0: number; x1: number; y0: number };
+  /** Nachts ersetzt die Zufallsauswahl Möwen/Schwalben/Reiher durch Fledermäuse und die Schildkröte durch einen Igel. */
+  night?: boolean;
 }
 
 export const SAIL_COLORS = ['#ffffff', '#ff5a5a', '#ffd21f', '#2f8cff', '#2ecc71', '#ff8c42'];
@@ -68,7 +72,12 @@ const TRAITS = {
   whale: { weight: 1, moving: false, layer: 'sea' },
   castle: { weight: 1, moving: false, layer: 'sand' },
   seal: { weight: 1, moving: false, layer: 'sand' },
+  // Nur nachts (NIGHT_SWAP); nicht im Tag-Pool, sonst änderte sich die Legacy-Auswahl.
+  bats: { weight: 0, moving: true, layer: 'sky' },
+  hedgehog: { weight: 0, moving: true, layer: 'sand' },
 } as const satisfies Record<GimmickType, { weight: number; moving: boolean; layer: GimmickLayer }>;
+/** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */
+const NIGHT_SWAP: Partial<Record<GimmickType, GimmickType>> = { gulls: 'bats', swallows: 'bats', heron: 'bats', turtle: 'hedgehog' };
 type LayerType<L extends GimmickLayer> = { [K in GimmickType]: (typeof TRAITS)[K]['layer'] extends L ? K : never }[GimmickType];
 const SPAWN_POOL = (Object.keys(TRAITS) as GimmickType[]).flatMap(t => Array<GimmickType>(TRAITS[t].weight).fill(t));
 function isMoving(g: Gimmick): g is MovingGimmick { return TRAITS[g.type].moving; }
@@ -78,7 +87,8 @@ export function inLayer<L extends GimmickLayer>(g: Gimmick, layer: L): g is Extr
 export const KITE_COLORS = [['#ff5a5a', '#ffd21f'], ['#2f8cff', '#ffffff'], ['#2ecc71', '#ffd21f'], ['#b36bff', '#ff8cc8']];
 
 export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: GimmickType): void {
-  const t = force || SPAWN_POOL[Math.floor(rng.next() * SPAWN_POOL.length)];
+  const drawn = force || SPAWN_POOL[Math.floor(rng.next() * SPAWN_POOL.length)];
+  const t = !force && env.night ? NIGHT_SWAP[drawn] ?? drawn : drawn;
   if (st.gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
   if (!env.fx.sea && needsSea(t)) return;   // ohne Meer keine Wasser-Gimmicks
   const dir = rng.next() < 0.5 ? 1 : -1;
@@ -99,6 +109,8 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
     case 'fish': g = { ...base, type: t, x: rnd(rng, 60, W - 60), y: 462 }; break;
     case 'crab': g = { ...base, type: t, y: rnd(rng, 535, 585), v: rnd(rng, 1.2, 1.8) }; break;
     case 'turtle': g = { ...base, type: t, y: rnd(rng, 530, 580), v: rnd(rng, 0.22, 0.32) }; break;
+    case 'bats': g = { ...base, type: t, y: rnd(rng, 80, 230), v: rnd(rng, 1.5, 2.1), n: 3 + Math.floor(rng.next() * 3) }; break;
+    case 'hedgehog': g = { ...base, type: t, y: rnd(rng, 530, 580), v: rnd(rng, 0.22, 0.32) }; break;
     case 'worm': g = { ...base, type: t, x: rng.next() < 0.5 ? rnd(rng, 60, 330) : rnd(rng, 470, 740), y: 548 }; break;
     case 'kite': g = { ...base, type: t, y: rnd(rng, 70, 170), v: rnd(rng, 0.5, 0.8), col: KITE_COLORS[Math.floor(rng.next() * KITE_COLORS.length)] }; break;
     case 'dolphin': g = { ...base, type: t, x: dir > 0 ? rnd(rng, 40, 200) : rnd(rng, W - 200, W - 40), y: 458, v: 1.6, jumps: 2 + Math.floor(rng.next() * 2) }; break;

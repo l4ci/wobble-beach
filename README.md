@@ -44,17 +44,18 @@ legacy/                    Originaldatei (eingefroren, Referenz)
 
 ## Deploy
 
-Statischer Client per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. Der Container `web` serviert Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`. API und Postgres kommen mit #10 T8 in denselben Stack.
+Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. `web` (Caddy) serviert `dist/` als Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`, `api` (Fastify samt Signaling, `packages/server`) nur `127.0.0.1:${API_PORT:-8093}`, `db` (Postgres 16) gar nichts. Der Edge-Caddy leitet `/api/*` ohne Präfix an den API-Port und alles andere an den Web-Port; `api` läuft mit `TRUST_PROXY=1`, damit es die Client-IP aus dem Proxy-Header liest. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
 
-Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS-A/AAAA für Domain und `www` zeigt auf den VPS. Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es proxyt auf `127.0.0.1:8092`; bei anderem `WEB_PORT` das Snippet anpassen.
+Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS-A/AAAA für Domain und `www` zeigt auf den VPS. Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es leitet `/api/*` ohne Präfix direkt an `127.0.0.1:8093` (API und Signaling, damit stimmt auch die Client-IP) und alles andere an `127.0.0.1:8092`.
 
 Ersteinrichtung:
 
 ```
 git clone <repo-url> /srv/wobble-beach/repo && cd /srv/wobble-beach/repo
-cp deploy/.env.example deploy/.env      # optional: WEB_PORT ändern
+cp deploy/.env.example deploy/.env      # POSTGRES_PASSWORD eintragen, optional WEB_PORT und API_PORT ändern
 docker compose -f deploy/docker-compose.yml up -d --build
 curl -H "Host: wobble-beach.fun" http://127.0.0.1:8092/    # 200 mit index.html
+curl -X POST http://127.0.0.1:8093/devices                 # 201: API läuft
 ```
 
 Update:

@@ -1,6 +1,6 @@
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
-import type { DocKey, DocStore, PushResult, SyncDoc } from './store';
+import { QuotaError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
 
 interface DocRow { key: string; body: string | null; updated_at: string; seq: string }
 
@@ -19,9 +19,27 @@ const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
 
 export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   return {
-    async createDevice(secretHash) {
-      const r = await pool.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
-      return r.rows[0]!.id;
+    async createDevice(secretHash, maxDevices) {
+      if (maxDevices === undefined) {
+        const r = await pool.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
+        return r.rows[0]!.id;
+      }
+      // Count and insert under one lock, so concurrent registrations cannot overshoot the bound together.
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('devices'))");
+        const n = await client.query<{ n: string }>('SELECT count(*) AS n FROM devices');
+        if (Number(n.rows[0]!.n) >= maxDevices) throw new QuotaError('device capacity reached');
+        const r = await client.query<{ id: string }>('INSERT INTO devices (secret_hash) VALUES ($1) RETURNING id', [secretHash]);
+        await client.query('COMMIT');
+        return r.rows[0]!.id;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw e;
+      } finally {
+        client.release();
+      }
     },
 
     async deviceBySecretHash(hash) {
@@ -36,18 +54,31 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
      * client and server can never pick different winners (no second rule in SQL). An accepted update takes a new seq,
      * so it is pulled again.
      */
-    async upsert(deviceId, docs): Promise<PushResult> {
+    async upsert(deviceId, docs, quota): Promise<PushResult> {
       const res: PushResult = { accepted: [], rejected: [] };
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [deviceId]);
+        // Totals of the device under the lock; each accepted write adjusts them. Over a bound: ROLLBACK, nothing stored.
+        let count = 0, bytes = 0;
+        if (quota) {
+          const t = await client.query<{ n: string; b: string }>(
+            'SELECT count(*) AS n, coalesce(sum(octet_length(key) + coalesce(octet_length(body), 0)), 0) AS b FROM docs WHERE device_id = $1', [deviceId],
+          );
+          count = Number(t.rows[0]!.n); bytes = Number(t.rows[0]!.b);
+        }
         for (const d of docs) {
           const cur = await client.query<DocRow>(
             'SELECT key, body, updated_at, seq FROM docs WHERE device_id = $1 AND key = $2 FOR UPDATE', [deviceId, d.key],
           );
           const body = d.body === null ? null : JSON.stringify(d.body);
           const row = cur.rows[0];
+          if (quota && (!row || wins(d, toDoc(row)))) {
+            count += row ? 0 : 1;
+            bytes += docBytes(d) - (row ? docBytes(toDoc(row)) : 0);
+            if (count > quota.maxDocs || bytes > quota.maxBytes) throw new QuotaError('device quota exceeded');
+          }
           if (!row) {
             await client.query('INSERT INTO docs (device_id, key, body, updated_at) VALUES ($1, $2, $3, $4)', [deviceId, d.key, body, d.updatedAt]);
           } else {

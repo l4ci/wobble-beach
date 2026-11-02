@@ -5,10 +5,23 @@ import { newId } from '../profile/model';
 import { createClouds, createGlitter } from '../fx/clouds';
 import { BALL_STYLES } from '../render/ball-styles';
 import { createSandTexture } from '../render/background';
-import { LocalStorageRepository } from '../storage/local-storage-repository';
+import { LocalStorageRepository, localStorageKv } from '../storage/local-storage-repository';
+import { toast } from '../ui/components/toast';
+import { setupCloud } from './cloud';
+import { browserTabs } from './tabs';
 
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
-export const repo = new LocalStorageRepository(() => newId(mathRng));
+// With VITE_API_ORIGIN the local repository is wrapped for cloud backup; without it nothing changes (pixel builds, dev).
+const apiOrigin = (import.meta.env.VITE_API_ORIGIN as string | undefined) || '';
+const tabs = apiOrigin ? browserTabs() : null; // without Web Locks no tab can be the single owner: stay local
+const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng)), apiOrigin && tabs ? {
+  origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
+  clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
+  onFailing: () => toast('Cloud-Sicherung gerade nicht möglich, lokal gespeichert'),
+} : null);
+export const repo = cloud.repo;
+/** Background sync after the first frame; never rejects, never waits for the network. */
+export const startCloud = cloud.start;
 
 export const canvas = document.getElementById('c') as HTMLCanvasElement;
 export const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;

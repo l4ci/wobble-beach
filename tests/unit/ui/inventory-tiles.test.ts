@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
-import type { SkinRef } from '../../../src/storage/types';
+import type { SkinRef } from '../../../src/config/types';
 
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const bare: SkinRef = { id: 'bumps', parts: [] };

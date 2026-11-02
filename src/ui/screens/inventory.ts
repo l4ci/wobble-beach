@@ -4,7 +4,7 @@ import { ITEMS, itemById, type ItemSlot, type Tint } from '../../data/items';
 import { HAIR_BASE, paletteFor } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
-import type { SkinRef } from '../../storage/types';
+import type { SkinRef } from '../../config/types';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, esc, replay } from '../dom';
 import { itemLabel, shopButton } from './shop';

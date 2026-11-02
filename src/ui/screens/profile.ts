@@ -1,7 +1,7 @@
 import type { ColorName } from '../../data/colors';
 import type { UiContext, ProfileFrom } from '../context';
 import type { ScreenDef } from '../router';
-import type { Profile } from '../../storage/types';
+import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
 import { COUNTRIES } from '../../data/countries';
 import { ACH, fmtTime } from '../../data/achievements';
