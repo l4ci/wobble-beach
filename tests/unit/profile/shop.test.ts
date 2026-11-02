@@ -14,6 +14,20 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
 const withGold = (gold: number) => ({ ...newProfileStats(), gold });
 
 describe('shopItems', () => {
+  it('sells round eyes in four named eye colors', () => {
+    expect(shopItems().filter(i => i.part === 'roundeyes').map(i => i.id)).toEqual([
+      'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
+    ]);
+  });
+  it('sells all four eye shapes in blue, green, brown and purple', () => {
+    const eyes = shopItems().filter(i => i.slot === 'eyes');
+    expect([...new Set(eyes.map(i => i.part))]).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes']);
+    for (const part of ['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes']) {
+      expect(eyes.filter(i => i.part === part).map(i => i.id)).toEqual([
+        part, ...['blau', 'grün', 'braun', 'lila'].map(v => `${part}:${v}`),
+      ]);
+    }
+  });
   it('buys and equips the five-spike head through the existing catalog', () => {
     expect(shopItems().find(i => i.id === 'spiky')).toMatchObject({ slot: 'headShape', price: 150 });
     const p = profile(), st = withGold(250);
@@ -49,6 +63,12 @@ describe('buyStatus', () => {
 });
 
 describe('buy', () => {
+  it('buys an eye color while preserving previously owned glasses', () => {
+    const p = profile(['bumps', 'sunglasses']), st = withGold(200);
+    buy(p, st, 'roundeyes:blau');
+    expect(st.gold).toBe(140);
+    expect(p.inventory).toEqual(['bumps', 'sunglasses', 'roundeyes:blau']);
+  });
   it('kauft Goldkettchen und Metallvarianten, ersetzt Lei und behält den Gürtel', () => {
     const ids = ['goldchain', 'goldchain:silber', 'goldchain:roségold'];
     expect(shopItems().filter(i => i.part === 'goldchain').map(i => i.id)).toEqual(ids);
