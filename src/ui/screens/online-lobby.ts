@@ -21,7 +21,7 @@ const HTML = `<div id="m-online" hidden>
       </div>
       <div class="olcard" id="ol-join-card">
         <div class="label">Code eingeben</div>
-        <input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="Raum-Code">
+        <input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Raum-Code">
         <button class="go" id="ol-join" disabled>BEITRETEN</button>
       </div>
     </div>
