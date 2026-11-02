@@ -2,18 +2,20 @@ import { GROUND, H, W } from '../config/constants';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { Gimmick } from '../fx/gimmicks';
 import type { FxState } from '../fx/state';
+import type { Daytime } from '../data/daytime';
 import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../storage/types';
 import { drawClouds } from './clouds';
-import { drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
+import { daytimeLook, glitterSource, STAR_FIELD, sunPosition, type Shadow } from './daytime';
+import { drawKiteBoats, drawSeaGimmicks, drawSkyGimmicks } from './gimmicks';
 import type { View } from './view';
 
 export interface BackgroundEnv {
   view: View; fx: FxFlags; frame: number; sunFlash: number; flagFlapT: FxState['flagFlapT'];
   clouds: Cloud[]; glitter: Glitter[]; gimmicks: Gimmick[]; sandTex: HTMLCanvasElement; rng: Rng;
+  /** Tageszeit des Satzes; Menü und Setup übergeben Mittag. */
+  daytime: Daytime;
 }
-
-const SKY_TOP = '#1b4fa8', SKY_BOTTOM = '#cfeeff';
 
 // Sandtextur als Offscreen-Canvas; die Zufallsreihenfolge entspricht dem Legacy-Modul-Init
 export function createSandTexture(rng: Rng): HTMLCanvasElement {
@@ -32,9 +34,9 @@ export function createSandTexture(rng: Rng): HTMLCanvasElement {
   return sandTex;
 }
 
-function postShadow(ctx: CanvasRenderingContext2D, shadows: boolean, x: number, w: number, len: number): void {
-  if (!shadows) return;
-  const hw = w / 2, dx = -len, dy = len * 0.16;
+function postShadow(ctx: CanvasRenderingContext2D, shadow: Shadow | null, x: number, w: number, len: number): void {
+  if (!shadow) return;
+  const hw = w / 2, dx = -len * shadow.sx, dy = len * 0.16 * shadow.sy;
   ctx.fillStyle = 'rgba(0,0,0,.16)';
   ctx.beginPath();
   ctx.moveTo(x - hw, GROUND); ctx.lineTo(x + hw, GROUND);
@@ -43,15 +45,18 @@ function postShadow(ctx: CanvasRenderingContext2D, shadows: boolean, x: number, 
 }
 export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv): void {
   const { view, fx, frame, sunFlash, flagFlapT, clouds, glitter, gimmicks, sandTex, rng } = env;
+  const look = daytimeLook(env.daytime), shadow = fx.shadows ? look.shadow : null;
   const dark = 'rgba(30,40,60,.75)';   // Silhouettenfarbe für Vögel
   const skyG = ctx.createLinearGradient(0, Math.min(0, view.y0), 0, GROUND);
-  skyG.addColorStop(0, SKY_TOP); skyG.addColorStop(1, SKY_BOTTOM);
+  for (const [at, color] of look.sky) skyG.addColorStop(at, color);
   ctx.fillStyle = skyG; ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, GROUND - view.y0);
-  // Sonne (fest)
-  if (fx.sun) {
-    const sx = 660, sy = 110 + Math.min(0, view.y0) * 0.85;
+  // Sterne (nur nachts), Sonne bzw. Mond: feste Position je Tageszeit
+  if (look.stars) drawStars(ctx, view, look.stars, frame);
+  const sunPos = fx.sun ? sunPosition(look, view.y0) : null;
+  if (sunPos) {
+    const { x: sx, y: sy } = sunPos, c = look.sun!;
     const sun = ctx.createRadialGradient(sx, sy, 10, sx, sy, 90);
-    sun.addColorStop(0, 'rgba(255,245,200,1)'); sun.addColorStop(0.3, 'rgba(255,225,130,.9)'); sun.addColorStop(1, 'rgba(255,200,120,0)');
+    sun.addColorStop(0, c.core); sun.addColorStop(0.3, c.mid); sun.addColorStop(1, c.edge);
     ctx.fillStyle = sun; ctx.fillRect(sx - 100, sy - 100, 200, 200);
     if (sunFlash > 0) {   // angetippt: Strahlenkranz blitzt auf
       const p = sunFlash / 30;
@@ -60,11 +65,12 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
       ctx.restore();
     }
   }
+  if (fx.sun && look.moon) drawMoon(ctx, look.moon.x, look.moon.y);
   // Wolken, Himmel-Gimmicks
   const cloudLift = Math.min(0, view.y0) * 0.75;
-  if (fx.clouds) drawClouds(ctx, clouds, cloudLift);
+  if (fx.clouds) drawClouds(ctx, clouds, cloudLift, look.cloudTint);
   ctx.globalAlpha = 1;
-  drawSkyGimmicks(ctx, gimmicks, dark, rng);
+  drawSkyGimmicks(ctx, gimmicks, dark, rng, fx.sea);
   // Meer: Tiefenverlauf, Horizontglanz, Sonnenglitzer, laufende Wellenkämme
   const x0 = view.x0, x1 = view.x1;
   if (!fx.sea) {
@@ -77,12 +83,17 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
   seaG.addColorStop(0, '#17528f'); seaG.addColorStop(0.45, '#2284c4'); seaG.addColorStop(1, '#45b7d6');
   ctx.fillStyle = seaG; ctx.fillRect(x0, 440, x1 - x0, 32);
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x0, 440, x1 - x0, 1.2);       // Horizontlinie
+  if (look.seaTint) { ctx.fillStyle = look.seaTint; ctx.fillRect(x0, 440, x1 - x0, 32); }
   drawSeaGimmicks(ctx, gimmicks, true);
-  // Sonnenglitzer um die Sonnenposition
-  if (fx.sun) for (const g of glitter) {
-    const a = 0.5 + 0.5 * Math.sin(frame * 0.25 + g.p);
-    if (a < 0.55) continue;
-    ctx.fillStyle = `rgba(255,255,240,${(a - 0.55) * 1.6})`; ctx.fillRect(660 + g.dx, 441 + g.dy, g.w, 1);
+  drawKiteBoats(ctx, gimmicks, true);
+  // Sonnenglitzer um die Sonnenposition, nachts Mondglitzer unter dem Mond
+  if (fx.sun) {
+    const src = glitterSource(look), rgb = src.moon ? '215,228,255' : '255,255,240';
+    for (const g of glitter) {
+      const a = 0.5 + 0.5 * Math.sin(frame * 0.25 + g.p);
+      if (a < 0.55) continue;
+      ctx.fillStyle = `rgba(${rgb},${(a - 0.55) * 1.6})`; ctx.fillRect(src.x + g.dx, 441 + g.dy, g.w, 1);
+    }
   }
   // Wellenkämme in drei Tiefenlagen (weiter weg = flacher, langsamer)
   for (let l = 0; l < 3; l++) {
@@ -128,16 +139,35 @@ export function drawBackground(ctx: CanvasRenderingContext2D, env: BackgroundEnv
     for (let x = view.x0; x <= view.x1; x += 6) { const y = shore(x); x === view.x0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.stroke();
   }
+  if (look.sandTint) { ctx.fillStyle = look.sandTint; const top = fx.sea ? 465 : 440; ctx.fillRect(view.x0, top, view.x1 - view.x0, view.y1 - top); }
   ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(view.x0, GROUND - 1, view.x1 - view.x0, 2);
   // Feldbegrenzung: Pfosten mit Wimpel an den unsichtbaren Wänden, Außenbereich leicht abgedunkelt
   if (view.x0 < 0 || view.x1 > W) {
     ctx.fillStyle = 'rgba(0,0,0,.10)';
     ctx.fillRect(view.x0, view.y0, -view.x0, view.y1 - view.y0); ctx.fillRect(W, view.y0, view.x1 - W, view.y1 - view.y0);
     for (const px of [0, W]) {
-      postShadow(ctx, fx.shadows, px, 6, 95);
+      postShadow(ctx, shadow, px, 6, 95);
       ctx.fillStyle = '#5a4634'; ctx.fillRect(px - 3, GROUND - 230, 6, 230);
       const fl = flagFlapT[px ? 1 : 0], amp = fl > 0 ? 3 + fl * 0.25 : 3, spd = fl > 0 ? 0.45 : 0.08;
       ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.moveTo(px + 3, GROUND - 228); ctx.quadraticCurveTo(px + 16, GROUND - 224 + Math.sin(frame * spd + 1) * amp * 0.6, px + 3 + 26 + Math.sin(frame * spd) * amp, GROUND - 220); ctx.lineTo(px + 3, GROUND - 210); ctx.closePath(); ctx.fill();
     }
   }
+}
+
+// Sterne: festes Feld, Funkeln über den Frame; zum Horizont hin ausgeblendet
+function drawStars(ctx: CanvasRenderingContext2D, view: View, count: number, frame: number): void {
+  for (let i = 0; i < count; i++) {
+    const st = STAR_FIELD[i];
+    if (st.x < view.x0 || st.x > view.x1 || st.y < view.y0 || st.y > 430) continue;
+    const a = (0.55 + 0.45 * Math.sin(frame * 0.05 + st.p)) * (1 - Math.max(0, st.y) / 440 * 0.7);
+    ctx.fillStyle = `rgba(255,255,245,${a})`; ctx.fillRect(st.x, st.y, st.r * 1.6, st.r * 1.6);
+  }
+}
+function drawMoon(ctx: CanvasRenderingContext2D, mx: number, my: number): void {
+  const glow = ctx.createRadialGradient(mx, my, 20, mx, my, 80);
+  glow.addColorStop(0, 'rgba(210,225,255,.35)'); glow.addColorStop(1, 'rgba(210,225,255,0)');
+  ctx.fillStyle = glow; ctx.fillRect(mx - 90, my - 90, 180, 180);
+  ctx.fillStyle = '#f2efd8'; ctx.beginPath(); ctx.arc(mx, my, 24, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(160,160,150,.35)';   // Krater
+  for (const [cx, cy, r] of [[-8, -6, 5], [7, 4, 6.5], [-3, 11, 3.5]]) { ctx.beginPath(); ctx.arc(mx + cx, my + cy, r, 0, Math.PI * 2); ctx.fill(); }
 }

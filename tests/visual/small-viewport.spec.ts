@@ -55,6 +55,7 @@ test.describe('overlays on a small viewport @desktop', () => {
   test('profile achievements: first achievement and save button reachable', async ({ page }) => {
     await load(page);
     await page.click('#m-profile1');
+    await page.click('#pf-stats-open');
     await page.click('#pf-tabs button[data-tab="ach"]');
     await reachable(page, '#pf-ach .ach');
     await visible(page, '#pf-head');

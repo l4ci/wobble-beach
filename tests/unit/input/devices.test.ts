@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Device } from '../../../src/storage/types';
-import { devOf, mousePlayer, pointerControlled, usesKeys, usesTouch, type DeviceEnv } from '../../../src/input/devices';
+import { devOf, mousePlayer, pointerControlled, usesKeys, tiltTapSide, usesTilt, usesTouch, type DeviceEnv } from '../../../src/input/devices';
 
 function env(devs: [Device, Device], bots: [boolean, boolean], two: boolean): DeviceEnv {
   return { devs, isBot: i => bots[i], twoHumans: () => two };
@@ -68,5 +68,45 @@ describe('devices: gamepad overlay', () => {
     it('a bot on a pointer device does not count', () => {
       expect(pointerControlled(env(['wasd', 'mouse'], [false, true], false))).toBe(false);
     });
+  });
+});
+
+describe('devices: tilt (#132)', () => {
+  it('usesTilt wahr, usesTouch falsch für eine Tilt-Seite', () => {
+    const e = env(['tilt', 'auto'], [false, true], false);
+    expect(usesTilt(e, 0)).toBe(true);
+    expect(usesTouch(e, 0)).toBe(false);
+    expect(pointerControlled(e)).toBe(true);
+  });
+  it('Bots nutzen nie Tilt', () => {
+    expect(usesTilt(env(['tilt', 'tilt'], [false, true], false), 1)).toBe(false);
+  });
+  it('lokaler 2-Spieler-Modus: tilt verhält sich wie touch', () => {
+    const e = { ...env(['tilt', 'touch'], [false, false], true), localCoop: () => true };
+    expect(devOf(e, 0)).toBe('touch');
+    expect(usesTilt(e, 0)).toBe(false);
+    expect(usesTouch(e, 0)).toBe(true);
+  });
+  it('verweigerte Berechtigung: tilt fällt auf touch zurück', () => {
+    const e = { ...env(['tilt', 'auto'], [false, true], false), tiltDenied: () => true };
+    expect(devOf(e, 0)).toBe('touch');
+    expect(usesTouch(e, 0)).toBe(true);
+  });
+  it('Turnier (zwei Menschen, aber nicht lokal-coop): tilt steuert die gewählte Seite', () => {
+    const e = { ...env(['touch', 'tilt'], [false, false], true), localCoop: () => false };
+    expect(devOf(e, 1)).toBe('tilt');
+    expect(usesTilt(e, 1)).toBe(true);
+    expect(usesTilt(e, 0)).toBe(false);
+  });
+  it('Turnier: beide Seiten tilt teilen den Sensor nicht, Seite 2 fällt auf touch', () => {
+    const e = { ...env(['tilt', 'tilt'], [false, false], true), localCoop: () => false };
+    expect(usesTilt(e, 0)).toBe(true);
+    expect(devOf(e, 1)).toBe('touch');
+  });
+  it('Turnier-Tipp: nur die Hälfte der Tilt-Seite springt, Sensor steuert nur diese Seite', () => {
+    const e = { ...env(['touch', 'tilt'], [false, false], true), localCoop: () => false };
+    expect(tiltTapSide(e, true)).toBe(-1);
+    expect(tiltTapSide(e, false)).toBe(1);
+    expect(tiltTapSide(env(['tilt', 'auto'], [false, true], false), false)).toBe(0);
   });
 });

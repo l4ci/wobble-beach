@@ -20,7 +20,7 @@ import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="pfhead" id="pf-head"></div>
-      <div class="tabs" id="pf-tabs"><button class="chip on" data-tab="settings">Profil</button><button class="chip" data-tab="stats">Statistik</button><button class="chip" id="pf-tab-ach" data-tab="ach">Erfolge</button></div>
+      <div class="tabs" id="pf-tabs" hidden><button class="chip on" data-tab="stats">Statistik</button><button class="chip" id="pf-tab-ach" data-tab="ach">Erfolge</button></div>
       <div class="sect" data-sec="settings">
         <div class="row" id="pf-switchrow"><span class="rl">Profile</span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><span class="rl">Name</span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" title="Zufallsname">🎲</button></div>
@@ -36,6 +36,7 @@ const HTML = `<div id="m-profile" class="cv" hidden>
         <div id="pf-ach" class="achgrid"></div>
       </div>
       <div class="actions">
+        <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-resetgrp"><button id="pf-reset" class="danger">Zurücksetzen</button><button id="pf-reset-cancel" hidden>Abbrechen</button><button id="pf-reset-go" class="danger" hidden disabled>Wirklich zurücksetzen</button></span>
         <span class="left" id="pf-delgrp"><button id="pf-del" class="danger">Profil löschen</button><button id="pf-del-cancel" hidden>Abbrechen</button><button id="pf-del-go" class="danger" hidden disabled>Wirklich löschen</button></span>
         <button id="pf-back" class="primary">Speichern</button>
@@ -74,8 +75,9 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   const s = ctx.session, a = ctx.actions;
   let pfTab = 'settings', pfDirty = false;
   let profileFrom: ProfileFrom = 'step1';
+  let statsFromProfile = false;   // Statistik-Ansicht aus dem Profil geöffnet: Zurück führt ins Profil statt ins Menü
 
-  function pfBackLabel(): string { return pfTab !== 'settings' ? 'Schließen' : pfDirty ? 'Speichern & schließen' : 'Auswählen'; }
+  function pfBackLabel(): string { return pfTab !== 'settings' ? statsFromProfile ? 'Zurück' : 'Schließen' : pfDirty ? 'Speichern & schließen' : 'Auswählen'; }
   function renderHead(): void {
     const on = ctx.query.features.progression;   // Puristen-Modus: keine Level-Kopfzeile
     $('pf-head').style.display = on ? '' : 'none';
@@ -127,8 +129,11 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     }).join('');
   }
   function setProfileTab(t: string): void {
-    if (t === 'ach' && !ctx.query.features.achievements) t = 'settings';   // Puristen-Modus: kein Erfolge-Tab
+    if (t === 'ach' && !ctx.query.features.achievements) t = 'stats';   // Puristen-Modus: kein Erfolge-Tab
     pfTab = t;
+    $('pf-tabs').hidden = t === 'settings';   // Profil und Statistik/Erfolge sind getrennte Ansichten (#138)
+    $('pf-statsgrp').style.display = t === 'settings' ? '' : 'none';
+    $('pf-stats-open').textContent = ctx.query.features.achievements ? 'Statistik & Erfolge' : 'Statistik';
     // Mit Level-Kopfzeile ersetzt sie den Titel; im Puristen-Modus (keine Kopfzeile) bleibt der Tab-Titel
     $('m-title').textContent = ctx.query.features.progression ? '' : t === 'settings' ? 'Profil' : t === 'stats' ? 'Statistik' : 'Erfolge';
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -139,12 +144,14 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
   }
   function showProfile(from: ProfileFrom, tab?: string): void {
-    profileFrom = from; pfDirty = false; ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
+    profileFrom = from; pfDirty = false; statsFromProfile = false; ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
   }
 
   document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab!)));
+  $('pf-stats-open').addEventListener('click', () => { statsFromProfile = true; setProfileTab('stats'); });
   $('pf-back').addEventListener('click', () => {
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+    if (pfTab !== 'settings' && statsFromProfile) { statsFromProfile = false; setProfileTab('settings'); return; }
     if (pfTab === 'settings' && pfDirty) toast('Profil gespeichert.');
     $('m-title').textContent = 'Wobble Beach';   // die Kopfzeile ersetzte den Titel; auf jedem Rückweg wieder setzen
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); }

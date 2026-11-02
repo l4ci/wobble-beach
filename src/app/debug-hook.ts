@@ -1,4 +1,6 @@
+import type { Daytime } from '../data/daytime';
 import type { FaceKind } from '../game/faces';
+import { showReason } from '../game/hud-state';
 import type { Session } from '../game/state';
 import type { SkinRef } from '../storage/types';
 
@@ -7,12 +9,18 @@ export interface DebugApi {
   setSkins(r: [SkinRef, SkinRef]): void;
   /** Punktestand setzen, um ein Spielende ohne langes Match zu erreichen. */
   setScore(s: [number, number]): void;
+  /** Punkt-Hinweis im HUD einblenden (z. B. „Ball auf der Seite von …“). */
+  showReason(text: string): void;
+  /** Tageszeit festnageln (statt Zufall pro Satz) und sofort setzen; `null` hebt den Pin auf. */
+  pinDaytime(d: Daytime | null): void;
 }
 
 export function createDebugApi(session: Session): DebugApi {
   return {
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
     setScore: s => { session.match.score = [s[0], s[1]]; },
+    showReason: t => showReason(session.hud, t),
+    pinDaytime: d => { session.daytimePin = d; if (d) session.daytime = d; },
     setSkins: r => { for (const i of [0, 1] as const) session.skins[i] = { id: r[i].id, parts: [...r[i].parts] }; },
   };
 }

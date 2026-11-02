@@ -1,6 +1,7 @@
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import { COLORS, type ColorName } from '../data/colors';
+import { pickDaytime } from '../data/daytime';
 import { levelFor } from '../profile/economy';
 import { resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import type { Rng } from '../sim/rng';
@@ -97,6 +98,11 @@ export function resetMatchHud(app: AppState): void {
   applyCustomRules(app); clearMessage(s.hud); s.fxState.confetti.length = 0;
 }
 
+/** Satzstart: neue Tageszeit (oder der Test-Pin); bleibt bis zum Satzende fest. */
+export function pickSetDaytime(app: AppState, rng: Rng): void {
+  const s = app.session; s.daytime = s.daytimePin ?? pickDaytime(rng);
+}
+
 export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf'>): void {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   resetMatchHud(app);
@@ -112,6 +118,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; }
   s.lastAwards = [null, null];
   newGameFx(app, deps);
+  pickSetDaytime(app, deps.rng);
 }
 /** Countdown zoom text; the ball style is picked by `pickBallStyle` (a no-op online). */
 export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
@@ -121,6 +128,7 @@ export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballSt
 /** Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame(). */
 export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
   resetMatchHud(app); applyColors(app, true, deps.rng); newGameFx(app, deps);
+  pickSetDaytime(app, deps.rng);
 }
 
 // Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
@@ -208,7 +216,7 @@ function enterMenu(app: AppState): void {
 /** Der eine Reset nach idle: Phase setzen, Positionen/Stände/Effekte zurück. */
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
-  s.match.phase = phase; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
+  s.match.phase = phase; s.daytime = 'noon'; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
   // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }

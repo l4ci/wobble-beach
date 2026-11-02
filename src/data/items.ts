@@ -1,4 +1,4 @@
-import { PALETTES, type ColorName } from './colors';
+import { HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../storage/types';
 
 export interface Tint { fill: string; edge: string }
@@ -13,14 +13,23 @@ const PRICE = { headShape: 150, base: 100, variant: 60 } as const;
 /** Variantenfarben stammen aus den Paletten in colors.ts. */
 const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink', blau: 'Blau', grau: 'Grau', braun: 'Braun' };
 
-const tintOf = (variant: string): Tint => {
+/** Eigene Tints für Teile, die Farben außerhalb der Spielerpaletten brauchen (Leder). Schlüssel: Variante. */
+const LEATHER_TINTS: Readonly<Record<string, Tint>> = {
+  schwarz: { fill: '#2a2620', edge: '#0d0b09' },
+  braun: { fill: '#7a4a22', edge: '#33200e' },
+};
+
+const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
+
+const tintOf = (variant: string, own?: Readonly<Record<string, Tint>>): Tint => {
+  if (own?.[variant]) return own[variant];
   const p = PALETTES[VARIANT_COLORS[variant]];
   return { fill: p.base, edge: p.line };
 };
 
-const partItems = (part: string, slot: Exclude<ItemSlot, 'headShape'>, variants: readonly string[]): Item[] => [
+const partItems = (part: string, slot: Exclude<ItemSlot, 'headShape'>, variants: readonly string[], own?: Readonly<Record<string, Tint>>): Item[] => [
   { id: part, slot, part, price: PRICE.base },
-  ...variants.map((v): Item => ({ id: `${part}:${v}`, slot, part, tint: tintOf(v), price: PRICE.variant })),
+  ...variants.map((v): Item => ({ id: `${part}:${v}`, slot, part, tint: tintOf(v, own), price: PRICE.variant })),
 ];
 
 export const ITEMS: readonly Item[] = [
@@ -35,7 +44,11 @@ export const ITEMS: readonly Item[] = [
   ...partItems('bikehelmet', 'head-top', ['rot', 'gelb', 'lila']),
   ...partItems('soldierhelmet', 'head-top', ['grau', 'braun']),
   ...partItems('wizard', 'head-top', ['blau', 'rot', 'gelb']),
+  ...['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'].flatMap((part) => partItems(part, 'hair', HAIR_VARIANTS, HAIR_TINTS)),
+  ...['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'].flatMap((part) => partItems(part, 'mouth', HAIR_VARIANTS, HAIR_TINTS)),
   ...partItems('lei', 'waist', ['rot', 'gelb', 'lila']),
+  ...partItems('piratebelt', 'waist', ['blau', 'lila', 'gelb']),
+  ...partItems('leatherbelt', 'waist', ['schwarz', 'braun'], LEATHER_TINTS),
 ];
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));

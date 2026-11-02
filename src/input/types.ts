@@ -2,6 +2,8 @@ import type { DeviceEnv } from './devices';
 import type { TouchJump } from '../storage/types';
 import type { InputFrame } from '../sim/types';
 
+export type TiltPermission = 'needed' | 'granted' | 'denied';
+
 // Mutierbarer Sammler je Spieler: die Listener schreiben hinein, `sample()` macht daraus pro Tick einen InputFrame
 export type PlayerInput = { -readonly [K in keyof InputFrame]: InputFrame[K] };
 export function newPlayerInput(): PlayerInput { return { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }; }
@@ -23,6 +25,7 @@ export interface InputHost {
   pauseGame(): void;
   autoPause(): void;                    // Fenster/Tab verliert Fokus: pausiert, falls das Spiel läuft
   gamepadActive?(active: boolean): void;   // ein Gamepad steuert (oder nicht mehr) eine Seite: Steuerungs-Hinweis umschalten
+  tiltPermission?(state: TiltPermission): void;   // Neigungs-Berechtigung hat sich geändert (iOS: erteilt/verweigert)
   sceneClick(x: number, y: number): void;
   sceneFxAt(x: number, y: number, ground: boolean): void;
 }
@@ -45,4 +48,15 @@ export interface InputApi {
   look: { x: number; y: number };
   poll(): void;
   resetAll(): void;
+  tilt: TiltControl;
+}
+
+/** Schmale Sicht der UI-Verdrahtung auf den Neigungs-Adapter. */
+export interface TiltControl {
+  /** Eine menschliche Seite wird per Neigung gesteuert (Berechtigung ggf. noch offen). */
+  wanted(): boolean;
+  permission(): TiltPermission;
+  /** Aus einem Klick-Handler aufrufen (iOS verlangt eine Nutzergeste). */
+  request(): Promise<boolean>;
+  recalibrate(): void;
 }
