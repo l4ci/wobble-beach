@@ -1,8 +1,9 @@
-import { withPads } from './devices';
+import { usesTilt, withPads } from './devices';
 import { createGamepad } from './gamepad';
 import { attachKeyboard } from './keyboard';
 import { attachPointer, look } from './pointer';
 import { createSticks } from './stick';
+import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
 import { mkSide, newPlayerInput, type InputApi, type InputCore, type InputHost } from './types';
 
 import type { PlayerInput } from './types';
@@ -15,16 +16,23 @@ export function attachInput(rawHost: InputHost): InputApi {
   const knobs = sticks.map(el => el.querySelector('.knob') as HTMLElement) as [HTMLElement, HTMLElement];
   const inputs: [PlayerInput, PlayerInput] = [newPlayerInput(), newPlayerInput()];
   const pad = createGamepad({ host: rawHost, inputs }, () => navigator.getGamepads?.() ?? [], a => rawHost.gamepadActive?.(a));
-  const host: InputHost = { ...rawHost, env: withPads(rawHost.env, pad.has) };   // Tastatur/Zeiger sehen Pad-Seiten als 'gamepad'
+  let tilt: TiltAdapter;
+  // Tastatur/Zeiger sehen Pad-Seiten als 'gamepad'; verweigerte Neigung gilt als Touch
+  const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
   const core: InputCore = { host, inputs, sides: [mkSide(), mkSide()], sticks, knobs };
+  tilt = createTilt(core, browserTiltSource(), s => rawHost.tiltPermission?.(s));
   const st = createSticks(core);
   attachKeyboard(core);
   attachPointer(core, st);
   return {
     controls: core.inputs,
     look,
-    // Pro Frame/Tick aus der Game-Loop: Gamepads abfragen (kein Timer)
-    poll: pad.poll,
+    // Pro Frame/Tick aus der Game-Loop: Gamepads und Neigung abfragen (kein Timer)
+    poll() { pad.poll(); tilt.poll(); },
+    tilt: {
+      wanted: () => usesTilt(host.env, 0) || usesTilt(host.env, 1),
+      permission: tilt.permission, request: tilt.request, recalibrate: tilt.recalibrate,
+    },
     // Alle Eingaben zurücksetzen (z. B. beim Öffnen des Menüs)
     resetAll() {
       for (let i = 0; i < 2; i++) {

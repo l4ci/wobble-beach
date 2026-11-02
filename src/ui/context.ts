@@ -49,6 +49,8 @@ export type SettingsFrom = 'step1' | 'step2' | 'pause';
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
+  /** Fragt die Neigungs-Berechtigung an (iOS); nur aus einem Klick-Handler aufrufen. */
+  requestTilt(): void;
   saveSettings(): void;
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
@@ -132,6 +134,8 @@ export interface UiContext {
   screens: ScreenRegistry;
   hasFine: boolean;
   hasCoarse: boolean;
+  /** Touch-Gerät mit Orientierungssensor-API: „Neigung“ ist als Gerät wählbar (#132) */
+  hasTilt: boolean;
   /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
   deviceEnv(): TwoPlayerEnv;
 }
@@ -140,6 +144,7 @@ export const menuEl = $('menu');
 export const menuBtn = $('menubtn');
 export const hasFine = matchMedia('(any-pointer:fine)').matches;
 export const hasCoarse = matchMedia('(any-pointer:coarse)').matches;
+export const hasTilt = hasCoarse && typeof DeviceOrientationEvent !== 'undefined';
 
 /** Sammelt die Browser-Abfragen für `twoPlayerLock` (nur hier, nie in der reinen Funktion). */
 export function deviceEnv(): TwoPlayerEnv {

@@ -1,7 +1,7 @@
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from '../config/rules';
 
-export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'gamepad';
+export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
 export type TouchJump = 'button' | 'stick';
 /** Profile id, '__active' (= whoever is active at boot) or no profile. */
 export type ProfileRef = string | '__active' | null;

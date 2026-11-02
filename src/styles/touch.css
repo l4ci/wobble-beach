@@ -35,3 +35,9 @@
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
   #gameover:not([hidden]) ~ #help{visibility:hidden}
+  /* Neigungssteuerung (#132) */
+  .tiltonly{display:none}
+  #ctrlhint.tilt .touchonly,#ctrlhint.tilt .kbonly,#ctrlhint.tilt .padonly,#ctrlhint.tilt .tjs{display:none!important}
+  #ctrlhint.tilt .tiltonly{display:flex}
+  #tilthud{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:8px}
+  #tilthud[hidden]{display:none!important}

@@ -1,7 +1,7 @@
 import { BLOB_R_LOW, W } from '../config/constants';
 import { view } from '../render/view';
 import { beep } from '../audio/context';
-import { mousePlayer, pointerControlled, usesTouch } from './devices';
+import { mousePlayer, pointerControlled, usesTilt, usesTouch } from './devices';
 import type { Sticks } from './stick';
 import type { InputCore } from './types';
 
@@ -18,7 +18,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
-    if (tg.closest('#menu, #menubtn, #tour, #gameover') || host.menuOpen()) {
+    if (tg.closest('#menu, #menubtn, #tour, #gameover, #tilthud') || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
       if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(e.clientX, e.clientY, true);
       return;
@@ -37,6 +37,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       sides[mp].dragId = e.pointerId; inputs[mp].dragX = (e.clientX - view.ox) / view.s;
       return;
     }
+    // Neigung (#132): kein Stick, jeder Tipp aufs Feld springt (im 2-Spieler-Modus gilt 'tilt' als Touch)
+    if (e.pointerType !== 'mouse' && !twoHumans() && usesTilt(host.env, 0)) { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); return; }
     if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
     if (!twoHumans()) {
       if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
@@ -107,8 +109,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   // Doppeltippen soll nichts markieren oder zoomen
   addEventListener('dblclick', e => e.preventDefault(), { passive: false });
   addEventListener('selectstart', e => e.preventDefault());
-  addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover')) e.preventDefault(); }, { passive: false });
-  addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover')) e.preventDefault(); }, { passive: false });
+  addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover, #tilthud')) e.preventDefault(); }, { passive: false });
+  addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover, #tilthud')) e.preventDefault(); }, { passive: false });
   addEventListener('gesturestart', e => e.preventDefault());
-  addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover')) e.preventDefault(); });
+  addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest('#menu, #menubtn, #tour, #gameover, #tilthud')) e.preventDefault(); });
 }
