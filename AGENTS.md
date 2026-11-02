@@ -30,7 +30,7 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines
 - Persistenz nur über `SaveRepository` (`storage/`); Validierung und Migration liegen in den Codecs.
 - `any` nur mit Kommentar `// legacy:` und Grund.
 - Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. 
-- Geteilter Spiel-/Session-Zustand lebt in `game/state.ts` und wird über Live-Getter gelesen. Screen-lokaler Navigationszustand (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, Onboarding-Entwurf) lebt im Screen-Modul (D28 in `DECISION-LOG.md`).
+- Geteilter Spiel-/Session-Zustand lebt in `game/state.ts` und wird über Live-Getter gelesen. Screen-lokaler Navigationszustand (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, Onboarding-Entwurf) lebt im Screen-Modul.
 - `app/` verdrahtet alle Schichten (Host, Persistenz, Profil-Service, Bootstrap).
 - Skins und Gesichter sind reine Render-Daten (`render/skins/`); `sim/` kennt sie nicht. Teile dürfen über die Kollisionskreise ragen.
 
@@ -38,7 +38,6 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines
 
 - Spec: `docs/superpowers/specs/2026-11-01-modular-refactor-design.md`
 - Plan: `docs/superpowers/plans/2026-11-01-modular-refactor.md`
-- Entscheidungen (D01–D32, noch nicht vom User bestätigt): `DECISION-LOG.md`
 - Architektur, bewusste Legacy-Eigenheiten, Test-Harness: `KNOWLEDGE.md`
 
 ## Git

@@ -10,6 +10,7 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | --- | --- | --- | --- | --- | --- |
 | bumps | headShape | 0 | ![bumps](../item-images/bumps.png) | – | – |
 | plain | headShape | 150 | ![plain](../item-images/plain.png) | – | – |
+| spiky | headShape | 150 | ![spiky](../item-images/spiky.png) | – | – |
 | roundeyes | eyes | 100 | ![roundeyes](../item-images/roundeyes.png) | blau ![roundeyes:blau](../item-images/roundeyes%253Ablau.png), grün ![roundeyes:grün](../item-images/roundeyes%253Agr%25C3%25BCn.png), braun ![roundeyes:braun](../item-images/roundeyes%253Abraun.png), lila ![roundeyes:lila](../item-images/roundeyes%253Alila.png) | 60 |
 | cateyes | eyes | 100 | ![cateyes](../item-images/cateyes.png) | blau ![cateyes:blau](../item-images/cateyes%253Ablau.png), grün ![cateyes:grün](../item-images/cateyes%253Agr%25C3%25BCn.png), braun ![cateyes:braun](../item-images/cateyes%253Abraun.png), lila ![cateyes:lila](../item-images/cateyes%253Alila.png) | 60 |
 | buttoneyes | eyes | 100 | ![buttoneyes](../item-images/buttoneyes.png) | blau ![buttoneyes:blau](../item-images/buttoneyes%253Ablau.png), grün ![buttoneyes:grün](../item-images/buttoneyes%253Agr%25C3%25BCn.png), braun ![buttoneyes:braun](../item-images/buttoneyes%253Abraun.png), lila ![buttoneyes:lila](../item-images/buttoneyes%253Alila.png) | 60 |

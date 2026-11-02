@@ -1,6 +1,6 @@
 # Wissen zum Projekt
 
-Projektspezifisch, zu detailliert für `CLAUDE.md`. Volltext der Entscheidungen: `DECISION-LOG.md`.
+Projektspezifisch, zu detailliert für `CLAUDE.md`.
 
 ## Architektur
 

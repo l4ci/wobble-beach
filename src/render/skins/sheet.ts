@@ -47,13 +47,13 @@ export function tileView(anchor: Anchor): TileView {
 }
 type Geom = ReturnType<typeof blobGeometry>;
 
-function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Geom, idx: 0 | 1,
+function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: string, g: Geom, idx: 0 | 1,
   kind: FaceKind = 'neutral', gaze = 0, glasses = false): void {
-  const palette = PALETTES.Orange, part = partForItem(item.id);
+  const palette = PALETTES.Orange, part = item ? partForItem(item.id) : undefined;
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, TILE, TILE); ctx.clip();
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, TILE, TILE);
-  const v = tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = TILE / v.size;
+  const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = TILE / v.size;
   ctx.translate(x + TILE / 2, y + TILE / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
   ctx.save();
   ctx.scale(g.sx * g.shr, g.sy * g.shr);
@@ -62,7 +62,7 @@ function tile(ctx: Ctx, x: number, y: number, item: Item, shapeId: string, g: Ge
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
   const frames = anchorFrames(g, 0, 0, idx, palette, gaze);
-  drawFace(ctx, frames['eye-line'], kind, idx, eyesForItem(item.id));
+  drawFace(ctx, frames['eye-line'], kind, idx, item ? eyesForItem(item.id) : undefined);
   if (part) part.draw(ctx, frames[part.anchor]);
   if (glasses) PARTS.sunglasses.draw(ctx, frames['eye-line']);
   ctx.restore();
@@ -91,13 +91,19 @@ export function measureDrawn(ctx: Ctx, item: Item, facing: 1 | -1, kind: FaceKin
 }
 
 export interface FitIssue { item: string; facing: 1 | -1; box: Box | null; messages: string[] }
-export interface SheetResult { canvas: HTMLCanvasElement; issues: FitIssue[]; box: Record<string, Box | null> }
+export interface HeadShapeObservation { item: string; state: string; facing: 1 | -1; exposedPixels: number }
+export interface SheetResult {
+  canvas: HTMLCanvasElement; issues: FitIssue[]; box: Record<string, Box | null>;
+  /** Head shapes use silhouette comparisons, never a SkinPart anchor frame. */
+  combinations?: string[]; observations?: HeadShapeObservation[];
+}
 
 /** Alle Items eines Teils (Basis zuerst, dann Varianten). */
 export const itemsOfPart = (partId: string): Item[] => ITEMS.filter((i) => i.part === partId && i.slot !== 'headShape');
 
 /** Kontaktbogen eines Teils (Verformung × Blickrichtung × Kopfform, danach alle Varianten) samt Passform-Prüfung. */
 export function renderSheet(partId: string, doc: Document = document): SheetResult {
+  if (partId in HEAD_SHAPES) return renderHeadShapeSheet(partId, doc);
   const isEyes = partId in EYE_STYLES;
   if (!(partId in PARTS) && !isEyes) throw new Error(`Teil "${partId}" fehlt in PARTS/EYE_STYLES (registry.ts)`);
   const items = itemsOfPart(partId);
@@ -174,4 +180,54 @@ export function renderSheet(partId: string, doc: Document = document): SheetResu
     }
   });
   return { canvas: cv, issues, box };
+}
+
+/** Head contour alone, then every hat/hair base in every state and facing.
+ * Pixel differences against plain expose any crown still visible after the overlay.
+ * An open band or sparse hair may intentionally leave the crown visible; the sheet
+ * reports that evidence without treating it as a Part anchor violation.
+ */
+function renderHeadShapeSheet(shapeId: string, doc: Document): SheetResult {
+  const combinations = ITEMS.filter(i => (i.slot === 'head-top' || i.slot === 'hair') && !i.tint);
+  const W = PAD + COLS * (TILE + PAD), rowH = TILE + LABEL_H + PAD;
+  const H = HEAD_H + (combinations.length + 1) * 2 * rowH + PAD;
+  const canvas = doc.createElement('canvas'); canvas.width = W * S; canvas.height = H * S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(S, S); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#222'; ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'top';
+  ctx.fillText(`${shapeId} · Kopfform · alle Hüte/Haare · Δ = sichtbare Konturpixel gegenüber plain`, PAD, 3);
+  const probes = [doc.createElement('canvas'), doc.createElement('canvas')];
+  probes.forEach(cv => { cv.width = TILE * S; cv.height = TILE * S; });
+  const observations: HeadShapeObservation[] = [];
+  let y = HEAD_H;
+  for (const item of [undefined, ...combinations]) for (const idx of [0, 1] as const) {
+    SHEET_STATES.forEach((state, col) => {
+      const g = blobGeometry({ ...state, wobT: 0 }, 0, 0), x = PAD + col * (TILE + PAD);
+      const images = probes.map((cv, n) => {
+        const c = cv.getContext('2d', { willReadFrequently: true })!;
+        c.setTransform(S, 0, 0, S, 0, 0);
+        tile(c, 0, 0, item, n === 0 ? 'plain' : shapeId, g, idx);
+        return c.getImageData(0, 0, cv.width, cv.height).data;
+      });
+      let exposedPixels = 0;
+      for (let p = 0; p < images[0].length; p += 4) {
+        if (Math.max(...[0, 1, 2].map(c => Math.abs(images[0][p + c] - images[1][p + c]))) > 16) exposedPixels++;
+      }
+      observations.push({ item: item?.id ?? '(frei)', state: state.label, facing: idx === 0 ? 1 : -1, exposedPixels });
+      tile(ctx, x, y, item, shapeId, g, idx);
+      ctx.fillStyle = '#555'; ctx.font = '10px sans-serif';
+      ctx.fillText(`${item?.id ?? 'frei'} ${idx === 0 ? '▶' : '◀'} ${state.label} Δ${exposedPixels}`, x, y + TILE + 2);
+    });
+    y += rowH;
+  }
+  // Mark the largest visible difference across both facings, not merely the resting pose.
+  for (const [n, item] of [undefined, ...combinations].entries()) {
+    const worst = observations.filter(o => o.item === (item?.id ?? '(frei)')).reduce((a, b) => b.exposedPixels > a.exposedPixels ? b : a);
+    const col = SHEET_STATES.findIndex(s => s.label === worst.state), row = n * 2 + (worst.facing === 1 ? 0 : 1);
+    const x = PAD + col * (TILE + PAD) + 3, yy = HEAD_H + row * rowH + 3;
+    ctx.fillStyle = '#ffe781'; ctx.fillRect(x, yy, 65, 14);
+    ctx.fillStyle = '#222'; ctx.font = 'bold 10px sans-serif';
+    ctx.fillText(`MAX Δ${worst.exposedPixels}`, x + 3, yy + 2);
+  }
+  return { canvas, issues: [], box: {}, combinations: combinations.map(i => i.id), observations };
 }
