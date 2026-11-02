@@ -19,6 +19,8 @@ import { toast } from '../ui/components/toast';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
+import { customOn, effSets } from '../config/rules';
+import { onlineProfileAt } from '../game/online';
 import { equip, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
@@ -58,6 +60,7 @@ export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, 
 export function profileAt(i: number): Profile | null {
   if (S.mode === 'bot') return i === 0 ? S.profile : null;
   if (S.mode === '2p') return profileById(S.coopProf[i]);
+  if (S.mode === 'online') return onlineProfileAt(S, i);   // only this device's profile; the opponent's is theirs to record
   if (S.mode === 'tournament' && tour.cur) { const pl = i === 0 ? tour.cur.a : tour.cur.b; return profileById(pl.profileId); }
   return null;
 }
@@ -152,8 +155,15 @@ export function secret(key: string, n = 1): void {
   mutateStats(S.profile, false, st => bumpSecret(st, key, n));
 }
 
+/** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
+function playedRules(): { turbo: boolean; setsMode: 1 | 3 } {
+  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode };
+  const r = S.online.rules;
+  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1 };
+}
+
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
-  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, turbo: S.turbo, setsMode: S.setsMode };
+  const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];

@@ -113,7 +113,7 @@ function buildScene(): Scene {
   return {
     view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
     faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-    rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
+    rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: DIFF[S.level].name },
     hud,
     names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: streaks[S.level],
     decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },

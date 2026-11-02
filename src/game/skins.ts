@@ -13,6 +13,12 @@ export function assignSkins(app: AppState, profileOf: (side: Side) => Profile | 
   for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(profileOf(i)?.skin) : defaultSkinRef();
 }
 
+/** Online: Skin je Seite aus den Handshake-Kosmetika (`[host, guest]`); der Puristen-Modus zeigt auch hier den Standard-Skin. */
+export function assignOnlineSkins(app: AppState): void {
+  const skinsOn = visibleFeatures(app.session).skins;
+  for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(app.session.online.cosmetics[i].skin) : defaultSkinRef();
+}
+
 /** Menü-Figur = aktives Profil (Seite 0); Seite 1 trägt den Standard. */
 export function assignMenuSkins(app: AppState, profile: Profile | null): void {
   app.session.skins[0] = visibleFeatures(app.session).skins ? copy(profile?.skin) : defaultSkinRef();

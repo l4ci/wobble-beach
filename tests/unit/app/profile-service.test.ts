@@ -129,6 +129,29 @@ describe('match end through the host path (profile-service + MemoryRepository)',
   });
 });
 
+describe('online statistics count the played rules, not the local settings', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
+
+  it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
+    const mine = createProfile({ name: 'Mine', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.profile = mine;
+    S.mode = 'online'; S.turbo = false; S.setsMode = 1;
+    S.online.rules = { ...S.online.rules, mode: 'online', turbo: true, setsMode: 3 };
+    S.match.score = [10, 0]; S.match.sets = [2, 0];
+    for (const [side, won] of [[0, true], [1, false]] as const) {
+      S.online.side = side;
+      const before = { ...S.stats[mine.id] ?? { turboWins: 0, bo3Wins: 0, shutouts: 0, secret: {} } };
+      recordProfileGame(0, ST);
+      const st = S.stats[mine.id];
+      expect([st.turboWins - (before.turboWins ?? 0), st.bo3Wins - (before.bo3Wins ?? 0), st.shutouts - (before.shutouts ?? 0)]).toEqual(won ? [1, 1, 0] : [0, 0, 0]);
+      expect(st.secret.zero).toBeUndefined();
+    }
+    expect([S.turbo, S.setsMode]).toEqual([false, 1]);
+    S.profile = null; S.mode = 'bot';
+    await afterToasts();
+  });
+});
+
 describe('Level-Aufstieg (#73 AC-4): die Belohnungskarte ist die einzige Ankündigung', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
 

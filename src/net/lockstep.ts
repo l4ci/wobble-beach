@@ -30,6 +30,8 @@ export interface Lockstep {
   readonly state: LockstepState;
   /** The earliest checkpoint both sides ran and disagree on, in the state or in the frames since the checkpoint before. */
   readonly desyncAt: number | null;
+  /** The last checkpoint tick up to which every checkpoint was compared with the other side's and agrees; -1 before the first. */
+  readonly verifiedThrough: number;
 }
 
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
@@ -51,10 +53,17 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   let queue: NetMsg[] = [];
   let waiting = false;
   let desyncAt: number | null = null;
+  const agreed = new Set<number>();
+  let nextToVerify = checksumEvery - 1;
 
   function compare(tick: number): void {
     const own = localSums.get(tick), other = remoteSums.get(tick);
-    if (!own || !other || (own.sum === other.sum && own.inputs === other.inputs)) return;
+    if (!own || !other) return;
+    if (own.sum === other.sum && own.inputs === other.inputs) {
+      agreed.add(tick);
+      while (agreed.has(nextToVerify)) nextToVerify += checksumEvery;
+      return;
+    }
     if (desyncAt === null || tick < desyncAt) desyncAt = tick;
   }
 
@@ -103,5 +112,6 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
     },
     get state() { return desyncAt !== null ? 'desync' : waiting ? 'waiting' : 'running'; },
     get desyncAt() { return desyncAt; },
+    get verifiedThrough() { return nextToVerify - checksumEvery; },
   };
 }
