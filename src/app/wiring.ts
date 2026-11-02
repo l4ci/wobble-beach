@@ -15,13 +15,15 @@ import { setCameraTarget, stepCamera, resetCamera, cameraForScreen, retargetWard
 import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
+import { daytimeLook, sunPosition } from '../render/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
 import { resolveSkin } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $ } from '../ui/dom';
-import { menuEl, menuBtn, hasFine, hasCoarse, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { toast } from '../ui/components/toast';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -40,6 +42,7 @@ import { mountSettings } from '../ui/screens/settings';
 import { mountTournamentOverlay } from '../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../ui/screens/touch-sticks';
 import { mountControlHint } from '../ui/screens/control-hint';
+import { mountTiltHud } from '../ui/screens/tilt-hud';
 import {
   app, S, canvas, ctx, devs, fx, streaks, match, fxState, hud, blobs, ball,
   confetti, particles, puffs, ripples, flagFlapT, gimmicks, repo, buzz, twoHumans, isBot, nameOf,
@@ -77,7 +80,7 @@ const sinks: EffectSinks = {
   sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
   landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
   onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
-  onNextSet: () => G.pickBallStyle(app, mathRng, BALL_STYLES.length),
+  onNextSet: () => { G.pickBallStyle(app, mathRng, BALL_STYLES.length); G.pickSetDaytime(app, mathRng); },
   onMatchRestarted: () => G.onMatchRestarted(app, deps),
   onTournamentDue: () => showTournament(),
 };
@@ -95,7 +98,7 @@ export function step(): void {
 }
 function stepGame(): void {
   G.tickGame(app, {
-    rng: mathRng, controls: () => { inputApi.poll(); return inputApi.controls; }, sinks,
+    rng: mathRng, controls: () => { inputApi.poll(); syncTiltUi(); return inputApi.controls; }, sinks,
     updateDecor(tickFrame) {
       updateClouds(CLOUDS, mathRng, view);
       updateGimmicks(fxState, mathRng, { fx, view });
@@ -111,7 +114,7 @@ installDebugHook(location.search, createDebugApi(S), window);
 // ---------- Zeichnen ----------
 function buildScene(): Scene {
   return {
-    view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
+    view, match, rng: mathRng, fx, daytime: S.daytime, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
     faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
@@ -125,7 +128,7 @@ const router = new ScreenRouter();
 router.onShow = id => cameraForScreen(S.camera, id);
 // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
 const uiCtx: UiContext = {
-  router, hasFine, hasCoarse, deviceEnv,
+  router, hasFine, hasCoarse, hasTilt, deviceEnv,
   screens: {
     get mainMenu() { return mainMenu; },
     get matchSetup() { return matchSetup; },
@@ -137,9 +140,9 @@ const uiCtx: UiContext = {
   session: S,
   query: {
     get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-    twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+    get tiltDenied() { return app.ui.tiltDenied; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
   },
-  actions: { saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+  actions: { requestTilt: () => { void inputApi.tilt.request(); }, saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(), showProfile, showSettings, openCredits, openShop, openInventory, focusMenuFigure, setPurist, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu },
   profileActions,
 };
@@ -161,6 +164,13 @@ const settingsScreen = mountSettings(cardwrap, uiCtx);
 const shop = mountShop(cardwrap, uiCtx);
 const tournamentOverlay = mountTournamentOverlay(uiCtx);
 const controlHint = mountControlHint();
+const tiltHud = mountTiltHud(() => inputApi.tilt.recalibrate(), () => { void inputApi.tilt.request(); });
+// Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
+function syncTiltUi(): void {
+  const wanted = inputApi.tilt.wanted();
+  controlHint.setTilt(wanted);
+  tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
+}
 const gameOver = mountGameOver(uiCtx);
 // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
 router.register(tournamentOverlay.def, tournamentOverlay.host);
@@ -170,9 +180,22 @@ export const menu = createMenu({
   router,
   screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup }),
   resumeGame, pauseGame, releasePointerLock, resetInput: () => inputApi.resetAll(),
+  tiltDenied: () => inputApi.tilt.permission() === 'denied',
 });
+/** Neigung verweigert (iOS): alle Neigungs-Auswahlen werden zu Touch, der Hinweis erscheint als Toast (im Menü und im Match sichtbar). */
+function tiltDenied(): void {
+  app.ui.tiltDenied = true;
+  for (let i = 0; i < 2; i++) if (devs[i] === 'tilt') devs[i] = 'touch';
+  for (const p of S.tour.players) if (p.device === 'tilt') p.device = 'touch';
+  if (S.profile?.device === 'tilt') profileActions.setDevice('touch');
+  onboarding.demoteTilt();
+  menu.refreshHelp();
+  for (const h of [settingsScreen, matchSetup]) if (!h.el.hidden) h.render();
+  if (!$('tour').classList.contains('hidden')) tournamentOverlay.render();
+  toast('Neigung nicht erlaubt – es gilt Touch');
+}
 const inputApi = attachInput({
-  env: { devs, isBot, twoHumans },
+  env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p' },
   touchJump: () => S.touchJump,
   canvas,
   menuOpen: menu.menuOpen,
@@ -186,17 +209,21 @@ const inputApi = attachInput({
   pauseGame,
   autoPause,
   gamepadActive: a => controlHint.setGamepad(a),
+  tiltPermission: s => { if (s === 'denied') tiltDenied(); },
   sceneClick,
   sceneFxAt,
 });
+/** Sonne der aktuellen Tageszeit als Klickziel (null bei Nacht). */
+function sunHit(): { x: number; y: number } | undefined { return sunPosition(daytimeLook(S.daytime), view.y0) ?? undefined; }
+function sunFx(): typeof fx { return sunHit() ? fx : { ...fx, sun: false }; }
 function sceneFxAt(clientX: number, clientY: number, ground: boolean): void {
-  sceneFx(fxState, mathRng, { fx, viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, blobs, clouds: CLOUDS }, (clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
+  sceneFx(fxState, mathRng, { fx: sunFx(), sunPos: sunHit(), viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, blobs, clouds: CLOUDS }, (clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
 }
 // Klick-Ziele in der Szene (Weltkoordinaten)
 function sceneClick(clientX: number, clientY: number): void {
   if (!S.profile || menu.menuOpen()) return;
   const wx = (clientX - view.ox) / view.s, wy = (clientY - view.oy) / view.s;
-  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, gimmicks });
+  const hit = hitTestScene(wx, wy, { sunOn: fx.sun && sunHit() !== null, sunPos: sunHit() ?? undefined, viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, gimmicks });
   if (!hit) return;
   secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
 }

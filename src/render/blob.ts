@@ -1,6 +1,7 @@
 import { GROUND } from '../config/constants';
 import type { Palette } from '../data/colors';
 import type { BallState, BlobState, Phase } from '../sim/types';
+import { shadowSpan, type Shadow } from './daytime';
 import { buildBodyPath } from './skins/body';
 import { drawFace } from './skins/face';
 import { anchorFrames, blobGeometry } from './skins/geometry';
@@ -8,7 +9,8 @@ import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
 
 export interface BlobEnv {
-  shadows: boolean; frame: number; phase: Phase; ball: BallState; look: { x: number; y: number };
+  /** Schattenvektor der Tageszeit; null = kein Schatten (Effekt aus oder Nacht). */
+  shadow: Shadow | null; frame: number; phase: Phase; ball: BallState; look: { x: number; y: number };
   palette: Palette; skin: Skin; face: FaceKind;
 }
 
@@ -16,10 +18,10 @@ export interface BlobEnv {
 const PART_ORDER = ['hair', 'head-top', 'waist', 'mouth', 'eye-line'] as const;
 
 export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: number, env: BlobEnv): void {
-  const { shadows, frame, phase, ball, look, palette, skin } = env;
+  const { shadow, frame, phase, ball, look, palette, skin } = env;
   // Schatten
-  if (shadows) { ctx.fillStyle = 'rgba(0,0,0,.18)';
-  ctx.beginPath(); ctx.ellipse(b.x, GROUND + 4, 26 * (1 - (GROUND - b.y) / 600), 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (shadow) { const span = shadowSpan(shadow); ctx.fillStyle = 'rgba(0,0,0,.18)';
+  ctx.beginPath(); ctx.ellipse(b.x + span.off, GROUND + 4, 26 * span.scale * (1 - (GROUND - b.y) / 600), 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
 
   const g = blobGeometry(b.cos, idx, frame);
   ctx.save();

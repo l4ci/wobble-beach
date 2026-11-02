@@ -11,7 +11,9 @@ import { chips } from '../components/chips';
 import { flagOf } from '../components/slot';
 import { insertBefore, type ScreenHandle } from './types';
 import { DEV_LABEL } from '../labels';
-import { devListTour } from '../tournament-devices';
+import { tourDeviceChoices } from '../tournament-devices';
+import { effectivePairing } from '../../profile/player-slots';
+import { onDevicePick } from '../components/device-options';
 
 const HTML = `<div id="tour" class="hidden">
   <button class="back btn" id="t-abort">✕ Abbrechen</button>
@@ -98,9 +100,10 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
         return `<div class="mini"><div class="pfchip"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? '👤 ' : ''}${esc(p.name)}${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">Eingabe · ${idx === 0 ? 'links' : 'rechts'}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
       };
       $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">Nächstes Spiel · ${esc(nm.label)}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
+      const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];
-        chips($('t-dev-' + idx), devListTour(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, v => { p.device = v; renderTournament(); });
+        chips($('t-dev-' + idx), tourDeviceChoices(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), shown[idx], onDevicePick(ctx, v => { p.device = v; const o = tour.players[(idx === 0 ? nm.b : nm.a) as number]; if (v === 'tilt' && o.device === 'tilt') o.device = 'touch'; renderTournament(); }));
       });
       go.textContent = 'SPIEL STARTEN'; go.title = ''; go.disabled = false;
       go.onclick = () => { nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };

@@ -20,7 +20,7 @@ function frame(st: FxState): Call[] {
     rules: { mode: '2p', ballR: 24, sets: 1, twoHumans: true, levelName: '', maxTouches: 3 },
     fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: true, fps: false },
     decor: { ...st, clouds: [], glitter: [], sandTex: recordingCanvas('sand').canvas },
-    ballStyle: BALL_STYLES[0], look: { x: 0, y: 0 }, faces: ['neutral', 'neutral'], skins: [skin, skin],
+    ballStyle: BALL_STYLES[0], look: { x: 0, y: 0 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
     hud: createHud(),
     names: ['A', 'B'], levels: [null, null], streak: undefined, rng: seededRng(99),
   };

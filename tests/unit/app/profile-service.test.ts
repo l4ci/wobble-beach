@@ -24,7 +24,7 @@ vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }
 vi.mock('../../../src/ui/context', () => ({ hasFine: true }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
-import { repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
+import { app, repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
 import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
@@ -217,6 +217,12 @@ describe('profile write protocol (save count and order via the service interface
     expect(S.playerNames[0]).toBe('Neu');
     const stored = (await repo.loadProfiles()).profiles.find(q => q.id === S.profile!.id)!;
     expect(stored).toMatchObject({ name: 'Neu', ball: 2, country: 'AT', device: 'arrows' });
+  });
+
+  it('after a denied tilt permission a profile with stored tilt is adopted as touch', () => {
+    mk('Gil', 'Blau'); S.mode = 'bot';
+    app.ui.tiltDenied = true;
+    try { setProfileDevice('tilt'); expect(S.devs[0]).toBe('touch'); } finally { app.ui.tiltDenied = false; }
   });
 
   it('reset stats writes only the stats document, once', async () => {

@@ -1,9 +1,11 @@
 import { GROUND, NET_TOP, NET_X } from '../config/constants';
+import type { Shadow } from './daytime';
 
-export function drawNet(ctx: CanvasRenderingContext2D, shadows: boolean, onlyPost: boolean): void {
+export function drawNet(ctx: CanvasRenderingContext2D, shadow: Shadow | null, onlyPost: boolean): void {
   // Netz: Schatten der gesamten Netzfläche (schräg nach links, mit Maschen), dann Mast + Netzstreifen
-  if (shadows && !onlyPost) {
-    const h = GROUND - NET_TOP, sx = -0.95, sy = 0.16;           // Schattenrichtung (Sonne oben rechts)
+  if (shadow && !onlyPost) {
+    const h = GROUND - NET_TOP, sx = -0.95 * shadow.sx, sy = 0.16 * shadow.sy;   // Schattenrichtung und -länge je Sonnenstand (Mittag: Sonne oben rechts)
+    const side = sx < 0 ? 1 : -1;                                // Versatz der Netzränder zur Mastseite
     const NET_H = Math.round(h * 0.4);                             // Netz hängt nur im oberen Teil (1 m von 2,55 m)
     const kLo = (h - NET_H) / h;                                   // Anteil des Mastschattens, ab dem die Netzfläche beginnt
     const tipX = NET_X + h * sx, tipY = GROUND + h * sy;           // Schatten der Netzoberkante
@@ -17,8 +19,8 @@ export function drawNet(ctx: CanvasRenderingContext2D, shadows: boolean, onlyPos
     // Netzfläche zwischen den beiden Masten: nur zwischen Unter- und Oberkante des Netzes
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(loX - 3, loY); ctx.lineTo(tipX - 3, tipY);
-    ctx.lineTo(tipX - 3, tipY + dz); ctx.lineTo(loX - 3, loY + dz); ctx.closePath();
+    ctx.moveTo(loX - 3 * side, loY); ctx.lineTo(tipX - 3 * side, tipY);
+    ctx.lineTo(tipX - 3 * side, tipY + dz); ctx.lineTo(loX - 3 * side, loY + dz); ctx.closePath();
     ctx.clip();
     ctx.fillStyle = 'rgba(0,0,0,.07)'; ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,.13)'; ctx.lineWidth = 1;
@@ -29,8 +31,8 @@ export function drawNet(ctx: CanvasRenderingContext2D, shadows: boolean, onlyPos
     }
     // Spannbänder oben/unten
     ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(tipX - 1, tipY); ctx.lineTo(tipX - 1, tipY + dz); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(loX - 1, loY); ctx.lineTo(loX - 1, loY + dz); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tipX - side, tipY); ctx.lineTo(tipX - side, tipY + dz); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(loX - side, loY); ctx.lineTo(loX - side, loY + dz); ctx.stroke();
     ctx.restore();
     // Schatten des vorderen Mastes (volle Länge)
     ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 5;

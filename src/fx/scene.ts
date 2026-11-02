@@ -12,6 +12,8 @@ export interface SceneEnv {
   ball: { x: number; y: number };
   ballR: number;
   gimmicks: readonly Gimmick[];
+  /** Sonnenmitte in Weltkoordinaten (tageszeitabhängig, schon mit `viewY0` verrechnet); fehlt = Legacy-Sonne bei 660/110. Bei Nacht `sunOn` aus. */
+  sunPos?: { x: number; y: number };
 }
 
 /**
@@ -21,7 +23,7 @@ export interface SceneEnv {
  */
 export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: SceneTarget; ref?: Gimmick } | null {
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
-  if (env.sunOn && near(660, 110 + Math.min(0, env.viewY0) * 0.85, 60)) return { target: 'sun' };
+  if (env.sunOn && (env.sunPos ? near(env.sunPos.x, env.sunPos.y, 60) : near(660, 110 + Math.min(0, env.viewY0) * 0.85, 60))) return { target: 'sun' };
   if (Math.abs(wx - NET_X) < 12 && wy > NET_TOP - 8 && wy < GROUND) return { target: 'post' };
   if ((env.phase === 'point' || env.phase === 'setend' || env.phase === 'over') && near(env.ball.x, env.ball.y, env.ballR + 6)) return { target: 'ball' };
   for (const g of env.gimmicks) {

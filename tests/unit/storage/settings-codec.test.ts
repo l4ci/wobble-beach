@@ -71,6 +71,11 @@ describe('tour players', () => {
     expect(decodeTourPlayers('5')).toBeNull();
     expect(decodeTourPlayers(null)).toBeNull();
   });
+  it('Turnierspieler mit Gerät „tilt“ überleben Encode/Decode (#132)', () => {
+    const raw = JSON.stringify([{ name: 'A', color: 'Rot', device: 'tilt', profileId: null }]);
+    expect(decodeTourPlayers(raw)![0].device).toBe('tilt');
+    expect(encodeTourPlayers(decodeTourPlayers(raw)!)).toBe(raw);
+  });
   it('encode round-trips', () => {
     const raw = JSON.stringify([{ name: 'A', color: 'Rot', device: 'touch', profileId: 'p1' }]);
     expect(encodeTourPlayers(decodeTourPlayers(raw)!)).toBe(raw);

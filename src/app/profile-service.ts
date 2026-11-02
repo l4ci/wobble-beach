@@ -10,7 +10,7 @@ import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
-import { canAdoptDevice } from '../profile/player-slots';
+import { canAdoptDevice, effectiveDevice } from '../profile/player-slots';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../storage/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
@@ -75,7 +75,7 @@ export function applyProfileToPlayer1(): void {
   if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
-  if (canAdoptDevice(S.profile.device, hasFine)) devs[0] = S.profile.device;   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
+  if (canAdoptDevice(S.profile.device, hasFine)) devs[0] = effectiveDevice(S.profile.device, app.ui.tiltDenied);   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
   if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
 }
 
