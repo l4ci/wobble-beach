@@ -17,7 +17,10 @@ pnpm test:visual:refs  # Referenzbilder neu erzeugen (eigener Commit)
 pnpm typecheck    # tsc --noEmit
 pnpm check        # typecheck + test + build
 pnpm gen:golden   # Golden-Fixtures neu erzeugen
+pnpm asset:sheet <teil-id>  # Kompakter Kontaktbogen mit Qualitätsprüfung
 ```
+
+`pnpm asset:sheet <teil-id> --out docs/asset-sheets/<teil-id>.png` zeigt Verformungen, Gegenrichtung, Kopfformen und Farbvarianten im PR-Streifen. Darunter stehen Rahmen-, Spiegel-, Farb- und Gesichtsmesswerte. Rahmenverletzungen, Spiegelabweichung ab 3 %, Farbänderung bis 30 % und Ruhe-Gesichtsüberdeckung über 2 % enden nach dem PNG-Schreiben mit Exit 1. Extrem-Gesichtsüberdeckung und Körperkontakt sind Warnungen. Details und Ausnahmen stehen im [Cosmetic-Skill](.claude/skills/new-cosmetic/SKILL.md).
 
 ## Ordnerstruktur
 
