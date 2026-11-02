@@ -193,6 +193,7 @@ test.describe('tournament permission', () => {
 
   test('solo paused setup ignores a grant after resuming @mobile', async ({ page }) => {
     await boot(page);
+    await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
     await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
     await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-setup');
