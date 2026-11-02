@@ -123,3 +123,64 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
   });
 
 });
+
+test.describe('tournament permission', () => {
+  test.use({ locale: 'de-DE' });
+  async function openTournament(page: Page, stage: 'setup' | 'pairing') {
+    await page.addInitScript(() => {
+      const native = window.matchMedia.bind(window);
+      window.matchMedia = query => {
+        const result = native(query);
+        if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });
+        return result;
+      };
+    });
+    await boot(page);
+    await page.fill('#ob-name', 'Tournament input'); await page.click('#ob-go');
+    await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="tournament"]').click();
+    if (stage === 'pairing') await page.click('#t-start');
+    return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-players > .slot').first().locator(':scope > .chips').last();
+  }
+  const tourDevices = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.tourPlayers') ?? '[]').map((p: { device: string }) => p.device));
+
+  for (const stage of ['setup', 'pairing'] as const) {
+    test(`${stage} retains Touch until grant and redraws a successful retry @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage);
+      const chooseTilt = () => picker.getByRole('button', { name: /Neigung/ }).click();
+      const activeTouch = () => expect(picker.getByRole('button', { name: /Touch/ })).toHaveClass(/\bon\b/);
+      await chooseTilt();
+      expect(await page.evaluate(() => window.inputPermission.activated)).toBe(true);
+      await activeTouch();
+      await answer(page, 'denied');
+      await activeTouch();
+      await chooseTilt(); await activeTouch();
+      await answer(page, 'granted');
+      await expect(picker.getByRole('button', { name: /Neigung/ })).toHaveClass(/\bon\b/);
+      await expect.poll(() => tourDevices(page)).toContain('tilt');
+      if (stage === 'setup') await page.click('#t-start');
+      await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
+      await page.click('#t-go');
+      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', false);
+      await expect(page.locator('#tiltperm')).toHaveJSProperty('hidden', true);
+    });
+
+    test(`${stage} ignores a grant after a newer choice @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage);
+      await picker.getByRole('button', { name: /Neigung/ }).click();
+      await picker.getByRole('button', { name: /Touch/ }).click();
+      await answer(page, 'granted');
+      await expect(picker.getByRole('button', { name: /Touch/ })).toHaveClass(/\bon\b/);
+      await expect.poll(() => tourDevices(page)).not.toContain('tilt');
+    });
+
+    test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
+      const picker = await openTournament(page, stage);
+      await picker.getByRole('button', { name: /Neigung/ }).click();
+      await page.click(stage === 'setup' ? '#t-start' : '#t-go');
+      await answer(page, 'granted');
+      await expect.poll(() => tourDevices(page)).not.toContain('tilt');
+      if (stage === 'setup') await page.click('#t-go');
+      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
+    });
+  }
+});

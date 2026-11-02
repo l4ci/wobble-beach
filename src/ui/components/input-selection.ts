@@ -1,9 +1,37 @@
 import type { UiContext } from '../context';
+import type { Device } from '../../config/types';
+import type { ChipOption } from './chips';
 import { profileDeviceOptions } from './device-options';
 import { effectiveInputs, toggleInput, type InputSelection, type InputDevice } from '../../profile/input-selection';
 
 // A render or any later click invalidates the previous permission request for this picker.
 const intents = new WeakMap<HTMLElement, number>();
+
+/** Concrete assignments commit only after permission, while their original picker is current. */
+export function deviceSelectionChips(el: HTMLElement, ctx: UiContext, options: readonly ChipOption<Device>[],
+  selected: Device, set: (value: Device) => void, current: () => boolean): void {
+  intents.set(el, (intents.get(el) ?? 0) + 1);
+  el.innerHTML = '';
+  for (const option of options) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (option.value === selected ? ' on' : '');
+    b.textContent = option.label; b.title = option.title ?? option.label;
+    b.disabled = !!option.disabled;
+    b.addEventListener('click', () => {
+      const intent = (intents.get(el) ?? 0) + 1;
+      intents.set(el, intent);
+      const commit = () => {
+        if (current() && el.isConnected && el.contains(b) && intents.get(el) === intent) set(option.value);
+      };
+      if (option.value === 'tilt') {
+        // Keep the user gesture for iOS; do not run the generic chips afterPick before resolution.
+        try { void Promise.resolve(ctx.actions.requestTilt()).then(ok => { if (ok) commit(); }).catch(() => {}); }
+        catch { /* A failed permission request leaves the previous assignment usable. */ }
+      } else commit();
+    });
+    el.appendChild(b);
+  }
+}
 
 /** The owner supplies current draft/profile state and rerenders after a committed change. */
 export function inputSelectionChips(el: HTMLElement, ctx: UiContext, selected: InputSelection,

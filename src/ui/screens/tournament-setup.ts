@@ -16,7 +16,7 @@ import { renderSlot } from '../components/slot';
 import { DEV_LABEL } from '../labels';
 import { devListTour } from '../tournament-devices';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
-import { onDevicePick } from '../components/device-options';
+import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
@@ -86,6 +86,8 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
       if (!pl.device || pl.device === 'auto') pl.device = effectiveDevice(ctx.query.inputSelection(pl.profileId)[0], ctx.query.tiltDenied);
       const selected = effectiveDevice(pl.device, ctx.query.tiltDenied);
       const devl = devListTour(ctx, selected);
+      const devOpts = devl.map(d => ({ value: d, label: DEV_LABEL[d] }));
+      const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
       const colors = rnd ? [{ value: pl.color, label: '🎲', title: t('menu.tsetup.colorsRandom') }]
         : COLOR_NAMES.map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
       box.appendChild(renderSlot(ctx, {
@@ -96,7 +98,9 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
         colors, color: pl.color, onColor: v => { pl.color = v; },
         profiles: s.profiles.filter(q => !tour.players.some(o => o.profileId === q.id)),
         onAttach: v => { const q = ctx.query.profileById(v); if (!q) return; const pp = tourProfilePlayer(q); tour.players[i] = pp; dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); },
-        devOpts: devl.map(d => ({ value: d, label: DEV_LABEL[d] })), device: selected, onDevice: onDevicePick(ctx, v => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); }),
+        devOpts, device: selected, onDevice: pickDevice,
+        renderDevices: picker => deviceSelectionChips(picker, ctx, devOpts, selected, pickDevice,
+          () => !el.hidden && tour.players[i] === pl),
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); } : null
       }));
     });

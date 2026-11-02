@@ -8,13 +8,12 @@ import { mathRng } from '../../sim/rng';
 import { COLORS } from '../../data/colors';
 import { $, esc, replay } from '../dom';
 import { menuBtn } from '../context';
-import { chips } from '../components/chips';
 import { flagOf } from '../components/slot';
 import { insertBefore, type ScreenHandle } from './types';
 import { DEV_LABEL } from '../labels';
 import { tourDeviceChoices } from '../tournament-devices';
 import { effectivePairing, inputConflict } from '../../profile/player-slots';
-import { onDevicePick } from '../components/device-options';
+import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 
@@ -112,7 +111,9 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];
-        chips($('t-dev-' + idx), tourDeviceChoices(ctx, shown[idx]).map(d => ({ value: d, label: DEV_LABEL[d] })), shown[idx], onDevicePick(ctx, v => { p.device = v; renderTournament(); }));
+        deviceSelectionChips($('t-dev-' + idx), ctx, tourDeviceChoices(ctx, shown[idx]).map(d => ({ value: d, label: DEV_LABEL[d] })), shown[idx],
+          v => { p.device = v; a.saveSettings(); renderTournament(); },
+          () => !host.hidden && upcomingMatch(tour) === nm && tour.players[pid as number] === p);
       });
       const conflict = inputConflict(shown, { ...ctx, gamepads: ctx.deviceEnv().gamepads });
       $('t-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
