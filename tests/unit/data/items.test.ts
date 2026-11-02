@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FREE_ITEMS, ITEMS, itemById, ownedFromSkin } from '../../../src/data/items';
 import { PALETTES } from '../../../src/data/colors';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
-import { PARTS } from '../../../src/render/skins/registry';
+import { eyesForItem, PARTS } from '../../../src/render/skins/registry';
 
 describe('ITEMS', () => {
   it('hat eindeutige ids', () => {
@@ -11,9 +11,15 @@ describe('ITEMS', () => {
   });
   it('Slot passt zum Anker des Teils', () => {
     const slotOf = { hair: 'hair', 'head-top': 'head-top', 'eye-line': 'eye-line', mouth: 'mouth', waist: 'waist' } as const;
-    for (const i of ITEMS.filter((x) => x.slot !== 'headShape')) {
+    for (const i of ITEMS.filter((x) => x.slot !== 'headShape' && x.slot !== 'eyes')) {
       expect(PARTS[i.part], i.id).toBeDefined();
       expect(slotOf[PARTS[i.part].anchor], i.id).toBe(i.slot);
+    }
+  });
+  it('jedes Augenprodukt löst ohne Overlay auf', () => {
+    for (const i of ITEMS.filter(x => x.slot === 'eyes')) {
+      expect(eyesForItem(i.id)?.id, i.id).toBe(i.part);
+      expect(eyesForItem(i.id)?.draw, i.id).toBeTypeOf('function');
     }
   });
   it('jede Kopfform im Katalog hat eine Zeichnung', () => {

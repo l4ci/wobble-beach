@@ -49,6 +49,6 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   const target = phase === 'menu' ? look : ball;
   const gaze = Math.atan2(target.y - (b.y + g.uy), target.x - b.x);
   const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze);
-  drawFace(ctx, frames['eye-line'], env.face, idx);
+  drawFace(ctx, frames['eye-line'], env.face, idx, skin.eyes);
   for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) part.draw(ctx, frames[anchor]);
 }

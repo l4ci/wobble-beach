@@ -19,6 +19,7 @@ export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop
 const PART_ICON: Record<string, string> = {
   plain: '🥚',
   sunglasses: '🕶️',
+  roundeyes: '👀',
   cap: '🧢',
   headband: '🎀',
   napoleon: '🎩',

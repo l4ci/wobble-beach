@@ -2,6 +2,7 @@ import { ITEMS, normSkinRef } from '../../data/items';
 import { defaultSkinRef } from '../../config/skin';
 import type { SkinRef } from '../../config/types';
 import { HEAD_SHAPES } from './head-shapes';
+import { EYE_STYLES } from './eyes';
 import { bikehelmet } from './parts/bikehelmet';
 import { cap } from './parts/cap';
 import { crown } from './parts/crown';
@@ -16,7 +17,7 @@ import { piratebelt } from './parts/piratebelt';
 import { soldierhelmet } from './parts/soldierhelmet';
 import { sunglasses } from './parts/sunglasses';
 import { wizard } from './parts/wizard';
-import type { Skin, SkinPart } from './types';
+import type { EyeStyle, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
 export const PARTS: Record<string, SkinPart> = {
@@ -30,7 +31,7 @@ export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
 
 /** Je Teil-Item ein vorberechnetes Teil mit Variantenfarbe; Standard-Items teilen das Basisteil. */
 const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
-  ITEMS.filter((i) => i.slot !== 'headShape').map((i) => [
+  ITEMS.filter((i) => i.slot !== 'headShape' && i.slot !== 'eyes').map((i) => [
     i.id,
     i.tint ? { ...PARTS[i.part], tint: i.tint, draw: (ctx, f) => PARTS[i.part].draw(ctx, { ...f, tint: i.tint }) } as SkinPart : PARTS[i.part],
   ]),
@@ -39,9 +40,18 @@ const ITEM_PARTS: Record<string, SkinPart> = Object.fromEntries(
 /** Zeichenbares Teil eines Items (mit Variantenfarbe); Kopfformen und unbekannte IDs haben keins. */
 export function partForItem(id: string): SkinPart | undefined { return ITEM_PARTS[id]; }
 
+const ITEM_EYES: Record<string, EyeStyle> = Object.fromEntries(
+  ITEMS.filter(i => i.slot === 'eyes').map(i => [i.id, { ...EYE_STYLES[i.part], tint: i.tint }]),
+);
+
+/** Augen-Item → Augenbeschreibung; kein Overlay-Teil. */
+export function eyesForItem(id: string): EyeStyle | undefined { return ITEM_EYES[id]; }
+
 /** Gespeicherte Auswahl (Item-IDs) → zeichenbarer Skin. Gültigkeit entscheidet `normSkinRef` (Katalog); jedes Katalog-Item hat eine Zeichnung (items.test.ts). */
 export function resolveSkin(ref: SkinRef): Skin {
   const { id, parts } = normSkinRef(ref);
   const headShape = HEAD_SHAPES[id];
-  return { id: headShape.id, headShape, parts: parts.map((p) => ITEM_PARTS[p]) };
+  const eyes = parts.find(p => ITEM_EYES[p]);
+  return { id: headShape.id, headShape, parts: parts.filter(p => !ITEM_EYES[p]).map(p => ITEM_PARTS[p]),
+    ...(eyes ? { eyes: ITEM_EYES[eyes] } : {}) };
 }

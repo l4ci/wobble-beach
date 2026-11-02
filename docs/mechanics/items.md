@@ -10,6 +10,7 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | --- | --- | --- | --- | --- | --- |
 | bumps | headShape | 0 | ![bumps](../item-images/bumps.png) | – | – |
 | plain | headShape | 150 | ![plain](../item-images/plain.png) | – | – |
+| roundeyes | eyes | 100 | ![roundeyes](../item-images/roundeyes.png) | blau ![roundeyes:blau](../item-images/roundeyes%253Ablau.png), grün ![roundeyes:grün](../item-images/roundeyes%253Agr%25C3%25BCn.png), braun ![roundeyes:braun](../item-images/roundeyes%253Abraun.png), lila ![roundeyes:lila](../item-images/roundeyes%253Alila.png) | 60 |
 | sunglasses | eye-line | 100 | ![sunglasses](../item-images/sunglasses.png) | gelb ![sunglasses:gelb](../item-images/sunglasses%253Agelb.png), weiß ![sunglasses:weiß](../item-images/sunglasses%253Awei%25C3%259F.png), rosa ![sunglasses:rosa](../item-images/sunglasses%253Arosa.png) | 60 |
 | cap | head-top | 100 | ![cap](../item-images/cap.png) | rot ![cap:rot](../item-images/cap%253Arot.png), gelb ![cap:gelb](../item-images/cap%253Agelb.png), lila ![cap:lila](../item-images/cap%253Alila.png) | 60 |
 | headband | head-top | 100 | ![headband](../item-images/headband.png) | rot ![headband:rot](../item-images/headband%253Arot.png), gelb ![headband:gelb](../item-images/headband%253Agelb.png), lila ![headband:lila](../item-images/headband%253Alila.png) | 60 |

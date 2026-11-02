@@ -11,6 +11,11 @@ const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
 const withGold = (gold: number) => ({ ...newProfileStats(), gold });
 
 describe('shopItems', () => {
+  it('sells round eyes in four named eye colors', () => {
+    expect(shopItems().filter(i => i.part === 'roundeyes').map(i => i.id)).toEqual([
+      'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila',
+    ]);
+  });
   it('lists every item except the free ones', () => {
     expect(shopItems().map(i => i.id).sort()).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id).sort());
     expect(shopItems().every(i => i.price > 0)).toBe(true);
@@ -37,6 +42,12 @@ describe('buyStatus', () => {
 });
 
 describe('buy', () => {
+  it('buys an eye color while preserving previously owned glasses', () => {
+    const p = profile(['bumps', 'sunglasses']), st = withGold(200);
+    buy(p, st, 'roundeyes:blau');
+    expect(st.gold).toBe(140);
+    expect(p.inventory).toEqual(['bumps', 'sunglasses', 'roundeyes:blau']);
+  });
   it('deducts the price and adds the item to the inventory', () => {
     const p = profile(), st = withGold(250);
     buy(p, st, 'plain');

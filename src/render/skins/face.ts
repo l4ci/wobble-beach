@@ -1,5 +1,5 @@
 import type { FaceKind } from '../../game/faces';
-import type { PartFrame } from './types';
+import type { EyeStyle, PartFrame } from './types';
 
 // Geometrie aus docs/design/2026-11-01-wobble-style-round2.html, Ursprung = Augenlinien-Anker (Mitte zwischen den Augen).
 const EYE_X = 8, GAZE = 1.5;
@@ -70,11 +70,17 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string): void {
  * f.gaze; die Kopfneigung f.rot wird dafür herausgerechnet. idx wird nicht gebraucht, weil das Set
  * symmetrisch ist und der Anker die Blickseite schon enthält.
  */
-export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number): void {
+export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle): void {
   const a = f.gaze - f.rot, gx = Math.cos(a) * GAZE, gy = Math.sin(a) * GAZE;
   ctx.save();
   ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
-  for (const s of [-1, 1]) eye(ctx, kind, s, gx, gy, f);
+  if (eyes) {
+    for (const s of [-1, 1]) {
+      ctx.save(); ctx.translate(s * EYE_X, 0);
+      eyes.draw(ctx, kind, s, gx, gy, { ...f, tint: eyes.tint });
+      ctx.restore();
+    }
+  } else for (const s of [-1, 1]) eye(ctx, kind, s, gx, gy, f);
   mouth(ctx, kind, f.palette.line);
   ctx.restore();
 }
