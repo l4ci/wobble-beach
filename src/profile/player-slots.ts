@@ -24,7 +24,7 @@ export function resolveAutoDevice(device: Device, side: 0 | 1, hasFine: boolean)
 /** Rule 1: two humans never share a keyboard. `devs[changed]` wins; the other side swaps wasd/arrows. Touch may be shared. */
 export function separateDevices(devs: Device[], changed: 0 | 1): void {
   const other = 1 - changed;
-  if (devs[other] === devs[changed] && devs[changed] !== 'touch' && devs[changed] !== 'tilt') devs[other] = devs[changed] === 'arrows' ? 'wasd' : 'arrows';
+  if (devs[other] === devs[changed] && devs[changed] !== 'touch') devs[other] = devs[changed] === 'tilt' ? 'touch' : devs[changed] === 'arrows' ? 'wasd' : 'arrows';   // ein Sensor: Neigung nur für eine Seite
 }
 
 /** A profile device is adopted unless it needs a keyboard/mouse the hardware lacks. */

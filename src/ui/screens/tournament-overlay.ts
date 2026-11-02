@@ -101,7 +101,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">Nächstes Spiel · ${esc(nm.label)}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];
-        chips($('t-dev-' + idx), tourDeviceChoices(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, onDevicePick(ctx, v => { p.device = v; renderTournament(); }));
+        chips($('t-dev-' + idx), tourDeviceChoices(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), p.device, onDevicePick(ctx, v => { p.device = v; const o = tour.players[(idx === 0 ? nm.b : nm.a) as number]; if (v === 'tilt' && o.device === 'tilt') o.device = 'touch'; renderTournament(); }));
       });
       go.textContent = 'SPIEL STARTEN'; go.title = ''; go.disabled = false;
       go.onclick = () => { nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };

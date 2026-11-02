@@ -179,12 +179,14 @@ export const menu = createMenu({
   router,
   screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup }),
   resumeGame, pauseGame, releasePointerLock, resetInput: () => inputApi.resetAll(),
+  tiltDenied: () => inputApi.tilt.permission() === 'denied',
 });
 /** Neigung verweigert (iOS): alle Neigungs-Auswahlen werden zu Touch, der Hinweis erscheint als Toast (im Menü und im Match sichtbar). */
 function tiltDenied(): void {
   for (let i = 0; i < 2; i++) if (devs[i] === 'tilt') devs[i] = 'touch';
   for (const p of S.tour.players) if (p.device === 'tilt') p.device = 'touch';
   if (S.profile?.device === 'tilt') profileActions.setDevice('touch');
+  onboarding.demoteTilt();
   menu.refreshHelp();
   for (const h of [settingsScreen, matchSetup]) if (!h.el.hidden) h.render();
   if (!$('tour').classList.contains('hidden')) tournamentOverlay.render();

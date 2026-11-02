@@ -20,6 +20,8 @@ export interface MenuDeps {
   pauseGame(): void;
   releasePointerLock(): void;
   resetInput(): void;
+  /** Neigung verweigert: 'tilt' gilt als Touch, der Hinweis darf sie nicht anpreisen */
+  tiltDenied(): boolean;
 }
 
 export interface Menu extends MenuKeyboard {
@@ -93,7 +95,7 @@ export function createMenu(d: MenuDeps): Menu {
       : 'Tastatur: ← → / A D bewegen, ↑ W Leertaste springen · Maus: Klick fängt die Maus ein, bewegen = laufen, Klick = springen · Esc = Pause';
     (document.querySelector('#help .touch') as HTMLElement).textContent = bots2 ? 'Bot gegen Bot – Menü-Button pausiert.'
       : two ? (S.touchJump === 'stick' ? 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen, nach oben ziehen oder kurz tippen = springen' : 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen')
-      : devs[0] === 'tilt' ? 'Gerät kippen = laufen · Tippen = Springen · ⟲ oben = neu ausrichten'
+      : devs[0] === 'tilt' && !d.tiltDenied() ? 'Gerät kippen = laufen · Tippen = Springen · ⟲ oben = neu ausrichten'
       : S.touchJump === 'stick' ? 'Linke Hälfte: Finger auflegen & ziehen = Stick, nach oben = Springen · Rechte Hälfte: Tippen = Springen'
       : 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen';
     $('help').style.opacity = '';

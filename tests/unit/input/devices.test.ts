@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Device } from '../../../src/storage/types';
-import { devOf, mousePlayer, pointerControlled, usesKeys, usesTilt, usesTouch, type DeviceEnv } from '../../../src/input/devices';
+import { devOf, mousePlayer, pointerControlled, usesKeys, tiltTapSide, usesTilt, usesTouch, type DeviceEnv } from '../../../src/input/devices';
 
 function env(devs: [Device, Device], bots: [boolean, boolean], two: boolean): DeviceEnv {
   return { devs, isBot: i => bots[i], twoHumans: () => two };
@@ -102,5 +102,11 @@ describe('devices: tilt (#132)', () => {
     const e = { ...env(['tilt', 'tilt'], [false, false], true), localCoop: () => false };
     expect(usesTilt(e, 0)).toBe(true);
     expect(devOf(e, 1)).toBe('touch');
+  });
+  it('Turnier-Tipp: nur die Hälfte der Tilt-Seite springt, Sensor steuert nur diese Seite', () => {
+    const e = { ...env(['touch', 'tilt'], [false, false], true), localCoop: () => false };
+    expect(tiltTapSide(e, true)).toBe(-1);
+    expect(tiltTapSide(e, false)).toBe(1);
+    expect(tiltTapSide(env(['tilt', 'auto'], [false, true], false), false)).toBe(0);
   });
 });

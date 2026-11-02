@@ -26,7 +26,12 @@ export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', prima
 /** The profile being set up; replaces the old window-global draft. */
 export interface OnboardDraft { name: string; color: ColorName; device: Device; country: string }
 
-export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export interface OnboardingHandle extends ScreenHandle {
+  /** Neigung wurde verweigert: ein Entwurf mit „Neigung“ wird zu Touch. */
+  demoteTilt(): void;
+}
+
+export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHandle {
   const el = insertCard(root, ONBOARDING_DEF.id, HTML);
   let draft: OnboardDraft | null = null;
 
@@ -46,5 +51,5 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): ScreenHandle
     ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
   });
-  return { el, def: ONBOARDING_DEF, render: renderOnboard };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, demoteTilt() { if (draft?.device === 'tilt') { draft.device = 'touch'; if (!el.hidden) renderOnboard(); } } };
 }

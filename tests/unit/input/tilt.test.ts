@@ -37,7 +37,7 @@ describe('tiltAngle', () => {
   });
 });
 
-function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'granted' | 'denied' | 'none'; orientation?: string } = {}) {
+function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'granted' | 'denied' | 'none'; orientation?: string; tournament?: boolean } = {}) {
   let phase = opts.phase ?? 'menu';
   let orientation = opts.orientation ?? 'landscape-primary';
   let onEvent: (e: { beta: number | null; gamma: number | null }) => void = () => {};
@@ -45,7 +45,7 @@ function setup(opts: { devs?: [Device, Device]; phase?: string; permission?: 'gr
   let onFocus: () => void = () => {};
   const devs = opts.devs ?? ['tilt', 'auto'];
   const host = {
-    env: { devs, isBot: (i: number) => i === 1, twoHumans: () => false },
+    env: { devs, isBot: (i: number) => !opts.tournament && i === 1, twoHumans: () => !!opts.tournament, localCoop: () => false },
     menuOpen: () => false,
     phase: () => phase,
   } as unknown as InputHost;
@@ -186,5 +186,16 @@ describe('createTilt', () => {
     expect(s.inputs[0].axis).toBe(0);
     s.raw(0, 20); s.t.poll();
     expect(s.inputs[0].axis).toBe(1);
+  });
+  it('Turnier: Sensor steuert nur die Tilt-Seite, bei Konflikt nur Seite 1', () => {
+    const s = setup({ devs: ['touch', 'tilt'], phase: 'play', tournament: true });
+    s.inputs[0].axis = 0.4;
+    s.angle(0); s.angle(30); s.t.poll();
+    expect(s.inputs[0].axis).toBe(0.4);
+    expect(s.inputs[1].axis).toBe(1);
+    const c = setup({ devs: ['tilt', 'tilt'], phase: 'play', tournament: true });
+    c.angle(0); c.angle(30); c.t.poll();
+    expect(c.inputs[0].axis).toBe(1);
+    expect(c.inputs[1].axis).toBe(0);
   });
 });

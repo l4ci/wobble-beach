@@ -45,11 +45,11 @@ describe('separateDevices (two humans never share a keyboard)', () => {
     separateDevices(d, 0);
     expect(d).toEqual(['touch', 'touch']);
   });
-  it('lets two tilt sides coexist (fall back to touch with two humans)', () => {
+  it('two tilt sides share one sensor: the other side is displaced to touch', () => {
     const d: Device[] = ['tilt', 'tilt'];
     separateDevices(d, 0);
-    expect(d).toEqual(['tilt', 'tilt']);
-  });
+    expect(d).toEqual(['tilt', 'touch']);
+});
   it('leaves distinct devices alone', () => {
     const d: Device[] = ['mouse', 'arrows'];
     separateDevices(d, 1);

@@ -1,7 +1,7 @@
 import { BLOB_R_LOW, W } from '../config/constants';
 import { view } from '../render/view';
 import { beep } from '../audio/context';
-import { mousePlayer, pointerControlled, usesTilt, usesTouch } from './devices';
+import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './devices';
 import type { Sticks } from './stick';
 import type { InputCore } from './types';
 
@@ -38,8 +38,8 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       return;
     }
     // Neigung (#132): kein Stick, jeder Tipp auf die eigene Feldhälfte springt (Turnier: nur die Tilt-Seite; lokaler Coop kennt kein 'tilt')
-    const tiltSide = twoHumans() ? (leftHalf ? 0 : 1) : 0;
-    if (e.pointerType !== 'mouse' && usesTilt(host.env, tiltSide)) { sides[tiltSide].extra.add(e.pointerId); pressJump(tiltSide, e.clientX, e.clientY); return; }
+    const tiltSide = tiltTapSide(host.env, leftHalf);
+    if (e.pointerType !== 'mouse' && tiltSide >= 0) { sides[tiltSide].extra.add(e.pointerId); pressJump(tiltSide, e.clientX, e.clientY); return; }
     if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
     if (!twoHumans()) {
       if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }

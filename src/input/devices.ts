@@ -31,3 +31,8 @@ export function mousePlayer(env: DeviceEnv): number {
 /** Ein menschlicher Spieler steuert per Zeiger (Maus, Touch, Alle Geräte): der Klick ist Steuereingabe */
 export function pointerControlled(env: DeviceEnv): boolean { return mousePlayer(env) >= 0 || usesTouch(env, 0) || usesTouch(env, 1) || usesTilt(env, 0) || usesTilt(env, 1); }
 export function withPads(env: DeviceEnv, pad: (i: number) => boolean): DeviceEnv { return { ...env, pad }; }
+/** Seite, deren Tilt-Steuerung ein Tipp auf die Feldhälfte auslöst, sonst -1 (Einzelspieler: ganze Fläche = Seite 0). */
+export function tiltTapSide(env: DeviceEnv, leftHalf: boolean): number {
+  const side = env.twoHumans() ? (leftHalf ? 0 : 1) : 0;
+  return usesTilt(env, side) ? side : -1;
+}
