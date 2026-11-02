@@ -46,6 +46,7 @@ export function createSticks(core: InputCore) {
     const sd = sides[si];
     sd.stickId = e.pointerId; sd.ox = e.clientX; sd.oy = e.clientY; sd.jumpArmed = true; sd.stickHeld = false; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
     sticks[si].style.left = e.clientX + 'px'; sticks[si].style.top = e.clientY + 'px';
+    sticks[si].classList.toggle('tj-stick', host.touchJump() === 'stick');
     sticks[si].classList.add('active'); stickMove(si, e);
   }
   function stickRelease(si: number): void {
