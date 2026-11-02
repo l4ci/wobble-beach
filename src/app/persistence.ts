@@ -24,4 +24,8 @@ export function saveProfile(): void { reportSave(repo.saveProfiles(S.profiles, S
 export function saveStatsOf(id: string): void { const st = S.stats[id]; if (st) reportSave(repo.saveStats(id, st)); }
 export const collectSettings = () => collectSettingsFor(app, audio);
 function tourSeeds() { return tour.players.map(p => ({ name: p.name, color: p.color, device: p.device, profileId: p.profileId || null })); }
-export function saveSettings(): void { reportSave(repo.saveSettings(collectSettings(), tourSeeds())); }
+export function saveSettings(): Promise<SaveResult> {
+  const saved = repo.saveSettings(collectSettings(), tourSeeds());
+  reportSave(saved);
+  return saved;
+}

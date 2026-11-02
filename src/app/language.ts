@@ -27,9 +27,15 @@ export function installLanguageEffects(d: { rerenderVisible(): void; doc?: Docum
   return onLangChange(() => { applyDocumentLanguage(doc); applyI18n(doc); d.rerenderVisible(); });
 }
 
-/** Umschalter in den Einstellungen: Wahl in der Session merken und speichern, dann wechseln (die Effekte folgen über `onLangChange`). */
-export function createSetLanguage(d: { session: { lang: Lang | null }; saveSettings(): void }): (lang: Lang) => void {
-  return lang => { d.session.lang = lang; d.saveSettings(); setLang(lang); };
+/** Publish only after the queued save settles, so a reload after the visible change retains the choice. */
+export function createSetLanguage(d: { session: { lang: Lang | null }; saveSettings(): Promise<unknown> }): (lang: Lang) => Promise<void> {
+  let generation = 0;
+  return async lang => {
+    const current = ++generation;
+    d.session.lang = lang;
+    await d.saveSettings();
+    if (current === generation) setLang(lang);
+  };
 }
 
 /** Sprache setzen (Browser-Erkennung beim Start, gespeicherte Wahl nach dem Laden, Umschalter). */

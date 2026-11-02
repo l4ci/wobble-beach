@@ -154,6 +154,34 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
 
 test.describe('language', () => {
   test.use({ locale: 'en-US' });
+  test('language selection waits for a pending storage lock before publishing the change @desktop', async ({ page }) => {
+    await page.goto(BUILD);
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await shown(page, '#m-onboard');
+    await page.fill('#ob-name', 'Queued language');
+    await page.click('#ob-go');
+    await shown(page, '#m-step1');
+    await page.click('#m-settings1');
+    await shown(page, '#m-settings');
+    await page.evaluate(() => new Promise<void>(acquired => {
+      void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(release => {
+        (window as unknown as { releaseLanguageLock: () => void }).releaseLanguageLock = release;
+        acquired();
+      }));
+    }));
+    try {
+      await page.locator('.chip', { hasText: 'Deutsch' }).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await page.evaluate(() => (window as unknown as { releaseLanguageLock: () => void }).releaseLanguageLock());
+      await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    } finally {
+      await page.evaluate(() => (window as unknown as { releaseLanguageLock?: () => void }).releaseLanguageLock?.()).catch(() => {});
+    }
+  });
+
   test('English browser starts English; the switch applies at once and survives a reload @desktop', async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(BUILD);
