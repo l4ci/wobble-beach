@@ -8,7 +8,7 @@ export interface QuickBarModel {
   visible: boolean;
   /** Plain text: the opponent's name is theirs to choose, the bar writes it with `textContent`. */
   text: string;
-  /** A match was found and this side can start it (the host). */
+  /** A match was found: this side's player can say yes (either role; the match starts when both did). */
   canPlay: boolean;
 }
 
@@ -18,7 +18,7 @@ export function quickBarModel(mode: string, v: OnlineView): QuickBarModel {
   if (mode === 'online' || !conn.quick || !conn.background) return { visible: false, text: '', canPlay: false };
   if (conn.acceptLeft === null) return { visible: true, text: t('online.bar.searching'), canPlay: false };
   const host = conn.role === 'host';
-  return { visible: true, text: t('online.bar.found', { name: v.cosmetics[host ? 1 : 0].name, n: conn.acceptLeft }), canPlay: host };
+  return { visible: true, text: t('online.bar.found', { name: v.cosmetics[host ? 1 : 0].name, n: conn.acceptLeft }), canPlay: true };
 }
 
 const HTML = `<div id="online-quick-bar" hidden>

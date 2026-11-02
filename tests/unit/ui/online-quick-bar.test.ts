@@ -16,8 +16,8 @@ describe('quickBarModel', () => {
   it('shows the opponent and the seconds left on a match found; the host can play', () => {
     expect(quickBarModel('bot', view({ phase: 'found', acceptLeft: 12 }))).toMatchObject({ visible: true, text: 'Ben · 12 s', canPlay: true });
   });
-  it('names the host to the guest, who cannot start', () => {
-    expect(quickBarModel('bot', view({ phase: 'found', role: 'guest', acceptLeft: 9 }))).toMatchObject({ text: 'Ann · 9 s', canPlay: false });
+  it('names the host to the guest, who can say yes too', () => {
+    expect(quickBarModel('bot', view({ phase: 'found', role: 'guest', acceptLeft: 9 }))).toMatchObject({ text: 'Ann · 9 s', canPlay: true });
   });
   it('is invisible in the online match and without a background search', () => {
     expect(quickBarModel('online', view()).visible).toBe(false);

@@ -7,7 +7,7 @@ import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/n
 import type { NetMsg } from '../../../src/net/protocol';
 import { startOnline } from '../../../src/game/online';
 import { onlineMatchLog } from '../../../src/game/online-log';
-import { handChannel } from '../net/fake-channel';
+import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
 interface Attempt { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }
@@ -127,6 +127,7 @@ describe('quick match', () => {
     const hello = ch.sent[0] as Extract<NetMsg, { t: 'hello' }>;
     ch.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
     for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    ch.deliver({ t: 'accept' });   // the guest side wants the match
     await flush();
     return { ...t, link, ch };
   }
@@ -335,7 +336,10 @@ describe('quick match in the background (issue 205)', () => {
     await vi.advanceTimersByTimeAsync(5_000);
     expect(conn(app).acceptLeft).toBe(10);
     expect(ch.sent.some(m => m.t === 'start')).toBe(false);
-    svc.start();
+    svc.start();   // our yes; the other side's player has not answered yet
+    expect(ch.sent.some(m => m.t === 'start')).toBe(false);
+    expect(app.session.mode).toBe('bot');
+    ch.deliver({ t: 'accept' });
     expect(ch.sent.some(m => m.t === 'start')).toBe(true);
     expect(app.session.mode).toBe('online');
     expect(app.session.online.prevMode).toBe('bot');
@@ -402,6 +406,7 @@ describe('quick match in the background (issue 205)', () => {
     const ch = link.channel as ReturnType<typeof handChannel>;
     ch.deliver({ t: 'welcome', cosmetics: (ch.sent[0] as Extract<NetMsg, { t: 'hello' }>).cosmetics });
     for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    ch.deliver({ t: 'accept' });
     await flush();
     expect(conn(t.app).phase).toBe('found');
     await vi.advanceTimersByTimeAsync(1500);
@@ -417,5 +422,74 @@ describe('quick match in the background (issue 205)', () => {
     expect(conn(app)).toMatchObject({ phase: 'idle', background: false, acceptLeft: null, quick: false });
     await vi.advanceTimersByTimeAsync(30_000);
     expect(t.sockets).toHaveLength(1);
+  });
+});
+
+describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
+  /** Two real services over one fake link with 200-300 ms per hop (the handshake takes seconds); `host` waits, `guest` joins its room. */
+  function pair(bg: { host?: boolean; guest?: boolean } = {}) {
+    const link = fakeChannelLink({ seed: 7, minLatency: 2, maxLatency: 3, jitter: 0 });
+    const make = (seed: number) => {
+      const attempts: Attempt[] = [];
+      const app: AppState = createAppState({ rng: seededRng(seed), ballStyleCount: 14 });
+      const svc: OnlineService = createOnlineService({
+        app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {},
+        download() {}, startBot: () => { app.session.mode = 'bot'; }, notify() {},
+        net: {
+          connectSignaling: () => fakeSignaling(),
+          connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
+        },
+      });
+      return { app, svc, attempts, c: app.session.online.conn };
+    };
+    const host = make(1), guest = make(11);
+    const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host') });
+    /** Time passes in 100 ms steps; the link delivers once per step. */
+    const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
+    host.svc.quick(); guest.svc.quick();
+    if (bg.host) host.svc.playBotWhileWaiting();
+    if (bg.guest) guest.svc.playBotWhileWaiting();
+    host.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
+    guest.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    host.attempts[0]!.resolve(peerLink(0));
+    guest.attempts[0]!.resolve(peerLink(1));
+    return { host, guest, run };
+  }
+
+  it('a background guest keeps its bot match until its own SPIELEN, then both start together', async () => {
+    const { host, guest, run } = pair({ guest: true });
+    await run(6_000);
+    expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
+    expect(guest.c.acceptLeft).not.toBeNull();
+    expect(host.app.session.mode).not.toBe('online');
+    expect(guest.app.session.mode).toBe('bot');
+    await run(5_000);
+    expect(host.app.session.mode).not.toBe('online');
+    guest.svc.start();
+    await run(1_000);
+    expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
+    expect(guest.app.session.online.prevMode).toBe('bot');
+  });
+
+  it('a background guest without an answer keeps the bot match and searches again', async () => {
+    const { host, guest, run } = pair({ guest: true });
+    await run(25_000);
+    expect(guest.app.session.mode).toBe('bot');
+    expect(host.app.session.mode).not.toBe('online');
+    expect(guest.attempts).toHaveLength(2);
+    expect(guest.c.background).toBe(true);
+  });
+
+  it('a foreground guest still waits when the background host says yes near the end of its window', async () => {
+    const { host, guest, run } = pair({ host: true });
+    await run(2_000);
+    for (let i = 0; i < 100 && host.c.phase !== 'found'; i++) await run(100);
+    expect(host.c.phase).toBe('found');
+    await run(host.c.acceptLeft! * 1000 - 1_500);   // almost the whole advertised window
+    expect(host.c.acceptLeft).toBeLessThanOrEqual(2);
+    expect(guest.c.phase).toBe('found');
+    host.svc.start();
+    await run(1_000);
+    expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
   });
 });
