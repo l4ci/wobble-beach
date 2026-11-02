@@ -1908,4 +1908,74 @@ describe('SyncingRepository across tabs', () => {
     expect(sync.keys.sort()).toEqual(['stats:p1', 'streak:1']);
     expect(await a.repo.loadStreak(1)).toEqual({ cur: 2, best: 2 });
   });
+
+  /** Held-response scenarios: tab A pushes and waits for the reply while tab B (stamping at `bAt`) saves the same document. */
+  async function heldPush(bAt: number, serverDoc?: SyncDoc) {
+    const meta = mapKv();
+    const lock = mutex();
+    const transport = new MemoryTransport();
+    const a = tabWith(meta, lock, transport), b = tabWith(meta, lock, new MemoryTransport());
+    b.env.now = bAt;
+    if (serverDoc) transport.put(serverDoc);
+    await a.repo.saveStreak(1, { cur: 1, best: 1 });
+    let release!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    let held!: () => void;
+    const reached = new Promise<void>(r => { held = r; });
+    transport.duringPush = async () => { held(); await gate; };
+    const pushing = a.repo.flush();
+    await reached; // the request is out, the reply is held
+    expect((await b.repo.saveStreak(1, { cur: 2, best: 2 })).ok).toBe(true);
+    release();
+    await pushing;
+    transport.duringPush = null;
+    return { meta, a, b, transport };
+  }
+  const tabWith = (meta: MapKv, exclusive: <T>(fn: () => Promise<T>) => Promise<T>, transport: MemoryTransport) => {
+    const inner = new MemoryRepository(gid, meta);
+    const env = new FakeEnv();
+    return { inner, env, repo: new SyncingRepository(inner, meta, transport, { clock: env.clock, schedule: env.schedule, exclusive }) };
+  };
+
+  it('an acknowledgement does not erase the mark and stamp another tab wrote for the same document meanwhile', async () => {
+    const { meta, a, transport } = await heldPush(2000);
+    expect(JSON.parse(meta.m.get('bv.sync')!).keys).toEqual(['streak:1']); // B's newer save is still to go out
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['streak:1']).toMatchObject({ t: 2000 });
+    await a.repo.flush();
+    expect(transport.server.get('streak:1')).toMatchObject({ body: { cur: 2, best: 2 }, updatedAt: 2000 });
+    expect(JSON.parse(meta.m.get('bv.sync')!).keys ?? []).toEqual([]);
+  });
+
+  it('an adoption of a rejected push does not overwrite a newer save of another tab', async () => {
+    const { meta, a, transport } = await heldPush(9000, { key: 'streak:1', body: { cur: 7, best: 7 }, updatedAt: 5000 });
+    expect(await a.repo.loadStreak(1)).toEqual({ cur: 2, best: 2 }); // B's newer body stands
+    expect(JSON.parse(meta.m.get('bv.sync')!).keys).toEqual(['streak:1']);
+    await a.repo.flush();
+    expect(transport.server.get('streak:1')).toMatchObject({ body: { cur: 2, best: 2 }, updatedAt: 9000 });
+  });
+
+  it('every bv.sync mutation (seed, pull cursor, push, acknowledgement, adoption, reset) holds the shared lock', async () => {
+    const meta = mapKv();
+    const violations: string[] = [];
+    let holding = 0;
+    let tail: Promise<unknown> = Promise.resolve();
+    const exclusive = <T>(fn: () => Promise<T>): Promise<T> => { const r = tail.then(async () => { holding++; try { return await fn(); } finally { holding--; } }); tail = r.catch(() => {}); return r; };
+    const { get, set, remove } = meta;
+    meta.set = (k, v) => { if (k === 'bv.sync' && holding === 0) violations.push(`set ${k}`); set(k, v); };
+    meta.remove = k => { if (k === 'bv.sync' && holding === 0) violations.push(`remove ${k}`); remove(k); };
+    void get;
+    const transport = new MemoryTransport();
+    transport.pageSize = 1;
+    transport.put({ key: 'streak:0', body: { cur: 3, best: 3 }, updatedAt: 4000 });
+    transport.put({ key: 'streak:1', body: { cur: 4, best: 4 }, updatedAt: 4000 });
+    transport.put({ key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 99999 }); // newer than the local one: its push is rejected
+    const t = tabWith(meta, exclusive, transport);
+    await t.repo.saveStreak(2, { cur: 1, best: 1 });
+    await t.repo.saveProfiles([profile('p1')], 'p1');
+    await t.repo.start(); // seed, paged pull with cursor, push, acknowledgement, adoption
+    await t.repo.reset();
+    expect(JSON.parse(meta.m.get('bv.sync') ?? '{}').cursor).toBeUndefined();
+    expect(violations).toEqual([]);
+    expect(transport.pulls.length).toBeGreaterThan(1); // the cursor path ran
+  });
 });

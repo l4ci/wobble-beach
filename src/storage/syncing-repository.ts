@@ -285,12 +285,16 @@ export class SyncingRepository implements SaveRepository {
       const page = await this.transport.pull(this.cursor);
       for (const doc of page.docs) if (!(await this.merge(doc))) return;
       if (page.docs.length === 0 || page.cursor <= this.cursor) return;
-      let stored = 0;
-      // Another tab may have advanced the cursor meanwhile: never write a smaller one over it.
-      const durable = this.update(rest => {
-        stored = typeof rest.cursor === 'number' && Number.isSafeInteger(rest.cursor) ? rest.cursor : 0;
-        rest.cursor = Math.max(stored, page.cursor);
+      // Another tab may have advanced the cursor meanwhile: never write a smaller one over it. Under the shared lock.
+      const stored = await this.serial(async () => {
+        let seen = 0;
+        const ok = this.update(rest => {
+          seen = typeof rest.cursor === 'number' && Number.isSafeInteger(rest.cursor) ? rest.cursor : 0;
+          rest.cursor = Math.max(seen, page.cursor);
+        });
+        return ok ? seen : null;
       });
+      const durable = stored !== null;
       if (!durable) return; // not durable: the page is replayed next boot
       this.cursor = Math.max(stored, page.cursor);
     }
@@ -605,11 +609,14 @@ export class SyncingRepository implements SaveRepository {
   private async settle(sent: Map<DocKey, number>, reply: PushResult): Promise<boolean> {
     const answered = new Set<DocKey>();
     let adoptedAll = true;
-    for (const key of reply.accepted) {
-      answered.add(key);
-      this.dropIfUnchanged(key, sent.get(key));
-      // An acknowledged tombstone keeps its confirmed 'del' stamp: it is the deletion version a delayed pull is compared to.
-    }
+    for (const key of reply.accepted) answered.add(key);
+    // Under the shared lock, after memory took over what other pages wrote during the request: a key another page saved
+    // meanwhile has a new stamp, hence a new mark version, and stays marked. An acknowledged tombstone keeps its confirmed
+    // 'del' stamp: it is the deletion version a delayed pull is compared to.
+    await this.serial(async () => {
+      for (const key of reply.accepted) this.dropIfUnchanged(key, sent.get(key));
+      this.writeOutbox();
+    });
     for (const candidate of reply.rejected) {
       const server = validateDoc(candidate);
       if (!server) continue;
@@ -628,7 +635,7 @@ export class SyncingRepository implements SaveRepository {
       });
       if (!ok) adoptedAll = false;
     }
-    this.writeOutbox();
+    await this.serial(async () => { this.writeOutbox(); }); // persists the adoptions' dropped marks
     if (!adoptedAll) return false;
     for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && !this.deferred.has(key) && this.dirty.get(key) === v) return false;
     return true;
