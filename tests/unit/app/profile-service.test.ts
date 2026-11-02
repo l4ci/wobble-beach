@@ -27,6 +27,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 import { app, repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
 import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
+import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
 import { nextMatch, startRun } from '../../../src/tournament/run';
@@ -131,6 +132,62 @@ describe('match end through the host path (profile-service + MemoryRepository)',
 
 describe('online statistics count the played rules, not the local settings', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
+
+  it('222 forfeit stats without rewards', async () => {
+    const recordForfeit = (profileService as Partial<{ recordProfileForfeit: (winner: number) => void }>).recordProfileForfeit;
+    expect(recordForfeit).toBeTypeOf('function');
+    if (!recordForfeit) return;
+
+    for (const side of [0, 1] as const) {
+      for (const winner of [0, 1] as const) {
+        const opponent = createProfile({ name: 'Opponent', color: 'Pink', device: 'arrows', country: 'DE' } as Parameters<typeof createProfile>[0]);
+        const mine = createProfile({ name: 'Mine', color: 'Blau', device: 'wasd', country: 'DE' } as Parameters<typeof createProfile>[0]);
+        S.mode = 'online'; S.online.side = side;
+        S.coopProf = side === 0 ? [mine.id, opponent.id] : [opponent.id, mine.id];
+        Object.assign(S.stats[mine.id], { games: 9, wins: 4, losses: 5, streak: 3, bestStreak: 7, xp: 99, gold: 111, points: 60, seconds: 123 });
+        await repo.saveStats(mine.id, S.stats[mine.id]);
+        await repo.saveStats(opponent.id, S.stats[opponent.id]);
+        const before = structuredClone(S.stats[mine.id]);
+        const opponentBefore = structuredClone(S.stats[opponent.id]);
+        const profilesBefore = structuredClone(S.profiles);
+        const storedProfilesBefore = await repo.loadProfiles();
+        const awardsBefore = S.lastAwards;
+        vi.mocked(toast).mockClear();
+        const saveStats = vi.spyOn(repo, 'saveStats');
+        const saveProfiles = vi.spyOn(repo, 'saveProfiles');
+
+        recordForfeit(winner);
+
+        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side) };
+        expect(S.stats[mine.id]).toEqual(expected);
+        expect(await repo.loadStats(mine.id)).toEqual(expected);
+        expect(saveStats).toHaveBeenCalledTimes(1);
+        expect(saveStats).toHaveBeenCalledWith(mine.id, expected);
+        expect(saveProfiles).not.toHaveBeenCalled();
+        expect(S.stats[opponent.id]).toEqual(opponentBefore);
+        expect(await repo.loadStats(opponent.id)).toEqual(opponentBefore);
+        expect(S.profiles).toEqual(profilesBefore);
+        expect(await repo.loadProfiles()).toEqual(storedProfilesBefore);
+        expect(S.lastAwards).toBe(awardsBefore);
+        await afterToasts();
+        expect(toast).not.toHaveBeenCalled();
+
+        saveStats.mockClear();
+        S.mode = 'bot';
+        recordForfeit(winner);
+        S.mode = 'online';
+        recordForfeit(-1);
+        recordForfeit(2);
+        expect(saveStats).not.toHaveBeenCalled();
+        expect(S.stats[mine.id]).toEqual(expected);
+        S.profile = null;
+        recordForfeit(winner);
+        expect(saveStats).not.toHaveBeenCalled();
+        vi.restoreAllMocks();
+      }
+    }
+    S.mode = 'bot';
+  });
 
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
     const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);

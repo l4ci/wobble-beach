@@ -6,7 +6,7 @@ import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
-import { bumpSecret, recordProfileSide, recordTournament } from '../profile/stats';
+import { bumpSecret, recordForfeitSide, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
@@ -180,6 +180,15 @@ function playedRules(): { turbo: boolean; setsMode: 1 | 3 } {
   if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode };
   const r = S.online.rules;
   return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1 };
+}
+
+/** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
+export function recordProfileForfeit(winIdx: number): void {
+  if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
+  const side = S.online.side, p = onlineProfileAt(S, side);
+  if (!p) return;
+  recordForfeitSide(statsOf(p), side, winIdx);
+  saveStatsOf(p.id);
 }
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {

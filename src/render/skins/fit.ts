@@ -27,3 +27,72 @@ export function fitViolations(drawn: Box | null, frame: Box, tol = 1): string[] 
   over('oben', frame.y0 - drawn.y0); over('unten', drawn.y1 - frame.y1);
   return out;
 }
+
+/** Raster conventions shared by the sheet's pure measurements (independent of Canvas). */
+export const MASK_ALPHA_THRESHOLD = 40;
+export const COLOR_RGB_L1_THRESHOLD = 30;
+
+export interface MirrorMetric { xorPixels: number; unionPixels: number; fraction: number }
+export interface ColorChangeMetric { changedPixels: number; basePixels: number; fraction: number }
+export interface OverlapMetric { intersectionPixels: number; referencePixels: number; fraction: number }
+
+function validateRasterPair(first: Uint8ClampedArray, second: Uint8ClampedArray): void {
+  if (first.length !== second.length) throw new Error('Raster buffers must have the same length');
+  if (first.length === 0) throw new Error('Raster buffers are empty');
+  if (first.length % 4 !== 0) throw new Error('Raster buffers must contain complete RGBA pixels');
+}
+
+function requireMask(pixels: number, name: string): void {
+  if (pixels === 0) throw new Error(`${name} has an empty alpha mask (alpha > ${MASK_ALPHA_THRESHOLD})`);
+}
+
+/** Caller registers both rasters to the same anchor/phase and horizontally mirrors the left raster. */
+export function mirrorMetric(alignedRight: Uint8ClampedArray, alignedMirroredLeft: Uint8ClampedArray): MirrorMetric {
+  validateRasterPair(alignedRight, alignedMirroredLeft);
+  let rightPixels = 0, leftPixels = 0, xorPixels = 0, unionPixels = 0;
+  for (let i = 3; i < alignedRight.length; i += 4) {
+    const right = alignedRight[i] > MASK_ALPHA_THRESHOLD;
+    const left = alignedMirroredLeft[i] > MASK_ALPHA_THRESHOLD;
+    if (right) rightPixels++;
+    if (left) leftPixels++;
+    if (right || left) unionPixels++;
+    if (right !== left) xorPixels++;
+  }
+  requireMask(rightPixels, 'Right raster');
+  requireMask(leftPixels, 'Mirrored left raster');
+  return { xorPixels, unionPixels, fraction: xorPixels / unionPixels };
+}
+
+/** RGB differences are sampled only at opaque base pixels; variant-only area never enlarges the denominator. */
+export function colorChangeMetric(base: Uint8ClampedArray, variant: Uint8ClampedArray): ColorChangeMetric {
+  validateRasterPair(base, variant);
+  let basePixels = 0, variantPixels = 0, changedPixels = 0;
+  for (let i = 0; i < base.length; i += 4) {
+    if (variant[i + 3] > MASK_ALPHA_THRESHOLD) variantPixels++;
+    if (base[i + 3] <= MASK_ALPHA_THRESHOLD) continue;
+    basePixels++;
+    const distance = Math.abs(base[i] - variant[i])
+      + Math.abs(base[i + 1] - variant[i + 1]) + Math.abs(base[i + 2] - variant[i + 2]);
+    if (distance > COLOR_RGB_L1_THRESHOLD) changedPixels++;
+  }
+  requireMask(basePixels, 'Base raster');
+  requireMask(variantPixels, 'Variant raster');
+  return { changedPixels, basePixels, fraction: changedPixels / basePixels };
+}
+
+/** Intersection divided by reference area. An empty visible subject is valid; an empty reference is not. */
+export function overlapMetric(subject: Uint8ClampedArray, reference: Uint8ClampedArray): OverlapMetric {
+  validateRasterPair(subject, reference);
+  let intersectionPixels = 0, referencePixels = 0;
+  for (let i = 3; i < reference.length; i += 4) {
+    if (reference[i] <= MASK_ALPHA_THRESHOLD) continue;
+    referencePixels++;
+    if (subject[i] > MASK_ALPHA_THRESHOLD) intersectionPixels++;
+  }
+  requireMask(referencePixels, 'Reference raster');
+  return { intersectionPixels, referencePixels, fraction: intersectionPixels / referencePixels };
+}
+
+export function mirrorFails(fraction: number): boolean { return fraction >= 0.03; }
+export function colorChangeFails(fraction: number): boolean { return fraction <= 0.30; }
+export function faceOverlapFails(fraction: number): boolean { return fraction > 0.02; }

@@ -61,6 +61,10 @@ export const enOnline = {
   // ----- pause and lost link -----
   'online.pause.reconnecting': 'Connection lost – {n} s left',
   'online.pause.remote': 'Opponent paused ({why})',
+  'online.pause.local': 'You paused',
+  'online.pause.countdown': 'Match ends automatically in {n} s',
+  'online.pause.remaining': 'Your pause budget: {n} s',
+  'online.pause.end': 'End match and claim win',
   'online.pause.focus': 'switched away',
   'online.pause.menu': 'menu',
   // ----- match end -----
@@ -71,5 +75,8 @@ export const enOnline = {
   'online.msg.abandoned': 'The pause ran too long. The match ended without a result.',
   'online.msg.disconnected': 'The connection dropped. The match ended without a result.',
   'online.msg.left': 'Your opponent gave up. The match ended without a result.',
+  'online.msg.forfeit': 'The pause ran too long. {name} wins the match.',
+  'online.msg.scoreless': 'The interruption before the first point ran too long. The match ends without a result.',
+  'online.msg.simultaneous': 'Both pause deadlines expired. The match ends without a result.',
   'online.msg.desync': 'The game states diverged (tick {tick}). The match was ended.',
 } as const satisfies Record<keyof typeof deOnline, Msg>;
