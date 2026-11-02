@@ -15,6 +15,7 @@ import { setCameraTarget, stepCamera, resetCamera, cameraForScreen, retargetWard
 import { GROUND } from '../config/constants';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
+import { daytimeLook, sunPosition } from '../render/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
 import { resolveSkin } from '../render/skins/registry';
 import type { Skin } from '../render/skins/types';
@@ -77,7 +78,7 @@ const sinks: EffectSinks = {
   sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
   landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
   onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
-  onNextSet: () => G.pickBallStyle(app, mathRng, BALL_STYLES.length),
+  onNextSet: () => { G.pickBallStyle(app, mathRng, BALL_STYLES.length); G.pickSetDaytime(app, mathRng); },
   onMatchRestarted: () => G.onMatchRestarted(app, deps),
   onTournamentDue: () => showTournament(),
 };
@@ -111,7 +112,7 @@ installDebugHook(location.search, createDebugApi(S), window);
 // ---------- Zeichnen ----------
 function buildScene(): Scene {
   return {
-    view, match, rng: mathRng, fx, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
+    view, match, rng: mathRng, fx, daytime: S.daytime, ballStyle: BALL_STYLES[S.ballStyle], look: inputApi.look,
     faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
     rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
     hud,
@@ -189,14 +190,17 @@ const inputApi = attachInput({
   sceneClick,
   sceneFxAt,
 });
+/** Sonne der aktuellen Tageszeit als Klickziel (null bei Nacht). */
+function sunHit(): { x: number; y: number } | undefined { return sunPosition(daytimeLook(S.daytime), view.y0) ?? undefined; }
+function sunFx(): typeof fx { return sunHit() ? fx : { ...fx, sun: false }; }
 function sceneFxAt(clientX: number, clientY: number, ground: boolean): void {
-  sceneFx(fxState, mathRng, { fx, viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, blobs, clouds: CLOUDS }, (clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
+  sceneFx(fxState, mathRng, { fx: sunFx(), sunPos: sunHit(), viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, blobs, clouds: CLOUDS }, (clientX - view.ox) / view.s, (clientY - view.oy) / view.s, ground);
 }
 // Klick-Ziele in der Szene (Weltkoordinaten)
 function sceneClick(clientX: number, clientY: number): void {
   if (!S.profile || menu.menuOpen()) return;
   const wx = (clientX - view.ox) / view.s, wy = (clientY - view.oy) / view.s;
-  const hit = hitTestScene(wx, wy, { sunOn: fx.sun, viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, gimmicks });
+  const hit = hitTestScene(wx, wy, { sunOn: fx.sun && sunHit() !== null, sunPos: sunHit() ?? undefined, viewY0: view.y0, phase: match.phase, ball, ballR: S.ballR, gimmicks });
   if (!hit) return;
   secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
 }

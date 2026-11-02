@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Daytime } from '../../src/data/daytime';
 import { PRESETS } from './presets';
 
 declare global {
@@ -15,6 +16,8 @@ export interface Scenario {
   compare: 'legacy' | 'ref';
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
+  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon' = Legacy-Stand, damit die Szenarien nicht vom Zufall abhängen. */
+  daytime?: Daytime;
   run(page: Page): Promise<void>;
 }
 
@@ -233,6 +236,16 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 100);
     },
   },
+  // Tageszeiten (Issue #166): Schatten, Sonnenstand, Nachtmodus mit Mond und Sternen
+  ...(['dawn', 'dusk', 'night', 'deepnight'] as const).map((daytime): Scenario => ({
+    name: `canvas-play-${daytime}`, preset: 'twoPlayersScenery', viewport: 'desktop', compare: 'ref', daytime,
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await tick(page, 1);
+    },
+  })),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
     const sfx = viewport === 'mobile' ? '-mobile' : '';
     return [{
