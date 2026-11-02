@@ -36,6 +36,8 @@ export interface EffectSinks {
   sandSpray(x: number, n: number, big: boolean): void;
   /** A blob touched the ground at x: nearby gimmicks (sandcastle) react in the same tick. */
   landNear(x: number): void;
+  /** A peer-agreed pause forfeiture: W/L only, never complete-match rewards. */
+  onOnlineForfeit?(winner: Side): void;
   onGameOver(winner: Side): void;
   /** After `hud.zoomFx = null`: the host picks the next ball style. */
   onNextSet(): void;

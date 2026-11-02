@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOnlineService, HOST_WAIT_MS, type OnlineService } from '../../../src/app/online-service';
+import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import type { NetMsg } from '../../../src/net/protocol';
-import { startOnline } from '../../../src/game/online';
+import { checkDeadlines, pauseOnline, reconnectDeadline, startOnline } from '../../../src/game/online';
 import { onlineMatchLog } from '../../../src/game/online-log';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
@@ -14,6 +14,7 @@ interface Attempt { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: 
 
 function fakeLink() {
   const cbs: Array<() => void> = [];
+  const closeHistory: Array<() => void> = [];
   const channel = handChannel(), listen = channel.onMessage;
   const subscriptions: Array<ReturnType<typeof vi.fn<() => void>>> = [];
   channel.onMessage = cb => {
@@ -25,9 +26,10 @@ function fakeLink() {
     channel, subscriptions,
     // Deliberately synchronous, like a transport closing while a transition is running.
     close: vi.fn(() => { for (const cb of cbs.splice(0)) cb(); }),
-    onClose(cb: () => void) { cbs.push(cb); return () => {}; },
+    onClose(cb: () => void) { cbs.push(cb); closeHistory.push(cb); return () => {}; },
     pairType: (): Promise<'host'> => Promise.resolve('host'),
     drop() { for (const cb of cbs.splice(0)) cb(); },
+    lateClose() { for (const cb of closeHistory) cb(); },
   };
 }
 
@@ -46,18 +48,53 @@ function setup(download: (name: string, text: string) => void = () => {}) {
 }
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
-/** A guest session whose match ended `disconnected`: the link is dead, the signaling socket is still in the room. */
-async function disconnectedGuest() {
+/** A real guest match, with transport and game observing the same link. */
+async function liveGuest() {
   const t = setup();
   t.svc.join('ABCD');
   t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
   const link = fakeLink();
   t.attempts[0]!.resolve(link);
   await flush();
-  const o = t.app.session.online;
-  o.conn.phase = 'idle'; o.phase = 'ended'; o.endReason = 'disconnected';
-  link.drop();
+  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
+  await flush();
+  link.channel.deliver({ t: 'start', delay: 3 });
+  await flush();
+  expect(t.app.session.online.phase).toBe('playing');
+  return { ...t, link };
+}
+async function reconnectingGuest() {
+  const t = await liveGuest();
+  t.link.drop();
   return t;
+}
+
+/** The host committed a scoreless terminal result, but its final commit may have been lost. */
+async function terminalHost() {
+  const t = setup();
+  t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+  t.attempts[0]!.opts.onRoom!('ABCD');
+  t.sockets[0]!.emit({ t: 'room', code: 'ABCD' });
+  const link = fakeLink();
+  t.attempts[0]!.resolve(link);
+  await flush();
+  const hello = link.channel.sent[0] as Extract<NetMsg, { t: 'hello' }>;
+  link.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+  for (let n = 0; n < 5; n++) link.channel.deliver({ t: 'pong', n });
+  await flush();
+  t.svc.start();
+  const o = t.app.session.online;
+  pauseOnline(t.app, 'menu');
+  const snapshot = link.channel.sent.filter(m => m.t === 'pause-state').at(-1) as Extract<NetMsg, { t: 'pause-state' }>;
+  link.channel.deliver({ t: 'pause-state-ack', match: o.seed, rev: snapshot.rev, seq: 0, point: false });
+  await vi.advanceTimersByTimeAsync(15_000);
+  checkDeadlines(t.app);
+  const prepare = link.channel.sent.filter(m => m.t === 'pause-prepare').at(-1) as Extract<NetMsg, { t: 'pause-prepare' }>;
+  expect(prepare).toBeDefined();
+  link.channel.deliver({ t: 'pause-accept', match: o.seed, rev: prepare.rev });
+  expect(o.phase).toBe('ended');
+  expect(o.endReason).toBe('scoreless');
+  return { ...t, link, result: prepare.result };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -118,46 +155,127 @@ describe('attempt resource ownership', () => {
   });
 });
 
-describe('rematch after disconnected', () => {
-  it('keeps waiting under the same code, however long the other side takes; only a gone room ends it', async () => {
-    const { app, svc, attempts, sockets } = await disconnectedGuest();
-    const c = app.session.online.conn;
-    svc.rematch();
-    expect(attempts).toHaveLength(2);
-    expect(attempts[1]!.opts).toMatchObject({ role: 'guest', code: 'ABCD', timeoutMs: HOST_WAIT_MS, rejoin: { reuse: true } });
-    expect(sockets).toHaveLength(1);
+describe('222 reconnect uses match deadline', () => {
+  it.each([11_000, 59_499])('retries after %i ms and recovers before the 60-second uncertain deadline', async elapsed => {
+    const { app, svc, attempts } = await reconnectingGuest();
+    await vi.advanceTimersByTimeAsync(elapsed);
     attempts[1]!.reject(new ConnectError('timeout'));
-    await vi.advanceTimersByTimeAsync(7000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(attempts).toHaveLength(3);
-    expect([c.error, c.rematch.mine]).toEqual([null, true]);
-    attempts[2]!.reject(new ConnectError('not-found'));
+    expect(attempts[2]!.opts.timeoutMs).toBe(60_000 - elapsed - 500);
+    const recovered = fakeLink();
+    attempts[2]!.resolve(recovered);
     await flush();
-    expect([c.error, c.rematch.mine]).toEqual(['room-gone', false]);
+    expect(app.session.online.phase).toBe('reconnecting');
+    recovered.channel.deliver({ t: 'pause-sync', match: app.session.online.seed, seq: 0, reason: null, point: false, serial: 0 });
+    expect(app.session.online.phase).toBe('playing');
+    expect(app.session.online.connectionAlive).toBe(true);
+    expect(recovered.close).not.toHaveBeenCalled();
+    svc.leave();
+  });
+
+  it.each([60_000, 60_001])('rejects adoption at %i ms without an intervening game tick', async elapsed => {
+    const { app, svc, attempts } = await reconnectingGuest();
+    await vi.advanceTimersByTimeAsync(elapsed);
+    const late = fakeLink();
+    attempts[1]!.resolve(late);
+    await flush();
+    expect(late.close).toHaveBeenCalledTimes(1);
+    expect(app.session.online.phase).toBe('ended');
+    expect(app.session.online.endReason).toBe('disconnected');
+    expect(app.session.online.connectionAlive).toBe(false);
+    expect(late.channel.sent.some(m => m.t === 'sync')).toBe(false);
+    svc.leave();
+  });
+});
+
+describe('222 terminal result reconnect', () => {
+  it('reconnects an ended match only to replay its committed result', async () => {
+    const { app, svc, attempts, link, result } = await terminalHost();
+    const o = app.session.online;
+    link.drop();
+    expect(attempts).toHaveLength(2);
+    expect(o.phase).toBe('ended');
+    expect(o.connectionAlive).toBe(false);
+    svc.rematch();
+    expect(o.conn.rematch.mine).toBe(false);
+    await vi.advanceTimersByTimeAsync(11_000);
+    const replay = fakeLink();
+    attempts[1]!.resolve(replay);
+    await flush();
+    expect(o.phase).toBe('ended');
+    expect(o.endReason).toBe('scoreless');
+    expect(o.connectionAlive).toBe(true);
+    expect(replay.channel.sent).toContainEqual(expect.objectContaining({ t: 'pause-sync', match: o.seed, result }));
+    replay.channel.deliver({ t: 'pause-sync', match: o.seed, seq: 0, reason: null, point: false, serial: 0, result: null });
+    expect(o.reconnectSince).toBeNull();
+    expect(o.phase).toBe('ended');
+    expect(o.control?.result).toEqual(result);
+    expect(replay.channel.sent.some(m => m.t === 'input')).toBe(false);
+    svc.leave();
+  });
+
+  it('closes a replay link arriving at the deadline while preserving the committed result', async () => {
+    const { app, svc, attempts, link } = await terminalHost();
+    const o = app.session.online;
+    link.drop();
+    expect(attempts).toHaveLength(2);
+    const deadline = reconnectDeadline(app);
+    expect(deadline).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(deadline! - o.now());
+    const late = fakeLink();
+    attempts[1]!.resolve(late);
+    await flush();
+    expect(late.close).toHaveBeenCalledTimes(1);
+    expect(o.phase).toBe('ended');
+    expect(o.endReason).toBe('scoreless');
+    expect(o.connectionAlive).toBe(false);
+    expect(late.channel.sent).toEqual([]);
+    svc.rematch();
+    expect(o.conn.rematch.mine).toBe(false);
+    svc.leave();
+  });
+});
+
+describe('rematch after disconnected', () => {
+  it.each(['left', 'disconnected'] as const)('preserves the %s reason and refuses a rematch after link loss', async reason => {
+    const { app, svc, attempts, link } = await liveGuest();
+    app.session.online.phase = 'ended';
+    app.session.online.endReason = reason;
+    link.drop();
+    expect(app.session.online.endReason).toBe(reason);
+    expect(app.session.online.connectionAlive).toBe(false);
+    svc.rematch();
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(attempts).toHaveLength(1);
+    expect(app.session.online.conn.rematch.mine).toBe(false);
+    expect(app.session.online.conn.phase).not.toBe('failed');
+    svc.leave();
   });
 });
 
 describe('the socket of a rejoin', () => {
   it('counts as a member only once the server seated it: after `full` it joins again', async () => {
-    const { svc, attempts, sockets } = await disconnectedGuest();
-    sockets[0]!.end();   // the socket dies: the rematch needs a new one
-    svc.rematch();
+    const { svc, attempts, sockets, link } = await liveGuest();
+    sockets[0]!.end();
+    link.drop();
     expect(sockets).toHaveLength(2);
     expect(attempts[1]!.opts.rejoin).toMatchObject({ reuse: false });
     attempts[1]!.reject(new ConnectError('full'));
-    await vi.advanceTimersByTimeAsync(7000);
-    expect(attempts[2]!.opts.rejoin).toMatchObject({ reuse: false });   // not a member, though open
+    await vi.advanceTimersByTimeAsync(500);
+    expect(attempts[2]!.opts.rejoin).toMatchObject({ reuse: false });
     expect(sockets).toHaveLength(2);
     sockets[1]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
     attempts[2]!.reject(new ConnectError('timeout'));
-    await vi.advanceTimersByTimeAsync(7000);
+    await vi.advanceTimersByTimeAsync(500);
     expect(attempts[3]!.opts.rejoin).toMatchObject({ reuse: true });
+    svc.leave();
   });
 });
 
 describe('a stale reconnect', () => {
   it('whose retry delay outlives the session makes no further attempt and closes nothing of the next session', async () => {
-    const { app, svc, attempts, sockets } = await disconnectedGuest();
-    svc.rematch();
+    const { app, svc, attempts, sockets } = await reconnectingGuest();
     attempts[1]!.reject(new ConnectError('timeout'));
     await flush();   // in the retry delay now
     svc.leave();
@@ -169,17 +287,39 @@ describe('a stale reconnect', () => {
     expect(sockets.at(-1)!.closeCalled).toBe(false);
     expect(app.session.online.conn.role).toBe('host');
   });
-  it('settling after the player left and started another room does not close the new room\'s socket', async () => {
-    const { app, svc, attempts, sockets } = await disconnectedGuest();
-    svc.rematch();
+  it.each(['resolve', 'reject'] as const)('a reconnect %s after replacement cannot close the new room', async outcome => {
+    const { app, svc, attempts, sockets, link } = await reconnectingGuest();
     svc.leave();
     expect(sockets[0]!.closeCalled).toBe(true);
     svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
-    expect(sockets).toHaveLength(2);
-    attempts[1]!.reject(new ConnectError('timeout'));
+    const next = fakeLink();
+    attempts[2]!.resolve(next);
+    await flush();
+    const late = fakeLink();
+    if (outcome === 'resolve') attempts[1]!.resolve(late);
+    else attempts[1]!.reject(new ConnectError('timeout'));
+    link.lateClose();
     await vi.advanceTimersByTimeAsync(2000);
+    expect(late.close).toHaveBeenCalledTimes(outcome === 'resolve' ? 1 : 0);
+    expect(next.close).not.toHaveBeenCalled();
     expect(sockets[1]!.closeCalled).toBe(false);
-    expect(app.session.online.conn.role).toBe('host');
+    expect(app.session.online.conn).toMatchObject({ role: 'host', phase: 'connecting', error: null });
+    expect(app.session.online.connectionAlive).toBe(true);
+    svc.leave();
+  });
+
+  it('a repeated close from the replaced link cannot disconnect the adopted link', async () => {
+    const { app, svc, attempts, link } = await reconnectingGuest();
+    const recovered = fakeLink();
+    attempts[1]!.resolve(recovered);
+    await flush();
+    recovered.channel.deliver({ t: 'pause-sync', match: app.session.online.seed, seq: 0, reason: null, point: false, serial: 0 });
+    link.lateClose();
+    expect(app.session.online.phase).toBe('playing');
+    expect(app.session.online.connectionAlive).toBe(true);
+    expect(attempts).toHaveLength(2);
+    expect(recovered.close).not.toHaveBeenCalled();
+    svc.leave();
   });
 });
 
@@ -290,9 +430,11 @@ describe('quick match', () => {
     const adopted = fakeLink();
     attempts[1]!.resolve(adopted);
     await flush();
+    expect(app.session.online.phase).toBe('reconnecting');
+    adopted.channel.deliver({ t: 'pause-sync', match: app.session.online.seed, seq: 0, reason: null, point: false, serial: 0 });
     expect(app.session.online.phase).toBe('playing');
-    expect(adopted.channel.sent).toContainEqual({ t: 'sync', next: 0, verified: -1, pause: null });
-    adopted.channel.deliver({ t: 'leave' }); // the match ended, the link is still open
+    expect(adopted.channel.sent).toContainEqual(expect.objectContaining({ t: 'sync', match: app.session.online.seed, next: 0, verified: -1 }));
+    adopted.channel.deliver({ t: 'leave', match: app.session.online.seed }); // the match ended, the link is still open
     expect(app.session.online.phase).toBe('ended');
     const messages = adopted.channel.sent.length;
     svc.rematch();
@@ -307,7 +449,7 @@ describe('quick match', () => {
     await flush();
     expect(app.session.online.phase).toBe('playing');
     svc.leave();
-    expect(adopted.channel.sent.at(-1)).toEqual({ t: 'leave' });
+    expect(adopted.channel.sent.at(-1)).toEqual({ t: 'leave', match: app.session.online.seed });
     expect(sockets[0]!.closeCalled).toBe(true);
     expect(adopted.close).not.toHaveBeenCalled();
     // A new attempt must not become the target of the detached link's delayed close.

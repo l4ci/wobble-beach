@@ -67,6 +67,12 @@ export interface OnlineView {
   readonly pauseRemote: 'menu' | 'focus' | null;
   /** Whole seconds left of the reconnect window. */
   readonly reconnectLeft: number;
+  /** Whole seconds until the current pause automatically ends the match. */
+  readonly pauseLeft: number;
+  /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
+  readonly pauseBudgetLeft: readonly [number, number];
+  readonly canEndPause: boolean;
+  readonly connectionAlive: boolean;
   readonly message: string;
   readonly conn: {
     readonly phase: OnlineConnPhase;
@@ -98,6 +104,8 @@ export interface OnlineActions {
   start(): void;
   /** After a match: asks for another one; it starts when both asked. */
   rematch(): void;
+  /** Ends an eligible confirmed opponent pause; eligibility is rechecked by the app. */
+  endPause(): void;
   /** Closes the room or link and forgets the match; the screens decide where to go next. */
   leave(): void;
 }
