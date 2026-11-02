@@ -1,6 +1,6 @@
 ---
 name: new-cosmetic
-description: Use when adding a new cosmetic item (hat, hair, mustache, glasses, belt, ...) to Wobble Beach, or a color variant of an existing part. Guides from description to a registered, fit-checked part with a contact sheet for the PR.
+description: Use when adding a new cosmetic item (hat, hair, mustache, glasses, belt, ...) to Wobble Beach, or a color variant of an existing part. Guides from description to a registered, fit-checked part with catalog images and a contact sheet for the PR.
 ---
 
 # Neues Cosmetic anlegen
@@ -37,7 +37,6 @@ Die Zahlen sind die Hülle der vorhandenen Teile; der neue Körperrahmen reservi
 3. `src/ui/screens/inventory.ts`: `BASE_DOT` (Punktfarbe der Basisvariante). Namen für Teil und Varianten in `src/i18n/lang/{de,en}/screens.ts` ergänzen.
 4. `src/ui/screens/shop.ts`: Icon in `PART_ICON` ergänzen.
 5. `tests/unit/render/skins-registry.test.ts`: `<id>` in die sortierte `PARTS`-Liste.
-6. `pnpm gen:docs`: schreibt `docs/mechanics/items.md` neu. Danach `pnpm gen:docs --check`.
 
 Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil des Items.
 
@@ -51,11 +50,23 @@ Ein Befehl rendert mit dem echten Zeichencode: 7 Verformungszustände (Ruhe, ges
 
 Der Befehl endet mit Exit 1 und nennt die Seite und den Überstand in px, wenn das Teil den Slot-Rahmen verlässt, nicht in `PARTS` oder `ITEMS` steht oder der Anker nicht zum Slot passt. Beheben, erneut laufen lassen.
 
-## 5. Verifikation
+## 5. Einzelbilder für den Katalog erzeugen
+
+```
+pnpm asset:item <id>
+pnpm gen:docs
+pnpm gen:docs --check
+```
+
+`asset:item` schreibt das Basis-Item und alle seine Varianten nach `docs/item-images/`; ohne Teil-ID erzeugt es den ganzen Katalog neu. Kopfform-Items funktionieren ebenfalls (z. B. `pnpm asset:item plain`). Jedes Bild zeigt die ganze orange Figur in Ruhe, mit Blick nach rechts und ohne Bodenschatten. Normale Teile verwenden die Standard-Kopfform `bumps`, Kopfform-Items ihre eigene Kontur. Randkontakt bricht die Erzeugung ab.
+
+Öffne die Bilder und prüfe Figur, Farbe und Ausschnitt. Committe alle erzeugten PNGs zusammen mit der generierten `docs/mechanics/items.md`. Dateinamen und Markdown-URLs werden aus der Item-ID kodiert; nicht von Hand umbenennen. `gen:docs --check` prüft fehlende Dateien ohne Browser, aber keine Bildaktualität.
+
+## 6. Verifikation
 
 `pnpm check && pnpm test:visual`. Die Pixel-Suite bleibt unverändert: keine neuen Szenarien, keine neuen Referenzbilder, Toleranz 0.001 unverändert.
 
-## 6. Kontaktbogen im PR
+## 7. Kontaktbogen im PR
 
 Committe `docs/asset-sheets/<id>.png` und binde es im PR-Body mit der Commit-URL ein, nicht mit dem Branch-Namen (bleibt nach dem Merge gültig):
 

@@ -12,9 +12,23 @@ import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
 interface Attempt { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }
 
-function fakeLink(): PeerLink & { drop(): void } {
+function fakeLink() {
   const cbs: Array<() => void> = [];
-  return { channel: handChannel(), close() { for (const cb of cbs.splice(0)) cb(); }, onClose(cb) { cbs.push(cb); return () => {}; }, pairType: () => Promise.resolve('host'), drop() { for (const cb of cbs.splice(0)) cb(); } };
+  const channel = handChannel(), listen = channel.onMessage;
+  const subscriptions: Array<ReturnType<typeof vi.fn<() => void>>> = [];
+  channel.onMessage = cb => {
+    const off = vi.fn(listen(cb));
+    subscriptions.push(off);
+    return off;
+  };
+  return {
+    channel, subscriptions,
+    // Deliberately synchronous, like a transport closing while a transition is running.
+    close: vi.fn(() => { for (const cb of cbs.splice(0)) cb(); }),
+    onClose(cb: () => void) { cbs.push(cb); return () => {}; },
+    pairType: (): Promise<'host'> => Promise.resolve('host'),
+    drop() { for (const cb of cbs.splice(0)) cb(); },
+  };
 }
 
 function setup(download: (name: string, text: string) => void = () => {}) {
@@ -48,6 +62,61 @@ async function disconnectedGuest() {
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
+
+describe('attempt resource ownership', () => {
+  it('replacing a guest closes its handshake, socket, link and inbox before a late rejection can affect the next attempt', async () => {
+    const { app, svc, attempts, sockets } = setup();
+    svc.join('ABCD');
+    const old = fakeLink();
+    attempts[0]!.resolve(old);
+    await flush();
+    expect(old.subscriptions).toHaveLength(2); // hello inbox and guest handshake
+    const closeSocket = vi.spyOn(sockets[0]!, 'close');
+    svc.quick(); // reset without waiting for the closed handshake's Promise rejection
+    expect(old.close).toHaveBeenCalledTimes(1);
+    expect(sockets[0]!.closeCalled).toBe(true);
+    for (const off of old.subscriptions) expect(off).toHaveBeenCalledTimes(1);
+    const order = [old.subscriptions[1]!, closeSocket, old.close, old.subscriptions[0]!]
+      .map(spy => spy.mock.invocationCallOrder[0]!);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const next = fakeLink();
+    attempts[1]!.opts.quick!.onSeat('guest', 'EFGH');
+    attempts[1]!.resolve(next);
+    await flush();
+    old.channel.deliver({ t: 'reject', reason: 'version' });
+    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'host' });
+    sockets[0]!.end();
+    await flush();
+    expect(next.close).not.toHaveBeenCalled();
+    expect(sockets[1]!.closeCalled).toBe(false);
+    for (const off of next.subscriptions) expect(off).not.toHaveBeenCalled();
+    expect(app.session.online.conn).toMatchObject({ role: 'guest', code: 'EFGH', phase: 'connecting', error: null });
+    expect(app.session.mode).not.toBe('online');
+    svc.leave();
+    svc.leave();
+    expect(next.close).toHaveBeenCalledTimes(1);
+    for (const off of next.subscriptions) expect(off).toHaveBeenCalledTimes(1);
+  });
+
+  it('terminal quick failure disposes every guest resource without a fourth try from synchronous close or handshake rejection', async () => {
+    const { app, svc, attempts, sockets } = setup();
+    svc.quick();
+    for (let i = 0; i < 3; i++) {
+      attempts[i]!.opts.quick!.onSeat('guest', 'ABCD');
+      const link = fakeLink();
+      attempts[i]!.resolve(link);
+      await flush();
+      link.channel.deliver({ t: 'reject', reason: 'version' });
+      await flush();
+      expect(link.close).toHaveBeenCalledTimes(1);
+      expect(sockets[i]!.closeCalled).toBe(true);
+      for (const off of link.subscriptions) expect(off).toHaveBeenCalledTimes(1);
+    }
+    expect(attempts).toHaveLength(3);
+    expect(app.session.online.conn).toMatchObject({ phase: 'failed', error: 'version' });
+    svc.leave();
+  });
+});
 
 describe('rematch after disconnected', () => {
   it('keeps waiting under the same code, however long the other side takes; only a gone room ends it', async () => {
@@ -116,11 +185,10 @@ describe('a stale reconnect', () => {
 
 describe('quick match', () => {
   /** A quick host whose link is up and whose handshake completed: `found`, waiting for the auto start. */
-  async function foundHost() {
+  async function foundHost(link = fakeLink()) {
     const t = setup();
     t.svc.quick();
     t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
-    const link = fakeLink();
     t.attempts[0]!.resolve(link);
     await flush();
     const ch = link.channel as ReturnType<typeof handChannel>;
@@ -190,14 +258,84 @@ describe('quick match', () => {
     expect(app.session.online.conn.error).toBe('queue-full');
   });
 
-  it('ignores a late result after leave()', async () => {
+  it.each(['resolve', 'reject'] as const)('ignores a late peer %s after leave() and replacement', async outcome => {
     const { app, svc, attempts, sockets } = setup();
     svc.quick();
+    const old = attempts[0]!;
     svc.leave();
-    attempts[0]!.reject(new ConnectError('timeout'));
+    svc.join('EFGH');
+    const next = fakeLink(), late = fakeLink();
+    attempts[1]!.resolve(next);
     await flush();
+    old.opts.quick!.onSeat('host', 'ABCD');
+    if (outcome === 'resolve') old.resolve(late); else old.reject(new ConnectError('timeout'));
+    await flush();
+    expect(late.close).toHaveBeenCalledTimes(outcome === 'resolve' ? 1 : 0);
+    expect(next.close).not.toHaveBeenCalled();
+    expect(sockets).toHaveLength(2);
+    expect(sockets[0]!.closeCalled).toBe(true);
+    expect(sockets[1]!.closeCalled).toBe(false);
+    expect(app.session.online.conn).toMatchObject({ phase: 'connecting', role: 'guest', code: 'EFGH', error: null, quick: false });
+    svc.leave();
+  });
+
+  it('reconnect adopts a new link and rematch reuses it until leave sends its message and closes after the grace interval', async () => {
+    const { app, svc, attempts, sockets, link } = await foundHost();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(app.session.online.phase).toBe('playing');
+    expect(link.close).not.toHaveBeenCalled();
+    link.drop();
+    expect(app.session.online.phase).toBe('reconnecting');
+    expect(attempts[1]!.opts).toMatchObject({ role: 'host', code: 'ABCD', keepSignaling: true });
+    const adopted = fakeLink();
+    attempts[1]!.resolve(adopted);
+    await flush();
+    expect(app.session.online.phase).toBe('playing');
+    expect(adopted.channel.sent).toContainEqual({ t: 'sync', next: 0, verified: -1, pause: null });
+    adopted.channel.deliver({ t: 'leave' }); // the match ended, the link is still open
+    expect(app.session.online.phase).toBe('ended');
+    const messages = adopted.channel.sent.length;
+    svc.rematch();
+    expect(attempts).toHaveLength(2);
     expect(sockets).toHaveLength(1);
-    expect(app.session.online.conn).toMatchObject({ phase: 'idle', error: null, quick: false });
+    expect(sockets[0]!.closeCalled).toBe(false);
+    expect(adopted.close).not.toHaveBeenCalled();
+    const hello = adopted.channel.sent[messages] as Extract<NetMsg, { t: 'hello' }>;
+    expect(hello.t).toBe('hello');
+    adopted.channel.deliver({ t: 'welcome', cosmetics: hello.cosmetics });
+    for (let n = 0; n < 5; n++) adopted.channel.deliver({ t: 'pong', n });
+    await flush();
+    expect(app.session.online.phase).toBe('playing');
+    svc.leave();
+    expect(adopted.channel.sent.at(-1)).toEqual({ t: 'leave' });
+    expect(sockets[0]!.closeCalled).toBe(true);
+    expect(adopted.close).not.toHaveBeenCalled();
+    // A new attempt must not become the target of the detached link's delayed close.
+    svc.join('EFGH');
+    const next = fakeLink();
+    attempts[2]!.resolve(next);
+    await vi.advanceTimersByTimeAsync(299);
+    expect(adopted.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(adopted.close).toHaveBeenCalledTimes(1);
+    expect(next.close).not.toHaveBeenCalled();
+    expect(sockets[1]!.closeCalled).toBe(false);
+    expect(app.session.online.conn).toMatchObject({ phase: 'connecting', error: null, code: 'EFGH' });
+    svc.leave();
+  });
+
+  it('a late pair-type result from a replaced handshake cannot update the next attempt', async () => {
+    const old = fakeLink();
+    let finishPair!: (type: 'host') => void;
+    old.pairType = () => new Promise(resolve => { finishPair = resolve; });
+    const { app, svc, sockets } = await foundHost(old);
+    svc.join('EFGH');
+    finishPair('host');
+    await flush();
+    expect(old.close).toHaveBeenCalledTimes(1);
+    expect(sockets[1]!.closeCalled).toBe(false);
+    expect(app.session.online.conn).toMatchObject({ phase: 'connecting', code: 'EFGH', pairType: null, error: null });
+    svc.leave();
   });
 
   it('counts a silent host stranger (link open, no welcome) as a failed pairing after 15 s, three times, then no-direct', async () => {
@@ -293,10 +431,16 @@ describe('quick match in the background (issue 205)', () => {
     const { app, svc, attempts, sockets } = bgSetup();
     svc.quick();
     await vi.advanceTimersByTimeAsync(10_000);
-    sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
-    attempts[0]!.reject(new ConnectError('timeout'));
+    attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    const link = fakeLink();
+    attempts[0]!.resolve(link);
+    await flush();
+    link.channel.deliver({ t: 'reject', reason: 'version' });
     await flush();
     expect(sockets).toHaveLength(2);
+    expect(sockets[0]!.closeCalled).toBe(true);
+    expect(link.close).toHaveBeenCalledTimes(1);
+    for (const off of link.subscriptions) expect(off).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(9_999);
     expect(conn(app).alternatives).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -367,6 +511,7 @@ describe('quick match in the background (issue 205)', () => {
     const t = bgSetup();
     t.svc.quick();
     t.svc.playBotWhileWaiting();
+    const match = t.app.session.match, phase = match.phase;
     for (let i = 0; i < 3; i++) {
       t.attempts[i]!.opts.quick!.onSeat('host', 'ABCD');
       const link = fakeLink();
@@ -376,11 +521,17 @@ describe('quick match in the background (issue 205)', () => {
       ch.deliver({ t: 'welcome', cosmetics: (ch.sent[0] as Extract<NetMsg, { t: 'hello' }>).cosmetics });
       for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
       await vi.advanceTimersByTimeAsync(15_000);
+      expect(t.sockets[i]!.closeCalled).toBe(true);
+      expect(link.close).toHaveBeenCalledTimes(1);
+      // The host's handshake listener is removed; the accept listener lives with the closed link.
+      expect(link.subscriptions[1]).toHaveBeenCalledTimes(1);
     }
     expect(t.sockets).toHaveLength(3);
     expect(conn(t.app)).toMatchObject({ phase: 'idle', error: null, background: false });
     expect(t.calls.notes).toHaveLength(1);
     expect(t.app.session.mode).toBe('bot');
+    expect(t.app.session.match).toBe(match);
+    expect(match.phase).toBe(phase);
   });
 
   it('tells nobody-is-there with a notice, not an error screen (AC-5)', async () => {

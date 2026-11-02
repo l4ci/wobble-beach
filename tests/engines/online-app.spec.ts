@@ -299,6 +299,35 @@ test.describe('online duel in the app', () => {
   }
   const checksumAt = (page: Page, tick: number) => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick);
 
+  test('settings return to the online pause menu and resume both sides with the same checksum', async ({ browser }) => {
+    const [a, b] = await runningMatch(browser);
+    await b.page.keyboard.press('Escape');
+    await shown(b.page, '#m-pause');
+    await b.page.click('#p-settings');
+    await shown(b.page, '#m-settings');
+    await expect.poll(() => phase(b.page)).toBe('paused-local');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Menü)');
+    const standing = await ticks(a.page);
+    await a.page.waitForTimeout(1000);
+    expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
+
+    await b.page.click('#m-settings-back');
+    await shown(b.page, '#m-pause');
+    await expect(b.page.locator('#m-step1')).toBeHidden();
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await b.page.click('#p-resume');
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#menu')).toHaveClass(/hidden/);
+      await expect(p.locator('#online-pause')).toBeHidden();
+      await expect.poll(() => phase(p)).toBe('playing');
+    }
+    const checkpoint = Math.ceil((Math.max(standing, await ticks(b.page)) + 60) / 300) * 300 - 1;
+    for (const p of [a.page, b.page]) await expect.poll(() => checksumAt(p, checkpoint), { timeout: 30_000 }).not.toBeNull();
+    expect(await checksumAt(a.page, checkpoint)).toBe(await checksumAt(b.page, checkpoint));
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('the other side opens the menu: "Gegner pausiert (Menü)", no setup in the pause menu, and it goes on after the resume', async ({ browser }) => {
     const [a, b] = await runningMatch(browser);
     await b.page.keyboard.press('Escape');
@@ -344,6 +373,75 @@ test.describe('online duel in the app', () => {
       return { name: n, wins: st.wins ?? 0, losses: st.losses ?? 0 };
     }, name);
     const quick = async (page: Page) => { await openLobby(page); await page.click('#ol-quick'); };
+
+    for (const locale of ['de-DE', 'en-US']) {
+      test(`quick bar buttons and menu stay independently reachable on phones (${locale})`, async ({ browser }) => {
+        const a = await openApp(browser, 'Anna', 0, { locale, hasTouch: true, viewport: { width: 393, height: 851 } });
+        const b = await openApp(browser, 'Ben', 3);
+        await quick(a.page);
+        await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+        await a.page.locator('#os-bot').tap();
+        await expect(a.page.locator('#online-quick-bar')).toBeVisible();
+
+        const measure = async (state: string) => {
+          for (const width of [320, 360, 393, 480, 481, 600, 768, 844, 900, 901, 1280]) {
+            await a.page.setViewportSize({ width, height: 851 });
+            const metrics = await a.page.evaluate(() => {
+              const menu = document.querySelector('#menubtn')!.getBoundingClientRect();
+              return [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
+                .filter(button => !button.hidden).map(button => {
+                  const r = button.getBoundingClientRect();
+                  // The ::after pseudo-element extends the real touch target above and below the button.
+                  const after = getComputedStyle(button, '::after');
+                  const top = r.top + parseFloat(after.top), bottom = r.bottom - parseFloat(after.bottom);
+                  const overlap = Math.max(0, Math.min(r.right, menu.right) - Math.max(r.left, menu.left))
+                    * Math.max(0, Math.min(bottom, menu.bottom) - Math.max(top, menu.top));
+                  const hit = (x: number, y: number) => button.contains(document.elementFromPoint(x, y));
+                  return {
+                    id: button.id, overlap, left: r.left, right: r.right,
+                    top, bottom, fitsText: button.scrollWidth <= button.clientWidth,
+                    reachable: [r.left + 4, r.x + r.width / 2, r.right - 4].every(x => hit(x, r.y + r.height / 2)),
+                  };
+                });
+            });
+            console.log(JSON.stringify({ locale, state, width, buttons: metrics }));
+            if (width === 393) {
+              const path = test.info().outputPath(`${state}.png`);
+              await a.page.screenshot({ path });
+              await test.info().attach(state, { path, contentType: 'image/png' });
+            }
+            for (const button of metrics) {
+              const label = `${locale} ${state} ${width}px ${button.id}`;
+              expect.soft(button.overlap, `${label}: menu overlap in px²`).toBe(0);
+              expect.soft(button.left, `${label}: left edge`).toBeGreaterThanOrEqual(0);
+              expect.soft(button.right, `${label}: right edge`).toBeLessThanOrEqual(width);
+              expect.soft(button.top, `${label}: top edge`).toBeGreaterThanOrEqual(0);
+              expect.soft(button.bottom, `${label}: bottom edge`).toBeLessThanOrEqual(851);
+              expect.soft(button.fitsText, `${label}: full button label`).toBe(true);
+              expect.soft(button.reachable, `${label}: hit targets`).toBe(true);
+            }
+          }
+        };
+        await measure('searching');
+        await quick(b.page);
+        await expect(a.page.locator('#oq-play')).toBeVisible({ timeout: 20_000 });
+        await measure('found');
+
+        await a.page.setViewportSize({ width: 393, height: 851 });
+        const menu = (await a.page.locator('#menubtn').boundingBox())!;
+        await a.page.touchscreen.tap(menu.x + 5, menu.y + 20);
+        await shown(a.page, '#m-pause');
+        await a.page.locator('#p-resume').tap();
+        await expect(a.page.locator('#oq-play')).toBeVisible();
+        if (locale === 'de-DE') await a.page.locator('#oq-cancel').tap();
+        else {
+          await a.page.locator('#oq-play').tap();
+          await expect.poll(() => phase(a.page), { timeout: 20_000 }).toBe('playing');
+        }
+        await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+        expect([...a.errors, ...b.errors]).toEqual([]);
+      });
+    }
 
     test('two strangers find each other without a code or a kickoff, play, record the result and rematch', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);

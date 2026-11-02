@@ -26,6 +26,16 @@
   #online-quick-bar button{position:relative;font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:999px;padding:3px 14px;background:#fff;color:var(--ink);cursor:pointer}
   #online-quick-bar button[hidden]{display:none}
   #online-quick-bar #oq-play{background:var(--p,#ffd21f)}
+  /* Keep the bar's expanded touch targets below the menu and score on phones and tablets. */
+  @media(max-width:900px){
+    #online-quick-bar{top:max(124px,20vh);box-sizing:border-box;max-width:calc(100vw - 20px)}
+    #online-quick-bar #oq-text{min-width:0}
+    #online-quick-bar button{flex-shrink:0}
+  }
+  @media(max-width:480px){
+    #online-quick-bar{width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center;border-radius:20px;padding:8px}
+    #online-quick-bar #oq-text{flex-basis:100%;max-width:100%;text-align:center}
+  }
   #online-end{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding-bottom:12vh}
   #online-end[hidden]{display:none}
   #online-end .plist{pointer-events:auto;position:static;transform:none;align-items:center}

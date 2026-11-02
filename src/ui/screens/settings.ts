@@ -71,7 +71,8 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     settingsFrom = from; ctx.router.show('m-settings'); renderSettings();
   }
   function settingsBack(): void {
-    if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); }
+    // Online pauses leave the simulation phase untouched (it is part of the checksum).
+    if (settingsFrom === 'pause' || ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); }
     else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); }
   }
