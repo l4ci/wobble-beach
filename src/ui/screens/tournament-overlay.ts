@@ -1,7 +1,7 @@
 import type { UiContext } from '../context';
 import type { HiddenHost, ScreenDef } from '../router';
 import type { Match } from '../../tournament/model';
-import { isEliminated, nextMatch as upcomingMatch, podium, roundName } from '../../tournament/bracket';
+import { isEliminated, nextMatch as upcomingMatch, podium, relabel, roundName } from '../../tournament/bracket';
 import { nextMatch, startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS } from '../../data/colors';
@@ -14,9 +14,11 @@ import { DEV_LABEL } from '../labels';
 import { tourDeviceChoices } from '../tournament-devices';
 import { effectivePairing } from '../../profile/player-slots';
 import { onDevicePick } from '../components/device-options';
+import { t } from '../../i18n';
+import { applyI18n } from '../i18n-dom';
 
 const HTML = `<div id="tour" class="hidden">
-  <button class="back btn" id="t-abort">✕ Abbrechen</button>
+  <button class="back btn" id="t-abort"></button>
   <div class="vs head fly" id="t-title"></div>
   <div class="setup fly d1">
     <div id="t-podium"></div>
@@ -24,7 +26,7 @@ const HTML = `<div id="tour" class="hidden">
     <div id="t-bracket"></div>
     <div id="t-statsbox"></div>
   </div>
-  <button class="go fly d2" id="t-go">SPIEL STARTEN</button>
+  <button class="go fly d2" id="t-go"></button>
 </div>`;
 
 /** Overlay (CSS class `hidden`, not the hidden attribute): app.js registers `host` with the router. */
@@ -55,14 +57,15 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       (m.score ? `<div style="text-align:right;font-size:12px;opacity:.7">${esc(m.score)}</div>` : '') + `</div>`;
   }
   function renderTournament(): void {
+    relabel(tour);   // Rundennamen in der aktiven Sprache
     const R = tour.rounds.length, nm = upcomingMatch(tour);
     let html = '';
     tour.rounds.forEach((rd, r) => { html += `<div class="round"><h4>${roundName(r, R)}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>'; });
-    if (tour.third) html += `<div class="round"><h4>Platz 3</h4>${matchHtml(tour.third, tour.third === nm)}</div>`;
+    if (tour.third) html += `<div class="round"><h4>${t('menu.tour.thirdHead')}</h4>${matchHtml(tour.third, tour.third === nm)}</div>`;
     if (tour.format === 'double') {
-      html += tour.gf.map((g, i) => `<div class="round"><h4>${i === 0 ? 'Grand Final' : 'Entscheidung'}</h4>${matchHtml(g, g === nm)}</div>`).join('');
-      html = `<div class="tlabel">Gewinner-Bracket</div><div class="bracket">${html}</div><div class="tlabel">Verlierer-Bracket · zweite Chance</div><div class="bracket">` +
-        tour.lb.map((rd, r) => `<div class="round"><h4>Runde ${r + 1}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>').join('') + '</div>';
+      html += tour.gf.map((g, i) => `<div class="round"><h4>${t(i === 0 ? 'menu.tour.grandFinal' : 'menu.tour.deciderHead')}</h4>${matchHtml(g, g === nm)}</div>`).join('');
+      html = `<div class="tlabel">${t('menu.tour.winnersBracket')}</div><div class="bracket">${html}</div><div class="tlabel">${t('menu.tour.losersBracket')}</div><div class="bracket">` +
+        tour.lb.map((rd, r) => `<div class="round"><h4>${t('tour.round.n', { n: r + 1 })}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>').join('') + '</div>';
       $('t-bracket').className = ''; $('t-bracket').innerHTML = html;
     } else { $('t-bracket').className = 'bracket'; $('t-bracket').innerHTML = html; }
     const out = tour.players.map((_p, i) => i).filter(i => isEliminated(tour, i));
@@ -71,44 +74,46 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
     const go = $('t-go') as HTMLButtonElement, abort = $('t-abort') as HTMLButtonElement;
     go.onclick = null; abort.onclick = null;
     if (tour.stage === 'done') {
-      $('t-title').innerHTML = `Turnier beendet<small>${tour.players.length} Spieler · ${Math.round(played)} Spiele</small>`;
+      $('t-title').innerHTML = `${t('menu.tour.done')}<small>${t('menu.tour.doneSub', { n: tour.players.length, games: Math.round(played) })}</small>`;
       const { first, second, third } = podium(tour);
       const pod = (pid: number | null, place: number) => pid === null || pid === undefined ? '' : `<div class="pod p${place}"><div class="place">${place}.</div><div><i class="dot" style="background:${COLORS[tour.players[pid].color][0]}"></i>${esc(tour.players[pid].name)}</div></div>`;
       $('t-podium').innerHTML = `<div class="podium">${pod(second, 2)}${pod(first, 1)}${pod(third, 3)}</div>`;
       const rank = (p: (typeof tour.players)[number]) => p === tour.players[first!] ? 0 : p === tour.players[second!] ? 1 : (third !== null && p === tour.players[third]) ? 2 : 3;
       const rows = tour.players.map(p => p).sort((x, y) => rank(x) - rank(y) || y.stats.wins - x.stats.wins || y.stats.points - x.stats.points);
-      $('t-statsbox').innerHTML = `<div class="tcard"><div class="tlabel">Statistik</div><table class="stats"><tr><th>Spieler</th><th>Spiele</th><th>Siege</th><th>Punkte</th><th>Ballkontakte</th><th>Schmetterbälle</th><th>Vierfach-Fehler</th></tr>` +
+      $('t-statsbox').innerHTML = `<div class="tcard"><div class="tlabel">${t('menu.tour.stats')}</div><table class="stats"><tr><th>${t('menu.tour.col.player')}</th><th>${t('menu.tour.col.games')}</th><th>${t('menu.tour.col.wins')}</th><th>${t('menu.tour.col.points')}</th><th>${t('menu.tour.col.touches')}</th><th>${t('menu.tour.col.smashes')}</th><th>${t('menu.tour.col.faults')}</th></tr>` +
         rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div>';
       $('t-next').innerHTML = '';
-      go.textContent = 'NEUES TURNIER'; go.title = 'Noch einmal mit denselben Spielern'; go.disabled = false;
+      go.textContent = t('menu.tour.again'); go.title = t('menu.tour.againTitle'); go.disabled = false;
       go.onclick = () => { startRun(tour, mathRng); renderTournament(); replay($('tour')); };
-      abort.textContent = '← Hauptmenü'; abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
+      abort.textContent = t('menu.tour.toMenu'); abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
       return;
     }
-    $('t-title').innerHTML = `Lokales Turnier<small>${nm ? esc(nm.label) : ''} · Spiel ${Math.round(played) + 1}</small>`;
-    abort.textContent = '✕ Abbrechen'; abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
+    $('t-title').innerHTML = `${t('menu.tsetup.title')}<small>${t('menu.tour.nowSub', { label: nm ? esc(nm.label) : '', n: Math.round(played) + 1 })}</small>`;
+    abort.textContent = t('menu.tour.abort'); abort.onclick = () => { ctx.router.hide('tour'); a.leaveTournament(); };
     if (tour.lastResult) {
       const lr = tour.lastResult;
-      const elimTxt = isEliminated(tour, lr.loser) ? 'scheidet aus' : (tour.format === 'double' ? 'wechselt ins Verlierer-Bracket' : 'wird Vierter');
-      $('t-next').innerHTML = `<div class="elims"><span class="elim">Letztes Spiel: <b>${esc(tour.players[lr.winner].name)}</b> gewinnt ${esc(lr.m.score)} – <b>${esc(tour.players[lr.loser].name)}</b> ${elimTxt}.</span></div>`;
+      const elimTxt = t(isEliminated(tour, lr.loser) ? 'menu.tour.fate.out' : (tour.format === 'double' ? 'menu.tour.fate.losers' : 'menu.tour.fate.fourth'));
+      $('t-next').innerHTML = `<div class="elims"><span class="elim">${t('menu.tour.last', { winner: esc(tour.players[lr.winner].name), score: esc(lr.m.score), loser: esc(tour.players[lr.loser].name), fate: elimTxt })}</span></div>`;
     } else $('t-next').innerHTML = '';
-    if (out.length) $('t-next').innerHTML += `<div class="elims"><span class="elim">Ausgeschieden: ${out.map(pid => esc(tour.players[pid].name)).join(', ')}</span></div>`;
+    if (out.length) $('t-next').innerHTML += `<div class="elims"><span class="elim">${t('menu.tour.eliminated', { names: out.map(pid => esc(tour.players[pid].name)).join(', ') })}</span></div>`;
     if (nm) {
       const side = (pid: number | null | undefined, idx: number) => {
         const p = tour.players[pid as number];
         const pr = ctx.query.profileById(p.profileId);
-        return `<div class="mini"><div class="pfchip"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? '👤 ' : ''}${esc(p.name)}${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">Eingabe · ${idx === 0 ? 'links' : 'rechts'}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
+        return `<div class="mini"><div class="pfchip"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? '👤 ' : ''}${esc(p.name)}${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">${t('menu.tour.inputSide', { side: t(idx === 0 ? 'menu.tour.left' : 'menu.tour.right') })}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
       };
-      $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">Nächstes Spiel · ${esc(nm.label)}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
+      $('t-next').innerHTML += `<div class="tcard"><div class="tlabel">${t('menu.tour.next', { label: esc(nm.label) })}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div></div>`;
       const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];
         chips($('t-dev-' + idx), tourDeviceChoices(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), shown[idx], onDevicePick(ctx, v => { p.device = v; const o = tour.players[(idx === 0 ? nm.b : nm.a) as number]; if (v === 'tilt' && o.device === 'tilt') o.device = 'touch'; renderTournament(); }));
       });
-      go.textContent = 'SPIEL STARTEN'; go.title = ''; go.disabled = false;
+      go.textContent = t('menu.tour.startGame'); go.title = ''; go.disabled = false;
       go.onclick = () => { nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
     }
   }
+  applyI18n(el);
+  $('t-go').textContent = t('menu.tour.startGame'); $('t-abort').textContent = t('menu.tour.abort');
   function show(): void { ctx.router.show('tour'); renderTournament(); replay($('tour')); }
   return { el, def: TOURNAMENT_OVERLAY_DEF, host, render: renderTournament, show };
 }

@@ -1,4 +1,5 @@
 import { COLORS } from '../data/colors';
+import { countryCode } from '../data/countries';
 import { normInventory, normSkinRef, ownedFromSkin } from '../data/items';
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from '../config/skin';
@@ -30,7 +31,7 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     color: Object.prototype.hasOwnProperty.call(COLORS, o.color) ? o.color : 'Orange',
     device: (o.device || 'auto') as Device,
     ball: o.ball ?? 'random',
-    country: o.country || 'DE',
+    country: countryCode(o.country),
     skin,
     inventory: normInventory(owned),
   };

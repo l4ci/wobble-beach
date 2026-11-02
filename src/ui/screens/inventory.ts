@@ -7,32 +7,41 @@ import { buyStatus } from '../../profile/shop';
 import type { SkinRef } from '../../config/types';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, esc, replay } from '../dom';
-import { itemLabel, shopButton } from './shop';
+import { itemLabel, shopButton, variantName } from './shop';
 import { insertCard, type ScreenHandle } from './types';
+import { applyI18n } from '../i18n-dom';
+import { t } from '../../i18n';
+import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
-      <div class="shopgold"><span>Dein Gold</span><b id="inv-gold">0</b></div>
+      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold">0</b></div>
       <div class="inv-body">
         <div class="inv-cats" id="inv-cats"></div>
         <div class="inv-grid" id="inv-grid"></div>
       </div>
-      <div class="actions"><span class="inv-note">Wird sofort gespeichert</span><button id="inv-back" class="primary">← Zurück</button></div>
-      <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no">Nein</button></div>
+      <div class="actions"><span class="inv-note" data-i18n="screens.inv.note"></span><button id="inv-back" class="primary" data-i18n="screens.inv.back"></button></div>
+      <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
     </div>`;
 
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
-const SLOTS: readonly { slot: ItemSlot; label: string; ic: string }[] = [
-  { slot: 'headShape', label: 'Kopfform', ic: '🥚' },
-  { slot: 'hair', label: 'Haar', ic: '💇' },
-  { slot: 'head-top', label: 'Kopf', ic: '🧢' },
-  { slot: 'eye-line', label: 'Augen', ic: '🕶️' },
-  { slot: 'mouth', label: 'Mund', ic: '👄' },
-  { slot: 'waist', label: 'Hüfte', ic: '🌺' },
+const SLOTS: readonly { slot: ItemSlot; ic: string }[] = [
+  { slot: 'headShape', ic: '🥚' },
+  { slot: 'hair', ic: '💇' },
+  { slot: 'head-top', ic: '🧢' },
+  { slot: 'eye-line', ic: '🕶️' },
+  { slot: 'mouth', ic: '👄' },
+  { slot: 'waist', ic: '🌺' },
 ];
 
-const PART_LABEL: Record<string, string> = { bumps: 'Noppen', plain: 'Glatt', sunglasses: 'Sonnenbrille', cap: 'Kappe', headband: 'Stirnband', napoleon: 'Zweispitz', crown: 'Krone', pirate: 'Piratenhut', bikehelmet: 'Fahrradhelm', soldierhelmet: 'Soldatenhelm', wizard: 'Zauberhut', lei: 'Blumenkette', piratebelt: 'Piratengürtel', leatherbelt: 'Ledergürtel', shorthair: 'Kurzhaar', sidepart: 'Seitenscheitel', curls: 'Locken', mohawk: 'Irokese', longhair: 'Langhaar', bun: 'Dutt', walrus: 'Walrossbart', handlebar: 'Zwirbelbart', pencil: 'Menjoubärtchen', chevron: 'Oberlippenbart', fumanchu: 'Fu-Manchu' };
+/** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
+function partLabel(part: string): string {
+  const key = part === 'bumps' || part === 'plain' ? `screens.part.${part}` : `screens.item.${part}`;
+  const v = t(key as TextKey);
+  return v === key ? part : v;
+}
+
 /** Farbe des Basis-Punkts: die Standardfarbe, die das Teil ohne Variante zeichnet. */
 const BASE_DOT: Record<string, string> = { sunglasses: '#1b1b22', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43', piratebelt: '#d63a3a', leatherbelt: '#c58b4a', shorthair: HAIR_BASE.fill, sidepart: HAIR_BASE.fill, curls: HAIR_BASE.fill, mohawk: HAIR_BASE.fill, longhair: HAIR_BASE.fill, bun: HAIR_BASE.fill, walrus: HAIR_BASE.fill, handlebar: HAIR_BASE.fill, pencil: HAIR_BASE.fill, chevron: HAIR_BASE.fill, fumanchu: HAIR_BASE.fill };
 
@@ -52,7 +61,7 @@ export function tilesFor(slot: ItemSlot, p: { skin: SkinRef; inventory: readonly
       ? items.map((i): Swatch => ({ id: i.id, tint: i.tint, owned: p.inventory.includes(i.id), on: i.id === worn, price: i.price }))
       : [];
     return {
-      part, slot, id: base.id, name: PART_LABEL[part] ?? part, price: base.price, swatches,
+      part, slot, id: base.id, name: partLabel(part), price: base.price, swatches,
       owned: items.some(i => p.inventory.includes(i.id)), worn: items.some(i => i.id === worn),
     };
   });
@@ -75,30 +84,33 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   let cat: ItemSlot = 'head-top';   // Screen-lokaler Zustand (D28)
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
-  function tileHtml(t: Tile): string {
-    const dots = t.swatches.map(w => {
-      const bg = w.tint?.fill ?? BASE_DOT[t.part] ?? '#ccc', edge = w.tint?.edge ?? '#143f85';
-      return `<button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(t.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-label="${esc(t.name)} ${esc(w.id.split(':')[1] ?? 'Standard')}"></button>`;
+  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
+  const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
+  function tileHtml(tile: Tile): string {
+    const dots = tile.swatches.map(w => {
+      const bg = w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge = w.tint?.edge ?? '#143f85';
+      return `<button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}"></button>`;
     }).join('');
-    const thumb = t.swatches.find(w => w.on)?.id ?? t.id;
-    return `<div class="inv-tile${t.worn ? ' on' : ''}${t.owned ? '' : ' locked'}">` +
-      `<button class="inv-main" data-part="${esc(t.part)}"><canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>` +
-      `<b>${esc(t.name)}</b>${t.owned ? '' : `<span class="inv-lock">🔒 ${t.price}</span>`}</button>` +
+    const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
+    return `<div class="inv-tile${tile.worn ? ' on' : ''}${tile.owned ? '' : ' locked'}">` +
+      `<button class="inv-main" data-part="${esc(tile.part)}"><canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>` +
+      `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
       (dots ? `<div class="inv-dots">${dots}</div>` : '') + `</div>`;
   }
   function render(): void {
+    title();
     const p = s.profile; if (!p) return;
     const st = s.stats[p.id], skin = preview ? withItem(p.skin, preview) : p.skin;
     $('inv-gold').textContent = String(st?.gold ?? 0);
     const bar = $('inv-buybar'); bar.hidden = !preview;
     if (preview && st) {
       const b = shopButton(buyStatus(p, st, preview));
-      $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = `${itemById(preview)!.price} Gold`;
+      $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: itemById(preview)!.price });
       const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled;
     }
-    $('inv-cats').innerHTML = SLOTS.filter(c => ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}"><span class="ic">${c.ic}</span>${c.label}</button>`).join('');
+    $('inv-cats').innerHTML = SLOTS.filter(c => ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
     const none = cat === 'headShape' ? '' :
-      `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>Keins</b></button></div>`;
+      `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
     $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory }).map(tileHtml).join('');
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
     for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
@@ -109,7 +121,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory'); $('m-title').textContent = 'Umkleide'; a.focusMenuFigure(true);
+    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory'); title(); a.focusMenuFigure(true);
   }
   $('inv-cats').addEventListener('click', e => {
     const c = (e.target as HTMLElement).closest<HTMLElement>('button[data-cat]'); if (!c) return;
@@ -142,5 +154,6 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); });
   $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); });
+  applyI18n(el);
   return { el, def: INVENTORY_DEF, render, show };
 }

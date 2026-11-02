@@ -7,6 +7,7 @@ import { BALL_STYLES } from '../render/ball-styles';
 import { createSandTexture } from '../render/background';
 import { LocalStorageRepository, localStorageKv } from '../storage/local-storage-repository';
 import { toast } from '../ui/components/toast';
+import { t } from '../i18n';
 import { setupCloud } from './cloud';
 import { browserTabs } from './tabs';
 
@@ -17,7 +18,7 @@ const tabs = apiOrigin ? browserTabs() : null; // without Web Locks no tab can b
 const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng)), apiOrigin && tabs ? {
   origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
   clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
-  onFailing: () => toast('Cloud-Sicherung gerade nicht möglich, lokal gespeichert'),
+  onFailing: () => toast(t('toast.cloudFailing')),
 } : null);
 export const repo = cloud.repo;
 /** Background sync after the first frame; never rejects, never waits for the network. */

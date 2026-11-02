@@ -13,6 +13,9 @@ import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions, hasDeviceChoice, onDevicePick } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
+import { t } from '../../i18n';
+import type { TextKey } from '../../i18n';
+import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
 const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => {
@@ -21,49 +24,49 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
 };
 
 const HTML = `<div id="m-step2" hidden>
-    <button class="back btn" id="m-back">← Zurück</button>
-    <button class="btn gear2" id="m-settings2" title="Einstellungen"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
+    <button class="back btn" id="m-back" data-i18n="menu.back"></button>
+    <button class="btn gear2" id="m-settings2" data-i18n-title="menu.setup.settings"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
     <div class="vs head fly" id="m-vs"></div>
     <div class="setup fly d1">
 
       <div class="sect" id="m-game">
-        <div class="label">Spiel</div>
-        <div class="row" id="r-rules"><span class="rl">Regeln</span><span class="chips" id="c-rules"></span></div>
-        <div class="row" id="r-sets"><span class="rl">Sätze</span><span class="chips" id="c-sets"></span></div>
-        <div class="row" id="r-speed"><span class="rl">Tempo</span><span class="chips" id="c-speed"></span></div>
-        <div class="row cu" id="r-cu-speed"><span class="rl">Tempo</span><span class="chips" id="cu-speed"></span></div>
-        <div class="row cu" id="r-cu-sets"><span class="rl">Sätze</span><span class="chips" id="cu-sets"></span></div>
-        <div class="row cu" id="r-cu-points"><span class="rl">Punkte</span><span class="chips" id="cu-points"></span></div>
-        <div class="row cu" id="r-cu-deuce"><span class="rl">Vorsprung</span><span class="chips" id="cu-deuce"></span></div>
-        <div class="row cu" id="r-cu-grav"><span class="rl">Schwerkraft</span><span class="chips" id="cu-grav"></span></div>
-        <div class="row cu" id="r-cu-ball"><span class="rl">Ballgröße</span><span class="chips" id="cu-ball"></span></div>
-        <div class="row cu" id="r-cu-touch"><span class="rl">Berührungen</span><span class="chips" id="cu-touch"></span></div>
-        <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="c-ball"></span></div>
-        <div class="row" id="r-diff"><span class="rl">Bot</span><span class="chips" id="c-diff"></span></div>
+        <div class="label" data-i18n="menu.setup.game"></div>
+        <div class="row" id="r-rules"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="c-rules"></span></div>
+        <div class="row" id="r-sets"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="c-sets"></span></div>
+        <div class="row" id="r-speed"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="c-speed"></span></div>
+        <div class="row cu" id="r-cu-speed"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="cu-speed"></span></div>
+        <div class="row cu" id="r-cu-sets"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="cu-sets"></span></div>
+        <div class="row cu" id="r-cu-points"><span class="rl" data-i18n="menu.setup.points"></span><span class="chips" id="cu-points"></span></div>
+        <div class="row cu" id="r-cu-deuce"><span class="rl" data-i18n="menu.setup.lead"></span><span class="chips" id="cu-deuce"></span></div>
+        <div class="row cu" id="r-cu-grav"><span class="rl" data-i18n="menu.setup.gravity"></span><span class="chips" id="cu-grav"></span></div>
+        <div class="row cu" id="r-cu-ball"><span class="rl" data-i18n="menu.setup.ballSize"></span><span class="chips" id="cu-ball"></span></div>
+        <div class="row cu" id="r-cu-touch"><span class="rl" data-i18n="menu.setup.touches"></span><span class="chips" id="cu-touch"></span></div>
+        <div class="row"><span class="rl" data-i18n="menu.setup.ball"></span><span class="chips sw balls" id="c-ball"></span></div>
+        <div class="row" id="r-diff"><span class="rl" data-i18n="menu.setup.bot"></span><span class="chips" id="c-diff"></span></div>
       </div>
       <div class="sect" id="m-names">
-        <div class="label">Spieler</div>
-        <div class="row" id="r-prof1"><span class="rl" id="l-prof1">Du</span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1">Bearbeiten</button><button class="chip" id="pf-detach1">Profil lösen</button></div>
-        <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1">P1</span><input id="n-name1" maxlength="18" spellcheck="false" placeholder="Name"><button class="chip" id="n-rnd1" title="Zufallsname">🎲</button><span class="chips" id="pf-pick1"></span></div>
-        <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2">Bearbeiten</button><button class="chip" id="pf-detach2">Profil lösen</button></div>
-        <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" maxlength="18" placeholder="Name"><button class="chip" id="n-rnd2" title="Zufallsname">🎲</button><span class="chips" id="pf-pick2"></span></div>
+        <div class="label" data-i18n="menu.setup.players"></div>
+        <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach1" data-i18n="screens.slot.detach"></button></div>
+        <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName">🎲</button><span class="chips" id="pf-pick1"></span></div>
+        <div class="row" id="r-prof2" hidden><span class="rl" id="l-prof2">P2</span><span class="pfchip" id="pf-chip2"></span><button class="chip" id="pf-edit2" data-i18n="screens.slot.edit"></button><button class="chip" id="pf-detach2" data-i18n="screens.slot.detach"></button></div>
+        <div class="row prow" id="r-name2"><span class="rl" id="l-name2">P2</span><input id="n-name2" maxlength="18" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd2" data-i18n-title="screens.common.randomName">🎲</button><span class="chips" id="pf-pick2"></span></div>
       </div>
       <div class="slots" id="m-slots" hidden></div>
       <div class="sect" id="m-input">
-        <div class="label">Eingabe</div>
-        <div class="row"><span class="rl" id="l-dev1">Du</span><span class="chips" id="c-dev1"></span></div>
+        <div class="label" data-i18n="screens.common.input"></div>
+        <div class="row"><span class="rl" id="l-dev1"></span><span class="chips" id="c-dev1"></span></div>
         <div class="row" id="r-dev2"><span class="rl">P2</span><span class="chips" id="c-dev2"></span></div>
       </div>
       <div class="sect">
-        <div class="label">Farben</div>
-        <div class="row"><span class="rl" id="l-col1">Du</span><span class="chips sw" id="c-col1"></span></div>
+        <div class="label" data-i18n="menu.setup.colors"></div>
+        <div class="row"><span class="rl" id="l-col1"></span><span class="chips sw" id="c-col1"></span></div>
         <div class="row"><span class="rl" id="l-col2">Bot</span><span class="chips sw" id="c-col2"></span></div>
       </div>
 
     </div>
-    <button class="go fly d2" id="m-play">ANPFIFF!</button>
-    <button id="m-main" hidden>Hauptmenü</button>
-    <button id="m-resume" hidden>Weiter</button>
+    <button class="go fly d2" id="m-play"></button>
+    <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
+    <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
   </div>`;
 
 export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
@@ -81,30 +84,30 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     const n0 = tn0 ? tn0.a.name : (s.mode === 'bots' ? 'Bot 1' : (s.profile && s.mode === 'bot') ? s.profile.name : s.playerNames[0]);
     const n1 = tn0 ? tn0.b.name : s.mode === 'bot' ? 'Bot' : s.mode === 'bots' ? 'Bot 2' : s.playerNames[1];
     const c0 = tn0 ? COLORS[tn0.a.color][0] : ctx.query.blobColor(0), c1 = tn0 ? COLORS[tn0.b.color][0] : ctx.query.blobColor(1);
-    $('m-vs').innerHTML = `<i style="color:${c0}">${esc(n0)}</i> vs <em style="color:${c1}">${esc(n1)}</em><small>${locked ? 'MATCH-SETUP · PAUSE' : 'MATCH-SETUP'}</small>`;
-    $('m-play').textContent = locked ? 'WEITER' : 'ANPFIFF!';
+    $('m-vs').innerHTML = `<i style="color:${c0}">${esc(n0)}</i> vs <em style="color:${c1}">${esc(n1)}</em><small>${t(locked ? 'menu.setup.headerPause' : 'menu.setup.header')}</small>`;
+    $('m-play').textContent = t(locked ? 'menu.setup.resume' : 'menu.setup.kickoff');
     // Eigener Modus (nur Lokal Coop)
     const custom = s.custom;
     const cu = two && !tn0;
     $('r-rules').style.display = cu ? '' : 'none';
-    chips($('c-rules'), [{ value: false, label: 'Standard' }, { value: true, label: '🛠 Eigener Modus' }], custom.on, v => custom.on = v, locked);
+    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, label: t('menu.setup.custom') }], custom.on, v => custom.on = v, locked);
     const cuOn = cu && custom.on;
     document.querySelectorAll<HTMLElement>('#m-step2 .row.cu').forEach(r => r.style.display = cuOn ? '' : 'none');
     $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
     if (cuOn) {
-      chips($('cu-speed'), labeled(CC.speed, ['🐢 Langsam', 'Normal', '⚡ Turbo', '🚀 Hyper']), custom.speed, v => custom.speed = v, locked);
-      chips($('cu-sets'), labeled(CC.sets, ['1 Satz', 'Best of 3', 'Best of 5']), custom.sets, v => custom.sets = v, locked);
-      chips($('cu-points'), CC.points.map(n => ({ value: n, label: 'bis ' + n })), custom.points, v => custom.points = v, locked);
-      chips($('cu-deuce'), labeled(CC.deuce, [`${DEUCE_MARGIN} Punkte Abstand`, 'Egal']), custom.deuce, v => custom.deuce = v, locked);
-      chips($('cu-grav'), labeled(CC.gravity, ['Normal', '🌙 Mond', '🪐 Jupiter']), custom.gravity, v => custom.gravity = v, locked);
-      chips($('cu-ball'), labeled(CC.ball, ['Normal', '🏀 Riesig', '🫧 Mini']), custom.ball, v => custom.ball = v, locked);
+      chips($('cu-speed'), labeled(CC.speed, [t('menu.setup.speed.0'), t('menu.setup.speed.1'), t('menu.setup.speed.2'), t('menu.setup.speed.3')]), custom.speed, v => custom.speed = v, locked);
+      chips($('cu-sets'), labeled(CC.sets, [t('menu.setup.oneSet'), t('menu.setup.bo3'), t('menu.setup.bo5')]), custom.sets, v => custom.sets = v, locked);
+      chips($('cu-points'), CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), custom.points, v => custom.points = v, locked);
+      chips($('cu-deuce'), labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), custom.deuce, v => custom.deuce = v, locked);
+      chips($('cu-grav'), labeled(CC.gravity, [t('menu.setup.gravity.normal'), t('menu.setup.gravity.moon'), t('menu.setup.gravity.jupiter')]), custom.gravity, v => custom.gravity = v, locked);
+      chips($('cu-ball'), labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v, locked);
       chips($('cu-touch'), labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v, locked);
     }
-    chips($('c-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setsMode = v, locked);
-    chips($('c-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.turbo = v, locked);
+    chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], s.setsMode, v => s.setsMode = v, locked);
+    chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     chips($('c-ball'), ballOptions(ctx), s.ballChoice, a.applyBallChoice);   // auch im laufenden Spiel änderbar
     $('r-diff').style.display = two ? 'none' : '';
-    chips($('c-diff'), DIFF.map((d, i) => ({ value: i, label: d.name })), s.level, v => s.level = v, locked);
+    chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(`menu.diff.${i}` as TextKey) })), s.level, v => s.level = v, locked);
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
     const inputChoice = two && hasDeviceChoice(ctx) && !!(s.mode === 'tournament' && s.tour.cur);
     $('m-input').style.display = inputChoice ? '' : 'none';
@@ -117,7 +120,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     const p0 = pr[0];
     $('r-prof1').hidden = coop || botsM || !p0; $('r-name1').hidden = coop || botsM || !!p0;
     $('r-prof2').hidden = true; $('r-name2').hidden = true;
-    $('l-prof1').textContent = 'Spieler'; $('l-name1').textContent = 'Spieler';
+    $('l-prof1').textContent = t('menu.player'); $('l-name1').textContent = t('menu.player');
     if (p0) $('pf-chip1').innerHTML = `<i class="dot" style="background:${COLORS[p0.color][0]}"></i>👤 ${esc(p0.name)} ${flagOf(p0.country)}`;
     $('pf-edit1').hidden = p0 !== s.profile; $('pf-detach1').hidden = true;
     if (document.activeElement !== $('n-name1')) input('n-name1').value = s.playerNames[0];
@@ -129,7 +132,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       for (let i = 0; i < 2; i++) {
         const p = ctx.query.profileAt(i), side = i as 0 | 1;
         box.appendChild(renderSlot(ctx, {
-          label: 'Spieler ' + (i + 1), profile: p,
+          label: t('menu.playerN', { n: i + 1 }), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
           onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); },
           name: s.playerNames[i], onName: v => { if (v) { s.playerNames[i] = v; a.saveSettings(); } }, onRnd: () => { s.playerNames[i] = randomName(Math.random); a.saveSettings(); renderStep2(); },
@@ -147,9 +150,9 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       }
     }
     const useProf = !!pr[0], useProf1 = false;
-    $('l-dev1').textContent = tn ? tn.a.name : two ? s.playerNames[0] : 'Eingabe';
+    $('l-dev1').textContent = tn ? tn.a.name : two ? s.playerNames[0] : t('screens.common.input');
     $('r-dev2').querySelector('.rl')!.textContent = tn ? tn.b.name : s.playerNames[1];
-    $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : 'Du';
+    $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : t('menu.you');
     $('l-col2').textContent = two ? s.playerNames[1] : botsM ? 'Bot 2' : 'Bot';
     $('r-dev2').style.display = two ? '' : 'none';
     chips($('c-dev1'), deviceOptions(ctx, 0), s.devs[0], onDevicePick(ctx, v => { s.devs[0] = v; if (two) separateDevices(s.devs, 0); if (tn) { s.tour.cur!.a.device = s.devs[0]; s.tour.cur!.b.device = s.devs[1]; } }));
@@ -180,6 +183,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('n-rnd' + i).addEventListener('click', () => { s.playerNames[i - 1] = randomName(Math.random); input('n-name' + i).value = s.playerNames[i - 1]; a.saveSettings(); renderStep2(); });
   });
 
+  applyI18n(el);
   const handle: ScreenHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2 };
   return handle;
 }

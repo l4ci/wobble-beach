@@ -1,6 +1,7 @@
 import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
+import { t } from '../i18n';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -52,7 +53,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
   if (rules.sets > 1) {
     ctx.font = '13px "Luckiest Guy", "Arial Black", Impact, sans-serif';
-    inkText(ctx, `SATZ ${match.sets[0] + match.sets[1] + 1} · SÄTZE ${match.sets[0]} : ${match.sets[1]}`, 0, -18, '#fff');
+    inkText(ctx, t('hud.setLine', { n: match.sets[0] + match.sets[1] + 1, a: match.sets[0], b: match.sets[1] }), 0, -18, '#fff');
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);
@@ -86,10 +87,10 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     ctx.font = `bold ${Math.round(15 * k)}px system-ui, sans-serif`; ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.fillStyle = '#fff';
     const lines: string[] = [];
     if (match.phase === 'over') {
-      lines.push(`Längster Ballwechsel: ${stats.longest} Berührungen`);
-      lines.push(`Schmetterbälle ${stats.smashes[0]} : ${stats.smashes[1]}   ·   Vierfach-Fehler ${stats.faults[0]} : ${stats.faults[1]}`);
+      lines.push(t('hud.stats.longest', { n: stats.longest }));
+      lines.push(t('hud.stats.smashFault', { a: stats.smashes[0], b: stats.smashes[1], c: stats.faults[0], d: stats.faults[1] }));
     }
-    if (rules.mode === 'bot') { const st = s.streak; if (st && (st.cur || st.best)) lines.push(`Siegesserie: ${st.cur}   ·   Beste: ${st.best}   (${rules.levelName})`); }
+    if (rules.mode === 'bot') { const st = s.streak; if (st && (st.cur || st.best)) lines.push(t('hud.stats.streak', { cur: st.cur, best: st.best, level: rules.levelName })); }
     lines.forEach((l, i) => { ctx.strokeText(l, 0, i * LH2); ctx.fillText(l, 0, i * LH2); });
     ctx.restore();
   }

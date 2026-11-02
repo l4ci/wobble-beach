@@ -10,15 +10,17 @@ import { toast } from '../components/toast';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect } from './profile';
+import { applyI18n } from '../i18n-dom';
+import { t } from '../../i18n';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
-      <div class="label">Willkommen! Wie sollen wir dich nennen?</div>
-      <div class="row prow"><input id="ob-name" maxlength="18" placeholder="Dein Name" spellcheck="false"><button class="chip" id="ob-rnd" title="Zufallsname">🎲</button></div>
-      <div class="row"><span class="rl">Farbe</span><span class="chips sw" id="ob-color"></span></div>
-      <div class="row" id="ob-devrow"><span class="rl">Eingabe</span><span class="chips" id="ob-dev"></span></div>
-      <div class="row"><span class="rl">Land</span><select id="ob-country"></select></div>
-      <p style="font-size:12px;opacity:.6;margin:8px 0 0">Dein Profil ist immer Spieler 1. Statistiken und Erfolge werden darauf gezählt. Ein Login kommt später – alles bleibt lokal auf diesem Gerät.</p>
-      <div class="actions"><button id="ob-go" class="primary">Los geht's</button></div>
+      <div class="label" data-i18n="screens.onboard.welcome"></div>
+      <div class="row prow"><input id="ob-name" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
+      <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
+      <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
+      <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="ob-country"></select></div>
+      <p style="font-size:12px;opacity:.6;margin:8px 0 0" data-i18n="screens.onboard.note"></p>
+      <div class="actions"><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button></div>
     </div>`;
 
 export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', primary: 'ob-go' };
@@ -49,7 +51,8 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHa
   $('ob-go').addEventListener('click', () => {
     const profile = ctx.profileActions.createFromDraft(draft!);
     ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
-    toast(`Willkommen, ${profile.name}! Dein Profil ist angelegt.`);
+    toast(t('screens.onboard.toast', { name: profile.name }));
   });
+  applyI18n(el);
   return { el, def: ONBOARDING_DEF, render: renderOnboard, demoteTilt() { if (draft?.device === 'tilt') { draft.device = 'touch'; if (!el.hidden) renderOnboard(); } } };
 }

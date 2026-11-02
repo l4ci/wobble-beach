@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+// Sichtbare Texte kommen aus src/i18n. Heuristik: kein Umlaut/ß und keine typischen deutschen Wörter in String-Literalen.
+const SRC = join(process.cwd(), 'src');
+const files = (dir: string): string[] => readdirSync(dir).flatMap(n => {
+  const p = join(dir, n);
+  return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
+});
+const stripComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+const LAYERS = ['ui', 'render', 'game', 'app', 'data', 'fx', 'audio', 'input', 'profile', 'tournament', 'config'];
+const WORDS = /(['"`>])[^'"`\n]*\b(Zurück|Spieler|Spiel|Einstellungen|Punkt|Punkte|Sieg|Willkommen|Weiter|Abbrechen|Speichern|Löschen|nicht|oder|und|Fehler|Neu|Ton|Aus|An)\b[^'"`\n]*\1/;
+// Entwickler-Texte (Fehler, die nie ein Spieler sieht) und stabile Daten-IDs sind ausgenommen.
+const ALLOW = [/throw new Error/, /console\.(error|warn|log)/, /^\s*(?:\w+\s*:\s*)?'(?:Orange|Blau|Rot|Gelb|Grün|Lila|Pink|Türkis|Weiß|Schwarz)'/];
+
+// Stabile Speicher-IDs (Farb- und Variantennamen) und Entwickler-Prüfungen der Skin-Teile; Anzeigetexte laufen über colorLabel/variantName.
+const EXEMPT = new Set(['data/colors.ts', 'data/items.ts', 'render/skins/fit.ts', 'render/skins/sheet.ts']);
+
+describe('no German literals outside the language layer', () => {
+  for (const layer of LAYERS) for (const f of files(join(SRC, layer))) {
+    const rel = relative(SRC, f).replaceAll('\\', '/');
+    it.skipIf(EXEMPT.has(rel))(rel, () => {
+      const lines = stripComments(readFileSync(f, 'utf8')).split('\n').filter(l => !ALLOW.some(a => a.test(l)));
+      const bad = lines.filter(l => /[äöüÄÖÜß]/.test(l.replace(/(['"`])(?:(?!\1).)*\1/g, m => m)) && /['"`][^'"`]*[äöüÄÖÜß]/.test(l) || WORDS.test(l));
+      expect(bad.map(l => l.trim().slice(0, 120))).toEqual([]);
+    });
+  }
+});
