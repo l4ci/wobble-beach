@@ -12,7 +12,7 @@ const withGold = (gold: number) => ({ ...newProfileStats(), gold });
 
 describe('shopItems', () => {
   it('lists every item except the free ones', () => {
-    expect(shopItems().map(i => i.id)).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id));
+    expect(shopItems().map(i => i.id).sort()).toEqual(ITEMS.filter(i => !FREE_ITEMS.includes(i.id)).map(i => i.id).sort());
     expect(shopItems().every(i => i.price > 0)).toBe(true);
   });
   it('groups items by slot in ITEM_SLOT_ORDER, keeping catalog order inside a slot', () => {
