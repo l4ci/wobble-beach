@@ -4,6 +4,7 @@
 
 - `determinism.spec.ts`: Golden-Input-Logs, Prüfsumme gleich dem Node-Replay.
 - `lockstep.spec.ts`: zwei Runner im selben Dokument über zwei `BroadcastChannel`-Objekte gleichen Namens (Delay 3, 1000 Ticks, ein Tick alle 1/60 s). Die Prüfsummen müssen dem Node-Replay gleichen, die Wartezeit pro Tick darf den Delay nicht überschreiten.
+- `webrtc.spec.ts` (nur chromium): Seite A (`__wbNetHost`) und Seite B (`__wbNetJoin`) in zwei Browser-Kontexten über den Signaling-Server (`pnpm -F @wobble/server dev`, Port `SIGNAL_PORT`, Standard 3175) und einen DataChannel, 1000 Ticks, Delay 3. Scheitert die lokale Verbindung an mDNS, hilft für diese Spec `--disable-features=WebRtcHideLocalIpsWithMdns`.
 
 Den Port setzt `PORT`, Standard ist 4175.
 

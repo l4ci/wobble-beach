@@ -8,16 +8,42 @@ export interface Limits {
   requestsPerMinute: number;
   /** POST /devices per IP per hour (429 above). */
   devicesPerHourPerIp: number;
+  /** WebSocket connections to /signal per IP per minute (429 above). */
+  signalConnectsPerMinutePerIp: number;
+  /** Messages one /signal connection may send per minute (the socket closes above). */
+  signalMessagesPerMinute: number;
+  /** Bytes one /signal connection may send per minute. */
+  signalBytesPerMinute: number;
+  /** Messages all /signal connections of one IP may send per minute. */
+  signalMessagesPerMinutePerIp: number;
+  /** Bytes all /signal connections of one IP may send per minute. */
+  signalBytesPerMinutePerIp: number;
+  /** `join` attempts one /signal connection may make per minute, successful or not (a guessing budget for room codes). */
+  signalJoinsPerMinute: number;
 }
 
-export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10 };
+export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
+  signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10,
+};
 
 const ENV_NAMES: Record<keyof Limits, string> = {
   bodyBytes: 'BODY_LIMIT_BYTES',
   maxDocsPerPush: 'MAX_DOCS_PER_PUSH',
   requestsPerMinute: 'RATE_PER_MINUTE',
   devicesPerHourPerIp: 'DEVICES_PER_HOUR_PER_IP',
+  signalConnectsPerMinutePerIp: 'SIGNAL_CONNECTS_PER_MINUTE_PER_IP',
+  signalMessagesPerMinute: 'SIGNAL_MESSAGES_PER_MINUTE',
+  signalBytesPerMinute: 'SIGNAL_BYTES_PER_MINUTE',
+  signalMessagesPerMinutePerIp: 'SIGNAL_MESSAGES_PER_MINUTE_PER_IP',
+  signalBytesPerMinutePerIp: 'SIGNAL_BYTES_PER_MINUTE_PER_IP',
+  signalJoinsPerMinute: 'SIGNAL_JOINS_PER_MINUTE',
 };
+
+/** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */
+export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
+
+/** How long a signaling room with one member lives without traffic. */
+export const SIGNAL_IDLE_MS = 5 * 60_000;
 
 /** `PORT` as a TCP port (1–65535), default 3000; anything else is a startup error, not a silent NaN. */
 export function loadPort(env: Readonly<Record<string, string | undefined>>): number {

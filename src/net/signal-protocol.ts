@@ -1,0 +1,68 @@
+/** Room codes: 4 characters, no 0/O/1/I so a code survives being read aloud. */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 4;
+/** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
+export const SIGNAL_MAX_BYTES = 16 * 1024;
+
+export type SignalRole = 'host' | 'guest';
+export type SignalErrorCode = 'not-found' | 'full' | 'too-large' | 'bad-request';
+
+/** What one side tells the other while they look for a route: a session description or an ICE candidate. */
+export type SignalPayload =
+  | { kind: 'offer'; sdp: string }
+  | { kind: 'answer'; sdp: string }
+  | { kind: 'ice'; candidate: unknown };
+
+/** Client to server. */
+export type ClientMsg =
+  | { t: 'create' }
+  | { t: 'join'; code: string }
+  | { t: 'signal'; data: SignalPayload }
+  | { t: 'leave' };
+
+/** Server to client. A relayed `signal` arrives as sent. */
+export type ServerMsg =
+  | { t: 'room'; code: string }
+  | { t: 'joined'; code: string; role: SignalRole }
+  | { t: 'peer-joined' }
+  | { t: 'peer-left' }
+  | { t: 'signal'; data: SignalPayload }
+  | { t: 'error'; code: SignalErrorCode };
+
+export type SignalMsg = ClientMsg | ServerMsg;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function isPayload(v: unknown): v is SignalPayload {
+  if (!isObject(v)) return false;
+  if (v.kind === 'offer' || v.kind === 'answer') return typeof v.sdp === 'string';
+  return v.kind === 'ice' && 'candidate' in v;
+}
+
+/** The client message in `raw`, or null when it is not JSON or not one of the four shapes. */
+export function parseClientMsg(raw: string): ClientMsg | null {
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return null; }
+  if (!isObject(v)) return null;
+  switch (v.t) {
+    case 'create': case 'leave': return { t: v.t };
+    case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code } : null;
+    case 'signal': return isPayload(v.data) ? { t: 'signal', data: v.data } : null;
+    default: return null;
+  }
+}
+
+/** The server message in `raw`, or null when it is not one of the six shapes. */
+export function parseServerMsg(raw: string): ServerMsg | null {
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return null; }
+  if (!isObject(v)) return null;
+  switch (v.t) {
+    case 'peer-joined': case 'peer-left': return { t: v.t };
+    case 'room': return typeof v.code === 'string' ? { t: 'room', code: v.code } : null;
+    case 'joined': return typeof v.code === 'string' && (v.role === 'host' || v.role === 'guest') ? { t: 'joined', code: v.code, role: v.role } : null;
+    case 'signal': return isPayload(v.data) ? { t: 'signal', data: v.data } : null;
+    case 'error': return v.code === 'not-found' || v.code === 'full' || v.code === 'too-large' || v.code === 'bad-request' ? { t: 'error', code: v.code } : null;
+    default: return null;
+  }
+}
