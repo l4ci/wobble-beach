@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { itemImageFilename, itemImageMarkdownPath } from './item-image-paths.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, 'docs/mechanics');
@@ -12,16 +13,20 @@ const check = process.argv.includes('--check');
 
 const server = await createServer({ root, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true, entries: [] } });
 let files;
+let items;
 try {
   const load = (p) => server.ssrLoadModule(`/src/${p}`);
   const [C, D, R, E, A, I, X] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts'].map(load));
   files = build({ C, D, R, E, A, I, X });
+  items = I.ITEMS;
 } finally {
   await server.close();
 }
 
 const stale = [];
 if (check) {
+  const missingImages = items.filter(item => !existsSync(resolve(root, 'docs/item-images', itemImageFilename(item.id))));
+  for (const item of missingImages) console.error(`Item-Bild fehlt: ${item.id} (docs/item-images/${itemImageFilename(item.id)})`);
   const have = existsSync(outDir) ? readdirSync(outDir).filter((n) => n.endsWith('.md')) : [];
   for (const name of new Set([...Object.keys(files), ...have])) {
     const gen = files[name] ?? null;
@@ -34,8 +39,8 @@ if (check) {
   }
   if (stale.length) {
     console.error(`docs/mechanics out of date:\n${stale.join('\n')}\nRun \`pnpm gen:docs\` and commit the result.`);
-    process.exit(1);
   }
+  if (stale.length || missingImages.length) process.exit(1);
   console.log(`docs/mechanics up to date (${Object.keys(files).length} files)`);
 } else {
   mkdirSync(outDir, { recursive: true });
@@ -107,12 +112,14 @@ function build({ C, D, R, E, A, I, X }) {
   const itemRows = [...byPart.values()].map((its) => {
     const base = its.find((i) => !i.tint);
     const variants = its.filter((i) => i.tint);
-    return [its[0].part, its[0].slot, base ? base.price : '–', variants.length ? variants.map((v) => v.id.split(':')[1]).join(', ') : '–', variants.length ? [...new Set(variants.map((v) => v.price))].join(', ') : '–'];
+    const image = (it) => `![${it.id}](${itemImageMarkdownPath(it.id)})`;
+    return [its[0].part, its[0].slot, base ? base.price : '–', base ? image(base) : '–', variants.length ? variants.map((v) => `${v.id.split(':')[1]} ${image(v)}`).join(', ') : '–', variants.length ? [...new Set(variants.map((v) => v.price))].join(', ') : '–'];
   });
   out['items.md'] = page(
     'Items',
     `Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (${I.FREE_ITEMS.join(', ')}).`,
-    table(['Teil', 'Kategorie', 'Preis', 'Varianten', 'Preis je Variante'], itemRows),
+    'Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick nach rechts. Neu erzeugen: `pnpm asset:item` für den ganzen Katalog oder `pnpm asset:item <teil-id>` für ein Teil samt Varianten. Danach `pnpm gen:docs`; `pnpm gen:docs --check` prüft auch, ob alle Bilddateien vorhanden sind.',
+    table(['Teil', 'Kategorie', 'Preis', 'Bild', 'Varianten', 'Preis je Variante'], itemRows),
   );
 
   // --- Bewegung
