@@ -61,11 +61,17 @@ test.describe('smoke', () => {
     await shown(page, '#m-step1');
     await page.click('#m-profile1');
     await shown(page, '#m-profile');
-    await page.click('#pf-tabs .chip[data-tab="stats"]');
+    await expect(page.locator('#pf-tabs')).toBeHidden();   // Profil ohne Tab-Leiste (#138)
+    await page.click('#pf-stats-open');
+    await expect(page.locator('#pf-tabs .chip')).toHaveCount(2);
+    await page.click('#pf-back');   // zurück ins Profil, nicht ins Menü
+    await expect(page.locator('#pf-tabs')).toBeHidden();
+    await page.click('#pf-stats-open');
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
     await expect(games.locator('b')).toHaveText('0');
-    await page.click('#pf-back');
+    await page.click('#pf-back');   // Statistik -> Profil
+    await page.click('#pf-back');   // Profil -> Menü
     await shown(page, '#m-step1');
 
     expect(errors, errors.join('\n')).toEqual([]);
