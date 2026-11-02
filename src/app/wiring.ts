@@ -87,6 +87,13 @@ export function wire(): Wired {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
+    inputEnvironment: () => ({ hasFine, hasCoarse, hasTilt, gamepads: deviceEnv().gamepads }),
+    showInputAssignments: () => {
+      inputApi.resetAll(); releasePointerLock();
+      if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
+      menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden');
+      app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render();
+    },
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.flash(humans); },
@@ -144,6 +151,8 @@ export function wire(): Wired {
   const tourHidden = () => $('tour').classList.contains('hidden');
   const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
+  addEventListener('gamepadconnected', rerenderDevicePanels);
+  addEventListener('gamepaddisconnected', rerenderDevicePanels);
   const rerenderAllVisible = createRerenderVisible({
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
@@ -153,7 +162,7 @@ export function wire(): Wired {
     tourHidden, renderTournament: () => tournamentOverlay.render(),
   });
   const tiltDenied = createTiltDenied({
-    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => S.profile, setProfileDevice: d => profileActions.setDevice(d),
+    uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
     demoteOnboardingTilt: () => onboarding.demoteTilt(), refreshHelp: () => menu.refreshHelp(),
     rerenderVisible: rerenderDevicePanels,
     toast: text => toast(text),
@@ -240,7 +249,7 @@ export function wire(): Wired {
     pauseGame,
     autoPause: inputActions.autoPause,
     gamepadActive: a => controlHint.setGamepad(a),
-    tiltPermission: createTiltPermissionHandler(tiltDenied),
+    tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(tiltDenied)(state); },
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
   });

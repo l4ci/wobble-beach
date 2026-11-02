@@ -13,7 +13,7 @@ import { flagOf } from '../components/slot';
 import { insertBefore, type ScreenHandle } from './types';
 import { DEV_LABEL } from '../labels';
 import { tourDeviceChoices } from '../tournament-devices';
-import { effectivePairing } from '../../profile/player-slots';
+import { effectivePairing, inputConflict } from '../../profile/player-slots';
 import { onDevicePick } from '../components/device-options';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
@@ -24,6 +24,7 @@ const HTML = `<div id="tour" class="hidden">
   <div class="setup fly d1">
     <div id="t-podium"></div>
     <div id="t-next"></div>
+    <div id="t-input-conflict" role="status" aria-live="polite"></div>
     <div id="t-tilt"></div>
     <div id="t-bracket"></div>
     <div id="t-statsbox"></div>
@@ -76,7 +77,8 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
     const played = tour.players.reduce((x, p) => x + p.stats.games, 0) / 2;
     $('t-podium').innerHTML = ''; $('t-statsbox').innerHTML = '';
     const go = $('t-go') as HTMLButtonElement, abort = $('t-abort') as HTMLButtonElement;
-    go.onclick = null; abort.onclick = null;
+    go.onclick = null; abort.onclick = null; go.disabled = true;
+    $('t-input-conflict').textContent = '';
     if (tour.stage === 'done') {
       $('t-title').innerHTML = `${t('menu.tour.done')}<small>${t('menu.tour.doneSub', { n: tour.players.length, games: Math.round(played) })}</small>`;
       const { first, second, third } = podium(tour);
@@ -110,10 +112,15 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];
-        chips($('t-dev-' + idx), tourDeviceChoices(ctx).map(d => ({ value: d, label: DEV_LABEL[d] })), shown[idx], onDevicePick(ctx, v => { p.device = v; const o = tour.players[(idx === 0 ? nm.b : nm.a) as number]; if (v === 'tilt' && o.device === 'tilt') o.device = 'touch'; renderTournament(); }));
+        chips($('t-dev-' + idx), tourDeviceChoices(ctx, shown[idx]).map(d => ({ value: d, label: DEV_LABEL[d] })), shown[idx], onDevicePick(ctx, v => { p.device = v; renderTournament(); }));
       });
-      go.textContent = t('menu.tour.startGame'); go.title = ''; go.disabled = false;
-      go.onclick = () => { nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
+      const conflict = inputConflict(shown, { ...ctx, gamepads: ctx.deviceEnv().gamepads });
+      $('t-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
+      go.textContent = t('menu.tour.startGame'); go.title = ''; go.disabled = conflict !== null;
+      go.onclick = () => {
+        const current = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
+        if (inputConflict(current, { ...ctx, gamepads: ctx.deviceEnv().gamepads })) { renderTournament(); return; }
+        nextMatch(tour); ctx.router.hide('tour'); menuBtn.classList.remove('hidden'); a.newGame(); };
     }
   }
   applyI18n(el);

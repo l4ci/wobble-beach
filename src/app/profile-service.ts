@@ -11,7 +11,6 @@ import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
-import { canAdoptDevice, effectiveDevice } from '../profile/player-slots';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
@@ -55,7 +54,7 @@ export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), device: hasFine ? 'auto' : 'touch', country: (S.profile as Profile).country });
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), country: (S.profile as Profile).country });
   S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -70,8 +69,10 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, device: d.device, ball: 'random', country: d.country });
-  S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile(); applyProfileToPlayer1(); applyColors(true);
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: 'random', country: d.country });
+  S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
+  if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
+  applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
 export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);

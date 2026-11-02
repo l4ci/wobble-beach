@@ -73,6 +73,27 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await expect(picker.locator('.chip.on')).toHaveCount(3);
 });
 
+test('input conflict manual keeps both first choices until a player changes one @desktop', async ({ page }) => {
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.fill('#ob-name', 'Conflict');
+  await page.click('#ob-go');
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="2p"]');
+  await expect(page.locator('#m-slots .chip.on').filter({ hasText: 'Maus' })).toHaveCount(2);
+  await expect(page.locator('#m-play')).toBeDisabled();
+  await expect(page.locator('#m-step2 [role="status"]')).toContainText('Eingabe');
+  await page.locator('#m-slots .slot').nth(1).getByRole('button', { name: /WASD/ }).click();
+  await expect(page.locator('#m-slots .slot').first().getByRole('button', { name: /Maus/ })).toHaveClass(/on/);
+  await expect(page.locator('#m-play')).toBeEnabled();
+  await page.click('#m-play');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await page.reload();
+  await page.click('#m-settings1');
+  await expect(page.locator('#c-devs .chip.on')).toHaveCount(4);
+});
+
 test('dock icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
   await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());
@@ -382,6 +403,30 @@ async function tiltCapability(page: Page, available = true): Promise<void> {
 const tiltSlider = (page: Page, label = 'Neigungssensibilität') => page.getByRole('slider', { name: label, exact: true });
 const tiltNumber = (page: Page) => page.getByRole('spinbutton', { name: 'Neigungssensibilität', exact: true });
 
+test('input selection mobile shares onboarding and solo choices @mobile', async ({ page }) => {
+  await tiltCapability(page);
+  await page.goto(BUILD);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const draft = page.locator('#ob-dev');
+  await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'true');
+  await draft.getByRole('button', { name: /Gamepad/ }).click();
+  await expect(draft.locator('.chip.on')).toHaveCount(2);
+  await draft.getByRole('button', { name: /Neigung/ }).click();
+  await expect(draft.getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'false');
+  await page.fill('#ob-name', 'Mobile Inputs');
+  await page.click('#ob-go');
+  await page.click('#m-settings1');
+  await expect(page.locator('#c-devs .chip.on')).toHaveCount(2);
+  await expect(page.locator('#c-devs').getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.click('#m-settings-back');
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
+  await expect(page.locator('#c-dev1')).toBeVisible();
+  await expect(page.locator('#c-dev1 .chip.on')).toHaveCount(2);
+});
+
 for (const available of [true, false]) {
   test(`tilt sensitivity follows capability at all input choices (${available}) @mobile`, async ({ page }) => {
     const errors = collectErrors(page);
@@ -426,7 +471,7 @@ for (const available of [true, false]) {
     await page.click('#m-settings-back');
     await page.click('#m-playbig');
     await page.click('.modebtn[data-mode="tournament"]');
-    await expect(tiltSlider(page)).toHaveCount(0); // setup offers Touch, never Tilt
+    await check('8'); // The tournament picker now offers Tilt too.
     await page.click('#t-start');
     await check('8');
     if (available) await tiltNumber(page).fill('9');
