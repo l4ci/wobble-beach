@@ -88,3 +88,11 @@ describe('profile codec', () => {
     expect(decodeProfiles(encodeProfiles([once]), null, id).profiles[0]).toEqual(once);
   });
 });
+
+describe('profile codec: country migration', () => {
+  const c = (country: unknown) => normProfile({ name: 'A', country }, () => 'x')!.country;
+  it.each([
+    ['AT', 'AT'], ['XX', 'XX'], ['Deutschland', 'DE'], ['Österreich', 'AT'], ['🇨🇭 Schweiz', 'CH'],
+    ['🇺🇸 USA', 'US'], ['', 'DE'], [undefined, 'DE'], ['???', 'DE'], [7, 'DE'],
+  ])('%j -> %s', (raw, code) => { expect(c(raw)).toBe(code); });
+});

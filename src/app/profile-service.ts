@@ -16,6 +16,7 @@ import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
 import { hasFine, type ProfileActions } from '../ui/context';
 import { toast } from '../ui/components/toast';
+import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
@@ -135,12 +136,12 @@ export function buyItem(id: string): boolean {
   const p = S.profile; if (!p) return false;
   const status = buyStatus(p, statsOf(p), id);
   if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
-    toast({ ic: '⚠️', title: status.kind === 'owned' ? 'Schon im Besitz' : 'Zu wenig Gold', sub: itemLabel(id), show: () => visibleFeatures(S).shop });
+    toast({ ic: '⚠️', title: t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).shop });
     return false;
   }
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
-  toast({ ic: '🛍️', title: 'Gekauft!', sub: itemLabel(id), show: () => visibleFeatures(S).shop });
+  toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).shop });
   return true;
 }
 

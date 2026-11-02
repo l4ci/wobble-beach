@@ -1,4 +1,5 @@
 import { shouldAutoPause } from '../game/auto-pause';
+import { t } from '../i18n';
 import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { VisibleFeatures } from '../profile/features';
@@ -65,7 +66,7 @@ export function createTiltDenied(d: TiltDeniedDeps): () => void {
     d.demoteOnboardingTilt();
     d.refreshHelp();
     d.rerenderVisible();
-    d.toast('Neigung nicht erlaubt – es gilt Touch');
+    d.toast(t('screens.msg.tiltDenied'));
   };
 }
 

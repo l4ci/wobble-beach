@@ -7,7 +7,7 @@ import { newPlayerStats } from '../../tournament/model';
 import { dedupeTourColors, tourRandomColors } from '../../tournament/bracket';
 import { startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
-import { COLORS, COLOR_NAMES } from '../../data/colors';
+import { COLORS, COLOR_NAMES, colorLabel } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $ } from '../dom';
 import { chips } from '../components/chips';
@@ -15,19 +15,21 @@ import { ballOptions } from '../components/ball-options';
 import { renderSlot } from '../components/slot';
 import { DEV_LABEL } from '../labels';
 import { devListTour } from '../tournament-devices';
+import { t } from '../../i18n';
+import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-tour" hidden>
-    <button class="back btn" id="t-back">← Zurück</button>
+    <button class="back btn" id="t-back" data-i18n="menu.back"></button>
     <div class="vs head fly" id="t-head"></div>
     <div class="setup fly d1">
-      <div class="row"><span class="rl">Sätze</span><span class="chips" id="t-sets"></span></div>
-      <div class="row"><span class="rl">Tempo</span><span class="chips" id="t-speed"></span></div>
-      <div class="row"><span class="rl">Format</span><span class="chips" id="t-format"></span></div>
-      <div class="row"><span class="rl">Ball</span><span class="chips sw balls" id="t-ball"></span></div>
+      <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="t-sets"></span></div>
+      <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
+      <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
+      <div class="row"><span class="rl" data-i18n="menu.setup.ball"></span><span class="chips sw balls" id="t-ball"></span></div>
       <div class="slots" id="t-players"></div>
     </div>
-    <button class="go fly d2" id="t-start">TURNIER STARTEN</button>
+    <button class="go fly d2" id="t-start"></button>
   </div>`;
 
 export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };
@@ -67,19 +69,19 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
   }
   function renderTourSetup(): void {
     const n = tour.players.length;
-    $('t-head').innerHTML = `Lokales Turnier<small>${n} Spieler · ${tour.format === 'double' ? 'Double' : 'Single'} Elimination</small>`;
-    chips($('t-sets'), [{ value: 1, label: '1 Satz' }, { value: 3, label: 'Best of 3' }], s.setsMode, v => s.setsMode = v);
-    chips($('t-speed'), [{ value: false, label: 'Normal · bis 15' }, { value: true, label: '⚡ Turbo · bis 10' }], s.turbo, v => s.turbo = v);
-    chips($('t-format'), [{ value: 'single', label: 'Single Elimination' }, { value: 'double', label: 'Double Elimination' }], tour.format, v => tour.format = v);
+    $('t-head').innerHTML = `${t('menu.tsetup.title')}<small>${t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' })}</small>`;
+    chips($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], s.setsMode, v => s.setsMode = v);
+    chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
+    chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
     chips($('t-ball'), ballOptions(ctx), s.ballChoice, ctx.actions.applyBallChoice);
     const box = $('t-players'); box.innerHTML = '';
     const rnd = tourRandomColors(tour.players), devl = devListTour(ctx);
     tour.players.forEach((pl, i) => {
       const p = ctx.query.profileById(pl.profileId);
-      const colors = rnd ? [{ value: pl.color, label: '🎲', title: 'Mehr Spieler als Farben – jeder bekommt pro Spiel eine Zufallsfarbe' }]
-        : COLOR_NAMES.map(k => ({ value: k, label: '', color: COLORS[k][0], title: k, disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
+      const colors = rnd ? [{ value: pl.color, label: '🎲', title: t('menu.tsetup.colorsRandom') }]
+        : COLOR_NAMES.map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
       box.appendChild(renderSlot(ctx, {
-        label: 'Spieler ' + (i + 1), profile: p,
+        label: t('menu.playerN', { n: i + 1 }), profile: p,
         onEdit: p === s.profile ? () => ctx.actions.showProfile('tour') : null,
         onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; ctx.actions.saveSettings(); renderTourSetup(); },
         name: pl.name, onName: v => { if (v) { pl.name = v; ctx.actions.saveSettings(); } }, onRnd: () => { pl.name = randomName(Math.random); ctx.actions.saveSettings(); renderTourSetup(); },
@@ -90,9 +92,9 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); } : null
       }));
     });
-    const add = document.createElement('button'); add.className = 'slot add'; add.textContent = '+ Spieler'; add.addEventListener('click', addTourPlayer); box.appendChild(add);
+    const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', addTourPlayer); box.appendChild(add);
     ($('t-start') as HTMLButtonElement).disabled = n < 2;
-    $('t-start').textContent = n < 2 ? 'MINDESTENS 2 SPIELER' : 'TURNIER STARTEN';
+    $('t-start').textContent = t(n < 2 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
   $('t-back').addEventListener('click', () => ctx.router.show('m-sub'));
@@ -101,6 +103,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();
   });
 
+  applyI18n(el);
   const handle: TournamentSetupHandle = {
     el, def: TOURNAMENT_SETUP_DEF, render: renderTourSetup,
     addPlayer: addTourPlayer, syncProfiles: syncTourProfile, profilePlayer: tourProfilePlayer,

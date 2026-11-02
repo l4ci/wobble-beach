@@ -8,29 +8,31 @@ import { chips } from '../components/chips';
 import { effectiveDevice } from '../../profile/player-slots';
 import { hasDeviceChoice, onDevicePick, profileDeviceOptions } from '../components/device-options';
 import { insertCard, type ScreenHandle } from './types';
+import { applyI18n } from '../i18n-dom';
+import { LANGS, getLang, langName, t } from '../../i18n';
+import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
-        <div class="label">Eingabe</div>
-        <div class="row"><span class="rl">Gerät</span><span class="chips" id="c-devs"></span></div>
+        <div class="label" data-i18n="screens.common.input"></div>
+        <div class="row"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
       </div>
       <div class="sect">
-        <div class="label">Anzeige</div>
-        <div class="row"><span class="rl">Extras</span><span class="chips" id="c-fx"></span></div>
-        <div class="row tipped"><span class="rl">Puristen-Modus</span><span id="h-purist"></span><span class="chips" id="c-purist"></span></div>
+        <div class="label" data-i18n="screens.settings.display"></div>
+        <div class="row"><span class="rl" data-i18n="screens.settings.language"></span><span class="chips" id="c-lang"></span></div>
+        <div class="row"><span class="rl" data-i18n="screens.settings.extras"></span><span class="chips" id="c-fx"></span></div>
+        <div class="row tipped"><span class="rl" data-i18n="screens.settings.purist"></span><span id="h-purist"></span><span class="chips" id="c-purist"></span></div>
       </div>
       <div class="sect">
-        <div class="label">Ton</div>
-        <div class="row"><span class="rl">Ton</span><span class="chips" id="c-sound"></span></div>
-        <div class="row" id="r-vib"><span class="rl">Haptik</span><span class="chips" id="c-vib"></span></div>
-        <div class="row" id="r-tj"><span class="rl">Sprung per Touch</span><span class="chips" id="c-tj"></span></div>
+        <div class="label" data-i18n="screens.settings.sound"></div>
+        <div class="row"><span class="rl" data-i18n="screens.settings.sound"></span><span class="chips" id="c-sound"></span></div>
+        <div class="row" id="r-vib"><span class="rl" data-i18n="screens.settings.haptics"></span><span class="chips" id="c-vib"></span></div>
+        <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
       </div>
       <div class="actions">
-        <button id="m-settings-back" class="primary">Zurück</button>
+        <button id="m-settings-back" class="primary" data-i18n="screens.common.back"></button>
       </div>
     </div>`;
-
-const PURIST_HELP = 'Blobby-Volley-Gefühl ohne Meta-Spiel: alle Figuren im Standard-Skin, keine Shop-, Inventar- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät. XP, Gold und Erfolge laufen im Hintergrund weiter und sind nach dem Ausschalten wieder da.';
 
 export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
 
@@ -40,24 +42,27 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsFrom = 'step1';
-  mountHelpTip($('h-purist'), { label: 'Was macht der Puristen-Modus?', text: PURIST_HELP });
+  mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
 
   function renderSettings(): void {
-    $('m-title').textContent = 'Einstellungen';
+    if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
+    // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
+    chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
     $('s-input').style.display = hasDeviceChoice(ctx) && s.profile ? '' : 'none';
     const profile = s.profile;
     if (profile) chips<Device>($('c-devs'), profileDeviceOptions(ctx), effectiveDevice(profile.device, ctx.query.tiltDenied), onDevicePick(ctx, ctx.profileActions.setDevice));
-    chips($('c-purist'), [{ value: false, label: 'Aus' }, { value: true, label: '✓ An' }], s.purist, v => a.setPurist(v));
-    chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
+    chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));
+    chips($('c-sound'), [{ value: false, label: t('screens.settings.sound.on') }, { value: true, label: t('screens.settings.sound.off') }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
-    chips($('c-vib'), [{ value: true, label: '📳 An' }, { value: false, label: 'Aus' }], s.vibration, v => s.vibration = v);
+    chips($('c-vib'), [{ value: true, label: t('screens.settings.vib.on') }, { value: false, label: t('screens.common.off') }], s.vibration, v => s.vibration = v);
     $('r-tj').style.display = ctx.hasCoarse ? '' : 'none';   // nur auf Geräten mit Touch
-    chips<TouchJump>($('c-tj'), [{ value: 'button', label: 'Extra-Taste' }, { value: 'stick', label: 'Stick nach oben' }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
+    chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
     // Mehrfach-Schalter: jeder Chip an/aus
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
-    for (const [k, label] of [['gimmicks', 'Gimmicks'], ['clouds', 'Wolken'], ['sun', 'Sonne'], ['sea', 'Meer'], ['shadows', 'Schatten'], ['particles', 'Partikel'], ['fps', 'FPS-Anzeige']] as [keyof FxFlags, string][]) {
+    for (const k of ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps'] as (keyof FxFlags)[]) {
+      const label = t(`screens.settings.fx.${k}` as TextKey);
       const b = document.createElement('button'); b.className = 'chip' + (fx[k] ? ' on' : ''); b.textContent = (fx[k] ? '✓ ' : '') + label;
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
     }
@@ -70,6 +75,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); }
     else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); }
   }
+  applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
   return { el, def: SETTINGS_DEF, render: renderSettings, show };
 }

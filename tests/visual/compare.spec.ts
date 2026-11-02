@@ -26,7 +26,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     hasTouch,
     deviceScaleFactor: 1,
     timezoneId: 'UTC',
-    locale: 'de-DE',
+    locale: s.locale ?? 'de-DE',
   });
   try {
     // Google Fonts serves different Fredoka builds for the same request (about 1 in 10), which shifts glyph

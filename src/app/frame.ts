@@ -1,4 +1,5 @@
-import { DIFF } from '../config/difficulty';
+import { t } from '../i18n';
+import type { TextKey } from '../i18n';
 import * as G from '../game/session';
 import type { AppState } from '../game/state';
 import { resetCamera, stepCamera } from '../game/camera';
@@ -52,7 +53,7 @@ export function createFrame(d: FrameDeps) {
     return {
       view, match, rng: mathRng, fx, daytime: S.daytime, ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: DIFF[S.level].name },
+      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: twoHumans(), levelName: t(`menu.diff.${S.level}` as TextKey) },
       hud,
       names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },

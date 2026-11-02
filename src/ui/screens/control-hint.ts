@@ -1,21 +1,22 @@
 import type { TouchJump } from '../../config/types';
+import { applyI18n } from '../i18n-dom';
 import { insertBefore } from './types';
 
 const HTML = `<div id="ctrlhint" class="off">
   <div class="hintbox" id="hintL">
     <div class="ghoststick touchonly"><div class="ghostknob"></div></div>
-    <div class="keys kbonly"><div class="key">←</div><div class="key">→</div><div class="key" title="Linke Maustaste halten">🖱 halten</div></div>
+    <div class="keys kbonly"><div class="key">←</div><div class="key">→</div><div class="key" data-i18n-title="menu.ctrl.holdLeftTitle" data-i18n="menu.ctrl.hold"></div></div>
     <div class="keys padonly"><div class="key">🎮 Stick / D-Pad</div></div>
-    <div class="keys tiltonly"><div class="key">📐 Kippen</div></div>
-    <span>Bewegen</span>
-    <span class="tjs">Stick nach oben = Springen</span>
+    <div class="keys tiltonly"><div class="key" data-i18n="menu.ctrl.tiltMove"></div></div>
+    <span data-i18n="menu.ctrl.move"></span>
+    <span class="tjs" data-i18n="menu.ctrl.stickUp"></span>
   </div>
   <div class="hintbox" id="hintR">
     <div class="ghostjump touchonly">⤒</div>
-    <div class="keys kbonly"><div class="key">↑</div><div class="key">Leertaste</div><div class="key" title="Rechtsklick">🖱 rechts</div></div>
+    <div class="keys kbonly"><div class="key">↑</div><div class="key" data-i18n="menu.ctrl.space"></div><div class="key" data-i18n-title="menu.ctrl.rightClickTitle" data-i18n="menu.ctrl.rightClick"></div></div>
     <div class="keys padonly"><div class="key">🎮 A</div></div>
-    <div class="keys tiltonly"><div class="key">👆 Tippen</div></div>
-    <span>Springen</span>
+    <div class="keys tiltonly"><div class="key" data-i18n="menu.ctrl.tap"></div></div>
+    <span data-i18n="menu.ctrl.jump"></span>
   </div>
 </div>`;
 
@@ -33,6 +34,7 @@ export interface ControlHintHandle {
 
 export function mountControlHint(): ControlHintHandle {
   const el = insertBefore('help', 'ctrlhint', HTML);
+  applyI18n(el);
   return {
     el,
     setGamepad(active) { el.classList.toggle('pad', active); },

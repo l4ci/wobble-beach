@@ -7,7 +7,7 @@ import type { Profile } from '../../../src/config/types';
 
 /** Minimal DOM-Attrappe: mount legt nur Markup an und hängt Listener; getestet wird die Gerätswahl. */
 function setup(tiltDenied: boolean) {
-  vi.stubGlobal('document', { getElementById: () => ({ addEventListener() {} }) });
+  vi.stubGlobal('document', { getElementById: () => ({ addEventListener() {}, querySelectorAll: () => [] }) });
   const root = { querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement;
   const { session } = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
   const ctx = { session, query: { tiltDenied }, hasFine: true } as unknown as UiContext;

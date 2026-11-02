@@ -1,8 +1,9 @@
-export interface BallStyle { name: string; draw(ctx: CanvasRenderingContext2D, R: number): void }
+import { t, type TextKey } from '../i18n';
+export interface BallStyle { /** Anzeigename in der aktiven Sprache (Getter: wechselt mit der Sprache). */ readonly name: string; draw(ctx: CanvasRenderingContext2D, R: number): void }
 
 // ---------- Ballmuster (werden pro Satz zufällig gewählt) ----------
-export const BALL_STYLES: readonly BallStyle[] = [
-  { name: 'Klassisch 18 Panels', draw: (ctx, R) => {            // weiß, 6 Gruppen à 3 parallele Streifen
+const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
+  { draw: (ctx, R) => {            // weiß, 6 Gruppen à 3 parallele Streifen
       ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(40,40,50,.6)'; ctx.lineWidth = 1.4;
       // drei Sektoren à 120°, in jedem drei parallele, leicht gebogene Streifen – Gruppen kreuzen sich nicht
@@ -14,7 +15,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
       }
       for (let k = 0; k < 3; k++) { ctx.save(); ctx.rotate(k * 2 * Math.PI / 3 + Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }   // Sektorgrenzen
     } },
-  { name: 'Swirl', draw: (ctx, R) => {                          // 8 geschwungene Bahnen, blau/gelb
+  { draw: (ctx, R) => {                          // 8 geschwungene Bahnen, blau/gelb
       ctx.fillStyle = '#1b5fc9'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ffd21f';
       for (let k = 0; k < 4; k++) {
@@ -30,7 +31,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
         ctx.restore();
       }
     } },
-  { name: 'Beach Tricolor', draw: (ctx, R) => {                 // gelb/weiß/blau in geschwungenen Keilen
+  { draw: (ctx, R) => {                 // gelb/weiß/blau in geschwungenen Keilen
       const cols = ['#ffd21f', '#f8f8f8', '#2f8cff', '#ffd21f', '#f8f8f8', '#2f8cff'];
       for (let k = 0; k < 6; k++) {
         ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.fillStyle = cols[k];
@@ -41,7 +42,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
       ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(R * 0.5, R * 0.35, R * 1.2, 0); ctx.stroke(); ctx.restore(); }
     } },
-  { name: 'Panel Mix', draw: (ctx, R) => {                      // rot/grün/weiß Panels (Hallen-Look)
+  { draw: (ctx, R) => {                      // rot/grün/weiß Panels (Hallen-Look)
       ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       const cols = ['#e63946', '#2ecc71'];
       for (let k = 0; k < 6; k++) {
@@ -53,7 +54,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
       ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(R * 0.15, -R * 0.08); ctx.quadraticCurveTo(R * 0.6, -R * 0.45, R * 1.1, -R * 0.2); ctx.moveTo(R * 0.15, R * 0.08); ctx.quadraticCurveTo(R * 0.6, R * 0.45, R * 1.1, R * 0.2); ctx.stroke(); ctx.restore(); }
     } },
-  { name: 'Retro Leder', draw: (ctx, R) => {                    // brauner Lederball mit dunklen Nähten
+  { draw: (ctx, R) => {                    // brauner Lederball mit dunklen Nähten
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R);
       g.addColorStop(0, '#d9a76a'); g.addColorStop(1, '#9a6a3a'); ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = 'rgba(60,30,10,.7)'; ctx.lineWidth = 1.6;
@@ -66,14 +67,14 @@ export const BALL_STYLES: readonly BallStyle[] = [
       for (let k = 0; k < 4; k++) { ctx.save(); ctx.rotate(k * Math.PI / 4); ctx.beginPath(); ctx.moveTo(-R, 2.5); ctx.quadraticCurveTo(0, R * 0.25 + 2.5, R, 2.5); ctx.stroke(); ctx.restore(); }
       ctx.setLineDash([]);
     } },
-  { name: 'Sunset Bands', draw: (ctx, R) => {                   // weiß mit zwei farbigen Bändern
+  { draw: (ctx, R) => {                   // weiß mit zwei farbigen Bändern
       ctx.fillStyle = '#fafafa'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ff8c42'; ctx.beginPath(); ctx.moveTo(-R, -R * 0.45); ctx.quadraticCurveTo(0, -R * 0.15, R, -R * 0.45); ctx.lineTo(R, -R * 0.15); ctx.quadraticCurveTo(0, R * 0.15, -R, -R * 0.15); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#9b5cff'; ctx.beginPath(); ctx.moveTo(-R, R * 0.2); ctx.quadraticCurveTo(0, R * 0.5, R, R * 0.2); ctx.lineTo(R, R * 0.5); ctx.quadraticCurveTo(0, R * 0.8, -R, R * 0.5); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1.2;
       for (const y of [-0.45, -0.15, 0.2, 0.5]) { ctx.beginPath(); ctx.moveTo(-R, R * y); ctx.quadraticCurveTo(0, R * y + R * 0.3, R, R * y); ctx.stroke(); }
     } },
-  { name: 'Fußball', draw: (ctx, R) => {                        // weiß mit schwarzen Fünfecken
+  { draw: (ctx, R) => {                        // weiß mit schwarzen Fünfecken
       ctx.fillStyle = '#f7f7f7'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       const pent = (cx: number, cy: number, r: number, rot: number) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = rot + i * 2 * Math.PI / 5; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.closePath(); };
       ctx.fillStyle = '#1d1d22'; pent(0, 0, R * 0.3, -Math.PI / 2); ctx.fill();
@@ -81,7 +82,7 @@ export const BALL_STYLES: readonly BallStyle[] = [
       ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3); ctx.lineTo(Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55); ctx.stroke(); }
     } },
-  { name: 'Basketball', draw: (ctx, R) => {                     // orange mit schwarzen Nähten
+  { draw: (ctx, R) => {                     // orange mit schwarzen Nähten
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#ff9a3c'); g.addColorStop(1, '#d9601a');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2;
@@ -89,27 +90,27 @@ export const BALL_STYLES: readonly BallStyle[] = [
       ctx.beginPath(); ctx.moveTo(-R * 0.75, -R); ctx.quadraticCurveTo(-R * 0.2, 0, -R * 0.75, R); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(R * 0.75, -R); ctx.quadraticCurveTo(R * 0.2, 0, R * 0.75, R); ctx.stroke();
     } },
-  { name: 'Tennisball', draw: (ctx, R) => {                     // gelbgrün mit weißer Naht
+  { draw: (ctx, R) => {                     // gelbgrün mit weißer Naht
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#e8ff5c'); g.addColorStop(1, '#a8c414');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#fafafa'; ctx.lineWidth = R * 0.14; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-R * 0.85, -R * 0.55); ctx.quadraticCurveTo(R * 0.1, -R * 0.1, -R * 0.1, R * 0.95); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(R * 0.85, R * 0.55); ctx.quadraticCurveTo(-R * 0.1, R * 0.1, R * 0.1, -R * 0.95); ctx.stroke();
     } },
-  { name: 'Wassermelone', draw: (ctx, R) => {                   // grün mit dunklen Streifen
+  { draw: (ctx, R) => {                   // grün mit dunklen Streifen
       ctx.fillStyle = '#5fcf5a'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.strokeStyle = '#1f7a2e'; ctx.lineWidth = R * 0.16; ctx.lineCap = 'round';
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -R * 1.1); ctx.quadraticCurveTo(R * 0.25, 0, 0, R * 1.1); ctx.stroke(); ctx.restore(); }
       ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.arc(0, 0, R * 0.09, 0, Math.PI * 2); ctx.fill();
     } },
-  { name: 'Regenbogen', draw: (ctx, R) => {                     // sechs bunte Segmente
+  { draw: (ctx, R) => {                     // sechs bunte Segmente
       const cols = ['#e63946', '#ff8c42', '#ffd21f', '#2ecc71', '#2f8cff', '#9b5cff'];
       for (let k = 0; k < 6; k++) { ctx.fillStyle = cols[k]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * 1.3, k * Math.PI / 3, (k + 1) * Math.PI / 3); ctx.closePath(); ctx.fill(); }
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.2;
       for (let k = 0; k < 6; k++) { ctx.save(); ctx.rotate(k * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R * 1.3, 0); ctx.stroke(); ctx.restore(); }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, R * 0.18, 0, Math.PI * 2); ctx.fill();
     } },
-  { name: 'Planet Erde', draw: (ctx, R) => {                    // blau mit grünen Kontinenten
+  { draw: (ctx, R) => {                    // blau mit grünen Kontinenten
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#5fb8ff'); g.addColorStop(1, '#1d5fb4');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#3cb043';
@@ -119,14 +120,14 @@ export const BALL_STYLES: readonly BallStyle[] = [
       land(-R * 0.1, R * 0.6, [[-0.2, -0.1], [0.2, -0.15], [0.25, 0.1], [-0.1, 0.2]]);
       ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(R * 0.1, -R * 0.75, R * 0.35, R * 0.1, 0.3, 0, Math.PI * 2); ctx.fill();   // Wolke
     } },
-  { name: 'Smiley', draw: (ctx, R) => {                         // gelb mit Gesicht
+  { draw: (ctx, R) => {                         // gelb mit Gesicht
       const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#f2b800');
       ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#2a2a2a'; ctx.beginPath(); ctx.ellipse(-R * 0.3, -R * 0.2, R * 0.1, R * 0.16, 0, 0, Math.PI * 2); ctx.ellipse(R * 0.3, -R * 0.2, R * 0.1, R * 0.16, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = R * 0.1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.5, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
       ctx.fillStyle = 'rgba(255,120,120,.45)'; ctx.beginPath(); ctx.arc(-R * 0.55, R * 0.2, R * 0.14, 0, Math.PI * 2); ctx.arc(R * 0.55, R * 0.2, R * 0.14, 0, Math.PI * 2); ctx.fill();
     } },
-  { name: 'Donut', draw: (ctx, R) => {                          // rosa Glasur mit Streuseln
+  { draw: (ctx, R) => {                          // rosa Glasur mit Streuseln
       ctx.fillStyle = '#e0a060'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
       ctx.fillStyle = '#ff7fb0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffb3d0'; ctx.beginPath(); ctx.arc(0, 0, R * 0.8, 0, Math.PI * 2); ctx.fill();
@@ -136,6 +137,8 @@ export const BALL_STYLES: readonly BallStyle[] = [
       ctx.fillStyle = '#e0a060'; ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();   // Loch (Teig)
     } },
 ];
+
+export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ get name() { return t(`ball.${i}` as TextKey); }, draw: b.draw }));
 
 // Kleine Vorschau-Bilder für das Menü: eigenes Offscreen-Canvas, kein globaler ctx
 export function ballThumb(style: BallStyle, size = 64): string {

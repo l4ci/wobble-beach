@@ -1,5 +1,6 @@
 import { BLOB_R_LOW, W } from '../config/constants';
 import { view } from '../render/view';
+import { t } from '../i18n';
 import { beep } from '../audio/context';
 import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './devices';
 import type { Sticks } from './stick';
@@ -60,7 +61,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
       lockX = host.blobX(mp); inputs[mp].dragX = lockX;
       for (const sd of sides) { sd.dragId = null; }
       document.getElementById('help')!.style.opacity = '';
-      document.getElementById('helpkb')!.textContent = 'Maus gecaptured: bewegen = laufen, Klick = springen · Esc gibt die Maus frei';
+      document.getElementById('helpkb')!.textContent = t('hud.mouseLocked');
     } else {
       for (let i = 0; i < 2; i++) { inputs[i].dragX = null; sides[i].extra.delete('lock'); if (sides[i].extra.size === 0) inputs[i].jump = false; }
       if (!host.menuOpen() && ['countdown', 'serve', 'play', 'point', 'setend'].includes(host.phase())) host.pauseGame();

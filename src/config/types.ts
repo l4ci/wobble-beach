@@ -1,5 +1,6 @@
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from './rules';
+import type { Lang } from '../i18n';
 
 export type Device = 'auto' | 'mouse' | 'wasd' | 'arrows' | 'touch' | 'tilt' | 'gamepad';
 export type TouchJump = 'button' | 'stick';
@@ -24,6 +25,8 @@ export interface Settings {
   touchJump: TouchJump;
   /** Puristen-Modus (#81): blendet Skins, Shop, Inventar, Erfolge und Fortschritt lokal aus; Werte laufen weiter. */
   purist: boolean;
+  /** Gewählte Sprache; `null` = der Browser entscheidet (Erkennung in app/). */
+  lang: Lang | null;
   fx: FxFlags;
   mode: GameMode;
   playerNames: [string, string];

@@ -1,3 +1,6 @@
+import type { TextKey } from '../../i18n';
+import { t } from '../../i18n';
+
 /** Hilfe-Tooltip: Hover zeigt, Klick/Tipp hält offen (Touch), Escape/Außenklick/zweiter Klick schließt. */
 export interface TipState { open: boolean; sticky: boolean }
 export type TipEvent = 'hover-in' | 'hover-out' | 'click' | 'outside-click' | 'escape' | 'key-enter-space';
@@ -16,13 +19,13 @@ export function nextTipState(s: TipState, e: TipEvent): TipState {
 let seq = 0;
 
 /** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und kippt nach oben, wenn unten kein Platz ist. */
-export function mountHelpTip(host: HTMLElement, opts: { label: string; text: string }): void {
+export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): void {
   const id = `helptip-${++seq}`;
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
-  btn.setAttribute('aria-label', opts.label); btn.setAttribute('aria-describedby', id); btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('data-i18n-aria-label', opts.label); btn.setAttribute('aria-label', t(opts.label)); btn.setAttribute('aria-describedby', id); btn.setAttribute('aria-expanded', 'false');
   const panel = document.createElement('div');
-  panel.id = id; panel.className = 'helppanel'; panel.setAttribute('role', 'tooltip'); panel.hidden = true; panel.textContent = opts.text;
+  panel.id = id; panel.className = 'helppanel'; panel.setAttribute('role', 'tooltip'); panel.hidden = true; panel.setAttribute('data-i18n', opts.text); panel.textContent = t(opts.text);
   host.append(btn, panel);
 
   let state: TipState = CLOSED;

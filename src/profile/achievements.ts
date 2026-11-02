@@ -1,6 +1,7 @@
 import { ACH } from '../data/achievements';
 import type { AchievementDef } from '../data/achievements';
 import type { ProfileStats } from '../config/types';
+import { t } from '../i18n';
 
 export interface AchievementUnlock { id: string; tier: number; title: string; icon: string; sub: string }
 
@@ -21,11 +22,11 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
   const out: AchievementUnlock[] = [];
   for (const a of ACH) {
     const reached = achTier(a, st), had = Number(before[a.id]) || 0;
-    for (let t = had; t < reached; t++) {
-      const [threshold, title] = a.tiers[t];
+    for (let tier = had; tier < reached; tier++) {
+      const [threshold, title] = a.tiers[tier];
       const who = withName ? name + ' · ' : '';
-      const sub = who + (a.hidden ? 'Geheimer Erfolg freigeschaltet' : `${a.name} · ${threshold >= 3600 && a.fmt ? a.fmt(threshold) : threshold}`);
-      out.push({ id: a.id, tier: t + 1, title, icon: a.ic, sub });
+      const sub = who + (a.hidden ? t('screens.ach.secretUnlocked') : `${a.name} · ${threshold >= 3600 && a.fmt ? a.fmt(threshold) : threshold}`);
+      out.push({ id: a.id, tier: tier + 1, title, icon: a.ic, sub });
     }
   }
   return out;
