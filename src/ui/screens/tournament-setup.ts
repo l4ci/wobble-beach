@@ -9,7 +9,7 @@ import { startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS, COLOR_NAMES, colorLabel } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { $ } from '../dom';
+import { $, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
 import { renderSlot } from '../components/slot';
@@ -97,7 +97,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     $('t-start').textContent = t(n < 2 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
-  $('t-back').addEventListener('click', () => ctx.router.show('m-sub'));
+  $('t-back').addEventListener('click', () => { ctx.router.show('m-sub'); replay($('m-sub'), true); });
   $('t-start').addEventListener('click', () => {
     if (tour.players.length < 2) return;
     ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();

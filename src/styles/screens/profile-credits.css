@@ -44,7 +44,8 @@
   /* Umkleide: Kategorien links (Hochformat: Reihe oben), Drei-Spalten-Raster mit Kacheln */
   .inv-body{display:flex;gap:14px;align-items:flex-start;margin:6px 0 10px}
   .inv-cats{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
-  .inv-cat{font:inherit;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:78px;padding:8px 6px;border-radius:16px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-cat:active,.inv-buybar button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+  .inv-cat{transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:78px;padding:8px 6px;border-radius:16px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .inv-cat .ic{font-size:24px;line-height:1}
   .inv-cat.on{background:var(--o);color:#fff}
   .inv-grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -72,7 +73,7 @@
   .inv-buybar{position:fixed;left:14px;bottom:14px;z-index:21;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border:3px solid var(--ink);border-radius:20px;box-shadow:0 4px 0 var(--ink);font-weight:700}
   .inv-buybar[hidden]{display:none}
   .inv-buybar .bp{color:#6b7390;font-size:14px}
-  .inv-buybar button{font:inherit;font-weight:700;font-size:15px;padding:7px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .inv-buybar button{transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:7px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .inv-buybar button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .inv-buybar button:disabled{opacity:.55;cursor:default}
   @media (orientation:portrait){.inv-buybar{left:10px;right:10px;bottom:auto;top:10px;flex-wrap:wrap}}
