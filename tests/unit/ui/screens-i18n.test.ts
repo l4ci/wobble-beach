@@ -11,6 +11,13 @@ import { newProfileStats } from '../../../src/profile/model';
 afterEach(() => setLang('de'));
 
 describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
+  it('names the sunglasses category Brille/Glasses', () => {
+    expect(t('screens.inv.cat.eyes')).toBe('Augen');
+    expect(t('screens.inv.cat.eye-line')).toBe('Brille');
+    setLang('en');
+    expect(t('screens.inv.cat.eyes')).toBe('Eyes');
+    expect(t('screens.inv.cat.eye-line')).toBe('Glasses');
+  });
   it('itemLabel: Teil und Variante in beiden Sprachen', () => {
     expect(itemLabel('cap:rot')).toBe('Kappe (Rot)');
     setLang('en');

@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { decodeProfiles, encodeProfiles, normProfile, newProfileStats, splitNestedProfiles } from '../../../src/storage/profile-codec';
 import { fixture } from './fixtures';
+import { PRESETS } from '../../visual/presets';
 
 let n = 0;
 const id = () => `gen${++n}`;
 
 describe('profile codec', () => {
+  it('preserves pre-eyes sunglasses and other equipped/owned IDs exactly', () => {
+    const raw = PRESETS.playerInventory['bv.profiles'];
+    const original = JSON.parse(raw)[0];
+    const loaded = decodeProfiles(raw, original.id, id).profiles[0];
+    expect(loaded.skin).toEqual(original.skin);
+    expect(loaded.inventory).toEqual(original.inventory);
+    const roundtrip = decodeProfiles(encodeProfiles([loaded]), original.id, id).profiles[0];
+    expect(roundtrip).toEqual(loaded);
+    expect(roundtrip.skin.parts).not.toContain('roundeyes');
+  });
   it('splitNestedProfiles: single legacy profile yields identity + stats', () => {
     const r = splitNestedProfiles(null, fixture('legacy-single-profile.json'), id);
     expect(r.profiles).toHaveLength(1);

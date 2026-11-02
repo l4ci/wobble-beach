@@ -1,6 +1,6 @@
 ---
 name: new-cosmetic
-description: Use when adding a new cosmetic item (hat, hair, mustache, glasses, belt, ...) to Wobble Beach, or a color variant of an existing part. Guides from description to a registered, fit-checked part with catalog images and a contact sheet for the PR.
+description: Use when adding a new cosmetic item (hat, hair, mustache, eyes, glasses, belt, ...) to Wobble Beach, or a color variant of an existing part. Guides from description to a registered, fit-checked part with catalog images and a contact sheet for the PR.
 ---
 
 # Neues Cosmetic anlegen
@@ -8,12 +8,15 @@ description: Use when adding a new cosmetic item (hat, hair, mustache, glasses, 
 Ein Teil = eine Canvas-Zeichenfunktion in `src/render/skins/parts/<id>.ts` plus Registrierung. Vorlage je Slot:
 `head-top` → `parts/cap.ts`, `hair` → `parts/hair.ts`, `mouth` → `parts/mustache.ts`, `eye-line` → `parts/sunglasses.ts`, `neck` → `parts/lei.ts`, `body` → `parts/leatherbelt.ts`.
 
+Augen sind ein eigener Produktpfad: Slot `eyes`, `EyeStyle` in `src/render/skins/eyes.ts`, Auflösung über `eyesForItem`/`Skin.eyes`. Sie ersetzen die Augen in `drawFace` und sind keine `SkinPart`-Overlays. `eye-line` bleibt der bestehende technische Brillen-Slot mit unveränderten Sonnenbrillen-IDs; die Oberfläche nennt ihn Brille/Glasses.
+
 ## 1. Slot und Rahmen wählen
 
 | Slot / Anker | Ursprung des Teils | Rahmen (Anker-px, `SLOT_FRAMES` in `src/render/skins/fit.ts`) |
 | --- | --- | --- |
 | `head-top`, `hair` | Kopfscheitel | hair x ±34, y −12…38; head-top x ±48, y −42…18 |
 | `eye-line` | Mitte zwischen den Augen, Blickseite | x ±24, y −10…8 |
+| `eyes` (kein eigener Anker) | Augen im vorhandenen `eye-line`-Gesichtsframe | Augenzeichnung innerhalb des bestehenden Augenlinien-Rahmens |
 | `mouth` | 12 px unter der Augenlinie | x ±18, y −8…14 |
 | `neck` | Hals, bisheriger Schmuckanker | x ±30, y −6…14 |
 | `body` | Körper, 10 Ruhepixel unter dem Hals | x ±42, y −16…44 (bis zum Fußpunkt; Platz für spätere Kleidung) |
@@ -30,13 +33,15 @@ Die Zahlen sind die Hülle der vorhandenen Teile; der neue Körperrahmen reservi
 - Gerichtete Teile spiegeln mit `f.facing` (+1 Blick rechts, −1 links); symmetrische Teile brauchen es nicht.
 - Teile dürfen über die Kollisionskreise ragen. `sim/` kennt Skins nicht, importiere nichts aus `sim` oder `game`.
 
+Für Augen: Eine `EyeStyle.draw` zeichnet ein Auge in lokalen Koordinaten; `drawFace` setzt Position, Skalierung, Kopfneigung und den vorhandenen Blickversatz `gx/gy`. Gestalte `neutral`, `jump`, `smash`, `lost`, `cheer` ausdrücklich. Die Form bleibt auch bei Jubel erkennbar; geschlossene Augen brauchen keine erfundene Pupille. Nur die Augenzeichnung ändern, nie den Mund oder den Standardpfad ohne `Skin.eyes`. Farben aus `f.tint`; die Basisfarbe muss sich von allen verkauften Varianten unterscheiden.
+
 ## 3. Registrieren (alle Stellen, nichts raten)
 
-1. `src/render/skins/registry.ts`: Import und Eintrag in `PARTS`.
+1. `src/render/skins/registry.ts`: Import und Eintrag in `PARTS`; Augen stattdessen in `EYE_STYLES` (`eyes.ts`). Der Registry-Index trennt Augenprodukte, Kopfformen und Overlay-Teile.
 2. `src/data/items.ts`: `...partItems('<id>', '<slot>', [<Varianten>], <eigeneTints?>)`. Varianten sind Namen aus `VARIANT_COLORS`, `HAIR_TINTS` (Haare und Bärte) oder eigene Tints. Slot muss dem `anchor` des Teils entsprechen.
-3. `src/ui/screens/inventory.ts`: `BASE_DOT` (Punktfarbe der Basisvariante). Namen für Teil und Varianten in `src/i18n/lang/{de,en}/screens.ts` ergänzen.
-4. `src/ui/screens/shop.ts`: Icon in `PART_ICON` ergänzen.
-5. `tests/unit/render/skins-registry.test.ts`: `<id>` in die sortierte `PARTS`-Liste.
+3. `src/ui/screens/inventory.ts`: `BASE_DOT` (Punktfarbe der Basisvariante).
+4. `src/ui/screens/shop.ts`: Icon in `PART_ICON`; Namen in `src/i18n/lang/{de,en}/screens.ts` (`screens.item.*`, gegebenenfalls `screens.variant.*`).
+5. `tests/unit/render/skins-registry.test.ts`: Overlay-`<id>` in die sortierte `PARTS`-Liste. Augen bleiben außerhalb dieser Liste; `items.test.ts` und `tests/assets/eyes.test.mjs` prüfen ihre Auflösung und echte Ausdrucks-/Farbpixel. Neue Augenfamilien zur Formenmatrix des Canvas-Tests hinzufügen.
 
 Preise stehen in `PRICE` (`items.ts`); Preis- und Shop-Balancing ist nicht Teil des Items.
 
@@ -47,6 +52,8 @@ pnpm asset:sheet <id> --out docs/asset-sheets/<id>.png
 ```
 
 Ein Befehl rendert mit dem echten Zeichencode: 7 Verformungszustände (Ruhe, gestreckt, gestaucht, Neigung ±, Schrumpfen, Mix) × beide Blickrichtungen × alle Kopfformen, darunter jede Variante in beiden Blickrichtungen. Öffne das PNG und prüfe es mit eigenen Augen: Sitzt das Teil bei jeder Verformung auf dem Kopf (bzw. Hals oder Körper), verdeckt es Augen oder Mund, kippt es in die falsche Richtung?
+
+Bei `eyes` ergänzt derselbe Einstieg jede Variante × alle fünf Ausdrücke × beide Blickrichtungen, Sonnenbrille darüber sowie vier Blickziele. Prüfe Formcharakter auch bei Jubel und Schlafaugen im Sprung/Smash. Augen sind wie die eigentlichen Gesichtsprodukte keine Gesichtsüberdeckung durch ein Accessoire; Farbmessungen müssen die Augenzeichnung isolieren, statt Farbe über die ganze Figur zu mitteln. Bestehende Qualitätsgrenzen nicht lockern. `node --test tests/assets/eyes.test.mjs` prüft echte Augenpixel, unveränderte Münder, Blickbewegung, Standardgesichter und dieselbe Auflösung in Spiel/Kachel/Einzelbild.
 
 Der Befehl endet mit Exit 1 und nennt die Seite und den Überstand in px, wenn das Teil den Slot-Rahmen verlässt, nicht in `PARTS` oder `ITEMS` steht oder der Anker nicht zum Slot passt. Beheben, erneut laufen lassen.
 
@@ -64,7 +71,7 @@ pnpm gen:docs --check
 
 ## 6. Verifikation
 
-`pnpm check && pnpm test:visual`. Die Pixel-Suite bleibt unverändert: keine neuen Szenarien, keine neuen Referenzbilder, Toleranz 0.001 unverändert.
+`pnpm check && pnpm test:visual && pnpm test:engines`. Runden-Worker führen nur gezielte Checks und `rota test run fast` aus; die vollständige Matrix läuft am Merge-Gate. Browserbefehle nutzen den zugeteilten Port (`ROTA_PORT_BASE`, für Playwright zusätzlich `PORT` und `SIGNAL_PORT`). Toleranz 0.001 bleibt unverändert; beabsichtigte UI-Änderungen erneuern nur betroffene Referenzen in einem separaten PNG-Commit.
 
 ## 7. Kontaktbogen im PR
 
