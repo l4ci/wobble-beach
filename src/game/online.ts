@@ -1,6 +1,6 @@
 import { COLOR_NAMES, COLORS, type ColorName } from '../data/colors';
 import { levelFor } from '../profile/economy';
-import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../config/net';
+import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -104,12 +104,20 @@ export function resumeOnline(app: AppState): void {
   refreshPhase(o);
 }
 
-/** The link dropped: both sides hold and have `RECONNECT_MS` to find each other again (`linkRestored`). */
+/** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
 export function linkLost(app: AppState): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || o.reconnectSince !== null) return;
-  o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(RECONNECT_MS / 1000);
+  if (!isLive(o.phase)) return;
+  if (o.reconnectSince !== null) { o.connectionAlive = false; o.control?.disconnect(); return; }
+  o.reconnectWindow = o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
+  o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
+  o.connectionAlive = false; o.control?.disconnect();
   refreshPhase(o);
+}
+/** Absolute local deadline, shared by the game tick and transport retry loop. */
+export function reconnectDeadline(app: AppState): number | null {
+  const o = app.session.online;
+  return o.reconnectSince === null ? null : o.reconnectSince + o.reconnectWindow;
 }
 /**
  * A new link stands: from now on the runner talks over it. Both sides say where they are (`sync`) and, on hearing it,
@@ -118,10 +126,11 @@ export function linkLost(app: AppState): void {
 export function linkRestored(app: AppState, channel: Channel): void {
   const o = app.session.online;
   if (o.phase !== 'reconnecting' || !o.channel || !o.runner) return;
-  o.channel.swap(channel);
-  o.reconnectSince = null;
-  refreshPhase(o);
-  o.channel.send({ t: 'sync', next: o.runner.ticks, verified: o.runner.verifiedThrough, pause: o.pauseLocal });
+  checkDeadlines(app);
+  if (o.phase !== 'reconnecting') return;
+  o.channel.swap(channel); o.connectionAlive = true;
+  o.control?.reconnect();
+  o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
 }
 
 function onControl(app: AppState, msg: NetMsg): void {
@@ -129,23 +138,12 @@ function onControl(app: AppState, msg: NetMsg): void {
   if (!isLive(o.phase)) return;
   if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
   switch (msg.t) {
-    case 'pause':
-      o.pauseRemote = msg.reason === 'focus' ? 'focus' : 'menu';
-      o.pauseSince ??= o.now();
-      refreshPhase(o);
-      break;
-    case 'resume':
-      o.pauseRemote = null;
-      refreshPhase(o);
-      break;
     case 'leave':
-      // Its window ended first: the link came back too late for the match. Alone in a pause, the other side ran out of patience; paused together, or playing, it gave up.
-      endOnline(o, msg.lapsed === true ? 'disconnected' : o.pauseLocal && !o.pauseRemote ? 'abandoned' : 'left');
+      if (msg.match !== o.seed) break;
+      endOnline(o, msg.lapsed === true ? 'disconnected' : 'left');
       break;
     case 'sync':
-      o.pauseRemote = msg.pause === 'focus' || msg.pause === 'menu' ? msg.pause : null;
-      if (o.pauseRemote) o.pauseSince ??= o.now();
-      refreshPhase(o);
+      if (msg.match !== o.seed) break;
       if (Number.isInteger(msg.next) && o.lockstep) {
         o.lockstep.resendFrom(Math.max(0, msg.next - o.delay), (msg.verified ?? -1) + 1);
         o.runner?.flush();
@@ -161,22 +159,21 @@ export function checkDeadlines(app: AppState): void {
   o.control?.tick();
   if (o.control) {
     o.canEndPause = o.control.canEnd;
-    o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((30_000 - a.used - a.elapsed) / 1000))) as [number, number];
+    o.pauseLeft = o.control.left;
+    o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number];
   }
   if (o.reconnectSince !== null) {
-    const left = RECONNECT_MS - (now - o.reconnectSince);
+    const left = o.reconnectWindow - (now - o.reconnectSince);
     if (left <= 0) endOnline(o, 'disconnected'); else o.reconnectLeft = Math.ceil(left / 1000);
     return;
-  }
-  // Only the side that waits judges: the one that paused hears `leave` and ends with it (abandoned).
-  if (o.pauseRemote && o.pauseSince !== null && now - o.pauseSince >= PAUSE_ABANDON_MS) {
-    o.channel?.send({ t: 'leave' });
-    endOnline(o, 'abandoned');
   }
 }
 
 /** The active player may end an opponent's exhausted pause; agreement precedes persistence. */
-export function endForPause(app: AppState): void { app.session.online.control?.requestEnd(); }
+export function endForPause(app: AppState): void {
+  const o = app.session.online;
+  if (isLive(o.phase) && o.reconnectSince === null) o.control?.requestEnd();
+}
 
 /**
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
@@ -202,6 +199,11 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.forfeitWinner = null; o.forfeitRecorded = false; o.canEndPause = false; o.pauseBudgetLeft = [30, 30];
   o.control = createPauseControl({
     side, match: result.seed, now,
+    reconnected: () => {
+      o.reconnectSince = null; refreshPhase(o);
+      // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
+      if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
+    },
     hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
     send: msg => o.channel?.send(msg),
     changed: reasons => {
@@ -234,7 +236,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.runner = createRunner({
     match: s.match, cfg, rng: o.rng, channel: o.channel,
     lockstep: o.lockstep,
-    held: () => o.phase !== 'playing',
+    held: () => o.phase !== 'playing' || !o.control?.playing,
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
     onEvents: events => {
@@ -263,11 +265,11 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
 /** Back to the local game: stops listening, restores the mode from before. The channel is the caller's to close. */
 export function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
-  if (isLive(o.phase)) o.channel?.send({ t: 'leave' });   // giving up: the other side ends, without statistics
+  if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side ends, without statistics
   o.runner?.dispose(); o.stopControl?.();
   o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.held = [];
   o.channel = null; o.lockstep = null; o.stopControl = null;
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
-  o.phase = 'idle';
+  o.phase = 'idle'; o.control = null; o.connectionAlive = false;
   if (s.mode === 'online') s.mode = o.prevMode;
 }

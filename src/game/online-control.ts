@@ -1,3 +1,4 @@
+import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { PauseReason, PauseSnapshot, PauseTerminal, PauseWire } from '../net/protocol';
 import type { Side } from '../sim/types';
 
@@ -8,45 +9,70 @@ export interface PauseControl {
   receive(msg: PauseWire): void;
   tick(): void;
   requestEnd(): void;
+  disconnect(): void;
+  reconnect(): void;
+  readonly playing: boolean;
+  readonly confirmedScoreless: boolean;
   readonly accounts: PauseSnapshot['accounts'];
   readonly canEnd: boolean;
   readonly point: boolean;
   readonly locked: boolean;
+  readonly left: number;
 }
 export function createPauseControl(d: {
   side: Side; match: number; now(): number; hasPoint(): boolean;
   send(msg: PauseWire): void; changed(reasons: [PauseReason | null, PauseReason | null]): void;
   ended(result: PauseTerminal): void;
+  reconnected(): void;
 }): PauseControl {
+  // seq orders each player's intents, rev identifies the host's joint decision epoch, and
+  // serial orders time snapshots within that epoch. Old snapshots must never restart a clock.
   let rev = 0, agreed = -1, seq = 0, remoteSeq = 0, point = false, serial = 0, heardSerial = -1;
   let desired: PauseReason | null = null;
   let terminal: PauseTerminal | null = null, pending: PauseTerminal | null = null;
+  let connected = true, restoring = false, resumePending = false;
   let snapshotAt = d.now();
   let accounts: PauseSnapshot['accounts'] = [
     { reason: null, used: 0, elapsed: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, seq: 0 },
   ];
   const waiting = new Map<number, Extract<PauseWire, { t: 'pause-intent' }>>();
   const current = (): PauseSnapshot['accounts'] => accounts.map(a => ({ ...a,
-    elapsed: a.elapsed + (a.reason ? Math.max(0, d.now() - snapshotAt) : 0),
+    elapsed: a.elapsed + (connected && a.reason ? Math.max(0, d.now() - snapshotAt) : 0),
   })) as PauseSnapshot['accounts'];
   const remember = (): void => { accounts = current(); snapshotAt = d.now(); };
   const snapshot = (): void => {
     d.send({ t: 'pause-state', match: d.match, serial: ++serial, rev, accounts: current(), point });
   };
+  const sync = (reply = false): void => { d.send({ t: 'pause-sync', match: d.match, seq, reason: desired, point: point || d.hasPoint(), serial, reply }); };
   const notify = (): void => d.changed(accounts.map(a => a.reason) as [PauseReason | null, PauseReason | null]);
   const observePoint = (): void => {
     if (point || !d.hasPoint()) return;
     point = true;
-    if (d.side === 0) snapshot(); else d.send({ t: 'pause-point', match: d.match });
+    if (d.side === 0) { rev++; agreed = -1; pending = null; snapshot(); } else d.send({ t: 'pause-point', match: d.match });
   };
   const eligible = (side: Side): boolean => {
     const a = current(), other = a[1 - side]!;
-    return point && !a[side].reason && !!other.reason && other.used + other.elapsed >= 30_000;
+    return point && !a[side].reason && !!other.reason && other.used + other.elapsed >= PAUSE_BUDGET_MS;
+  };
+  const automatic = (): PauseTerminal | null => {
+    const a = current(), limit = point ? PAUSE_ABANDON_MS : SCORELESS_ABANDON_MS;
+    const due = a.map(p => !!p.reason && p.elapsed >= limit);
+    if (!due.some(Boolean)) return null;
+    if (!point) return { id: rev, winner: null, reason: 'scoreless' };
+    if (due[0] && due[1] && Math.abs(a[0].elapsed - a[1].elapsed) < 0.001) return { id: rev, winner: null, reason: 'simultaneous' };
+    const loser = due[0] && (!due[1] || a[0].elapsed > a[1].elapsed) ? 0 : 1;
+    return { id: rev, winner: loser === 0 ? 1 : 0, reason: 'forfeit' };
   };
   const propose = (requester: Side): void => {
     if (terminal || pending || agreed !== rev || !eligible(requester)) return;
-    pending = { id: rev, winner: requester, reason: 'forfeit' };
+    pending = automatic() ?? { id: rev, winner: requester, reason: 'forfeit' };
+    snapshot();
     d.send({ t: 'pause-prepare', match: d.match, rev, result: pending });
+  };
+  const proposeAutomatic = (): void => {
+    if (terminal || pending || agreed !== rev) return;
+    pending = automatic();
+    if (pending) { snapshot(); d.send({ t: 'pause-prepare', match: d.match, rev, result: pending }); }
   };
   const finish = (result: PauseTerminal): void => {
     if (terminal) return;
@@ -59,39 +85,70 @@ export function createPauseControl(d: {
       if (a.reason) a.used += a.elapsed;
       a.elapsed = 0; a.reason = reason;
     }
-    a.seq = version; rev++; pending = null; agreed = -1;
+    a.seq = version; resumePending = accounts.every(p => !p.reason); rev++; pending = null; agreed = -1;
     notify(); snapshot();
   };
   return {
     get accounts() { return current(); },
-    get canEnd() { return !terminal && !pending && desired === null && eligible(d.side); },
+    get canEnd() { return connected && !terminal && !pending && desired === null && eligible(d.side); },
     get point() { return point; },
+    get playing() { return connected && !pending && desired === null && accounts.every(a => !a.reason) && (d.side === 0 ? !resumePending : accounts[1].seq === seq); },
+    get confirmedScoreless() { return connected && !point && accounts.some(a => a.reason) && (d.side === 0 ? agreed === rev : accounts[1].seq === seq); },
+    disconnect() {
+      if (!connected) { restoring = false; return; }
+      remember(); connected = false; restoring = false; pending = null; agreed = -1;
+      for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; }
+    },
+    reconnect() {
+      if (terminal) return;
+      restoring = true;
+      sync();
+    },
+    get left() {
+      const ages = current().filter(a => a.reason).map(a => a.elapsed);
+      return Math.max(0, Math.ceil(((point ? PAUSE_ABANDON_MS : SCORELESS_ABANDON_MS) - Math.max(0, ...ages)) / 1000));
+    },
     get locked() { return pending !== null || terminal !== null; },
     change(reason) {
       if (terminal || pending || desired === reason) return;
       observePoint(); desired = reason; seq++;
+      if (!connected) return;
       if (d.side === 0) apply(0, reason, seq);
       else d.send({ t: 'pause-intent', match: d.match, seq, reason, point });
     },
     requestEnd() {
       observePoint();
-      if (terminal || pending || desired !== null || !eligible(d.side)) return;
+      if (!connected || terminal || pending || desired !== null || !eligible(d.side)) return;
       if (d.side === 0) propose(0);
       else d.send({ t: 'pause-end-request', match: d.match, rev, seq });
     },
     tick() {
       observePoint();
-      if (d.side === 0 && !terminal) {
+      if (restoring) sync();
+      if (d.side === 1 && connected && !terminal && !pending && automatic()) d.send({ t: 'pause-expire', match: d.match, rev, seq });
+      if (d.side === 0 && connected && !terminal) {
         if (agreed !== rev) snapshot();
+        else proposeAutomatic();
         if (pending) d.send({ t: 'pause-prepare', match: d.match, rev, result: pending });
       }
     },
     receive(msg) {
-      if (msg.match !== d.match || terminal) return;
+      if (msg.match !== d.match || terminal || (!connected && !(restoring && msg.t === 'pause-sync'))) return;
       observePoint();
       switch (msg.t) {
+        case 'pause-sync':
+          if (!restoring) { if (connected && !msg.reply) { sync(true); if (d.side === 0) snapshot(); } break; }
+          restoring = false; connected = true; snapshotAt = d.now(); point ||= msg.point;
+          if (d.side === 0) {
+            waiting.clear(); remoteSeq = msg.seq;
+            accounts[0].reason = desired; accounts[0].seq = seq;
+            apply(1, msg.reason, msg.seq);
+          } else { heardSerial = Math.max(heardSerial, msg.serial); }
+          d.reconnected();
+          if (!msg.reply) sync(true);
+          break;
         case 'pause-point':
-          if (d.side === 0 && !point) { point = true; snapshot(); }
+          if (d.side === 0 && !point) { point = true; rev++; agreed = -1; pending = null; snapshot(); }
           break;
         case 'pause-intent':
           if (d.side !== 0 || !Number.isSafeInteger(msg.seq) || msg.seq <= remoteSeq) break;
@@ -112,15 +169,21 @@ export function createPauseControl(d: {
           break;
         case 'pause-state-ack':
           if (d.side !== 0 || msg.rev !== rev || msg.seq !== accounts[1].seq) break;
-          if (msg.point && !point) { point = true; snapshot(); }
-          agreed = rev;
+          if (msg.point && !point) { point = true; rev++; agreed = -1; pending = null; snapshot(); break; }
+          agreed = rev; resumePending = false;
+          break;
+        case 'pause-expire':
+          if (d.side === 0 && msg.rev === rev && msg.seq === accounts[1].seq) proposeAutomatic();
           break;
         case 'pause-end-request':
           if (d.side === 0 && msg.rev === rev && msg.seq === accounts[1].seq) propose(1);
           break;
         case 'pause-prepare':
           if (d.side !== 1 || msg.rev !== rev || accounts[1].seq !== seq || msg.result.id !== rev) break;
-          if (msg.result.winner === null || !eligible(msg.result.winner)) break;
+          const auto = automatic();
+          const matchesAuto = auto && auto.reason === msg.result.reason && auto.winner === msg.result.winner;
+          if (!matchesAuto && !(msg.result.reason === 'forfeit' && msg.result.winner !== null && eligible(msg.result.winner))) break;
+          if (pending && (pending.winner !== msg.result.winner || pending.reason !== msg.result.reason)) break;
           pending = msg.result;
           d.send({ t: 'pause-accept', match: d.match, rev });
           break;

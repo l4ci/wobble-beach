@@ -64,6 +64,110 @@ const turboBo3 = async (page: Page) => {
 test.describe('online duel in the app', () => {
   test.setTimeout(120_000);
 
+  const storedResult = (page: Page) => page.evaluate(() => {
+    const id = (JSON.parse(localStorage.getItem('bv.identities')!) as { id: string }[])[0]!.id;
+    const stats = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as Record<string, number>;
+    return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
+  });
+  const advanceBoth = (pages: Page[], milliseconds: number) => Promise.all(pages.map(p => p.clock.runFor(milliseconds)));
+  async function pauseMatch(browser: Browser, kind: 'code' | 'quick'): Promise<[Side, Side]> {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    // Install before starting: performance.now remains monotonic throughout the match.
+    for (const p of [a.page, b.page]) await p.clock.install();
+    if (kind === 'code') {
+      await pair(a, b, async () => {});
+      await a.page.click('#os-start');
+    } else {
+      await openLobby(a.page); await a.page.click('#ol-quick');
+      await openLobby(b.page); await b.page.click('#ol-quick');
+    }
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    return [a, b];
+  }
+  async function pauseGuest(a: Side, b: Side): Promise<void> {
+    await b.page.keyboard.press('Escape');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await expect.poll(() => phase(b.page)).toBe('paused-local');
+    await expect(a.page.locator('#op-note')).toContainText('Gegner pausiert (Menü)');
+    await expect(b.page.locator('#op-note')).toContainText('Du pausierst');
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#op-note')).toContainText(/Automatisches Ende in \d+ s/);
+      await expect(p.locator('#op-note')).toContainText(/Dein Pausenkonto: \d+ s/);
+    }
+    // The paused player's menu must not cover the live countdown.
+    expect(await b.page.locator('#op-note').evaluate(note => {
+      const previous = note.style.pointerEvents;
+      note.style.pointerEvents = 'auto';
+      try {
+        const box = note.getBoundingClientRect();
+        return note.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      } finally { note.style.pointerEvents = previous; }
+    })).toBe(true);
+  }
+
+  for (const kind of ['code', 'quick'] as const) {
+    test(`222 ${kind}: 15-second scoreless pause counts neither profile and rematch resets budgets`, async ({ browser }) => {
+      const [a, b] = await pauseMatch(browser, kind);
+      const before = await Promise.all([a.page, b.page].map(storedResult));
+      await pauseGuest(a, b);
+      for (const p of [a.page, b.page]) await expect(p.locator('#op-note')).toContainText(/Automatisches Ende in 1[45] s/);
+      await advanceBoth([a.page, b.page], 15_100);
+      for (const p of [a.page, b.page]) {
+        await expect.poll(() => phase(p)).toBe('ended');
+        await expect(p.locator('#oe-note')).toContainText('Vor dem ersten Punkt');
+        await expect(p.locator('#menu')).toHaveClass(/hidden/);
+        await expect(p.locator('#oe-rematch')).toBeVisible();
+      }
+      expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+      await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+      await pauseGuest(a, b);
+      for (const p of [a.page, b.page]) await expect(p.locator('#op-note')).toContainText('Dein Pausenkonto: 30 s');
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+
+    test(`222 ${kind}: after a point the active peer ends 30-second pause without rewards`, async ({ browser }) => {
+      const [a, b] = await pauseMatch(browser, kind);
+      for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([1, 0]));
+      const before = await Promise.all([a.page, b.page].map(storedResult));
+      await pauseGuest(a, b);
+      await expect(a.page.locator('#op-end')).toBeHidden();
+      await advanceBoth([a.page, b.page], 30_100);
+      await expect(a.page.locator('#op-end')).toBeVisible();
+      await expect(b.page.locator('#op-end')).toBeHidden();
+      await a.page.getByRole('button', { name: 'Match beenden und gewinnen' }).click();
+      for (const p of [a.page, b.page]) {
+        await expect.poll(() => phase(p)).toBe('ended');
+        await expect(p.locator('#oe-note')).toHaveText('Die Pause war zu lang. Anna gewinnt das Match.');
+        await expect(p.locator('#menu')).toHaveClass(/hidden/);
+      }
+      const after = await Promise.all([a.page, b.page].map(storedResult));
+      expect(after).toEqual(before.map((stats, i) => ({ ...stats, games: stats.games + 1, wins: stats.wins + Number(i === 0), losses: stats.losses + Number(i === 1) })));
+      await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
+      for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+      await pauseGuest(a, b);
+      for (const p of [a.page, b.page]) await expect(p.locator('#op-note')).toContainText('Dein Pausenkonto: 30 s');
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+  }
+
+  test('222 disconnected end offers a new room and preserves the unscored reason', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    const before = await storedResult(a.page);
+    await b.page.context().setOffline(true);
+    await b.page.evaluate(() => window.__wbDebug!.online.dropLink());
+    await expect.poll(() => phase(a.page)).toBe('reconnecting');
+    await advanceBoth([a.page, b.page], 60_100);
+    await expect.poll(() => phase(a.page)).toBe('ended');
+    await expect(a.page.locator('#oe-note')).toContainText('ohne Wertung');
+    await expect(a.page.locator('#oe-rematch')).toBeHidden();
+    await expect(a.page.locator('#oe-newroom')).toBeVisible();
+    expect(await storedResult(a.page)).toEqual(before);
+    await a.page.click('#oe-newroom');
+    await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+    expect(a.errors).toEqual([]);
+  });
+
   test('create, join, see the rules read-only, play 600 ticks to the same checksum', async ({ browser }) => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
     await pair(a, b, turboBo3);
@@ -146,7 +250,7 @@ test.describe('online duel in the app', () => {
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
     await b.page.waitForTimeout(3500);   // countdown and serve: the pause applies to a live phase
     await b.page.evaluate(() => window.dispatchEvent(new Event('blur')));
-    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Fenster verlassen)');
+    await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Fenster verlassen)');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
@@ -307,7 +411,7 @@ test.describe('online duel in the app', () => {
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(b.page)).toBe('paused-local');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
-    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Menü)');
+    await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Menü)');
     const standing = await ticks(a.page);
     await a.page.waitForTimeout(1000);
     expect(Math.abs((await ticks(a.page)) - standing)).toBeLessThan(HOLD_SLACK);
@@ -334,7 +438,7 @@ test.describe('online duel in the app', () => {
     await expect(b.page.locator('#m-pause')).toHaveJSProperty('hidden', false);
     await expect(b.page.locator('#p-setup')).toBeHidden();
     await expect(b.page.locator('#p-main')).toHaveText('Aufgeben');
-    await expect(a.page.locator('#online-pause')).toHaveText('Gegner pausiert (Menü)');
+    await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Menü)');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     const standing = await ticks(a.page);
     await a.page.waitForTimeout(1000);

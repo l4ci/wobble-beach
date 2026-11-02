@@ -1,10 +1,10 @@
-import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, RECONNECT_MS, SIGNAL_PATH } from '../config/net';
+import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH } from '../config/net';
 import { t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
 import { onlineMatchLog } from '../game/online-log';
-import { endForPause, isLive, leaveOnline, linkLost, linkRestored, startOnline } from '../game/online';
+import { checkDeadlines, endForPause, isLive, leaveOnline, linkLost, linkRestored, reconnectDeadline, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
@@ -68,10 +68,8 @@ export interface OnlineDeps {
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
 }
 
-/** Pause between two tries to find the other side again inside the 10 s window. */
+/** Pause between two tries to find the other side again inside the match deadline. */
 const RELINK_RETRY_MS = 500;
-/** The same while waiting for a rematch, which has no hurry and may last: stays under the server's 10 joins per minute. */
-const REMATCH_RETRY_MS = 7000;
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
 /** Quick match: the host starts the match this long after the pair is found, without a kickoff button. */
@@ -121,7 +119,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function disposeAttemptResources(): void {
     hs?.close(); hs = null;
     closeSignaling();
-    link?.close(); link = null; linkAlive = false;
+    link?.close(); link = null; linkAlive = false; o.connectionAlive = false;
     inbox?.dispose(); inbox = null;
   }
 
@@ -213,13 +211,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const newBall = (): number => (S.ballChoice === 'random' ? Math.floor(d.rng.next() * d.ballStyleCount) : S.ballChoice);
 
   function watch(g: number, l: PeerLink): void {
-    linkAlive = true; heardReady = undefined;
+    linkAlive = true; o.connectionAlive = true; heardReady = undefined;
     l.onClose(() => {
       if (g !== gen || l !== link) return;
-      linkAlive = false;
-      if (isLive(o.phase)) { linkLost(app); void reconnect(g); d.changed(); }   // 10 s to find each other again (`conn.phase` still says `found`)
+      linkAlive = false; o.connectionAlive = false;
+      if (isLive(o.phase)) { linkLost(app); void reconnect(g); d.changed(); }
+      else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
       else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
-      else if (o.phase === 'ended' && !c.error && o.endReason !== 'disconnected') { c.error = 'closed'; d.changed(); }   // nobody left to rematch with
     });
   }
 
@@ -241,15 +239,6 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       role: c.role!, code: c.code, signaling: mine, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
       rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
     }).finally(() => { if (g !== gen) mine.close(); });
-  }
-  /** Until the other side is found: only a room that is gone ends it (or the player leaving, which bumps `gen`). */
-  async function relinkUntilGone(g: number): Promise<PeerLink> {
-    for (;;) {
-      try { return await relink(g, HOST_WAIT_MS); } catch (e) {
-        if (g !== gen || (e instanceof ConnectError && e.reason === 'not-found')) throw e;
-        await new Promise<void>(resolve => { setTimeout(resolve, REMATCH_RETRY_MS); });
-      }
-    }
   }
   /** Follows a socket: whether the server seated it, and what it heard of the other side (it may hear before we start to wait). */
   function track(s: Signaling): void {
@@ -274,16 +263,25 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (relinking) return;
     relinking = true;
     try {
-      const deadline = d.now() + RECONNECT_MS;
-      while (g === gen && o.phase === 'reconnecting' && d.now() < deadline) {
+      while (g === gen && o.phase === 'reconnecting') {
+        checkDeadlines(app);
+        const deadline = reconnectDeadline(app);
+        if (o.phase !== 'reconnecting' || deadline === null || d.now() >= deadline) { d.changed(); return; }
         try {
           const l = await relink(g, deadline - d.now());
-          if (g !== gen || o.phase !== 'reconnecting') { l.close(); return; }
+          if (g !== gen) { l.close(); return; }
+          // A suspended tab may not have ticked while the transport promise was pending.
+          checkDeadlines(app);
+          const currentDeadline = reconnectDeadline(app);
+          if (o.phase !== 'reconnecting' || currentDeadline === null || d.now() >= currentDeadline) {
+            l.close(); d.changed(); return;
+          }
           adopt(g, l);
           linkRestored(app, l.channel);
           d.changed();
           return;
         } catch {
+          if (g !== gen) return;
           await new Promise<void>(resolve => { setTimeout(resolve, RELINK_RETRY_MS); });
         }
       }
@@ -443,24 +441,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       begin(ready, 0, link);
     },
     rematch() {
-      if (!link || o.phase !== 'ended' || c.rematch.mine || c.error) return;
+      if (!link || !linkAlive || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       const g = gen;
       c.rematch.mine = true;
       o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
-      if (linkAlive) { askRematch(g, link); return; }
-      // The link was lost for good: look for the other side in the same room first. A room that is gone is the answer.
-      d.changed();
-      relinkUntilGone(g).then(l => {
-        if (g !== gen) { l.close(); return; }
-        adopt(g, l);
-        l.channel.send({ t: 'leave', lapsed: true });   // the other side may still be in its window: this link is for the rematch, not for that match
-        askRematch(g, l);
-      }, e => {
-        if (g !== gen) return;
-        c.rematch.mine = false;
-        c.error = e instanceof ConnectError && e.reason === 'not-found' ? 'room-gone' : failureOf(e);
-        d.changed();
-      });
+      askRematch(g, link);
     },
     exportLog() {
       const log = onlineMatchLog(app);

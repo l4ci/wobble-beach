@@ -242,7 +242,7 @@ export function wire(): Wired {
     sceneFxAt: scene.sceneFxAt,
   });
   const frame = createFrame({
-    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
+    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { if (S.mode === 'online' && S.online.phase === 'ended' && menu.menuOpen()) menu.closeMenu(); onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();
