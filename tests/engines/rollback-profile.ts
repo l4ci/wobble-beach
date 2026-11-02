@@ -5,7 +5,7 @@ import { createLockstep, IDLE_FRAME } from '../../src/net/lockstep';
 import type { NetMsg } from '../../src/net/protocol';
 import { createRunner } from '../../src/net/runner';
 import { checksumMatch } from '../../src/sim/checksum';
-import { newMatchState, restartMatch } from '../../src/sim/match';
+import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { configFromRules, replayMatch } from '../../src/sim/replay';
 import { seededRng } from '../../src/sim/rng';
 import type { InputFrame, Side } from '../../src/sim/types';
@@ -56,7 +56,7 @@ export function runProfile(profile: Profile, speed = 1, prediction = 8, measure:
       if (profile === 'P4' && side === 0 && now >= 400 * tickMs && now < 400 * tickMs + 250) continue;
       p.runner.recordFrame?.(now);
       const before = measure(); const advanced = p.runner.tick(); durations.push(measure() - before);
-      if (p.firstMotionMs === null && p.runner.preview.blobs[side]!.x !== (side === 0 ? 200 : 600)) p.firstMotionMs = now;
+      if (p.firstMotionMs === null && (p.runner.preview ?? p.match).blobs[side]!.x !== (side === 0 ? 200 : 600)) p.firstMotionMs = now;
       maxLead = Math.max(maxLead, p.runner.ticks - (p.runner.confirmedTicks ?? p.runner.ticks));
       if (!advanced && now > 10 * tickMs) { p.stalls++; if (!p.waiting) p.phases++; }
       p.waiting = !advanced;
@@ -78,4 +78,28 @@ export function runProfile(profile: Profile, speed = 1, prediction = 8, measure:
   };
   peers.forEach(p => p.runner.dispose());
   return result;
+}
+
+/** Nontrivial correction fixtures shared by Node and both browser engines. */
+export function correctionFixtures() {
+  const rules = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
+  const cfg = configFromRules(rules);
+  return ['flight', 'contact', 'wall', 'net', 'rng-transition'].map(kind => {
+    const rng = seededRng(260), refRng = seededRng(0);
+    const match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(match, cfg, rng);
+    match.phase = kind === 'rng-transition' ? 'point' : 'play'; match.timer = 1;
+    Object.assign(match.ball, { x: 600, y: 430 - 23 - cfg.ballR - 5, vx: 0, vy: 0 });
+    if (kind === 'flight') Object.assign(match.ball, { x: 350, y: 100, vx: 1, vy: -2 });
+    if (kind === 'wall') Object.assign(match.ball, { x: cfg.ballR + 1, y: 200, vx: -6 });
+    if (kind === 'net') Object.assign(match.ball, { x: 400 - cfg.ballR - 10, y: 400, vx: 8 });
+    const reference = structuredClone(match); refRng.seek(rng.state()); const initialRng = rng.state();
+    let receive: (msg: NetMsg) => void = () => {};
+    const runner = createRunner({ match, cfg, rng, lockstep: createLockstep({ side: 0, delay: 0, checksumEvery: 30 }), channel: { send() {}, onMessage(cb) { receive = cb; return () => {}; } }, sampleLocal: () => IDLE_FRAME, onDesync() {} });
+    runner.tick(); const predictedHit = runner.preview.ball.lastHitBy;
+    const remote = { ...IDLE_FRAME, jumpPressed: true, left: kind === 'flight' };
+    const events = stepMatch(reference, cfg, [IDLE_FRAME, remote], refRng);
+    receive({ t: 'input', tick: 0, frame: remote }); runner.tick();
+    const result = { kind, sum: checksumMatch(match), replay: checksumMatch(reference), rng: rng.state(), refRng: refRng.state(), initialRng, predictedHit, events: events.map(e => e.kind) };
+    runner.dispose(); return result;
+  });
 }

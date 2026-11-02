@@ -54,7 +54,7 @@ export function createFrame(d: FrameDeps) {
   }
   function buildScene(): Scene {
     return {
-      view, match: S.mode === 'online' ? S.online.runner?.preview ?? match : match,
+      view, match: S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match,
       resultMatch: S.mode === 'online' ? match : undefined, rng: mathRng, fx, daytime: S.daytime, ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },

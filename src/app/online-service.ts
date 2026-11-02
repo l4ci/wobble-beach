@@ -1,3 +1,5 @@
+import type { Channel } from '../net/channel';
+import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH } from '../config/net';
 import { t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
@@ -65,6 +67,8 @@ export interface OnlineDeps {
   /** Hands a file to the player (a browser download); `app/wiring.ts` implements it. */
   download(name: string, text: string): void;
   /** The network adapters; tests pass fakes. */
+  /** Optional test transport decorator; production omits it. */
+  profileChannel?: (channel: Channel) => ProfiledChannel;
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
 }
 
@@ -90,7 +94,16 @@ export interface OnlineService extends OnlineActions {
 
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online.ts`) to the screens' `OnlineActions`. */
 export function createOnlineService(deps: OnlineDeps): OnlineService {
-  const d = { ...deps, net: deps.net ?? { connectSignaling, connectPeer } };
+  const source = deps.net ?? { connectSignaling, connectPeer };
+  const profiles = new WeakMap<PeerLink, ProfiledChannel>();
+  const connectProfiled: typeof connectPeer = options => source.connectPeer(options).then(raw => {
+    if (!deps.profileChannel) return raw;
+    const profile = deps.profileChannel(raw.channel);
+    const wrapped: PeerLink = { ...raw, channel: profile.channel, close() { profile.dispose(); raw.close(); } };
+    raw.onClose(() => profile.dispose()); profiles.set(wrapped, profile);
+    return wrapped;
+  });
+  const d = { ...deps, net: { ...source, connectPeer: connectProfiled } };
   const { app } = d, S = app.session, o = S.online, c = o.conn;
   let link: PeerLink | null = null;
   /** The link is open; false from its close until a reconnect found a new one. */
@@ -447,6 +460,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const g = gen;
       c.rematch.mine = true;
       o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
+      profiles.get(link)?.reset();
       askRematch(g, link);
     },
     exportLog() {

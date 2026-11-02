@@ -11,16 +11,17 @@ export function createPrediction(match: MatchState, cfg: MatchConfig, rng: Seede
   let previous = new Map<number, [InputFrame, InputFrame]>();
   const equal = (a: InputFrame, b: InputFrame) => a.left === b.left && a.right === b.right && a.axis === b.axis && a.jump === b.jump && a.jumpPressed === b.jumpPressed && a.dragX === b.dragX;
   function reconcile() {
-      let corrections = 0;
-      for (const [tick, old] of previous) {
-        const actual = lockstep.predictedInputsFor(tick);
-        if (actual && (!equal(old[0], actual[0]) || !equal(old[1], actual[1]))) corrections++;
-      }
-      previous = new Map();
-      return { steps: 0, corrections };
+    let corrections = 0;
+    for (const [tick, old] of previous) {
+      const actual = lockstep.predictedInputsFor(tick);
+      if (actual && (!equal(old[0], actual[0]) || !equal(old[1], actual[1]))) corrections++;
+    }
+    previous = new Map();
+    return { steps: 0, corrections };
   }
   return {
     preview, reconcile,
+    get bufferedTicks() { return previous.size; },
     rebuild(from: number, through: number, frozen: boolean) {
       const { corrections } = reconcile();
       restoreMatch(preview, snapshotMatch(match));

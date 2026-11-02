@@ -15,3 +15,9 @@ it('bounds runtime probes and RTT history, ignores unsolicited replies and stops
   d.dispose(); const count = channel.sent.length; now += 2000; d.pulse(); d.receive({ t: 'netPing', n: 99 });
   expect(channel.sent).toHaveLength(count); expect(d.snapshot().pendingPings).toBe(0);
 });
+it('does not accept a stale pong from a preceding match with the same sequence number', () => {
+  const channel = handChannel(), d = createDiagnostics(channel, () => 100, 260);
+  d.pulse();
+  d.receive({ t: 'netPong', n: 1, match: 259 }); expect(d.snapshot().rttMs).toBeNull();
+  d.receive({ t: 'netPong', n: 1, match: 260 }); expect(d.snapshot().rttMs).toBe(0);
+});

@@ -22,7 +22,7 @@ import { createPauseControl } from './online-control';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
-/** Ticks between two checksum checkpoints; with the 2–8 tick delay a forged frame is flagged well inside 60 ticks. */
+/** Ticks between two checksum checkpoints; with the 2–4 tick delay a forged frame is flagged well inside 60 ticks. */
 export const CHECKSUM_EVERY = 30;
 const CHECKPOINTS_KEPT = 40;
 
@@ -243,7 +243,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
 
   o.runner = createRunner({
     match: s.match, cfg, rng: o.rng, channel: o.channel,
-    lockstep: o.lockstep, now, maxPredictionTicks: result.maxPredictionTicks,
+    lockstep: o.lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
     held: () => o.phase !== 'playing' || !o.control?.playing,
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',

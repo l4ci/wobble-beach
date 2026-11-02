@@ -3,14 +3,14 @@ import type { NetMsg } from './protocol';
 
 export interface NetStats {
   ticks: number; confirmedTicks: number; verifiedThrough: number; remoteNext: number;
-  delay: number; maxPredictionTicks: number; predictedTicks: number;
+  delay: number; maxPredictionTicks: number; predictedTicks: number; provisionalTicks: number; maxProvisionalTicks: number;
   rttMs: number | null; jitterMs: number | null; rttSamples: readonly number[]; pendingPings: number;
   waitPhases: number; waitMs: number; waiting: boolean; corrections: number;
   confirmedSteps: number; previewSteps: number; maxConfirmedSteps: number; maxPreviewSteps: number;
   frameGapMs: number | null; maxFrameGapMs: number; runnerMs: number;
 }
 /** Bounded observations, never a network-cause classifier. Clocks and transport are supplied by the host. */
-export function createDiagnostics(channel: Channel, now: () => number) {
+export function createDiagnostics(channel: Channel, now: () => number, match = 0) {
   let nextPing = 0, seq = 0, active = true;
   const pending = new Map<number, number>(), rtts: number[] = [];
   let waitStart: number | null = null, waitMs = 0, waitPhases = 0, corrections = 0;
@@ -26,11 +26,12 @@ export function createDiagnostics(channel: Channel, now: () => number) {
       nextPing = now() + 1000;
       for (const [n, sent] of pending) if (now() - sent >= 10_000) pending.delete(n);
       if (pending.size >= 8) return;
-      pending.set(++seq, now()); channel.send({ t: 'netPing', n: seq });
+      pending.set(++seq, now()); channel.send({ t: 'netPing', n: seq, match });
     },
     receive(msg: NetMsg) {
       if (!active) return;
-      if (msg.t === 'netPing' && Number.isSafeInteger(msg.n) && msg.n > 0) channel.send({ t: 'netPong', n: msg.n });
+      if ((msg.t === 'netPing' || msg.t === 'netPong') && (msg.match ?? 0) !== match) return;
+      if (msg.t === 'netPing' && Number.isSafeInteger(msg.n) && msg.n > 0) channel.send({ t: 'netPong', n: msg.n, match });
       if (msg.t !== 'netPong') return;
       const sent = pending.get(msg.n); if (sent === undefined) return;
       pending.delete(msg.n);

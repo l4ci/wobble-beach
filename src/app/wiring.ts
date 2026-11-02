@@ -1,3 +1,4 @@
+import { profileChannel, type ChannelProfile } from '../net/channel-profile';
 import * as G from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
@@ -105,20 +106,28 @@ export function wire(): Wired {
 
   // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
   let buildOverride: string | null = null;
+  let netFixture: 'flight' | null = null;
+  let netProfile: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
   installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(S.daytime) }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog()), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
   function onlineActions(): UiContext['actions']['online'] {
     const svc = () => onlineService ??= createOnlineService({
+      profileChannel: new URLSearchParams(location.search).get('wbdebug') === '1' ? channel => profileChannel(channel, {
+        now: () => performance.now(), profile: () => netProfile,
+        schedule: (ms, fn) => { const timer = setTimeout(fn, ms); return () => clearTimeout(timer); },
+      }) : undefined,
       app, iceServers: ICE_SERVERS, rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
       // Tests start their own signaling server on another port; a page link must never redirect the signaling.
       signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
       build: () => buildOverride ?? BUILD_ID,
-      openMatch: () => { menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
+      openMatch: () => {
+        if (netFixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
+        menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
       download: saveFile,
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default

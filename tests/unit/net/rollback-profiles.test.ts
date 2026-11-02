@@ -13,6 +13,6 @@ for (const speed of [.75, 1, 1.25, 1.5]) for (const profile of ['P0', 'P1', 'P2'
     }
     if (profile === 'P2') { expect(r.maxLead).toBe(8); expect(r.waitPhases).toEqual([1, 1]); }
     if (profile === 'P4') expect(r.stats[0]?.maxFrameGapMs).toBeGreaterThanOrEqual(250);
-    for (const s of r.stats) { expect(s?.maxConfirmedSteps).toBeLessThanOrEqual(9); expect(s?.maxPreviewSteps).toBeLessThanOrEqual(8); }
+    for (const s of r.stats) { expect(s?.maxConfirmedSteps).toBeLessThanOrEqual(9); expect(s?.maxPreviewSteps).toBeLessThanOrEqual(8); expect(s?.maxProvisionalTicks).toBeLessThanOrEqual(8); }
   });
 }

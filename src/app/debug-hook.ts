@@ -1,3 +1,4 @@
+import type { ChannelProfile } from '../net/channel-profile';
 import type { NetStats } from '../net/diagnostics';
 import type { Daytime } from '../data/daytime';
 import type { GimmickType } from '../fx/gimmicks';
@@ -14,6 +15,9 @@ export interface OnlineDebugApi {
   /** Ticks the runner has executed. */
   ticks(): number;
   netStats(): NetStats | null;
+  setProfile(profile: ChannelProfile): void;
+  setFixture(fixture: 'flight' | null): void;
+  world(): { frame: number; ball: { x: number; y: number }; blobs: { x: number; y: number }[]; score: number[]; confirmedScore: number[]; phase: string };
   /** Hex checksum of the checkpoint after tick `tick` (default 599), null until this side reached it. Equal on both sides. */
   checksum(tick?: number): string | null;
   /** What the other side shows: name, colour and skin id as the match renders them. */
@@ -50,6 +54,8 @@ export function createDebugApi(
   spawnGimmick: (type: GimmickType, x?: number) => void = () => {},
   dropLink: () => void = () => {},
   exportLog: () => void = () => {},
+  setProfile: (profile: ChannelProfile) => void = () => {},
+  setFixture: (fixture: 'flight' | null) => void = () => {},
 ): DebugApi {
   const o = session.online;
   return {
@@ -58,6 +64,8 @@ export function createDebugApi(
       get code() { return o.conn.code; },
       ticks: () => o.runner?.ticks ?? 0,
       netStats: () => o.runner?.netStats() ?? null,
+      setProfile, setFixture,
+      world: () => { const m = o.phase !== 'ended' && o.phase !== 'idle' ? o.runner?.preview ?? session.match : session.match; return { frame: m.frame, ball: { x: m.ball.x, y: m.ball.y }, blobs: m.blobs.map(b => ({ x: b.x, y: b.y })), score: [...m.score], confirmedScore: [...session.match.score], phase: m.phase }; },
       checksum: (tick = 599) => { const sum = o.checkpoints.get(tick); return sum === undefined ? null : `0x${sum.toString(16).padStart(8, '0')}`; },
       opponent: () => { const i = 1 - o.side, c = o.cosmetics[i]; return { name: c.name, color: c.color, skinId: session.skins[i].id }; },
       blobX: i => session.match.blobs[i].x,

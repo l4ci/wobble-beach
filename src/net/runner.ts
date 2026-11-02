@@ -17,6 +17,7 @@ export interface RunnerOptions {
   /** Zero is useful for strict lockstep baselines; production negotiates eight. */
   maxPredictionTicks?: number;
   now?: () => number;
+  matchId?: number;
   lockstep: Lockstep;
   channel: Channel;
   /** Called once per tick and never while waiting, so a `jumpPressed` edge stays in the sampler until it can go out. */
@@ -40,7 +41,7 @@ export interface Runner {
   tick(): boolean;
   /** Sends what the lockstep has queued (a resend) without waiting for the next tick. */
   flush(): void;
-  /** Ticks run so far, frozen ones included. */
+  /** Presentation/transport count. Confirmation may lag by at most maxPredictionTicks. */
   readonly ticks: number;
   readonly confirmedTicks: number;
   readonly preview: MatchState;
@@ -53,11 +54,11 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held, maxPredictionTicks = 8, now = () => 0 }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held, maxPredictionTicks = 8, now = () => 0, matchId = 0 }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
-  const diagnostics = createDiagnostics(channel, now);
+  const diagnostics = createDiagnostics(channel, now, matchId);
   let next = 0;
-  let confirmed = 0;
+  let confirmed = 0, maxProvisionalTicks = 0;
   let disposed = false;
   const prediction = createPrediction(match, cfg, rng, lockstep);
   prediction.rebuild(0, 0, false);
@@ -104,6 +105,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (lockstep.desyncAt !== null) return false;
       if (maxPredictionTicks > 0 && next - confirmed >= maxPredictionTicks) {
         const rebuilt = prediction.rebuild(confirmed, next, isFrozen());
+        maxProvisionalTicks = Math.max(maxProvisionalTicks, prediction.bufferedTicks);
         diagnostics.work(confirmed - before, rebuilt.steps, rebuilt.corrections, now() - started, true);
         return false;
       }
@@ -116,13 +118,14 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       next++; sampled = false;
       confirm();
       const rebuilt = next > confirmed ? prediction.rebuild(confirmed, next, isFrozen()) : prediction.reconcile();
+      maxProvisionalTicks = Math.max(maxProvisionalTicks, prediction.bufferedTicks);
       diagnostics.work(confirmed - before, rebuilt.steps, rebuilt.corrections, now() - started, false);
       return true;
     },
     flush,
     recordFrame: diagnostics.frame,
     netStats: () => ({ ...diagnostics.snapshot(), ticks: next, confirmedTicks: confirmed, verifiedThrough: lockstep.verifiedThrough, remoteNext: lockstep.remoteNext,
-      delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed }),
+      delay: lockstep.delay, maxPredictionTicks, predictedTicks: next - confirmed, provisionalTicks: prediction.bufferedTicks, maxProvisionalTicks }),
     get ticks() { return next; },
     get confirmedTicks() { return confirmed; },
     get preview() { return next === confirmed ? match : prediction.preview; },

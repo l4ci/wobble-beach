@@ -48,4 +48,6 @@ it('draws the online preview world and the confirmed score through the real rend
   expect(app.session.online.runner!.netStats().maxFrameGapMs).toBe(0);
   now = 250; frame.draw();
   expect(app.session.online.runner!.netStats().frameGapMs).toBe(250);
+  app.session.online.phase = 'ended'; calls.length = 0; frame.draw();
+  expect(calls.some(c => c.method === 'translate' && c.args[0] === match.ball.x && c.args[1] === match.ball.y), 'ended online matches must render the canonical world').toBe(true);
 });
