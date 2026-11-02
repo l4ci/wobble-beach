@@ -126,4 +126,20 @@ describe('rooms', () => {
     expect(host.got.at(-1)).toEqual({ t: 'peer-joined' });
     expect(SIGNAL_IDLE_MS).toBeGreaterThan(RECONNECT_MS);
   });
+
+  it('keeps the room while the host is away: the guest stays a member, the host joins back as host and the guest hears it', () => {
+    const { rooms, advance } = setup(SIGNAL_IDLE_MS);
+    const host = member(), guest = member();
+    const code = codeOf(rooms.create(host));
+    rooms.join(code, guest);
+    rooms.leave(host);   // the host's socket died with its link
+    advance(RECONNECT_MS);
+    expect(rooms.sweep()).toEqual([]);
+    expect(rooms.relay(guest, { kind: 'ready' })).toBe(false);   // nobody to hear it yet: the client waits for peer-joined
+    const back = member();
+    expect(rooms.join(code, back)).toEqual({ role: 'host' });
+    expect(guest.got.at(-1)).toEqual({ t: 'peer-joined' });
+    expect(rooms.relay(guest, { kind: 'ready' })).toBe(true);
+    expect(back.got.at(-1)).toEqual({ t: 'signal', data: { kind: 'ready' } });
+  });
 });

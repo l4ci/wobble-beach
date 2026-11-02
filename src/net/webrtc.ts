@@ -34,9 +34,10 @@ export interface ConnectOptions {
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
   keepSignaling?: boolean;
   /**
-   * Find the other side again in a room that already exists (`code` is required). The guest says `leave` first when
-   * `reuse` (its socket is still in the room) and joins; the host waits for that join, or joins itself on a new socket.
-   * `peerPresent`: the other side joined already, so the host offers at once.
+   * Find the other side again in a room that already exists (`code` is required). Nobody leaves the room, so it
+   * survives while one member is in it: with `reuse` the socket is still a member, otherwise it joins the code (the free
+   * role). The guest listens and tells the host (`ready`); the host offers on that. `peerPresent`: a `ready` came in
+   * before the host started waiting, so it offers at once.
    */
   rejoin?: { reuse: boolean; peerPresent?: boolean };
 }
@@ -133,7 +134,8 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     const guard = (work: Promise<void>) => { work.catch(() => fail('ice-failed')); };
 
-    function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; pending = []; }
+    let offering = false;
+    function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; offering = false; pending = []; }
     function open(): RTCPeerConnection {
       drop();
       const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })) });
@@ -150,8 +152,17 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
       for (const c of pending.splice(0)) await pc!.addIceCandidate(c as RTCIceCandidateInit);
     }
 
+    let readyLost = false;
+    function listen(): void {
+      const next = open();
+      next.addEventListener('datachannel', e => {
+        const dc = e.channel;
+        if (dc.readyState === 'open') succeed(dc); else dc.addEventListener('open', () => succeed(dc));
+      });
+    }
     async function offer(): Promise<void> {
       const next = open();
+      offering = true;
       const dc = next.createDataChannel(CHANNEL_LABEL, { ordered: true });
       dc.addEventListener('open', () => succeed(dc));
       const desc = await next.createOffer();
@@ -173,22 +184,23 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
       switch (msg.t) {
         case 'room': onRoom?.(msg.code); break;
         case 'joined': {
-          if (role === 'host') break;   // a rejoining host: the guest's join makes the offer
+          if (role === 'host') break;   // a rejoining host: the guest says `ready`
           if (msg.role !== 'guest') { fail('not-found'); break; }   // the host left: nobody to offer
-          const next = open();
-          next.addEventListener('datachannel', e => {
-            const dc = e.channel;
-            if (dc.readyState === 'open') succeed(dc); else dc.addEventListener('open', () => succeed(dc));
-          });
+          listen();
+          if (rejoin) send({ kind: 'ready' });
           break;
         }
-        case 'peer-joined': if (role === 'host') guard(offer()); break;
+        case 'peer-joined':
+          if (rejoin) { if (role === 'guest' && readyLost) { readyLost = false; send({ kind: 'ready' }); } }   // the host is back in the room
+          else if (role === 'host') guard(offer());
+          break;
         case 'peer-left':
           if (exchanged) break;   // it opened its channel and closed the signaling first; ours is on its way
-          if (role === 'guest') { if (!rejoin) fail('not-found'); } else drop();
+          if (role === 'guest') { if (!rejoin) fail('not-found'); } else if (!rejoin) drop();
           break;
         case 'signal': {
           const { data } = msg;
+          if (data.kind === 'ready') { if (role === 'host' && rejoin && !offering) guard(offer()); break; }
           if (!pc) break;
           if (data.kind === 'offer' && role === 'guest') guard(answer(data.sdp));
           else if (data.kind === 'answer' && role === 'host') { exchanged = true; guard(setRemote('answer', data.sdp)); }
@@ -200,6 +212,7 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
         }
         case 'error':
           if (exchanged) break;   // a relay to a peer that already left
+          if (rejoin && msg.code === 'bad-request') { readyLost = true; break; }   // our `ready` met an empty room side: its owner is on its way back
           fail(msg.code === 'not-found' || msg.code === 'full' ? msg.code : 'signaling-closed');
           break;
       }
@@ -207,8 +220,9 @@ export function connectPeer({ role, code, onRoom, signaling, iceServers, timeout
 
     if (rejoin) {
       if (code === undefined) fail('not-found');
-      else if (role === 'guest') { if (rejoin.reuse) signaling.send({ t: 'leave' }); signaling.send({ t: 'join', code }); }
-      else {
+      else if (role === 'guest') {
+        if (rejoin.reuse) { listen(); send({ kind: 'ready' }); } else signaling.send({ t: 'join', code });
+      } else {
         if (!rejoin.reuse) signaling.send({ t: 'join', code });
         if (rejoin.peerPresent) guard(offer());
       }

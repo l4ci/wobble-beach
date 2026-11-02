@@ -11,7 +11,9 @@ export type SignalErrorCode = 'not-found' | 'full' | 'too-large' | 'bad-request'
 export type SignalPayload =
   | { kind: 'offer'; sdp: string }
   | { kind: 'answer'; sdp: string }
-  | { kind: 'ice'; candidate: unknown };
+  | { kind: 'ice'; candidate: unknown }
+  /** A reconnecting guest is listening for an offer: the host in the room may make it. Nobody leaves the room for this. */
+  | { kind: 'ready' };
 
 /** Client to server. */
 export type ClientMsg =
@@ -36,6 +38,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function isPayload(v: unknown): v is SignalPayload {
   if (!isObject(v)) return false;
   if (v.kind === 'offer' || v.kind === 'answer') return typeof v.sdp === 'string';
+  if (v.kind === 'ready') return true;
   return v.kind === 'ice' && 'candidate' in v;
 }
 

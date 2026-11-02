@@ -49,6 +49,8 @@ export interface OnlineDeps {
   openMatch(): void;
   /** Something the screens show changed behind their back. */
   changed(): void;
+  /** The network adapters; tests pass fakes. */
+  net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
 }
 
 /** Pause between two tries to find the other side again. */
@@ -62,7 +64,8 @@ export interface OnlineService extends OnlineActions {
 }
 
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online.ts`) to the screens' `OnlineActions`. */
-export function createOnlineService(d: OnlineDeps): OnlineService {
+export function createOnlineService(deps: OnlineDeps): OnlineService {
+  const d = { ...deps, net: deps.net ?? { connectSignaling, connectPeer } };
   const { app } = d, S = app.session, o = S.online, c = o.conn;
   let link: PeerLink | null = null;
   /** The link is open; false from its close until a reconnect found a new one. */
@@ -132,19 +135,30 @@ export function createOnlineService(d: OnlineDeps): OnlineService {
     const reuse = sig !== null && sigAlive;
     if (!reuse) {
       closeSignaling();
-      sig = connectSignaling(d.signalUrl);
+      sig = d.net.connectSignaling(d.signalUrl);
       track(sig);
     }
-    return connectPeer({
-      role: c.role!, code: c.code, signaling: sig!, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
-      rejoin: { reuse, peerPresent: c.role === 'host' && peerRejoined },
-    }).finally(() => { if (g !== gen) closeSignaling(); });
+    // This attempt owns this socket: a late settle of an old attempt must never touch the session that came after it.
+    const mine = sig!;
+    return d.net.connectPeer({
+      role: c.role!, code: c.code, signaling: mine, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
+      rejoin: { reuse, peerPresent: c.role === 'host' && reuse && peerRejoined },
+    }).finally(() => { if (g !== gen) { mine.close(); if (sig === mine) { sig = null; sigAlive = false; } } });
+  }
+  /** Until the other side is found: only a room that is gone ends it (or the player leaving, which bumps `gen`). */
+  async function relinkUntilGone(g: number): Promise<PeerLink> {
+    for (;;) {
+      try { return await relink(g, HOST_WAIT_MS); } catch (e) {
+        if (g !== gen || (e instanceof ConnectError && e.reason === 'not-found')) throw e;
+        await new Promise<void>(resolve => { setTimeout(resolve, RELINK_RETRY_MS); });
+      }
+    }
   }
   /** Remembers whether the room is alive and whether the other side came back into it (it may do so before we start to wait). */
   function track(s: Signaling): void {
     sigAlive = true; peerRejoined = false;
     s.onClose(() => { if (sig === s) sigAlive = false; });
-    s.onMessage(m => { if (sig === s && m.t === 'peer-joined') peerRejoined = true; });
+    s.onMessage(m => { if (sig === s && m.t === 'signal' && m.data.kind === 'ready') peerRejoined = true; });
   }
   /** A new link stands: the match goes on over it (both sides `sync`), the rematch handshake listens on it. */
   function adopt(g: number, l: PeerLink): void {
@@ -189,9 +203,9 @@ export function createOnlineService(d: OnlineDeps): OnlineService {
     o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
-    const signaling = connectSignaling(d.signalUrl);
+    const signaling = d.net.connectSignaling(d.signalUrl);
     sig = signaling; track(signaling);
-    return connectPeer({
+    return d.net.connectPeer({
       role, code, signaling, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
       onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
     });
@@ -258,7 +272,7 @@ export function createOnlineService(d: OnlineDeps): OnlineService {
       if (linkAlive) { askRematch(g, link); return; }
       // The link was lost for good: look for the other side in the same room first. A room that is gone is the answer.
       d.changed();
-      relink(g, RECONNECT_MS).then(l => {
+      relinkUntilGone(g).then(l => {
         if (g !== gen) { l.close(); return; }
         adopt(g, l);
         askRematch(g, l);
