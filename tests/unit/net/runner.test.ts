@@ -201,6 +201,8 @@ describe('desync (AC-4)', () => {
     expect(LOG.frames[300]![1].jump, 'side 1 does not send it').toBe(false);
     expectFlaggedAt(manipulated(300, JUMP, { from: 1 }), 329);
   });
+  // 900 full manipulated matches per case: well over the 5 s default when parallel workers load the machine.
+  const SWEEP_TIMEOUT_MS = 60_000;
   it.each([['left', LEFT], ['right', RIGHT], ['jump', JUMP]] as const)('%s, on every tick from 0 to 900 that does not already send it: flagged on both sides within 60 ticks', (_name, flags) => {
     let forged = 0;
     const wrong: string[] = [];
@@ -217,7 +219,7 @@ describe('desync (AC-4)', () => {
     }
     expect(wrong).toEqual([]);
     expect(forged, 'the sweep must not pass on nothing').toBeGreaterThan(200);
-  });
+  }, SWEEP_TIMEOUT_MS);
   it('catches two peers on different seeds, which is why a handshake must share the seed', () => {
     const link = fakeLink({ seed: 5 });
     const peers = pair(link, { seed: 1 }, { seed: 2 });
