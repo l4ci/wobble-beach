@@ -28,6 +28,7 @@ Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten 
 | pencil | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
 | chevron | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
 | fumanchu | mouth | 100 | schwarz, blond, rot, grau, blau, rosa | 60 |
-| lei | waist | 100 | rot, gelb, lila | 60 |
-| piratebelt | waist | 100 | blau, lila, gelb | 60 |
-| leatherbelt | waist | 100 | schwarz, braun | 60 |
+| lei | neck | 100 | rot, gelb, lila | 60 |
+| goldchain | neck | 100 | silber, roségold | 60 |
+| piratebelt | body | 100 | blau, lila, gelb | 60 |
+| leatherbelt | body | 100 | schwarz, braun | 60 |
