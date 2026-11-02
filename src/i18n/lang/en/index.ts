@@ -5,5 +5,6 @@ import { enScreens } from './screens';
 import { enGame } from './game';
 import { enData } from './data';
 import { enMeta } from './meta';
+import { enOnline } from './online';
 
-export const en: Record<MsgKey, Msg> = { ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData };
+export const en: Record<MsgKey, Msg> = { ...enMeta, ...enMenu, ...enScreens, ...enGame, ...enData, ...enOnline };

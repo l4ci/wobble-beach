@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { OnlineView, UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
@@ -5,9 +6,9 @@ import { insertBefore } from './types';
 /** What the player reads while the match is held by the other side or by the lost link; '' = nothing to say. */
 export function pauseNote(mode: string, v: OnlineView): string {
   if (mode !== 'online') return '';
-  if (v.phase === 'reconnecting') return `Verbindung unterbrochen – noch ${v.reconnectLeft} s`;
+  if (v.phase === 'reconnecting') return t('online.pause.reconnecting', { n: v.reconnectLeft });
   if (v.phase === 'paused-remote' || (v.phase === 'paused-local' && v.pauseRemote)) {
-    return `Gegner pausiert (${v.pauseRemote === 'focus' ? 'Fenster verlassen' : 'Menü'})`;
+    return t('online.pause.remote', { why: t(v.pauseRemote === 'focus' ? 'online.pause.focus' : 'online.pause.menu') });
   }
   return '';
 }

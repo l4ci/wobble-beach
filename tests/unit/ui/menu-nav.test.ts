@@ -3,7 +3,7 @@ import { backStep, chipOwner } from '../../../src/ui/menu-nav';
 
 describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
   const clicks: [string, string][] = [
-    ['m-step2', 'm-back'], ['m-sub', 'm-sub-back'], ['m-settings', 'm-settings-back'], ['m-profile', 'pf-back'],
+    ['m-step2', 'm-back'], ['m-sub', 'm-sub-back'], ['m-online', 'ol-back'], ['m-online-status', 'os-back'], ['m-settings', 'm-settings-back'], ['m-profile', 'pf-back'],
     ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-shop', 'shop-back'], ['m-tour', 't-back'],
   ];
   for (const [screen, btn] of clicks) it(`${screen} klickt ${btn}`, () => expect(backStep(screen, false)).toEqual({ click: btn }));
@@ -25,6 +25,7 @@ describe('chipOwner: welche Ansicht zeichnet nach einem Chip-Klick neu', () => {
     expect(chipOwner(within('#m-profile'))).toBe('profile');
     expect(chipOwner(within('#m-tour'))).toBe('tournamentSetup');
     expect(chipOwner(within('#m-settings'))).toBe('settings');
+    expect(chipOwner(within('#m-online'))).toBe('onlineLobby');
   });
   it('alles andere ist die Spielvorbereitung', () => expect(chipOwner({ closest: () => null })).toBe('matchSetup'));
   it('#tour hat Vorrang', () => expect(chipOwner({ closest: () => ({}) })).toBe('tour'));
