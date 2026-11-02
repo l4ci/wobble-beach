@@ -113,10 +113,16 @@ try {
     }
     const spiky = HEAD_SHAPES.spiky;
     let partPng;
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
     try {
       delete HEAD_SHAPES.spiky;
+      // Geometry-only regression: labels use OS-dependent sans-serif fonts.
+      CanvasRenderingContext2D.prototype.fillText = () => {};
       partPng = renderSheet('cap').canvas.toDataURL();
-    } finally { if (spiky) HEAD_SHAPES.spiky = spiky; }
+    } finally {
+      CanvasRenderingContext2D.prototype.fillText = fillText;
+      if (spiky) HEAD_SHAPES.spiky = spiky;
+    }
     return { rasters, counts, combinations, partPng };
   }, { baseline: process.argv.includes('--write-baseline'), sheet: process.argv.includes('--sheet') });
   const hashes = Object.fromEntries(Object.entries(result.rasters).filter(([key]) => !key.startsWith('spiky/')).map(([key, png]) => [key, createHash('sha256').update(png).digest('hex')]));
