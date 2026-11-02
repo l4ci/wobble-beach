@@ -103,7 +103,10 @@ test.describe('online duel in the app', () => {
     await b.page.click('#os-back');
     await shown(b.page, '#m-online');
 
-    // A guest that never answers keeps the room full: a plain signaling client, no app.
+    // "Raum ist voll" only exists during negotiation (M01 AC-3 narrowed, #193): a guest that
+    // never answers holds the slot, here a plain signaling client, no app. Once a real pair
+    // connects, signaling closes and the server deletes the room, so a third page sees
+    // "Raum nicht gefunden" instead.
     await openLobby(a.page);
     await a.page.click('#ol-create');
     await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
