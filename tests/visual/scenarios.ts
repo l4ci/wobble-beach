@@ -248,6 +248,16 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // #152: zweizeilige Namen schieben den Punkt-Hinweis nach unten
+    name: 'play-hud-long-names', preset: 'twoLongNames', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => window.__wbDebug!.showReason('Ball auf der Seite von Alexandra Beispiel'));
+      await tick(page, 2);
+    },
+  },
+  {
     name: 'pause-over', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
       await reachGameOver(page);

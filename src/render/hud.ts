@@ -4,7 +4,7 @@ import type { HudState, ZoomFx } from '../game/hud-state';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../storage/types';
-import { drawFittedLabel, inkText, uiK } from './text';
+import { drawFittedLabel, inkText, LABEL_LINE_H, uiK } from './text';
 import type { View } from './view';
 
 export interface HudRules {
@@ -20,6 +20,10 @@ export function hudLabels(names: [string, string], levels: [number | null, numbe
   const human = (i: 0 | 1): string => names[i].toUpperCase() + (levels[i] === null || rules.mode === 'bots' ? '' : ` · LV ${levels[i]}`);
   return [human(0), rules.twoHumans ? human(1) : (rules.mode === 'bots' ? 'BOT 2' : 'BOT') + ' · ' + rules.levelName];
 }
+
+const NAME_Y = 54, REASON_GAP = 9;
+/** Y der Hinweiszeile: fester Abstand unter dem belegten Namensblock (einzeilig 80, zweizeilig weiter unten). */
+export function reasonY(labelH: number): number { return NAME_Y + labelH + REASON_GAP; }
 
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
@@ -52,15 +56,16 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);
+  let labelH = LABEL_LINE_H;
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
-    drawFittedLabel(ctx, labels[i], cols[i], 54, 104);
+    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i], NAME_Y, 104));
   }
 
   if (reasonTimer > 0) {
     ctx.font = '16px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.globalAlpha = Math.min(1, reasonTimer / 20);
-    inkText(ctx, reason.toUpperCase(), 0, 80, '#fff'); ctx.globalAlpha = 1;
+    inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH), '#fff'); ctx.globalAlpha = 1;
   }
   ctx.restore();
   // Pfeil, wenn der Ball oben aus dem Bild ist
