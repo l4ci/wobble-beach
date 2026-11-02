@@ -16,3 +16,4 @@ export const BALL_STYLE_COUNT = 14;
 /** Neigungssteuerung (#132): Winkel gegen die Neutrallage, bis zu dem die Figur steht (Totzone) bzw. voll läuft (Vollausschlag). */
 export const TILT_DEAD_DEG = 3;
 export const TILT_FULL_DEG = 15;
+export const DEFAULT_TILT_SENSITIVITY = 5;
