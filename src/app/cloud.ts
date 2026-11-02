@@ -10,6 +10,8 @@ export interface TabCoordinator {
   whenOwner(run: () => void): void;
   /** Calls `fn` whenever another page wrote the sync state (a save marked something to push). */
   onForeignWrite(fn: () => void): void;
+  /** Runs `fn` while no other page of this origin runs one: the lock around every read-modify-write of the shared storage. */
+  exclusive<T>(fn: () => Promise<T>): Promise<T>;
 }
 export interface CloudDeps {
   origin: string; kv: KeyValueStore; fetch: typeof fetch; tabs: TabCoordinator;
@@ -25,13 +27,15 @@ export interface Cloud { repo: SaveRepository; start(): Promise<void> }
  * Every tab wraps the shared localStorage in its own repository, and saves from any tab mark documents in `bv.sync`
  * (merged, never replaced, see SyncingRepository). Only the tab that holds the owner right talks to the server: it
  * registers the device, seeds, pulls, pushes and adopts. The others stay local and are picked up by the owner through
- * the storage event; when the owner closes, the next queued tab takes over from the stored state.
+ * the storage event; when the owner closes, the next queued tab takes over from the stored state. Every read-modify-write
+ * of the shared storage (saves, adoption, acknowledgement, seed, reset) runs under one browser-wide lock, so no two tabs
+ * interleave them.
  */
 export function setupCloud(local: SaveRepository, deps: CloudDeps | null): Cloud {
   if (!deps) return { repo: local, start: async () => {} };
   const { origin, kv, tabs } = deps;
   const transport = fetchTransport(origin, createTokenSource(origin, kv, deps.fetch), deps.fetch);
-  const repo = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule }, s => { if (s.kind === 'failing') deps.onFailing(); });
+  const repo = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive }, s => { if (s.kind === 'failing') deps.onFailing(); });
   repo.pause();
   tabs.onForeignWrite(() => { void repo.refresh(); });
   const takeOver = async (): Promise<void> => {

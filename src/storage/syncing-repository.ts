@@ -1,5 +1,6 @@
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
+import { decodeProfiles } from './profile-codec';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
@@ -16,7 +17,15 @@ export interface SyncTransport {
   pull(since: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
 /** Time and timers come from the host; `storage/` stays free of Date and setTimeout. */
-export interface SyncEnv { clock(): number; schedule(ms: number, fn: () => void): void }
+export interface SyncEnv {
+  clock(): number; schedule(ms: number, fn: () => void): void;
+  /**
+   * Runs one read-modify-write of the shared store while no other page does (a browser-wide lock). Every transaction of
+   * this repository (saves, adoption, acknowledgement, seed, reset) goes through it, so pages sharing one storage cannot
+   * interleave their writes. Absent: this repository is the only writer.
+   */
+  exclusive?<T>(fn: () => Promise<T>): Promise<T>;
+}
 export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
 
 /**
@@ -117,6 +126,9 @@ export class SyncingRepository implements SaveRepository {
 
   saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult> {
     return this.serial(async () => {
+      // One read of the stored list, before anything is changed: unreadable means refuse, never "empty".
+      const stored = this.storedProfiles();
+      if (stored === 'error') return { ok: false, reason: 'local' };
       const before = await this.knownProfiles();
       const after = snapshot(profiles);
       const changed: Change[] = [];
@@ -124,9 +136,8 @@ export class SyncingRepository implements SaveRepository {
       for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, h: DEL });
       // The caller's list is a view that may predate adoptions (a pull, a rejected push, another tab): write its changes
       // onto the stored list, never the list itself, so documents it never saw are neither dropped nor resurrected.
-      // Decoded like every load; only trusted when the raw read says the list is readable (a failed read decodes to empty).
-      const readable = this.rawProfiles() instanceof Map;
-      const write = readable ? rebase((await this.inner.loadProfiles()).profiles, profiles, before, after) : profiles; // else as before
+      // A corrupt stored list is replaced by the caller's.
+      const write = stored === 'corrupt' ? profiles : rebase(stored, profiles, before, after);
       const active = activeId !== null && !write.some(p => p.id === activeId) ? (write[0]?.id ?? null) : activeId;
       const r = await this.guarded(changed, () => this.inner.saveProfiles(write, active));
       if (r.ok) this.known = after; // what the caller has seen, not what is stored
@@ -217,7 +228,9 @@ export class SyncingRepository implements SaveRepository {
 
   /** Local writes, snapshots for a push and adoption of server documents run one at a time. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.lock.then(fn);
+    const { exclusive } = this.env;
+    // Under the browser-wide lock memory first takes over what other pages wrote since this instance last looked.
+    const run = this.lock.then(() => (exclusive ? exclusive(() => { this.pullStore(); return fn(); }) : fn()));
     this.lock = run.catch(() => {});
     return run;
   }
@@ -320,6 +333,19 @@ export class SyncingRepository implements SaveRepository {
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
       return this.writeOutbox();
     });
+  }
+
+  /**
+   * The stored profile list decoded like a load, from one read of `bv.identities` and `bv.activeProfile` (which the
+   * decoding load would swallow into an empty list). `'error'`: a read threw or a migration is uncommitted.
+   */
+  private storedProfiles(): Profile[] | 'error' | 'corrupt' {
+    let identities: string | null, active: string | null;
+    try { identities = this.meta.get(KEYS.identities); active = this.meta.get(KEYS.activeProfile); } catch { return 'error'; }
+    const list = this.parseProfiles(identities);
+    if (typeof list === 'string') return list;
+    let n = 0;
+    return decodeProfiles(identities, active, () => `unnamed-${++n}`).profiles;
   }
 
   private async knownProfiles(): Promise<Map<string, string>> {
@@ -541,9 +567,12 @@ export class SyncingRepository implements SaveRepository {
   }
 
   private rawProfiles(): Map<string, unknown> | 'error' | 'corrupt' {
-    let raw: string | null;
+    try { return this.parseProfiles(this.meta.get(KEYS.identities)); } catch { return 'error'; }
+  }
+
+  /** The stored identities by id; absent without a legacy source is empty, with one an uncommitted migration (error). */
+  private parseProfiles(raw: string | null): Map<string, unknown> | 'error' | 'corrupt' {
     try {
-      raw = this.meta.get(KEYS.identities);
       if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'error' : new Map();
     } catch { return 'error'; }
     let list: unknown;
@@ -719,19 +748,33 @@ export class SyncingRepository implements SaveRepository {
       if (merged.stamps.size > 0) rest.stamps = Object.fromEntries(merged.stamps);
       out.merged = merged;
     });
-    if (ok && out.merged) {
-      const { keys, stamps } = out.merged;
-      for (const key of keys) if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
-      for (const [key, stamp] of stamps) {
-        // A stamp another instance wrote over ours for a marked key: bump the mark version, so an ack of a push that
-        // carried our older stamp cannot drop the mark (the other instance's document still has to go out).
-        const mine = this.stamps.get(key);
-        if (mine && this.dirty.has(key) && stampText(mine) !== stampText(stamp)) this.dirty.set(key, ++this.seq);
-        this.stamps.set(key, stamp);
-      }
-      this.synced = syncedOf(this.stamps, this.dirty);
-    }
+    if (ok && out.merged) this.takeOver(out.merged);
     return ok;
+  }
+
+  private takeOver({ keys, stamps }: Outbox): void {
+    for (const key of keys) if (!this.dirty.has(key)) this.dirty.set(key, ++this.seq);
+    for (const [key, stamp] of stamps) {
+      // A stamp another instance wrote over ours for a marked key: bump the mark version, so an ack of a push that
+      // carried our older stamp cannot drop the mark (the other instance's document still has to go out).
+      const mine = this.stamps.get(key);
+      if (mine && this.dirty.has(key) && stampText(mine) !== stampText(stamp)) this.dirty.set(key, ++this.seq);
+      this.stamps.set(key, stamp);
+    }
+    this.synced = syncedOf(this.stamps, this.dirty);
+  }
+
+  /** `writeOutbox` without the write: memory takes over other pages' marks, stamps, seed marker and cursor. Best effort. */
+  private pullStore(): void {
+    if (this.needsReload) { this.readOutbox(); return; }
+    try {
+      const raw = this.meta.get(KEYS.sync);
+      if (raw === null) return;
+      const parsed = JSON.parse(raw) as { keys?: unknown; stamps?: unknown; seeded?: unknown; cursor?: unknown };
+      if (parsed.seeded === true) this.seeded = true;
+      if (typeof parsed.cursor === 'number' && Number.isSafeInteger(parsed.cursor) && parsed.cursor > this.cursor) this.cursor = parsed.cursor;
+      this.takeOver(mergeOutbox(storedOutbox(parsed), { keys: this.dirty, stamps: this.stamps }, this.synced));
+    } catch { /* unreadable or corrupt: the next write retries */ }
   }
 
   /**

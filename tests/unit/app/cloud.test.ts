@@ -48,12 +48,14 @@ function fakeServer() {
 function fakeBrowser() {
   const tabs: { run?: () => void; foreign: Array<() => void> }[] = [];
   let owner: number | null = null;
+  let storeTail: Promise<unknown> = Promise.resolve();
   const queue: number[] = [];
   const grant = () => { if (owner === null && queue.length) { owner = queue.shift()!; tabs[owner]!.run?.(); } };
   return {
     tab(): TabCoordinator {
       const i = tabs.push({ foreign: [] }) - 1;
-      return { whenOwner: run => { tabs[i]!.run = run; queue.push(i); grant(); }, onForeignWrite: fn => { tabs[i]!.foreign.push(fn); } };
+      return { whenOwner: run => { tabs[i]!.run = run; queue.push(i); grant(); }, onForeignWrite: fn => { tabs[i]!.foreign.push(fn); },
+        exclusive: fn => { const r = storeTail.then(fn); storeTail = r.catch(() => {}); return r; } };
     },
     /** What a `storage` event does: every tab but the writer hears it. */
     emitFrom(writer: number) { tabs.forEach((t, i) => { if (i !== writer) t.foreign.forEach(fn => fn()); }); },
@@ -185,8 +187,9 @@ describe('a device the server forgot (401)', () => {
 describe('several tabs over one storage', () => {
   function tabs(n: number, s = fakeServer(), kv = memKv()) {
     const browser = fakeBrowser();
+    let now = 1000; // one wall clock for all tabs, moving on, so later saves win against earlier pushes
     const all = Array.from({ length: n }, (_, i) => {
-      const d = deps({ fetch: s.f, kv, tabs: browser.tab() });
+      const d = deps({ fetch: s.f, kv, tabs: browser.tab(), clock: () => (now += 10) });
       return { ...setupCloud(page(kv), d), d, i };
     });
     return { s, kv, browser, all };
@@ -228,6 +231,36 @@ describe('several tabs over one storage', () => {
     await runTimers(all[0]!.d.timers);
     await settle();
     expect(Object.keys(serverDocs(s)).sort()).toEqual(['streak:0', 'streak:1', 'streak:2']);
+    expect(JSON.parse(kv.get('bv.sync')!).keys ?? []).toEqual([]);
+  });
+
+  it('profile edits made at the same moment in two tabs both reach the store and the server', async () => {
+    const { s, kv, browser, all } = tabs(2);
+    await all[0]!.repo.saveProfiles([profile('p1'), profile('p2')], 'p1');
+    void all[0]!.start(); void all[1]!.start();
+    await settle();
+    const [a, b] = [await all[0]!.repo.loadProfiles(), await all[1]!.repo.loadProfiles()];
+    const edit = (l: typeof a, id: string) => l.profiles.map(p => (p.id === id ? { ...p, name: `${id}!` } : p));
+    const rs = await Promise.all([all[0]!.repo.saveProfiles(edit(a, 'p1'), 'p1'), all[1]!.repo.saveProfiles(edit(b, 'p2'), 'p1')]);
+    expect(rs.map(r => r.ok)).toEqual([true, true]);
+    expect((JSON.parse(kv.get('bv.identities')!) as Profile[]).map(p => p.name).sort()).toEqual(['p1!', 'p2!']);
+    browser.emitFrom(1);
+    await runTimers(all[0]!.d.timers); await settle();
+    expect((serverDocs(s)['profile:p1'] as Profile).name).toBe('p1!');
+    expect((serverDocs(s)['profile:p2'] as Profile).name).toBe('p2!');
+  });
+
+  it('a save in the second tab while the owner\'s push is in flight keeps its mark after the acknowledgement', async () => {
+    const { s, kv, browser, all } = tabs(2);
+    void all[0]!.start(); void all[1]!.start();
+    await settle();
+    await all[0]!.repo.saveStreak(2, { cur: 1, best: 1 });
+    const pushing = runTimers(all[0]!.d.timers); // push of streak:2 starts and is acknowledged
+    await all[1]!.repo.saveStreak(1, { cur: 5, best: 5 }); // meanwhile the other tab saves
+    await pushing;
+    browser.emitFrom(1);
+    await runTimers(all[0]!.d.timers); await settle();
+    expect(Object.keys(serverDocs(s)).sort()).toEqual(['streak:1', 'streak:2']);
     expect(JSON.parse(kv.get('bv.sync')!).keys ?? []).toEqual([]);
   });
 
