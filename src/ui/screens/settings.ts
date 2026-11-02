@@ -4,7 +4,9 @@ import type { Device, FxFlags, TouchJump } from '../../storage/types';
 import { audio } from '../../audio/context';
 import { $, replay } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
-import { chips, type ChipOption } from '../components/chips';
+import { chips } from '../components/chips';
+import { effectiveDevice } from '../../profile/player-slots';
+import { hasDeviceChoice, onDevicePick, profileDeviceOptions } from '../components/device-options';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-settings" class="cv" hidden>
@@ -43,9 +45,9 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   function renderSettings(): void {
     $('m-title').textContent = 'Einstellungen';
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
-    $('s-input').style.display = ctx.hasFine && s.profile ? '' : 'none';
+    $('s-input').style.display = hasDeviceChoice(ctx) && s.profile ? '' : 'none';
     const profile = s.profile;
-    if (profile) chips<Device>($('c-devs'), [{ value: 'auto', label: '✱ Alle Geräte' }, { value: 'mouse', label: '🖱 Maus' }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' }, ...(ctx.hasCoarse ? [{ value: 'touch', label: '👆 Touch' } satisfies ChipOption<Device>] : [])], profile.device, ctx.profileActions.setDevice);
+    if (profile) chips<Device>($('c-devs'), profileDeviceOptions(ctx), effectiveDevice(profile.device, ctx.query.tiltDenied), onDevicePick(ctx, ctx.profileActions.setDevice));
     chips($('c-purist'), [{ value: false, label: 'Aus' }, { value: true, label: '✓ An' }], s.purist, v => a.setPurist(v));
     chips($('c-sound'), [{ value: false, label: '🔊 An' }, { value: true, label: '🔇 Aus' }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann

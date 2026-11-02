@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Daytime } from '../../src/data/daytime';
 import { PRESETS } from './presets';
 
 declare global {
@@ -15,6 +16,8 @@ export interface Scenario {
   compare: 'legacy' | 'ref';
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
+  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon' = Legacy-Stand, damit die Szenarien nicht vom Zufall abhängen. */
+  daytime?: Daytime;
   run(page: Page): Promise<void>;
 }
 
@@ -61,8 +64,10 @@ const startMatch = async (page: Page, mode: string) => {
 const openProfileTab = async (page: Page, tab: string) => {
   await click(page, '#m-profile1');
   await tick(page, 2);
-  await click(page, `#pf-tabs button[data-tab="${tab}"]`);
+  if (tab === 'settings') return;
+  await click(page, '#pf-stats-open');
   await tick(page, 2);
+  if (tab !== 'stats') { await click(page, `#pf-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
 };
 
 const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'desktop'): Scenario => ({
@@ -85,11 +90,37 @@ const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
 };
 
+/** Unterste Karte und Button-Block überlappen nicht: sichtbarer Abstand (> Kartenschatten 5px) und Buttons im Viewport. */
+const expectAwardsClearOfButtons = async (page: Page) => {
+  const r = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .plist button')];
+    const bottom = Math.max(...cards.map(c => c.getBoundingClientRect().bottom)), top = Math.min(...btns.map(b => b.getBoundingClientRect().top));
+    return { cards: cards.length, gap: top - bottom, btnBottom: Math.max(...btns.map(b => b.getBoundingClientRect().bottom)), vh: innerHeight };
+  });
+  if (r.cards && r.gap < 8) throw new Error(`Karten überdecken Buttons: Abstand ${r.gap}px`);
+  if (r.btnBottom > r.vh) throw new Error('Buttons ragen aus dem Viewport');
+};
+
 const openShop = async (page: Page) => {
   await click(page, '#m-shop1');
   await tick(page, 2);
   await expectShown(page, '#m-shop');
 };
+
+type SkinSel = { id: string; parts: string[] };
+const pair = (a: string[], b: string[]): [SkinSel, SkinSel] => [{ id: 'bumps', parts: a }, { id: 'plain', parts: b }];
+/** Frisuren in Variantenfarben, einmal ohne und einmal mit Kappe; Schnurrbärte, davon einer mit Sonnenbrille. */
+const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
+  { name: 'wobble-hair-a', skins: pair(['shorthair'], ['sidepart:blond']) },
+  { name: 'wobble-hair-b', skins: pair(['curls:rot'], ['mohawk:schwarz']) },
+  { name: 'wobble-hair-c', skins: pair(['longhair:grau'], ['bun:blond']) },
+  { name: 'wobble-hair-cap-a', skins: pair(['shorthair', 'cap'], ['sidepart:blond', 'cap:rot']) },
+  { name: 'wobble-hair-cap-b', skins: pair(['curls:rot', 'cap'], ['mohawk:schwarz', 'cap:gelb']) },
+  { name: 'wobble-hair-cap-c', skins: pair(['longhair:grau', 'cap'], ['bun:blond', 'cap:lila']) },
+  { name: 'wobble-mustache-a', skins: pair(['walrus'], ['handlebar:schwarz']) },
+  { name: 'wobble-mustache-b', skins: pair(['pencil:rot'], ['chevron:blond']) },
+  { name: 'wobble-mustache-c', skins: pair(['fumanchu:grau', 'sunglasses'], ['walrus:schwarz', 'sunglasses:gelb', 'shorthair:schwarz']) },
+];
 
 export const SCENARIOS: Scenario[] = [
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
@@ -205,6 +236,16 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 100);
     },
   },
+  // Tageszeiten (Issue #166): Schatten, Sonnenstand, Nachtmodus mit Mond und Sternen
+  ...(['dawn', 'dusk', 'night', 'deepnight'] as const).map((daytime): Scenario => ({
+    name: `canvas-play-${daytime}`, preset: 'twoPlayersScenery', viewport: 'desktop', compare: 'ref', daytime,
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+      await tick(page, 1);
+    },
+  })),
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => {
     const sfx = viewport === 'mobile' ? '-mobile' : '';
     return [{
@@ -217,6 +258,7 @@ export const SCENARIOS: Scenario[] = [
         await expectShown(page, '#gameover');
         await tick(page, 100);
         await finishAnimations(page);
+        await expectAwardsClearOfButtons(page);
       },
     }];
   }),
@@ -232,6 +274,17 @@ export const SCENARIOS: Scenario[] = [
       if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help ist auf dem Game-Over-Screen sichtbar');
       await tick(page, 100);
       await finishAnimations(page);
+      await expectAwardsClearOfButtons(page);
+    },
+  },
+  {
+    // #152: zweizeilige Namen schieben den Punkt-Hinweis nach unten
+    name: 'play-hud-long-names', preset: 'twoLongNames', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => window.__wbDebug!.showReason('Ball auf der Seite von Alexandra Beispiel'));
+      await tick(page, 2);
     },
   },
   {
@@ -296,6 +349,59 @@ export const SCENARIOS: Scenario[] = [
           await tick(page, 1);
         },
       },
+      {
+        ...base, name: `wobble-belts-a${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['piratebelt'] }, { id: 'bumps', parts: ['leatherbelt:schwarz'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
+      {
+        ...base, name: `wobble-belts-b${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['piratebelt:blau'] }, { id: 'bumps', parts: ['leatherbelt:braun'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
+      {
+        ...base, name: `wobble-belts-c${sfx}`,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate(() => {
+            window.__wbDebug!.setSkins([{ id: 'bumps', parts: ['leatherbelt'] }, { id: 'bumps', parts: ['piratebelt:lila'] }]);
+            window.__wbDebug!.setFaces(['cheer', 'jump']);
+          });
+          await tick(page, 1);
+        },
+      },
+      // #126/#127: alle Frisuren (ohne und mit Kappe) und alle Schnurrbärte, je zwei Blobs pro Szenario; nur Desktop, die Geometrie ist viewportunabhängig.
+      ...(viewport === 'desktop' ? HAIR_SCENARIOS.map(({ name, skins }): Scenario => ({
+        ...base, name,
+        run: async (page) => {
+          await startMatch(page, '2p');
+          await tick(page, 100);
+          await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
+          await page.evaluate((s) => {
+            window.__wbDebug!.setSkins(s);
+            window.__wbDebug!.setFaces(['cheer', 'smash']);
+          }, skins);
+          await tick(page, 1);
+        },
+      })) : []),
     ];
   }),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

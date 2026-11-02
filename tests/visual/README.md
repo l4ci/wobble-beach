@@ -57,6 +57,13 @@ spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.m
   to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
 - Still on `'legacy'`: onboarding, settings, profile-*, setup-2p, setup-tournament. All other scenarios (25, including the 8 `wobble-*` ones) are `'ref'`.
 
+## Daytime (#166)
+
+Every set draws a random daytime in the app. The harness pins every build page to `noon` (the legacy look) through
+`__wbDebug.pinDaytime`, so all scenarios are deterministic and the `'legacy'` ones still match. `compare.spec.ts` therefore
+always loads the build with `?wbdebug=1`. A scenario sets `daytime` to pin another one. `canvas-play-dawn|dusk|night|deepnight`
+use the preset `twoPlayersScenery` (sky, sea, clouds, sun and shadows on; gimmicks and particles off).
+
 ## Updating refs
 
 Refs change only after an intended look change, and only in a dedicated commit: run `pnpm test:visual:refs`,

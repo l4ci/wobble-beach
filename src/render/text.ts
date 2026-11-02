@@ -10,13 +10,16 @@ export function inkText(ctx: CanvasRenderingContext2D, t: string, x: number, y: 
 }
 // Hochformat: Feld ist nur Bildschirmbreite → Texte im Spiel entsprechend hochskalieren
 export function uiK(view: View): number { return Math.min(2, Math.max(1, 0.9 / view.s)); }
-export function drawFittedLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): void {
+/** Nominelle Höhe einer einzeiligen Beschriftung ab `y`; darunter steht die Hinweiszeile im HUD. */
+export const LABEL_LINE_H = 17;
+/** Zeichnet den Namen eingepasst und liefert die belegte Höhe ab `y` (einzeilig `LABEL_LINE_H`, zweizeilig bis zum Fuß der zweiten Zeile). */
+export function drawFittedLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): number {
   const fit = (t: string, size: number) => { ctx.font = `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`; return ctx.measureText(t).width; };
   const col = ctx.fillStyle;
   const put = (t: string, px: number, py: number) => inkText(ctx, t, px, py, col);
-  let size = 17;
+  let size = LABEL_LINE_H;
   while (size > 12 && fit(text, size) > maxW) size -= 0.5;
-  if (fit(text, size) <= maxW) { put(text, x, y); return; }
+  if (fit(text, size) <= maxW) { put(text, x, y); return LABEL_LINE_H; }
   // zu lang: an der mittigsten Lücke umbrechen (ohne Lücke: hart teilen)
   const words = text.split(' ');
   let l1 = text, l2 = '';
@@ -27,4 +30,5 @@ export function drawFittedLabel(ctx: CanvasRenderingContext2D, text: string, x: 
   size = 15;
   while (size > 10 && Math.max(fit(l1, size), fit(l2, size)) > maxW) size -= 0.5;
   put(l1, x, y - 1); put(l2, x, y + size + 2);
+  return Math.max(LABEL_LINE_H, 2 * size + 2);
 }

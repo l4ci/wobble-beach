@@ -13,6 +13,8 @@ const BUILD = '/dist/index.html';
 const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
 const FONT_DIR = join(import.meta.dirname, 'fonts');
 const DETERMINISM = join(import.meta.dirname, 'determinism.js');
+/** Build page URL; `wbdebug=1` is always on so the harness can pin the daytime. */
+const buildUrl = (s: Scenario) => `${BUILD}?wbdebug=1${(s.query ?? '').replace(/^\?/, '&')}`;
 
 async function capture(browser: Browser, info: TestInfo, s: Scenario, url: string): Promise<Buffer> {
   const { baseURL, viewport, userAgent, isMobile, hasTouch } = info.project.use;
@@ -39,6 +41,10 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
+    if (url.startsWith(BUILD)) {   // the app boots asynchronously: wait for the hook before pinning
+      await page.waitForFunction(() => !!window.__wbDebug, null, { polling: 50 });
+      await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
+    }
     // game script has queued its first rAF once it ran
     await page.waitForFunction(() => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, null, { polling: 50 });
     await page.evaluate(() => window.__tick(5));
@@ -70,10 +76,10 @@ for (const s of SCENARIOS) {
     let build: Buffer;
     if (s.compare === 'legacy') {
       expected = await capture(browser, info, s, LEGACY);
-      build = await capture(browser, info, s, BUILD + (s.query ?? ''));
+      build = await capture(browser, info, s, buildUrl(s));
       await writeFile(join(dir, 'legacy.png'), expected);
     } else {
-      build = await capture(browser, info, s, BUILD + (s.query ?? ''));
+      build = await capture(browser, info, s, buildUrl(s));
       const refPath = join(REFS, `${s.name}-${info.project.name}.png`);
       if (process.env.UPDATE_REFS) {
         await mkdir(REFS, { recursive: true });

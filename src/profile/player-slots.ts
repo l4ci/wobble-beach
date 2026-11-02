@@ -24,16 +24,25 @@ export function resolveAutoDevice(device: Device, side: 0 | 1, hasFine: boolean)
 /** Rule 1: two humans never share a keyboard. `devs[changed]` wins; the other side swaps wasd/arrows. Touch may be shared. */
 export function separateDevices(devs: Device[], changed: 0 | 1): void {
   const other = 1 - changed;
-  if (devs[other] === devs[changed] && devs[changed] !== 'touch') devs[other] = devs[changed] === 'arrows' ? 'wasd' : 'arrows';
+  if (devs[other] === devs[changed] && devs[changed] !== 'touch') devs[other] = devs[changed] === 'tilt' ? 'touch' : devs[changed] === 'arrows' ? 'wasd' : 'arrows';   // ein Sensor: Neigung nur für eine Seite
 }
 
 /** A profile device is adopted unless it needs a keyboard/mouse the hardware lacks. */
 export function canAdoptDevice(device: Device, hasFine: boolean): boolean {
-  return hasFine || device === 'touch' || device === 'auto';
+  return hasFine || device === 'touch' || device === 'tilt' || device === 'auto';
 }
 
 /** Attaching a profile to a side in a two-human game: adopt its device (auto concretized per side), then separate. */
-export function attachProfileDevice(devs: Device[], side: 0 | 1, device: Device, hasFine: boolean): void {
-  if (canAdoptDevice(device, hasFine)) devs[side] = resolveAutoDevice(device, side, hasFine);
+export function attachProfileDevice(devs: Device[], side: 0 | 1, device: Device, hasFine: boolean, tiltDenied = false): void {
+  if (canAdoptDevice(device, hasFine)) devs[side] = resolveAutoDevice(effectiveDevice(device, tiltDenied), side, hasFine);
   separateDevices(devs, side);
+}
+
+/** Das Gerät, das tatsächlich gilt: verweigerte Neigungs-Berechtigung (iOS) macht aus 'tilt' ein 'touch'. */
+export function effectiveDevice(device: Device, denied: boolean): Device { return denied && device === 'tilt' ? 'touch' : device; }
+
+/** Effektive Geräte einer Turnier-Paarung (Anzeige und Spiel gleich): verweigert → Touch; ein Sensor → Seite 2 neben Neigung auf Seite 1 wird Touch. */
+export function effectivePairing(a: Device, b: Device, denied: boolean): [Device, Device] {
+  const l = effectiveDevice(a, denied), r = effectiveDevice(b, denied);
+  return [l, l === 'tilt' && r === 'tilt' ? 'touch' : r];
 }

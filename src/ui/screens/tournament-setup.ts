@@ -1,7 +1,7 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { Profile } from '../../storage/types';
-import { resolveActiveRef, resolveAutoDevice } from '../../profile/player-slots';
+import { effectiveDevice, resolveActiveRef, resolveAutoDevice } from '../../profile/player-slots';
 import type { TourPlayer } from '../../tournament/model';
 import { newPlayerStats } from '../../tournament/model';
 import { dedupeTourColors, tourRandomColors } from '../../tournament/bracket';
@@ -45,7 +45,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
 
   function tourProfilePlayer(p?: Profile): TourPlayer {
     const q = p || s.profile!;
-    return { name: q.name, color: q.color, device: resolveAutoDevice(q.device, 0, ctx.hasFine), stats: newPlayerStats(), profileId: q.id };
+    return { name: q.name, color: q.color, device: resolveAutoDevice(effectiveDevice(q.device, ctx.query.tiltDenied), 0, ctx.hasFine), stats: newPlayerStats(), profileId: q.id };
   }
   function syncTourProfile(): void {   // Profil-Slots mit den aktuellen Profildaten abgleichen; gelöschte Profile lösen
     for (const pl of tour.players) {

@@ -20,6 +20,8 @@ export interface MenuDeps {
   pauseGame(): void;
   releasePointerLock(): void;
   resetInput(): void;
+  /** Neigung verweigert: 'tilt' gilt als Touch, der Hinweis darf sie nicht anpreisen */
+  tiltDenied(): boolean;
 }
 
 export interface Menu extends MenuKeyboard {
@@ -28,6 +30,7 @@ export interface Menu extends MenuKeyboard {
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
   applyModeDefaults(): void;
+  refreshHelp(): void;
 }
 
 /** Menü (Start & Pause): Öffnen/Schließen, Esc-Ebene zurück, Tastaturführung, Moduswechsel-Defaults, Chip-Nachlauf. */
@@ -81,17 +84,22 @@ export function createMenu(d: MenuDeps): Menu {
     if (S.profile && S.mode === 'bot') applyProfileToPlayer1();
     if (two) applyCoopProfiles();
     if (two) { devs[0] = resolveAutoDevice(devs[0], 0, hasFine); separateDevices(devs, 0); }
-    else if (!hasFine && devs[0] !== 'touch') devs[0] = 'auto';
-    const bots2 = S.mode === 'bots';
+    else if (!hasFine && devs[0] !== 'touch' && devs[0] !== 'tilt') devs[0] = 'auto';
+    refreshHelp();
+  }
+  /** Steuerungshinweise nach Modus und tatsächlich gewähltem Gerät (nach verweigerter Neigung steht dort wieder Touch). */
+  function refreshHelp(): void {
+    const two = twoHumans(), bots2 = S.mode === 'bots';
     $('helpkb').textContent = S.mode === 'tournament' ? 'Turnier: Geräte stehen im Spielplan · Esc = Pause' : bots2 ? 'Bot gegen Bot – lehn dich zurück. Esc oder Menü pausiert.'
       : two ? 'P1: A/D bewegen, W/Leertaste springen · P2: ← → bewegen, ↑ springen · Esc = Pause'
       : 'Tastatur: ← → / A D bewegen, ↑ W Leertaste springen · Maus: Klick fängt die Maus ein, bewegen = laufen, Klick = springen · Esc = Pause';
     (document.querySelector('#help .touch') as HTMLElement).textContent = bots2 ? 'Bot gegen Bot – Menü-Button pausiert.'
       : two ? (S.touchJump === 'stick' ? 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen, nach oben ziehen oder kurz tippen = springen' : 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen')
+      : devs[0] === 'tilt' && !d.tiltDenied() ? 'Gerät kippen = laufen · Tippen = Springen · ⟲ oben = neu ausrichten'
       : S.touchJump === 'stick' ? 'Linke Hälfte: Finger auflegen & ziehen = Stick, nach oben = Springen · Rechte Hälfte: Tippen = Springen'
       : 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen';
     $('help').style.opacity = '';
   }
   menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
-  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults };
+  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults, refreshHelp };
 }
