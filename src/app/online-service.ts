@@ -6,6 +6,7 @@ import { leaveOnline, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
+import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
@@ -59,12 +60,15 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
   /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
   let gen = 0;
   let ready: HandshakeResult | null = null;
+  /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
+  let inbox: HelloInbox | null = null;
 
   function reset(): void {
     gen++;
     hs?.close(); hs = null;
     closeSignaling?.(); closeSignaling = null;
     link?.close(); link = null;
+    inbox?.dispose(); inbox = null;
     ready = null;
     c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     c.rematch.mine = false;
@@ -75,6 +79,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
     hs?.close(); hs = null;
     closeSignaling?.(); closeSignaling = null;
     link?.close(); link = null;
+    inbox?.dispose(); inbox = null;
     d.changed();
   }
 
@@ -105,6 +110,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
   function begin(result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
     // The handshake is over; its listener would swallow the hello of the next one.
     hs?.close(); hs = null;
+    inbox?.clear();
     c.rematch.mine = false;
     startOnline(app, { result, side, channel: l.channel });
     d.openMatch();
@@ -139,6 +145,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
     const l = await connect('guest', code, GUEST_CONNECT_MS, g);
     if (g !== gen) { l.close(); return; }
     link = l; watch(g, l);
+    inbox = bufferHello(l.channel);
     const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own() });
     hs = guest;
     const preview = await guest.preview;
@@ -177,6 +184,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
       if (!link || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       const g = gen, l = link;
       c.rematch.mine = true;
+      o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
       if (c.role === 'host') {
         const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
         hs = host;
@@ -187,7 +195,7 @@ export function createOnlineService(d: OnlineDeps): OnlineActions {
           begin(result, 0, l);
         }, e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
       } else {
-        const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own() });
+        const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own() });
         hs = guest;
         void guest.preview.catch(e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
         void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});

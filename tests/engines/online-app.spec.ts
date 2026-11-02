@@ -180,4 +180,55 @@ test.describe('online duel in the app', () => {
     expect(sa).toBe(sb);
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
+
+  test('touch taps on Rematch start the new match (the overlay is no gameplay input)', async ({ browser }) => {
+    const touch = { hasTouch: true, viewport: { width: 844, height: 390 } };
+    const a = await openApp(browser, 'Anna', 0, touch), b = await openApp(browser, 'Ben', 3, touch);
+    await pair(a, b, async page => {
+      // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.locator('#os-start').tap();
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([4, 4]));
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 60_000 });
+      await expect(p.locator('#oe-rematch')).toHaveText('Rematch');
+    }
+
+    await a.page.locator('#oe-rematch').tap();
+    await expect(a.page.locator('#oe-rematch')).toBeDisabled();
+    await expect(a.page.locator('#oe-rematch')).toHaveText('Warte auf Gegner …');
+    await b.page.locator('#oe-rematch').tap();
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#online-end')).toHaveJSProperty('hidden', true, { timeout: 20_000 });
+      await expect.poll(() => phase(p)).toBe('playing');
+    }
+    for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
+    const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
+    expect(sa).toBe(sb);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('a touch tap on Verlassen leaves the online match', async ({ browser }) => {
+    const touch = { hasTouch: true, viewport: { width: 844, height: 390 } };
+    const a = await openApp(browser, 'Anna', 0, touch), b = await openApp(browser, 'Ben', 3, touch);
+    await pair(a, b, async page => {
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    });
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([4, 4]));
+    for (const p of [a.page, b.page]) await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 60_000 });
+    // The button keeps wobbling, so Playwright's stability check would never pass; a finger does not wait for that.
+    const box = (await b.page.locator('#oe-leave').boundingBox())!;
+    await b.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(b.page.locator('#online-end')).toHaveJSProperty('hidden', true);
+    await shown(b.page, '#m-step1');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
 });
