@@ -3,10 +3,12 @@ import { paletteFor } from '../data/colors';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { FxState } from '../fx/state';
 import type { FxFlags } from '../storage/types';
+import type { Daytime } from '../data/daytime';
 import { drawBackground } from './background';
 import type { BallStyle } from './ball-styles';
 import { drawBall } from './ball';
 import { drawBlob } from './blob';
+import { daytimeLook } from './daytime';
 import { drawSandGimmicks } from './gimmicks';
 import { drawHUD, type HudRules, type HudScene } from './hud';
 import { drawNet } from './net';
@@ -22,6 +24,8 @@ export interface Decor extends Pick<FxState, 'particles' | 'confetti' | 'puffs' 
 export interface Scene extends HudScene {
   rules: SceneRules; fx: FxFlags; decor: Decor; ballStyle: BallStyle; look: { x: number; y: number };
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
+  /** Tageszeit des Satzes (Mittag im Menü). */
+  daytime: Daytime;
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
@@ -31,14 +35,15 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
-  drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, sandTex: decor.sandTex, rng: scene.rng });
+  drawBackground(ctx, { view, fx, frame: match.frame, sunFlash: decor.sunFlash, flagFlapT: decor.flagFlapT, clouds: decor.clouds, glitter: decor.glitter, gimmicks: decor.gimmicks, sandTex: decor.sandTex, rng: scene.rng, daytime: scene.daytime });
+  const shadow = fx.shadows ? daytimeLook(scene.daytime).shadow : null;   // nachts keiner
   // Abgepfiffener Ball, der am Boden rollt, läuft hinter dem Netzpfosten durch – dafür wird der Mast später noch einmal über ihn gezeichnet
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
-  drawNet(ctx, fx.shadows, false);
+  drawNet(ctx, shadow, false);
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
-  const blobEnv = (i: 0 | 1) => ({ shadows: fx.shadows, frame: match.frame, phase: match.phase, ball, look: scene.look,
+  const blobEnv = (i: 0 | 1) => ({ shadow, frame: match.frame, phase: match.phase, ball, look: scene.look,
     palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i] });
   drawBlob(ctx, blobs[0], 0, blobEnv(0)); if (!menuScene) drawBlob(ctx, blobs[1], 1, blobEnv(1));
   // Berührungs-Anzeige unter der jeweiligen Figur (folgt dem Blob)
@@ -63,8 +68,8 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     }
     ctx.globalAlpha = 1;
   }
-  if (!menuScene) drawBall(ctx, ball, rules.ballR, fx.shadows, scene.ballStyle);
-  if (ballBehind) drawNet(ctx, fx.shadows, true);
+  if (!menuScene) drawBall(ctx, ball, rules.ballR, shadow, scene.ballStyle);
+  if (ballBehind) drawNet(ctx, shadow, true);
   for (const c of confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
     ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();

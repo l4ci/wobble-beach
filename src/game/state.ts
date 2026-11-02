@@ -2,6 +2,7 @@ import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
+import type { Daytime } from '../data/daytime';
 import { createFxState, type FxState } from '../fx/state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
@@ -32,6 +33,10 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   ballR: number;
   maxTouches: number;
   pausedFrom: Phase | null;
+  /** Tageszeit des laufenden Satzes; Mittag (Legacy-Optik) in Menü und Setup. Nicht gespeichert. */
+  daytime: Daytime;
+  /** Test-Hook (`__wbDebug.pinDaytime`): feste Tageszeit statt Zufall. Nicht gespeichert. */
+  daytimePin: Daytime | null;
   streaks: Record<number, Streak>;
   tour: Tournament;
   profile: Profile | null;
@@ -72,6 +77,8 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     ballR: BALL_R0,
     maxTouches: DEFAULT_MAX_TOUCHES,
     pausedFrom: null,
+    daytime: 'noon',
+    daytimePin: null,
     streaks: {},   // Siegesserie je Level; bei boot() aus dem Repository gefüllt, damit der Render-Pfad synchron liest
     tour: newTournament(tourFormat),
     profile: null,
