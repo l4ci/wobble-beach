@@ -85,6 +85,17 @@ const expectShown = async (page: Page, sel: string) => {
   if (await page.locator(sel).evaluate(e => (e as HTMLElement).hidden)) throw new Error(`${sel} is hidden`);
 };
 
+/** Unterste Karte und Button-Block überlappen nicht: sichtbarer Abstand (> Kartenschatten 5px) und Buttons im Viewport. */
+const expectAwardsClearOfButtons = async (page: Page) => {
+  const r = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#gameover .award')], btns = [...document.querySelectorAll('#gameover .plist button')];
+    const bottom = Math.max(...cards.map(c => c.getBoundingClientRect().bottom)), top = Math.min(...btns.map(b => b.getBoundingClientRect().top));
+    return { cards: cards.length, gap: top - bottom, btnBottom: Math.max(...btns.map(b => b.getBoundingClientRect().bottom)), vh: innerHeight };
+  });
+  if (r.cards && r.gap < 8) throw new Error(`Karten überdecken Buttons: Abstand ${r.gap}px`);
+  if (r.btnBottom > r.vh) throw new Error('Buttons ragen aus dem Viewport');
+};
+
 const openShop = async (page: Page) => {
   await click(page, '#m-shop1');
   await tick(page, 2);
@@ -217,6 +228,7 @@ export const SCENARIOS: Scenario[] = [
         await expectShown(page, '#gameover');
         await tick(page, 100);
         await finishAnimations(page);
+        await expectAwardsClearOfButtons(page);
       },
     }];
   }),
@@ -232,6 +244,7 @@ export const SCENARIOS: Scenario[] = [
       if (await page.locator('#help').evaluate(e => getComputedStyle(e).visibility) !== 'hidden') throw new Error('#help ist auf dem Game-Over-Screen sichtbar');
       await tick(page, 100);
       await finishAnimations(page);
+      await expectAwardsClearOfButtons(page);
     },
   },
   {
