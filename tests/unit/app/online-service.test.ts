@@ -427,7 +427,7 @@ describe('quick match in the background (issue 205)', () => {
 
 describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
   /** Two real services over one fake link with 200-300 ms per hop (the handshake takes seconds); `host` waits, `guest` joins its room. */
-  function pair(bg: { host?: boolean; guest?: boolean } = {}) {
+  async function pair(bg: { host?: boolean; guest?: boolean; guestRetry?: boolean } = {}) {
     const link = fakeChannelLink({ seed: 7, minLatency: 2, maxLatency: 3, jitter: 0 });
     const make = (seed: number) => {
       const attempts: Attempt[] = [];
@@ -449,15 +449,18 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     host.svc.quick(); guest.svc.quick();
     if (bg.host) host.svc.playBotWhileWaiting();
     if (bg.guest) guest.svc.playBotWhileWaiting();
+    // A failed first try: the background search is seated as guest only on its retry.
+    const gi = bg.guestRetry ? 1 : 0;
+    if (bg.guestRetry) { guest.attempts[0]!.reject(new ConnectError('timeout')); await flush(); }
     host.attempts[0]!.opts.quick!.onSeat('host', 'ABCD');
-    guest.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    guest.attempts[gi]!.opts.quick!.onSeat('guest', 'ABCD');
     host.attempts[0]!.resolve(peerLink(0));
-    guest.attempts[0]!.resolve(peerLink(1));
+    guest.attempts[gi]!.resolve(peerLink(1));
     return { host, guest, run };
   }
 
   it('a background guest keeps its bot match until its own SPIELEN, then both start together', async () => {
-    const { host, guest, run } = pair({ guest: true });
+    const { host, guest, run } = await pair({ guest: true });
     await run(6_000);
     expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
     expect(guest.c.acceptLeft).not.toBeNull();
@@ -472,7 +475,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
   });
 
   it('a background guest without an answer keeps the bot match and searches again', async () => {
-    const { host, guest, run } = pair({ guest: true });
+    const { host, guest, run } = await pair({ guest: true });
     await run(25_000);
     expect(guest.app.session.mode).toBe('bot');
     expect(host.app.session.mode).not.toBe('online');
@@ -481,7 +484,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
   });
 
   it('a foreground guest still waits when the background host says yes near the end of its window', async () => {
-    const { host, guest, run } = pair({ host: true });
+    const { host, guest, run } = await pair({ host: true });
     await run(2_000);
     for (let i = 0; i < 100 && host.c.phase !== 'found'; i++) await run(100);
     expect(host.c.phase).toBe('found');
@@ -491,5 +494,39 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     host.svc.start();
     await run(1_000);
     expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
+  });
+
+  it('a background retry seated as guest keeps the bot match without a yes, and both start together after it', async () => {
+    const { host, guest, run } = await pair({ guest: true, guestRetry: true });
+    await run(12_000);
+    expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
+    expect(guest.c.acceptLeft).not.toBeNull();
+    expect([host.app.session.mode === 'online', guest.app.session.mode]).toEqual([false, 'bot']);
+    guest.svc.start();
+    await run(1_000);
+    expect([host.app.session.mode, guest.app.session.mode]).toEqual(['online', 'online']);
+    expect(guest.app.session.online.prevMode).toBe('bot');
+  });
+});
+
+describe('a premature start (issue 205 bounce 2)', () => {
+  it('from the host before the background guest said yes leaves the bot match alone and queues again', async () => {
+    const t = setup();
+    t.svc.quick();
+    t.svc.playBotWhileWaiting();
+    t.app.session.mode = 'bot';
+    t.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD');
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    const ch = link.channel as ReturnType<typeof handChannel>;
+    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
+    await flush();
+    ch.deliver({ t: 'start', delay: 3 });
+    await flush();
+    expect(t.app.session.mode).toBe('bot');
+    expect(ch.sent.some(m => m.t === 'accept')).toBe(false);
+    expect(t.attempts).toHaveLength(2);
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'waiting', background: true });
   });
 });

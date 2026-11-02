@@ -363,6 +363,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     }
     const result = await guest.started;
     if (g !== gen) return;
+    // A host that starts before our player said yes cannot replace their bot match: the pairing counts as failed.
+    if (searching && c.background && !selfAccepted) { fail(g, new HandshakeError('invalid')); return; }
     begin(result, 1, l);
   }
 
