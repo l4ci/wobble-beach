@@ -1,38 +1,88 @@
-// Renders public/*.png from the SVG/HTML below with Playwright's chromium.
+// Renders the SEO/brand assets in public/ with Playwright's chromium:
+//   favicon.svg (ball on sky and beach), favicon-32.png, apple-touch-icon.png (W●B), og-image.png.
+// Ball and lettering come straight from the menu logo (src/ui/components/logo.ts, main-menu.css),
+// fonts from the visual-test copies, so no network is needed.
 // Run: node scripts/gen-seo-assets.mjs (output is committed; not part of the build).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
+import { BALL_DEFS, BALL_PANELS, BALL_TOP, logoWord } from '../src/ui/components/logo.ts';
 
-const icon = readFileSync('public/favicon.svg', 'utf8');
+const INK = '#1d2340', SKY = '#5fc8ff', SAND = '#f4d58a';
+
+// ---------- favicon.svg: only the ball, on rounded sky and beach (64×64) ----------
+const ball = (cx, cy, size) => {
+  const s = size / 100, x = cx - size / 2, y = cy - size / 2;
+  return `<circle cx="${cx}" cy="${cy + 1.5}" r="${47.5 * s}" fill="${INK}"/>`   // flacher Schatten wie im Logo
+    + `<g transform="translate(${x} ${y}) scale(${s})">${BALL_PANELS}${BALL_TOP}</g>`;
+};
+const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><clipPath id="wb-fav"><rect width="64" height="64" rx="14"/></clipPath>${BALL_DEFS}</defs>
+<g clip-path="url(#wb-fav)"><rect width="64" height="64" fill="${SKY}"/><rect y="41" width="64" height="23" fill="${SAND}"/>
+<ellipse cx="32" cy="48.6" rx="18.75" ry="2.75" fill="rgba(120,80,30,.28)"/></g>
+${ball(32, 30.1, 42.5)}
+</svg>
+`;
+writeFileSync('public/favicon.svg', favicon);
+
+// ---------- HTML assets (lettering needs the web fonts and the menu CSS) ----------
+const fontsCss = readFileSync('tests/visual/fonts/fonts.css', 'utf8');
+const menuCss = readFileSync('src/styles/screens/main-menu.css', 'utf8');
+const page = (body, extraCss = '') => `<!doctype html><html><head><meta charset="utf-8"><style>${fontsCss}
+:root{--ink:${INK};--sun:#ffd21f}${menuCss}
+*,*::before,*::after{animation:none!important;transition:none!important}
+html,body{margin:0;background:transparent}
+.logo{position:static;transform:none;font-size:inherit}
+.logo .w{display:block}
+${extraCss}</style></head><body>${body}</body></html>`;
+
+// App-Icon: Entwurf in 512 px, verlustfrei auf 180 px skaliert. Quadratisch und randlos,
+// weil iOS die Ecken selbst maskiert (sonst schneidet die Maske eine Kontur an).
+const appIcon = (px) => page(`<div class="ic"><div class="sun"></div><div class="shadow"></div>
+  <div class="logo tight" style="font-size:194px;transform:translate(7px,22px) rotate(-5deg);margin-top:-36px">${logoWord('W●B', 'w1')}</div></div>`, `
+.ic{width:512px;height:512px;position:relative;overflow:hidden;display:grid;place-items:center;background:linear-gradient(${SKY} 0 64%,${SAND} 64%);transform:scale(${px / 512});transform-origin:0 0}
+.ic .sun{position:absolute;right:58px;top:50px;width:70px;height:70px;border-radius:50%;background:#ffe866;box-shadow:0 0 0 12px rgba(255,232,102,.35)}
+.ic .shadow{position:absolute;left:50%;top:76%;width:300px;height:44px;margin-left:-150px;border-radius:50%;background:rgba(120,80,30,.28)}
+.logo.tight .w>*{margin:0 -.045em}`);
+
+// OG-Bild: bisherige Strandszene ohne den alten Schriftzug, darüber das Menü-Logo.
 const wobble = (x, y, s, fill) => `<g transform="translate(${x} ${y}) scale(${s})">
 <ellipse cx="0" cy="62" rx="52" ry="9" fill="rgba(0,0,0,.18)"/>
-<path d="M-48 40Q-52-30 0-44Q52-30 48 40Q0 62-48 40Z" fill="${fill}" stroke="#1d2340" stroke-width="5"/>
-<circle cx="-17" cy="-6" r="13" fill="#fff" stroke="#1d2340" stroke-width="4"/><circle cx="17" cy="-6" r="13" fill="#fff" stroke="#1d2340" stroke-width="4"/>
-<circle cx="-14" cy="-4" r="5.5" fill="#1d2340"/><circle cx="20" cy="-4" r="5.5" fill="#1d2340"/>
-<path d="M-14 22q14 12 28 0" fill="none" stroke="#1d2340" stroke-width="5" stroke-linecap="round"/></g>`;
-const og = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<path d="M-48 40Q-52-30 0-44Q52-30 48 40Q0 62-48 40Z" fill="${fill}" stroke="${INK}" stroke-width="5"/>
+<circle cx="-17" cy="-6" r="13" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="17" cy="-6" r="13" fill="#fff" stroke="${INK}" stroke-width="4"/>
+<circle cx="-14" cy="-4" r="5.5" fill="${INK}"/><circle cx="20" cy="-4" r="5.5" fill="${INK}"/>
+<path d="M-14 22q14 12 28 0" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/></g>`;
+const scene = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0">
 <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4fa8"/><stop offset="1" stop-color="#cfeeff"/></linearGradient>
 <radialGradient id="u"><stop offset="0" stop-color="#fff5c8"/><stop offset=".35" stop-color="#ffe182"/><stop offset="1" stop-color="#ffc878" stop-opacity="0"/></radialGradient></defs>
 <rect width="1200" height="630" fill="url(#s)"/>
 <circle cx="1010" cy="130" r="150" fill="url(#u)"/>
 <rect y="380" width="1200" height="40" fill="#3aa6d8"/><rect y="400" width="1200" height="230" fill="#f1d28a"/><rect y="400" width="1200" height="3" fill="rgba(255,255,255,.5)"/>
-<path d="M450 308H750M450 360H750" stroke="#1d2340" stroke-width="3"/><path d="M450 308V360M750 308V360M500 308V360M550 308V360M600 308V360M650 308V360M700 308V360" stroke="#1d2340" stroke-width="1.5"/>
-<rect x="442" y="300" width="16" height="200" rx="6" fill="#fff" stroke="#1d2340" stroke-width="4"/><rect x="742" y="300" width="16" height="200" rx="6" fill="#fff" stroke="#1d2340" stroke-width="4"/>
+<path d="M450 308H750M450 360H750" stroke="${INK}" stroke-width="3"/><path d="M450 308V360M750 308V360M500 308V360M550 308V360M600 308V360M650 308V360M700 308V360" stroke="${INK}" stroke-width="1.5"/>
+<rect x="442" y="300" width="16" height="200" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/><rect x="742" y="300" width="16" height="200" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/>
 ${wobble(300, 470, 1.6, '#ffd34d')}${wobble(900, 470, 1.6, '#ff7a6b')}
-<text x="600" y="190" text-anchor="middle" font-family="'Luckiest Guy', Impact, 'Arial Black', sans-serif" font-size="150" fill="#fff" stroke="#1d2340" stroke-width="12" paint-order="stroke" letter-spacing="4">WOBBLE BEACH</text>
-<text x="600" y="255" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-weight="700" font-size="44" fill="#1d2340">Beach-Volleyball im Browser</text>
+<text x="600" y="611" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-weight="700" font-size="36" fill="${INK}">Beach-Volleyball im Browser</text>
 </svg>`;
+const og = page(`<div class="og">${scene}<div class="logo" style="font-size:118px">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div></div>`, `
+.og{position:relative;width:1200px;height:630px;overflow:hidden}
+.og .logo{position:absolute;left:0;right:0;top:22px;text-align:center;transform:rotate(-4deg)}`);
 
+// ---------- render ----------
 const browser = await chromium.launch();
-async function shot(markup, w, h, out) {
-  const page = await browser.newPage({ viewport: { width: w, height: h } });
-  await page.setContent(`<html><body style="margin:0;background:transparent">${markup}</body></html>`);
-  await page.evaluate(() => document.fonts.ready);
-  writeFileSync(out, await page.screenshot({ omitBackground: true }));
-  await page.close();
+async function shot(html, w, h, out) {
+  const p = await browser.newPage({ viewport: { width: w, height: h } });
+  await p.route('http://assets.local/**', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/__fonts__/')) return route.fulfill({ body: readFileSync(`tests/visual/fonts/${url.pathname.slice(11)}`), contentType: 'font/woff2' });
+    return route.fulfill({ body: html, contentType: 'text/html' });
+  });
+  await p.goto('http://assets.local/');
+  await p.evaluate(() => document.fonts.ready);
+  if (!(await p.evaluate(() => document.fonts.check('80px "Luckiest Guy"')))) throw new Error('Luckiest Guy not loaded');
+  writeFileSync(out, await p.screenshot({ omitBackground: true }));
+  await p.close();
 }
-const sized = (px) => icon.replace('<svg ', `<svg width="${px}" height="${px}" `);
-await shot(sized(32), 32, 32, 'public/favicon-32.png');
-await shot(sized(180), 180, 180, 'public/apple-touch-icon.png');
+const svgPage = (px) => `<html><body style="margin:0;background:transparent">${favicon.replace('<svg ', `<svg width="${px}" height="${px}" `)}</body></html>`;
+await shot(svgPage(32), 32, 32, 'public/favicon-32.png');
+await shot(appIcon(180), 180, 180, 'public/apple-touch-icon.png');
 await shot(og, 1200, 630, 'public/og-image.png');
 await browser.close();

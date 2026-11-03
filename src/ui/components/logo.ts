@@ -7,7 +7,8 @@
 /** Feste Verdrehung je Buchstabe (Grad), aus dem Entwurf übernommen: ((i*37)%11-5)*0.7. */
 export const letterTilt = (i: number): number => Math.round(((i * 37) % 11 - 5) * 0.7 * 10) / 10;
 
-const BALL_PANELS = `<circle cx="50" cy="50" r="44" fill="#fff"/>
+/** Ballfelder und Nähte (ViewBox 100×100, Clip-Pfad #wb-logo-clip). Auch Quelle für Favicon und App-Icon (scripts/gen-seo-assets.mjs). */
+export const BALL_PANELS = `<circle cx="50" cy="50" r="44" fill="#fff"/>
   <g clip-path="url(#wb-logo-clip)">
    <path d="M50 6 Q36 46 2 62 L0 0Z" fill="#ffd21f"/>
    <path d="M14 30Q50 25 86 28Q64.9 44.9 62.6 74.0Q48.9 38.1 14 30Z" fill="#2f8cff"/>
@@ -17,13 +18,20 @@ const BALL_PANELS = `<circle cx="50" cy="50" r="44" fill="#fff"/>
    </g>
   </g>`;
 
-const BALL = `<span class="logo-ball" id="m-logo-ball" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false">
-  <defs><clipPath id="wb-logo-clip"><circle cx="50" cy="50" r="44"/></clipPath>
-  <radialGradient id="wb-logo-shine" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-  ${BALL_PANELS}</svg></span><svg class="top" viewBox="0 0 100 100" focusable="false">
-  <circle cx="50" cy="50" r="44" fill="url(#wb-logo-shine)"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2340" stroke-width="7"/></svg></span>`;
+/** Glanz und Außenkontur; liegen über den Feldern und drehen nicht mit. */
+export const BALL_TOP = `<circle cx="50" cy="50" r="44" fill="url(#wb-logo-shine)"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2340" stroke-width="7"/>`;
 
-function word(text: string, cls: string): string {
+/** Clip-Pfad und Glanzverlauf, die BALL_PANELS und BALL_TOP referenzieren. */
+export const BALL_DEFS = `<clipPath id="wb-logo-clip"><circle cx="50" cy="50" r="44"/></clipPath>
+  <radialGradient id="wb-logo-shine" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
+
+const BALL = `<span class="logo-ball" id="m-logo-ball" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false">
+  <defs>${BALL_DEFS}</defs>
+  ${BALL_PANELS}</svg></span><svg class="top" viewBox="0 0 100 100" focusable="false">
+  ${BALL_TOP}</svg></span>`;
+
+/** Ein Logo-Wort; ● steht für den Ball. Klassen w1 (gelb) / w2 (weiß). */
+export function logoWord(text: string, cls: string): string {
   const parts = [...text].map((ch, i) => {
     if (ch === '●') return BALL;
     return `<span class="L" data-t="${ch}" style="--r:${letterTilt(i)}deg;--d:${(i * -0.3).toFixed(1)}s">${ch}</span>`;
@@ -32,7 +40,7 @@ function word(text: string, cls: string): string {
 }
 
 /** Markup des Logos; der Name steht für Screenreader im aria-label. */
-export const LOGO_HTML = `<div class="logo fly" role="img" aria-label="Wobble Beach">${word('W●BBLE', 'w1')}${word('BEACH', 'w2')}</div>`;
+export const LOGO_HTML = `<div class="logo fly" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div>`;
 
 /** Drall-Physik des Klick-Gimmicks: jeder Stoß addiert Tempo, Reibung bremst exponentiell. */
 export const SPIN = { kick: 540, max: 5400, friction: 0.9, stop: 5 } as const;
