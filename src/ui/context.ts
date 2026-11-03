@@ -129,7 +129,7 @@ export interface UiActions {
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
   /** Inventar: Kamera auf die Menü-Figur fahren (`true`) bzw. zurück (`false`). */
-  focusMenuFigure(on: boolean): void;
+  focusMenuFigure(on: boolean, focus?: 'head' | 'body'): void;
   /** Puristen-Modus umschalten: speichert und zeichnet Skins, Profil-Button und Hauptmenü sofort neu. */
   setPurist(v: boolean): void;
   /** Sprache wechseln: speichert die Wahl, wirkt sofort auf alle Screens, Canvas-Texte und den Seitenkopf. */

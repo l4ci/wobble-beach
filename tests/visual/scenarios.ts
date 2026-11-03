@@ -464,6 +464,17 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 25);
     },
   })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `inventory-body-${viewport}`, preset: 'playerInventory', viewport, compare: 'ref',
+    run: async (page) => {
+      await click(page, '#m-inv1');
+      await tick(page, 25);
+      await click(page, '[data-cat="body"]');
+      await tick(page, 25);
+      await click(page, '.inv-main[data-part="vampirecape"]');
+      await tick(page, 2);
+    },
+  })),
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
   { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
