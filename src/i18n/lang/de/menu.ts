@@ -14,7 +14,6 @@ export const deMenu = {
   'menu.diff.2': 'Schwer',
 
   // Hauptmenü
-  'menu.main.tagline': 'BEACH VOLLEY',
   'menu.main.profile': 'Profil',
   'menu.main.play': 'SPIELEN',
   'menu.main.quickBot': '🤖 Gegen Bot',

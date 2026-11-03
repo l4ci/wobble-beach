@@ -1,0 +1,63 @@
+/**
+ * Menü-Logo „Wobble Beach“ im Brawl-Stil: schwere Kontur, Verlaufsfüllung, leicht wackelnde Buchstaben.
+ * Das O in WOBBLE ist ein Volleyball, der hüpft, sich langsam dreht und per Klick Drall bekommt.
+ * Wackeln, Hüpfen und Dauerdrehen sind CSS (main-menu.css); nur der Klick-Drall läuft über rAF.
+ */
+
+/** Feste Verdrehung je Buchstabe (Grad), aus dem Entwurf übernommen: ((i*37)%11-5)*0.7. */
+export const letterTilt = (i: number): number => Math.round(((i * 37) % 11 - 5) * 0.7 * 10) / 10;
+
+const BALL_PANELS = `<circle cx="50" cy="50" r="44" fill="#fff"/>
+  <g clip-path="url(#wb-logo-clip)">
+   <path d="M50 6 Q36 46 2 62 L0 0Z" fill="#ffd21f"/>
+   <path d="M14 30Q50 25 86 28Q64.9 44.9 62.6 74.0Q48.9 38.1 14 30Z" fill="#2f8cff"/>
+   <path d="M86 28 Q60 50 62 96 L100 100 100 0Z" fill="#ffd21f"/>
+   <g fill="none" stroke="#1d2340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M50 6 Q36 46 6 62"/><path d="M14 30Q44.9 38.1 62.6 74.0"/><path d="M86 28 Q60 50 62 93"/><path d="M14 30Q50 25 86 28"/>
+   </g>
+  </g>`;
+
+const BALL = `<span class="logo-ball" id="m-logo-ball" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false">
+  <defs><clipPath id="wb-logo-clip"><circle cx="50" cy="50" r="44"/></clipPath>
+  <radialGradient id="wb-logo-shine" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  ${BALL_PANELS}</svg></span><svg class="top" viewBox="0 0 100 100" focusable="false">
+  <circle cx="50" cy="50" r="44" fill="url(#wb-logo-shine)"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2340" stroke-width="7"/></svg></span>`;
+
+function word(text: string, cls: string): string {
+  const parts = [...text].map((ch, i) => {
+    if (ch === '●') return BALL;
+    return `<span class="L" data-t="${ch}" style="--r:${letterTilt(i)}deg;--d:${(i * -0.3).toFixed(1)}s">${ch}</span>`;
+  });
+  return `<span class="w ${cls}" aria-hidden="true">${parts.join('')}</span>`;
+}
+
+/** Markup des Logos; der Name steht für Screenreader im aria-label. */
+export const LOGO_HTML = `<div class="logo fly" role="img" aria-label="Wobble Beach">${word('W●BBLE', 'w1')}${word('BEACH', 'w2')}</div>`;
+
+/** Drall-Physik des Klick-Gimmicks: jeder Stoß addiert Tempo, Reibung bremst exponentiell. */
+export const SPIN = { kick: 540, max: 5400, friction: 0.9, stop: 5 } as const;
+export function spinStep(vel: number, dt: number): number {
+  const v = vel * Math.exp(-dt * SPIN.friction);
+  return v < SPIN.stop ? 0 : v;
+}
+export const kickSpin = (vel: number): number => Math.min(vel + SPIN.kick, SPIN.max);
+
+/** Klick/Tap auf den Ball: mehr Drall pro Klick, kurzer Pop. Die Schleife läuft nur, solange Drall da ist. */
+export function bindLogoSpin(root: HTMLElement): void {
+  const ball = root.querySelector<HTMLElement>('#m-logo-ball');
+  const spin = ball?.querySelector<HTMLElement>('.spin');
+  if (!ball || !spin) return;
+  let angle = 0, vel = 0, pop = 0, last = 0, running = false;
+  const frame = (now: number): void => {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    angle = (angle + vel * dt) % 360; vel = spinStep(vel, dt); pop = Math.max(0, pop - dt * 5);
+    spin.style.transform = `rotate(${angle}deg)`;
+    ball.style.scale = String(1 + 0.18 * Math.sin(pop * Math.PI));
+    if (vel > 0 || pop > 0) requestAnimationFrame(frame); else running = false;
+  };
+  ball.addEventListener('pointerdown', e => {
+    e.stopPropagation();   // kein Szenen-Effekt (input/pointer.ts) für den Ball-Klick
+    vel = kickSpin(vel); pop = 1;
+    if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+  });
+}

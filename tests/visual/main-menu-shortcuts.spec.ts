@@ -16,11 +16,11 @@ test.beforeEach(async ({ page }) => {
   await shown(page, '#m-step1');
 });
 
-for (const [locale, tagline] of [['de-DE', 'BEACH VOLLEY'], ['en-US', 'BEACH VOLLEYBALL']] as const) {
+for (const locale of ['de-DE', 'en-US'] as const) {
   test.describe(locale, () => {
     test.use({ locale });
     test('title and credits omit the version; footer keeps VERSION @desktop @mobile', async ({ page }) => {
-      await expect(page.locator('#m-step1 .logo small')).toHaveText(tagline);
+      await expect(page.locator('#m-step1 .logo')).toHaveAttribute('aria-label', 'Wobble Beach');
       await expect(page.locator('#version')).toHaveText(`v${readFileSync('VERSION', 'utf8').trim()}`);
       await page.click('#m-credits1');
       await shown(page, '#m-credits');

@@ -9,7 +9,6 @@
   @keyframes flyV{from{opacity:0;transform:translateY(-40px) rotate(-3deg) scale(.9)}to{opacity:1;transform:rotate(-3deg)}}
   @media (max-width:700px){
     .logo{top:max(7vh,calc(env(safe-area-inset-top) + 24px));left:0;right:0;text-align:center;font-size:clamp(48px,15vw,80px)}
-    .logo small{margin-left:0}
     .stack{right:auto;left:50%;top:auto;bottom:24vh;transform:translateX(-50%) rotate(-4deg);align-items:center}
     .sub{justify-content:center}
     .cards{top:22vh;gap:8px;align-items:flex-start}

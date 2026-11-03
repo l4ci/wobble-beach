@@ -16,7 +16,6 @@ export const enMenu = {
   'menu.diff.2': 'Hard',
 
   // main menu
-  'menu.main.tagline': 'BEACH VOLLEYBALL',
   'menu.main.profile': 'Profile',
   'menu.main.play': 'PLAY',
   'menu.main.quickBot': '🤖 Vs Bot',
