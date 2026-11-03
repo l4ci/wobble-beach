@@ -12,7 +12,7 @@ import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
-import { t } from '../../i18n';
+import { LANGS, getLang, isLang, langName, t } from '../../i18n';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div class="label" data-i18n="screens.onboard.welcome"></div>
@@ -20,7 +20,8 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
       <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
       <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
       <div id="onboard-tilt"></div>
-      <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="ob-country"></select></div>
+      <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select></div>
+      <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
       <p style="font-size:12px;opacity:.6;margin:8px 0 0" data-i18n="screens.onboard.note"></p>
       <div class="actions"><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button></div>
     </div>`;
@@ -31,6 +32,8 @@ export const ONBOARDING_DEF: ScreenDef = { id: 'm-onboard', group: 'menu', prima
 export interface OnboardDraft { name: string; color: ColorName; inputs: InputSelection; explicitInputs: boolean; country: string }
 
 export interface OnboardingHandle extends ScreenHandle {
+  /** Render-only color of the local draft; never a saved profile preference. */
+  readonly previewColor: ColorName | null;
   /** Neigung wurde verweigert: ein Entwurf mit „Neigung“ wird zu Touch. */
   demoteTilt(): void;
 }
@@ -39,6 +42,9 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHa
   const el = insertCard(root, ONBOARDING_DEF.id, HTML);
   let draft: OnboardDraft | null = null;
   const sensitivity = mountTiltSensitivity($('onboard-tilt'), ctx);
+  const language = $('ob-lang') as HTMLSelectElement;
+  for (const lang of LANGS) language.add(new Option(langName(lang), lang));
+  language.addEventListener('change', () => { if (isLang(language.value)) ctx.actions.setLanguage(language.value); });
 
   function renderOnboard(): void {
     sensitivity.render();
@@ -50,18 +56,19 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHa
       d.inputs = value; d.explicitInputs = true; renderOnboard();
     }, () => draft === d && !el.hidden, () => d.inputs);
     renderCountrySelect($('ob-country') as HTMLSelectElement, d.country);
+    language.value = getLang();
   }
   $('ob-rnd').addEventListener('click', () => { draft!.name = randomName(Math.random); ($('ob-name') as HTMLInputElement).value = draft!.name; });
-  $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value.trim() || draft!.name; });
+  $('ob-name').addEventListener('input', e => { draft!.name = (e.target as HTMLInputElement).value; });
   $('ob-country').addEventListener('change', e => { draft!.country = (e.target as HTMLSelectElement).value; });
   $('ob-go').addEventListener('click', () => {
     const completed = draft;
     draft = null; // Invalidate pending permission callbacks before creating the profile.
     if (!completed) return;
-    const profile = ctx.profileActions.createFromDraft(completed);
+    const profile = ctx.profileActions.createFromDraft({ ...completed, name: completed.name.trim() });
     ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(t('screens.onboard.toast', { name: profile.name }));
   });
   applyI18n(el);
-  return { el, def: ONBOARDING_DEF, render: renderOnboard, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };
+  return { el, def: ONBOARDING_DEF, render: renderOnboard, get previewColor() { return draft?.color ?? null; }, demoteTilt() { /* Permission rejection keeps the current draft selection. */ } };
 }
