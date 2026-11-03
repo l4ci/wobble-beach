@@ -26,6 +26,11 @@ Run: `pnpm test:visual` (rebuilds first). Inspect `tests/visual/__out__/<scenari
 
 Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag, fails on page or console errors.
 
+`heron.spec.ts` bundles the real sky renderer in memory and checks a full flap cycle in both flight
+directions at each project's in-game scale. It measures torso coverage and connected silhouette pixels,
+then compares four representative poses per direction against `heron-poses-<project>.png` using the same
+0.001 tolerance. Its contact sheets in `__out__/heron/` show the bird at actual size against the daytime sky.
+
 `main-menu-shortcuts.spec.ts` covers the title/credits/footer text in both languages, the Online shortcut by
 mouse, touch and keyboard, and the hidden Shop entry across settings changes and menu returns. It also buys,
 previews and equips through Inventory. The `shop` pixel scenarios invoke the hidden dock entry's handler
