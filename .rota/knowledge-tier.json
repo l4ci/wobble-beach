@@ -13,18 +13,18 @@
     },
     "Visual Tests::Refs under tolerance can hide a real change": {
       "tier": "confirmed",
-      "hits": 7,
-      "lastSeen": "2026-11-03"
+      "hits": 9,
+      "lastSeen": "2026-11-04"
     },
     "Visual Tests::Conflicting PNG refs are regenerated, never picked": {
       "tier": "confirmed",
-      "hits": 4,
-      "lastSeen": "2026-11-03"
+      "hits": 6,
+      "lastSeen": "2026-11-04"
     },
     "Visual Tests::Known ref noise and one flaky rewrite": {
       "tier": "confirmed",
-      "hits": 4,
-      "lastSeen": "2026-11-03"
+      "hits": 6,
+      "lastSeen": "2026-11-04"
     },
     "Rounds::The autopilot gates and merges on its own": {
       "tier": "provisional",
@@ -73,7 +73,7 @@
     },
     "Visual Tests::Native touch checks must perform the action": {
       "tier": "provisional",
-      "hits": 0,
+      "hits": 1,
       "lastSeen": "2026-11-03"
     },
     "Visual Tests::Translated labels need clipping assertions": {
@@ -125,6 +125,16 @@
       "tier": "provisional",
       "hits": 0,
       "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Measure the same painted frame after resize": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-04"
+    },
+    "Rounds::Worker bookkeeping and proof use different checkouts": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-04"
     }
   }
 }
