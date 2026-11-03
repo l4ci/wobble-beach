@@ -51,7 +51,7 @@ export const deScreens = {
   'screens.settings.language': 'Sprache',
   'screens.settings.purist': 'Puristen-Modus',
   'screens.settings.puristQuestion': 'Was macht der Puristen-Modus?',
-  'screens.settings.puristHelp': 'Blobby-Volley-Gefühl ohne Meta-Spiel: alle Figuren im Standard-Skin, keine Shop-, Inventar- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät. XP, Gold und Erfolge laufen im Hintergrund weiter und sind nach dem Ausschalten wieder da.',
+  'screens.settings.puristHelp': 'Blobby-Volley-Gefühl ohne Meta-Spiel: festes Mittagslicht, alle Figuren im Standard-Skin, keine Shop-, Inventar- und Erfolge-Buttons, kein Level, keine Toasts und keine Belohnungskarte. Gilt nur auf diesem Gerät. XP, Gold und Erfolge laufen im Hintergrund weiter und sind nach dem Ausschalten wieder da.',
   'screens.settings.sound': 'Ton',
   'screens.settings.haptics': 'Haptik',
   'screens.settings.touchJump': 'Sprung per Touch',

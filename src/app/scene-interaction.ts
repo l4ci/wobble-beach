@@ -1,6 +1,7 @@
 import { GROUND } from '../config/constants';
 import type { FxFlags, Profile } from '../config/types';
 import type { Daytime } from '../data/daytime';
+import { shownDaytime, visibleFeatures } from '../profile/features';
 import { daytimeLook, sunPosition } from '../render/daytime';
 import { hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
@@ -17,7 +18,7 @@ export interface SceneInteractionDeps {
   fx: FxFlags;
   fxState: FxState;
   rng: Rng;
-  session: { readonly profile: Profile | null; readonly ballR: number; readonly daytime: Daytime };
+  session: { readonly profile: Profile | null; readonly ballR: number; readonly daytime: Daytime; readonly purist: boolean };
   match: { readonly phase: string; readonly ball: { x: number; y: number } };
   blobs: readonly { x: number; y: number }[];
   gimmicks: readonly Gimmick[];
@@ -36,7 +37,7 @@ export interface SceneInteraction {
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
   /** Sonne der aktuellen Tageszeit als Klickziel (undefined bei Nacht). */
-  const sunHit = () => sunPosition(daytimeLook(d.session.daytime), d.view.y0) ?? undefined;
+  const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
   const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
   return {
     sceneClick(clientX, clientY) {

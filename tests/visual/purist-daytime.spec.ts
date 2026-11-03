@@ -1,0 +1,63 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { collectErrors } from './errors';
+
+test.use({ locale: 'de-DE' });
+
+// Sample the canvas itself: menus are DOM overlays, and this sky point has no clouds, HUD or sun.
+const sky = (page: Page) => page.evaluate(() => {
+  const canvas = document.querySelector('canvas')!;
+  return Array.from(canvas.getContext('2d')!.getImageData(5, 5, 1, 1).data);
+});
+const tick = (page: Page) => page.evaluate(() => window.__tick(1));
+
+test('Purist toggles pinned night to menu noon during a paused match @desktop @mobile', async ({ page }) => {
+  const errors = collectErrors(page);
+  const preset = { ...PRESETS.twoPlayersScenery };
+  preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']!), mode: 'bot', devs: ['auto', 'arrows'] });
+  await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, preset);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.waitForFunction(() => !!window.__wbDebug);
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await tick(page);
+  const menuNoon = await sky(page);
+  await page.evaluate(() => window.__wbDebug!.pinDaytime('night'));
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
+  await page.click('#m-play');
+  await page.evaluate(() => window.__tick(220));
+  const regularNight = await sky(page);
+  expect(regularNight).not.toEqual(menuNoon);
+  await page.keyboard.press('Escape');
+  await page.click('#p-settings');
+  const before = await page.evaluate(() => window.__wbDebug!.online.world());
+  await page.locator('#c-purist .chip').nth(1).click();
+  expect(await page.evaluate(() => window.__wbDebug!.online.world())).toEqual(before);
+  await tick(page);
+  expect(await sky(page)).toEqual(menuNoon);
+  await page.click('#h-purist .helpbtn');
+  await expect(page.locator('#h-purist .helppanel')).toContainText('Mittagslicht');
+  await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+  await expect(page.locator('#h-purist .helppanel')).toContainText('noon');
+  await page.click('#m-settings-back');
+  await page.click('#p-resume');
+  await tick(page);
+  expect(await sky(page)).toEqual(menuNoon);
+  await page.keyboard.press('Escape');
+  await page.click('#p-setup');
+  await page.click('#m-play');
+  await tick(page);
+  expect(await sky(page), 'a new match stays at noon while Purist is active').toEqual(menuNoon);
+  await page.keyboard.press('Escape');
+  await page.click('#p-settings');
+  await page.locator('#c-purist .chip').first().click();
+  await tick(page);
+  expect(await sky(page), 'disabling must reveal the still-pinned night').toEqual(regularNight);
+  await page.click('#m-settings-back');
+  await page.click('#p-setup');
+  await page.click('#m-play');
+  await tick(page);
+  expect(await sky(page), 'starting again must retain the night pin').toEqual(regularNight);
+  expect(errors).toEqual([]);
+});
