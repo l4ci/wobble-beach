@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../../src/app/host', () => ({ CLOUDS: [], GLITTER: [], sandTex: {}, nameOf: (i: number) => ['A', 'B'][i] }));
 import { createFrame } from '../../../src/app/frame';
 import { createAppState } from '../../../src/game/state';
@@ -11,6 +11,68 @@ import { handChannel } from '../net/fake-channel';
 import type { ColorName } from '../../../src/data/colors';
 import { normProfile } from '../../../src/storage/profile-codec';
 import { applyColors } from '../../../src/game/session';
+
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('uses the effective daytime for subsequent automatic decorations without resetting existing ones', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
+  const s = app.session;
+  s.match.phase = 'paused'; s.daytime = 'night'; s.daytimePin = 'night'; s.purist = true;
+  s.fx.gimmicks = true; s.fx.sea = true;
+  vi.spyOn(Math, 'random').mockReturnValue(0); // first pool entry: gulls by day, bats at night
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  s.fxState.nextGimmick = 0; frame.step();
+  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls']);
+  const gulls = s.fxState.gimmicks[0];
+  s.purist = false; s.fxState.nextGimmick = 0; frame.step();
+  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls', 'bats']);
+  expect(s.fxState.gimmicks[0]).toBe(gulls);
+  s.purist = true; frame.step();
+  expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls', 'bats']);
+  expect([s.daytime, s.daytimePin]).toEqual(['night', 'night']);
+});
+
+it.each(['bot', '2p', 'bots', 'tournament', 'online'] as const)('uses live local noon lighting and shadows in %s, including paused draws', mode => {
+  vi.stubGlobal('Path2D', class { ellipse() {} });
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
+  const s = app.session;
+  s.mode = mode; s.daytime = 'night'; s.daytimePin = 'night'; s.fx.shadows = true;
+  const stops: string[] = [], ellipses: unknown[][] = [];
+  const ctx = new Proxy({ canvas: { width: 1000, height: 600 } }, {
+    get(target, key) {
+      if (key in target) return Reflect.get(target, key);
+      if (key === 'measureText') return (text: string) => ({ width: text.length * 8 });
+      if (String(key).includes('Gradient')) return () => ({ addColorStop: (_at: number, color: string) => stops.push(color) });
+      if (key === 'ellipse') return (...args: unknown[]) => {
+        if (Reflect.get(target, 'fillStyle') === 'rgba(0,0,0,.18)') ellipses.push(args);
+      };
+      return () => {};
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  const frame = createFrame({ app, ctx, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  for (const phase of ['menu', 'play', 'paused'] as const) {
+    s.match.phase = phase;
+    const before = structuredClone({ match: s.match, profile: s.profile, online: s.online.cosmetics });
+    s.purist = true; stops.length = 0; ellipses.length = 0;
+    frame.draw();
+    expect(stops).toContain('#1b4fa8');
+    expect(stops).not.toContain('#0b1838');
+    expect(ellipses.length, 'noon restores the character/net shadows').toBeGreaterThan(0);
+    s.purist = false; stops.length = 0; ellipses.length = 0;
+    frame.draw();
+    expect(stops).toContain('#0b1838');
+    expect(stops).not.toContain('#1b4fa8');
+    expect(ellipses).toHaveLength(0);
+    expect({ match: s.match, profile: s.profile, online: s.online.cosmetics }).toEqual(before);
+    expect([s.daytime, s.daytimePin]).toEqual(['night', 'night']);
+  }
+});
 
 it('previews onboarding color through the renderer without changing an existing profile or match', () => {
   vi.stubGlobal('Path2D', class { ellipse() {} });

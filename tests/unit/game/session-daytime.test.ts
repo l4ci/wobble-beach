@@ -43,6 +43,23 @@ describe('Tageszeit im Session-Zustand', () => {
     pickSetDaytime(app, fixed(0.99));
     expect(app.session.daytime).toBe('noon');
   });
+  it('Purist keeps the same underlying time, pin and RNG through matches, sets and rematches', () => {
+    const regular = setup(), purist = setup();
+    purist.app.session.purist = true;
+    for (const pin of [null, 'night'] as const) {
+      regular.app.session.daytimePin = pin; purist.app.session.daytimePin = pin;
+      for (const transition of [newGame, onMatchRestarted]) {
+        transition(regular.app, regular.deps); transition(purist.app, purist.deps);
+        expect(purist.app.session.daytime).toBe(regular.app.session.daytime);
+        expect(purist.app.session.daytimePin).toBe(pin);
+        expect(purist.deps.rng.state()).toBe(regular.deps.rng.state());
+      }
+      pickSetDaytime(regular.app, regular.deps.rng); pickSetDaytime(purist.app, purist.deps.rng);
+      expect(purist.app.session.daytime).toBe(regular.app.session.daytime);
+      expect(purist.app.session.daytimePin).toBe(pin);
+      expect(purist.deps.rng.state()).toBe(regular.deps.rng.state());
+    }
+  });
   it('Menü und Spielplan zeigen immer Mittag', () => {
     const { app, deps } = setup();
     for (const leave of [toMainMenu, showTournament]) {

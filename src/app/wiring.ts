@@ -41,7 +41,7 @@ import { mountGameOver } from '../ui/screens/game-over';
 import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
-import { visibleFeatures } from '../profile/features';
+import { shownDaytime, visibleFeatures } from '../profile/features';
 import { assignMenuSkins, assignSkins } from '../game/skins';
 import { mountCredits } from '../ui/screens/credits';
 import { mountInventory } from '../ui/screens/inventory';
@@ -151,7 +151,7 @@ export function wire(): Wired {
   let netFixture: 'flight' | null = null;
   let netProfile: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
   installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
-    spawnGimmick(fxState, mathRng, { fx, view, night: isNight(S.daytime) }, type);
+    spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))) }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
   }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }), window);
 
