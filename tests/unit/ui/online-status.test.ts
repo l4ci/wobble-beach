@@ -74,7 +74,7 @@ describe('labels and codes', () => {
     expect(isCompleteCode('ZZZ')).toBe(false);
   });
   it('derives the signaling url from the page', () => {
-    expect(signalUrlFor({ protocol: 'https:', host: 'wobble-beach.fun' })).toBe('wss://wobble-beach.fun/api/signal');
+    expect(signalUrlFor({ protocol: 'https:', host: 'wobble-beach.gg' })).toBe('wss://wobble-beach.gg/api/signal');
     expect(signalUrlFor({ protocol: 'http:', host: '192.168.1.5:5173' })).toBe('ws://192.168.1.5:5173/api/signal');
   });
 });
@@ -172,7 +172,7 @@ describe('the alternatives of a quick-match search (issue 205)', () => {
 
 describe('room links', () => {
   it('builds ?room=CODE on the page address', () => {
-    expect(roomLink({ origin: 'https://wobble-beach.fun', pathname: '/' }, 'K7QD')).toBe('https://wobble-beach.fun/?room=K7QD');
+    expect(roomLink({ origin: 'https://wobble-beach.gg', pathname: '/' }, 'K7QD')).toBe('https://wobble-beach.gg/?room=K7QD');
   });
   it('reads a complete code from the address, upper-cased', () => {
     expect(roomFromSearch('?room=abcd')).toBe('ABCD');

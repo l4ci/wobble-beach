@@ -15,7 +15,7 @@ import { fileDeletionJournal, type DeletionHooks } from '../src/deletion-store';
 import { prepareCloud } from '../src/cloud-startup';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
-const origin='https://wobble-beach.fun';const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+const origin='https://wobble-beach.gg';const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 let pool:pg.Pool;const apps:Awaited<ReturnType<typeof buildApp>>[]=[];const dirs:string[]=[];
 beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
 afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));await Promise.all(dirs.splice(0).map(dir=>rm(dir,{recursive:true,force:true})));await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');});

@@ -11,7 +11,7 @@ import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-
 import { prepareCloud } from '../src/cloud-startup';
 import type { AccountDeletionDeps } from '../src/routes/account-deletion';
 import { collection } from './account-saves-contract';
-const origin='https://wobble-beach.fun';
+const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(options:Partial<AccountDeletionDeps>={}){
  const dir=await mkdtemp(join(tmpdir(),'wobble-delete-w2-'));const path=join(dir,'journal');await initializeDeletionJournal(path);let now=1000;

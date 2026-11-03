@@ -7,7 +7,7 @@ import { loadAuthPolicy } from '../src/auth-config';
 import { normalizeCollection } from '@wobble/shared';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountSaveLimits } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
-const origin='https://wobble-beach.fun';
+const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(accountLimits:Partial<AccountSaveLimits>={}) {
  const store=memoryStore();let token='';const auth=memoryAuthStore();const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});

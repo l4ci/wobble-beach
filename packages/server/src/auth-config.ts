@@ -4,7 +4,7 @@ export interface AuthPolicy {
   sessionPerIp: number; sessionPerSession: number; bucketCapacity: number;
 }
 export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>): AuthPolicy {
-  const origin = env.PUBLIC_ORIGIN ?? 'https://wobble-beach.fun';
+  const origin = env.PUBLIC_ORIGIN ?? 'https://wobble-beach.gg';
   const parsed = new URL(origin);
   if (parsed.origin !== origin || parsed.protocol !== 'https:') throw new Error('PUBLIC_ORIGIN must be a bare HTTPS origin');
   const bounded = (name: string, fallback: number, max: number): number => {

@@ -1,12 +1,13 @@
-# Wobble Beach (github.com/l4ci/wobble-beach), added 2026-11-01. TLS terminates here;
-# the static client is a Caddy container bound to loopback only
-# (/srv/wobble-beach/compose.yaml, port 8092), like woolf-client on 8091.
-# Expects DNS A/AAAA for the apex and www to point at eve.
-www.wobble-beach.fun {
-	redir https://wobble-beach.fun{uri} permanent
+# Wobble Beach: TLS terminates on Eve's edge Caddy.
+# Client and API use /srv/wobble-beach/repo/deploy/docker-compose.yml (loopback 8092/8093).
+# Keep this filename: the shared host Caddyfile imports wobble-beach.fun.caddy.
+# DNS for wobble-beach.gg and www.wobble-beach.gg must point to Eve.
+# The old .fun domain is forwarded by Hover, not by this server.
+www.wobble-beach.gg {
+	redir https://wobble-beach.gg{uri} permanent
 }
 
-wobble-beach.fun {
+wobble-beach.gg {
 	encode zstd gzip
 
 	header {

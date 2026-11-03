@@ -43,14 +43,14 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
   beforeEach(()=>{rejectAuth=false;rejectSender=false;messages.length=0;});
   afterAll(async()=>{for(const s of sockets)s.destroy();await new Promise<void>(r=>server.close(()=>r()));rmSync(dir,{recursive:true,force:true});});
   it('verifies TLS/auth and delivers actual sender, recipient and sign-in link',async()=>{
-    const mailer=smtpMailer(config);try{await mailer.verify();await mailer.sendLogin('player@example.com','https://wobble-beach.fun/#account-token=secret-w2');
+    const mailer=smtpMailer(config);try{await mailer.verify();await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2');
       expect(messages).toHaveLength(1);expect(messages[0]).toContain('To: player@example.com');expect(messages[0]).toContain('noreply@example.com');
       // Nodemailer may wrap long quoted-printable lines; decode their soft breaks.
-      expect(messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=')).toContain('https://wobble-beach.fun/#account-token=secret-w2');
+      expect(messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=')).toContain('https://wobble-beach.gg/#account-token=secret-w2');
     }finally{mailer.close();}
   });
   it('sends purpose-specific deletion confirmation mail without implying that opening the link deletes data',async()=>{
-    const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.fun/#account-delete-token=secret-w2','delete');
+    const mailer=smtpMailer(config);try{await mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-delete-token=secret-w2','delete');
       const text=messages[0].replace(/=\r\n/g,'').replace(/=3D/g,'=');
       expect(text).toContain('/#account-delete-token=secret-w2');expect(text).toContain('Opening the link does not delete anything');expect(text).toContain('Local copies remain');
       const encoded=messages[0].split('Subject: ')[1].split('\r\nMIME-Version:')[0].replace(/\r\n[ \t]+/g,'');
@@ -60,7 +60,7 @@ describe('223 production SMTP adapter with actual TLS SMTP receiver',()=>{
   });
   it('refuses untrusted TLS certificates',async()=>{const mailer=smtpMailer({...config,ca:undefined});try{await expect(mailer.verify()).rejects.toThrow();}finally{mailer.close();}expect(messages).toHaveLength(0);});
   it('surfaces SMTP authentication failure without delivering mail',async()=>{rejectAuth=true;const mailer=smtpMailer(config);try{await expect(mailer.verify()).rejects.toThrow();}finally{mailer.close();}expect(messages).toHaveLength(0);});
-  it('verify does not mask sender rejection on actual send',async()=>{rejectSender=true;const mailer=smtpMailer(config);try{await mailer.verify();await expect(mailer.sendLogin('player@example.com','https://wobble-beach.fun/#account-token=secret-w2')).rejects.toThrow();}finally{mailer.close();}expect(messages).toHaveLength(0);});
+  it('verify does not mask sender rejection on actual send',async()=>{rejectSender=true;const mailer=smtpMailer(config);try{await mailer.verify();await expect(mailer.sendLogin('player@example.com','https://wobble-beach.gg/#account-token=secret-w2')).rejects.toThrow();}finally{mailer.close();}expect(messages).toHaveLength(0);});
   it('requires complete bounded SMTP configuration',()=>{
     expect(loadSmtpConfig({})).toBeUndefined();expect(()=>loadSmtpConfig({SMTP_HOST:'localhost'})).toThrow('SMTP_USER');
     expect(()=>loadSmtpConfig({SMTP_HOST:'localhost',SMTP_PORT:'0'})).toThrow('SMTP_PORT');

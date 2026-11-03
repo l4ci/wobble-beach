@@ -40,7 +40,7 @@ services:
       DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
       TRUST_PROXY: "1"
       # Optional accounts. Without SMTP guests and device backups remain available.
-      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://wobble-beach.fun}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://wobble-beach.gg}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-0}

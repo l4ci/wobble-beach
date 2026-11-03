@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const html = readFileSync('index.html', 'utf8');
-const SITE = 'https://wobble-beach.fun';
+const SITE = 'https://wobble-beach.gg';
 
 /** Content of `<meta attr="key" content="…">`, or undefined. */
 function meta(attr: 'name' | 'property', key: string): string | undefined {
