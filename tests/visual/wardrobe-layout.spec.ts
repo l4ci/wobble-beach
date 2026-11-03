@@ -123,6 +123,11 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.setViewportSize({ width: height, height: width });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(25); });
     const rotated = await assertClear();
+    const thumbnailFits = await page.locator('#inv-grid canvas').evaluateAll(canvases => canvases.every(canvas => {
+      const c = canvas.getBoundingClientRect(), tile = canvas.closest('.inv-tile')!.getBoundingClientRect();
+      return c.left >= tile.left && c.right <= tile.right;
+    }));
+    expect(thumbnailFits, 'item thumbnails stay inside their tiles after rotation').toBe(true);
     await page.click('[data-cat="head-top"]');
     await page.evaluate(() => window.__tick(25));
     const head = await itemBounds(page);

@@ -56,6 +56,10 @@
   .inv-tile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:16px;border:3px solid var(--ink);background:#fff;box-shadow:0 3px 0 var(--ink)}
   .inv-tile.on{border-color:var(--o);background:#e8f2ff;box-shadow:0 3px 0 var(--o)}
   .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;text-align:center;position:relative}
+  .inv-main b{overflow-wrap:anywhere}
+  @media (orientation:landscape) and (max-width:650px){
+    .inv-grid{grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
+  }
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
   .inv-x{display:flex;align-items:center;justify-content:center;font-size:34px;color:#6b7390}
   .inv-tile.locked .inv-main canvas{opacity:.55}
