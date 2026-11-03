@@ -13,6 +13,7 @@
   .chip{padding:9px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1.2}
   .chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .chip.on{background:var(--p);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+  .input-keyboard-icon{display:inline-block;width:24px;height:20px;vertical-align:-4px;margin-right:6px}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}
   .sw .chip{width:40px;height:40px;padding:0;border-radius:50%}
