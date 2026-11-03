@@ -14,5 +14,8 @@ RUN mkdir -p /var/lib/wobble-deletions && chown node:node /var/lib/wobble-deleti
 EXPOSE 3000
 USER node
 WORKDIR /app/packages/server
-# Migrationen laufen beim Start (main.ts).
-CMD ["pnpm", "start"]
+# Migrationen laufen beim Start (main.ts). Direkt über tsx statt `pnpm start`: pnpm 11 prüft vor
+# `run` die Abhängigkeiten und will neu installieren, sobald ein package.json jünger ist als die
+# (gecachte) Install-Schicht. Als USER node scheitert das mit EACCES in /app, der Container startet nicht.
+# Nebenbei entfällt der Corepack-Download von pnpm bei jedem Start.
+CMD ["node_modules/.bin/tsx", "src/main.ts"]
