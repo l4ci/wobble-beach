@@ -7,24 +7,24 @@
       "lastSeen": "2026-11-02"
     },
     "Build & Tooling::Port 4173 belongs to the merge gate": {
-      "tier": "provisional",
-      "hits": 0,
-      "lastSeen": "2026-11-02"
+      "tier": "confirmed",
+      "hits": 3,
+      "lastSeen": "2026-11-03"
     },
     "Visual Tests::Refs under tolerance can hide a real change": {
-      "tier": "provisional",
-      "hits": 1,
-      "lastSeen": "2026-11-02"
+      "tier": "confirmed",
+      "hits": 7,
+      "lastSeen": "2026-11-03"
     },
     "Visual Tests::Conflicting PNG refs are regenerated, never picked": {
-      "tier": "provisional",
-      "hits": 1,
-      "lastSeen": "2026-11-02"
+      "tier": "confirmed",
+      "hits": 4,
+      "lastSeen": "2026-11-03"
     },
     "Visual Tests::Known ref noise and one flaky rewrite": {
-      "tier": "provisional",
-      "hits": 1,
-      "lastSeen": "2026-11-02"
+      "tier": "confirmed",
+      "hits": 4,
+      "lastSeen": "2026-11-03"
     },
     "Rounds::The autopilot gates and merges on its own": {
       "tier": "provisional",
@@ -63,13 +63,68 @@
     },
     "Build & Tooling::Pass pnpm install checks through the rota environment": {
       "tier": "provisional",
-      "hits": 0,
-      "lastSeen": "2026-11-02"
+      "hits": 1,
+      "lastSeen": "2026-11-03"
     },
     "Rounds::Validate inherited herdr workspace before dispatch": {
       "tier": "provisional",
       "hits": 0,
       "lastSeen": "2026-11-02"
+    },
+    "Visual Tests::Native touch checks must perform the action": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Translated labels need clipping assertions": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Expression tests must isolate the changed feature": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Background-peer deadlines need a stopped-frame test": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Terminal overlays need hit-testing and real actions": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Network-order tests must force the critical ordering": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Compare compositing on one canvas": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Seed rollback fixtures at confirmed boundaries": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Native select keyboard tests vary by platform": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Visual Tests::Stale-write rejection is not save preservation": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
+    },
+    "Build & Tooling::Backup restore tests need pre-activation snapshots": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-03"
     }
   }
 }
