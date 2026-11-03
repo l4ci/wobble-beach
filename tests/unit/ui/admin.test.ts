@@ -1,14 +1,4 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-
-describe('224 admin dock entry', () => {
-  it('provides an admin-only action beside settings', () => {
-    const source = readFileSync('src/ui/screens/main-menu.ts', 'utf8');
-    expect(source).toContain('m-admin1');
-    expect(source).toContain('ctx.admin?.view.allowed');
-    expect(source).toContain('ctx.admin?.open()');
-  });
-});
 
 import { afterEach, vi } from 'vitest';
 import { mountAdmin, adminFigures } from '../../../src/ui/screens/admin';

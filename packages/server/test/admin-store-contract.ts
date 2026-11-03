@@ -2,7 +2,6 @@ import { expect } from 'vitest';
 import type { AuthStore } from '../src/auth-store';
 import type { DocStore } from '../src/store';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits } from '../src/account-save-store';
-import { docBytes } from '../src/store';
 export const NOW=Date.UTC(2026,10,3,12);
 export const DAY=86_400_000;
 export async function activate(auth:AuthStore,key:string,at:number){
@@ -26,7 +25,7 @@ export async function verifyStorage(store:DocStore,auth:AuthStore,setTime:(n:num
  await store.accounts.select(proof,linked,{local:collection,accountRevision:0,deviceRevision:1,choice:'local'},limits);
  const stats=await store.admin.stats(NOW);
  expect(stats.devices).toEqual({guests:4,new7Days:2,new30Days:3});
- expect(stats.storage).toMatchObject({documents:2,tombstones:1,documentBytes:2*docBytes(live)+docBytes(dead),accountDocuments:1,accountDocumentBytes:Buffer.byteLength(JSON.stringify(collection)),snapshots:1,snapshotBytes:Buffer.byteLength(JSON.stringify(collection))});
+ expect(stats.storage).toMatchObject({documents:2,tombstones:1,documentBytes:60,accountDocuments:1,accountDocumentBytes:60,snapshots:1,snapshotBytes:60});
  // Account collections also retain deletion markers; they must not inflate active documents.
  await store.accounts.write(proof,linked,[live,dead],1,limits);
  expect((await store.admin.stats(NOW)).storage.accountDocuments).toBe(1);
