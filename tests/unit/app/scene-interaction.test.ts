@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSceneInteraction, createWardrobeCamera } from '../../../src/app/scene-interaction';
-import { createCameraState } from '../../../src/game/camera';
+import { createCameraState, stepCamera } from '../../../src/game/camera';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { NET_X, NET_TOP } from '../../../src/config/constants';
@@ -41,13 +41,14 @@ describe('sceneClick', () => {
 describe('WardrobeCamera', () => {
   const mkCam = (portrait: boolean, reduced: boolean) => {
     const camera = createCameraState();
-    return { camera, w: createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, reducedMotion: () => reduced }) };
+    return { camera, w: createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, isCompact: () => portrait, reducedMotion: () => reduced }) };
   };
   it('focus(true) zoomt auf den Kopf, ohne Bewegungsreduktion als Tween', () => {
     const { camera, w } = mkCam(false, false);
     w.focus(true);
     expect(camera.to.zoom).toBeGreaterThan(1);
     expect(camera.dur).toBeGreaterThan(0);
+    expect(camera.to.ay, 'desktop keeps its original head close-up').toBe(0.36);
   });
   it('mit reduzierter Bewegung springt die Kamera sofort', () => {
     const { camera, w } = mkCam(false, true);
@@ -60,4 +61,61 @@ describe('WardrobeCamera', () => {
     w.focus(true); w.focus(false);
     expect(camera.cur.zoom).toBe(1);
   });
+  it('Body exposes the lower silhouette and repeated focus does not restart its transition', () => {
+    const { camera, w } = mkCam(false, false);
+    w.focus(true);
+    stepCamera(camera, 350);
+    const head = { ...camera.cur };
+    w.focus(true, 'body');
+    expect(camera.to.y).toBeGreaterThan(head.y);
+    expect(camera.to.zoom).toBeLessThan(head.zoom);
+    stepCamera(camera, 150);
+    const middle = { ...camera.cur };
+    w.focus(true, 'body');
+    expect(camera.cur).toEqual(middle);
+    stepCamera(camera, 200);
+    expect(camera.cur).toEqual(camera.to);
+    const body = { ...camera.cur };
+    stepCamera(camera, 1000);
+    expect(camera.cur).toEqual(body);
+    w.focus(true);
+    stepCamera(camera, 350);
+    expect(camera.cur).toEqual(head);
+    w.focus(false);
+    stepCamera(camera, 350);
+    expect(camera.cur.zoom).toBe(1);
+  });
+
+  it.each([false, true])('rotation preserves body framing (reduced motion: %s)', reduced => {
+    const camera = createCameraState();
+    let portrait = false;
+    const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, isCompact: () => portrait, reducedMotion: () => reduced });
+    w.focus(true, 'body');
+    stepCamera(camera, 100);
+    portrait = true;
+    w.reorient();
+    stepCamera(camera, 250);
+    expect(camera.cur).toEqual(camera.to);
+    expect(camera.cur).toMatchObject({ x: 200, y: 452, zoom: 3.3, ax: 0.5, ay: 0.29 });
+    portrait = false;
+    w.reorient();
+    expect(camera.cur).toMatchObject({ y: 452, zoom: 3.3, ax: 0.28, ay: 0.52 });
+    w.focus(true);
+    stepCamera(camera, 350);
+    expect(camera.cur).toMatchObject({ y: 407, zoom: 5.5 });
+  });
+
+  it('only compact landscape reserves headline space and resize restores desktop framing', () => {
+    const camera = createCameraState();
+    let compact = true;
+    const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => false, isCompact: () => compact, reducedMotion: () => true });
+    w.focus(true);
+    expect(camera.cur.ay).toBe(0.48);
+    compact = false;
+    w.reorient();
+    expect(camera.cur.ay).toBe(0.36);
+    w.focus(true, 'body');
+    expect(camera.cur).toMatchObject({ y: 452, zoom: 3.3, ay: 0.52 });
+  });
+
 });

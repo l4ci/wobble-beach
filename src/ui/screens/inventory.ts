@@ -14,12 +14,13 @@ import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
-      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold">0</b></div>
+      <h1 class="inv-title" id="inv-title" data-i18n="screens.title.wardrobe"></h1>
+      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
       <div class="inv-body">
         <div class="inv-cats" id="inv-cats"></div>
         <div class="inv-grid" id="inv-grid"></div>
       </div>
-      <div class="actions"><span class="inv-note" data-i18n="screens.inv.note"></span><button id="inv-back" class="primary" data-i18n="screens.inv.back"></button></div>
+      <div class="actions"><button id="inv-back" class="primary" data-i18n="screens.inv.back"></button></div>
       <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
     </div>`;
 
@@ -110,7 +111,11 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: itemById(preview)!.price });
       const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled;
     }
-    $('inv-cats').innerHTML = SLOTS.filter(c => ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
+    const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
+    cats.innerHTML = SLOTS.filter(c => ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
+    cats.scrollLeft = scrollLeft;
     const none = cat === 'headShape' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
     $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory }).map(tileHtml).join('');
@@ -123,11 +128,16 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory'); title(); a.focusMenuFigure(true);
+    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory'); title();
+    $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    $('inv-grid').scrollTop = 0;
+    a.focusMenuFigure(true);
   }
   $('inv-cats').addEventListener('click', e => {
     const c = (e.target as HTMLElement).closest<HTMLElement>('button[data-cat]'); if (!c) return;
     dropPreview(); cat = c.dataset.cat as ItemSlot; render();
+    $('inv-grid').scrollTop = 0;
+    a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
   $('inv-grid').addEventListener('click', e => {
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
