@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { sample } from '../../../src/input/sample';
 import { createGamepad } from '../../../src/input/gamepad';
 import { newPlayerInput, type InputHost } from '../../../src/input/types';
 
@@ -102,4 +103,12 @@ describe('gamepad adapter', () => {
     expect(t.inputs[1].axis).toBe(1);
   });
 
+});
+
+it('260 preserves a complete observed gamepad tap until the runner consumes one sample', () => {
+  const t = setup(); t.set([pad(0)]);
+  t.set([pad(0, 0, [0])]); t.set([pad(0)]);
+  for (let n = 0; n < 10; n++) t.g.poll();
+  expect(sample(t.inputs)[0]).toMatchObject({ jump: false, jumpPressed: true });
+  expect(sample(t.inputs)[0].jumpPressed).toBe(false);
 });

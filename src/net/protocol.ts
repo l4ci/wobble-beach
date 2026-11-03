@@ -35,10 +35,12 @@ export type NetMsg =
   | { t: 'reject'; reason: RejectReason }
   | { t: 'ping'; n: number }
   | { t: 'pong'; n: number }
+  | { t: 'netPing'; n: number; match?: number }
+  | { t: 'netPong'; n: number; match?: number }
   /** Quick match, guest to host, after the handshake: the guest's player wants this match. The host starts once it wants it too. */
   | { t: 'accept' }
   /** Host to guest, last handshake message: the match begins, inputs are delayed by `delay` frames. */
-  | { t: 'start'; delay: number }
+  | { t: 'start'; delay: number; maxPredictionTicks: number }
   /** Legacy transport messages; current matches accept only the bound, ordered PauseWire controls. */
   | { t: 'pause'; reason: PauseReason }
   | { t: 'resume' }
@@ -50,4 +52,4 @@ export type NetMsg =
    * First message on a new link after a loss: `next` = the next tick this side runs, `verified` = its `verifiedThrough`,
    * The other side sends missing frames; PauseWire reconciles control state separately.
    */
-  | { t: 'sync'; match?: number; next: number; verified?: number; pause?: PauseReason | null };
+  | { t: 'sync'; match?: number; next: number; remoteNext?: number; verified?: number; pause?: PauseReason | null };

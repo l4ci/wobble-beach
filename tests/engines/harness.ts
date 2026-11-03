@@ -1,3 +1,4 @@
+import { runProfile, correctionFixtures, type Profile } from './rollback-profile';
 import rally from '../fixtures/golden/rally-2p.json';
 import { broadcastChannel } from '../../src/net/channel-broadcast';
 import type { Channel } from '../../src/net/channel';
@@ -18,6 +19,8 @@ interface NetResult { sum: number; state: string; ticks: number; pair: PairType 
 
 declare global {
   interface Window {
+    __wbRollback: (profile: Profile, speed: number, prediction?: number) => ReturnType<typeof runProfile>;
+    __wbCorrections: typeof correctionFixtures;
     __wbChecksum: (log: InputLog) => number;
     __wbLockstepPair: (delay: number, ticks: number) => Promise<PairResult>;
     /** Makes a room on the signaling server at `signalUrl`; resolves with its code. The connection continues in the background. */
@@ -35,6 +38,8 @@ const TICK_MS = 1000 / 60;
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;
 
+window.__wbRollback = (profile, speed, prediction = 8) => runProfile(profile, speed, prediction, () => performance.now());
+window.__wbCorrections = correctionFixtures;
 window.__wbChecksum = log => checksumMatch(replayMatch(log));
 
 const LOG = rallyFrom(rally as unknown as Parameters<typeof rallyFrom>[0]);
@@ -48,7 +53,7 @@ function peer(side: Side, channel: Channel, delay: number): Peer {
   restartMatch(match, cfg, rng);
   const lockstep = createLockstep({ side, delay, checksumEvery: 30 });
   const sampleLocal = (t: number) => LOG.frames[t]?.[side] ?? IDLE;
-  return { match, lockstep, runner: createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onDesync: () => {} }) };
+  return { match, lockstep, runner: createRunner({ maxPredictionTicks: 0, match, cfg, rng, lockstep, channel, sampleLocal, onDesync: () => {} }) };
 }
 
 /** Both runners in this document, one turn each per game tick. `maxWait`: most turns any one tick spent waiting. */

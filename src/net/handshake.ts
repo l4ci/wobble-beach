@@ -1,10 +1,10 @@
 import { BALL_STYLE_COUNT } from '../config/constants';
-import { CUSTOM_CHOICES as CC, type RuleInputs } from '../config/rules';
+import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
 import type { Channel } from './channel';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 
 /** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
-export interface HandshakeResult { rules: RuleInputs; seed: number; ballStyle: number; delay: number; cosmetics: [Cosmetics, Cosmetics] }
+export interface HandshakeResult { rules: RuleInputs; seed: number; ballStyle: number; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics] }
 /** What the guest may look at before the host starts the match. */
 export interface HandshakePreview { rules: RuleInputs; seed: number; ballStyle: number; host: Cosmetics }
 
@@ -12,7 +12,7 @@ export class HandshakeError extends Error {
   constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
 }
 
-export const DELAY_MIN = 2, DELAY_MAX = 8, PING_COUNT = 5;
+export const DELAY_MIN = 2, DELAY_MAX = 4, PING_COUNT = 5;
 const MAX_NAME = 18, MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
 
 /** Input delay in frames for a measured round trip: half the rtt plus 8 ms of slack, rounded up to whole ticks. */
@@ -90,7 +90,7 @@ export interface HandshakeHost {
 }
 
 export function hostHandshake(o: HostOptions): HandshakeHost {
-  const tickMs = o.tickMs ?? 1000 / 60;
+  const tickMs = o.tickMs ?? 1000 / (60 * speedFactor(o.rules));
   // Everything negotiated is captured once, before `hello` goes out; later changes to `o` cannot split the two sides.
   const rules = cloneRules(o.rules), seed = o.seed, ballStyle = o.ballStyle, own = cloneCosmetics(o.cosmetics);
   const result = deferred<HandshakeResult>();
@@ -111,7 +111,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
       rtts.push(o.now() - sentAt.get(msg.n)!);
       if (rtts.length < PING_COUNT) { ping(); return; }
       const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;
-      ready = { rules: cloneRules(rules), seed, ballStyle, delay: delayFor(median, tickMs), cosmetics: [cloneCosmetics(own), guest] };
+      ready = { rules: cloneRules(rules), seed, ballStyle, delay: delayFor(median, tickMs), maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest] };
       result.resolve(ready);
     }
   });
@@ -122,7 +122,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     start() {
       if (closed) throw new HandshakeError('closed');
       if (!ready) throw new Error('handshake: start() before the guest is ready');
-      o.channel.send({ t: 'start', delay: ready.delay });
+      o.channel.send({ t: 'start', delay: ready.delay, maxPredictionTicks: ready.maxPredictionTicks });
     },
     close() {
       if (closed) return;
@@ -159,9 +159,9 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });
     } else if (msg.t === 'start' && accepted) {
-      if (!Number.isInteger(msg.delay) || msg.delay < DELAY_MIN || msg.delay > DELAY_MAX) { fail('invalid'); return; }
+      if (!Number.isInteger(msg.delay) || msg.delay < DELAY_MIN || msg.delay > DELAY_MAX || msg.maxPredictionTicks !== 8) { fail('invalid'); return; }
       done = true;
-      started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, ballStyle: accepted.ballStyle, delay: msg.delay, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
+      started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, ballStyle: accepted.ballStyle, delay: msg.delay, maxPredictionTicks: msg.maxPredictionTicks, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
     } else if (msg.t === 'reject') {
       fail(msg.reason);
     }
