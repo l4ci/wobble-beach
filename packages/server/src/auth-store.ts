@@ -1,3 +1,5 @@
+import type { AdminStats } from '@wobble/shared';
+import { inWindow } from './admin-store';
 import { randomUUID } from 'node:crypto';
 import type { AccountProof } from './account-save-store';
 import { AccountSaveError } from './account-save-store';
@@ -8,6 +10,7 @@ export interface LoginGrant { hash:string; email:string; accountId:string|null; 
 export interface SessionInput { hash:string; csrfHash:string; now:number; idleMs:number; absoluteMs:number; clock?:()=>number }
 export interface AuthSession extends Account { csrfHash:string }
 export interface AuthStore {
+ stats(now:number):Promise<AdminStats['accounts']>;
  isSessionLive?(hash:string,accountId:string,now:number):boolean;
  memoryDeletion?:MemoryDeletionAuth;
  issue(grant:LoginGrant,now:number):Promise<void>;
@@ -19,7 +22,7 @@ export interface AuthStore {
  issueDeletion(hash:string,proof:AccountProof,expiresAt:number):Promise<string|null>;
 }
 export function memoryAuthStore():AuthStore {
- const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number}>();const activated=new Set<string>();
+ const accounts=new Map<string,Account>();const epochs=new Map<string,number>();const grants=new Map<string,LoginGrant & {accountId:string;authEpoch:number}>();const activated=new Set<string>();const createdAt=new Map<string,number>();
  const sessions=new Map<string,{accountId:string;csrfHash:string;idleAt:number;absoluteAt:number}>();
  const deletionGrants=new Map<string,{accountId:string;sessionHash:string;epoch:number;expiresAt:number}>();
  const fenced=new Set<string>();let pending:Promise<void>|undefined;
@@ -36,7 +39,7 @@ export function memoryAuthStore():AuthStore {
   for(const [k,g] of grants)if(g.accountId===id||(email!==undefined&&g.email===email))grants.delete(k);
   for(const [k,s] of sessions)if(s.accountId===id)sessions.delete(k);
   for(const [k,g] of deletionGrants)if(g.accountId===id)deletionGrants.delete(k);
-  if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);fenced.delete(id);
+  if(email!==undefined)accounts.delete(email);epochs.delete(id);activated.delete(id);createdAt.delete(id);fenced.delete(id);
  }
  const memoryDeletion:MemoryDeletionAuth={
   wait:()=>pending,purge,
@@ -51,6 +54,10 @@ export function memoryAuthStore():AuthStore {
  };
  return {
   memoryDeletion,isSessionLive:live,
+  async stats(now){
+   const dates=[...activated].filter(id=>!fenced.has(id)).map(id=>createdAt.get(id));
+   return {total:dates.length,new7Days:dates.filter(at=>at!==undefined&&inWindow(at,now,7)).length,new30Days:dates.filter(at=>at!==undefined&&inWindow(at,now,30)).length,unknownCreatedAt:dates.filter(at=>at===undefined).length};
+  },
   async accountByEmail(email){const a=accounts.get(email);return a&&activated.has(a.accountId)?{...a}:null;},
   async issue(g,now){
    if(pending)await pending;cleanup(now);let a=accounts.get(g.email);
@@ -63,7 +70,7 @@ export function memoryAuthStore():AuthStore {
    if(pending)await pending;const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant)return null;
    const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    grants.delete(hash);if(!a||a.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0))return null;
-   activated.add(a.accountId);
+   if(!activated.has(a.accountId))createdAt.set(a.accountId,at);activated.add(a.accountId);
    if(replaced)sessions.delete(replaced);
    sessions.set(s.hash,{accountId:a.accountId,csrfHash:s.csrfHash,idleAt:at+s.idleMs,absoluteAt:at+s.absoluteMs});return {...a};
   },

@@ -1,7 +1,7 @@
 import { parseClientMsg, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, type Limits } from '../config';
-import { createRooms, type Member } from '../rooms';
+import { createRooms, type Member, type Rooms } from '../rooms';
 import { createBudget, sendBounded } from '../signal-budget';
 
 const SWEEP_EVERY_MS = 10_000;
@@ -10,7 +10,7 @@ const SWEEP_EVERY_MS = 10_000;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }): void {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
   const sockets = new Map<Member, { close(code: number, reason: string): void }>();
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
   const rooms = createRooms({ ...clock, quickKeys: limits.signalQuickKeys, onExpire: ms => { for (const m of ms) sockets.get(m)?.close(1000, 'room expired'); } });
@@ -48,7 +48,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
       switch (msg.t) {
         case 'create': {
           const r = rooms.create(member);
-          if ('error' in r) fail(r.error); else member.send({ t: 'room', code: r.code });
+          if ('error' in r) fail(r.error); else { observe('code'); member.send({ t: 'room', code: r.code }); }
           break;
         }
         case 'join': {
@@ -61,7 +61,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.quick(member, msg.build);
           if ('error' in r) fail(r.error);
-          else if (r.waiting) member.send({ t: 'room', code: r.code });
+          else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code }); }
           else member.send({ t: 'joined', code: r.code, role: r.role });
           break;
         }
@@ -75,4 +75,5 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     });
     socket.on('close', () => { rooms.leave(member); sockets.delete(member); perConnection.release(id); joins.release(id); });
   });
+  return rooms;
 }

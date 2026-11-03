@@ -100,7 +100,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  await expect(dock.locator('button > svg')).toHaveCount(4);
+  // Keep the original four icons (including the hidden shop) independent of admin access.
+  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(4);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
@@ -108,6 +109,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.fill('#ob-name', 'Icons');
   await page.click('#ob-go');
   await shown(page, '#m-step1');
+  await expect(page.locator('#m-admin1')).toBeHidden();
+  await expect(dock.locator('button:visible > svg')).toHaveCount(3);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(inventory).toHaveAttribute('title', 'Inventar');
   await expect(inventory).toHaveCSS('opacity', '1');

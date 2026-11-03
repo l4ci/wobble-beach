@@ -1,3 +1,4 @@
+import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
 import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
@@ -22,6 +23,7 @@ const NEXT_SEQ = "nextval(pg_get_serial_sequence('docs', 'seq'))";
 
 export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
   return {
+    admin: pgAdminStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices) {

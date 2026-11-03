@@ -1,3 +1,4 @@
+import type { AdminStats } from '../../packages/shared';
 import type { InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
 import type { Lang } from '../i18n';
@@ -236,7 +237,11 @@ export interface AccountSaveActions {
 export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void }
 
 
+export interface AdminView { readonly allowed: boolean; readonly status: 'idle' | 'loading' | 'ready' | 'error' | 'denied'; readonly stats: AdminStats | null }
+export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
+
 export interface UiContext {
+  admin?: AdminUi;
   account?: AccountUi;
   router: ScreenRouter;
   session: SessionView;

@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+
+import { afterEach, vi } from 'vitest';
+import { mountAdmin, adminFigures } from '../../../src/ui/screens/admin';
+import { mountMainMenu } from '../../../src/ui/screens/main-menu';
+import { setLang } from '../../../src/i18n';
+import { backStep } from '../../../src/ui/menu-nav';
+import type { UiContext, AdminView } from '../../../src/ui/context';
+const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 0, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 } };
+afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
+function dom() {
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  function node() {
+    const listeners = new Map<string, () => void>();
+    return { hidden: true, disabled: false, textContent: '', innerHTML: '', style: {}, title: '', dataset: {},
+      classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
+      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
+      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
+  }
+  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  function insert(_position: string, html: string) { for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
+  vi.stubGlobal('document', { getElementById: get, querySelector: () => null });
+  return { get, root: node() as unknown as HTMLElement };
+}
+function context(view: AdminView) {
+  const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
+  const ctx = { admin: { view, refresh, open }, router: { show }, session: { profile: null }, query: { features: { inventory: true, achievements: true } }, actions: {}, deviceEnv: () => ({ hasFine: true, hasCoarse: false, gamepads: [] }) } as unknown as UiContext;
+  return { ctx, refresh, open, show };
+}
+describe('224 admin screen', () => {
+  it('hides the dock entry and rejects direct opening for non-admins', () => {
+    const d = dom(), c = context({ allowed: false, stats: null, status: 'denied' });
+    mountMainMenu(d.root, c.ctx); expect(d.get('m-admin1').hidden).toBe(true);
+    d.get('m-admin1').fire('click'); expect(c.open).not.toHaveBeenCalled();
+    const screen = mountAdmin(d.root, c.ctx, () => {}); screen.show();
+    expect(c.show).not.toHaveBeenCalled(); expect(c.refresh).not.toHaveBeenCalled();
+    expect(d.get('admin-figures').innerHTML).toBe('');
+  });
+  it('opens through the dock and offers refresh and keyboard back', () => {
+    const d = dom(), c = context({ allowed: true, stats, status: 'ready' }), back = vi.fn();
+    mountMainMenu(d.root, c.ctx); expect(d.get('m-admin1').hidden).toBe(false);
+    d.get('m-admin1').fire('click'); expect(c.open).toHaveBeenCalledOnce();
+    const screen = mountAdmin(d.root, c.ctx, back); screen.show(); expect(c.show).toHaveBeenCalledWith('m-admin'); expect(c.refresh).toHaveBeenCalledOnce();
+    d.get('admin-refresh').fire('click'); expect(c.refresh).toHaveBeenCalledTimes(2);
+    d.get('admin-back').fire('click'); expect(back).toHaveBeenCalledOnce();
+    expect(backStep('m-admin', false)).toEqual({ click: 'admin-back' }); expect(screen.def.primary).toBe('admin-back');
+  });
+  it('clears figures on denial even after direct navigation and disables refresh', () => {
+    const d = dom(), c = context({ allowed: true, stats, status: 'ready' }); const screen = mountAdmin(d.root, c.ctx, () => {});
+    expect(d.get('admin-figures').innerHTML).toContain('Registrierte Konten');
+    c.ctx.admin = { ...c.ctx.admin!, view: { allowed: false, stats, status: 'ready' } }; screen.render();
+    expect(d.get('admin-figures').innerHTML).toBe(''); expect(d.get('admin-asof').textContent).toBe(''); expect(d.get('admin-refresh').disabled).toBe(true);
+    d.get('admin-refresh').fire('click'); expect(c.refresh).not.toHaveBeenCalled();
+  });
+  it.each(['de', 'en'] as const)('shows translated aggregates, empty zeros, unavailable database, historical caveat and asOf in %s', lang => {
+    setLang(lang); const d = dom(), c = context({ allowed: true, stats, status: 'ready' }); mountAdmin(d.root, c.ctx, () => {});
+    const html = d.get('admin-figures').innerHTML;
+    expect(html).toContain(lang === 'de' ? 'Historische Konten' : 'Historical accounts'); expect(html).toContain(lang === 'de' ? 'Nicht verfügbar' : 'Unavailable');
+    expect(html).toContain('>0</dd>'); expect(html).not.toContain('admin.'); expect(d.get('admin-asof').textContent).toContain(lang === 'de' ? 'Datenstand' : 'As of');
+    expect(adminFigures(stats)).toContain(lang === 'de' ? 'Neue Geräte' : 'New devices');
+  });
+  it.each(['idle', 'loading', 'error'] as const)('announces %s without old figures', status => {
+    const d = dom(), c = context({ allowed: true, stats: null, status }); mountAdmin(d.root, c.ctx, () => {});
+    expect(d.get('admin-status').textContent.length).toBeGreaterThan(10); expect(d.get('admin-figures').innerHTML).toBe('');
+    expect(d.get('admin-refresh').disabled).toBe(status === 'loading'); expect(d.get('admin-back').disabled).toBe(false);
+  });
+});
+
+it('224 distinguishes current instance rooms from daily creations and visibly labels incomplete history', () => {
+  const html = adminFigures({ ...stats, rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: [
+    { day: '2026-11-01', code: null, quick: null, coverage: 'uninstrumented' },
+    { day: '2026-11-02', code: 2, quick: 1, coverage: 'incomplete' },
+    { day: '2026-11-03', code: 0, quick: 0, coverage: 'complete' },
+  ] } });
+  expect(html).toContain('Signalisierungsräume'); expect(html).toContain('Serverinstanz');
+  expect(html).toContain('Untergrenzen'); expect(html).toContain('Noch nicht erfasst');
+  expect(html).toContain('2026-11-01'); expect(html).toContain('2026-11-03');
+  expect(html).toContain('>0</td>'); expect(html).not.toContain('admin.');
+});
+
+it.each(['de', 'en'] as const)('224 unavailable room history never invents zeros in %s', lang => {
+  setLang(lang);
+  const html = adminFigures({ ...stats, rooms: { current: 7, scope: 'instance', since: null, coverage: 'unavailable', days: [
+    { day: '2026-11-03', code: null, quick: null, coverage: 'unavailable' },
+  ] } });
+  expect(html).toContain(lang === 'de' ? 'Erfassungsbeginn nicht verfügbar' : 'Recording start unavailable');
+  expect(html).toContain(lang === 'de' ? 'Fehlende Werte sind keine Nullen' : 'Missing values are not zeros');
+  expect(html).toContain('<td>—</td><td>—</td>'); expect(html).not.toContain('admin.');
+});

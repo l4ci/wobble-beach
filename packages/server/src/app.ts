@@ -11,6 +11,9 @@ import { accountSavesRoutes } from './routes/account-saves';
 import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/account-deletion';
 import { CloudDeletedError, CloudUnavailableError } from './store';
 import type { AccountSaveLimits } from './account-save-store';
+import { adminRoutes } from './routes/admin';
+import { createRoomMetrics } from './room-metrics';
+import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
 
 export interface AppDeps {
   store: DocStore;
@@ -26,6 +29,7 @@ export interface AppDeps {
   trustProxy?: boolean;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
   signal?: { now?: () => number; idleMs?: number };
+  metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -40,7 +44,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   app.addHook('onRequest', async (req,reply) => {
     const path=req.url.split('?')[0];
-    const cloud=path==='/devices'||path==='/sync'||path==='/account'||path.startsWith('/account/');
+    const cloud=path==='/devices'||path==='/sync'||path==='/account'||path.startsWith('/account/')||path==='/admin/stats';
     if((!runtimeReady||deps.cloudReady?.()===false) && cloud) {
       return reply.code(503).send({error:'cloud-unavailable'});
     }
@@ -61,6 +65,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   accountDeletionRoutes(app,deps,()=>{runtimeReady=false;});
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
-  signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS });
+  const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
+  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS }, metrics.observe);
+  adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });
+  app.addHook('onClose', async () => { await metrics.close(); });
   return app;
 }

@@ -1,0 +1,93 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import type { AdminStats } from '../../packages/shared';
+
+const stats: AdminStats = {
+  asOf: '2026-11-03T00:00:00.000Z',
+  accounts: { total: 12345, new7Days: 2, new30Days: 20, unknownCreatedAt: 1 },
+  devices: { guests: 54321, new7Days: 3, new30Days: 30 },
+  storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 },
+  rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
+};
+async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null = true) {
+  let admin = initialAdmin, statsStatus = 200;
+  const hits: string[] = [], errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(({ preset, lang }) => {
+    localStorage.clear(); for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    const settings = JSON.parse(localStorage.getItem('bv.settings')!); settings.lang = lang; localStorage.setItem('bv.settings', JSON.stringify(settings));
+  }, { preset: PRESETS.player, lang });
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname; hits.push(path);
+    if (path === '/api/account/logout') { admin = null; await route.fulfill({ status: 204 }); return; }
+    if (path === '/api/account') {
+      await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : { accountId: 'server-account', isAdmin: admin, csrfToken: 'csrf' } }); return;
+    }
+    if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? stats : {} }); return; }
+    await route.fulfill({ status: 200, json: {} });
+  });
+  await page.goto('/dist-cloud/index.html');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; } };
+}
+async function insideViewport(page: Page, selector: string) {
+  const box = await page.locator(selector).boundingBox(), viewport = page.viewportSize()!;
+  expect(box).not.toBeNull(); expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width); expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+}
+for (const lang of ['de', 'en'] as const) {
+  test(`224 admin ${lang} aggregates and small-screen navigation @desktop @mobile`, async ({ page }, info) => {
+    if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 500 });
+    const state = await setup(page, lang);
+    await expect(page.locator('#m-admin1')).toBeVisible();
+    await page.locator('#m-admin1').focus(); await page.keyboard.press('Enter');
+    await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Historische Konten' : 'Historical accounts');
+    await expect(page.locator('#admin-figures')).toContainText(lang === 'de' ? 'Untergrenzen' : 'lower bounds');
+    await expect(page.locator('#admin-figures tbody tr')).toHaveCount(30);
+    await expect(page.locator('#admin-asof')).toContainText(lang === 'de' ? 'Datenstand' : 'As of');
+    await expect(page.locator('#admin-refresh')).toBeEnabled();
+    await page.locator('#cardwrap').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await insideViewport(page, '#admin-back'); await insideViewport(page, '#m-title');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`admin-${lang}.png`) });
+    await page.keyboard.press('Escape'); await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    expect(state.errors).toEqual([]);
+  });
+}
+test('224 denied entry, error retry, and revoked role clear the open screen @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await page.click('#m-admin1'); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
+  state.fail(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('could not be loaded');
+  await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-refresh')).toBeEnabled();
+  state.recover(); await page.click('#admin-refresh'); await expect(page.locator('#admin-figures')).toContainText('Registered accounts');
+  state.revoke(); await page.click('#admin-refresh'); await expect(page.locator('#admin-status')).toContainText('signed-in admins only');
+  await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
+  await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true); await expect(page.locator('#admin-refresh')).toBeDisabled();
+  expect(state.errors).toEqual([]);
+});
+test('224 guest and regular account cannot reveal aggregates through DOM manipulation @desktop @mobile', async ({ page }) => {
+  for (const role of [null, false]) {
+    const state = await setup(page, 'en', role);
+    await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true);
+    await page.evaluate(() => { document.getElementById('m-admin1')!.hidden = false; document.getElementById('m-admin1')!.click(); document.getElementById('m-admin')!.hidden = false; document.getElementById('admin-refresh')!.click(); });
+    await expect(page.locator('#admin-figures')).toBeEmpty(); expect(state.hits).not.toContain('/api/admin/stats'); expect(state.errors).toEqual([]);
+    await page.unroute('**/api/**');
+  }
+});
+test('224 loading response cannot restore aggregates after logout @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  let release!: () => void, entered!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  const released = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/admin/stats', async route => { entered(); await released; await route.fulfill({ status: 200, json: stats }); });
+  await page.click('#m-admin1'); await started;
+  await expect(page.locator('#admin-status')).toContainText('Loading'); await expect(page.locator('#admin-refresh')).toBeDisabled();
+  await page.click('#admin-back'); await page.click('#m-settings1'); await page.click('#m-settings-account');
+  await expect(page.locator('#account-logout')).toBeEnabled(); await page.click('#account-logout');
+  await expect(page.locator('#account-logout')).toHaveJSProperty('hidden', true);
+  const response = page.waitForResponse('**/api/admin/stats'); release(); await response;
+  await page.evaluate(() => { document.getElementById('m-admin')!.hidden = false; });
+  await expect(page.locator('#admin-figures')).toBeEmpty(); await expect(page.locator('#admin-asof')).toBeEmpty();
+  await expect(page.locator('#m-admin1')).toHaveJSProperty('hidden', true); expect(state.errors).toEqual([]);
+});
