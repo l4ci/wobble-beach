@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.4.0 — 2026-11-03
+
+Konten mit gemeinsamen Spielständen, flüssigeres Online-Spiel und Admin-Kennzahlen.
+
+### Neu
+
+- Anmeldung per E-Mail-Link. Spielstände lassen sich zwischen Geräten teilen; bei Konflikten wählst du ausdrücklich den gewünschten Stand. Kontolöschung entfernt auch verknüpfte Cloud-Sicherungen.
+- Admin-Menü mit Konten-, Geräte-, Raum- und Speicherkennzahlen. Messlücken werden sichtbar ausgewiesen.
+- Mehrere Eingaben gleichzeitig, gespeicherte Auswahl pro Gerät und Profil sowie einstellbare Neigungsempfindlichkeit. Im lokalen Zweispielermodus lösen beide Spieler Eingabekonflikte selbst auf.
+- Neue Kopfform, ausdrucksabhängige Augen, Goldkette, Umhang, Latzhose und Tutu. Hals- und Körperteile haben getrennte Plätze; Katalogbilder zeigen die vollständige Figur.
+
+### Verbessert
+
+- Online-Eingaben reagieren durch begrenzte Vorhersage und Korrektur flüssiger. Pausen und Wiederverbindung haben abgestimmte Fristen; unklare Verbindungsabbrüche bleiben ohne Wertung.
+- Menü und Credits zeigen keine doppelte Versionsnummer mehr. Online-Spiel ist im Startmenü erreichbar, der erweiterte Shop bleibt vorerst ausgeblendet. Die Dock-Symbole sind vereinheitlicht.
+- Mobile Pausenbedienung, runder Touch-Stick, verspätete Neigungsfreigaben und das Speichern der Sprache sind korrigiert. Körperteile folgen der Verformung der Spielfigur.
+
+### Betrieb und Kompatibilität
+
+- Frontend und API gemeinsam aktualisieren. Online-Partien benötigen die gleiche Protokollversion; nach dem Update beide Browser neu laden.
+- Konten benötigen SMTP-Konfiguration und dieselbe öffentliche Origin für Browser und API. Eve ist für Resend über Port 587 mit verpflichtendem STARTTLS vorbereitet.
+- Datenbankmigrationen laufen beim API-Start. Das separate dauerhafte Löschjournal muss vor der Freigabe von Cloud und Konten initialisiert sein; auf Eve ist das bereits geschehen. Bei Datenbank-Restores immer das aktuelle Journal erhalten.
+- Adminrechte werden serverseitig vergeben. Historische Konten ohne bekanntes Erstellungsdatum und Zeiten vor der Raum-Instrumentierung werden nicht als vollständige Statistik dargestellt.
+
+## Stats
+
+126 Commits, 544 Dateien, +14.513 / −1.193 Zeilen.
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.3.0...v0.4.0
+
 ## v0.3.0 — 2026-11-02
 
 Online-Duell über WebRTC, Cloud-Sicherung und Englisch als zweite Sprache.
