@@ -1,3 +1,4 @@
+import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
 import type { DocKey, PushResult, SyncDoc } from '@wobble/shared';
@@ -14,6 +15,7 @@ export class QuotaError extends Error {}
 export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.body === null ? 0 : Buffer.byteLength(JSON.stringify(d.body)));
 
 export interface DocStore {
+  admin: AdminStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

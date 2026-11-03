@@ -3,20 +3,21 @@ import type { ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app';
+import { buildApp, type AppDeps } from '../src/app';
 import { DEFAULT_LIMITS, type Limits } from '../src/config';
 import { memoryStore } from '../src/memory-store';
 
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
-async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number }) {
+async function start(limits?: Partial<Limits>, signal?: { now?: () => number; idleMs?: number }, metrics?: AppDeps['metrics']) {
   app = await buildApp({
     store: memoryStore(),
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
     limits: { ...DEFAULT_LIMITS, ...limits },
     signal,
+    metrics,
   });
   await app.ready();
   return app;
@@ -205,4 +206,68 @@ describe('GET /signal', () => {
       expect(await good.next()).toEqual({ t: 'error', code: 'bad-request' });
     });
   });
+});
+
+it('224 room creation metrics count only successful allocations, with current rooms separate', async () => {
+  const { memoryAuthStore } = await import('../src/auth-store');
+  const { loadAuthPolicy } = await import('../src/auth-config');
+  let time = Date.UTC(2026, 10, 3, 23, 59, 59);
+  const auth = memoryAuthStore();
+  const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+  const session = { hash: hash('admin-session'), csrfHash: 'csrf', now: time, idleMs: 1000000, absoluteMs: 1000000 };
+  await auth.issue({ hash: 'link', email: 'admin@example.com', accountId: null, expiresAt: time + 1000 }, time);
+  const account = (await auth.redeem('link', session))!;
+  await auth.setRole(account.accountId, true);
+  await auth.issue({ hash: 'again', email: 'admin@example.com', accountId: account.accountId, expiresAt: time + 1000 }, time);
+  await auth.redeem('again', session);
+  app = await buildApp({ store: memoryStore(), hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}), now: () => time }, signal: { now: () => time, idleMs: 1000 } });
+  await app.ready();
+  const host = await connect(app), guest = await connect(app), quick = await connect(app), partner = await connect(app);
+  host.send({ t: 'create' }); const room = await host.next() as { t: 'room'; code: string };
+  host.send({ t: 'create' }); expect(await host.next()).toEqual({ t: 'error', code: 'bad-request' });
+  guest.send({ t: 'join', code: 'ZZZZ' }); expect(await guest.next()).toEqual({ t: 'error', code: 'not-found' });
+  guest.send({ t: 'join', code: room.code }); await guest.next(); await host.next();
+  quick.send({ t: 'quick', build: '224' }); await quick.next();
+  partner.send({ t: 'quick', build: '224' }); await partner.next(); await quick.next();
+  const r = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
+  expect(r.statusCode).toBe(200);
+  expect(r.json().rooms).toMatchObject({ current: 2, scope: 'instance', days: expect.arrayContaining([{ day: '2026-11-03', code: 1, quick: 1, coverage: 'incomplete' }]) });
+  host.send({ t: 'signal', data: { kind: 'offer', sdp: 'v=0' } });
+  expect(await guest.next()).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'v=0' } });
+  const again = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
+  expect(again.json().rooms.days.at(-1).code).toBe(1);
+  host.send({ t: 'leave' }); expect(await guest.next()).toEqual({ t: 'peer-left' });
+  guest.send({ t: 'leave' });
+  host.send({ t: 'create' }); await host.next();
+  time += 2000; // UTC midnight, while the previous idle code room expires.
+  const after = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
+  expect(after.json().rooms.days.at(-2).code).toBe(2);
+  expect(after.json().rooms.days.at(-1)).toEqual({ day: '2026-11-04', code: 0, quick: 0, coverage: 'complete' });
+  time += 120000;
+  // The quick pair remains, while the lone recreated code room is swept.
+  const expired = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
+  expect(expired.json().rooms.current).toBe(1);
+});
+
+it('224 metric storage never blocks code/quick admission or peer signaling during a write outage', async () => {
+  const { memoryRoomMetricsStore } = await import('../src/room-metrics-store');
+  const durable = memoryRoomMetricsStore();
+  let release!: () => void;
+  const offline = new Promise<void>(r => { release = r; });
+  const a = await start(undefined, undefined, {
+    store: { read: t => durable.read(t), async persist(batch) { await offline; await durable.persist(batch); } }, waitMs: 5,
+  });
+  try {
+    const host = await connect(a), guest = await connect(a), quick = await connect(a), partner = await connect(a);
+    host.send({ t: 'create' }); const room = await host.next() as { code: string };
+    guest.send({ t: 'join', code: room.code });
+    expect(await guest.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' }); await host.next();
+    host.send({ t: 'signal', data: { kind: 'offer', sdp: 'still playable' } });
+    expect(await guest.next()).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'still playable' } });
+    quick.send({ t: 'quick', build: 'outage' }); const queued = await quick.next() as { code: string };
+    partner.send({ t: 'quick', build: 'outage' });
+    expect(await partner.next()).toEqual({ t: 'joined', code: queued.code, role: 'guest' }); await quick.next();
+    quick.send({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
+    expect(await partner.next()).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
+  } finally { release(); }
 });

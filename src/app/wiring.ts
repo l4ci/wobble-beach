@@ -1,3 +1,5 @@
+import { createAdminService } from './admin-service';
+import { mountAdmin } from '../ui/screens/admin';
 import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
 import { mountAccount } from '../ui/screens/account';
 import { profileChannel, type ChannelProfile } from '../net/channel-profile';
@@ -94,11 +96,17 @@ export function wire(): Wired {
     },
     changed: () => {
       if (!accountScreen.el.hidden) accountScreen.render();
+      adminService.syncAuth();
       const v = accountService.view;
       if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
       const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
       if (key !== identityKey) { identityKey = key; accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
     },
+  });
+  const adminService = createAdminService({
+    origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args),
+    account: () => accountService.view, refreshAccount: () => accountService.refresh(),
+    changed: () => { mainMenu.render(); adminScreen.render(); },
   });
   // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
   const newGame = () => G.newGame(app, deps);
@@ -192,6 +200,7 @@ export function wire(): Wired {
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
       { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
+      { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
       { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
@@ -207,6 +216,7 @@ export function wire(): Wired {
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
     router, hasFine, hasCoarse, hasTilt, deviceEnv,
+    admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: accountService.view,
       actions: { ...accountService, refresh: async () => {
@@ -262,6 +272,7 @@ export function wire(): Wired {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
     else { router.show('m-settings'); settingsScreen.render(); }
   });
+  const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => { if (!accountScreen.el.hidden) accountScreen.render(); });
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
@@ -277,7 +288,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, credits, shop, inventory]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,

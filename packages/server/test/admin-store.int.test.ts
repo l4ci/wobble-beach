@@ -1,0 +1,60 @@
+import type pg from 'pg';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createPool, migrate } from '../src/db';
+import { pgStore } from '../src/pg-store';
+import { pgAuthStore } from '../src/pg-auth-store';
+import { activate, DAY, NOW, verifyStorage } from './admin-store-contract';
+let pool:pg.Pool;
+beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
+beforeEach(async()=>{await pool.query('TRUNCATE accounts,devices,pending_account_deletions,revoked_device_tokens CASCADE');});
+afterAll(async()=>{await pool.end();});
+
+it('224 postgres activation boundaries exclude reservations and preserve historical unknowns',async()=>{
+ const auth=pgAuthStore(pool);
+ await pool.query("INSERT INTO accounts(email,created_at) VALUES('historical@example.com',NULL)");
+ for(const [key,at] of [['week',NOW-7*DAY],['month',NOW-30*DAY],['older',NOW-30*DAY-1],['future',NOW+1]] as const)await activate(auth,key,at);
+ await auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:NOW+1000},NOW);
+ expect(await auth.stats(NOW)).toEqual({total:5,new7Days:1,new30Days:2,unknownCreatedAt:1});
+ await auth.issue({hash:'again',email:'historical@example.com',accountId:null,expiresAt:NOW+1000},NOW);
+ await auth.redeem('again',{hash:'historical-session',csrfHash:'csrf',now:NOW,idleMs:1000,absoluteMs:1000});
+ expect((await auth.stats(NOW)).unknownCreatedAt).toBe(1);
+ const historical=(await auth.accountByEmail('historical@example.com'))!;
+ await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])',[historical.accountId]);
+ expect((await auth.stats(NOW)).total).toBe(4);
+});
+
+it('224 postgres matches memory storage aggregates and excludes deletion fences and denial markers',async()=>{
+ const store=pgStore(pool),auth=pgAuthStore(pool);
+ const {a}=await verifyStorage(store,auth,()=>{},async(id,at)=>{await pool.query('UPDATE devices SET created_at=$2 WHERE id=$1',[id,new Date(at)]);});
+ expect((await store.admin.stats(NOW)).storage.databaseBytes).toBeGreaterThan(0);
+ // Detached denial tokens carry no device and must not create phantom guests.
+ await pool.query("INSERT INTO revoked_device_tokens VALUES('denied')");
+ await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])',[a.accountId]);
+ expect((await store.admin.stats(NOW)).devices).toEqual({guests:4,new7Days:1,new30Days:2});
+ expect((await store.admin.stats(NOW)).storage).toMatchObject({documents:1,tombstones:1,accountDocuments:0,accountDocumentBytes:0,snapshots:0,snapshotBytes:0});
+ await pool.query('DELETE FROM accounts WHERE id=$1',[a.accountId]);
+ expect((await auth.stats(NOW)).total).toBe(0);
+ expect((await store.admin.stats(NOW)).devices.guests).toBe(4);
+});
+
+it('224 migration preserves old installs and SQL, reruns, and never fabricates historical acquisition',async()=>{
+ const schema='admin_migration_test';
+ const client=await pool.connect();const dir=await mkdtemp(join(tmpdir(),'wobble-admin-migration-'));
+ try {
+  await client.query(`CREATE SCHEMA ${schema}`);await client.query(`SET search_path TO ${schema}`);
+  await client.query('CREATE TABLE accounts(id serial PRIMARY KEY,email text,activated boolean DEFAULT true); INSERT INTO accounts(email) VALUES(\'old@example.com\')');
+  const sql=await readFile(new URL('../migrations/006_admin_stats.sql',import.meta.url),'utf8');
+  await writeFile(join(dir,'006_admin_stats.sql'),sql);
+  // Run the normal migration ledger twice against the same isolated pre-admin schema.
+  const dedicated={connect:async()=>({query:client.query.bind(client),release(){}})} as unknown as pg.Pool;
+  expect(await migrate(dedicated,dir+'/')).toEqual(['006_admin_stats.sql']);
+  expect(await migrate(dedicated,dir+'/')).toEqual([]);
+  expect((await client.query('SELECT created_at FROM accounts')).rows[0].created_at).toBeNull();
+  await client.query("INSERT INTO accounts(email) VALUES('new@example.com')");
+  expect((await client.query("SELECT created_at FROM accounts WHERE email='new@example.com'")).rows[0].created_at).toBeInstanceOf(Date);
+  expect((await client.query('SELECT id,email,activated FROM accounts')).rowCount).toBe(2);
+ }finally{await client.query('SET search_path TO public');await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);client.release();await rm(dir,{recursive:true,force:true});}
+});

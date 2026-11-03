@@ -29,6 +29,7 @@ const HTML = `<div id="m-step1" hidden>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
       <button id="m-settings1" data-i18n-title="menu.main.settings" data-i18n-aria-label="menu.main.settings"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 3-.6 2.2-2 .9-2-.8-2 3.4 1.6 1.5-.2 2.3-1.6 1.4 2 3.5 2.1-.7 1.9 1L10 21h4l.6-2.3 2-1 2 .8 2-3.5-1.6-1.4-.2-2.3 1.6-1.5-2-3.4-2 .8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button id="m-admin1" hidden data-i18n-title="admin.title" data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
       <button id="m-inv1" data-i18n-aria-label="menu.main.inventory"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/></svg></button>
       <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
@@ -48,10 +49,12 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
   $('m-ach1').addEventListener('click', () => ctx.actions.showProfile('step1', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
+  $('m-admin1').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin?.open(); });
   $('m-settings1').addEventListener('click', () => ctx.actions.showSettings('step1'));
   $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
+    $('m-admin1').hidden = !ctx.admin?.view.allowed;
     const { locked, title } = inventoryTile(ctx.session.profile), b = $('m-inv1');
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     b.title = title;

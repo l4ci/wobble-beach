@@ -8,6 +8,7 @@ import { pgAuthStore } from './pg-auth-store';
 import { loadAuthPolicy } from './auth-config';
 import { loadSmtpConfig, smtpMailer } from './mailer';
 import { prepareCloud } from './cloud-startup';
+import { pgRoomMetricsStore } from './pg-room-metrics-store';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
@@ -28,6 +29,7 @@ const app = await buildApp({
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
   auth: { store: pgAuthStore(pool), policy: loadAuthPolicy(process.env), mailer },
   store,
+  metrics: { store: pgRoomMetricsStore(pool) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits: loadLimits(process.env),

@@ -1,3 +1,4 @@
+import { inWindow } from './admin-store';
 import { randomUUID } from 'node:crypto';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSnapshot } from '@wobble/shared';
 import { AccountSaveError, assertRevision, checkCollectionQuota, checkSnapshotQuota, type AccountProof, type AccountSaveLimits } from './account-save-store';
@@ -8,7 +9,8 @@ import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type Do
 
 interface Row { doc: SyncDoc; seq: number }
 
-export function memoryStore(): DocStore {
+export function memoryStore(now:()=>number=Date.now): DocStore {
+  const deviceCreatedAt=new Map<string,number>();
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
   let seq = 0;let deviceSerial=0;
@@ -44,12 +46,26 @@ export function memoryStore(): DocStore {
   }
   function purgeOwned(intent:DeletionIntent):void {
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
-      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);memberships.delete(id);revisions.delete(id);
+      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
     for(const hash of intent.deviceHashes)revokedHashes.add(hash);
     collections.delete(intent.accountId);archives.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
   }
   return {
+    admin: {
+      async stats(at){
+        const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
+        const docs=active.flatMap(([,mine])=>[...mine.values()].map(r=>r.doc));
+        const accountDocs=[...collections].filter(([id])=>!pendingDeletions.has(id)).flatMap(([,a])=>a.collection);
+        const snapshots=[...archives].filter(([id])=>!pendingDeletions.has(id)).flatMap(([,a])=>a);
+        return {devices:{guests:active.filter(([id])=>!memberships.has(id)).length,
+          new7Days:active.filter(([id])=>inWindow(deviceCreatedAt.get(id)!,at,7)).length,
+          new30Days:active.filter(([id])=>inWindow(deviceCreatedAt.get(id)!,at,30)).length},
+          storage:{databaseBytes:null,documents:docs.filter(d=>d.body!==null).length,tombstones:docs.filter(d=>d.body===null).length,
+          documentBytes:docs.reduce((n,d)=>n+docBytes(d),0),accountDocuments:accountDocs.filter(d=>d.body!==null).length,accountDocumentBytes:[...collections].filter(([id])=>!pendingDeletions.has(id)).reduce((n,[,a])=>n+Buffer.byteLength(JSON.stringify(a.collection)),0),
+          snapshots:snapshots.length,snapshotBytes:snapshots.reduce((n,s)=>n+Buffer.byteLength(JSON.stringify(s.collection)),0)}};
+      },
+    },
     deletions: {
       bindAuth(auth){deletionAuth=auth;},
       async delete(proof,grantHash,journal,hooks={}){
@@ -116,6 +132,7 @@ export function memoryStore(): DocStore {
       const id = `dev-${++deviceSerial}`;
       devices.set(secretHash, id);
       rows.set(id, new Map());
+      deviceCreatedAt.set(id,now());
       return id;
     },
     async deviceBySecretHash(hash) {
