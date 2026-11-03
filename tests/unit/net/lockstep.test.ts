@@ -266,3 +266,27 @@ describe('framesThrough', () => {
     expect(() => lockstep(0, 2).framesThrough(3)).toThrow();
   });
 });
+
+describe('immutable actual ledger and chronological prediction (#260)', () => {
+  it('owns each input even if its caller or a transport consumer mutates their frame', () => {
+    const l = lockstep(0, 0), own = { ...frame(1) }, other = { ...frame(-1) };
+    l.pushLocal(0, own); l.pushRemote({ t: 'input', tick: 0, frame: other });
+    own.axis = 0; other.axis = 0;
+    expect(l.framesThrough(1)[0], 'actual-input replay must retain the original inputs').toEqual([frame(1), frame(-1)]);
+    const sent = l.outbox()[0];
+    if (sent.t !== 'input') throw new Error('expected outbound input');
+    Reflect.set(sent.frame, 'axis', 0);
+    expect(l.framesThrough(1)[0]).toEqual([frame(1), frame(-1)]);
+  });
+  it('repeats held fields but never a predicted edge or a future actual input', () => {
+    const l = lockstep(0, 0);
+    for (let t = 0; t < 6; t++) l.pushLocal(t, frame(0));
+    const held = { ...IDLE_FRAME, left: true, right: true, axis: .7, dragX: 640, jump: true, jumpPressed: true };
+    l.pushRemote({ t: 'input', tick: 2, frame: held });
+    l.pushRemote({ t: 'input', tick: 5, frame: frame(-1) });
+    expect(l.predictedInputsFor(1)?.[1]).toEqual(IDLE_FRAME);
+    expect(l.predictedInputsFor(2)?.[1]).toEqual(held);
+    expect(l.predictedInputsFor(4)?.[1]).toEqual({ ...held, jumpPressed: false });
+    expect(l.inputsFor(4)).toBeNull();
+  });
+});

@@ -183,8 +183,8 @@ export function tickGame(app: AppState, deps: TickDeps): void {
 }
 
 /**
- * Online tick: the runner executes at most one sim tick, once the other side's frame for it is here. `controls()` is
- * read only inside the runner's sampler, i.e. once per executed tick, and only `[0]` is ours whichever net side we play.
+ * Online tick: admit at most one presentation tick; confirmation can consume up to nine stored actual pairs.
+ * `controls()` runs only for a newly admitted sample, never for confirmation or preview rebuilds. Only `[0]` is ours.
  */
 function tickOnline(app: AppState, deps: TickDeps): void {
   const { online: o, match } = app.session;

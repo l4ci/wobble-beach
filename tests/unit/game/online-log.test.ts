@@ -21,7 +21,7 @@ const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom
 const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] } });
 const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
+  ({ rules, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[] }
 
@@ -68,8 +68,11 @@ describe('the log of a running match (AC-1, AC-2)', () => {
     play(link, peers, ps => ps.every(p => ticks(p) >= 1000), 30000, 1000);
     for (const p of peers) { p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left'; }   // the log is offered at the end; only the end is faked here
     const [a, b] = peers.map(logOf) as [OnlineLog, OnlineLog];
-    expect(a.frames).toHaveLength(1000);
-    expect(a.frames).toEqual(b.frames);
+    expect(a.frames).toHaveLength(peers[0].app.session.online.runner!.confirmedTicks);
+    expect(b.frames).toHaveLength(peers[1].app.session.online.runner!.confirmedTicks);
+    const shared = Math.min(a.frames.length, b.frames.length);
+    expect(shared).toBeGreaterThanOrEqual(1000 - 8);
+    expect(a.frames.slice(0, shared)).toEqual(b.frames.slice(0, shared));
     expect([a.side, b.side]).toEqual([0, 1]);
     expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
     for (const [log, p] of [[a, peers[0]], [b, peers[1]]] as const) {
@@ -158,4 +161,18 @@ describe('other ends, leaving and a rematch (AC-5)', () => {
     expect(log.frames.length).toBeLessThan(old.frames.length);
     expect(checksumMatch(replayMatch(wire(log)))).toBe(checksumMatch(peers[0].app.session.match));
   });
+});
+
+it('exports only actual confirmed physics when leaving eight predicted ticks ahead (#260)', () => {
+  const link = fakeLink({ seed: 1, minLatency: 20, maxLatency: 20 });
+  const p = peer(0, link, result(TURBO_BO3));
+  for (let i = 0; i < 20; i++) tickGame(p.app, p.deps);
+  const o = p.app.session.online;
+  expect(o.runner!.ticks - o.runner!.confirmedTicks).toBe(8);
+  o.phase = 'ended'; o.endReason = 'left';
+  const log = logOf(p);
+  expect(log.frames).toHaveLength(o.runner!.stepped);
+  expect(log.frames.length).toBe(o.runner!.confirmedTicks);
+  expect(checksumMatch(replayMatch(wire(log)))).toBe(log.end.checksum);
+  expect(log.end.score).toEqual(p.app.session.match.score);
 });

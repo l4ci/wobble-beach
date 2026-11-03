@@ -1,6 +1,10 @@
+import { CUSTOM_DEFAULT } from '../../src/config/rules';
+import { IDLE_FRAME } from '../../src/net/lockstep';
+import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
+import { seededRng } from '../../src/sim/rng';
 import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
-import { replayMatch, type InputLog } from '../../src/sim/replay';
+import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
 
 // The built app, twice, over a real WebRTC link and the local signaling server (see playwright.config.ts).
@@ -651,4 +655,74 @@ test.describe('online duel in the app', () => {
       expect(a.errors).toEqual([]);
     });
   });
+});
+
+test('260 bounded rollback is visible through a profiled real WebRTC channel', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const a = await openApp(browser, 'Rollback A', 0), b = await openApp(browser, 'Rollback B', 3);
+  for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.online.setProfile?.({ delayMs: 50, stallMs: 300, every: 120 }));
+  await pair(a, b, async () => {}); await a.page.click('#os-start');
+  for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+  await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.netStats()?.waitPhases ?? 0), { timeout: 10_000, message: 'profiled reliable channel must produce the requested ordered stall' }).toBeGreaterThan(0);
+  await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.netStats()?.waiting), { intervals: [10], timeout: 10_000 }).toBe(true);
+  const tap = await a.page.evaluate(async () => {
+    const api = window.__wbDebug!.online, started = performance.now();
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
+    dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true }));
+    const samples: { tick: number; y: number; waiting: boolean; at: number }[] = [];
+    await new Promise<void>(resolve => {
+      const observe = () => { samples.push({ tick: api.ticks(), y: api.world().blobs[0]!.y, waiting: api.netStats()!.waiting, at: performance.now() - started });
+        if (performance.now() - started >= 1200) resolve(); else requestAnimationFrame(observe); };
+      requestAnimationFrame(observe);
+    });
+    return samples;
+  });
+  const jumps = tap.filter((s, i) => s.y < 500 && (i === 0 || tap[i - 1]!.y === 500));
+  expect(jumps).toHaveLength(1);
+  expect(tap.some(s => s.waiting)).toBe(true);
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('260 rendered free flight and local input stay responsive through short ordered bursts', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const a = await openApp(browser, 'Flight A', 0), b = await openApp(browser, 'Flight B', 3);
+  for (const p of [a.page, b.page]) await p.evaluate(() => {
+    const api = window.__wbDebug!.online;
+    api.setProfile({ delayMs: 50, stallMs: 67, every: 12 }); api.setFixture('flight');
+    const rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[] = [];
+    Object.assign(window, { __rollbackRendered: rendered });
+    const original = CanvasRenderingContext2D.prototype.translate;
+    CanvasRenderingContext2D.prototype.translate = function(x, y) {
+      const w = api.world();
+      if (api.phase === 'playing' && x === w.ball.x && y === w.ball.y) rendered.push({ frame: w.frame, x, y, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
+      original.call(this, x, y);
+    };
+  });
+  await pair(a, b, async () => {}); await a.page.click('#os-start');
+  await expect.poll(() => phase(a.page)).toBe('playing');
+  // A real DOM event, observed before the next sampler, must alter a drawn player within the browser budget.
+  const input = await a.page.evaluate(() => {
+    const at = performance.now(), x = window.__wbDebug!.online.world().blobs[0]!.x;
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', bubbles: true }));
+    return { at, x };
+  });
+  await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.world().blobs[0]!.x)).toBeGreaterThan(input.x);
+  await a.page.evaluate(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', bubbles: true })));
+  await expect.poll(() => ticks(a.page)).toBeGreaterThan(60);
+  const rendered = await a.page.evaluate(() => (window as unknown as { __rollbackRendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[] }).__rollbackRendered);
+  const stats = await a.page.evaluate(() => window.__wbDebug!.online.netStats()!);
+  const reaction = rendered.find(r => r.at >= input.at && r.blobX > input.x)!;
+  expect(reaction).toBeDefined(); expect(reaction.at - input.at).toBeLessThanOrEqual((stats.delay + 2) * 1000 / 60);
+  expect(stats.waitPhases).toBe(0); expect(rendered.some(r => r.predicted > 0)).toBe(true);
+  // Compare actual canvas translations, by simulation frame, with unchanged free-flight physics in Node.
+  const cfg = configFromRules({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+  const rng = seededRng(1), reference = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(reference, cfg, rng);
+  reference.phase = 'play'; Object.assign(reference.ball, { x: 350, y: 100, vx: 2, vy: -2 });
+  const trajectory = [{ x: reference.ball.x, y: reference.ball.y }];
+  for (let n = 0; n < 35; n++) { stepMatch(reference, cfg, [IDLE_FRAME, IDLE_FRAME], rng); trajectory.push({ x: reference.ball.x, y: reference.ball.y }); }
+  const free = rendered.filter(r => r.frame <= 35);
+  expect(free.length).toBeGreaterThan(10);
+  for (const r of free) expect({ x: r.x, y: r.y }).toEqual(trajectory[r.frame]);
+  console.log(`260 app input response ${reaction.at - input.at} ms, budget ${(stats.delay + 2) * 1000 / 60} ms, ${free.length} canvas flight samples`);
+  expect([...a.errors, ...b.errors]).toEqual([]);
 });

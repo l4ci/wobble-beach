@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
+import { createOnlineService, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
@@ -33,12 +33,12 @@ function fakeLink() {
   };
 }
 
-function setup(download: (name: string, text: string) => void = () => {}) {
+function setup(download: (name: string, text: string) => void = () => {}, profileChannel?: OnlineDeps['profileChannel']) {
   const attempts: Attempt[] = [];
   const sockets: FakeSignaling[] = [];
   const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
   const svc: OnlineService = createOnlineService({
-    app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
+    app, profileChannel, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download, startBot() {}, notify() {},
     net: {
       connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
       connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
@@ -58,7 +58,7 @@ async function liveGuest() {
   await flush();
   link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
   await flush();
-  link.channel.deliver({ t: 'start', delay: 3 });
+  link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
   await flush();
   expect(t.app.session.online.phase).toBe('playing');
   return { ...t, link };
@@ -516,7 +516,7 @@ describe('quick match', () => {
 });
 
 describe('exportLog (AC-6)', () => {
-  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
+  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, maxPredictionTicks: 8, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
   it('hands one parsable JSON file named after the seed and the side to download', () => {
     const files: Array<[string, string]> = [];
     const { app, svc } = setup((name, text) => { files.push([name, text]); });
@@ -815,11 +815,27 @@ describe('a premature start (issue 205 bounce 2)', () => {
     const ch = link.channel as ReturnType<typeof handChannel>;
     ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
     await flush();
-    ch.deliver({ t: 'start', delay: 3 });
+    ch.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
     await flush();
     expect(t.app.session.mode).toBe('bot');
     expect(ch.sent.some(m => m.t === 'accept')).toBe(false);
     expect(t.attempts).toHaveLength(2);
     expect(t.app.session.online.conn).toMatchObject({ phase: 'waiting', background: true });
   });
+});
+
+it('260 routes the real transport through an injected ordered stall before the handshake', async () => {
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const t = setup(undefined, channel => ({
+    channel: { onMessage: channel.onMessage, send: msg => { timers.push(setTimeout(() => channel.send(msg), 100)); } },
+    reset() { for (const timer of timers.splice(0)) clearTimeout(timer); },
+    dispose() { for (const timer of timers.splice(0)) clearTimeout(timer); },
+  }));
+  t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
+  const link = fakeLink(); t.attempts[0]!.resolve(link); await flush();
+  expect(link.channel.sent, 'profiled reliable channel must preserve order across retransmission delay').toEqual([]);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(link.channel.sent[0]?.t).toBe('hello');
+  t.svc.leave();
+  expect(vi.getTimerCount()).toBe(0);
 });

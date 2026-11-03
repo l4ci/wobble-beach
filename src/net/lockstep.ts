@@ -23,6 +23,8 @@ export interface Lockstep {
   pushRemote(msg: NetMsg): void;
   /** Both frames for running `tick`, side 0 first; null while one is missing and after a desync. Records whether the tick had to wait, for `state`. */
   inputsFor(tick: number): [InputFrame, InputFrame] | null;
+  /** Actual local input and the latest preceding remote input, without repeating jump edges. */
+  predictedInputsFor(tick: number): [InputFrame, InputFrame] | null;
   /** Tick `tick` has run, on the frames `inputsFor` gave. `checksum` is called only when this tick is a checkpoint. */
   executed(tick: number, checksum: () => number): void;
   /**
@@ -42,6 +44,9 @@ export interface Lockstep {
   readonly desyncAt: number | null;
   /** The last checkpoint tick up to which every checkpoint was compared with the other side's and agrees; -1 before the first. */
   readonly verifiedThrough: number;
+  /** First missing actual remote sampling tick, independent of presentation progress. */
+  readonly remoteNext: number;
+  readonly delay: number;
 }
 
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
@@ -60,6 +65,13 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
 
   const local = new Map<number, InputFrame>();
   const remote = new Map<number, InputFrame>();
+  const remoteTicks: number[] = [];
+  let remoteNext = 0;
+  function upperBound(tick: number): number {
+    let lo = 0, hi = remoteTicks.length;
+    while (lo < hi) { const mid = (lo + hi) >>> 1; if (remoteTicks[mid]! <= tick) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
   const localSums = new Map<number, Checkpoint>();
   const remoteSums = new Map<number, Checkpoint>();
   let inputHash = FNV_OFFSET;
@@ -90,14 +102,19 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   return {
     pushLocal(tick, frame) {
       if (local.has(tick)) return;
-      local.set(tick, frame);
-      queue.push({ t: 'input', tick, frame });
+      const actual = Object.freeze(plain(frame));
+      local.set(tick, actual);
+      queue.push({ t: 'input', tick, frame: actual });
     },
     pushRemote(msg) {
       if (msg.t === 'input') {
-        if (!remote.has(msg.tick)) remote.set(msg.tick, msg.frame);
+        if (!remote.has(msg.tick)) {
+          remote.set(msg.tick, Object.freeze(plain(msg.frame)));
+          remoteTicks.splice(upperBound(msg.tick), 0, msg.tick);
+          while (remote.has(remoteNext)) remoteNext++;
+        }
       } else if (msg.t === 'checksum' && !remoteSums.has(msg.tick)) {
-        remoteSums.set(msg.tick, msg);
+        remoteSums.set(msg.tick, Object.freeze({ ...msg }));
         compare(msg.tick);
       }
     },
@@ -106,6 +123,18 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       const frames = framesFor(tick);
       waiting = frames === null;
       return frames;
+    },
+    predictedInputsFor(tick) {
+      if (desyncAt !== null) return null;
+      if (tick < delay) return [IDLE_FRAME, IDLE_FRAME];
+      const at = tick - delay, own = local.get(at);
+      if (!own) return null;
+      let other = remote.get(at);
+      if (!other) {
+        const predecessor = remoteTicks[upperBound(at) - 1] ?? -1;
+        other = { ...(remote.get(predecessor) ?? IDLE_FRAME), jumpPressed: false };
+      }
+      return side === 0 ? [own, other] : [other, own];
     },
     executed(tick, checksum) {
       const frames = framesFor(tick);
@@ -136,6 +165,8 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       queue = [];
       return out;
     },
+    get delay() { return delay; },
+    get remoteNext() { return remoteNext; },
     get state() { return desyncAt !== null ? 'desync' : waiting ? 'waiting' : 'running'; },
     get desyncAt() { return desyncAt; },
     get verifiedThrough() { return nextToVerify - checksumEvery; },

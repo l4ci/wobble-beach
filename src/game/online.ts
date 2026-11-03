@@ -22,7 +22,7 @@ import { createPauseControl } from './online-control';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
-/** Ticks between two checksum checkpoints; with the 2–8 tick delay a forged frame is flagged well inside 60 ticks. */
+/** Ticks between two checksum checkpoints; with the 2–4 tick delay a forged frame is flagged well inside 60 ticks. */
 export const CHECKSUM_EVERY = 30;
 const CHECKPOINTS_KEPT = 40;
 
@@ -131,7 +131,7 @@ export function linkRestored(app: AppState, channel: Channel): void {
   if (o.reconnectSince === null) return;
   o.channel.swap(channel); o.connectionAlive = true;
   o.control?.reconnect();
-  o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
+  o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
 }
 
 function onControl(app: AppState, msg: NetMsg): void {
@@ -148,7 +148,9 @@ function onControl(app: AppState, msg: NetMsg): void {
     case 'sync':
       if (msg.match !== o.seed) break;
       if (Number.isInteger(msg.next) && o.lockstep) {
-        o.lockstep.resendFrom(Math.max(0, msg.next - o.delay), (msg.verified ?? -1) + 1);
+        const from = msg.remoteNext ?? Math.max(0, msg.next - o.delay);
+        if (!Number.isInteger(from) || from < 0) break;
+        o.lockstep.resendFrom(from, (msg.verified ?? -1) + 1);
         o.runner?.flush();
       }
       break;
@@ -208,7 +210,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
     reconnected: () => {
       o.reconnectSince = null; refreshPhase(o);
       // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
-      if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, verified: o.runner.verifiedThrough });
+      if (o.runner) o.channel?.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
     },
     hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
     send: msg => o.channel?.send(msg),
@@ -241,12 +243,11 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
 
   o.runner = createRunner({
     match: s.match, cfg, rng: o.rng, channel: o.channel,
-    lockstep: o.lockstep,
+    lockstep: o.lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
     held: () => o.phase !== 'playing' || !o.control?.playing,
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
-    onEvents: events => {
-      const tick = o.runner!.ticks - 1;
+    onEvents: (events, tick) => {
       if ((tick + 1) % CHECKSUM_EVERY === 0) {
         o.checkpoints.set(tick, checksumMatch(s.match));
         o.checkpoints.delete(tick - CHECKSUM_EVERY * CHECKPOINTS_KEPT);
@@ -254,7 +255,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
       // The result counts only once the checkpoint after the deciding tick agrees on both sides (`tickOnline`), so the
       // game-over event waits: it records the statistics.
       if (events.some(e => e.kind === 'gameOver')) {
-        const t = o.runner!.ticks - 1;
+        const t = tick;
         o.settleAt = Math.ceil((t + 1) / CHECKSUM_EVERY) * CHECKSUM_EVERY - 1;
       }
       o.held.push(...events.filter(e => e.kind === 'gameOver'));

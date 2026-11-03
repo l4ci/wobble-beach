@@ -13,6 +13,8 @@ export interface HudRules {
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
+  /** Canonical score/result; world coordinates always come from match. */
+  resultMatch?: MatchState;
   view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; streak: Streak | undefined; rng: Rng;
 }
 
@@ -28,7 +30,9 @@ export function reasonY(labelH: number): number { return NAME_Y + labelH + REASO
 
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
-  const { ball, blobs, stats } = match;
+  const result = s.resultMatch ?? match;
+  const { ball, blobs } = match;
+  const { stats } = result;
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
   if (match.phase === 'menu' || match.phase === 'tourney') return;
   // Spielstand: wandert nach oben und wächst, wenn über dem Feld Platz ist
@@ -48,12 +52,12 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
       const f = scoreFx.t / 22;
       ctx.translate(cols[i] + (rng.next() - 0.5) * 6 * f, 24 + (rng.next() - 0.5) * 6 * f); ctx.scale(1 + 0.45 * f, 1 + 0.45 * f); ctx.translate(-cols[i], -24);
     }
-    inkText(ctx, String(match.score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? blobs[i].color : '#fff');
+    inkText(ctx, String(result.score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? blobs[i].color : '#fff');
     ctx.restore();
   }
   if (rules.sets > 1) {
     ctx.font = '13px "Luckiest Guy", "Arial Black", Impact, sans-serif';
-    inkText(ctx, t('hud.setLine', { n: match.sets[0] + match.sets[1] + 1, a: match.sets[0], b: match.sets[1] }), 0, -18, '#fff');
+    inkText(ctx, t('hud.setLine', { n: result.sets[0] + result.sets[1] + 1, a: result.sets[0], b: result.sets[1] }), 0, -18, '#fff');
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);
@@ -79,14 +83,14 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
   if (zoomFx) drawZoomText(ctx, s, zoomFx);
   // Statistik & Serie am Spielende, Serie auf dem Startbildschirm
-  if (match.phase === 'over') {
+  if (result.phase === 'over') {
     const k = uiK(view), LH2 = Math.round(22 * k);
     // Hochformat: viel Sand unter dem Feld → Statistik dorthin, statt ans Horizontgedränge
     const statsY = view.y1 > GROUND + 260 ? GROUND + 70 : 345 + (k - 1) * 10;
     ctx.save(); ctx.translate(W / 2, statsY); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.font = `bold ${Math.round(15 * k)}px system-ui, sans-serif`; ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.fillStyle = '#fff';
     const lines: string[] = [];
-    if (match.phase === 'over') {
+    if (result.phase === 'over') {
       lines.push(t('hud.stats.longest', { n: stats.longest }));
       lines.push(t('hud.stats.smashFault', { a: stats.smashes[0], b: stats.smashes[1], c: stats.faults[0], d: stats.faults[1] }));
     }

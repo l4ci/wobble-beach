@@ -17,7 +17,7 @@ const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jump
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
 const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] } });
 const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules: RULES, seed: 4242, ballStyle: 5, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
+  ({ rules: RULES, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; frames: () => InputFrame; hold: { frame: InputFrame; tick: number } }
 
@@ -276,5 +276,45 @@ describe('controls (AC-7)', () => {
       expect(p.app.session.match.blobs[1].x).toBeGreaterThan(x0);
       expect(p.app.session.match.blobs[0].x).toBe(h0);
     }
+  });
+});
+
+describe('260 confirmed terminal ownership', () => {
+  function setup() {
+    const ch = handChannel(), link: FakeLink = { ends: [ch, ch], advance() {} };
+    const p = peer(0, link, result({ delay: 0, rules: { ...RULES, turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } } }));
+    const m = p.app.session.match, cfg = matchConfig(p.app);
+    const contact = () => {
+      m.phase = 'play'; m.hitStop = 0; m.score = [4, 0]; m.touches = [0, cfg.maxTouches];
+      Object.assign(m.blobs[1], { x: 600, y: 500, vy: 0, onGround: true, cd: 0 });
+      Object.assign(m.ball, { x: 600, y: 430 - 23 - cfg.ballR - 5, vx: 0, vy: 0, lastHitBy: 1 });
+    };
+    contact(); return { p, ch, m, contact, o: p.app.session.online };
+  }
+  it('revokes a predicted winning contact without a result or effect', () => {
+    const { p, ch, m, contact, o } = setup();
+    ch.deliver({ t: 'input', tick: 0, frame: { ...IDLE, jump: true, jumpPressed: true } });
+    // Seed a held predecessor without a foul, then place the next contact fixture.
+    m.touches = [0, 0]; tickGame(p.app, p.deps); contact();
+    tickGame(p.app, p.deps);
+    expect(o.runner!.preview.phase).toBe('over'); expect(m.phase).toBe('play');
+    expect(o.settleAt).toBeNull(); expect(o.held).toEqual([]); expect(p.recorded).toEqual([]);
+    ch.deliver({ t: 'input', tick: 1, frame: IDLE }); tickGame(p.app, p.deps);
+    expect(m.phase).toBe('play'); expect(o.runner!.preview.phase).not.toBe('over');
+    expect(o.settleAt).toBeNull(); expect(p.recorded).toEqual([]);
+  });
+  it('ends canonical physics earlier than preview and settles using the deciding confirmed tick', () => {
+    const { p, ch, m, o } = setup();
+    for (let n = 0; n < 5; n++) tickGame(p.app, p.deps);
+    expect(m.frame).toBe(0); expect(o.runner!.preview.frame).toBe(5);
+    ch.deliver({ t: 'input', tick: 0, frame: { ...IDLE, jumpPressed: true } }); tickGame(p.app, p.deps);
+    expect(m.phase).toBe('over'); expect(o.runner!.stepped).toBe(1);
+    expect(o.runner!.preview.frame).toBe(1); expect(o.settleAt).toBe(29);
+    expect(p.recorded).toEqual([]);
+    for (let t = 1; t < 40; t++) { ch.deliver({ t: 'input', tick: t, frame: IDLE }); tickGame(p.app, p.deps); }
+    expect(o.runner!.stepped).toBe(1);
+    const checkpoint = ch.sent.find(msg => msg.t === 'checksum' && msg.tick === 29)!;
+    ch.deliver(checkpoint); tickGame(p.app, p.deps); tickGame(p.app, p.deps);
+    expect(o.endReason).toBe('over'); expect(p.recorded).toEqual([0]);
   });
 });
