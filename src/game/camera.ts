@@ -38,19 +38,20 @@ const WARDROBE_BODY_ZOOM = 3.3;
 const WARDROBE_BODY_BELOW_HEAD = 45;
 export const WARDROBE_TWEEN_MS = 350;
 export const WARDROBE_HEAD_ABOVE_GROUND = 93;
-// Leave sky above even the tallest headwear for the screen-owned headline.
-export const WARDROBE_ANCHOR = { landscape: { ax: 0.28, ay: 0.48 }, portrait: { ax: 0.5, ay: 0.25 } } as const;
+export const WARDROBE_ANCHOR = { landscape: { ax: 0.28, ay: 0.36 }, portrait: { ax: 0.5, ay: 0.25 } } as const;
 
 /** Ziel der Umkleide-Kamera für die aktuelle Ausrichtung: Figur links vom Panel (Querformat) bzw. oben über dem Sheet (Hochformat). */
-export function wardrobeTarget(portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head'): Camera {
+export function wardrobeTarget(portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait): Camera {
   // Center the lower silhouette and fit the full body-item envelope above the portrait sheet.
   if (focus === 'body') return { x, y: y + WARDROBE_BODY_BELOW_HEAD, zoom: WARDROBE_BODY_ZOOM, ax: portrait ? 0.5 : 0.28, ay: portrait ? 0.29 : 0.52 };
-  return { x, y, zoom: WARDROBE_ZOOM, ...(portrait ? WARDROBE_ANCHOR.portrait : WARDROBE_ANCHOR.landscape) };
+  // Only compact landscape needs extra sky space for its headline; desktop keeps its head framing.
+  const anchor = portrait ? WARDROBE_ANCHOR.portrait : { ...WARDROBE_ANCHOR.landscape, ay: compact ? 0.48 : WARDROBE_ANCHOR.landscape.ay };
+  return { x, y, zoom: WARDROBE_ZOOM, ...anchor };
 }
 
 /** Ausrichtung hat sich geändert (Resize/Rotation) bei offener Umkleide: ohne Tween auf das Ziel der neuen Ausrichtung. */
-export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head'): void {
-  const to = wardrobeTarget(portrait, x, y, focus);
+export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait): void {
+  const to = wardrobeTarget(portrait, x, y, focus, compact);
   if (st.t < st.dur) st.to = to;   // laufender Tween (Öffnen/Zurück): nur das Ziel tauschen, Fortschritt bleibt
   else setCameraTarget(st, to, 0);
 }

@@ -59,6 +59,7 @@ export interface WardrobeCameraDeps {
   /** x von Blob 0 (Umkleide-Fokus). */
   blobX(): number;
   isPortrait(): boolean;
+  isCompact(): boolean;
   reducedMotion(): boolean;
 }
 
@@ -77,10 +78,10 @@ export function createWardrobeCamera(d: WardrobeCameraDeps): WardrobeCamera {
       focus = nextFocus;
       const cam = d.camera, x = d.blobX();
       const natural: Camera = { x, y: headY, zoom: 1, ...naturalAnchor(x, headY) };
-      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus) : natural;
+      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact()) : natural;
       if (Object.keys(to).every(key => to[key as keyof Camera] === cam.to[key as keyof Camera])) return;
       setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
     },
-    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus); },
+    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus, d.isCompact()); },
   };
 }

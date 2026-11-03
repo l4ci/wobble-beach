@@ -4,7 +4,7 @@ import { PRESETS } from './presets';
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
-    for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]]) {
+    for (const [width, height, mobile, rows] of [[1280, 800, false, 8], [1024, 768, false, 8], [1024, 1366, false, 1], [393, 851, true, 1], [320, 568, true, 1], [844, 390, true, 1]] as const) {
       test(`wardrobe layout ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -16,20 +16,26 @@ for (const locale of ['de-DE', 'en-US']) {
         const layout = await page.evaluate(() => {
           const box = (e: Element) => e.getBoundingClientRect();
           const cats = [...document.querySelectorAll('.inv-cat')];
-          const title = box(document.querySelector('#inv-title') ?? document.querySelector('#m-title')!);
+          const sky = document.querySelector('#inv-title')!;
+          const title = box(getComputedStyle(sky).display === 'none' ? document.querySelector('#m-title')! : sky);
           const card = box(document.querySelector('#cardwrap')!);
           return { rows: new Set(cats.map(c => Math.round(box(c).top))).size,
             count: cats.length, titleOutside: title.right <= card.left || title.bottom <= card.top,
-            titleTop: title.top, titleBottom: title.bottom };
+            titleTop: title.top, titleBottom: title.bottom,
+            goldTop: box(document.querySelector('#inv-gold')!).top,
+            bodyTop: box(document.querySelector('.inv-body')!).top,
+            bodyBottom: box(document.querySelector('.inv-body')!).bottom };
         });
         console.log(`category rows ${locale} ${width}x${height}: ${layout.rows}; categories: ${layout.count}`);
-        expect(layout.rows).toBe(1);
+        expect(layout.rows).toBe(rows);
         expect(layout.count).toBe(8);
-        await expect(page.locator('#inv-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
-        expect(layout.titleOutside).toBe(true);
+        await expect(page.locator(mobile ? '#inv-title' : '#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
+        expect(layout.titleOutside).toBe(mobile);
         expect(layout.titleTop).toBeGreaterThanOrEqual(0);
         expect(layout.titleBottom).toBeLessThan(height);
-        await expect(page.locator('#m-inventory .actions #inv-gold')).toHaveText('130');
+        await expect(page.locator('#inv-gold')).toHaveText('130');
+        if (mobile) expect(layout.goldTop).toBeGreaterThan(layout.bodyBottom);
+        else expect(layout.goldTop).toBeLessThan(layout.bodyTop);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
         for (const category of await page.locator('.inv-cat').all()) {
           await category.click();
@@ -157,6 +163,9 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);
     expect(hat.x1 - hat.x0).toBeGreaterThan(80);
-    expect(hat.y0).toBeGreaterThan(hat.titleBottom + 8);
+    if (width === 1280) {
+      await expect(page.locator('#inv-title')).toBeHidden();
+      await expect(page.locator('#m-title')).toBeVisible();
+    } else expect(hat.y0).toBeGreaterThan(hat.titleBottom + 8);
   });
 }

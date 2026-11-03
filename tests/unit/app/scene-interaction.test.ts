@@ -41,13 +41,14 @@ describe('sceneClick', () => {
 describe('WardrobeCamera', () => {
   const mkCam = (portrait: boolean, reduced: boolean) => {
     const camera = createCameraState();
-    return { camera, w: createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, reducedMotion: () => reduced }) };
+    return { camera, w: createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, isCompact: () => portrait, reducedMotion: () => reduced }) };
   };
   it('focus(true) zoomt auf den Kopf, ohne Bewegungsreduktion als Tween', () => {
     const { camera, w } = mkCam(false, false);
     w.focus(true);
     expect(camera.to.zoom).toBeGreaterThan(1);
     expect(camera.dur).toBeGreaterThan(0);
+    expect(camera.to.ay, 'desktop keeps its original head close-up').toBe(0.36);
   });
   it('mit reduzierter Bewegung springt die Kamera sofort', () => {
     const { camera, w } = mkCam(false, true);
@@ -88,7 +89,7 @@ describe('WardrobeCamera', () => {
   it.each([false, true])('rotation preserves body framing (reduced motion: %s)', reduced => {
     const camera = createCameraState();
     let portrait = false;
-    const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, reducedMotion: () => reduced });
+    const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => portrait, isCompact: () => portrait, reducedMotion: () => reduced });
     w.focus(true, 'body');
     stepCamera(camera, 100);
     portrait = true;
@@ -102,6 +103,19 @@ describe('WardrobeCamera', () => {
     w.focus(true);
     stepCamera(camera, 350);
     expect(camera.cur).toMatchObject({ y: 407, zoom: 5.5 });
+  });
+
+  it('only compact landscape reserves headline space and resize restores desktop framing', () => {
+    const camera = createCameraState();
+    let compact = true;
+    const w = createWardrobeCamera({ camera, blobX: () => 200, isPortrait: () => false, isCompact: () => compact, reducedMotion: () => true });
+    w.focus(true);
+    expect(camera.cur.ay).toBe(0.48);
+    compact = false;
+    w.reorient();
+    expect(camera.cur.ay).toBe(0.36);
+    w.focus(true, 'body');
+    expect(camera.cur).toMatchObject({ y: 452, zoom: 3.3, ay: 0.52 });
   });
 
 });

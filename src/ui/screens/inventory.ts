@@ -15,11 +15,12 @@ import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
       <h1 class="inv-title" id="inv-title" data-i18n="screens.title.wardrobe"></h1>
+      <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
       <div class="inv-body">
         <div class="inv-cats" id="inv-cats"></div>
         <div class="inv-grid" id="inv-grid"></div>
       </div>
-      <div class="actions"><div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div><button id="inv-back" class="primary" data-i18n="screens.inv.back"></button></div>
+      <div class="actions"><button id="inv-back" class="primary" data-i18n="screens.inv.back"></button></div>
       <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
     </div>`;
 
@@ -86,6 +87,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   let cat: ItemSlot = 'head-top';   // Screen-lokaler Zustand (D28)
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
+  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
   function tileHtml(tile: Tile): string {
     const dots = tile.swatches.map(w => {
@@ -99,6 +101,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       (dots ? `<div class="inv-dots">${dots}</div>` : '') + `</div>`;
   }
   function render(): void {
+    title();
     const p = s.profile; if (!p) return;
     const st = s.stats[p.id], skin = preview ? withItem(p.skin, preview) : p.skin;
     $('inv-gold').textContent = String(st?.gold ?? 0);
@@ -125,7 +128,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory');
+    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory'); title();
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
