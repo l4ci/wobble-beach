@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/logo.png" alt="Wobble Beach" width="373"></p>
+
 # Wobble Beach
 
 Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus einer Einzeldatei (`legacy/Wobble Beach.html`), die als Referenz für den visuellen Test erhalten bleibt.

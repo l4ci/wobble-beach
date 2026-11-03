@@ -7,6 +7,7 @@ import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
+import { LOGO_HTML, bindLogoSpin } from '../components/logo';
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -15,7 +16,7 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
 }
 
 const HTML = `<div id="m-step1" hidden>
-    <div class="logo head fly">Wobble<br>Beach<small data-i18n="menu.main.tagline"></small></div>
+    ${LOGO_HTML}
     <div class="stack">
       <button class="pfpill fly" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
@@ -41,6 +42,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
+  bindLogoSpin(el);
   $('m-playbig').addEventListener('click', () => { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); });
   el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.quick === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
