@@ -9,7 +9,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordForfeitSide, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, gameAwards, matchRewardsAllowed, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -146,7 +146,10 @@ function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.
 /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
 function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) => void): void {
   const st = statsOf(p), before = achTiers(st);
+  const rewardsAllowed = playedRules().rewardsAllowed, { xp, gold } = st;
   mutate(st);
+  // Keep statistics and achievement eligibility, but fence indirect awards before persisting.
+  if (!rewardsAllowed) { st.xp = xp; st.gold = gold; }
   saveStatsOf(p.id);
   // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`)
   const show = () => visibleFeatures(S).achievements;
@@ -176,10 +179,10 @@ export function secret(key: string, n = 1): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
-function playedRules(): { turbo: boolean; setsMode: 1 | 3 } {
-  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode };
+function playedRules(): { turbo: boolean; setsMode: 1 | 3; rewardsAllowed: boolean } {
+  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode, rewardsAllowed: true };
   const r = S.online.rules;
-  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1 };
+  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1, rewardsAllowed: matchRewardsAllowed(r) };
 }
 
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
@@ -194,7 +197,7 @@ export function recordProfileForfeit(winIdx: number): void {
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
+  const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]) : [null, null];
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], award = awards[i]; if (!p) continue;

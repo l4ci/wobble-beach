@@ -1,8 +1,13 @@
-import type { GameMode } from '../config/rules';
+import type { GameMode, RuleInputs } from '../config/rules';
 import { BOT_FACTOR, GOLD_PER_WIN, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SERIES_BONUS, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
+
+/** Only Custom online games suspend rewards; offline modes retain their existing economy. */
+export function matchRewardsAllowed(r: Pick<RuleInputs, 'mode' | 'custom'>): boolean {
+  return r.mode !== 'online' || !r.custom.on;
+}
 
 export interface Award {
   gold: number; xp: number;

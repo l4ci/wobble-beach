@@ -6,6 +6,7 @@ import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
 import { t } from '../../i18n';
+import { matchRewardsAllowed } from '../../profile/economy';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
 
@@ -20,9 +21,10 @@ const HTML = `<div id="m-online" hidden>
       </div>
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
+        <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"><button class="chip" type="button"></button><button class="chip" type="button"></button></span></div>
+        <div class="olreward" id="ol-rewards" role="status" hidden></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="ol-speed"></span></div>
         <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="ol-sets"></span></div>
-        <div class="row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="ol-rules"></span></div>
         <div id="ol-custom"></div>
         <button class="go" id="ol-create" data-i18n="online.create.go"></button>
       </div>
@@ -52,10 +54,25 @@ export function mountOnlineLobby(root: HTMLElement, ctx: UiContext): ScreenHandl
   const code = $('ol-code') as HTMLInputElement, join = $('ol-join') as HTMLButtonElement;
   const custom = rules.custom;
 
+  // Keep these controls mounted: rebuilding chips would remove keyboard focus.
+  const modeButtons = [...$('ol-rules').querySelectorAll('button')];
+  modeButtons.forEach((button, i) => button.addEventListener('click', () => {
+    custom.on = i === 1;
+    render();
+  }));
+
   function render(): void {
+    modeButtons.forEach((button, i) => {
+      const selected = custom.on === (i === 1);
+      button.textContent = t(i === 1 ? 'menu.setup.custom' : 'menu.setup.standard');
+      button.classList.toggle('on', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    const notice = $('ol-rewards');
+    notice.hidden = matchRewardsAllowed(rules);
+    notice.textContent = t('online.rewards.none');
     chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
     chips($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], rules.setsMode, v => { rules.setsMode = v; });
-    chips($('ol-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, label: t('menu.setup.custom') }], custom.on, v => { custom.on = v; });
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;
