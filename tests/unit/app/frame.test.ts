@@ -8,6 +8,50 @@ import { seededRng } from '../../../src/sim/rng';
 import { IDLE_FRAME } from '../../../src/net/lockstep';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { handChannel } from '../net/fake-channel';
+import type { ColorName } from '../../../src/data/colors';
+import { normProfile } from '../../../src/storage/profile-codec';
+import { applyColors } from '../../../src/game/session';
+
+it('previews onboarding color through the renderer without changing an existing profile or match', () => {
+  vi.stubGlobal('Path2D', class { ellipse() {} });
+  const rng = seededRng(1);
+  const app = createAppState({ rng, ballStyleCount: 1 });
+  const s = app.session;
+  s.profile = normProfile({ name: 'Existing', color: 'Blau' }, () => 'existing')!;
+  s.profiles = [s.profile]; s.playerColor = 'Blau';
+  applyColors(app, false, rng);
+  const before = structuredClone({ profile: s.profile, profiles: s.profiles, playerColor: s.playerColor, resolvedColor: s.resolvedColor, match: s.match });
+  const fills: unknown[] = [];
+  const ctx = new Proxy({ canvas: { width: 1000, height: 600 }, fillStyle: '' }, {
+    get(target, key) {
+      if (key in target) return Reflect.get(target, key);
+      if (key === 'fill') return () => fills.push(target.fillStyle);
+      if (key === 'measureText') return (text: string) => ({ width: text.length * 8 });
+      if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
+      return () => {};
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  let screen = 'm-onboard';
+  let preview: ColorName | null = 'Orange';
+  const deps = {
+    app, ctx, visibleScreen: () => screen, onboardingColor: () => preview,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME] as const, look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  };
+  const frame = createFrame(deps);
+  frame.draw();
+  expect(fills, 'opening must show draft Orange instead of saved Blue').toContain('#ff7a1a');
+  preview = 'Pink'; fills.length = 0; frame.draw();
+  expect(fills).toContain('#ff4fa3');
+  expect(s).toMatchObject(before);
+  screen = 'm-settings'; fills.length = 0; frame.draw();
+  expect(fills).toContain('#2f8cff');
+  expect(fills).not.toContain('#ff4fa3');
+  screen = 'm-onboard'; preview = null; fills.length = 0; frame.draw();
+  expect(fills).toContain('#2f8cff');
+  preview = 'Pink'; s.match.phase = 'play'; fills.length = 0; frame.draw();
+  expect(fills).not.toContain('#ff4fa3');
+});
 
 it('draws the online preview world and the confirmed score through the real renderer', () => {
   vi.stubGlobal('Path2D', class { ellipse() {} });

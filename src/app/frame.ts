@@ -6,6 +6,7 @@ import { resetCamera, stepCamera } from '../game/camera';
 import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
+import { COLORS, type ColorName } from '../data/colors';
 import { visibleFeatures, shownLevels } from '../profile/features';
 import { mathRng } from '../sim/rng';
 import { updateParticles } from '../fx/particles';
@@ -25,6 +26,8 @@ export interface FrameDeps {
   app: AppState;
   /** Sichtbarer Screen (oder undefined im Match). */
   visibleScreen(): string | null;
+  /** Local onboarding draft, read only while its screen is visible. */
+  onboardingColor?(): ColorName | null;
   input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
   sinks: EffectSinks;
   /** Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen. */
@@ -53,8 +56,15 @@ export function createFrame(d: FrameDeps) {
     });
   }
   function buildScene(): Scene {
+    let shownMatch = S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match;
+    const preview = match.phase === 'menu' && d.visibleScreen() === 'm-onboard' ? d.onboardingColor?.() : null;
+    if (preview) {
+      const [color, light] = COLORS[preview];
+      // Copy presentation data only: language/chip saves must never persist the draft color.
+      shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], color, light }, shownMatch.blobs[1]] };
+    }
     return {
-      view, match: S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match,
+      view, match: shownMatch,
       resultMatch: S.mode === 'online' ? match : undefined, rng: mathRng, fx, daytime: S.daytime, ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },
