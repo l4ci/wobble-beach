@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
 import { QuotaError, type DocKey, type SyncDoc } from '../store';
+import { AccountSaveError } from '../account-save-store';
 
 const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
@@ -49,6 +50,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
     catch (e) {
       // Storage bound reached: nothing of this push was stored. The client backs off and keeps its local data.
       if (e instanceof QuotaError) return reply.code(507).send({ error: 'quota' });
+      if (e instanceof AccountSaveError) return reply.code(409).send({error:e.code});
       throw e;
     }
     const out: PushReply = { accepted: res.accepted, rejected: res.rejected, invalid };
@@ -62,6 +64,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
     const since = raw === undefined ? 0 : CURSOR.test(raw) ? Number(raw) : NaN;
     // Safe integer only: anything past 2^53 cannot be represented exactly and would overflow the bigint comparison.
     if (!Number.isSafeInteger(since)) return reply.code(400).send({ error: 'bad since' });
-    return store.since(device, since, PULL_LIMIT);
+    try { return await store.since(device, since, PULL_LIMIT); }
+    catch(e) { if(e instanceof AccountSaveError)return reply.code(409).send({error:e.code});throw e; }
   });
 }

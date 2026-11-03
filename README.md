@@ -87,6 +87,79 @@ git pull && docker compose -f deploy/docker-compose.yml up -d --build
 
 Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
 
+## Optionale Spielerkonten
+
+Im Cloud-Build erscheint unter **Einstellungen → Konto** die Anmeldung per E-Mail-Link. Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
+
+Der SMTP-Adapter benötigt `PUBLIC_ORIGIN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` und `SMTP_FROM` (siehe `deploy/.env.example`). Port 587 verwendet verpflichtendes STARTTLS, Port 465 implizites TLS; Zertifikatsprüfung bleibt aktiv. Ohne Mailkonfiguration bleiben Gastspiel und Geräte-Sicherung verfügbar, der Kontodienst meldet fehlende Verfügbarkeit. Geheimnisse gehören ausschließlich in die Deployment-Umgebung. Keine Token, Links oder Zugangsdaten in Betriebslogs kopieren.
+
+Beispiel für [Resend SMTP](https://resend.com/docs/send-with-smtp), nachdem die Domain verifiziert wurde: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_SECURE=1`, `SMTP_USER=resend`, `SMTP_FROM="Wobble Beach <login@wobble-beach.fun>"`. Als `SMTP_PASS` dient ein eigener API-Key mit **Sending access**, auf die verifizierte Domain beschränkt. Den Schlüssel ausschließlich in die Server-Umgebung eintragen, niemals ins Repository. Dass die Domain bei Resend hinzugefügt wurde, bestätigt weder ihre Verifikation noch Schlüssel, Serverkonfiguration oder Zustellung. Aktueller Aktivierungsstand: `SMTP_PASS` wurde durch den Betreiberfluss in `eve:/srv/wobble-beach/repo/deploy/.env` mit Dateimodus 600 hinterlegt. Sonstige SMTP-Einstellungen, Neustart und Versand sind damit nicht erfolgt. Die laufende äußere `/srv/wobble-beach/compose.yaml` bindet diese Datei derzeit nicht über `env_file` ein: vor Aktivierung die tatsächlich verwendeten Compose-Dateien und die Übergabe der SMTP-Variablen an den API-Container prüfen. Die Repository-Beispielkonfiguration beweist diese Verbindung nicht. Dabei keine expandierten Secrets ausgeben. Domain-Verifikation, Absender und produktive Zustellung bleiben ungeprüft; das Beispiel führt keinen Versand aus.
+
+Vor Aktivierung mit dem tatsächlichen Versanddienst Verbindung und Authentifizierung prüfen, danach eine kontrollierte Testmail an ein eigenes Postfach senden und den Link in einem zweiten Browser bestätigen. Eine erfolgreiche SMTP-Verbindungsprüfung allein beweist weder Absenderfreigabe noch Zustellung. Die Repository-Tests verwenden einen lokalen SMTP-Empfänger; produktiver Versand ist ohne reale Deployment-Konfiguration **nicht verifiziert**.
+
+Konten speichern E-Mail-Adresse, interne Konto-ID, serverseitige Rolle sowie Token-/Sitzungsmetadaten. Spielprofile bleiben von der Kontoidentität getrennt. Der Betreiber muss den tatsächlich eingesetzten Maildienst und dessen Aufbewahrung sowie die eigene Infrastruktur-Backupregelung dokumentieren; das Repository legt keinen Dienst und keine externe Aufbewahrungsfrist fest. Abgelaufene Authentifizierungsdaten werden entsprechend ihrem technischen Lebenszyklus bereinigt. Keine erfundenen Fristen oder Zusagen zur sofortigen Löschung externer Logs.
+
+Beim Verbinden zeigt die Kontoansicht die lokale Profilsammlung, die bisherige Geräte-Sicherung und den Kontostand. Unterschiedliche Ausgangsstände bleiben vor der ausdrücklichen Auswahl als benannte Wiederherstellungssicherungen erhalten. Die Sammlung umfasst Profile, Statistiken und Serien; Eingabepräferenzen und Einstellungen bleiben lokal pro Gerät und Konto. Gleichzeitige Änderungen führen erneut zur Auswahl. Eine ausgeschöpfte Sicherungsquote bricht die Auswahl ab, ohne einen Ausgangsstand zu ersetzen. Abmelden hält die lokale Kontokopie zurück; sie wird nicht als Gast-Sicherung hochgeladen. Auch konkurrierende abgeschlossene Spiele in mehreren Tabs desselben Browsers bleiben als getrennte lokale Sammlungen erhalten. Die Kontoansicht zeigt diese zur ausdrücklichen Auswahl; vor der Auswahl werden alle Varianten als Kontosicherungen gespeichert. Statistiken und Belohnungen werden dabei nicht addiert. Scheitert das Sichern, bleiben die lokalen Alternativen bestehen.
+
+Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückliche Bestätigung. Sie entfernt Konto, Sitzungen, offene Anmeldelinks und alle verknüpften Anwendungs-Cloud-Sicherungen einschließlich Wiederherstellungssicherungen. Lokale Kopien bleiben spielbar, die automatische Cloud-Sicherung bleibt abgeschaltet. Auch ein später wieder online gehendes Gerät darf seinen widerrufenen Geräteschlüssel nicht durch automatische Neuregistrierung ersetzen. Eine erneute Cloud-Aktivierung erfordert eine bewusste Nutzeraktion. Infrastrukturbackups und Versanddienstlogs liegen außerhalb dieser Anwendungstransaktion; deren reale Aufbewahrung ist vor Aktivierung zu dokumentieren.
+
+Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über eine neue E-Mail-Anmeldung, **Cloud ausdrücklich erneut verbinden** und die anschließende Spielstandauswahl. Auch bei gleicher E-Mail-Adresse entsteht eine neue Konto-ID. Ein anonymer Cloud-Neustart nach Kontolöschung wird derzeit nicht angeboten; lokales Gastspiel und die Sicherung zuvor nie verknüpfter Gastgeräte bleiben verfügbar.
+
+### Separates Löschjournal und Wiederherstellung
+
+Der API-Container benötigt `DELETION_JOURNAL_PATH` auf einem eigenen dauerhaften Volume. Die Beispiel-Compose mountet `deletions` unter `/var/lib/wobble-deletions`, getrennt von `pgdata`. Das Journal enthält ausschließlich interne Konto-IDs und widerrufene Geräte-Tokenhashes, keine E-Mail-Adressen oder Spielstände. Ein Löschintent wird vor der Datenbanklöschung angehängt und per `fsync` gesichert. Beim Start wird das aktuelle Journal erneut auf die Datenbank angewandt, bevor Cloud/Auth erreichbar werden.
+
+Einmalig bei der ersten kontrollierten Einrichtung, bevor Cloud/Auth aktiviert werden:
+
+```sh
+docker compose -f deploy/docker-compose.yml build api
+docker compose -f deploy/docker-compose.yml run --rm --no-deps api pnpm journal:init
+# Falls die API bereits mit gesperrter Cloud läuft: nach erfolgreicher Einrichtung neu starten.
+docker compose -f deploy/docker-compose.yml restart api
+```
+
+Der Initialisierungsbefehl überschreibt keine vorhandene Datei. Spätere Starts legen ein fehlendes Journal niemals automatisch neu an. Bei fehlendem, unlesbarem oder beschädigtem Journal bleiben Cloud/Auth gesperrt; lokales Spielen ist weiterhin möglich. Liveness allein bestätigt keine Cloud-Bereitschaft. Die tatsächliche produktive Compose-Datei muss denselben dauerhaften Mount und Pfad bereitstellen; die Repository-Vorlage ist kein Nachweis der laufenden Serverkonfiguration.
+
+Eine einzelne Anfrage ohne Cookie an `/api/account` prüft die Sperre ohne Mailversand: `401` bedeutet, dass die Authentifizierungsroute erreichbar ist, `503` bedeutet weiterhin nicht verfügbar. Das prüft weder SMTP-Zustellung noch Dateninhalte. Nicht als eng getakteten Monitor verwenden; die Route besitzt ein Anfragelimit.
+
+Eine bereits autorisierte, unterbrochene Löschung sperrt das betroffene Konto dauerhaft gegen weitere Änderungen, bis die Wiederanlaufbereinigung abgeschlossen ist. Diese Sperre übersteht auch einen fehlgeschlagenen Datenbank-Commit und verhindert, dass ein zweiter API-Prozess den Kontostand wieder freigibt. Beim Wiederanlauf werden solche Löschungen mit dem vorhandenen Journal abgeschlossen. Eine Löschung wird erst nach dauerhaftem Journaleintrag und erfolgreicher Datenbankbereinigung als erfolgreich bestätigt.
+
+Anmeldelinks besitzen bereits bei Ausstellung eine interne, noch nicht aktivierte Konto-ID. Erst die ausdrückliche Bestätigung aktiviert das Konto. Dadurch kann das aktuelle Löschjournal auch einen Datenbankstand vor der ersten Bestätigung sicher bereinigen. Migration 005 entwertet ältere Links ohne solche Eigentümerbindung; betroffene Spieler fordern einen neuen Link an. Bei alten SQL-Sicherungen deshalb die Migrationen vor Journal-Wiederholung und Freigabe von Cloud/Auth ausführen, wie beim normalen Produktionsstart.
+
+Vor einem Datenbank-Restore Cloud/Auth vom Verkehr nehmen, die Anwendung stoppen und das **aktuelle** externe Journal erhalten. Nur die Datenbank zurückspielen, anschließend mit dem aktuellen Journal starten und erfolgreiche Bereinigung prüfen, bevor der Verkehr zurückkehrt. Das Journal nie zusammen mit einem älteren Datenbankstand zurückrollen. Fehlende oder beschädigte Journale verlangen kontrollierte Wiederherstellung aus dem neuesten dauerhaften Stand; keine leere Ersatzdatei anlegen und keine unvollständige Zeile still abschneiden. Gleichzeitiger Verlust oder Rückrollback von Datenbank und Journal ist nicht automatisch erkennbar und durch diese Wiederherstellung nicht abgesichert.
+
+Nach Kontoschreibvorgängen ist ein altes Programm-Image allein kein sicherer Daten-Rollback. Konto-Routen sperren und die zusätzlichen Tabellen/Sicherungen erhalten, statt sie zu löschen. Das Löschjournal wird als dauerhafte Widerrufsinformation aufbewahrt; es verspricht keine sofortige Entfernung unbekannter Infrastrukturbackups oder Providerlogs.
+
+Betriebsprüfungen im konfigurierten API-Container (keine Zugangsdaten auf der Kommandozeile):
+
+```sh
+docker compose -f deploy/docker-compose.yml exec api pnpm mail:check
+docker compose -f deploy/docker-compose.yml exec api pnpm mail:check eigenes-postfach@example.org
+docker compose -f deploy/docker-compose.yml exec api pnpm account:role <Konto-UUID> admin
+# Rücknahme: derselbe Befehl mit player; Rollenänderungen widerrufen alle Sitzungen.
+```
+
+Reproduzierbare isolierte Prüfung (Port aus dem Workerblock verwenden):
+
+```sh
+docker run --rm -d --name wobble-accounts-pg-w2 \
+  -e POSTGRES_USER=wobble_test -e POSTGRES_PASSWORD=wobble_test \
+  -e POSTGRES_DB=wobble_test_w2 -p 127.0.0.1:20410:5432 postgres:16-alpine
+docker exec wobble-accounts-pg-w2 pg_isready -U wobble_test -d wobble_test_w2
+DATABASE_URL=postgres://wobble_test:wobble_test@127.0.0.1:20410/wobble_test_w2 \
+RESTORE_PG_CONTAINER=wobble-accounts-pg-w2 \
+  pnpm -F @wobble/server test:int
+SMTP_TEST_PORT=20402 pnpm -F @wobble/server exec vitest run test/smtp.test.ts
+VITE_API_ORIGIN=/api pnpm exec vite build --config tests/accounts/vite.config.ts
+PORT=20400 ACCOUNT_TEST_BUILD=tests/visual/__out__/accounts \
+  pnpm exec playwright test --config tests/accounts/playwright.config.ts
+docker stop wobble-accounts-pg-w2
+```
+
+Diese Datenbank ist ausschließlich für Tests: Integrationstests löschen ihre Anwendungstabellen. Die Zugangsdaten oben sind wegwerfbare Testwerte. Erst nach erfolgreicher Bereitschaftsprüfung testen.
+
+`RESTORE_PG_CONTAINER` aktiviert zusätzlich den echten SQL-Backup-/Restore-Test mit `pg_dump` und `psql` aus diesem Container. Er erstellt eine weitere isolierte Datenbank, spielt einen Stand vor der Kontolöschung zurück, wendet das aktuelle externe Journal über die produktive Startprüfung an und prüft erneut Widerruf und Entfernung der Cloud-Daten. Die zusätzliche Datenbank und das Testjournal werden anschließend entfernt; keine Produktionsdatenbank verwenden.
+
 ## Doku
 
 - Design-Spec: [docs/superpowers/specs/2026-11-01-modular-refactor-design.md](docs/superpowers/specs/2026-11-01-modular-refactor-design.md)

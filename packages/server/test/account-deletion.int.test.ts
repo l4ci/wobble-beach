@@ -1,0 +1,179 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import type pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp, type AppDeps } from '../src/app';
+import { createPool, migrate } from '../src/db';
+import { pgStore, type PgStoreOptions } from '../src/pg-store';
+import { pgAuthStore, type PgAuthStoreOptions } from '../src/pg-auth-store';
+import { loadAuthPolicy } from '../src/auth-config';
+import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-journal';
+import { fileDeletionJournal, type DeletionHooks } from '../src/deletion-store';
+import { prepareCloud } from '../src/cloud-startup';
+import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
+import { collection } from './account-saves-contract';
+const origin='https://wobble-beach.fun';const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+let pool:pg.Pool;const apps:Awaited<ReturnType<typeof buildApp>>[]=[];const dirs:string[]=[];
+beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
+afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));await Promise.all(dirs.splice(0).map(dir=>rm(dir,{recursive:true,force:true})));await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');});
+afterAll(async()=>{await pool.end();});
+const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(r=>{resolve=r;});return {promise,resolve};};
+async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hooks?:DeletionHooks}={}){
+ await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
+ const dir=await mkdtemp(join(tmpdir(),'wobble-pg-delete-w2-'));dirs.push(dir);const path=join(dir,'journal');await initializeDeletionJournal(path);
+ const store=pgStore(pool,options.store);const auth=pgAuthStore(pool,options.auth);let now=1000;
+ await auth.issue({hash:hash('first-link'),email:'p@example.com',accountId:null,expiresAt:1000000},now);
+ await auth.issue({hash:hash('precreation-unused'),email:'p@example.com',accountId:null,expiresAt:1000000},now);
+ const secret='session-one';const csrf=hash('csrf:'+secret);
+ const account=(await auth.redeem(hash('first-link'),{hash:hash(secret),csrfHash:hash(csrf),now,idleMs:100000,absoluteMs:200000}))!;
+ const proof:AccountProof={accountId:account.accountId,sessionHash:hash(secret),now:()=>now};
+ const first=await store.createDevice(hash('device-one'));await store.upsert(first,collection(1));await store.accounts.select(proof,first,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);
+ const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
+ const unrelated=await store.createDevice(hash('unrelated'));await store.upsert(unrelated,collection(9));
+ await auth.issue({hash:hash('bound-unused'),email:'p@example.com',accountId:account.accountId,expiresAt:1000000},now);
+ // Historical ownerless grants are invalidated by migration; this remaining grant has its original owner.
+ await pool.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch) VALUES($1,$2,$3,$4,0)',[hash('legacy-null-unused'),'p@example.com',account.accountId,1000000]);
+ await auth.issueDeletion(hash('delete-spare'),proof,1000000);await auth.issueDeletion(hash('delete-token'),proof,1000000);
+ const mails:string[]=[];
+ const headers={origin,cookie:'wobble_session='+secret,'x-csrf-token':csrf,authorization:'Bearer device-one'};
+ let primary=true;
+ const makeApp=async(db=pool,hooks:DeletionHooks={})=>{
+  const initial=primary&&db===pool;primary=false;
+  const deps:AppDeps={store:initial?store:pgStore(db),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...hooks},auth:{store:initial?auth:pgAuthStore(db),now:()=>now,policy:loadAuthPolicy({AUTH_REQUESTS_PER_IP:'100',AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_IP:'1000',AUTH_SESSION_PER_SESSION:'1000'}),mailer:{async sendLogin(_email,link){mails.push(link);}}}};
+  const app=await buildApp(deps);apps.push(app);return app;
+ };
+ const app=await makeApp(pool,options.hooks);
+ const remove=()=>app.inject({method:'POST',url:'/account/delete',headers,payload:{token:'delete-token',confirm:true}});
+ return {app,makeApp,store,auth,path,dir,proof,first,second,unrelated,headers,mails,remove,advance:(n:number)=>{now+=n;}};
+}
+async function assertPurged(db:pg.Pool,id:string):Promise<void>{
+ for(const table of ['accounts','account_collections','account_snapshots','account_sessions','account_deletion_grants','pending_account_deletions']){
+  const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
+ }
+ expect((await db.query("SELECT count(*)::int AS n FROM account_login_grants WHERE email='p@example.com'")).rows[0].n).toBe(0);
+ expect((await db.query('SELECT count(*)::int AS n FROM devices WHERE secret_hash=ANY($1::text[])',[[hash('device-one'),hash('device-two')]])).rows[0].n).toBe(0);
+ expect((await db.query('SELECT count(*)::int AS n FROM docs d JOIN devices v ON v.id=d.device_id WHERE v.secret_hash=ANY($1::text[])',[[hash('device-one'),hash('device-two')]])).rows[0].n).toBe(0);
+ expect((await db.query('SELECT token_hash FROM revoked_device_tokens ORDER BY token_hash')).rows.map(r=>r.token_hash)).toEqual([hash('device-one'),hash('device-two')].sort());
+}
+describe('223 PostgreSQL deletion and replicas',()=>{
+ it('purges every account/cloud/auth scope and returns410 to both old clients while unrelated guests survive',async()=>{
+  const f=await fresh();expect((await f.remove()).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
+  for(const token of ['device-one','device-two'])for(const [method,url,payload]of [['GET','/sync',undefined],['POST','/sync',{docs:collection(5)}],['GET','/account/saves',undefined],['POST','/account/delete',{token:'delete-token',confirm:true}]] as const){const r=await f.app.inject({method,url,headers:{...f.headers,authorization:'Bearer '+token},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});}
+  expect(await f.auth.redeem(hash('precreation-unused'),{hash:hash('stolen-session'),csrfHash:'c',now:1000,idleMs:1000,absoluteMs:2000})).toBeNull();expect(await f.auth.redeem(hash('bound-unused'),{hash:hash('stolen-session'),csrfHash:'c',now:1000,idleMs:1000,absoluteMs:2000})).toBeNull();
+  expect((await f.store.since(f.unrelated,0,500)).docs).toEqual(collection(9));expect(await readDeletionJournal(f.path)).toEqual([{accountId:f.proof.accountId,deviceHashes:[hash('device-one'),hash('device-two')].sort()}]);
+ });
+ it('fences a second live replica while blocked after fsync and after failure, denying reads/writes/grants until replay',async()=>{
+  const entered=deferred(),release=deferred();const f=await fresh({hooks:{beforePurge:async()=>{entered.resolve();await release.promise;throw new Error('crash before purge');}}});
+  const pending=f.remove();await entered.promise;const replica=await f.makeApp();
+  for(const [method,url,payload]of [['GET','/account',undefined],['GET','/account/saves',undefined],['PUT','/account/saves',{collection:collection(8),revision:3}]] as const)expect((await replica.inject({method,url,headers:f.headers,...(payload?{payload}:{})})).statusCode).toBe(503);
+  expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);expect((await replica.inject({method:'POST',url:'/devices'})).statusCode).toBe(201);
+  let issued=false;const login=replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}}).then(r=>{issued=true;return r;});
+  await new Promise(r=>setTimeout(r,30));expect(issued).toBe(false);expect(f.mails).toHaveLength(0);release.resolve();expect((await pending).statusCode).toBe(503);expect((await login).statusCode).toBe(503);expect(f.mails).toHaveLength(0);
+  expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);expect((await pool.query('SELECT * FROM pending_account_deletions')).rowCount).toBe(1);
+  expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
+ });
+ it('retains a committed cross-replica fence when the purge transaction rolls back after data deletion',async()=>{
+  const f=await fresh({hooks:{beforePurgeCommit:async()=>{throw new Error('rollback after SQL deletes');}}});const before=(await pool.query('SELECT * FROM docs ORDER BY device_id,key')).rows;
+  expect((await f.remove()).statusCode).toBe(503);expect((await pool.query('SELECT * FROM docs ORDER BY device_id,key')).rows).toEqual(before);expect((await pool.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);
+  const replica=await f.makeApp();expect((await replica.inject({method:'PUT',url:'/account/saves',headers:f.headers,payload:{collection:collection(5),revision:3}})).statusCode).toBe(503);expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
+  expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);
+ });
+ it('replays safely after commit-before-response failure and keeps latest journal data outside DB state',async()=>{
+  const f=await fresh({hooks:{afterCommit:async()=>{throw new Error('lost reply');}}});expect((await f.remove()).statusCode).toBe(503);await assertPurged(pool,f.proof.accountId);
+  expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);
+  const replica=await f.makeApp();expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
+ });
+ it('serializes deletion with held account pushes and restore transactions',async()=>{
+  for(const operation of ['write','restore']){
+   const entered=deferred(),release=deferred();let hold=false;const f=await fresh({store:{beforeAccountCommit:async op=>{if(hold&&op===operation){entered.resolve();await release.promise;}}}});hold=true;
+   const work=operation==='write'?f.store.accounts.write(f.proof,f.first,collection(5),3,limits):f.store.accounts.restore(f.proof,f.first,(await f.store.accounts.snapshots(f.proof,f.first))[0].id,3,collection(5),limits);
+   await entered.promise;const deletion=f.remove();release.resolve();await work;expect((await deletion).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
+  }
+ });
+ it('includes a guest upload and membership link already in flight before the deletion fence',async()=>{
+  const entered=deferred(),release=deferred();let hold=false;const f=await fresh({store:{beforeCommit:async()=>{if(hold){entered.resolve();await release.promise;}}}});const third=await f.store.createDevice(hash('device-third'));hold=true;
+  const upload=f.store.upsert(third,collection(6));await entered.promise;
+  const link=f.store.accounts.select(f.proof,third,{local:collection(7),accountRevision:3,deviceRevision:1,choice:'account'},limits);
+  for(let attempts=0;attempts<100;attempts++){const waiting=await pool.query("SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE 'SELECT account_id,cloud_revision FROM devices%'");if(waiting.rowCount)break;if(attempts===99)throw new Error('link did not reach its device lock');await new Promise(r=>setTimeout(r,5));}
+  const deletion=f.remove();release.resolve();await upload;await link;expect((await deletion).statusCode).toBe(204);await expect(f.store.deviceBySecretHash(hash('device-third'))).rejects.toThrow('cloud-deleted');
+  expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);
+ });
+ it('serializes already-running login issuance/redemption, removing their new grants/sessions too',async()=>{
+  for(const operation of ['issue','redeem'] as const){
+   const entered=deferred(),release=deferred();let hold=false;const f=await fresh({auth:{beforeCommit:async op=>{if(hold&&op===operation){entered.resolve();await release.promise;}}}});hold=true;
+   const login=operation==='issue'?f.auth.issue({hash:hash('inflight-grant'),email:'p@example.com',accountId:f.proof.accountId,expiresAt:1000000},1000):f.auth.redeem(hash('bound-unused'),{hash:hash('inflight-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000});
+   await entered.promise;const deletion=f.remove();release.resolve();await login;expect((await deletion).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
+   expect(await f.auth.redeem(hash('inflight-grant'),{hash:hash('later-session'),csrfHash:'c',now:1000,idleMs:1000,absoluteMs:2000})).toBeNull();expect(await f.auth.session(hash('inflight-session'),1000,1000)).toBeNull();
+  }
+ });
+ it('rechecks a pending fence after an auth session read waited on the confirmation transaction',async()=>{
+  const f=await fresh();const blocker=await pool.connect();await blocker.query('BEGIN');
+  await blocker.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[f.proof.accountId]);await blocker.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 FOR UPDATE',[f.proof.sessionHash]);
+  await blocker.query('INSERT INTO pending_account_deletions(account_id,device_hashes) VALUES($1,$2)',[f.proof.accountId,[hash('device-one'),hash('device-two')]]);
+  let settled=false;const pending=f.app.inject({url:'/account',headers:{cookie:f.headers.cookie}}).then(r=>{settled=true;return r;});
+  await new Promise(r=>setTimeout(r,30));expect(settled).toBe(false);await blocker.query('COMMIT');blocker.release();expect((await pending).statusCode).toBe(503);
+  expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);
+ });
+ it('keeps production cloud/auth closed for missing or corrupt journals without creating a replacement',async()=>{
+  const f=await fresh();expect(await prepareCloud(pgStore(pool),join(f.dir,'missing'))).toBe(false);
+  const ready=false;const app=await buildApp({store:pgStore(pool),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),cloudReady:()=>ready});apps.push(app);
+  for(const [method,url]of [['POST','/devices'],['GET','/sync'],['GET','/account']]as const)expect((await app.inject({method,url})).statusCode).toBe(503);expect((await app.inject({url:'/unknown'})).statusCode).toBe(404);
+ });
+});
+
+describe('223 real PostgreSQL snapshot restore with external journal',()=>{
+ it.runIf(!!process.env.RESTORE_PG_CONTAINER)('revokes both preconfirmation links after actual SQL restore without retaining the deleted email',async()=>{
+  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
+  const dir=await mkdtemp(join(tmpdir(),'wobble-preconfirmation-w2-'));dirs.push(dir);const path=join(dir,'journal');await initializeDeletionJournal(path);
+  const auth=pgAuthStore(pool);const email='preconfirmation@example.com';const tokens=['first-preconfirmation','unused-preconfirmation'];
+  for(const token of tokens)await auth.issue({hash:hash(token),email,accountId:null,expiresAt:1000000},1000);
+  expect(await auth.accountByEmail(email)).toBeNull();
+  const container=process.env.RESTORE_PG_CONTAINER!;const source=new URL(process.env.DATABASE_URL!);const user=decodeURIComponent(source.username);
+  const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',decodeURIComponent(source.pathname.slice(1)),'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});
+  const account=(await auth.redeem(hash(tokens[0]),{hash:hash('preconfirmation-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000}))!;
+  const proof:AccountProof={accountId:account.accountId,sessionHash:hash('preconfirmation-session'),now:()=>1000};
+  await auth.issueDeletion(hash('preconfirmation-delete'),proof,1000000);
+  await pgStore(pool).deletions.delete(proof,hash('preconfirmation-delete'),fileDeletionJournal(path));
+  expect(await readDeletionJournal(path)).toEqual([{accountId:account.accountId,deviceHashes:[]}]);
+  expect(await readFile(path,'utf8')).not.toContain(email);
+  const database='wobble_preconfirmation_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);let restored:pg.Pool|undefined;
+  try{
+   execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
+   const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
+   expect((await restored.query('SELECT * FROM account_sessions')).rowCount).toBe(0);
+   expect((await restored.query('SELECT * FROM account_login_grants WHERE email=$1',[email])).rowCount).toBe(2);
+   expect(await prepareCloud(pgStore(restored),path)).toBe(true);
+   expect((await restored.query('SELECT * FROM account_login_grants WHERE email=$1',[email])).rowCount).toBe(0);
+   expect((await restored.query('SELECT * FROM accounts WHERE email=$1',[email])).rowCount).toBe(0);
+   const recoveredAuth=pgAuthStore(restored);
+   for(const token of tokens)expect(await recoveredAuth.redeem(hash(token),{hash:hash('revived-'+token),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000})).toBeNull();
+   await recoveredAuth.issue({hash:hash('explicit-new-link'),email,accountId:null,expiresAt:1000000},1000);
+   expect(await recoveredAuth.accountByEmail(email)).toBeNull();
+   const replacement=(await recoveredAuth.redeem(hash('explicit-new-link'),{hash:hash('new-session'),csrfHash:'c',now:1000,idleMs:100000,absoluteMs:200000}))!;
+   expect(replacement.accountId).not.toBe(account.accountId);expect(replacement.isAdmin).toBe(false);
+  }finally{await restored?.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+ },60000);
+
+ it.runIf(!!process.env.RESTORE_PG_CONTAINER)('restores actual pg_dump bytes into a fresh database, then production replay purges old credentials and every cloud copy',async()=>{
+  const f=await fresh();const container=process.env.RESTORE_PG_CONTAINER!;const source=new URL(process.env.DATABASE_URL!);const sourceDb=decodeURIComponent(source.pathname.slice(1));const user=decodeURIComponent(source.username);
+  const snapshot=execFileSync('docker',['exec',container,'pg_dump','-U',user,'-d',sourceDb,'--no-owner','--no-privileges'],{encoding:'utf8',maxBuffer:16*1024*1024});
+  expect(snapshot).toContain(f.proof.accountId);expect((await f.remove()).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
+  const database='wobble_restore_'+randomBytes(6).toString('hex')+'_w2';await pool.query(`CREATE DATABASE ${database}`);let restored:pg.Pool|undefined;
+  try{
+   execFileSync('docker',['exec','-i',container,'psql','-U',user,'-d',database,'-v','ON_ERROR_STOP=1'],{input:snapshot,encoding:'utf8',maxBuffer:16*1024*1024});
+   const url=new URL(source);url.pathname='/'+database;restored=createPool(url.toString());
+   expect((await restored.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);expect((await restored.query('SELECT * FROM account_snapshots')).rowCount).toBeGreaterThan(0);expect((await restored.query('SELECT * FROM account_deletion_grants')).rowCount).toBeGreaterThan(0);
+   const recoveredStore=pgStore(restored);expect(await prepareCloud(recoveredStore,join(f.dir,'missing-latest-journal'))).toBe(false);
+   expect(await prepareCloud(recoveredStore,f.path)).toBe(true);await assertPurged(restored,f.proof.accountId);
+   const app=await f.makeApp(restored);
+   for(const token of ['device-one','device-two'])expect((await app.inject({url:'/sync',headers:{authorization:'Bearer '+token}})).statusCode).toBe(410);
+   expect((await app.inject({url:'/account',headers:{cookie:f.headers.cookie}})).statusCode).toBe(401);
+   for(const token of ['precreation-unused','bound-unused','legacy-null-unused'])expect((await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}})).statusCode).toBe(401);
+   expect((await recoveredStore.since((await recoveredStore.deviceBySecretHash(hash('unrelated')))!,0,500)).docs).toEqual(collection(9));
+   expect((await readDeletionJournal(f.path))).toHaveLength(1);await app.close();apps.splice(apps.indexOf(app),1);
+  }finally{await restored?.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
+ },60000);
+});

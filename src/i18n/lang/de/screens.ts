@@ -39,7 +39,7 @@ export const deScreens = {
   // ----- Onboarding -----
   'screens.onboard.welcome': 'Willkommen! Wie sollen wir dich nennen?',
   'screens.onboard.namePlaceholder': 'Dein Name',
-  'screens.onboard.note': 'Dein Profil ist immer Spieler 1. Statistiken und Erfolge werden darauf gezählt. Ein Login kommt später – alles bleibt lokal auf diesem Gerät.',
+  'screens.onboard.note': 'Dein Profil ist immer Spieler 1. Statistik und Erfolge zählen dafür. Du kannst lokal spielen oder freiwillig ein E-Mail-Konto verbinden; lokale Kopien bleiben erhalten.',
   'screens.onboard.go': "Los geht's",
   'screens.onboard.toast': 'Willkommen, {name}! Dein Profil ist angelegt.',
 

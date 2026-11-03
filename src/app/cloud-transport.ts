@@ -15,7 +15,7 @@ async function request(f: typeof fetch, url: string, init: RequestInit | undefin
   const deadline = new Promise<never>((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new TransportError('timeout')); }, timeoutMs); });
   const work = (async (): Promise<unknown> => {
     let res: Response;
-    try { res = await f(url, { ...init, signal: ctl.signal }); } catch (e) { throw new TransportError(String(e)); }
+    try { res = await f(url, { ...init, credentials: 'omit', signal: ctl.signal }); } catch (e) { throw new TransportError(String(e)); }
     if (!res.ok) throw new TransportError(`HTTP ${res.status}`, res.status);
     try { return await res.json(); } catch { throw new TransportError('bad reply', res.status); }
   })();

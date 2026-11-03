@@ -13,14 +13,21 @@ vi.mock('../../../src/app/host', async () => {
   return {
     app, S: app.session, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: app.session.fx, streaks: app.session.streaks, tour: app.session.tour,
     startCloud: vi.fn(async () => { calls.push('startCloud'); }),
+    accountCloud: { view: { scope: 'account:test', epoch: 1 } }, onAccountCollectionChange: vi.fn(),
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
   };
 });
-vi.mock('../../../src/app/persistence', () => ({ collectSettings: () => ({}), saveProfile: vi.fn() }));
+vi.mock('../../../src/app/persistence', async () => {
+  const { defaultSettings } = await import('../../../src/storage/settings-codec');
+  return { collectSettings: defaultSettings, saveProfile: vi.fn() };
+});
 vi.mock('../../../src/app/profile-service', () => ({ profileById: () => null, applyProfileToPlayer1: vi.fn(), refreshProfileButton: vi.fn() }));
 vi.mock('../../../src/game/loop', () => ({ startLoop: vi.fn(() => calls.push('startLoop')) }));
 
-import { repo } from '../../../src/app/host';
+import { repo, S, accountCloud, onAccountCollectionChange } from '../../../src/app/host';
+import { saveProfile } from '../../../src/app/persistence';
+import { newProfileStats } from '../../../src/profile/model';
+import type { Profile } from '../../../src/config/types';
 import type { MemoryRepository } from '../../../src/storage/memory-repository';
 import { boot } from '../../../src/app/bootstrap';
 import type { Wired } from '../../../src/app/wiring';
@@ -31,6 +38,8 @@ const wired = (): Wired => ({
   tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
   menu: { openMenu: vi.fn(() => calls.push('openMenu')) } as unknown as Wired['menu'],
   openRoomLink: vi.fn(),
+  startAccount: vi.fn(async () => { calls.push('startAccount'); }),
+  refreshAccountViews: vi.fn(),
 });
 
 interface FakeEl { id: string; textContent: string; role?: string; style: Record<string, string>; setAttribute(k: string, v: string): void }
@@ -38,6 +47,8 @@ const shown: FakeEl[] = [];
 
 beforeEach(() => {
   calls.length = 0; shown.length = 0;
+  vi.mocked(onAccountCollectionChange).mockClear(); vi.mocked(saveProfile).mockClear();
+  S.match.phase = 'menu'; S.tour.stage = 'setup';
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('document', {
     fonts: undefined, documentElement: {}, title: '', querySelector: () => null,
@@ -48,6 +59,47 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('boot error boundary (#13 AC-3)', () => {
+  it('223 hydrates incoming account collections without saving stale session data back', async () => {
+    const w = wired(); await boot(() => w);
+    const incoming: Profile = { id: 'remote', name: 'Other device', color: 'Orange', ball: 0, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    await repo.saveProfiles([incoming], incoming.id);
+    await repo.saveStats(incoming.id, { ...newProfileStats(), games: 7 });
+    await repo.setInputSelection!(incoming.id, ['wasd']);
+    const savesBefore = vi.mocked(saveProfile).mock.calls.length;
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    expect(await handler('incoming')).toBe(true);
+    expect(S.profile?.name).toBe('Other device');
+    expect(S.stats.remote.games).toBe(7);
+    expect(S.inputPreferences.choices['profile:remote']).toEqual(['wasd']);
+    expect(saveProfile).toHaveBeenCalledTimes(savesBefore);
+    expect(w.refreshAccountViews).toHaveBeenCalledOnce();
+  });
+  it('223 rejects hydration when the collection epoch changes during its reads', async () => {
+    await boot(wired);
+    const old = S.profiles;
+    vi.spyOn(repo, 'loadProfiles').mockImplementationOnce(async () => {
+      Object.assign(accountCloud!.view, { epoch: accountCloud!.view.epoch + 1 });
+      return { profiles: [], activeId: null };
+    });
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    expect(await handler('incoming')).toBe(false);
+    expect(S.profiles).toBe(old);
+  });
+  it('223 waits for account identity before allowing guest cloud uploads without delaying play', async () => {
+    let release!: () => void;
+    const appWiring = wired();
+    appWiring.startAccount = () => new Promise<void>(resolve => { release = resolve; });
+    await boot(() => appWiring);
+    expect(calls).toContain('startLoop');
+    expect(calls).not.toContain('startCloud');
+    release();
+    await Promise.resolve();
+    expect(calls).toContain('startCloud');
+  });
+  it('223 refreshes account identity only after the local game is ready', async () => {
+    await boot(wired);
+    expect(calls.indexOf('startAccount')).toBeGreaterThan(calls.indexOf('startLoop'));
+  });
   it('meldet einen Fehler beim Laden sichtbar und auf der Konsole, statt still zu hängen', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(repo, 'loadSettings').mockRejectedValue(new Error('storage kaputt'));
@@ -64,14 +116,14 @@ describe('boot error boundary (#13 AC-3)', () => {
   it('keeps the app usable but defers cloud work when local input migration is unfinished', async () => {
     vi.spyOn(repo as MemoryRepository, 'initializeInputs').mockResolvedValue({ ok: false, reason: 'local' });
     await boot(wired);
-    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop']);
+    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startAccount']);
     expect(shown).toHaveLength(0);
   });
 
   it('läuft ohne Fehler bis zur Spielschleife und zeigt nichts an', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     await boot(wired);
-    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startCloud']);
+    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startAccount', 'startCloud']);
     expect(err).not.toHaveBeenCalled();
     expect(shown).toHaveLength(0);
   });

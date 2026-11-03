@@ -8,6 +8,7 @@ import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '..
 
 /** Minimal string store; implementations may throw (quota, privacy mode). */
 export interface KeyValueStore {
+  keys?(): string[];
   get(key: string): string | null;
   set(key: string, value: string): void;
   remove(key: string): void;

@@ -1,0 +1,369 @@
+import { test, expect, type Page } from '@playwright/test';
+import { createServer, type Server } from 'node:http';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { resolve, extname, sep, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { buildApp } from '../../packages/server/src/app';
+import { memoryStore } from '../../packages/server/src/memory-store';
+import { memoryAuthStore } from '../../packages/server/src/auth-store';
+import { loadAuthPolicy } from '../../packages/server/src/auth-config';
+import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
+
+const port = Number(process.env.PORT ?? 20400);
+const origin = `http://localhost:${port}`;
+const root = resolve(process.env.ACCOUNT_TEST_BUILD ?? 'dist-cloud');
+const mail: string[] = [];
+let server: Server;
+let guestStore: ReturnType<typeof memoryStore>;
+let api: Awaited<ReturnType<typeof buildApp>>;
+let journalDirectory: string;
+const requests: { method: string; path: string }[] = [];
+
+test.beforeEach(async () => {
+  mail.length = 0;
+  requests.length = 0;
+  journalDirectory = await mkdtemp(join(tmpdir(), 'wobble-browser-journal-w2-'));
+  const journalPath = join(journalDirectory, 'journal.jsonl');
+  await initializeDeletionJournal(journalPath);
+  const deletion = { deletion: { journalPath } };
+  guestStore = memoryStore();
+  api = await buildApp({
+    ...deletion,
+    store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
+    newSecret: () => randomBytes(32).toString('base64url'),
+    auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
+      mailer: { async sendLogin(_email, link) { mail.push(link); } } },
+  });
+  server = createServer(async (req, res) => {
+    try {
+      if (req.url?.startsWith('/api/')) {
+        requests.push({ method: req.method ?? 'GET', path: req.url.split('?')[0]! });
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(Buffer.from(chunk));
+        const body = Buffer.concat(chunks);
+        const reply = await api.inject({ method: req.method as 'GET' | 'POST', url: req.url.slice(4),
+          headers: req.headers, ...(body.length ? { payload: body } : {}) });
+        res.writeHead(reply.statusCode, reply.headers); res.end(reply.rawPayload); return;
+      }
+      const pathname = new URL(req.url ?? '/', origin).pathname;
+      const file = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+      if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
+      const content = await readFile(file);
+      const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
+      res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' }); res.end(content);
+    } catch { res.writeHead(500); res.end(); }
+  });
+  await new Promise<void>(done => server.listen(port, 'localhost', done));
+});
+
+test('223 deletion keeps local copies and disables other tabs and an offline browser after restart', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+  const b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await a.newPage(), second = await b.newPage();
+    await profile(first, 'Keep after delete');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'delete@example.test'));
+    await first.locator('#account-use-local').click();
+    await expect(first.locator('#m-profile1')).toContainText('Keep after delete');
+    const oldAccount = (await (await a.request.get(origin + '/api/account')).json()).accountId as string;
+    await profile(second, 'Earlier guest');
+    await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    const oldBearer = (await second.evaluate(() => localStorage.getItem('bv.sync.token')))!;
+    await account(second);
+    await confirmLink(second, await requestLink(second, 'delete@example.test'));
+    await second.locator('#account-use-account').click();
+    await expect(second.locator('#m-profile1')).toContainText('Keep after delete');
+    const sibling = await a.newPage(); await sibling.goto('/');
+    await expect(sibling.locator('#m-profile1')).toContainText('Keep after delete');
+    await b.setOffline(true);
+    await renameFromMenu(second, 'Offline retained');
+
+    await account(first);
+    const beforeMail = mail.length;
+    await expect(first.locator('#account-delete-link')).toBeVisible();
+    await first.locator('#account-delete-link').click();
+    await expect.poll(() => mail.length).toBe(beforeMail + 1);
+    const deletionLink = mail[beforeMail]!;
+    // Scanning the URL cannot delete an account; final confirmation stays explicit.
+    await a.request.get(deletionLink);
+    expect((await a.request.get(origin + '/api/account')).status()).toBe(200);
+    await first.goto(deletionLink);
+    await expect(first).not.toHaveURL(/account-delete-token/);
+    await expect(first.locator('#account-delete-confirm')).toBeVisible();
+    await first.screenshot({ path: test.info().outputPath('account-deletion-mobile.png') });
+    const registrations = requests.filter(r => r.method === 'POST' && r.path === '/api/devices').length;
+    const deleted = first.waitForResponse(response => response.url().endsWith('/account/delete'));
+    await first.locator('#account-delete-confirm').click();
+    expect((await deleted).status()).toBe(204);
+    await expect(first.locator('#account-delete-status')).toContainText(/deleted|disabled/i);
+    expect((await a.request.get(origin + '/api/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
+
+    await first.reload();
+    await expect(first.locator('#m-profile1')).toContainText('Keep after delete');
+    await sibling.reload();
+    await expect(sibling.locator('#m-profile1')).toContainText('Keep after delete');
+    await b.setOffline(false);
+    await second.reload();
+    await expect(second.locator('#m-profile1')).toContainText('Offline retained');
+    await account(second);
+    await expect(second.locator('#account-save-status')).toContainText(/deleted|disabled/i);
+    expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
+    const afterDeletion = requests.map(r => r.method === 'POST' && r.path === '/api/account/delete').lastIndexOf(true);
+    expect(requests.slice(afterDeletion + 1).filter(r => (r.method === 'POST' && r.path === '/api/sync') || (r.method === 'PUT' && r.path === '/api/account/saves'))).toEqual([]);
+
+    // Reactivation is a new identity and a visible upload decision, never an automatic retry.
+    await confirmLink(second, await requestLink(second, 'delete@example.test'));
+    const freshAccount = (await (await b.request.get(origin + '/api/account')).json()).accountId as string;
+    expect(freshAccount).not.toBe(oldAccount);
+    expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
+    await second.reload();
+    await expect(second.locator('#m-profile1')).toContainText('Offline retained');
+    await account(second);
+    await expect(second.locator('#account-identity')).toContainText(freshAccount);
+    await second.locator('#account-cloud-reactivate').click();
+    await expect(second.locator('[data-candidate="local"]')).toContainText('Offline retained');
+    expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations + 1);
+    await second.locator('#account-use-local').click();
+    await expect(second.locator('#m-profile1')).toContainText('Offline retained');
+  } finally { await a.close(); await b.close(); }
+});
+test.afterEach(async () => {
+  if (server) await new Promise<void>((done, reject) => server.close(e => e ? reject(e) : done()));
+  await api?.close();
+  if (journalDirectory) await rm(journalDirectory, { recursive: true, force: true });
+});
+
+async function profile(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await page.locator('#ob-name').fill(name);
+  await page.locator('#ob-go').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
+}
+async function account(page: Page): Promise<void> {
+  await page.locator('#m-settings1').click();
+  await page.locator('#m-settings-account').click();
+}
+
+test('223 email link signs in only the confirming browser and preserves the guest collection', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' });
+  const b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await a.newPage(); const second = await b.newPage();
+    await profile(first, 'Local A');
+    const before = await first.evaluate(() => localStorage.getItem('bv.identities'));
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    const deviceSecret = (await first.evaluate(() => localStorage.getItem('bv.sync.token')))!;
+    const deviceId = (await guestStore.deviceBySecretHash(createHash('sha256').update(deviceSecret).digest('hex')))!;
+    await expect.poll(async () => (await guestStore.since(deviceId, 0, 500)).docs.some(d => d.key.startsWith('profile:'))).toBe(true);
+    const cloudBefore = (await guestStore.since(deviceId, 0, 500)).docs;
+
+    await account(first);
+    await first.locator('#account-email').fill('browser@example.test');
+    await first.locator('#account-send').click();
+    await expect(first.locator('#account-status')).toContainText('Check your email');
+    await expect.poll(() => mail.length).toBe(1);
+    // A scanner/navigation GET does not consume the token, nor authenticate either context.
+    await b.request.get(mail[0]!);
+    await second.goto(mail[0]!);
+    await expect(second).not.toHaveURL(/account-token/);
+    await expect(second.locator('#account-confirm')).toBeVisible();
+    expect((await b.cookies()).some(c => c.name === 'wobble_session')).toBe(false);
+    await second.locator('#account-confirm').click();
+    await expect(second.locator('#account-identity')).toContainText('Signed in');
+    const cookies = await b.cookies();
+    expect(cookies.find(c => c.name === 'wobble_session')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api' });
+    expect((await a.request.get(origin + '/api/account')).status()).toBe(401);
+    expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
+    // Request a fresh link and sign A into the same account; the original link cannot be replayed.
+    await first.locator('#account-email').fill('browser@example.test');
+    await first.locator('#account-send').click();
+    await expect.poll(() => mail.length).toBe(2);
+    await first.goto(mail[1]!);
+    await first.locator('#account-confirm').click();
+    await expect(first.locator('#account-identity')).toHaveText(await second.locator('#account-identity').textContent() ?? '');
+    expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
+    expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
+    // Account binding pauses guest uploads so all candidate collections survive until a choice.
+    await first.locator('#account-back').click();
+    await first.locator('#m-settings-back').click();
+    await first.locator('#m-profile1').click();
+    await first.locator('#pf-name').fill('Still local');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.identities'))).toContain('Still local');
+    expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
+    await second.reload();
+    await expect(second.locator('#account-confirm')).toBeHidden();
+    const replay = await a.request.post(origin + '/api/account/confirm', {
+      headers: { Origin: origin, 'X-Wobble-Confirm': '1' }, data: { token: new URL(mail[0]!).hash.split('=')[1] },
+    });
+    expect(replay.status()).toBe(401);
+  } finally { await a.close(); await b.close(); }
+});
+
+
+async function requestLink(page: Page, email: string): Promise<string> {
+  const count = mail.length;
+  await page.locator('#account-email').fill(email);
+  await page.locator('#account-send').click();
+  await expect.poll(() => mail.length).toBe(count + 1);
+  return mail[count]!;
+}
+async function confirmLink(page: Page, link: string): Promise<void> {
+  await page.goto(link);
+  await page.locator('#account-confirm').click();
+  await expect(page.locator('#account-identity')).toContainText('Signed in');
+}
+async function renameFromAccount(page: Page, name: string): Promise<void> {
+  await page.locator('#account-back').click();
+  await page.locator('#m-settings-back').click();
+  await page.locator('#m-profile1').click();
+  await page.locator('#pf-name').fill(name);
+  await page.locator('#pf-back').click();
+}
+async function renameFromMenu(page: Page, name: string): Promise<void> {
+  await page.locator('#m-profile1').click();
+  await page.locator('#pf-name').fill(name);
+  await page.locator('#pf-back').click();
+}
+
+test('223 shared collection preserves three candidates, observes remote saves and resolves offline conflicts', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' });
+  const b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await a.newPage(), second = await b.newPage();
+    await profile(first, 'Account A');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'shared@example.test'));
+    await first.locator('#account-use-local').click();
+    await expect(first.locator('#m-profile1')).toContainText('Account A');
+
+    await profile(second, 'Device B');
+    await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    const secret = (await second.evaluate(() => localStorage.getItem('bv.sync.token')))!;
+    const deviceId = (await guestStore.deviceBySecretHash(createHash('sha256').update(secret).digest('hex')))!;
+    await expect.poll(async () => (await guestStore.since(deviceId, 0, 500)).docs
+      .some(d => (d.body as { name?: string })?.name === 'Device B')).toBe(true);
+    await account(second);
+    const link = await requestLink(second, 'shared@example.test'); // holds old guest uploads
+    await renameFromAccount(second, 'Local B');
+    await confirmLink(second, link);
+    await expect(second.locator('[data-candidate="local"]')).toContainText('Local B');
+    await expect(second.locator('[data-candidate="device"]')).toContainText('Device B');
+    await expect(second.locator('[data-candidate="account"]')).toContainText('Account A');
+    await second.locator('#account-use-account').click();
+    await expect(second.locator('#m-profile1')).toContainText('Account A');
+    await account(second);
+    await second.locator('#account-snapshots-open').click();
+    await expect(second.locator('#account-snapshots')).toContainText('Local B');
+    await expect(second.locator('#account-snapshots')).toContainText('Device B');
+    await expect(second.locator('#account-snapshots')).toContainText('Account A');
+    await second.locator('#account-back').click(); await second.locator('#m-settings-back').click();
+
+    await renameFromMenu(first, 'Online A');
+    await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: 15_000 });
+    await b.setOffline(true);
+    await renameFromMenu(second, 'Offline B');
+    await renameFromMenu(first, 'Latest A');
+    await account(first);
+    await expect(first.locator('#account-save-status')).toContainText('Account save synchronized.', { timeout: 15_000 });
+    await b.setOffline(false);
+    await account(second);
+    await expect(second.locator('[data-candidate="local"]')).toContainText('Offline B', { timeout: 15_000 });
+    await expect(second.locator('[data-candidate="account"]')).toContainText('Latest A');
+    await second.locator('#account-use-local').click();
+    await expect(second.locator('#m-profile1')).toContainText('Offline B');
+    await expect(first.locator('#account-identity')).toContainText('Signed in');
+    await account(second);
+    await second.locator('#account-snapshots-open').click();
+    await expect(second.locator('#account-snapshots')).toContainText('Latest A');
+    const original = second.locator('[data-snapshot-id]').filter({ hasText: /profiles: Device B ·/ });
+    await expect(original).toHaveCount(1);
+    await original.locator('[data-restore-id]').click();
+    await expect(second.locator('#m-profile1')).toContainText('Device B');
+  } finally { await a.close(); await b.close(); }
+});
+
+test('223 a lost deletion response cannot resume uploads after browser restart', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await context.newPage();
+    await profile(page, 'Response lost');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'lost-response@example.test'));
+    await page.locator('#account-use-local').click();
+    await expect(page.locator('#m-profile1')).toContainText('Response lost');
+    await account(page);
+    const count = mail.length;
+    await page.locator('#account-delete-link').click();
+    await expect.poll(() => mail.length).toBe(count + 1);
+    await page.goto(mail[count]!);
+    await expect(page.locator('#account-delete-confirm')).toBeVisible();
+    let committed = false;
+    await page.route('**/api/account/delete', async route => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(204);
+      committed = true;
+      await route.abort();
+    });
+    const registrations = requests.filter(r => r.method === 'POST' && r.path === '/api/devices').length;
+    await page.locator('#account-delete-confirm').click();
+    await expect.poll(() => committed).toBe(true);
+    await page.reload();
+    await expect(page.locator('#m-profile1')).toContainText('Response lost');
+    await account(page);
+    await expect(page.locator('#account-save-status')).toContainText('disabled');
+    expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
+  } finally { await context.close(); }
+});
+
+
+test('223 same-origin completed matches and awards survive hydration and reload as explicit choices', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await context.newPage();
+    await profile(first, 'Both matches');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'tabs@example.test'));
+    await first.locator('#account-use-local').click();
+    await expect(first.locator('#m-profile1')).toContainText('Both matches');
+    const second = await context.newPage(); await second.goto('/');
+    await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    await Promise.all([first, second].map(page => page.evaluate(() => {
+      const test = (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest;
+      test.holdMatch();
+    })));
+    const complete = (page: Page, winner: 0 | 1) => page.evaluate(w => (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest.complete(w), winner);
+    const won = await complete(first, 0), lost = await complete(second, 1);
+    expect(won.games).toBe(1); expect(lost.games).toBe(1);
+    expect(won.wins).toBe(1); expect(lost.losses).toBe(1);
+    expect(won.xp).toBeGreaterThan(lost.xp); expect(won.gold).toBeGreaterThan(lost.gold);
+    // Real menu hydration and a completely fresh tab must retain the completed losing-tab result too.
+    await second.evaluate(() => (window as unknown as { accountMatchTest: typeof import('./match-harness').accountMatchTest }).accountMatchTest.menu());
+    await second.reload();
+    await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    await account(second);
+    await expect(second.locator('#account-save-status')).toContainText(/conflict|choose/i);
+    await expect(second.locator('[data-source="local"]')).toHaveCount(2);
+    const alternative = second.locator('[data-local-id]');
+    await expect(alternative).toHaveCount(1);
+    await alternative.click();
+    await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    const durableStats = () => second.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      return root.accounts[root.scope].collection.find((doc: { key: string }) => doc.key.startsWith('stats:')).body;
+    });
+    await expect.poll(durableStats).toMatchObject({ wins: 0, losses: 1, xp: lost.xp, gold: lost.gold });
+    await second.reload(); await expect(second.locator('#m-profile1')).toContainText('Both matches');
+    await expect.poll(durableStats).toMatchObject({ wins: 0, losses: 1, xp: lost.xp, gold: lost.gold });
+    await account(second); await second.locator('#account-snapshots-open').click();
+    const winnerBackup = second.locator('[data-snapshot-id]').filter({ hasText: `${won.xp} XP` });
+    await expect(winnerBackup).toHaveCount(1);
+    await winnerBackup.locator('[data-restore-id]').click();
+    await expect.poll(durableStats).toMatchObject({ wins: 1, losses: 0, xp: won.xp, gold: won.gold });
+  } finally { await context.close(); }
+});

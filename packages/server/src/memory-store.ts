@@ -1,22 +1,131 @@
+import { randomUUID } from 'node:crypto';
+import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSnapshot } from '@wobble/shared';
+import { AccountSaveError, assertRevision, checkCollectionQuota, checkSnapshotQuota, type AccountProof, type AccountSaveLimits } from './account-save-store';
 import { wins } from '@wobble/shared';
-import { QuotaError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
+import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
+import type { DeletionIntent } from './deletion-journal';
+import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
 
 interface Row { doc: SyncDoc; seq: number }
 
 export function memoryStore(): DocStore {
   const devices = new Map<string, string>(); // secretHash -> deviceId
   const rows = new Map<string, Map<DocKey, Row>>(); // deviceId -> key -> row
-  let seq = 0;
+  let seq = 0;let deviceSerial=0;
+  const revokedHashes=new Set<string>();const revokedDevices=new Set<string>();
+  const pendingDeletions=new Map<string,DeletionIntent>();let deletionAuth:MemoryDeletionAuth|undefined;
+  const memberships = new Map<string,string>();
+  const revisions = new Map<string,number>();
+  const collections = new Map<string,AccountSave>();
+  const archives = new Map<string,AccountSnapshot[]>();
+  let sessionIsLive = (_hash:string,_accountId:string,_now:number):boolean => false;
+  const clone = <T>(value:T):T => JSON.parse(JSON.stringify(value)) as T;
+  function authorize(proof:AccountProof, device:string, linked=false):void {
+    if(pendingDeletions.has(proof.accountId))throw new CloudUnavailableError();
+    if(revokedDevices.has(device))throw new CloudDeletedError();
+    if(!sessionIsLive(proof.sessionHash,proof.accountId,proof.now())) throw new AccountSaveError('unauthorized');
+    if(!rows.has(device)) throw new AccountSaveError('unauthorized');
+    const owner=memberships.get(device);
+    if(owner && owner!==proof.accountId) throw new AccountSaveError('account-linked');
+    if(linked && !owner) throw new AccountSaveError('device-unlinked');
+  }
+  function deviceCollection(device:string):AccountCollection {
+    const collection=normalizeCollection([...rows.get(device)!.values()].map(r=>r.doc));
+    if(!collection)throw new Error('invalid stored device collection');return collection;
+  }
+  function preserved(accountId:string, revision:number, candidates:[string,AccountCollection][], limits:AccountSaveLimits):AccountSnapshot[] {
+    const next=[...(archives.get(accountId)??[])];
+    const seen=new Set(next.map(s=>JSON.stringify(s.collection)));
+    for(const [name,collection] of candidates) {
+      const body=JSON.stringify(collection);if(seen.has(body))continue;seen.add(body);
+      next.push({id:randomUUID(),name:`${name} before revision ${revision}`,collection:clone(collection),revision});
+    }
+    checkSnapshotQuota(next,limits);return next;
+  }
+  function purgeOwned(intent:DeletionIntent):void {
+    for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
+      revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);memberships.delete(id);revisions.delete(id);
+    }
+    for(const hash of intent.deviceHashes)revokedHashes.add(hash);
+    collections.delete(intent.accountId);archives.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
+  }
   return {
+    deletions: {
+      bindAuth(auth){deletionAuth=auth;},
+      async delete(proof,grantHash,journal,hooks={}){
+        if(!deletionAuth)throw new AccountSaveError('unauthorized');let authorized=false;
+        try{await deletionAuth.run(proof,grantHash,async()=>{
+          const intent={accountId:proof.accountId,deviceHashes:[...devices].filter(([,id])=>memberships.get(id)===proof.accountId).map(([hash])=>hash).sort()};
+          pendingDeletions.set(proof.accountId,intent);authorized=true;
+          await journal.append(intent);await hooks.beforePurge?.();await hooks.beforePurgeCommit?.();purgeOwned(intent);
+        });await hooks.afterCommit?.();}
+        catch(error){if(authorized)throw new DeletionPendingError();throw error;}
+      },
+      async reconcile(journal){
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        const intents=await journal.read();for(const intent of pendingDeletions.values()){await journal.append(intent);intents.push(intent);}
+        for(const intent of intents){purgeOwned(intent);deletionAuth?.purge(intent.accountId);}
+      },
+    },
+    accounts: {
+      bindSessionCheck(check) { sessionIsLive=check; },
+      async read(proof,device) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device);
+        return clone({account:collections.get(proof.accountId)??null,device:{collection:deviceCollection(device),revision:revisions.get(device)??0,linked:memberships.has(device)}});
+      },
+      async select(proof,device,selection,limits) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device);
+        const account=collections.get(proof.accountId);
+        const revision=account?.revision??0;
+        assertRevision(revision,selection.accountRevision);assertRevision(revisions.get(device)??0,selection.deviceRevision);
+        const deviceDocs=deviceCollection(device);
+        const chosen=selection.choice==='local'?selection.local:selection.choice==='device'?deviceDocs:account?.collection;
+        if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
+        const candidates:[string,AccountCollection][]=[['local',selection.local],['device',deviceDocs]];
+        for(const backup of selection.localBackups??[]) {checkCollectionQuota(backup,limits);candidates.push(['local',backup]);}
+        if(account)candidates.push(['account',account.collection]);
+        const next=preserved(proof.accountId,revision,candidates,limits);
+        const result={collection:clone(chosen),revision:revision+1};
+        archives.set(proof.accountId,next);collections.set(proof.accountId,result);memberships.set(device,proof.accountId);
+        return clone(result);
+      },
+      async write(proof,device,collection,revision,limits) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device,true);const account=collections.get(proof.accountId);
+        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);checkCollectionQuota(collection,limits);
+        const result={collection:clone(collection),revision:revision+1};collections.set(proof.accountId,result);return clone(result);
+      },
+      async snapshots(proof,device) {
+        const wait=deletionAuth?.wait();if(wait)await wait; authorize(proof,device,true);return clone(archives.get(proof.accountId)??[]); },
+      async restore(proof,device,snapshotId,revision,local,limits) {
+        const wait=deletionAuth?.wait();if(wait)await wait;
+        authorize(proof,device,true);const account=collections.get(proof.accountId);
+        if(!account)throw new AccountSaveError('conflict');assertRevision(account.revision,revision);
+        const snapshot=(archives.get(proof.accountId)??[]).find(s=>s.id===snapshotId);if(!snapshot)throw new AccountSaveError('not-found');
+        checkCollectionQuota(snapshot.collection,limits);
+        const next=preserved(proof.accountId,revision,[['local',local],['account',account.collection]],limits);
+        const result={collection:clone(snapshot.collection),revision:revision+1};
+        archives.set(proof.accountId,next);collections.set(proof.accountId,result);return clone(result);
+      },
+    },
     async createDevice(secretHash, maxDevices) {
+      if(revokedHashes.has(secretHash))throw new CloudDeletedError();
       if (maxDevices !== undefined && devices.size >= maxDevices) throw new QuotaError('device capacity reached');
-      const id = `dev-${devices.size + 1}`;
+      const id = `dev-${++deviceSerial}`;
       devices.set(secretHash, id);
       rows.set(id, new Map());
       return id;
     },
-    async deviceBySecretHash(hash) { return devices.get(hash) ?? null; },
+    async deviceBySecretHash(hash) {
+      if(revokedHashes.has(hash))throw new CloudDeletedError();const id=devices.get(hash);
+      if(id&&pendingDeletions.has(memberships.get(id)??''))throw new CloudUnavailableError();return id??null;
+    },
     async upsert(deviceId, docs, quota): Promise<PushResult> {
+      if(revokedDevices.has(deviceId))throw new CloudDeletedError();
+      if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
+      if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
       const mine = rows.get(deviceId)!;
       const res: PushResult = { accepted: [], rejected: [] };
       const next = new Map(mine); // applied only if the whole push fits
@@ -31,9 +140,13 @@ export function memoryStore(): DocStore {
       }
       if (quota && (count > quota.maxDocs || bytes > quota.maxBytes)) throw new QuotaError('device quota exceeded');
       rows.set(deviceId, next);
+      if(res.accepted.length)revisions.set(deviceId,(revisions.get(deviceId)??0)+1);
       return res;
     },
     async since(deviceId, cursor, limit) {
+      if(revokedDevices.has(deviceId))throw new CloudDeletedError();
+      if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
+      if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
       const hits = [...rows.get(deviceId)!.values()].filter(r => r.seq > cursor).sort((a, b) => a.seq - b.seq).slice(0, limit);
       return { docs: hits.map(r => r.doc), cursor: hits.length ? hits[hits.length - 1]!.seq : cursor };
     },

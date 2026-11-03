@@ -1,0 +1,24 @@
+export interface AuthPolicy {
+  origin: string; loginTtlMs: number; idleMs: number; absoluteMs: number;
+  requestsPerIp: number; requestsPerAddress: number; confirmPerIp: number; confirmPerToken: number;
+  sessionPerIp: number; sessionPerSession: number; bucketCapacity: number;
+}
+export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>): AuthPolicy {
+  const origin = env.PUBLIC_ORIGIN ?? 'https://wobble-beach.fun';
+  const parsed = new URL(origin);
+  if (parsed.origin !== origin || parsed.protocol !== 'https:') throw new Error('PUBLIC_ORIGIN must be a bare HTTPS origin');
+  const bounded = (name: string, fallback: number, max: number): number => {
+    const raw = env[name]; const n = raw === undefined ? fallback : Number(raw);
+    if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error(`${name} must be an integer in 1..${max}`);
+    return n;
+  };
+  const out: AuthPolicy = { origin,
+    loginTtlMs: bounded('AUTH_LOGIN_TTL_MS', 900000, 3600000), idleMs: bounded('AUTH_IDLE_MS', 604800000, 2592000000),
+    absoluteMs: bounded('AUTH_ABSOLUTE_MS', 2592000000, 7776000000),
+    requestsPerIp: bounded('AUTH_REQUESTS_PER_IP', 10, 1000), requestsPerAddress: bounded('AUTH_REQUESTS_PER_ADDRESS', 3, 100),
+    confirmPerIp: bounded('AUTH_CONFIRM_PER_IP', 30, 1000), confirmPerToken: bounded('AUTH_CONFIRM_PER_TOKEN', 5, 100),
+    sessionPerIp: bounded('AUTH_SESSION_PER_IP', 120, 10000), sessionPerSession: bounded('AUTH_SESSION_PER_SESSION', 60, 10000),
+    bucketCapacity: bounded('AUTH_BUCKET_CAPACITY', 10000, 1000000) };
+  if (out.idleMs > out.absoluteMs) throw new Error('AUTH_IDLE_MS must not exceed AUTH_ABSOLUTE_MS');
+  return out;
+}

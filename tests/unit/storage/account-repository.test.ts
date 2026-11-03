@@ -1,0 +1,243 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AccountRepository, ACCOUNT_STORE_KEY } from '../../../src/storage/account-repository';
+import { MemoryRepository } from '../../../src/storage/memory-repository';
+import { KEYS } from '../../../src/storage/keys';
+import { defaultSettings } from '../../../src/storage/settings-codec';
+import { newProfileStats } from '../../../src/profile/model';
+import type { KeyValueStore } from '../../../src/storage/kv-repository';
+import type { Profile } from '../../../src/config/types';
+
+const profile = (id = 'p', name = 'Guest'): Profile => ({ id, name, color: 'Orange', ball: 0, country: 'DE', device: 'wasd', skin: { id: 'plain', parts: [] }, inventory: ['plain'] });
+function fixture() {
+  const data = new Map<string, string>(); let fail = false; let tail = Promise.resolve();
+  const kv: KeyValueStore = { get: k => data.get(k) ?? null, set(k, v) { if (fail && k === ACCOUNT_STORE_KEY) throw new Error('quota'); data.set(k, v); }, remove: k => { data.delete(k); } };
+  const exclusive = <T>(fn: () => Promise<T>): Promise<T> => { const next = tail.then(fn); tail = next.then(() => {}, () => {}); return next; };
+  const guest = new MemoryRepository(() => 'id', kv);
+  const repo = new AccountRepository({ guest, kv, exclusive, genId: () => 'id', onWrite: vi.fn() });
+  return { repo, guest, data, kv, exclusive, fail: () => { fail = true; }, make: () => new AccountRepository({ guest, kv, exclusive, genId: () => 'id', onWrite() {} }) };
+}
+async function seed(f: ReturnType<typeof fixture>) {
+  await f.guest.saveProfiles([profile()], 'p');
+  await f.guest.saveStats('p', { ...newProfileStats(), games: 3, xp: 10 });
+  await f.repo.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false });
+  await f.guest.setInputSelection!('p', ['wasd']);
+  return f.repo.capture();
+}
+async function activate(f: ReturnType<typeof fixture>, accountId = 'a', local = true) {
+  const capture = await seed(f);
+  expect(await f.repo.activate({ accountId, collection: capture.collection, revision: 1, deviceToken: 'token-'+accountId, capture, transferPreferences: local })).toBe(true);
+  f.repo.acknowledgeHydration(f.repo.scope, f.repo.epoch);
+  return capture;
+}
+
+describe('223 atomic scoped account repository', () => {
+  it('atomically adopts the whole collection and genuinely local input choices without modifying guest keys', async () => {
+    const f = fixture(); const capture = await seed(f); const before = new Map(f.data);
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'secret', capture, transferPreferences: true })).toBe(true);
+    for (const [key, value] of before) expect(f.data.get(key)).toBe(value);
+    expect((await f.repo.loadProfiles()).profiles[0].name).toBe('Guest');
+    expect((await f.repo.loadStats('p')).games).toBe(3);
+    expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
+    expect(f.repo.state()?.dirty).toBe(false);
+    expect(f.repo.state()?.deviceToken).toBe('secret');
+    expect(f.data.has(ACCOUNT_STORE_KEY)).toBe(true);
+  });
+  it('quota failure cannot switch data, input scope or outbox, and leaves the guest collection unchanged', async () => {
+    const f = fixture(); const capture = await seed(f); const before = [...f.data]; f.fail();
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 's', capture, transferPreferences: true })).toBe(false);
+    expect([...f.data]).toEqual(before); expect(f.repo.scope).toBeNull();
+  });
+  it('remote same-ID profiles never inherit guest preferences; account preferences stay local and isolated', async () => {
+    const f = fixture(); await activate(f, 'a', false);
+    expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toBeUndefined();
+    await f.repo.setInputSelection!('p', ['arrows']);
+    const capture = await f.repo.capture();
+    await f.repo.activate({ accountId: 'b', collection: capture.collection, revision: 1, deviceToken: 'b', capture, transferPreferences: false });
+    f.repo.acknowledgeHydration('b', f.repo.epoch);
+    expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toBeUndefined();
+    const root = JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!);
+    expect(root.accounts.a.preferences.choices['profile:p']).toEqual(['arrows']);
+    expect(JSON.stringify(root.accounts.a.collection)).not.toContain('device');
+    expect(JSON.stringify(root.accounts.a.collection)).not.toContain('inputPreferences');
+  });
+  it('persists collection edits with their outbox generation in one write and preserves dirty changes after old acknowledgement', async () => {
+    const f = fixture(); await activate(f);
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 5 });
+    const sent = f.repo.state()!;
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 6 });
+    await f.repo.acknowledgePush(sent.collection, 2, sent.generation);
+    expect((await f.repo.loadStats('p')).games).toBe(6);
+    expect(f.repo.state()).toMatchObject({ revision: 2, dirty: true });
+    expect(f.repo.state()!.generation).toBeGreaterThan(sent.generation);
+  });
+  it('rejects a selection if local edits changed the candidate while the server request was running', async () => {
+    const f = fixture(); const capture = await seed(f);
+    await f.guest.saveStats('p', { ...newProfileStats(), games: 9 });
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 'a', capture, transferPreferences: true })).toBe(false);
+    expect(f.repo.scope).toBeNull(); expect((await f.guest.loadStats('p')).games).toBe(9);
+  });
+  it('blocks old tabs after scope replacement and blocks the replacing app until hydration is acknowledged', async () => {
+    const f = fixture(); await activate(f); const oldTab = f.make();
+    const capture = await f.repo.capture();
+    await f.repo.activate({ accountId: 'b', collection: capture.collection, revision: 1, deviceToken: 'b', capture, transferPreferences: false });
+    expect((await oldTab.saveStats('p', newProfileStats())).ok).toBe(false);
+    expect((await f.repo.saveStats('p', newProfileStats())).ok).toBe(false);
+    expect(f.repo.acknowledgeHydration('a', f.repo.epoch)).toBe(false);
+    expect(f.repo.acknowledgeHydration('b', f.repo.epoch)).toBe(true);
+    expect((await f.repo.saveStats('p', newProfileStats())).ok).toBe(true);
+  });
+  it('invalidates deleted preference recovery and never revives it when a snapshot restores the profile ID', async () => {
+    const f = fixture(); await activate(f); const original = f.repo.state()!.collection;
+    await f.repo.saveProfiles([], null);
+    const dirty = f.repo.state()!; await f.repo.acknowledgePush(dirty.collection, 2, dirty.generation);
+    expect(await f.repo.adoptIncoming(original, 3, f.repo.state()!.generation)).toBe(true);
+    expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toBeUndefined();
+    expect((await f.repo.loadSettings())?.inputPreferences.recovery['profile:p']).toBeUndefined();
+    expect((await f.repo.loadSettings())?.inputPreferences.deleted).toContain('profile:p');
+  });
+  it('account settings save preserves the guest input map and global hardware settings without cloud dirty marks', async () => {
+    const f = fixture(); await activate(f);
+    const settings = (await f.repo.loadSettings()) ?? defaultSettings(); settings.tiltSensitivity = 8;
+    const prior = f.repo.state()!.generation;
+    await f.repo.saveSettings(settings, []);
+    expect((await f.guest.loadSettings())?.tiltSensitivity).toBe(8);
+    expect((await f.guest.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
+    expect(f.repo.state()!.generation).toBe(prior);
+  });
+  it('loads persisted scope before bootstrap and preserves paused account copies when returning to guest', async () => {
+    const f = fixture(); await activate(f); await f.repo.saveProfiles([profile('p', 'Account')], 'p');
+    const reboot = f.make(); expect(reboot.scope).toBe('a'); expect((await reboot.loadProfiles()).profiles[0].name).toBe('Account');
+    await reboot.playAsGuest();
+    expect((await reboot.loadProfiles()).profiles[0].name).toBe('Guest');
+    expect(f.data.get(KEYS.syncToken)).toBeUndefined();
+    expect(JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!).accounts.a.dirty).toBe(true);
+  });
+  it('refuses linking after incomplete input migration and fails closed on corrupt account state', async () => {
+    const f = fixture(); await f.guest.saveProfiles([profile()], 'p');
+    const capture = await f.repo.capture();
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 1, deviceToken: 's', capture, transferPreferences: true })).toBe(false);
+    f.data.set(ACCOUNT_STORE_KEY, '{broken');
+    expect((await f.make().saveStats('p', newProfileStats())).ok).toBe(false);
+  });
+});
+
+describe('223 concurrent same-origin account edits', () => {
+  it('retains stale edits as durable alternatives instead of silently overwriting newer persisted progress', async () => {
+    const f = fixture(); await activate(f); const other = f.make();
+    await f.repo.loadProfiles(); await other.loadProfiles();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4 });
+    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(true);
+    expect((await f.repo.loadStats('p')).games).toBe(4);
+    expect(f.make().state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 5 });
+    expect(other.unreadChanges()).toBe(true);
+  });
+  it('keeps subsequent completed progress in the same alternative and refuses to clear alternatives after a selection race', async () => {
+    const f = fixture(); await activate(f); const other = f.make();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4, xp: 20 });
+    await other.saveStats('p', { ...newProfileStats(), games: 5, xp: 30 });
+    const displayed = await f.repo.capture();
+    await other.saveStats('p', { ...newProfileStats(), games: 6, xp: 40 });
+    const reloaded = f.make();
+    expect(reloaded.state()?.conflicts).toHaveLength(1);
+    expect(reloaded.state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 6, xp: 40 });
+    expect((await reloaded.loadStats('p')).games).toBe(4);
+    expect(await f.repo.activate({ accountId: 'a', collection: displayed.collection, revision: 2, deviceToken: 'token-a', capture: displayed, transferPreferences: false })).toBe(false);
+    expect(f.make().state()?.conflicts).toHaveLength(1);
+  });
+  it('persists local inputs, active selection and input invalidation while keeping a competing result', async () => {
+    const f = fixture(); await activate(f);
+    await f.repo.saveProfiles([profile('p', 'One'), profile('q', 'Two')], 'p');
+    const other = f.make(), loaded = await other.loadProfiles();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4 });
+    await other.saveStats('p', { ...newProfileStats(), games: 5 });
+    expect(await other.setInputSelection!('p', ['arrows'])).toEqual({ ok: true });
+    expect(await other.saveProfiles(loaded.profiles, 'q')).toEqual({ ok: true });
+    const reloaded = f.make();
+    expect((await reloaded.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['arrows']);
+    expect((await reloaded.loadProfiles()).activeId).toBe('q');
+    expect((await reloaded.loadStats('p')).games).toBe(4);
+    expect(reloaded.state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 5 });
+    expect(await other.deleteInputSelection!('p')).toEqual({ ok: true });
+    const afterDelete = await f.make().loadSettings();
+    expect(afterDelete?.inputPreferences.choices['profile:p']).toBeUndefined();
+    expect(afterDelete?.inputPreferences.recovery['profile:p']).toBeUndefined();
+    expect(afterDelete?.inputPreferences.deleted).toContain('profile:p');
+    expect(f.make().state()?.conflicts[0].collection.find(doc => doc.key === 'stats:p')?.body).toMatchObject({ games: 5 });
+  });
+  it('reports a quota failure without replacing the winning collection or claiming the competing result is durable', async () => {
+    const f = fixture(); await activate(f); const other = f.make();
+    await f.repo.saveStats('p', { ...newProfileStats(), games: 4 }); f.fail();
+    expect((await other.saveStats('p', { ...newProfileStats(), games: 5 })).ok).toBe(false);
+    expect((await f.make().loadStats('p')).games).toBe(4);
+    expect(f.make().state()?.conflicts).toHaveLength(0);
+  });
+  it('composes different profile edits, but retains a stale edit to the same profile separately', async () => {
+    const f = fixture(); await activate(f);
+    await f.repo.saveProfiles([profile('p', 'One'), profile('q', 'Two')], 'p');
+    const other = f.make();
+    const a = await f.repo.loadProfiles(), b = await other.loadProfiles();
+    a.profiles[0].name = 'First tab'; await f.repo.saveProfiles(a.profiles, 'p');
+    b.profiles[1].name = 'Second tab'; expect((await other.saveProfiles(b.profiles, 'p')).ok).toBe(true);
+    expect((await f.repo.loadProfiles()).profiles.map(p => p.name)).toEqual(['First tab', 'Second tab']);
+    const stale = f.make(), fresh = f.make();
+    const x = await stale.loadProfiles(), y = await fresh.loadProfiles();
+    x.profiles[0].name = 'Newer'; await stale.saveProfiles(x.profiles, 'p');
+    y.profiles[0].name = 'Stale'; expect((await fresh.saveProfiles(y.profiles, 'p')).ok).toBe(true);
+    expect((await stale.loadProfiles()).profiles[0].name).toBe('Newer');
+    expect(f.make().state()?.conflicts[0].collection.find(doc => doc.key === 'profile:p')?.body).toMatchObject({ name: 'Stale' });
+  });
+  it.each(['holdGuest', 'guestLinked', 'dirty', 'activeId', 'accounts'])('fails closed when persisted %s ownership metadata is invalid', async field => {
+    const f = fixture(); await activate(f); const root = JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!);
+    if (field === 'dirty' || field === 'activeId') root.accounts.a[field] = [];
+    else root[field] = [];
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root));
+    expect((await f.make().saveStats('p', newProfileStats())).ok).toBe(false);
+  });
+});
+
+describe('223 recovery of another collection identity', () => {
+  it('boots directly into a restored snapshot with different raw profile IDs and keeps its active profile', async () => {
+    const f = fixture(); await activate(f); const current = await f.repo.capture();
+    const other = [{ key: 'profile:other', body: { ...profile('other', 'Device B'), device: undefined }, updatedAt: 0 }];
+    expect(await f.repo.activate({ accountId: 'a', collection: other as never, revision: 2, deviceToken: 'token-a', capture: current, transferPreferences: false })).toBe(true);
+    const boot = f.make();
+    expect(await boot.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false })).toEqual({ ok: true });
+    const loaded = await boot.loadProfiles();
+    expect(loaded.activeId).toBe('other'); expect(loaded.profiles[0].name).toBe('Device B');
+    await boot.saveProfiles(loaded.profiles, loaded.activeId);
+    expect((await boot.loadProfiles()).profiles[0].name).toBe('Device B');
+  });
+});
+
+describe('223 deletion boundary repository', () => {
+  it('only a new device selected explicitly can clear disabled ownership metadata', async () => {
+    const f = fixture(); await activate(f); expect(await f.repo.disableCloud()).toBe(true);
+    const capture = await f.repo.capture();
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 2, deviceToken: 'token-a', capture, transferPreferences: false, reactivate: true })).toBe(false);
+    expect(f.repo.root().disabled).toBe(true);
+    expect(await f.repo.activate({ accountId: 'a', collection: capture.collection, revision: 2, deviceToken: 'fresh-new-device', capture, transferPreferences: false, reactivate: true })).toBe(true);
+    expect(f.repo.root().disabled).toBe(false);
+  });
+});
+
+describe('223 explicit local input ownership adoption', () => {
+  it('carries genuinely local choices into a new account only with that exact local collection choice', async () => {
+    const f = fixture(); await activate(f); await f.repo.setInputSelection!('p', ['arrows']);
+    const capture = await f.repo.capture();
+    expect(await f.repo.activate({ accountId: 'new-account', collection: capture.collection, revision: 1, deviceToken: 'new-device', capture, transferPreferences: true })).toBe(true);
+    expect((await f.repo.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['arrows']);
+    expect((await f.guest.loadSettings())?.inputPreferences.choices['profile:p']).toEqual(['wasd']);
+    expect(JSON.stringify(f.repo.state()?.collection)).not.toContain('arrows');
+  });
+});
+
+describe('223 canonical snapshot stability', () => {
+  it('input initialization preserves remote tombstones and does not invent dirty divergence after restore', async () => {
+    const f = fixture(); const capture = await seed(f);
+    const collection = [...capture.collection, { key: 'profile:removed', body: null, updatedAt: 0 }] as never;
+    await f.repo.activate({ accountId: 'a', collection, revision: 1, deviceToken: 't', capture, transferPreferences: false });
+    const boot = f.make(); await boot.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false });
+    expect(boot.state()?.dirty).toBe(false);
+    expect(boot.state()?.collection.find(doc => doc.key === 'profile:removed')?.body).toBeNull();
+  });
+});
