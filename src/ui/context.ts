@@ -24,7 +24,7 @@ import type { RuleInputs } from '../config/rules';
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
-  | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'tiltSensitivity' | 'purist' | 'lang'> {
+  | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'tiltSensitivity' | 'purist' | 'lang'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Statistik je Profil-ID (live). */

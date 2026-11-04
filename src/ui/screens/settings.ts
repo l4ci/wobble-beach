@@ -35,6 +35,8 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row"><span class="rl" data-i18n="screens.settings.sound"></span><span class="chips" id="c-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" data-i18n="screens.settings.haptics"></span><span class="chips" id="c-vib"></span></div>
         <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
+        <div class="row" id="r-tf"><span class="rl" data-i18n="screens.settings.touchFixed"></span><span class="chips" id="c-tf"></span></div>
+        <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
       </div>
       <div class="actions">
         <button id="m-settings-back" class="primary" data-i18n="screens.common.back"></button>
@@ -82,6 +84,9 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     chips($('c-vib'), [{ value: true, label: t('screens.settings.vib.on') }, { value: false, label: t('screens.common.off') }], s.vibration, v => s.vibration = v);
     $('r-tj').style.display = ctx.hasCoarse ? '' : 'none';   // nur auf Geräten mit Touch
     chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
+    for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // wie r-tj: nur auf Geräten mit Touch
+    chips<boolean>($('c-tf'), [{ value: true, label: t('screens.settings.touch.on') }, { value: false, label: t('screens.common.off') }], s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); });
+    chips<boolean>($('c-ta'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.touch.on') }], s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); });
     // Mehrfach-Schalter: jeder Chip an/aus
     const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;

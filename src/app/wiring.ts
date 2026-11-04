@@ -138,7 +138,7 @@ export function wire(): Wired {
     },
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
-    flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.flash(humans); },
+    flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !S.touchAutoHide); controlHint.flash(humans); },
   };
   // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
   const sinks: EffectSinks = {
@@ -182,7 +182,7 @@ export function wire(): Wired {
           S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
-        menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
+        menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !S.touchAutoHide); controlHint.flash(true); },
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
       download: saveFile,
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default

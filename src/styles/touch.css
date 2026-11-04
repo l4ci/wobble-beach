@@ -37,6 +37,7 @@
   .touchonly,.padonly{display:none}
   .tjs{display:none!important}
   @media (pointer:coarse){#ctrlhint.tj-stick .tjs{display:block!important}}
+  #ctrlhint.fixedctl .ghoststick,#ctrlhint.fixedctl .ghostjump{display:none}
   #ctrlhint.pad .tjs{display:none!important}
   @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
   #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}
