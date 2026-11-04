@@ -161,7 +161,6 @@ export const enMenu = {
   'menu.ctrl.rightClick': '🖱 right',
   'menu.ctrl.tap': '👆 Tap',
   'menu.ctrl.jump': 'Jump',
-  'menu.tilt.recalibrateTitle': 'Recalibrate: your current pose becomes the center',
   'menu.tilt.enable': 'Enable tilt',
 
   // control help (keyboard / touch)
@@ -172,7 +171,7 @@ export const enMenu = {
   'menu.help.touch.bots': 'Bot vs bot – the Menu button pauses.',
   'menu.help.touch.twoStick': 'Left half = P1, right half = P2: drag a finger = run, drag up or quick tap = jump',
   'menu.help.touch.two': 'Left half = P1, right half = P2: drag a finger = run · second finger or quick tap = jump',
-  'menu.help.touch.tilt': 'Tilt the device = run · Tap = jump · ⟲ at the top = recalibrate',
+  'menu.help.touch.tilt': 'Tilt the device = run · Tap = jump · Recalibrate in Settings',
   'menu.help.touch.soloStick': 'Left half: touch & drag = stick, up = jump · Right half: tap = jump',
   'menu.help.touch.solo': 'Left half: touch & drag = stick · Right half: tap = jump',
 } as const satisfies Record<keyof typeof deMenu, Msg>;

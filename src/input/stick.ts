@@ -1,3 +1,4 @@
+import { clientToCanvas } from '../render/view';
 import { sourceInputs, type InputCore } from './types';
 
 const STICK_HALF = 51; // max. Auslenkung des Knaufs in px
@@ -41,12 +42,13 @@ export function createSticks(core: InputCore) {
 
     // Stick wandert mit, wenn der Finger weiter zieht als der Ausschlag
     const over = (e.clientX - sd.ox) - dx;
-    if (over !== 0) { sd.ox += over; sticks[si].style.left = sd.ox + 'px'; }
+    if (over !== 0) { sd.ox += over; sticks[si].style.left = clientToCanvas(host.canvas, sd.ox, sd.oy).x + 'px'; }
   }
   function beginStick(si: number, e: PointerEvent): void {
     const sd = sides[si];
     sd.stickId = e.pointerId; sd.ox = e.clientX; sd.oy = e.clientY; sd.jumpArmed = true; sd.stickHeld = false; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
-    sticks[si].style.left = e.clientX + 'px'; sticks[si].style.top = e.clientY + 'px';
+    const point = clientToCanvas(host.canvas, e.clientX, e.clientY);
+    sticks[si].style.left = point.x + 'px'; sticks[si].style.top = point.y + 'px';
     sticks[si].classList.toggle('tj-stick', host.touchJump() === 'stick');
     sticks[si].classList.add('active'); stickMove(si, e);
   }
@@ -58,7 +60,8 @@ export function createSticks(core: InputCore) {
   }
   function jumpFx(x: number, y: number): void {
     const d = document.createElement('div'); d.className = 'jumpfx';
-    d.style.left = x + 'px'; d.style.top = y + 'px';
+    const point = clientToCanvas(host.canvas, x, y);
+    d.style.left = point.x + 'px'; d.style.top = point.y + 'px';
     document.body.appendChild(d); setTimeout(() => d.remove(), 400);
   }
   function pressJump(si: number, x: number, y: number): void {

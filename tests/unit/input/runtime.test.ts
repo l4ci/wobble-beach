@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachInput } from '../../../src/input';
+import { setFit } from '../../../src/render/view';
 import type { InputHost, InputSource } from '../../../src/input/types';
 
 // Only browser boundaries are faked; exercise real adapters through the public API.
-function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) {
+function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], bounds = { left: 0, top: 0, width: 800, height: 600 }) {
   vi.useFakeTimers();
+  setFit(800, 600, 1);
   const listeners = new Map<string, EventListener[]>();
   const listen = (name: string, cb: EventListener) => listeners.set(name, [...listeners.get(name) ?? [], cb]);
   const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, remove() {}, closest: () => null, querySelector: () => element() });
-  const canvas = { ...element(), addEventListener() {}, requestPointerLock() {} } as unknown as HTMLCanvasElement;
+  const canvas = { ...element(), getBoundingClientRect: () => bounds, addEventListener() {}, requestPointerLock() {} } as unknown as HTMLCanvasElement;
   vi.stubGlobal('addEventListener', listen);
   vi.stubGlobal('document', { getElementById: () => element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
   vi.stubGlobal('window', {});
@@ -19,7 +21,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) 
   const host = {
     env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => false },
     canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
-    startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick() {}, sceneFxAt() {}, tourHidden: () => true, mode: () => 'solo',
+    startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
@@ -27,7 +29,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) 
     for (const cb of listeners.get(name) ?? []) cb(event);
   };
   return {
-    api, emit, sample: () => api.sample()[0],
+    api, host, emit, sample: () => api.sample()[0],
     select: (value: InputSource[]) => { selected = value; api.poll(); },
     menu: (value: boolean) => { menu = value; api.poll(); },
     pad: (axis: number, jump = false) => { pads = [{ index: 0, axes: [axis], buttons: [{ pressed: jump }] } as unknown as Gamepad]; api.poll(); },
@@ -41,6 +43,33 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('input runtime', () => {
+  it('uses actual canvas bounds for mouse targets, scene clicks and gaze after viewport offsets (#294)', () => {
+    const t = setup(['mouse'], { left: 120, top: 70, width: 800, height: 600 });
+    t.pointer('pointerdown', 1, 441, 270, 'mouse');
+    expect(t.sample().dragX).toBe(321);
+    expect(t.host.sceneClick).toHaveBeenCalledWith(321, 200);
+    t.pointer('pointermove', 1, 520, 370, 'mouse');
+    expect(t.sample().dragX).toBe(400);
+    expect(t.api.look).toEqual({ x: 400, y: 300 });
+  });
+
+  it('combines a resized letterbox fit with offset client coordinates (#294)', () => {
+    const t = setup(['mouse'], { left: 24, top: 60, width: 400, height: 600 });
+    setFit(400, 600, 1);
+    t.pointer('pointerdown', 1, 224, 360, 'mouse');
+    expect(t.sample().dragX).toBe(400);
+    expect(t.host.sceneClick).toHaveBeenCalledWith(200, 300);
+    t.pointer('pointermove', 1, 224, 360, 'mouse');
+    expect(t.api.look).toEqual({ x: 400, y: 300 });
+  });
+
+  it('selects touch halves from visible canvas bounds rather than layout viewport width (#294)', () => {
+    const t = setup(['touch'], { left: 300, top: 70, width: 400, height: 600 });
+    t.pointer('pointerdown', 1, 450, 470); // left of canvas midpoint 500, right of layout midpoint 400
+    t.pointer('pointermove', 1, 399, 470);
+    expect(t.sample()).toMatchObject({ axis: -1, jump: false });
+  });
+
   it('keeps keyboard sets and held jump keys independent through release and idle gamepad polling', () => {
     const t = setup(); t.pad(0);
     t.keyDown('KeyA'); t.keyDown('ArrowLeft'); t.keyDown('KeyW'); t.keyDown('Space'); t.keyDown('ArrowUp');

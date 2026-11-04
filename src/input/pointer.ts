@@ -1,5 +1,5 @@
 import { BLOB_R_LOW, W } from '../config/constants';
-import { view } from '../render/view';
+import { clientToCanvas, view } from '../render/view';
 import { t } from '../i18n';
 import { beep } from '../audio/context';
 import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './devices';
@@ -33,23 +33,24 @@ export function attachPointer(core: InputCore, st: Sticks): void {
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
+    const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
-      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(e.clientX, e.clientY, true);
+      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(point.x, point.y, true);
       return;
     }
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
-    if (e.button !== 2) { host.sceneClick(e.clientX, e.clientY); host.sceneFxAt(e.clientX, e.clientY, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env)); }
-    const leftHalf = e.clientX < innerWidth / 2;
+    if (e.button !== 2) { host.sceneClick(point.x, point.y); host.sceneFxAt(point.x, point.y, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env)); }
+    const leftHalf = point.x < point.width / 2;
     if (e.pointerType === 'mouse') {
       const mp = mp0(); if (mp < 0) return;   // kein Spieler auf Maus
       if (e.button === 2) { mouseSides[mp].extra.add(e.pointerId); mouseJump(mp, e.clientX, e.clientY); return; }   // Rechtsklick = Springen
-      if (mouseLocked) { mouseJump(mp, innerWidth / 2, innerHeight / 2); mouseSides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
+      if (mouseLocked) { const rect = canvas.getBoundingClientRect(); mouseJump(mp, rect.left + rect.width / 2, rect.top + rect.height / 2); mouseSides[mp].extra.add('lock'); return; }   // gecaptured: jeder Klick = Sprung
       // Maus einfangen: Cursor verschwindet, Figur folgt der Mausbewegung, Klick = Sprung, Esc = freigeben
       try { const r = canvas.requestPointerLock(); if (r && (r as Promise<void>).catch) (r as Promise<void>).catch(() => {}); } catch (err) {}
       // Fallback (falls der Lock verweigert wird): linke Taste halten = Figur folgt dem Cursor
-      mouseSides[mp].dragId = e.pointerId; mouseInputs[mp].dragX = (e.clientX - view.ox) / view.s;
+      mouseSides[mp].dragId = e.pointerId; mouseInputs[mp].dragX = (point.x - view.ox) / view.s;
       return;
     }
     // Neigung (#132): kein Stick, jeder Tipp auf die eigene Feldhälfte springt (Turnier: nur die Tilt-Seite; lokaler Coop kennt kein 'tilt')
@@ -89,11 +90,12 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   });
   addEventListener('mouseup', () => { if (mouseLocked) { const mp = Math.max(0, mp0()); mouseSides[mp].extra.delete('lock'); if (mouseSides[mp].extra.size === 0) mouseInputs[mp].jump = false; } });
   addEventListener('pointermove', e => {
-    look.x = (e.clientX - view.ox) / view.s; look.y = (e.clientY - view.oy) / view.s;
+    const point = clientToCanvas(canvas, e.clientX, e.clientY);
+    look.x = (point.x - view.ox) / view.s; look.y = (point.y - view.oy) / view.s;
     for (let si = 0; si < 2; si++) {
       if (e.pointerId === sides[si].stickId) { e.preventDefault(); stickMove(si, e); }
       if (e.pointerId === mouseSides[si].dragId) {
-        mouseInputs[si].dragX = (e.clientX - view.ox) / view.s;
+        mouseInputs[si].dragX = (point.x - view.ox) / view.s;
         // Rechte Taste während gehaltener linker Taste: kommt als pointermove mit gesetztem Button-Bit
         const rightNow = (e.buttons & 2) !== 0;
         if (rightNow && !lockRightDown) { mouseSides[si].extra.add('r'); mouseJump(si, e.clientX, e.clientY); }
