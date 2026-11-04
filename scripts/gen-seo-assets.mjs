@@ -1,5 +1,6 @@
 // Renders the SEO/brand assets in public/ with Playwright's chromium:
-//   favicon.svg (ball on sky and beach), favicon-32.png, apple-touch-icon.png (W●B), og-image.png.
+//   favicon.svg (ball on sky and beach), favicon-32.png, apple-touch-icon.png (W●B), og-image.png,
+//   plus docs/brand/logo.png (transparent logo for the README).
 // Ball and lettering come straight from the menu logo (src/ui/components/logo.ts, main-menu.css),
 // fonts from the visual-test copies, so no network is needed.
 // Run: node scripts/gen-seo-assets.mjs (output is committed; not part of the build).
@@ -38,7 +39,7 @@ ${extraCss}</style></head><body>${body}</body></html>`;
 // App-Icon: Entwurf in 512 px, verlustfrei auf 180 px skaliert. Quadratisch und randlos,
 // weil iOS die Ecken selbst maskiert (sonst schneidet die Maske eine Kontur an).
 const appIcon = (px) => page(`<div class="ic"><div class="sun"></div><div class="shadow"></div>
-  <div class="logo tight" style="font-size:194px;transform:translate(7px,22px) rotate(-5deg);margin-top:-36px">${logoWord('W●B', 'w1')}</div></div>`, `
+  <div class="logo tight" style="font-size:172px;transform:translate(4px,30px) rotate(-5deg);margin-top:-36px">${logoWord('W●B', 'w1')}</div></div>`, `
 .ic{width:512px;height:512px;position:relative;overflow:hidden;display:grid;place-items:center;background:linear-gradient(${SKY} 0 64%,${SAND} 64%);transform:scale(${px / 512});transform-origin:0 0}
 .ic .sun{position:absolute;right:58px;top:50px;width:70px;height:70px;border-radius:50%;background:#ffe866;box-shadow:0 0 0 12px rgba(255,232,102,.35)}
 .ic .shadow{position:absolute;left:50%;top:76%;width:300px;height:44px;margin-left:-150px;border-radius:50%;background:rgba(120,80,30,.28)}
@@ -66,10 +67,14 @@ const og = page(`<div class="og">${scene}<div class="logo" style="font-size:118p
 .og{position:relative;width:1200px;height:630px;overflow:hidden}
 .og .logo{position:absolute;left:0;right:0;top:22px;text-align:center;transform:rotate(-4deg)}`);
 
+// README-Logo: transparent, 2× für scharfe Darstellung; Rand für Kontur, Schatten und Neigung.
+const readme = page(`<div class="pad"><div class="logo" style="font-size:80px;transform:rotate(-4deg)">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div></div>`, `
+.pad{display:inline-block;padding:28px 30px 34px}`);
+
 // ---------- render ----------
 const browser = await chromium.launch();
-async function shot(html, w, h, out) {
-  const p = await browser.newPage({ viewport: { width: w, height: h } });
+async function shot(html, w, h, out, opts = {}) {
+  const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: opts.scale ?? 1 });
   await p.route('http://assets.local/**', route => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith('/__fonts__/')) return route.fulfill({ body: readFileSync(`tests/visual/fonts/${url.pathname.slice(11)}`), contentType: 'font/woff2' });
@@ -78,11 +83,13 @@ async function shot(html, w, h, out) {
   await p.goto('http://assets.local/');
   await p.evaluate(() => document.fonts.ready);
   if (!(await p.evaluate(() => document.fonts.check('80px "Luckiest Guy"')))) throw new Error('Luckiest Guy not loaded');
-  writeFileSync(out, await p.screenshot({ omitBackground: true }));
+  const clip = opts.fit ? await p.locator(opts.fit).boundingBox() : undefined;
+  writeFileSync(out, await p.screenshot({ omitBackground: true, ...(clip ? { clip } : {}) }));
   await p.close();
 }
 const svgPage = (px) => `<html><body style="margin:0;background:transparent">${favicon.replace('<svg ', `<svg width="${px}" height="${px}" `)}</body></html>`;
 await shot(svgPage(32), 32, 32, 'public/favicon-32.png');
 await shot(appIcon(180), 180, 180, 'public/apple-touch-icon.png');
 await shot(og, 1200, 630, 'public/og-image.png');
+await shot(readme, 1000, 500, 'docs/brand/logo.png', { scale: 2, fit: '.pad' });
 await browser.close();
