@@ -1,0 +1,145 @@
+import { basename, join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { finishAnimations } from './scenarios';
+
+test.use({ locale: 'en-US' });
+
+async function settle(page: Page): Promise<void> {
+  await page.locator('#m-main-tagline').waitFor({ state: 'attached' });
+  await page.evaluate(() => document.fonts.ready);
+  await finishAnimations(page);
+}
+
+async function readable(page: Page, selector: string): Promise<void> {
+  const copy = page.locator(selector);
+  await expect(copy).toBeVisible();
+  const bounds = await copy.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const range = document.createRange(); range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+      width: innerWidth, height: innerHeight, fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+      textFits: text.left >= r.left - 1 && text.right <= r.right + 1 && text.top >= r.top - 1 && text.bottom <= r.bottom + 1 };
+  });
+  expect(bounds.fits).toBe(true);
+  expect(bounds.textFits).toBe(true);
+  expect(bounds.left).toBeGreaterThanOrEqual(0);
+  expect(bounds.right).toBeLessThanOrEqual(bounds.width);
+  expect(bounds.top).toBeGreaterThanOrEqual(0);
+  expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+}
+
+async function homeCopyClear(page: Page): Promise<void> {
+  const geometry = await page.locator('#m-main-tagline').evaluate(el => {
+    const overlaps = (selector: string) => {
+      const copy = el.getBoundingClientRect();
+      return [...document.querySelectorAll(selector)].flatMap(target => {
+        const r = target.getBoundingClientRect();
+        return !r.width || !r.height || copy.right <= r.left || copy.left >= r.right || copy.bottom <= r.top || copy.top >= r.bottom ? [] : [{ target: target.id || target.textContent, copy: copy.toJSON(), targetBounds: r.toJSON() }];
+      });
+    };
+    const buttonOverlaps = overlaps('#m-step1 button');
+    // The common tilt makes screen-aligned rectangles overlap even when their
+    // rotated boxes are separate. Compare logo/copy in their shared local frame.
+    const brand = el.parentElement!;
+    const transform = brand.style.getPropertyValue('transform');
+    const priority = brand.style.getPropertyPriority('transform');
+    brand.style.setProperty('transform', 'none', 'important');
+    let logoOverlaps: ReturnType<typeof overlaps>;
+    try {
+      logoOverlaps = overlaps('#m-step1 .logo .L, #m-logo-ball');
+    } finally {
+      if (transform) brand.style.setProperty('transform', transform, priority);
+      else brand.style.removeProperty('transform');
+    }
+    const ball = document.getElementById('m-logo-ball')!;
+    const style = getComputedStyle(ball);
+    const b = ball.getBoundingClientRect();
+    const w = ball.previousElementSibling!.getBoundingClientRect();
+    const next = ball.nextElementSibling!.getBoundingClientRect();
+    return { ballEm: parseFloat(style.width) / parseFloat(style.fontSize),
+      overlapsW: b.left < w.right, overlapsB: b.right > next.left, buttonOverlaps, logoOverlaps };
+  });
+  // Preserve #303's 150% ball while keeping every translated tagline clear.
+  expect(geometry.ballEm).toBeCloseTo(1.23, 2);
+  expect(geometry.overlapsW).toBe(true);
+  expect(geometry.overlapsB).toBe(true);
+  expect(geometry.buttonOverlaps).toEqual([]);
+  expect(geometry.logoOverlaps).toEqual([]);
+}
+
+for (const [random, en, de] of [
+  [0, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
+  [0.3, 'like crack, but free', 'wie Crack, nur gratis'],
+  [0.5, 'can’t stop won’t stop', 'kann nicht aufhören, will nicht aufhören'],
+  [0.99, 'gg wp ez', 'gg wp ez'],
+] as const) {
+  test(`selected menu copy stays stable and translates (${random}) @desktop @mobile`, async ({ page, isMobile }) => {
+    if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+    const fonts = join(import.meta.dirname, 'fonts');
+    await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, route => route.fulfill({
+      path: join(fonts, 'fonts.css'), contentType: 'text/css', headers: { 'access-control-allow-origin': '*' },
+    }));
+    await page.route('**/__fonts__/*', route => route.fulfill({
+      path: join(fonts, basename(new URL(route.request().url()).pathname)), contentType: 'font/woff2',
+      headers: { 'access-control-allow-origin': '*' },
+    }));
+    await page.addInitScript(({ preset, random }) => {
+      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+      Math.random = () => random;
+    }, { preset: PRESETS.player, random });
+    await page.goto('/dist/index.html');
+    await settle(page);
+    const tagline = page.locator('#m-main-tagline');
+    await expect(tagline).toHaveText(en);
+    await readable(page, '#m-main-tagline');
+    await homeCopyClear(page);
+    // Any later accidental reroll must pick a different message.
+    await page.evaluate(random => { Math.random = () => random < 0.5 ? 0.99 : 0; }, random);
+    const playBefore = await page.locator('#m-playbig').boundingBox();
+    // A setting update rerenders the main menu, while a language change reapplies DOM i18n.
+    await page.click('#m-settings1');
+    await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await page.click('#m-settings-back');
+    await settle(page);
+    await expect(tagline).toHaveText(de);
+    await readable(page, '#m-main-tagline');
+    await homeCopyClear(page);
+    await page.click('#m-settings1');
+    await page.locator('#c-lang').getByRole('button', { name: 'English', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.click('#m-settings-back');
+    await settle(page);
+    await expect(tagline).toHaveText(en);
+    expect(await page.locator('#m-playbig').boundingBox()).toEqual(playBefore);
+    await page.click('#m-playbig');
+    await settle(page);
+    await expect(page.locator('#m-mode-subtitle')).toHaveText('… or not if you’ve got something better to do.');
+    await readable(page, '#m-mode-subtitle');
+    const heading = await page.locator('#m-sub .screentitle').evaluate(el => {
+      const range = document.createRange(); range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      const b = document.getElementById('m-sub-back')!.getBoundingClientRect();
+      return { clear: r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom, title: r.toJSON(), back: b.toJSON() };
+    });
+    expect(heading.clear, JSON.stringify(heading)).toBe(true);
+    const subtitle = await page.locator('#m-mode-subtitle').boundingBox();
+    const cards = await page.locator('#m-sub .cards').boundingBox();
+    expect(subtitle!.y + subtitle!.height).toBeLessThanOrEqual(cards!.y);
+    await page.click('#m-sub-back');
+    await settle(page);
+    await expect(tagline).toHaveText(en);
+    await page.click('#m-settings1');
+    await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await page.click('#m-settings-back');
+    await page.click('#m-playbig');
+    await settle(page);
+    await expect(page.locator('#m-mode-subtitle')).toHaveText('… oder auch nicht, wenn du was Besseres vorhast.');
+    await readable(page, '#m-mode-subtitle');
+    await page.locator('.modebtn[data-mode="bot"]').click();
+    await expect(page.locator('#m-play')).toBeVisible();
+  });
+}

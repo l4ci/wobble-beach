@@ -16,7 +16,10 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
 }
 
 const HTML = `<div id="m-step1" hidden>
-    ${LOGO_HTML}
+    <div class="menu-brand fly">
+      ${LOGO_HTML}
+      <p class="menu-subtitle" id="m-main-tagline"></p>
+    </div>
     <div class="stack">
       <button class="pfpill fly" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
@@ -43,6 +46,9 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   bindLogoSpin(el);
+  // Keep the message identity for this mounted page, including language/settings rerenders.
+  const taglines = ['menu.main.tagline.lan', 'menu.main.tagline.free', 'menu.main.tagline.again', 'menu.main.tagline.gg'] as const;
+  $('m-main-tagline').dataset.i18n = taglines[Math.floor(Math.random() * taglines.length)];
   $('m-playbig').addEventListener('click', () => { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); });
   el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.quick === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
