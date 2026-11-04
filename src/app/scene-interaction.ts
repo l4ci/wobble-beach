@@ -30,9 +30,9 @@ export interface SceneInteractionDeps {
 
 export interface SceneInteraction {
   /** Klick-Ziele in der Szene (Weltkoordinaten): zählt Geheimnisse, solange das Menü zu ist. */
-  sceneClick(clientX: number, clientY: number): void;
+  sceneClick(canvasX: number, canvasY: number): void;
   /** Klick-Effekte (Sand staubt, Wasser spritzt). */
-  sceneFxAt(clientX: number, clientY: number, ground: boolean, pointerType?: string): void;
+  sceneFxAt(canvasX: number, canvasY: number, ground: boolean, pointerType?: string): void;
 }
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
@@ -40,16 +40,16 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
   const sunHit = () => sunPosition(daytimeLook(shownDaytime(d.session.daytime, visibleFeatures(d.session))), d.view.y0) ?? undefined;
   const world = (cx: number, cy: number) => [(cx - d.view.ox) / d.view.s, (cy - d.view.oy) / d.view.s] as const;
   return {
-    sceneClick(clientX, clientY) {
+    sceneClick(canvasX, canvasY) {
       if (!d.session.profile || d.menuOpen()) return;
-      const [wx, wy] = world(clientX, clientY), sun = sunHit();
+      const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
       // legacy: der alte Test `sunHit() !== null` war immer wahr (undefined, nie null); Verhalten bleibt, daher kein Nacht-Check
       const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
       if (!hit) return;
       d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
     },
-    sceneFxAt(clientX, clientY, ground, pointerType = 'mouse') {
-      const [wx, wy] = world(clientX, clientY), sun = sunHit();
+    sceneFxAt(canvasX, canvasY, ground, pointerType = 'mouse') {
+      const [wx, wy] = world(canvasX, canvasY), sun = sunHit();
       sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
         visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
           ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,

@@ -38,6 +38,7 @@ export interface InputHost {
   autoPause(): void;                    // Fenster/Tab verliert Fokus: pausiert, falls das Spiel läuft
   gamepadActive?(active: boolean): void;   // ein Gamepad steuert (oder nicht mehr) eine Seite: Steuerungs-Hinweis umschalten
   tiltPermission?(state: TiltPermission): void;   // Neigungs-Berechtigung hat sich geändert (iOS: erteilt/verweigert)
+  /** Scene callbacks receive canvas-local CSS pixels. */
   sceneClick(x: number, y: number): void;
   sceneFxAt(x: number, y: number, ground: boolean, pointerType?: string): void;
 }

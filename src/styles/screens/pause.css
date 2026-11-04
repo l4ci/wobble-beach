@@ -2,6 +2,9 @@
   .pausebg{position:absolute;inset:0;background:linear-gradient(90deg,rgba(29,35,64,0),rgba(29,35,64,.55) 45%,rgba(29,35,64,.75))}
   .pausehead{position:absolute;right:6vw;top:9vh;font-size:clamp(46px,10vw,116px);transform:rotate(-4deg);pointer-events:none}
   .plist{position:absolute;right:6vw;top:32vh;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  /* Toolbar/keyboard shrink: anchor to the bounded app and scroll only the pause actions. */
+  .viewport-constrained #m-pause .pausehead{top:9%}
+  .viewport-constrained #m-pause .plist{top:32%;max-height:calc(68% - 12px);box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:16px;margin:-16px;scroll-padding-block:16px}
   .plist button{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,5vw,54px);letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);background:none;border:0;cursor:pointer;transform:rotate(-4deg);transition:transform .12s,color .12s;padding:4px 0}
   @media (hover:hover){.plist button:hover{color:var(--p);transform:rotate(-4deg) translateX(-10px) scale(1.05)}}
   .plist button.dim{font-size:clamp(18px,3vw,32px);opacity:.9}
