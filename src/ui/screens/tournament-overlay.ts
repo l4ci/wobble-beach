@@ -85,8 +85,8 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
       $('t-podium').innerHTML = `<div class="podium">${pod(second, 2)}${pod(first, 1)}${pod(third, 3)}</div>`;
       const rank = (p: (typeof tour.players)[number]) => p === tour.players[first!] ? 0 : p === tour.players[second!] ? 1 : (third !== null && p === tour.players[third]) ? 2 : 3;
       const rows = tour.players.map(p => p).sort((x, y) => rank(x) - rank(y) || y.stats.wins - x.stats.wins || y.stats.points - x.stats.points);
-      $('t-statsbox').innerHTML = `<div class="tcard"><div class="tlabel">${t('menu.tour.stats')}</div><table class="stats"><tr><th>${t('menu.tour.col.player')}</th><th>${t('menu.tour.col.games')}</th><th>${t('menu.tour.col.wins')}</th><th>${t('menu.tour.col.points')}</th><th>${t('menu.tour.col.touches')}</th><th>${t('menu.tour.col.smashes')}</th><th>${t('menu.tour.col.faults')}</th></tr>` +
-        rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div>';
+      $('t-statsbox').innerHTML = `<div class="tcard"><div class="tlabel">${t('menu.tour.stats')}</div><div class="statscroll"><table class="stats"><tr><th>${t('menu.tour.col.player')}</th><th>${t('menu.tour.col.games')}</th><th>${t('menu.tour.col.wins')}</th><th>${t('menu.tour.col.points')}</th><th>${t('menu.tour.col.touches')}</th><th>${t('menu.tour.col.smashes')}</th><th>${t('menu.tour.col.faults')}</th></tr>` +
+        rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div></div>';
       $('t-next').innerHTML = '';
       go.textContent = t('menu.tour.again'); go.title = t('menu.tour.againTitle'); go.disabled = false;
       go.onclick = () => { startRun(tour, mathRng); renderTournament(); replay($('tour')); };

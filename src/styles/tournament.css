@@ -18,10 +18,21 @@
   .pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:18px;padding:10px 16px;text-align:center;min-width:120px;font-weight:700;box-shadow:0 5px 0 var(--ink)}
   .pod .place{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .pod.p1{padding-bottom:30px;background:#fff4cc}.pod.p3{opacity:.92}
+  #t-statsbox{max-width:100%;min-width:0}
+  .statscroll{max-width:100%;overflow-x:auto}
   table.stats{width:100%;border-collapse:collapse;font-size:14px;margin-top:4px}
   table.stats th,table.stats td{padding:6px 8px;text-align:right;border-bottom:2px dashed rgba(29,35,64,.2)}
   table.stats th{color:#6b7390;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
   table.stats th:first-child,table.stats td:first-child{text-align:left}
+  @media (max-width:640px){
+    #t-podium{max-width:100%}
+    .podium{gap:6px}
+    .pod{min-width:0;padding:10px 8px;overflow-wrap:anywhere}
+    #t-statsbox .tcard{padding:10px 8px 12px}
+    table.stats{font-size:12px}
+    table.stats th,table.stats td{padding:5px 4px}
+    table.stats th{font-size:9px;letter-spacing:0}
+  }
   .vsrow{display:flex;gap:14px;align-items:stretch;justify-content:center;flex-wrap:wrap}
   .mini{box-sizing:border-box;min-width:0;flex:1 1 240px;display:flex;flex-direction:column;gap:8px;background:#f4f6fb;border:3px solid var(--ink);border-radius:18px;padding:10px 12px}
   .mini .pfchip{align-self:flex-start;background:#fff}
