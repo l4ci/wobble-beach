@@ -105,13 +105,13 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
       }));
     });
     const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', addTourPlayer); box.appendChild(add);
-    ($('t-start') as HTMLButtonElement).disabled = n < 2;
-    $('t-start').textContent = t(n < 2 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
+    ($('t-start') as HTMLButtonElement).disabled = n < 3;
+    $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }
 
   $('t-back').addEventListener('click', () => { ctx.router.show('m-sub'); replay($('m-sub'), true); });
   $('t-start').addEventListener('click', () => {
-    if (tour.players.length < 2) return;
+    if (tour.players.length < 3) return;
     ctx.router.hide('m-tour'); ctx.actions.applyModeDefaults(); startRun(tour, mathRng); ctx.actions.showTournament();
   });
 

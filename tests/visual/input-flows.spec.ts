@@ -76,7 +76,7 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     }
     await slots.first().getByRole('button', { name: /Bearbeiten|Edit/, exact: true }).click();
     await shown(page, '#m-profile'); await page.click('#pf-back'); await shown(page, '#m-tour');
-    await page.click('#t-start'); await expect(page.locator('#tour')).not.toHaveClass(/\bhidden\b/);
+    await page.click('#t-players > .slot.add'); await page.click('#t-start'); await expect(page.locator('#tour')).not.toHaveClass(/\bhidden\b/);
     const left = page.locator('#t-dev-0'), right = page.locator('#t-dev-1');
     await active(left, 1); await active(right, 1);
     await expect(touch(left)).toHaveClass(/\bon\b/); await expect(touch(right)).toHaveClass(/\bon\b/);

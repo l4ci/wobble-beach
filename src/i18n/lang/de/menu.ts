@@ -101,7 +101,7 @@ export const deMenu = {
   'menu.tsetup.double': 'Double Elimination',
   'menu.tsetup.colorsRandom': 'Mehr Spieler als Farben – jeder bekommt pro Spiel eine Zufallsfarbe',
   'menu.tsetup.addPlayer': '+ Spieler',
-  'menu.tsetup.minPlayers': 'MINDESTENS 2 SPIELER',
+  'menu.tsetup.minPlayers': 'MINDESTENS 3 SPIELER',
   'menu.tsetup.start': 'TURNIER STARTEN',
 
   // Turnier-Übersicht
