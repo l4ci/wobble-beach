@@ -127,7 +127,8 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   } else applyColors(app, true, deps.rng);
   resetFaces(s.faces);
   resetCamera(s.camera);   // kein Umkleide-Zoom (auch kein Rück-Tween) im Match
-  restartMatch(s.match, matchConfig(app), deps.rng);   // Spielstand, Positionen, Countdown 3-2-1
+  restartMatch(s.match, matchConfig(app), deps.rng);
+  s.matchIdentity++;   // Spielstand, Positionen, Countdown 3-2-1
   assignSkins(app, deps.profileOf);
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; }
   s.lastAwards = [null, null];
@@ -142,6 +143,7 @@ export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballSt
 }
 /** Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame(). */
 export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+  app.session.matchIdentity++;
   resetMatchHud(app); applyColors(app, true, deps.rng); newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
 }

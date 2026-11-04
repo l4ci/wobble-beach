@@ -1,3 +1,5 @@
+import { setHistory } from '../sim/set-history';
+import { drawSetDiamonds, drawParticipantBadge } from './set-diamonds';
 import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
@@ -56,15 +58,15 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     ctx.restore();
   }
   if (rules.sets > 1) {
-    ctx.font = '13px "Luckiest Guy", "Arial Black", Impact, sans-serif';
-    inkText(ctx, t('hud.setLine', { n: result.sets[0] + result.sets[1] + 1, a: result.sets[0], b: result.sets[1] }), 0, -18, '#fff');
+    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k);
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);
   let labelH = LABEL_LINE_H;
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
-    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i], NAME_Y, 104));
+    if (rules.sets > 1) drawParticipantBadge(ctx, i, cols[i] - 47, NAME_Y);
+    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i] + (rules.sets > 1 ? 7 : 0), NAME_Y, rules.sets > 1 ? 90 : 104));
   }
 
   if (reasonTimer > 0) {
