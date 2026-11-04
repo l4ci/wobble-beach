@@ -2,7 +2,7 @@
 
 # Regel-Presets
 
-Standardregeln, Turbo, Sätze und der Eigene Modus (nur Lokal Coop).
+Standardregeln, Turbo und Satzformate für Match, Turnier und Online-Raum. Der Eigene Modus bleibt separat wählbar.
 
 ## Presets
 
@@ -12,9 +12,13 @@ Standardregeln, Turbo, Sätze und der Eigene Modus (nur Lokal Coop).
 | Turbo | 1.25 | 10 | 1 | ja | 1 | 28 | 3 |
 | Sätze (Best of 3) | 1 | 15 | 3 | ja | 1 | 28 | 3 |
 | Turbo + Best of 3 | 1.25 | 10 | 3 | ja | 1 | 28 | 3 |
+| Sätze (Best of 5) | 1 | 15 | 5 | ja | 1 | 28 | 3 |
+| Turbo + Best of 5 | 1.25 | 10 | 5 | ja | 1 | 28 | 3 |
 | Eigener Modus (Defaults) | 1 | 15 | 1 | ja | 1 | 28 | 3 |
 
 Verlängerung: Ein Satz endet erst bei 2 Punkten Abstand.
+
+Best of 3 endet beim zweiten Satzsieg, Best of 5 beim dritten. Ein Satz bleibt die Voreinstellung, auch für Quick Match. Die reguläre Auswahl wird gerätweit gespeichert; der Eigene Modus behält seinen separaten Entwurf.
 
 ## Eigener Modus: Standardwerte und wählbare Werte
 
