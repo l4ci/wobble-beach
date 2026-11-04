@@ -1,3 +1,4 @@
+import { setBreakProfile } from './set-break-profile';
 import { expect, test } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch } from '../../src/sim/replay';
@@ -22,5 +23,18 @@ for (const [name, makeLog] of [['rally-2p', rallyLog], ['bots run (seed and rule
 
     expect(errors).toEqual([]);
     expect(hex(browser), `checksum ${browserName} ${hex(browser)} !== node ${hex(node)}`).toBe(hex(node));
+  });
+}
+
+for (const [speed, ticks] of [[0.75, 210], [1, 270], [1.25, 330], [1.5, 390]]) {
+  test(`set break at speed ${speed}: transition checksums agree with Node`, async ({ page }) => {
+    const node = setBreakProfile(speed);
+    expect(node.initial).toBe(ticks);
+    expect(node.afterPause).toBe(node.beforePause);
+    expect(node.events).toEqual(['1:{"kind":"setEnd","winner":0,"setNumber":1}', `${ticks + 121}:{"kind":"nextSet"}`]);
+    expect(node.score).toEqual([0, 0]); expect(node.history).toEqual([[5, 0]]);
+    await page.goto(HARNESS);
+    const browser = await page.evaluate(s => window.__wbSetBreak(s), speed);
+    expect(browser).toEqual(node);
   });
 }
