@@ -132,7 +132,17 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
       expect(states.at(-1)!.phase).toBe('setend');
       expect(states.at(-1)).toMatchObject({ gold: 0, games: 0, wins: 0, streak: 0 });
       await page.evaluate(() => window.__tick(30));
-      await paintedFits(page, lang === 'de' ? 'SATZ FÜR' : 'SET FOR');
+      const announcement = lang === 'de' ? `GEWINNT SATZ ${states.length}` : `WON SET ${states.length}`;
+      await paintedFits(page, announcement);
+      // #287 holds the announcement for four seconds after its entrance.
+      await page.evaluate(() => window.__tick(200));
+      expect((await page.evaluate(() => window.__wbDebug!.setBreak())).phase).toBe('setend');
+      await paintedFits(page, announcement);
+      await page.evaluate(() => window.__tick(40));
+      expect(await page.evaluate(async () => {
+        const path = '/src/app/host.ts'; const { S } = await import(path);
+        return { phase: S.match.phase, score: [...S.match.score] };
+      })).toEqual({ phase: 'serve', score: [0, 0] });
     }
   }
   expect(states.map(s => s.rows)).toEqual([1, 2, 3, 4, 5]);
