@@ -16,12 +16,12 @@ function element(): HTMLElement {
   } as unknown as HTMLElement;
 }
 
-function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }, fixed = false, two = false) {
+function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }, fixed = false, two = false, autoHide = false) {
   vi.useFakeTimers();
   const effects: HTMLElement[] = [];
   vi.stubGlobal('document', { createElement: element, body: { appendChild(el: HTMLElement) { effects.push(el); } } });
   const core: InputCore = {
-    host: { env: { twoHumans: () => two }, touchJump: () => mode, touchLayout: () => ({ fixed, autoHide: false }), canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
+    host: { env: { twoHumans: () => two }, touchJump: () => mode, touchLayout: () => ({ fixed, autoHide }), canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
     inputs: [newPlayerInput(), newPlayerInput()], sides: [mkSide(), mkSide()],
     sticks: [element(), element()], knobs: [element(), element()],
   };
@@ -121,5 +121,35 @@ describe('fixed layout ignores local two-player split screen (#344)', () => {
     sticks.beginStick(1, at(600, 300));
     expect(core.sticks[1].style).toMatchObject({ left: '600px', top: '300px' });
     expect(core.sticks[1].classList.contains('fixed')).toBe(false);
+  });
+});
+
+describe('release honours auto-hide (#344)', () => {
+  it('release keeps .active when autoHide off, removes it when on; knob re-centres either way', () => {
+    for (const autoHide of [false, true]) {
+      const { core, sticks, at } = setup('button', undefined, true, false, autoHide);
+      sticks.beginStick(0, at(200, 400));
+      sticks.stickMove(0, at(230, 400));
+      sticks.stickRelease(0);
+      expect(core.sticks[0].classList.contains('active')).toBe(!autoHide);
+      expect(core.knobs[0].style.left).toBe('50%');
+      expect(core.knobs[0].style.top).toBe('50%');
+    }
+  });
+
+  it('floating, autoHide off: box stays at last touch point after release', () => {
+    const { core, sticks, at } = setup('button');
+    sticks.beginStick(0, at(200, 400));
+    sticks.stickRelease(0);
+    expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
+    expect(core.sticks[0].classList.contains('active')).toBe(true);
+    expect(core.knobs[0].style.left).toBe('50%');
+  });
+
+  it('two humans always hide the box on release', () => {
+    const { core, sticks, at } = setup('button', undefined, false, true, false);
+    sticks.beginStick(1, at(600, 300));
+    sticks.stickRelease(1);
+    expect(core.sticks[1].classList.contains('active')).toBe(false);
   });
 });

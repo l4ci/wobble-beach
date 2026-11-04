@@ -58,6 +58,8 @@ export interface InputCore {
   sides: [Side, Side];
   sticks: [HTMLElement, HTMLElement];
   knobs: [HTMLElement, HTMLElement];
+  /** Rein visueller Sprungknopf (#344); fehlt in Test-Fakes. */
+  jumpBtn?: HTMLElement | null;
 }
 
 export interface InputApi {

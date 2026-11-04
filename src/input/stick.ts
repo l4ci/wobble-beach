@@ -16,7 +16,7 @@ export function stickJumpStep(up: number, armed: boolean): { armed: boolean; pre
 
 // Schwebende Touch-Steuerung (Zustand je Seite liegt in core.sides)
 export function createSticks(core: InputCore) {
-  const { host, sides, sticks, knobs } = core;
+  const { host, sides, sticks, knobs, jumpBtn } = core;
   const inputs = sourceInputs(core, 'touch');
   function stickMove(si: number, e: PointerEvent): void {
     const sd = sides[si];
@@ -49,10 +49,13 @@ export function createSticks(core: InputCore) {
   }
   /** Fester Anker nur solo; lokales Zwei-Spieler-Splitscreen bleibt schwebend (#344). */
   function fixedLayout(): boolean { return host.touchLayout().fixed && !host.env.twoHumans(); }
+  /** Floating, auto-hide off: Box bleibt nach dem ersten Touch am letzten Berührpunkt; davor am Standard-Anker. */
+  let placed = false;
   function beginStick(si: number, e: PointerEvent): void {
     const sd = sides[si];
     sd.stickId = e.pointerId; sd.ox = e.clientX; sd.oy = e.clientY; sd.jumpArmed = true; sd.stickHeld = false; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
     const fixed = fixedLayout();
+    if (si === 0) placed = !fixed;
     if (fixed) { sticks[si].style.left = ''; sticks[si].style.top = ''; }   // CSS-Anker gilt; veraltete Koordinaten aus dem Schwebe-Modus entfernen
     else {
       const point = clientToCanvas(host.canvas, e.clientX, e.clientY);
@@ -66,7 +69,24 @@ export function createSticks(core: InputCore) {
     const sd = sides[si];
     if (sd.stickHeld && sd.extra.size === 0) inputs[si].jump = false;
     sd.stickHeld = false; sd.jumpArmed = true;
-    sd.stickId = null; inputs[si].axis = 0; sticks[si].classList.remove('active'); knobs[si].style.left = '50%'; knobs[si].style.top = '50%';
+    sd.stickId = null; inputs[si].axis = 0;
+    // Ohne Auto-Ausblenden bleibt die Box (Seite 0, solo) stehen; Splitscreen blendet immer aus
+    if (host.touchLayout().autoHide || si !== 0 || host.env.twoHumans()) sticks[si].classList.remove('active');
+    knobs[si].style.left = '50%'; knobs[si].style.top = '50%';
+  }
+  /** Ruhe-Sichtbarkeit (#344): `visible` = Touch steuert Seite 0, solo, kein Menü. Schwebend + Auto-Ausblenden bleibt wie bisher. */
+  function syncLayout(visible: boolean): void {
+    const layout = host.touchLayout();
+    const stick = sticks[0], idle = visible && !layout.autoHide;
+    const fixed = fixedLayout();
+    if (fixed) placed = false;
+    stick.classList.toggle('idle', idle);
+    if (idle) {
+      stick.classList.toggle('fixed', fixed || !placed);
+      stick.classList.toggle('tj-stick', host.touchJump() === 'stick');
+      if ((fixed || !placed) && (stick.style.left || stick.style.top)) { stick.style.left = ''; stick.style.top = ''; }
+    } else if (!visible && sides[0].stickId === null) stick.classList.remove('active');
+    jumpBtn?.classList.toggle('idle', idle && fixed && host.touchJump() === 'button');
   }
   function jumpFx(x: number, y: number): void {
     const d = document.createElement('div'); d.className = 'jumpfx';
@@ -78,7 +98,8 @@ export function createSticks(core: InputCore) {
     const inp = inputs[si];
     if (!inp.jump) inp.jumpPressed = true;
     inp.jump = true; jumpFx(x, y);
+    if (jumpBtn) { jumpBtn.classList.add('pressed'); setTimeout(() => jumpBtn.classList.remove('pressed'), 150); }
   }
-  return { stickMove, beginStick, stickRelease, pressJump, jumpFx };
+  return { stickMove, beginStick, stickRelease, pressJump, jumpFx, syncLayout };
 }
 export type Sticks = ReturnType<typeof createSticks>;
