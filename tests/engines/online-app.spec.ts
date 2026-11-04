@@ -538,6 +538,8 @@ test.describe('online duel in the app', () => {
         const measure = async (state: string) => {
           for (const width of [320, 360, 393, 480, 481, 600, 768, 844, 900, 901, 1280]) {
             await a.page.setViewportSize({ width, height: 851 });
+            // The app coalesces resize events into a frame. Measure the settled surface.
+            await expect.poll(() => a.page.locator('#c').evaluate(c => c.getBoundingClientRect().width)).toBe(width);
             const metrics = await a.page.evaluate(() => {
               const menu = document.querySelector('#menubtn')!.getBoundingClientRect();
               return [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
@@ -579,7 +581,48 @@ test.describe('online duel in the app', () => {
         await expect(a.page.locator('#oq-play')).toBeVisible({ timeout: 20_000 });
         await measure('found');
 
+        // A toolbar/zoom change can narrow only the visual viewport, leaving CSS vw
+        // and media queries at the layout width. Keep the real viewport event boundary.
+        await a.page.setViewportSize({ width: 1280, height: 851 });
+        for (const width of [320, 360, 480, 844, 901]) {
+          await a.page.evaluate(width => {
+            const v = visualViewport!;
+            for (const [key, value] of Object.entries({ width, height: 600, offsetLeft: 24, offsetTop: 40 })) {
+              Object.defineProperty(v, key, { value, configurable: true });
+            }
+            v.dispatchEvent(new Event('resize'));
+          }, width);
+          await expect.poll(() => a.page.locator('#c').evaluate(c => c.getBoundingClientRect().width)).toBe(width);
+          const bounds = await a.page.evaluate(() => {
+            const menu = document.querySelector('#menubtn')!.getBoundingClientRect();
+            return [...document.querySelectorAll<HTMLButtonElement>('#online-quick-bar button')]
+              .filter(b => !b.hidden).map(b => {
+                const r = b.getBoundingClientRect(), after = getComputedStyle(b, '::after');
+                const top = r.top + parseFloat(after.top), bottom = r.bottom - parseFloat(after.bottom);
+                return { id: b.id, left: r.left, right: r.right,
+                  overlap: Math.max(0, Math.min(r.right, menu.right) - Math.max(r.left, menu.left))
+                    * Math.max(0, Math.min(bottom, menu.bottom) - Math.max(top, menu.top)),
+                  reachable: b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+                  fitsText: b.scrollWidth <= b.clientWidth };
+              });
+          });
+          console.log(JSON.stringify({ locale, state: 'visual-viewport', width, buttons: bounds }));
+          for (const b of bounds) {
+            expect.soft(b.left, `${width}px visible left ${b.id}`).toBeGreaterThanOrEqual(24);
+            expect.soft(b.right, `${width}px visible right ${b.id}`).toBeLessThanOrEqual(24 + width);
+            expect.soft(b.overlap, `${width}px visible menu overlap ${b.id}`).toBe(0);
+            expect.soft(b.reachable, `${width}px visible hit target ${b.id}`).toBe(true);
+            expect.soft(b.fitsText, `${width}px visible label ${b.id}`).toBe(true);
+          }
+        }
+        await a.page.evaluate(() => {
+          const v = visualViewport!;
+          for (const key of ['width', 'height', 'offsetLeft', 'offsetTop']) Reflect.deleteProperty(v, key);
+          v.dispatchEvent(new Event('resize'));
+        });
+
         await a.page.setViewportSize({ width: 393, height: 851 });
+        await expect.poll(() => a.page.locator('#c').evaluate(c => c.getBoundingClientRect().width)).toBe(393);
         const menu = (await a.page.locator('#menubtn').boundingBox())!;
         await a.page.touchscreen.tap(menu.x + 5, menu.y + 20);
         await shown(a.page, '#m-pause');

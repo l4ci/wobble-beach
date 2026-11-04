@@ -72,7 +72,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: UiContext): ScreenHandl
     notice.hidden = matchRewardsAllowed(rules);
     notice.textContent = t('online.rewards.none');
     chips($('ol-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], rules.turbo, v => { rules.turbo = v; });
-    chips($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], rules.setsMode, v => { rules.setsMode = v; });
+    chips($('ol-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], rules.setsMode, v => { rules.setsMode = v; });
     $('ol-speed').parentElement!.hidden = $('ol-sets').parentElement!.hidden = custom.on;
     const box = $('ol-custom');
     box.hidden = !custom.on;

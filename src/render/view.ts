@@ -28,9 +28,33 @@ export function naturalAnchor(x: number, y: number): { ax: number; ay: number } 
   return { ax: (fit.ox + fit.s * x) / fit.vw, ay: (fit.oy + fit.s * y) / fit.vh };
 }
 
+/** Visible CSS-pixel bounds; scale is already included in VisualViewport dimensions. */
+export interface ViewportMetrics { width: number; height: number; left: number; top: number; dpr: number }
+
+export function readViewportMetrics(): ViewportMetrics | null {
+  const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
+  const width = visible?.width ?? innerWidth, height = visible?.height ?? innerHeight;
+  const left = visible?.offsetLeft ?? 0, top = visible?.offsetTop ?? 0;
+  const ratio = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1;
+  if (![width, height, left, top, ratio].every(Number.isFinite) || width <= 0 || height <= 0 || ratio <= 0) return null;
+  return { width, height, left, top, dpr: Math.min(2, ratio) };
+}
+
+/** Client coordinates become app-local CSS pixels through the canvas's actual position. */
+export function clientToCanvas(canvas: HTMLCanvasElement, clientX: number, clientY: number): { x: number; y: number; width: number; height: number } {
+  const rect = canvas.getBoundingClientRect();
+  return { x: clientX - rect.left, y: clientY - rect.top, width: rect.width, height: rect.height };
+}
+
 export function resize(canvas: HTMLCanvasElement): void {
-  const vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
-  canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+  const viewport = readViewportMetrics();
+  if (!viewport) return;
+  const { width: vw, height: vh, dpr } = viewport;
+  const width = Math.round(vw * dpr), height = Math.round(vh * dpr);
+  // Assigning even an unchanged bitmap dimension clears the painted frame and context state.
+  const changed = canvas.width !== width || canvas.height !== height || fit.vw !== vw || fit.vh !== vh || fit.dpr !== dpr;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px';
-  setFit(vw, vh, dpr);
+  if (changed) setFit(vw, vh, dpr);
 }

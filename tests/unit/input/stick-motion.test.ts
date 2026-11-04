@@ -16,22 +16,33 @@ function element(): HTMLElement {
   } as unknown as HTMLElement;
 }
 
-function setup(mode: TouchJump) {
+function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }) {
   vi.useFakeTimers();
-  vi.stubGlobal('document', { createElement: element, body: { appendChild() {} } });
+  const effects: HTMLElement[] = [];
+  vi.stubGlobal('document', { createElement: element, body: { appendChild(el: HTMLElement) { effects.push(el); } } });
   const core: InputCore = {
-    host: { touchJump: () => mode } as InputHost,
+    host: { touchJump: () => mode, canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
     inputs: [newPlayerInput(), newPlayerInput()], sides: [mkSide(), mkSide()],
     sticks: [element(), element()], knobs: [element(), element()],
   };
   const sticks = createSticks(core);
   const at = (x: number, y: number) => ({ pointerId: 1, clientX: x, clientY: y }) as PointerEvent;
-  return { core, sticks, at };
+  return { core, sticks, at, effects };
 }
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('touch stick travel and jump stay unchanged (#227)', () => {
+  it('places stick and effects locally while preserving 51 client-pixel travel (#294)', () => {
+    const { core, sticks, at, effects } = setup('stick', { left: 100, top: 70, width: 800, height: 600 });
+    sticks.beginStick(0, at(300, 470));
+    expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
+    sticks.stickMove(0, at(400, 439));
+    expect(core.inputs[0]).toMatchObject({ axis: 1, jumpPressed: true });
+    expect(core.sticks[0].style.left).toBe('249px');
+    expect(effects[0].style).toMatchObject({ left: '300px', top: '369px' });
+  });
+
   it.each([0, 1])('keeps independent 51px axes and jump/re-arm thresholds on side %i', si => {
     const { core, sticks, at } = setup('stick');
     const input = core.inputs[si], knob = core.knobs[si];

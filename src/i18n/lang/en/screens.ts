@@ -47,6 +47,10 @@ export const enScreens = {
 
   // ----- settings -----
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',
+  'screens.settings.tiltRecalibrate': 'Recalibrate tilt',
+  'screens.settings.tiltCalibrationHelp': 'Your current holding angle becomes the neutral center.',
+  'screens.settings.tiltPermission': 'Enable tilt controls and allow sensor access first.',
+  'screens.settings.tiltCalibrated': 'Tilt recalibrated.',
   'screens.settings.device': 'Input',
   'screens.settings.display': 'Display',
   'screens.settings.extras': 'Extras',

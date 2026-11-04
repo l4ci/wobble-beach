@@ -45,6 +45,10 @@ export const deScreens = {
 
   // ----- Einstellungen -----
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',
+  'screens.settings.tiltRecalibrate': 'Neigung neu ausrichten',
+  'screens.settings.tiltCalibrationHelp': 'Dein aktueller Haltewinkel wird zur neutralen Mitte.',
+  'screens.settings.tiltPermission': 'Aktiviere zuerst die Neigungssteuerung und erlaube den Sensorzugriff.',
+  'screens.settings.tiltCalibrated': 'Neigung neu ausgerichtet.',
   'screens.settings.device': 'Eingabe',
   'screens.settings.display': 'Anzeige',
   'screens.settings.extras': 'Extras',

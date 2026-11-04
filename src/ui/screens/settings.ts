@@ -17,6 +17,12 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="label" data-i18n="screens.common.input"></div>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
         <div id="settings-tilt"></div>
+        <div id="settings-tilt-calibration" hidden>
+          <div class="row"><button id="settings-tilt-calibrate" type="button" class="btn" aria-describedby="settings-tilt-help" data-i18n="screens.settings.tiltRecalibrate"></button></div>
+          <div id="settings-tilt-help" data-i18n="screens.settings.tiltCalibrationHelp"></div>
+          <div id="settings-tilt-permission" hidden data-i18n="screens.settings.tiltPermission"></div>
+          <div id="settings-tilt-status" role="status"></div>
+        </div>
       </div>
       <div class="sect">
         <div class="label" data-i18n="screens.settings.display"></div>
@@ -48,6 +54,12 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   }
   let settingsFrom: SettingsFrom = 'step1';
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
+  const calibrate = $('settings-tilt-calibrate') as HTMLButtonElement;
+  calibrate.addEventListener('click', () => {
+    if (!ctx.hasTilt || !ctx.query.tiltReady) return;
+    a.recalibrateTilt();
+    $('settings-tilt-status').textContent = t('screens.settings.tiltCalibrated');
+  });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
 
   function renderSettings(): void {
@@ -58,6 +70,10 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     $('s-input').style.display = '';
     $('r-settings-device').hidden = false;
     sensitivity.render();
+    $('settings-tilt-calibration').hidden = !ctx.hasTilt;
+    calibrate.disabled = !ctx.query.tiltReady;
+    $('settings-tilt-permission').hidden = ctx.query.tiltReady;
+    $('settings-tilt-status').textContent = '';
     const profile = s.profile;
     inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
     chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));
