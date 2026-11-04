@@ -77,6 +77,8 @@ export interface OnlineView {
   readonly reconnectLeft: number;
   /** Whole seconds until the current pause automatically ends the match. */
   readonly pauseLeft: number;
+  /** Both sides are paused: the auto-end countdown is frozen at `pauseLeft`. */
+  readonly pauseHeld: boolean;
   /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
   readonly pauseBudgetLeft: readonly [number, number];
   readonly canEndPause: boolean;

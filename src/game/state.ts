@@ -102,6 +102,7 @@ export interface OnlineState {
   connectionAlive: boolean;
   canEndPause: boolean;
   pauseLeft: number;
+  pauseHeld: boolean;
   pauseBudgetLeft: [number, number];
   forfeitWinner: Side | null;
   forfeitRecorded: boolean;
@@ -126,7 +127,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, ballStyle: 0, build: '', now: () => 0,
-    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseBudgetLeft: [30, 30], forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
   };
 }

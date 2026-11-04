@@ -467,22 +467,37 @@ describe('222 first point and simultaneous deadlines', () => {
     d.clock.ms = 60_000; pump(d);
     expect(d.peers.map(p => p.forfeits)).toEqual([[1 - side], [1 - side]]);
   });
-  it('simultaneous pauses consume both accounts and simultaneous expiry is unscored', () => {
+  it('347 while both are paused the countdown holds and the match never ends on its own', () => {
     const d = duel();
     for (const p of d.peers) { p.app.session.match.score = [1, 0]; pauseOnline(p.app, 'menu'); }
     pump(d); d.clock.ms = 30_000; pump(d);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft)).toEqual([[0, 0], [0, 0]]);
     expect(d.peers.map(p => p.app.session.online.canEndPause)).toEqual([false, false]);
-    d.clock.ms = 60_000; pump(d);
-    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['simultaneous', 'simultaneous']);
+    expect(d.peers.map(p => p.app.session.online.pauseHeld)).toEqual([true, true]);
+    d.clock.ms = 600_000; pump(d);
+    expect(d.peers.map(phase)).toEqual(['paused-local', 'paused-local']);
+    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual([null, null]);
     expect(d.peers.map(p => p.forfeits)).toEqual([[], []]);
   });
-  it('a large suspended-tab jump still uses the earlier continuous deadline', () => {
+  it('347 scoreless: both paused hold past 15 seconds too', () => {
     const d = duel();
+    for (const p of d.peers) pauseOnline(p.app, 'menu');
+    pump(d); d.clock.ms = 100_000; pump(d);
+    expect(d.peers.map(phase)).toEqual(['paused-local', 'paused-local']);
+  });
+  it('347 the countdown continues for the side still paused once the other resumes, from where it froze', () => {
+    const d = duel(), [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(d.peers[0].app, 'menu'); pump(d);
-    d.clock.ms = 10_000; pauseOnline(d.peers[1].app, 'menu'); pump(d);
+    pauseOnline(a.app, 'menu'); pump(d);
+    d.clock.ms = 10_000; pauseOnline(b.app, 'menu'); pump(d);   // a has 10 s on its clock, then the hold starts
     d.clock.ms = 100_000; pump(d);
+    expect(b.app.session.online.pauseLeft).toBe(50);
+    resumeOnline(b.app); pump(d);
+    expect(d.peers.map(p => p.app.session.online.pauseHeld)).toEqual([false, false]);
+    expect(a.app.session.online.pauseLeft).toBe(50);
+    d.clock.ms = 149_999; pump(d);
+    expect(d.peers.map(p => p.forfeits)).toEqual([[], []]);
+    d.clock.ms = 150_000; pump(d);
     expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
   });
   it('point evidence on only the other peer prevents a false 15-second end', () => {
