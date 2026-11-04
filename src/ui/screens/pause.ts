@@ -1,4 +1,5 @@
 import type { UiContext } from '../context';
+import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
 import { $, replay } from '../dom';
 import { t } from '../../i18n';
@@ -17,14 +18,17 @@ const HTML = `<div id="m-pause" hidden>
     <div class="phint" data-i18n="menu.pause.hint"></div>
   </div>`;
 
-/** Nach Spielende gibt es nichts mehr aufzugeben. */
-export function pauseMainLabel(phase: string): string { return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp'); }
+/** Zuschauer beenden das Spiel; nach einem menschlichen Match gibt es nichts mehr aufzugeben. */
+export function pauseMainLabel(phase: string, mode: GameMode): string {
+  if (mode === 'bots') return t('menu.pause.endGame');
+  return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp');
+}
 
 export const PAUSE_DEF: ScreenDef = { id: 'm-pause', group: 'menu', primary: 'p-resume' };
 
 export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
-  applyI18n(el); $('p-main').textContent = pauseMainLabel('play');
+  applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
   $('p-setup').addEventListener('click', () => { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2')); });
   $('p-settings').addEventListener('click', () => ctx.actions.showSettings('pause'));
@@ -35,7 +39,7 @@ export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   return {
     el, def: PAUSE_DEF,
     render() {
-      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase);
+      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode);
       $('p-setup').hidden = ctx.session.mode === 'online';   // the rules are the host's; there is no setup mid-match
     },
   };
