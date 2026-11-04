@@ -30,6 +30,8 @@ export interface Menu extends MenuKeyboard {
   menuBack(): void;
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
+  /** Expose only the container; retain the current panel, drafts and menu mode. */
+  showContainer(): void;
   applyModeDefaults(): void;
   refreshHelp(): void;
 }
@@ -43,9 +45,10 @@ export function createMenu(d: MenuDeps): Menu {
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
   configureChips({ afterPick(el) { saveSettings(); redrawAfterChipPick(d.screens(), el); } });
+  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none'; }
   function openMenu(kind: 'start' | 'pause'): void {
     const s = d.screens();
-    app.ui.menuMode = kind; menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none';
+    app.ui.menuMode = kind; showContainer();
     router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
     if (kind !== 'pause' && !S.profile) s.onboarding.render();
     if (kind !== 'pause') { s.mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); } else { s.pauseMenu.render(); replay($('m-pause')); }
@@ -58,5 +61,5 @@ export function createMenu(d: MenuDeps): Menu {
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
   const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, device0: devs[0], tiltDenied: d.tiltDenied() });
   menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
-  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults, refreshHelp };
+  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, showContainer, applyModeDefaults, refreshHelp };
 }

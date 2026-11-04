@@ -143,7 +143,7 @@ export const SCENARIOS: Scenario[] = [
   { name: 'profile-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
   // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
   { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async () => {} },
-  { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#m-settings1'); await tick(page, 2); } },
+  { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
   { name: 'profile-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openProfileTab(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: openModes },
@@ -162,7 +162,7 @@ export const SCENARIOS: Scenario[] = [
     // neue Zeile „Puristen-Modus“ (#81): weicht bewusst vom Legacy ab
     compare: 'ref',
     run: async (page) => {
-      await click(page, '#m-settings1');
+      await click(page, '#settings-button');
       await tick(page, 2);
     },
   },

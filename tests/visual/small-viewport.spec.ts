@@ -67,14 +67,14 @@ test.describe('overlays on a small viewport @desktop', () => {
 
   test('settings: headline and back button reachable', async ({ page }) => {
     await load(page);
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await visible(page, '#m-title');
     await visible(page, '#m-settings-back');
   });
 
   test('settings: Hilfe-Tooltip bleibt im Panel, Escape schliesst (#109)', async ({ page }) => {
     await load(page);
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     const btn = page.locator('#h-purist .helpbtn'), panel = page.locator('#h-purist .helppanel');
     await expect(panel).toBeHidden();
     await btn.click();
