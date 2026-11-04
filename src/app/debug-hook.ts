@@ -5,6 +5,8 @@ import type { Gimmick, GimmickType } from '../fx/gimmicks';
 import type { FaceKind } from '../game/faces';
 import { showReason } from '../game/hud-state';
 import type { Session } from '../game/state';
+import type { MatchStats } from '../sim/types';
+import { nextMatch, recordResult } from '../tournament/run';
 import type { SkinRef } from '../config/types';
 import { setCameraTarget, type Camera } from '../game/camera';
 import { view, applyCamera, type View } from '../render/view';
@@ -54,6 +56,8 @@ export interface DebugApi {
 
   setFaces(k: [FaceKind, FaceKind]): void;
   setSkins(r: [SkinRef, SkinRef]): void;
+  /** Spielt das laufende Turnier mit festen Ergebnissen und großen Zahlen bis `stage = 'done'` durch; der Overlay rendert beim nächsten Einblenden. */
+  finishTournament(): void;
   /** Punktestand setzen, um ein Spielende ohne langes Match zu erreichen. */
   setScore(s: [number, number]): void;
   /** Punkt-Hinweis im HUD einblenden (z. B. „Ball auf der Seite von …“). */
@@ -120,6 +124,10 @@ export function createDebugApi(
       exportLog,
     },
     setFaces: k => { for (const i of [0, 1] as const) { session.faces[i].kind = k[i]; session.faces[i].framesLeft = -1; } },
+    finishTournament() {
+      const big = [1234, 1234] as [number, number];
+      while (nextMatch(session.tour)) recordResult(session.tour, { winIdx: 0, score: [25, 23], sets: [1, 0], setsMode: 1, stats: { longest: 0, rally: 0, touches: big, smashes: big, faults: big } satisfies MatchStats });
+    },
     setScore: s => { session.match.score = [s[0], s[1]]; },
     showReason: t => showReason(session.hud, t),
     pinDaytime: d => { session.daytimePin = d; if (d) session.daytime = d; },
