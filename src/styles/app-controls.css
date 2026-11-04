@@ -22,3 +22,7 @@ body:has(#settings-button:not([hidden])) #online-pause{top:max(14vh,calc(env(saf
 }
 /* The separate sensor-permission action stays below the shared controls. */
 body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px)}
+/* Narrow award notices leave the shared control row visible. */
+@container app-viewport (max-width:480px){
+  body:has(#settings-button:not([hidden])) #toast.achtoast{top:max(68px,calc(env(safe-area-inset-top) + 68px))}
+}

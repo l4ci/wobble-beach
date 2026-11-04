@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { finishAnimations } from './scenarios';
+import { finishAnimations, SCENARIOS } from './scenarios';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await page.addInitScript(preset => {
@@ -124,4 +124,30 @@ test('shared settings and menu leave the native tilt permission action clear @mo
   expect(overlaps).toEqual([]);
   await permission.tap();
   await expect(permission).toBeHidden();
+});
+
+test('shared settings result controls remain clear of the award notice @mobile', async ({ page }) => {
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.twoPlayers);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.evaluate(() => window.__tick(5));
+  await SCENARIOS.find(scenario => scenario.name === 'game-over-mobile')!.run(page);
+  await expect(page.locator('#toast')).toHaveClass(/show/);
+  const covered = await page.evaluate(() => {
+    const note = document.getElementById('toast')!.getBoundingClientRect();
+    return ['menubtn', 'settings-button'].filter(id => {
+      const r = document.getElementById(id)!.getBoundingClientRect();
+      return Math.min(r.right, note.right) > Math.max(r.left, note.left)
+        && Math.min(r.bottom, note.bottom) > Math.max(r.top, note.top);
+    });
+  });
+  expect(covered).toEqual([]);
+  const result = await page.evaluate(() => window.__wbDebug!.online.world().score);
+  await page.locator('#settings-button').tap();
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await page.locator('#m-settings-back').tap();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#gameover')).toHaveJSProperty('hidden', false);
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('over');
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().score)).toEqual(result);
 });
