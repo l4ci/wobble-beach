@@ -4,7 +4,22 @@ import { setFit } from '../../../src/render/view';
 import type { InputHost, InputSource } from '../../../src/input/types';
 
 // Only browser boundaries are faked; exercise real adapters through the public API.
-function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], bounds = { left: 0, top: 0, width: 800, height: 600 }) {
+function trackedElement() {
+  const classes = new Set<string>();
+  const el: Record<string, unknown> = {
+    style: {}, remove() {}, closest: () => null,
+    classList: {
+      add: (n: string) => classes.add(n), remove: (n: string) => classes.delete(n),
+      toggle: (n: string, on?: boolean) => (on ?? !classes.has(n)) ? classes.add(n) : classes.delete(n),
+      contains: (n: string) => classes.has(n),
+    },
+  };
+  const knob = { style: {}, classList: { add() {}, remove() {}, toggle() {} } };
+  el.querySelector = () => knob;
+  return el as unknown as HTMLElement;
+}
+
+function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], bounds = { left: 0, top: 0, width: 800, height: 600 }, opts: { track?: boolean } = {}) {
   vi.useFakeTimers();
   setFit(800, 600, 1);
   const listeners = new Map<string, EventListener[]>();
@@ -12,15 +27,18 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, remove() {}, closest: () => null, querySelector: () => element() });
   const canvas = { ...element(), getBoundingClientRect: () => bounds, addEventListener() {}, requestPointerLock() {} } as unknown as HTMLCanvasElement;
   vi.stubGlobal('addEventListener', listen);
-  vi.stubGlobal('document', { getElementById: () => element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
+  const tracked = new Map<string, ReturnType<typeof trackedElement>>();
+  const byId = (id: string) => { if (!tracked.has(id)) tracked.set(id, trackedElement()); return tracked.get(id)!; };
+  vi.stubGlobal('document', { getElementById: (id: string) => opts.track ? byId(id) : element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
   vi.stubGlobal('window', {});
   vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
   let selected = initial, pads: Gamepad[] = [], menu = false;
+  const cfg = { fixed: false, autoHide: false, jump: 'stick' as 'stick' | 'button', two: false };
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   const host = {
-    env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => false },
-    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
+    env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => cfg.two },
+    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
@@ -29,7 +47,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
     for (const cb of listeners.get(name) ?? []) cb(event);
   };
   return {
-    api, host, emit, sceneFxAt: host.sceneFxAt, sample: () => api.sample()[0],
+    api, host, emit, cfg, byId, sceneFxAt: host.sceneFxAt, sample: () => api.sample()[0],
     select: (value: InputSource[]) => { selected = value; api.poll(); },
     menu: (value: boolean) => { menu = value; api.poll(); },
     pad: (axis: number, jump = false) => { pads = [{ index: 0, axes: [axis], buttons: [{ pressed: jump }] } as unknown as Gamepad]; api.poll(); },
@@ -41,6 +59,49 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
 }
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe('idle touch layout classes (#344)', () => {
+  type Row = { name: string; fixed: boolean; autoHide: boolean; jump: 'stick' | 'button'; two?: boolean; menu?: boolean; source?: InputSource[]; stick: boolean; btn: boolean; tj?: boolean };
+  const rows: Row[] = [
+    { name: 'fixed, shown, button', fixed: true, autoHide: false, jump: 'button', stick: true, btn: true },
+    { name: 'fixed, shown, stick jump', fixed: true, autoHide: false, jump: 'stick', stick: true, btn: false, tj: true },
+    { name: 'fixed + autoHide', fixed: true, autoHide: true, jump: 'button', stick: false, btn: false },
+    { name: 'floating, shown before first touch', fixed: false, autoHide: false, jump: 'button', stick: true, btn: false },
+    { name: 'floating + autoHide', fixed: false, autoHide: true, jump: 'button', stick: false, btn: false },
+    { name: 'two humans', fixed: true, autoHide: false, jump: 'button', two: true, stick: false, btn: false },
+    { name: 'menu open', fixed: true, autoHide: false, jump: 'button', menu: true, stick: false, btn: false },
+    { name: 'non-touch source', fixed: true, autoHide: false, jump: 'button', source: ['wasd'], stick: false, btn: false },
+  ];
+  it.each(rows)('syncLayout classes per (fixed, autoHide, touchJump, twoHumans, menuOpen, touch source): $name', r => {
+    const t = setup(r.source ?? ['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { fixed: r.fixed, autoHide: r.autoHide, jump: r.jump, two: r.two ?? false });
+    t.menu(r.menu ?? false);
+    const stick = t.byId('stick') as HTMLElement, btn = t.byId('jumpbtn') as HTMLElement;
+    expect(stick.classList.contains('idle')).toBe(r.stick);
+    expect(btn.classList.contains('idle')).toBe(r.btn);
+    if (r.tj !== undefined) expect(stick.classList.contains('tj-stick')).toBe(r.tj);
+  });
+
+  it('idle controls hide again when a menu opens', () => {
+    const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { fixed: true, jump: 'button' });
+    t.menu(false);
+    expect((t.byId('stick') as HTMLElement).classList.contains('idle')).toBe(true);
+    t.menu(true);
+    expect((t.byId('stick') as HTMLElement).classList.contains('idle')).toBe(false);
+    expect((t.byId('jumpbtn') as HTMLElement).classList.contains('idle')).toBe(false);
+  });
+
+  it('a right-half tap flashes .pressed on #jumpbtn', () => {
+    const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { fixed: true, jump: 'button' });
+    t.menu(false);
+    t.pointer('pointerdown', 1, 600, 400);
+    expect((t.byId('jumpbtn') as HTMLElement).classList.contains('pressed')).toBe(true);
+    vi.advanceTimersByTime(300);
+    expect((t.byId('jumpbtn') as HTMLElement).classList.contains('pressed')).toBe(false);
+  });
+});
 
 describe('input runtime', () => {
   it.each(['#online-end', '#online-quick-bar', '#online-pause'])('blocks scenery behind %s while keeping free menu scenery interactive', area => {

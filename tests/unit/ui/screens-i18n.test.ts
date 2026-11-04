@@ -10,6 +10,18 @@ import { newProfileStats } from '../../../src/profile/model';
 
 afterEach(() => setLang('de'));
 
+describe('Touch-Steuerung: Einstellungstexte (#344)', () => {
+  it.each([
+    ['de', 'Feste Steuerung', 'Steuerung ausblenden', 'An'],
+    ['en', 'Fixed controls', 'Auto-hide controls', 'On'],
+  ] as const)('%s', (lang, fixed, hide, on) => {
+    setLang(lang);
+    expect(t('screens.settings.touchFixed')).toBe(fixed);
+    expect(t('screens.settings.touchAutoHide')).toBe(hide);
+    expect(t('screens.settings.touch.on')).toBe(on);
+  });
+});
+
 describe('Shop-, Umkleide- und Spielende-Texte folgen der Sprache', () => {
   it('names the sunglasses category Brille/Glasses', () => {
     expect(t('screens.inv.cat.eyes')).toBe('Augen');

@@ -3,15 +3,19 @@ import { PRESETS } from './presets';
 
 test.use({ locale: 'de-DE' });
 
-async function startMatch(page: Page, touchJump: 'stick' | 'button'): Promise<void> {
-  await page.addInitScript(({ preset, mode }) => {
+async function startMatch(page: Page, touchJump: 'stick' | 'button', overrides: Record<string, unknown> = {}): Promise<void> {
+  // Seed once per tab: sessionStorage survives reloads, so a reload test keeps what the UI saved.
+  await page.addInitScript(({ preset, mode, extra }) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
     localStorage.clear();
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
     settings.touchJump = mode;
+    Object.assign(settings, extra);
     localStorage.setItem('bv.settings', JSON.stringify(settings));
-  }, { preset: PRESETS.player, mode: touchJump });
-  await page.goto('/dist/index.html');
+  }, { preset: PRESETS.player, mode: touchJump, extra: overrides });
+  await page.goto('/dist/index.html?wbdebug=1');
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
@@ -96,4 +100,84 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   await page.click('#m-play');
   await expect(page.locator('.ghoststick')).toBeVisible();
   expect(await shape(page.locator('.ghoststick'))).toEqual(pill);
+});
+
+const FIXED_DEFAULTS = { touchFixed: true, touchAutoHide: false };
+
+async function corner(el: Locator) {
+  const r = await el.evaluate(e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, b: b.bottom, w: innerWidth, h: innerHeight }; });
+  return { fromLeft: r.l, fromRight: r.w - r.r, fromBottom: r.h - r.b };
+}
+
+test('touch controls: defaults show fixed stick bottom-left and jump button bottom-right @mobile', async ({ page }) => {
+  await startMatch(page, 'button', FIXED_DEFAULTS);
+  const stick = page.locator('#stick'), jump = page.locator('#jumpbtn');
+  await expect(stick).toBeVisible();
+  await expect(jump).toBeVisible();
+  const s = await corner(stick), j = await corner(jump);
+  expect(s.fromLeft).toBeLessThan(40); expect(s.fromBottom).toBeLessThan(40);
+  expect(j.fromRight).toBeLessThan(40); expect(j.fromBottom).toBeLessThan(40);
+
+  // A real drag on the left half must not move the box.
+  const before = await stick.boundingBox();
+  const h = page.viewportSize()!.height;
+  await pointer(page, 'pointerdown', 150, h / 2);
+  await pointer(page, 'pointermove', 190, h / 2 - 40);
+  await expect(stick).toHaveClass(/active/);
+  expect(await stick.boundingBox()).toEqual(before);
+  await pointer(page, 'pointerup', 190, h / 2 - 40);
+  await expect(stick).toBeVisible();
+
+  // A native tap on the right half must make the blob jump, though #jumpbtn is visual only.
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 20_000 }).toBe('play');
+  const ground = await page.evaluate(() => window.__wbDebug!.online.blobY(0));
+  const w = page.viewportSize()!.width;
+  await page.touchscreen.tap(w * 0.75, h / 2);
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.blobY(0)), { intervals: [30], timeout: 3000 }).toBeLessThan(ground - 20);
+});
+
+test('touch controls: auto-hide on hides idle controls @mobile', async ({ page }) => {
+  await startMatch(page, 'button', { touchFixed: true, touchAutoHide: true });
+  const stick = page.locator('#stick');
+  await expect(stick).toBeHidden();
+  await expect(page.locator('#jumpbtn')).toBeHidden();
+  const h = page.viewportSize()!.height;
+  await pointer(page, 'pointerdown', 150, h / 2);
+  await expect(stick).toBeVisible();
+  await pointer(page, 'pointerup', 150, h / 2);
+  await expect(stick).toBeHidden();
+});
+
+test('touch controls: fixed off + auto-hide off keeps stick at touch point @mobile', async ({ page }) => {
+  await startMatch(page, 'button', { touchFixed: false, touchAutoHide: false });
+  const stick = page.locator('#stick');
+  await expect(stick).toBeVisible();
+  await expect(page.locator('#jumpbtn')).toBeHidden();
+  const h = page.viewportSize()!.height;
+  await pointer(page, 'pointerdown', 120, h / 3);
+  await pointer(page, 'pointerup', 120, h / 3);
+  await expect(stick).toBeVisible();
+  const box = (await stick.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - 120)).toBeLessThan(5);
+  expect(Math.abs(box.y + box.height / 2 - h / 3)).toBeLessThan(5);
+});
+
+test('touch controls: settings chips persist across reload @mobile', async ({ page }) => {
+  await startMatch(page, 'button', FIXED_DEFAULTS);
+  await page.click('#menubtn');
+  await page.click('#p-settings');
+  await expect(page.locator('#c-tf .chip.on')).toHaveText(/An/);
+  await expect(page.locator('#c-ta .chip.on')).toHaveText(/Aus/);
+  await page.locator('#c-tf .chip').nth(1).click();
+  await page.locator('#c-ta .chip').nth(1).click();
+  await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
+  await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
+  // saveSettings writes asynchronously: wait for the stored value instead of reading once
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!)))
+    .toMatchObject({ touchFixed: false, touchAutoHide: true });
+
+  await page.reload();
+  await page.click('#m-settings1');
+  await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
+  await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
 });

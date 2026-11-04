@@ -23,6 +23,8 @@ export interface InputHost {
   env: DeviceEnv;
   /** Sprung per Touch (#131): Extra-Taste oder Stick nach oben; live gelesen */
   touchJump(): TouchJump;
+  /** Touch-Layout (#344): fester Stick / Auto-Ausblenden; live gelesen */
+  touchLayout(): { fixed: boolean; autoHide: boolean };
   /** Gerätweite Neigungssensibilität, bei jedem Poll live gelesen. */
   tiltSensitivity(): number;
   canvas: HTMLCanvasElement;
@@ -56,6 +58,8 @@ export interface InputCore {
   sides: [Side, Side];
   sticks: [HTMLElement, HTMLElement];
   knobs: [HTMLElement, HTMLElement];
+  /** Rein visueller Sprungknopf (#344); fehlt in Test-Fakes. */
+  jumpBtn?: HTMLElement | null;
 }
 
 export interface InputApi {

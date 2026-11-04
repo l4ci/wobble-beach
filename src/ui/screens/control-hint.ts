@@ -30,6 +30,8 @@ export interface ControlHintHandle {
   setTilt(active: boolean): void;
   /** Touch-Variante des Sprungs (#131): bei „stick“ nennt der Hinweis zusätzlich Stick nach oben. */
   setTouchJump(mode: TouchJump): void;
+  /** Feste, stets sichtbare Touch-Steuerung (#344): die echten Bedienelemente ersetzen die Geister-Grafiken. */
+  setTouchLayout(fixed: boolean): void;
 }
 
 export function mountControlHint(): ControlHintHandle {
@@ -40,6 +42,7 @@ export function mountControlHint(): ControlHintHandle {
     setGamepad(active) { el.classList.toggle('pad', active); },
     setTilt(active) { el.classList.toggle('tilt', active); },
     setTouchJump(mode) { el.classList.toggle('tj-stick', mode === 'stick'); },
+    setTouchLayout(fixed) { el.classList.toggle('fixedctl', fixed); },
     flash(visible) {
       el.style.display = visible ? '' : 'none'; el.classList.remove('off');
       if (visible) setTimeout(() => el.classList.add('off'), 3000);

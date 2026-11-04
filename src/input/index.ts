@@ -21,7 +21,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   let tilt: TiltAdapter;
   // Legacy hosts retain the pad overlay; selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
-  const core: InputCore = { host, inputs, sources, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs };
+  const core: InputCore = { host, inputs, sources, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
   tilt = createTilt(core, browserTiltSource(), s => rawHost.tiltPermission?.(s));
   const st = createSticks(core);
   attachKeyboard(core);
@@ -34,7 +34,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
   core.resetAll = resetAll;
   function refresh(): void {
-    if (host.menuOpen()) { resetAll(); return; }
+    if (host.menuOpen()) { resetAll(); st.syncLayout(false); return; }
     for (const source of Object.keys(sources) as (keyof typeof sources)[]) {
       for (let i = 0; i < 2; i++) if (!usesSource(host.env, i, source)) {
         clearInput(sources[source][i]);
@@ -42,6 +42,7 @@ export function attachInput(rawHost: InputHost): InputApi {
       }
       if (!usesSource(host.env, 0, source) && !usesSource(host.env, 1, source)) core.resetSource?.[source]?.();
     }
+    st.syncLayout(usesSource(host.env, 0, 'touch') && !host.env.twoHumans());
   }
   return {
     sample() { refresh(); return sampleSources(sources); },

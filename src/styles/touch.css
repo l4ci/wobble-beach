@@ -4,7 +4,13 @@
   [hidden]{display:none !important}
   /* Schwebende Steuerung: erscheint dort, wo man tippt */
   .stickbox{position:fixed;left:0;top:0;width:170px;height:84px;margin:-42px 0 0 -85px;border-radius:42px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
-  .stickbox.active{display:block}
+  .stickbox.active,.stickbox.idle{display:block}
+  /* Sprungknopf (#344): rein visuell, nur im festen Modus ohne Auto-Ausblenden; Tippen gilt weiter der rechten Feldhälfte */
+  .jumpbtn{position:fixed;right:max(24px, calc(env(safe-area-inset-right) + 24px));bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px));width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .jumpbtn.idle{display:block}
+  .jumpbtn.pressed{background:rgba(255,255,255,.45);transform:scale(.92)}
+  /* Fester Modus (#344): Anker unten links statt Touchpunkt; inline left/top werden nicht gesetzt */
+  .stickbox.fixed,.stickbox.fixed.tj-stick{margin:0;top:auto;left:max(24px, calc(env(safe-area-inset-left) + 24px));bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
   .stickbox::before,.stickbox::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.5}
   .stickbox::after{content:"▶";left:auto;right:14px}
   .knob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -31,6 +37,7 @@
   .touchonly,.padonly{display:none}
   .tjs{display:none!important}
   @media (pointer:coarse){#ctrlhint.tj-stick .tjs{display:block!important}}
+  #ctrlhint.fixedctl .ghoststick,#ctrlhint.fixedctl .ghostjump{display:none}
   #ctrlhint.pad .tjs{display:none!important}
   @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
   #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}

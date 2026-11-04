@@ -16,12 +16,12 @@ function element(): HTMLElement {
   } as unknown as HTMLElement;
 }
 
-function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }) {
+function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }, fixed = false, two = false, autoHide = false) {
   vi.useFakeTimers();
   const effects: HTMLElement[] = [];
   vi.stubGlobal('document', { createElement: element, body: { appendChild(el: HTMLElement) { effects.push(el); } } });
   const core: InputCore = {
-    host: { touchJump: () => mode, canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
+    host: { env: { twoHumans: () => two }, touchJump: () => mode, touchLayout: () => ({ fixed, autoHide }), canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
     inputs: [newPlayerInput(), newPlayerInput()], sides: [mkSide(), mkSide()],
     sticks: [element(), element()], knobs: [element(), element()],
   };
@@ -87,5 +87,69 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
     expect(core.sticks[0].style.left).toBe('249px');
     expect(core.knobs[0].style.left).toBe('calc(50% + 51px)');
     expect(core.knobs[0].style.top).toBeUndefined();
+  });
+});
+
+describe('fixed touch layout (#344)', () => {
+  it('fixed beginStick leaves style.left/top untouched and knob offset equals finger delta; over-drag moves origin, not the box', () => {
+    const { core, sticks, at } = setup('button', undefined, true);
+    core.sticks[0].style.left = '300px'; core.sticks[0].style.top = '200px';   // stale floating coords
+    sticks.beginStick(0, at(200, 400));
+    expect(core.sticks[0].style.left).toBeFalsy();   // stale inline coords cleared
+    expect(core.sticks[0].style.top).toBeFalsy();
+    expect(core.sticks[0].classList.contains('fixed')).toBe(true);
+    sticks.stickMove(0, at(230, 400));
+    expect(core.knobs[0].style.left).toBe('calc(50% + 30px)');
+    sticks.stickMove(0, at(300, 400));
+    expect(core.knobs[0].style.left).toBe('calc(50% + 51px)');
+    expect(core.sides[0].ox).toBe(249);
+    expect(core.sticks[0].style.left).toBeFalsy();
+  });
+
+  it('floating mode still sets coords and has no fixed class', () => {
+    const { core, sticks, at } = setup('button');
+    core.sticks[0].classList.add('fixed');
+    sticks.beginStick(0, at(200, 400));
+    expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
+    expect(core.sticks[0].classList.contains('fixed')).toBe(false);
+  });
+});
+
+describe('fixed layout ignores local two-player split screen (#344)', () => {
+  it('two humans keep floating sticks even when fixed is on', () => {
+    const { core, sticks, at } = setup('button', undefined, true, true);
+    sticks.beginStick(1, at(600, 300));
+    expect(core.sticks[1].style).toMatchObject({ left: '600px', top: '300px' });
+    expect(core.sticks[1].classList.contains('fixed')).toBe(false);
+  });
+});
+
+describe('release honours auto-hide (#344)', () => {
+  it('release keeps .active when autoHide off, removes it when on; knob re-centres either way', () => {
+    for (const autoHide of [false, true]) {
+      const { core, sticks, at } = setup('button', undefined, true, false, autoHide);
+      sticks.beginStick(0, at(200, 400));
+      sticks.stickMove(0, at(230, 400));
+      sticks.stickRelease(0);
+      expect(core.sticks[0].classList.contains('active')).toBe(!autoHide);
+      expect(core.knobs[0].style.left).toBe('50%');
+      expect(core.knobs[0].style.top).toBe('50%');
+    }
+  });
+
+  it('floating, autoHide off: box stays at last touch point after release', () => {
+    const { core, sticks, at } = setup('button');
+    sticks.beginStick(0, at(200, 400));
+    sticks.stickRelease(0);
+    expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
+    expect(core.sticks[0].classList.contains('active')).toBe(true);
+    expect(core.knobs[0].style.left).toBe('50%');
+  });
+
+  it('two humans always hide the box on release', () => {
+    const { core, sticks, at } = setup('button', undefined, false, true, false);
+    sticks.beginStick(1, at(600, 300));
+    sticks.stickRelease(1);
+    expect(core.sticks[1].classList.contains('active')).toBe(false);
   });
 });
