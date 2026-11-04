@@ -12,15 +12,8 @@ Den statischen Port setzt `PORT`, ersatzweise `ROTA_PORT_BASE`; ohne beide ist d
 
 Unabhängige Tests laufen standardmäßig mit vier Workern, auch innerhalb von `online-app.spec.ts`.
 `PW_WORKERS=1` schaltet für die Fehlersuche auf seriell; erlaubt sind Werte von 1 bis 4.
-Prüfsummen, Browser-Abdeckung, Assertions und Timeouts bleiben bei jeder Workerzahl gleich.
+Prüfsummen, Browser-Projekte, Assertions und Timeouts bleiben bei jeder Workerzahl gleich.
 Die Suites laufen weiterhin nacheinander, ohne zusätzliche Retries.
-
-Der Timing-Test `260 rendered free flight and local input stay responsive through short ordered bursts`
-läuft genau einmal im Projekt `chromium-timing` mit derselben Desktop-Chrome-Konfiguration.
-Dieses Projekt wartet auf `chromium` und `webkit`, bevor es den Test ohne parallele Engine-Tests
-dieses Laufs ausführt. Das normale Chromium-Projekt schließt nur diesen exakten Testtitel aus;
-alle 45 Engine-Tests bleiben erhalten. Die Reihenfolge reduziert konkurrierende Last für die
-unveränderten Echtzeit-Assertions; andere Testläufe auf derselben Maschine können weiterlaufen.
 
 Der statische Server auf `PORT` wird innerhalb eines Laufs geteilt. `signaling.ts` startet für
 jeden Online-/WebRTC-Test die echte Server-App mit Memory-Store und unveränderten Limits
