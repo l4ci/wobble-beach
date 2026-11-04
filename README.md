@@ -14,9 +14,17 @@ Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen
 
 Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung über Pause → Einstellungen.
 
+Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwischen Menüs oder Einstellungen bleibt er erhalten; ein Sprachwechsel übersetzt dieselbe Zeile. Auch die Spielauswahl hat einen eigenen Untertitel.
+
 „Neigung neu ausrichten“ steht ausschließlich in den Einstellungen, auch während eines Matches über Pause → Einstellungen: Der aktuelle Haltewinkel wird zur neutralen Mitte. Beschriftung, Erklärung und Bestätigung folgen der gewählten Sprache; ohne Sensorfreigabe ist die Aktion deaktiviert.
 
 Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und sinken. Die Drachenschnur reißt an der berührten Stelle, der Drachen fliegt davon. Sandburgen fallen bei direkter Berührung oder einer Landung in der Nähe zusammen. Diese Dekoration verändert weder Spielphysik noch Punkte oder Belohnungen.
+
+## Satzanzeige
+
+Bei Matches über mehrere Sätze steht über den Punkten eine Raute für jeden möglichen Satz. Ein beendeter Satz füllt die nächste Raute in der Farbe des Gewinners. Die Zahl 1 oder 2 in der Raute gehört zur gleichen Zahl neben dem Spielernamen; dadurch bleibt die Zuordnung auch bei ähnlichen Farben eindeutig. Bei einem vorzeitigen Matchsieg bleiben ungespielte Rauten leer. Einzelne Sätze zeigen keine Rauten.
+
+Screenreader erhalten den aktuellen Punktestand, die Satzbilanz und die Ergebnisse aller beendeten Sätze mit vollständigen Namen. Neue Satzsiege werden einmal angekündigt. Online zählt dafür ausschließlich der bestätigte Verlauf. Ein Rematch beginnt mit leeren Rauten.
 
 ## Online-Spielfluss
 

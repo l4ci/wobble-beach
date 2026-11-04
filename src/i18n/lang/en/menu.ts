@@ -16,6 +16,10 @@ export const enMenu = {
   'menu.diff.2': 'Hard',
 
   // main menu
+  'menu.main.tagline.lan': 'only for experienced LAN gamers',
+  'menu.main.tagline.free': 'like crack, but free',
+  'menu.main.tagline.again': 'can’t stop won’t stop',
+  'menu.main.tagline.gg': 'gg wp ez',
   'menu.main.profile': 'Profile',
   'menu.main.play': 'PLAY',
   'menu.main.quickBot': '🤖 Vs Bot',
@@ -32,6 +36,7 @@ export const enMenu = {
 
   // mode select
   'menu.mode.title': 'Pick your game',
+  'menu.mode.subtitle': '… or not if you’ve got something better to do.',
   'menu.mode.single': 'Single player',
   'menu.mode.local': 'Local multiplayer',
   'menu.mode.online': 'Online',

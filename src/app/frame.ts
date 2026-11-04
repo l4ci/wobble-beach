@@ -39,6 +39,8 @@ export interface FrameDeps {
   syncTiltUi(): void;
   /** Spielende- und Online-Overlays nachführen. */
   renderGameOver(): void;
+  /** Confirmed semantic result, refreshed even while simulation is held. */
+  renderMatchStatus?(): void;
   renderOnlineOverlays(): void;
   ctx: CanvasRenderingContext2D;
   now?: () => number;
@@ -91,6 +93,6 @@ export function createFrame(d: FrameDeps) {
       d.renderGameOver();
       d.renderOnlineOverlays();
     },
-    draw(): void { if (S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
+    draw(): void { d.renderMatchStatus?.(); if (S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
   };
 }

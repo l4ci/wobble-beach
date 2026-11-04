@@ -9,7 +9,10 @@ import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-sub" hidden>
     <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
-    <div class="screentitle head" data-i18n="menu.mode.title"></div>
+    <div class="mode-heading">
+      <div class="screentitle head" data-i18n="menu.mode.title"></div>
+      <p class="menu-subtitle" id="m-mode-subtitle" data-i18n="menu.mode.subtitle"></p>
+    </div>
     <div class="cards">
       <div class="group"><div class="label" data-i18n="menu.mode.single"></div><div class="gcards">
         <button class="modebtn" data-mode="bot"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>

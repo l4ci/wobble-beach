@@ -4,10 +4,15 @@ import { setLang } from '../../../src/i18n';
 import { drawHUD, type HudScene } from '../../../src/render/hud';
 import { view } from '../../../src/render/view';
 import { seededRng } from '../../../src/sim/rng';
+import { setHistory } from '../../../src/sim/set-history';
 
 afterEach(() => setLang('de'));
 
-it.each(['de', 'en'] as const)('shows the fifth set during play and at the completed Bo5 result (%s)', lang => {
+// #298 (Best of 5) pinned that the HUD never shows a phantom sixth set. Since #286 the
+// set progress is drawn as diamonds instead of the "SATZ n · SÄTZE a : b" line, so the
+// same guarantee is asserted on the diamond slots: five slots, the fifth filled only once
+// the deciding set is won, and no set label or extra slot beyond the series length.
+it.each(['de', 'en'] as const)('shows exactly five set slots during play and at the completed Bo5 result (%s)', lang => {
   setLang(lang);
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 6 });
   const match = app.session.match;
@@ -19,11 +24,16 @@ it.each(['de', 'en'] as const)('shows the fifth set during play and at the compl
     view, match, hud: app.session.hud, names: ['A', 'B'], levels: [null, null], streak: undefined, rng: seededRng(1),
     rules: { mode: '2p', ballR: 28, sets: 5, twoHumans: true, levelName: '' },
   };
+  const four: [number, number][] = [[15, 9], [9, 15], [15, 11], [12, 15]];
   for (const phase of ['play', 'over'] as const) {
-    match.phase = phase; match.sets = phase === 'play' ? [2, 2] : [3, 2];
+    match.phase = phase;
+    match.sets = phase === 'play' ? [2, 2] : [3, 2];
+    match.setScores = phase === 'play' ? four : [...four, [15, 13]];
+    const slots = setHistory(scene.rules.sets, match.setScores);
+    expect(slots).toHaveLength(5);
+    expect(slots[4]).toBe(phase === 'play' ? null : 0);
     fillText.mockClear(); drawHUD(ctx, scene);
-    const labels = fillText.mock.calls.map(call => call[0]);
-    expect(labels).toContain(lang === 'de' ? `SATZ 5 · SÄTZE ${match.sets[0]} : 2` : `SET 5 · SETS ${match.sets[0]} : 2`);
-    expect(labels.some(label => /(?:SET|SATZ) 6/.test(label))).toBe(false);
+    const labels = fillText.mock.calls.map(call => String(call[0]));
+    expect(labels.some(label => /(?:SET|SATZ) [0-9]/.test(label))).toBe(false);
   }
 });

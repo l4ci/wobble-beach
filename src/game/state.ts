@@ -136,6 +136,8 @@ export function createOnlineState(): OnlineState {
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
 export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
+  /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
+  matchIdentity: number;
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
@@ -184,6 +186,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
+    matchIdentity: 0,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     lastAwards: [null, null],

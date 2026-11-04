@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
-import { leaveOnline, onlineColors, onlineProfileAt, startOnline } from '../../../src/game/online';
+import { leaveOnline, linkLost, linkRestored, onlineColors, onlineProfileAt, startOnline } from '../../../src/game/online';
 import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -49,6 +49,34 @@ function play(link: FakeLink, peers: [Peer, Peer], until: (p: Peer[]) => boolean
 const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
 
 describe('online match from a handshake (AC-1, AC-2)', () => {
+  it('starts and rematches advance match identity on both sides, while pause and reconnect holds preserve it', () => {
+    const link = fakeLink({ seed: 16 });
+    const peers: [Peer, Peer] = [peer(0, link), peer(1, link)];
+    expect(peers.map(p => p.app.session.online.side)).toEqual([0, 1]);
+    expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
+    play(link, peers, ps => ps.every(p => ticks(p) >= 30));
+    pauseGame(peers[0].app, { openMenu() {} });
+    play(link, peers, ps => ps.every(p => p.app.session.online.phase.startsWith('paused')));
+    expect(peers.map(p => p.app.session.online.phase)).toEqual(['paused-local', 'paused-remote']);
+    for (let i = 0; i < 50; i++) { link.advance(); for (const p of peers) tickGame(p.app, p.deps); }
+    expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
+    resumeGame(peers[0].app, { closeMenu() {} });
+    play(link, peers, ps => ps.every(p => p.app.session.online.phase === 'playing'));
+    for (const p of peers) linkLost(p.app);
+    expect(peers.map(p => p.app.session.online.phase)).toEqual(['reconnecting', 'reconnecting']);
+    expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
+    const restored = fakeLink({ seed: 17 });
+    for (const side of [0, 1] as const) linkRestored(peers[side].app, restored.ends[side]);
+    play(restored, peers, ps => ps.every(p => p.app.session.online.phase === 'playing'));
+    expect(peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
+    expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
+    const rematch = fakeLink({ seed: 18 });
+    for (const side of [0, 1] as const) startOnline(peers[side].app, { result: result({ seed: 999 }), side, channel: rematch.ends[side], build: 'b' });
+    expect(peers.map(p => p.app.session.matchIdentity)).toEqual([2, 2]);
+    expect(peers.map(p => p.app.session.match.setScores)).toEqual([[], []]);
+    play(rematch, peers, ps => ps.every(p => ticks(p) >= 30));
+    expect(peers.map(p => p.app.session.matchIdentity)).toEqual([2, 2]);
+  });
   it('both sides build the same MatchConfig from the handshake rules and stay in lockstep for 1000 ticks', () => {
     const link = fakeLink({ seed: 3, minLatency: 1, maxLatency: 3 });
     const host = peer(0, link, result(), script(0)), guest = peer(1, link, result(), script(1));
