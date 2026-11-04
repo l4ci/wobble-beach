@@ -10,12 +10,12 @@ const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'str
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT, on: true, points: 10, touches: 2 }, turbo: false, setsMode: 3 };
 
 /** One link tick is 50 ms of fake time, so latency 1 means 50 ms each way. */
-function setup(opts: { hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg } = {}) {
+function setup(opts: { rules?: RuleInputs; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg } = {}) {
   const link: FakeLink = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: opts.duplicate ?? 0, tamper: opts.tamper ? (m, from) => (from === 0 ? opts.tamper!(m) : m) : undefined });
   let clock = 0;
   const sent: NetMsg[] = [];
   const spy = (c: typeof link.ends[0]) => ({ ...c, send: (m: NetMsg) => { sent.push(m); c.send(m); } });
-  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: RULES, seed: 12345, ballStyle: 3, cosmetics: HOST_COS, now: () => clock, tickMs: TICK });
+  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, ballStyle: 3, cosmetics: HOST_COS, now: () => clock, tickMs: TICK });
   const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS });
   const outcome = <T>(p: Promise<T>) => {
     const o: { value?: T; error?: unknown; done: boolean } = { done: false };
@@ -37,6 +37,15 @@ describe('delayFor', () => {
 });
 
 describe('handshake', () => {
+  it('agrees on regular Best of 5 and previews the guest summary before starting', async () => {
+    const rules: RuleInputs = { ...RULES, setsMode: 5, custom: { ...CUSTOM_DEFAULT } };
+    const s = setup({ rules });
+    await s.pump();
+    expect(s.preview.value?.rules).toEqual(rules);
+    s.host.start(); await s.pump(5);
+    expect(s.started.value).toEqual(s.host_.value);
+    expect(s.started.value?.rules).toEqual(rules);
+  });
   it('AC-1: guest previews host rules before start; both sides end with the same result', async () => {
     const s = setup();
     await s.pump();
@@ -62,6 +71,8 @@ describe('handshake', () => {
   });
 
   const bad: [string, (m: Extract<NetMsg, { t: 'hello' }>) => unknown][] = [
+    ['setsMode 7', m => ({ ...m, rules: { ...m.rules, setsMode: 7 } })],
+    ['setsMode string', m => ({ ...m, rules: { ...m.rules, setsMode: '5' } })],
     ['setsMode 2', m => ({ ...m, rules: { ...m.rules, setsMode: 2 } })],
     ['gravity NaN', m => ({ ...m, rules: { ...m.rules, custom: { ...m.rules.custom, gravity: NaN } } })],
     ['points 1000', m => ({ ...m, rules: { ...m.rules, custom: { ...m.rules.custom, points: 1000 } } })],
