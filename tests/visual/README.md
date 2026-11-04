@@ -27,16 +27,19 @@ Playwright gives each project, repeat and retry its own diagnostic directory.
 
 ## Parallel runs
 
-Independent tests run with two workers by default. Set `PW_WORKERS=1` for serial diagnosis;
+Independent tests run with three workers by default. Set `PW_WORKERS=1` for serial diagnosis;
 `PW_WORKERS=2`, `3` or `4` selects bounded concurrency. Browser projects, assertions and the
 0.001 visual tolerance are identical at every worker count. No retries are added.
 
-The read-only static server is shared within an invocation on `PORT` (default 4173).
+The read-only static server is shared within an invocation on `PORT`, falling back to
+`ROTA_PORT_BASE`, then to 4173 when neither variable is set.
 The Best-of-5 module helper uses `PORT + 1 + parallelIndex`, with a separate Vite cache
-under `__out__` for each rota slot and parallel index. All reserved listeners must fit inside
-`ROTA_PORT_BASE` through `ROTA_PORT_BASE + ROTA_PORT_BLOCK - 1` when those variables are set;
-set both allocation variables together and export a matching `PORT`. The allocation needs
-at least `1 + workers` ports. CLI worker overrides are also checked by the helper before binding.
+under `__out__` for each rota slot and parallel index. `ROTA_PORT_BASE` sets the lower bound
+for all reserved listeners. The optional `ROTA_PORT_BLOCK` also bounds the range at
+`ROTA_PORT_BASE + ROTA_PORT_BLOCK - 1`; without a width, only the TCP upper limit of 65535
+is known. A block width requires a base. The allocation needs at least `1 + workers` ports.
+`PORT=$ROTA_PORT_BASE pnpm test:visual` works without a block width. CLI worker overrides
+are also checked by the helper before binding.
 Keep visual and engine suites sequential, and use separate worktrees and port allocations for
 separate invocations; builds, diagnostic cleanup and reference updates belong to one invocation.
 
@@ -45,7 +48,8 @@ Plus `smoke.spec.ts`: real clock, menus/pause/settings/profile and a touch drag,
 `heron.spec.ts` bundles the real sky renderer in memory and checks a full flap cycle in both flight
 directions at each project's in-game scale. It measures torso coverage and connected silhouette pixels,
 then compares four representative poses per direction against `heron-poses-<project>.png` using the same
-0.001 tolerance. Its contact sheets in `__out__/heron/` show the bird at actual size against the daytime sky.
+0.001 tolerance. Its contact sheets in `test-results/<test>/heron.png` show the bird at actual
+size against the daytime sky, with separate output paths for projects, repeats and retries.
 
 `main-menu-shortcuts.spec.ts` covers the title/credits/footer text in both languages, the Online shortcut by
 mouse, touch and keyboard, and the hidden Shop entry across settings changes and menu returns. It also buys,
