@@ -57,7 +57,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   }
   if (rules.sets > 1) {
     ctx.font = '13px "Luckiest Guy", "Arial Black", Impact, sans-serif';
-    inkText(ctx, t('hud.setLine', { n: result.sets[0] + result.sets[1] + 1, a: result.sets[0], b: result.sets[1] }), 0, -18, '#fff');
+    inkText(ctx, t('hud.setLine', { n: result.sets[0] + result.sets[1] + (result.phase === 'over' ? 0 : 1), a: result.sets[0], b: result.sets[1] }), 0, -18, '#fff');
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);

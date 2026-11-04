@@ -6,6 +6,7 @@ import { applyI18n } from '../i18n-dom';
 import { onlineErrorText } from './online-status';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
+import { createAwardPresenter } from '../components/award-presenter';
 
 export interface OnlineEndModel { visible: boolean; note: string; rewardsNotice: string | null; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; }
 
@@ -23,6 +24,7 @@ export function endModel(mode: string, v: OnlineView): OnlineEndModel {
 const HTML = `<div id="online-end" hidden>
     <div class="onote" id="oe-note" hidden></div>
     <div class="onote" id="oe-rewards" hidden></div>
+    <div class="awards"></div>
     <div class="plist">
       <button class="fly d1" id="oe-rematch"></button>
       <button class="fly d2" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
@@ -34,6 +36,7 @@ const HTML = `<div id="online-end" hidden>
 export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
   const el = insertBefore('help', 'online-end', HTML);
   applyI18n(el);
+  const presentAwards = createAwardPresenter(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
   const rewards = el.querySelector<HTMLElement>('#oe-rewards')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
@@ -54,6 +57,7 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
       const m = endModel(ctx.session.mode, ctx.query.online);
       if (el.hidden === m.visible) el.hidden = !m.visible;
       if (!m.visible) return;
+      presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
       if (rewards.textContent !== (m.rewardsNotice ?? '')) rewards.textContent = m.rewardsNotice ?? '';
       rewards.hidden = !m.rewardsNotice;
       if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }

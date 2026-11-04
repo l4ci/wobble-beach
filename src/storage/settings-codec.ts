@@ -42,7 +42,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.inputPreferences = decodeInputPreferences(st?.inputPreferences);
   if (!st || typeof st !== 'object') return out;
   if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
-  if (st.setsMode === 1 || st.setsMode === 3) out.setsMode = st.setsMode;
+  if (st.setsMode === 1 || st.setsMode === 3 || st.setsMode === 5) out.setsMode = st.setsMode;
   out.turbo = !!st.turbo;
   // legacy: devs not whitelisted
   if (Array.isArray(st.devs) && st.devs.length === 2) out.devs = [st.devs[0] as Device, st.devs[1] as Device];
