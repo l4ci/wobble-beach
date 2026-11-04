@@ -49,10 +49,13 @@ describe('tilt permission HUD', () => {
   it('shows only a needed permission prompt, retaining its click action', () => {
     const d = dom(), request = vi.fn();
     const hud = mountTiltHud(request);
-    for (const show of [false, true]) for (const needed of [false, true]) {
+    for (const [show, needed, hudHidden, permissionHidden] of [
+      [false, false, true, true], [false, true, true, false],
+      [true, false, true, true], [true, true, false, false],
+    ]) {
       hud.update(show, needed);
-      expect(d.get('tilthud').hidden).toBe(!(show && needed));
-      expect(d.get('tiltperm').hidden).toBe(!needed);
+      expect(d.get('tilthud').hidden).toBe(hudHidden);
+      expect(d.get('tiltperm').hidden).toBe(permissionHidden);
     }
     d.get('tiltperm').fire('click'); expect(request).toHaveBeenCalledOnce();
   });
