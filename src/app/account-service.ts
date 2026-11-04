@@ -1,4 +1,5 @@
 import type { AccountSession, AccountView, AccountActions } from '../ui/context';
+import { requestDeadline } from './request-deadline';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
 export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): { login: string | null; deletion: string | null } {
@@ -71,8 +72,6 @@ export function createAccountService(d: AccountDeps): AccountService {
     const confirmingToken = token, deletingToken = deletionToken;
     const deleting = kind === 'delete-link' || kind === 'delete';
     busy = true; if (deleting) deletionStatus = 'idle'; else status = 'idle'; d.changed();
-    const ctl = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
@@ -82,17 +81,14 @@ export function createAccountService(d: AccountDeps): AccountService {
       const device = d.deviceToken?.();
       if (device && ((kind === 'refresh' && !token) || deleting)) headers.Authorization = `Bearer ${device}`;
       // Bound both headers and response parsing; failed logout never pretends the cookie was revoked.
-      const work = async (): Promise<{ res: Response; data: unknown }> => {
+      const { res, data } = await requestDeadline(async signal => {
         const res = await d.fetch(`${d.origin}/account${kind === 'refresh' ? '' : `/${kind}`}`, {
-          method: kind === 'refresh' ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', signal: ctl.signal,
+          method: kind === 'refresh' ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', signal,
           headers, ...(kind === 'login' ? { body: JSON.stringify({ email }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
         });
         const data: unknown = res.ok && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json() : null;
         return { res, data };
-      };
-      const { res, data } = await Promise.race([work(), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, d.timeoutMs ?? 15_000);
-      })]);
+      }, d.timeoutMs ?? 15_000);
       if (res.status === 410) {
         const applied = await d.onCloudDeleted?.(device ?? null);
         if (applied !== false) { session = null; status = 'cloud-deleted'; } else status = 'error';
@@ -109,7 +105,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
       } else { session = sessionOf(data); if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
-    finally { clearTimeout(timer); busy = false; d.changed(); }
+    finally { busy = false; d.changed(); }
   }
   function launch(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy) return Promise.resolve();
