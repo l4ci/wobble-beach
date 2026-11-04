@@ -4,6 +4,7 @@ import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
+import { botLabel } from '../profile/bot-label';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -20,10 +21,10 @@ export interface HudScene {
   view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; streak: Streak | undefined; rng: Rng;
 }
 
-/** HUD-Beschriftung je Seite: Profilname mit Level, sonst Name; Bot-Seite `BOT · Stufe`. */
+/** HUD-Beschriftung je Seite: menschliche Namen wie bisher, Bots mit Identität und Schwierigkeit. */
 export function hudLabels(names: [string, string], levels: [number | null, number | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'levelName'>): [string, string] {
   const human = (i: 0 | 1): string => names[i].toUpperCase() + (levels[i] === null || rules.mode === 'bots' ? '' : ` · LV ${levels[i]}`);
-  return [human(0), rules.twoHumans ? human(1) : (rules.mode === 'bots' ? 'BOT 2' : 'BOT') + ' · ' + rules.levelName];
+  return [rules.mode === 'bots' ? botLabel(names[0], rules.levelName) : human(0), rules.twoHumans ? human(1) : botLabel(names[1], rules.levelName)];
 }
 
 const NAME_Y = 54, REASON_GAP = 9;

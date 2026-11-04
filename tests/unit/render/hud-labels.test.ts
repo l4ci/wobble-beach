@@ -12,14 +12,15 @@ describe('hudLabels', () => {
   it('Seite ohne Profil bleibt beim Namen', () => {
     expect(hudLabels(['Volker', 'Gast'], [7, null], twoHumans)).toEqual(['VOLKER · LV 7', 'GAST']);
   });
-  it('Bot-Label bleibt unverändert, Profil-Seite zeigt Level', () => {
-    expect(hudLabels(['Volker', 'Bot'], [7, null], vsBot)).toEqual(['VOLKER · LV 7', 'BOT · Mittel']);
-    expect(hudLabels(['Volker', 'Bot'], [null, null], vsBot)).toEqual(['VOLKER', 'BOT · Mittel']);
+  it('Bot trägt seinen unveränderten Namen und Schwierigkeit, Profil-Seite zeigt Level', () => {
+    expect(hudLabels(['Volker', 'BeachBob'], [7, null], vsBot)).toEqual(['VOLKER · LV 7', '🤖 BeachBob (Mittel)']);
+    expect(hudLabels(['Volker', 'BeachBob'], [null, null], vsBot)).toEqual(['VOLKER', '🤖 BeachBob (Mittel)']);
   });
   it('ein Level auf der Bot-Seite ändert das Bot-Label nicht', () => {
-    expect(hudLabels(['Volker', 'Bot'], [7, 9], vsBot)[1]).toBe('BOT · Mittel');
+    expect(hudLabels(['Volker', 'BeachBob'], [7, 9], vsBot)[1]).toBe('🤖 BeachBob (Mittel)');
   });
-  it('Bot gegen Bot unverändert', () => {
-    expect(hudLabels(['BOT 1', 'BOT 2'], [null, null], bots)).toEqual(['BOT 1', 'BOT 2 · Mittel']);
+  it('Bot gegen Bot zeigt beide Identitäten mit derselben tatsächlichen Schwierigkeit', () => {
+    expect(hudLabels(['BeachBob', 'SandAnna'], [null, null], bots)).toEqual(['🤖 BeachBob (Mittel)', '🤖 SandAnna (Mittel)']);
+    expect(hudLabels(['BeachBob', 'SandAnna'], [7, 9], { ...bots, levelName: 'Hard' })).toEqual(['🤖 BeachBob (Hard)', '🤖 SandAnna (Hard)']);
   });
 });

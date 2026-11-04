@@ -9,9 +9,9 @@ import { t } from '../i18n';
 export function pointReasonText(why: PointWhy, loser: number, mode: GameMode, nameOf: (i: number) => string): string {
   switch (why) {
     case 'ground':
-      return mode !== 'bot' ? t('hud.point.ground.named', { name: nameOf(loser) }) : t(loser === 0 ? 'hud.point.ground.you' : 'hud.point.ground.bot');
+      return mode === 'bot' && loser === 0 ? t('hud.point.ground.you') : t('hud.point.ground.named', { name: nameOf(loser) });
     case 'touches': {
-      return mode !== 'bot' ? t('hud.point.touches.named', { name: nameOf(loser) }) : t(loser === 0 ? 'hud.point.touches.you' : 'hud.point.touches.bot');
+      return mode === 'bot' && loser === 0 ? t('hud.point.touches.you') : t('hud.point.touches.named', { name: nameOf(loser) });
     }
     default: {
       // Erschöpfend: ein neuer PointWhy-Code ist hier ein Typfehler, kein falscher Text.

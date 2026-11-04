@@ -12,6 +12,7 @@ export const deMenu = {
   'menu.diff.0': 'Leicht',
   'menu.diff.1': 'Mittel',
   'menu.diff.2': 'Schwer',
+  'menu.diff.unavailable': 'Schwierigkeit nicht verfügbar',
 
   // Hauptmenü
   'menu.main.tagline.lan': 'nur für erfahrene LAN-Gamer',

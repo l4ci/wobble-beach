@@ -14,6 +14,7 @@ export const enMenu = {
   'menu.diff.0': 'Easy',
   'menu.diff.1': 'Medium',
   'menu.diff.2': 'Hard',
+  'menu.diff.unavailable': 'Difficulty unavailable',
 
   // main menu
   'menu.main.tagline.lan': 'only for experienced LAN gamers',

@@ -8,6 +8,7 @@ import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
+import { accessibleBotLabel, botDifficultyName, botLabel } from '../../profile/bot-label';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
@@ -87,10 +88,16 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
     const tn0 = s.mode === 'tournament' && s.tour.cur;
     if (two && !tn0) a.applyCoopProfiles();
-    const n0 = tn0 ? tn0.a.name : (s.mode === 'bots' ? 'Bot 1' : (s.profile && s.mode === 'bot') ? s.profile.name : s.playerNames[0]);
-    const n1 = tn0 ? tn0.b.name : s.mode === 'bot' ? 'Bot' : s.mode === 'bots' ? 'Bot 2' : s.playerNames[1];
+    const difficultyName = botDifficultyName(s.level);
+    const bot0 = botsM, bot1 = s.mode === 'bot' || botsM;
+    const raw0 = bot0 ? ctx.query.botName(0) : '';
+    const raw1 = bot1 ? ctx.query.botName(1) : '';
+    const n0 = tn0 ? tn0.a.name : bot0 ? botLabel(raw0, difficultyName) : (s.profile && s.mode === 'bot') ? s.profile.name : s.playerNames[0];
+    const n1 = tn0 ? tn0.b.name : bot1 ? botLabel(raw1, difficultyName) : s.playerNames[1];
+    const aria0 = bot0 ? ` role="img" aria-label="${esc(accessibleBotLabel(raw0, difficultyName))}"` : '';
+    const aria1 = bot1 ? ` role="img" aria-label="${esc(accessibleBotLabel(raw1, difficultyName))}"` : '';
     const c0 = tn0 ? COLORS[tn0.a.color][0] : ctx.query.blobColor(0), c1 = tn0 ? COLORS[tn0.b.color][0] : ctx.query.blobColor(1);
-    $('m-vs').innerHTML = `<i style="color:${c0}">${esc(n0)}</i> vs <em style="color:${c1}">${esc(n1)}</em><small>${t(locked ? 'menu.setup.headerPause' : 'menu.setup.header')}</small>`;
+    $('m-vs').innerHTML = `<i style="color:${c0}"${aria0}>${esc(n0)}</i> vs <em style="color:${c1}"${aria1}>${esc(n1)}</em><small>${t(locked ? 'menu.setup.headerPause' : 'menu.setup.header')}</small>`;
     $('m-play').textContent = t(locked ? 'menu.setup.resume' : 'menu.setup.kickoff');
     // Eigener Modus (nur Lokal Coop)
     const custom = s.custom;
@@ -160,8 +167,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     const useProf = !!pr[0], useProf1 = false;
     $('l-dev1').textContent = tn ? tn.a.name : two ? s.playerNames[0] : t('screens.common.input');
     $('r-dev2').querySelector('.rl')!.textContent = tn ? tn.b.name : s.playerNames[1];
-    $('l-col1').textContent = two ? s.playerNames[0] : botsM ? 'Bot 1' : t('menu.you');
-    $('l-col2').textContent = two ? s.playerNames[1] : botsM ? 'Bot 2' : 'Bot';
+    $('l-col1').textContent = two ? s.playerNames[0] : botsM ? n0 : t('menu.you');
+    $('l-col2').textContent = two ? s.playerNames[1] : bot1 ? n1 : 'Bot';
     $('r-dev2').style.display = two ? '' : 'none';
     const mode = s.mode;
     const concretePicker = (side: 0 | 1) => deviceSelectionChips($('c-dev' + (side + 1)), ctx, deviceOptions(ctx, side), s.devs[side], v => {

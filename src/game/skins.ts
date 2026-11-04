@@ -9,8 +9,12 @@ const copy = (s: SkinRef | undefined): SkinRef => s ? { id: s.id, parts: [...s.p
 
 /** Skin je Seite aus dem Profil, das dort spielt; ohne Profil der Standard-Skin. */
 export function assignSkins(app: AppState, profileOf: (side: Side) => Profile | null): void {
+  if (app.session.mode === 'online') { assignOnlineSkins(app); return; }
   const skinsOn = visibleFeatures(app.session).skins;   // Puristen-Modus: Standard-Skin für alle
-  for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(profileOf(i)?.skin) : defaultSkinRef();
+  for (const i of [0, 1] as const) {
+    const bot = app.session.mode === 'bots' || (app.session.mode === 'bot' && i === 1);
+    app.session.skins[i] = skinsOn ? copy(bot ? app.session.botIdentities[i]?.skin : profileOf(i)?.skin) : defaultSkinRef();
+  }
 }
 
 /** Online: Skin je Seite aus den Handshake-Kosmetika (`[host, guest]`); der Puristen-Modus zeigt auch hier den Standard-Skin. */

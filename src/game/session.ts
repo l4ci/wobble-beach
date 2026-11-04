@@ -1,3 +1,4 @@
+import type { BotIdentity } from '../profile/bot-identity';
 import { inputConflict, type InputEnvironment } from '../profile/player-slots';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
@@ -24,6 +25,8 @@ export interface SessionDeps {
   inputEnvironment?(): InputEnvironment;
   showInputAssignments?(): void;
   rng: Rng;
+  /** Independent app-owned cosmetic entropy. Optional for headless hosts without cosmetic presentation. */
+  generateBot?(): BotIdentity;
   /** Number of selectable ball styles (render/ball-styles). */
   ballStyleCount: number;
   burstConfetti(x: number, y: number, colors: string[], n: number): void;
@@ -60,7 +63,19 @@ export function isBot(app: AppState, idx: number): boolean { const m = app.sessi
 export function nameOf(app: AppState, i: number): string {
   const { mode, tour, playerNames, online } = app.session;
   if (mode === 'online') return online.cosmetics[i].name;
+  if (isBot(app, i) && app.session.botIdentities[i]) return app.session.botIdentities[i]!.name;
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
+}
+
+/** Deliberate setup entry only; rendering and Settings/Profile return paths never call this. */
+export function prepareBotIdentities(app: AppState, generate?: () => BotIdentity): void {
+  const s = app.session;
+  s.botIdentities = [null, null];
+  for (const i of [0, 1] as const) if (isBot(app, i) && generate) {
+    const b = generate();
+    s.botIdentities[i] = { name: b.name, skin: { id: b.skin.id, parts: [...b.skin.parts] } };
+  }
+  s.botsPrepared = true;
 }
 
 // Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
@@ -109,7 +124,7 @@ export function pickSetDaytime(app: AppState, rng: Rng): void {
   const s = app.session; s.daytime = s.daytimePin ?? pickDaytime(rng);
 }
 
-export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'inputEnvironment' | 'showInputAssignments'>): boolean {
+export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments'>): boolean {
   const s = app.session, blobs = s.match.blobs, { tour, devs } = s;
   if (twoHumans(app)) {
     const devices = s.mode === 'tournament' && tour.cur ? [tour.cur.a.device, tour.cur.b.device] : devs;
@@ -119,6 +134,8 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
       return false;
     }
   }
+  if (!s.botsPrepared || s.botIdentities.some((b, i) => !!b !== isBot(app, i))) prepareBotIdentities(app, deps.generateBot);
+  s.botsPrepared = false;
   resetMatchHud(app);
   if (s.mode === 'tournament') {
     const p = matchParams(tour, deps.rng);
@@ -142,7 +159,9 @@ export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballSt
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Bot vs. Bot: Sim hat den Match-Zustand neu gestartet (restartMatch); hier der Rest von newGame(). */
-export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'generateBot' | 'profileOf'>): void {
+  prepareBotIdentities(app, deps.generateBot); app.session.botsPrepared = false;
+  assignSkins(app, deps.profileOf);
   app.session.matchIdentity++;
   resetMatchHud(app); applyColors(app, true, deps.rng); newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
@@ -151,7 +170,7 @@ export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 
 // Spielende: Host-Teil von gameOver (Zustand setzt sim/rules.ts gameOverSim). `ms` = Match-Statistik (nach dem Spielende-Tick unverändert, #14).
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
-  const who = (s.mode !== 'bot' || idx === 0) ? nameOf(app, idx).toUpperCase() : 'BOT';
+  const who = nameOf(app, idx).toUpperCase();
   const txt = t('hud.gameWin', { name: who });
   showZoom(hud, txt, blobs[idx].color, true);
   clearReason(hud);
@@ -235,11 +254,11 @@ export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>):
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }
 
-export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'showTournamentUi' | 'inputEnvironment' | 'showInputAssignments'>): void {
+export function startOrRestart(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'showTournamentUi' | 'inputEnvironment' | 'showInputAssignments'>): void {
   if (app.session.mode === 'online') return;   // a rematch is a new handshake
   if (app.session.match.phase === 'over') { if (app.session.mode === 'tournament') showTournament(app, deps); else newGame(app, deps); }
 }
-export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'closeMenu' | 'flashControlHint' | 'inputEnvironment' | 'showInputAssignments'>): void {
+export function startMatch(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'closeMenu' | 'flashControlHint' | 'inputEnvironment' | 'showInputAssignments'>): void {
   const s = app.session;
   if (s.match.phase === 'paused') { resumeGame(app, deps); return; }
   if (!newGame(app, deps)) return;
@@ -260,6 +279,7 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
 export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
+  app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
   deps.openMenu('start');
