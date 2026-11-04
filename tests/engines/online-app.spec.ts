@@ -2,30 +2,30 @@ import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { IDLE_FRAME } from '../../src/net/lockstep';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
-import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
+import { signalingUrl, test } from './signaling';
 
-// The built app, twice, over a real WebRTC link and the local signaling server (see playwright.config.ts).
-const SIGNAL = `ws://127.0.0.1:${process.env.SIGNAL_PORT ?? 3175}/signal`;
-const APP = `/dist/index.html?wbdebug=1&wbsignal=${encodeURIComponent(SIGNAL)}`;
-const CLOUD_APP = APP.replace('/dist/', '/dist-cloud/');
+// The built app, twice, over a real WebRTC link and a fresh test-scoped signaling server.
+type Build = 'dist' | 'dist-cloud';
+const appUrl = (build: Build = 'dist') => `/${build}/index.html?wbdebug=1&wbsignal=${encodeURIComponent(signalingUrl())}`;
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
 
 interface Side { page: Page; errors: string[] }
 
-/** Contexts `openApp` made; closed after each test, or a page still searching would pair with the next test's quick match. */
+/** Contexts `openApp` made; close them before the test-scoped signaling server shuts down. */
 const opened: BrowserContext[] = [];
 test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
 
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
-async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, buildURL = APP): Promise<Side> {
+async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist'): Promise<Side> {
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   opened.push(context);
   const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
-  const errors: string[] = buildURL === CLOUD_APP ? [] : collectErrors(page);
-  if (buildURL === CLOUD_APP) {
+  const errors: string[] = build === 'dist-cloud' ? [] : collectErrors(page);
+  if (build === 'dist-cloud') {
     page.on('pageerror', error => errors.push(`pageerror: ${error.stack ?? error.message}`));
     page.on('console', message => {
       // The guest identity query intentionally returns 401; retain every other console error.
@@ -37,7 +37,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
       status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
     }));
   }
-  await page.goto(buildURL);
+  await page.goto(appUrl(build));
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await shown(page, '#m-onboard');
@@ -88,8 +88,8 @@ test.describe('online duel in the app', () => {
     return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
   });
   const advanceBoth = (pages: Page[], milliseconds: number) => Promise.all(pages.map(p => p.clock.runFor(milliseconds)));
-  async function pauseMatch(browser: Browser, kind: 'code' | 'quick', buildURL = APP): Promise<[Side, Side]> {
-    const a = await openApp(browser, 'Anna', 0, {}, buildURL), b = await openApp(browser, 'Ben', 3, {}, buildURL);
+  async function pauseMatch(browser: Browser, kind: 'code' | 'quick', build: Build = 'dist'): Promise<[Side, Side]> {
+    const a = await openApp(browser, 'Anna', 0, {}, build), b = await openApp(browser, 'Ben', 3, {}, build);
     // Install before starting: performance.now remains monotonic throughout the match.
     for (const p of [a.page, b.page]) await p.clock.install();
     if (kind === 'code') {
@@ -246,7 +246,7 @@ test.describe('online duel in the app', () => {
   });
 
   test('272 eligible remote end dismisses nested Account without extra awards', async ({ browser }) => {
-    const [a, b] = await pauseMatch(browser, 'code', CLOUD_APP);
+    const [a, b] = await pauseMatch(browser, 'code', 'dist-cloud');
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([1, 0]));
     const before = await Promise.all([a.page, b.page].map(storedResult));
     await b.page.click('#settings-button');
@@ -417,7 +417,7 @@ test.describe('online duel in the app', () => {
       ws.addEventListener('open', () => ws.send(JSON.stringify({ t: 'join', code: c })));
       ws.addEventListener('message', () => resolve(), { once: true });
       (window as unknown as { __idle: WebSocket }).__idle = ws;
-    }), [SIGNAL, code]);
+    }), [signalingUrl(), code]);
     await openLobby(c.page);
     await c.page.fill('#ol-code', code);
     await c.page.click('#ol-join');
@@ -916,9 +916,9 @@ test.describe('online duel in the app', () => {
       opened.push(context);
       const page = await context.newPage();
       const errors = collectErrors(page);
-      await page.goto(`${APP}&room=${code}`);
+      await page.goto(`${appUrl()}&room=${code}`);
       await page.evaluate(() => localStorage.clear());
-      await page.goto(`${APP}&room=${code}`);
+      await page.goto(`${appUrl()}&room=${code}`);
       await shown(page, '#m-onboard');
       expect(page.url()).toContain(`room=${code}`);
       await page.fill('#ob-name', 'Ben');

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { build } from 'vite';
@@ -77,8 +77,7 @@ test('heron stays solid and connected through a full flap @desktop @mobile', asy
   console.log(`heron ${info.project.name}: ${JSON.stringify(metrics)}`);
   const png = await page.locator('canvas').screenshot();
   const ref = resolve(`tests/visual/__refs__/heron-poses-${info.project.name}.png`);
-  await mkdir(resolve('tests/visual/__out__/heron'), { recursive: true });
-  await writeFile(resolve(`tests/visual/__out__/heron/${info.project.name}.png`), png);
+  await writeFile(info.outputPath('heron.png'), png);
   expect(metrics.minBodyCoverage, 'filled torso at actual game scale throughout the flap').toBeGreaterThanOrEqual(0.8);
   expect(metrics.maxComponents, 'head, beak, wings and legs stay attached').toBe(1);
   if (process.env.UPDATE_REFS) { await writeFile(ref, png); return; }

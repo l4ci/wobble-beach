@@ -1,16 +1,18 @@
 import { defineConfig, devices } from '@playwright/test';
+import { playwrightPorts } from './tests/support/playwright-ports';
 
-const PORT = Number(process.env.PORT ?? 4173);
+const { port: PORT, workers } = playwrightPorts('visual');
 
 export default defineConfig({
   testDir: 'tests/visual',
   testMatch: '**/*.spec.ts',
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers,
   timeout: 60_000,
   reporter: 'list',
   webServer: {
     command: 'node tests/visual/serve.mjs',
+    env: { PORT: String(PORT) },
     port: PORT,
     reuseExistingServer: false,
   },
