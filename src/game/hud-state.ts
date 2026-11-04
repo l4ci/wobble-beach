@@ -2,7 +2,7 @@ import { SET_BREAK_ENTRANCE_TICKS } from '../config/rules';
 
 /** Eine Stelle für den HUD-Zustand: Typen, Timer-Schwellen und die Operationen darauf. Der Renderer liest nur. */
 export interface ScoreFx { idx: number; t: number }
-export interface ZoomFx { text: string; color: string; t: number; hold?: boolean; setAnnouncement?: { name: string; setNumber: number } }
+export interface ZoomFx { text: string; color: string; t: number; hold?: boolean; /** Spielername im Text: nur diese Zeile bekommt `color`, der Rest ist weiß. */ name?: string; setAnnouncement?: { name: string; setNumber: number } }
 export interface HudState {
   message: string; msgTimer: number; reason: string; reasonTimer: number;
   scoreFx: ScoreFx | null; zoomFx: ZoomFx | null;
@@ -21,8 +21,9 @@ export function createHud(): HudState {
   return { message: '', msgTimer: 0, reason: '', reasonTimer: 0, scoreFx: null, zoomFx: null };
 }
 export function showScoreFx(hud: HudState, idx: number): void { hud.scoreFx = { idx, t: SCORE_FX_FRAMES }; }
-export function showZoom(hud: HudState, text: string, color: string, hold = false): void {
+export function showZoom(hud: HudState, text: string, color: string, hold = false, name?: string): void {
   hud.zoomFx = hold ? { text, color, t: 0, hold: true } : { text, color, t: 0 };
+  if (name !== undefined) hud.zoomFx.name = name;
 }
 export function clearZoom(hud: HudState): void { hud.zoomFx = null; }
 export function showReason(hud: HudState, text: string): void { hud.reason = text; hud.reasonTimer = REASON_FRAMES; }
