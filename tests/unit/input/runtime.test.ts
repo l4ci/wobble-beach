@@ -19,7 +19,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) 
   const host = {
     env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => false },
     canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
-    startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick() {}, sceneFxAt() {}, tourHidden: () => true, mode: () => 'solo',
+    startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick() {}, sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
@@ -27,7 +27,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) 
     for (const cb of listeners.get(name) ?? []) cb(event);
   };
   return {
-    api, emit, sample: () => api.sample()[0],
+    api, emit, sceneFxAt: host.sceneFxAt, sample: () => api.sample()[0],
     select: (value: InputSource[]) => { selected = value; api.poll(); },
     menu: (value: boolean) => { menu = value; api.poll(); },
     pad: (axis: number, jump = false) => { pads = [{ index: 0, axes: [axis], buttons: [{ pressed: jump }] } as unknown as Gamepad]; api.poll(); },
@@ -41,6 +41,35 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad']) 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('input runtime', () => {
+  it.each(['#online-end', '#online-quick-bar', '#online-pause'])('blocks scenery behind %s while keeping free menu scenery interactive', area => {
+    const t = setup(['touch']);
+    t.emit('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 600, clientY: 400, button: 0,
+      target: { closest: (selector: string) => selector.includes(area) ? {} : null },
+    });
+    expect(t.sceneFxAt).not.toHaveBeenCalled();
+    t.menu(true);
+    t.pointer('pointerdown', 2, 600, 400);
+    expect(t.sceneFxAt).toHaveBeenCalledTimes(1);
+    expect(t.sceneFxAt).toHaveBeenLastCalledWith(600, 400, true, 'touch');
+  });
+
+  it('passes mouse/touch precision to scenery without consuming jump and cancel input', () => {
+    const t = setup(['mouse', 'touch']);
+    t.pointer('pointerdown', 1, 600, 400);
+    expect(t.sceneFxAt).toHaveBeenLastCalledWith(600, 400, false, 'touch');
+    expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+    t.pointer('pointercancel', 1, 600, 400);
+    expect(t.sample().jump).toBe(false);
+    t.pointer('pointerdown', 2, 300, 200, 'mouse');
+    expect(t.sceneFxAt).toHaveBeenLastCalledWith(300, 200, false, 'mouse');
+    const calls = (t.sceneFxAt as ReturnType<typeof vi.fn>).mock.calls.length;
+    t.pointer('pointerdown', 3, 300, 200, 'mouse', 2);
+    expect(t.sceneFxAt).toHaveBeenCalledTimes(calls);
+    expect(t.sample().jump).toBe(true);
+    t.pointer('pointercancel', 3, 300, 200, 'mouse', 2);
+    expect(t.sample().jump).toBe(false);
+  });
+
   it('keeps keyboard sets and held jump keys independent through release and idle gamepad polling', () => {
     const t = setup(); t.pad(0);
     t.keyDown('KeyA'); t.keyDown('ArrowLeft'); t.keyDown('KeyW'); t.keyDown('Space'); t.keyDown('ArrowUp');
