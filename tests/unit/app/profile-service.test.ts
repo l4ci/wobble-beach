@@ -1,4 +1,6 @@
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { cardHtml } from '../../../src/ui/screens/game-over';
+import { levelSegments } from '../../../src/profile/economy';
 import { ITEMS } from '../../../src/data/items';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -440,5 +442,32 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     expect(buyItem(other.id)).toBe(false);   // zu wenig Gold
     expect(p.inventory).not.toContain(other.id);
     expect(S.stats[p.id].gold).toBe(0);
+  });
+});
+
+
+describe('regular series reward credit and presentation (#298)', () => {
+  beforeEach(() => { vi.useFakeTimers(); S.custom.on = false; });
+  it.each(['bot', 'online'] as const)('%s credits and displays more gold for Bo5 under matching conditions', async mode => {
+    const paid: number[] = [];
+    for (const setsMode of [3, 5] as const) {
+      S.mode = mode; S.level = 1; S.setsMode = setsMode; S.online.side = 0;
+      S.online.rules = { mode: 'online', setsMode, turbo: false, custom: { ...S.custom, on: false } };
+      const p = createProfile({ name: 'Series', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+      const need = (setsMode + 1) / 2, goldBefore = S.stats[p.id].gold;
+      S.match.score = [15, 7]; S.match.sets = [need, 0];
+      S.match.setScores = Array.from({ length: need }, () => [15, 7]);
+      recordProfileGame(0, ST);
+      const credited = (await repo.loadStats(p.id)).gold - goldBefore;
+      const view = S.lastAwards[0]!;
+      expect(view.gold).toBe(credited);
+      expect(cardHtml(view, levelSegments(view.xpBefore, view.xpAfter))).toContain(`+${credited} Gold`);
+      expect(S.stats[p.id].games).toBe(1);
+      expect(S.stats[p.id].wins).toBe(1);
+      paid.push(credited);
+    }
+    console.log(`MEASURE ${mode} credited/displayed gold: Bo3=${paid[0]}, Bo5=${paid[1]}`);
+    expect(paid).toEqual([50, 70]);
+    expect(paid[1]).toBeGreaterThan(paid[0]);
   });
 });
