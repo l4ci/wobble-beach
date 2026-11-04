@@ -49,7 +49,7 @@ export function profileById(id: ProfileRef | undefined): Profile | null { return
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
   S.profile = p as Profile; saveProfile();
-  if (p) applyBallChoice(p.ball);   // explicit activation restores this profile, including random
+  if (p) { applyBallChoice(p.ball); void saveSettings(); }   // persist explicit activation, including random, for reload
   applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
@@ -58,7 +58,7 @@ export function refreshProfileButton(): void {
 }
 export function newProfile(): Profile {
   const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: LOGO_BALL_STYLE, country: (S.profile as Profile).country });
-  S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); void saveSettings(); return np;
+  S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
 export function deleteActiveProfile(): Profile {
