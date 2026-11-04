@@ -353,6 +353,7 @@ export function wire(): Wired {
   updateSettingsUi = settingsUi.update;
   updateSettingsUi();
   const frame = createFrame({
+    hudObstruction: appControls.bounds,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     onboardingColor: () => onboarding.previewColor,

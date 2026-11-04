@@ -10,7 +10,7 @@ export interface AppControlsState {
 }
 
 /** One root toolbar: its fixed footprint follows the app's visible-viewport surface. */
-export function mountAppControls(root: HTMLElement, ctx: UiContext): { update(state: AppControlsState): void } {
+export function mountAppControls(root: HTMLElement, ctx: UiContext) {
   root.insertAdjacentHTML('beforeend', `<div id="app-controls">
     <button id="settings-button" type="button" hidden data-i18n-aria-label="menu.main.settings">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 3-.6 2.2-2 .9-2-.8-2 3.4 1.6 1.5-.2 2.3-1.6 1.4 2 3.5 2.1-.7 1.9 1L10 21h4l.6-2.3 2-1 2 .8 2-3.5-1.6-1.4-.2-2.3 1.6-1.5-2-3.4-2 .8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -20,6 +20,21 @@ export function mountAppControls(root: HTMLElement, ctx: UiContext): { update(st
   const toolbar = $('app-controls'), button = $('settings-button') as HTMLButtonElement, explanation = $('settings-unavailable');
   // Keep the original node and listener owned by the app's pause/menu adapter.
   toolbar.prepend($('menubtn'));
+  // Geometry changes on localization, visibility or viewport resize, not every frame.
+  let dirtyBounds = true;
+  let cachedBounds: { x: number; y: number; right: number; bottom: number } | undefined;
+  const invalidateBounds = () => { dirtyBounds = true; };
+  const resize = new ResizeObserver(invalidateBounds);
+  resize.observe(root); resize.observe(toolbar);
+  new MutationObserver(invalidateBounds).observe(toolbar, { attributes: true, childList: true, subtree: true });
+  function bounds() {
+    if (dirtyBounds) {
+      dirtyBounds = false;
+      const x = toolbar.offsetLeft, y = toolbar.offsetTop;
+      cachedBounds = toolbar.offsetWidth ? { x, y, right: x + toolbar.offsetWidth, bottom: y + toolbar.offsetHeight + 4 } : undefined;
+    }
+    return cachedBounds;
+  }
   button.addEventListener('click', () => { if (!button.hidden && !button.disabled) ctx.actions.showSettings(); });
   function update(state: AppControlsState): void {
     const label = t('menu.main.settings');
@@ -36,5 +51,5 @@ export function mountAppControls(root: HTMLElement, ctx: UiContext): { update(st
     }
     if (explanation.textContent !== reason) explanation.textContent = reason;
   }
-  return { update };
+  return { update, bounds };
 }

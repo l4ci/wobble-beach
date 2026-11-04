@@ -1,5 +1,5 @@
 import { setHistory } from '../sim/set-history';
-import { drawSetDiamonds, drawParticipantBadge } from './set-diamonds';
+import { drawSetDiamonds, drawParticipantBadge, setDiamondLayout } from './set-diamonds';
 import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
@@ -18,6 +18,8 @@ export interface HudRules {
 export interface HudScene {
   /** Canonical score/result; world coordinates always come from match. */
   resultMatch?: MatchState;
+  /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
+  hudObstruction?: { x: number; y: number; right: number; bottom: number };
   view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; streak: Streak | undefined; rng: Rng;
 }
 
@@ -41,7 +43,19 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   // Spielstand: wandert nach oben und wächst, wenn über dem Feld Platz ist
   const extra = Math.max(0, -view.y0);
   const k = Math.min(1.7, 1 + extra / 350);
-  const scoreY = Math.min(0, view.y0) * 0.9 + 48;
+  let scoreY = Math.min(0, view.y0) * 0.9 + 48;
+  if (rules.sets > 1 && s.hudObstruction) {
+    const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
+    const row = setDiamondLayout(rules.sets, scale, scoreTop);
+    const center = view.ox + W / 2 * view.s, halfWidth = row.width * scale / 2 + 1;
+    const top = scoreTop + (row.y - row.radius) * scale - 1;
+    const bottom = scoreTop + (row.y + row.radius) * scale + 1;
+    const toolbar = s.hudObstruction;
+    if (center + halfWidth > toolbar.x && center - halfWidth < toolbar.right && bottom > toolbar.y && top < toolbar.bottom) {
+      // Keep the row centered above its score and names; move the whole block intact.
+      scoreY += (toolbar.bottom + 8 - top) / view.s;
+    }
+  }
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
