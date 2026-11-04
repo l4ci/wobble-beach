@@ -5,6 +5,9 @@ import { createAppState } from '../../../src/game/state';
 import { startOnline } from '../../../src/game/online';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { sceneFx } from '../../../src/fx/scene-fx';
+import { kiteGeometry, quadraticPoint } from '../../../src/fx/gimmick-geometry';
 import { IDLE_FRAME } from '../../../src/net/lockstep';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { handChannel } from '../net/fake-channel';
@@ -19,8 +22,8 @@ it('uses the effective daytime for subsequent automatic decorations without rese
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = 'night'; s.daytimePin = 'night'; s.purist = true;
   s.fx.gimmicks = true; s.fx.sea = true;
-  vi.spyOn(Math, 'random').mockReturnValue(0); // first pool entry: gulls by day, bats at night
-  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const fxRng = { next: () => 0 }; // explicit fixture source: gulls by day, bats at night
+  const frame = createFrame({ app, fxRng, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
@@ -156,4 +159,69 @@ it('draws the online preview world and the confirmed score through the real rend
   expect(app.session.online.runner!.netStats().frameGapMs).toBe(250);
   app.session.online.phase = 'ended'; calls.length = 0; frame.draw();
   expect(calls.some(c => c.method === 'translate' && c.args[0] === match.ball.x && c.args[1] === match.ball.y), 'ended online matches must render the canonical world').toBe(true);
+});
+
+it('keeps simulation and rewards identical after decor cleanup, later spawns and extra rocket draws', () => {
+  vi.stubGlobal('Path2D', class { ellipse() {} });
+  const run = (extraDraws: number, collapse: boolean) => {
+    const sim = seededRng(347), cosmetic = seededRng(811);
+    vi.spyOn(Math, 'random').mockImplementation(() => sim.next());
+    const app = createAppState({ rng: sim, ballStyleCount: 1 });
+    const s = app.session;
+    s.profile = normProfile({ name: 'Isolation', color: 'Blau' }, () => 'isolation')!;
+    s.profiles = [s.profile];
+    s.match.phase = 'play'; s.mode = 'bot'; s.fx.gimmicks = true; s.fx.particles = true;
+    s.fxState.nextGimmick = 60;
+    s.fxState.gimmicks.push(
+      { type: 'castle', x: 150, y: 580, t: 0, dir: 1, done: false, fall: 0 },
+      { type: 'rocket', x: 200, y: 200, t: 0, dir: 1, done: false, v: 0, vy: 0, trail: [] },
+      { type: 'cruise', x: 500, y: 446, t: 0, dir: 1, done: false, v: .25 },
+      { type: 'kite', x: 600, y: 100, t: 0, dir: 1, done: false, v: .6, col: ['#fff', '#000'] },
+    );
+    if (collapse) {
+      const untouched = structuredClone({ match: s.match, profile: s.profile, stats: s.stats, streaks: s.streaks });
+      const env = { fx: s.fx, viewY0: 0, phase: s.match.phase, ball: s.match.ball, ballR: s.ballR, blobs: s.match.blobs, clouds: [] };
+      sceneFx(s.fxState, cosmetic, env, 150, 570, true);
+      sceneFx(s.fxState, cosmetic, env, 500, 430, true);
+      const point = quadraticPoint(kiteGeometry(s.fxState.gimmicks[3]!, true).string, .5);
+      sceneFx(s.fxState, cosmetic, env, point.x, point.y, true);
+      expect(s.fxState.gimmicks[0]).toMatchObject({ fall: 1 });
+      expect(s.fxState.gimmicks[2]).toMatchObject({ sinking: { elapsed: 0 } });
+      expect(s.fxState.gimmicks[3]).toMatchObject({ cut: { elapsed: 0, point: { x: expect.closeTo(point.x, 3), y: expect.closeTo(point.y, 3) } } });
+      expect({ match: s.match, profile: s.profile, stats: s.stats, streaks: s.streaks }).toEqual(untouched);
+    }
+    const ctx = new Proxy({ canvas: { width: 800, height: 600 } }, {
+      get(target, key) {
+        if (key in target) return Reflect.get(target, key);
+        if (key === 'measureText') return (text: string) => ({ width: text.length * 8 });
+        if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
+        return () => {};
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    const sinks = new Proxy({ hud: s.hud, faces: s.faces, rand: () => cosmetic.next(), mode: () => s.mode, blobColor: () => '#fff', nameOf: () => 'A' }, {
+      get: (target, key) => Reflect.get(target, key) ?? (() => {}),
+    }) as unknown as EffectSinks;
+    const deps = { app, ctx, rng: sim, fxRng: cosmetic, visibleScreen: () => null,
+      input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME] as const, look: { x: 0, y: 0 } },
+      sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+    };
+    const frame = createFrame(deps);
+    const checkpoints: unknown[] = [];
+    let crossedSpawn = false;
+    for (let tick = 0; tick < 1900; tick++) {
+      const before = s.fxState.nextGimmick;
+      frame.step();
+      if (tick > 100 && s.fxState.nextGimmick > before) crossedSpawn = true;
+      if (tick < 60) for (let draw = 0; draw < extraDraws; draw++) frame.draw();
+      if (tick % 60 === 0) checkpoints.push({ checksum: checksumMatch(s.match), rng: sim.state() });
+    }
+    expect(crossedSpawn, 'must pass the automatic spawn after the cleanup-dependent first attempt').toBe(true);
+    expect(s.fxState.gimmicks.some(g => g.type === 'castle')).toBe(!collapse);
+    const result = { checkpoints, rng: sim.state(), score: s.match.score, stats: s.match.stats, profileStats: s.stats, profile: s.profile, streaks: s.streaks };
+    vi.restoreAllMocks();
+    return result;
+  };
+  const ordinary = run(0, false);
+  expect(run(0, true), 'cleanup must not change later simulation RNG draws').toEqual(ordinary);
+  expect(run(3, true), 'render frequency must not change simulation or rewards').toEqual(ordinary);
 });

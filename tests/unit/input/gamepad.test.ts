@@ -69,6 +69,24 @@ describe('gamepad adapter', () => {
     expect(t.inputs[0].axis).toBe(1);    // pad 1 connected first -> side 0
     expect(t.inputs[1].axis).toBe(-1);
   });
+  it('keeps the surviving physical pad on its side after a disconnect and a selection change', () => {
+    const t = setup({ bots: [false, false], two: true });
+    t.host.env.devs = ['gamepad', 'gamepad'];
+    t.set([pad(0, -1), pad(1, 1)]);
+    t.set([null, pad(1, 1)]);
+    expect(t.g.has(0)).toBe(false);
+    expect(t.g.has(1)).toBe(true);
+    expect(t.inputs[0].axis).toBe(0);
+    expect(t.inputs[1].axis).toBe(1);
+    expect(t.pauseGame).toHaveBeenCalledTimes(1);
+    t.host.env.devs = ['mouse', 'gamepad'];
+    t.set([pad(0, -1), pad(1, 1)]);
+    expect(t.inputs[1].axis).toBe(1);
+    t.host.env.devs = ['gamepad', 'gamepad'];
+    t.set([pad(0, -1), pad(1, 1)]);
+    expect(t.inputs[0].axis).toBe(-1);
+    expect(t.inputs[1].axis).toBe(1);
+  });
   it('a pad leaves the other human side untouched', () => {
     const t = setup({ bots: [false, false], two: true });
     t.set([pad(0, 1)]);

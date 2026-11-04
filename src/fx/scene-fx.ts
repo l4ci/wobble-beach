@@ -7,6 +7,8 @@ import type { Rng } from '../sim/rng';
 import type { FxFlags } from '../config/types';
 import { pokeCloud, type Cloud } from './clouds';
 import { spawnSplash, whaleBlowParticle } from './particles';
+import { collapseCastle } from './gimmicks';
+import { kiteGeometry, nearestCurvePoint } from './gimmick-geometry';
 import { hitTestScene } from './scene';
 import { rnd, type FxState } from './state';
 
@@ -15,6 +17,10 @@ const SEA_TOP = 440, SEA_BOTTOM = 472;   // Meeresstreifen zwischen Horizont und
 export interface SceneFxEnv {
   fx: FxFlags;
   viewY0: number;
+  /** CSS pixels per world unit, including camera zoom (DPR is already excluded). */
+  viewScale?: number;
+  pointerType?: string;
+  visibleBounds?: { x0: number; x1: number; y0: number; y1: number };
   /** Sonnenmitte der Tageszeit (Welt); fehlt = Legacy-Sonne. Nachts liefert der Host `fx.sun` aus. */
   sunPos?: { x: number; y: number };
   phase: string;
@@ -27,6 +33,8 @@ export interface SceneFxEnv {
 // Klick-Effekte in der Szene: Sand staubt, Wasser spritzt – rein kosmetisch
 export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: number, ground: boolean): void {
   const { fx } = env;
+  const scale = env.viewScale && Number.isFinite(env.viewScale) && env.viewScale > 0 ? env.viewScale : 1;
+  const castlePadding = (env.pointerType === 'touch' ? 6 : 3) / scale;
   const near = (x: number, y: number, r: number) => Math.hypot(wx - x, wy - y) < r;
   // Sonne, Netzmast (immer, auch im Menü; Erfolg zählt sceneClick), toter Ball / Schildkröte / Fisch: eigene Klickziele – kein Sand-/Wassereffekt darüber
   const hit = hitTestScene(wx, wy, { sunOn: fx.sun, sunPos: env.sunPos, viewY0: env.viewY0, phase: env.phase, ball: env.ball, ballR: env.ballR, gimmicks: st.gimmicks });
@@ -41,18 +49,35 @@ export function sceneFx(st: FxState, rng: Rng, env: SceneFxEnv, wx: number, wy: 
   // Wimpel an den Außenpfosten
   for (let i = 0; i < 2; i++) { const px = i ? W : 0; if (wx > px - 6 && wx < px + 36 && wy > GROUND - 236 && wy < GROUND - 204) { st.flagFlapT[i] = 50; flagFlap(); return; } }
   // Gimmicks
-  for (const g of st.gimmicks) {
+  for (const g of fx.gimmicks ? st.gimmicks : []) {
+    if (g.done) continue;
+    if (g.type === 'castle' && Math.abs(wx - g.x) < 34 + castlePadding && wy >= g.y - 40 - castlePadding && wy <= g.y + castlePadding) { collapseCastle(st, rng, fx.particles, g); return; }
     if ((g.type === 'gulls' || g.type === 'swallows' || g.type === 'heron') && !(g.scare! > 0)) {
       const cx = g.type === 'heron' ? g.x : g.x - (g.n - 1) * (g.type === 'gulls' ? 20 : 9) * g.dir;
       if (near(cx, g.y + 6, g.type === 'gulls' ? 70 : 45)) { g.scare = 60; (g.type === 'gulls' ? gullCry : g.type === 'swallows' ? tweet : heronCroak)(); return; }
     }
     if (g.type === 'crab' && near(g.x, g.y, 26)) { g.scare = 90; g.dir = wx < g.x ? 1 : -1; crabClack(); return; }
     if (g.type === 'sail' && near(g.x, g.y - 14, 34)) { bellDing(); return; }
-    if (g.type === 'cruise' && Math.abs(wx - g.x) < 95 && wy > g.y - 50 && wy < g.y + 12) { shipHorn(); return; }
+    if (g.type === 'cruise' && Math.abs(wx - g.x) < 95 && wy > g.y - 50 && wy < g.y + 12) { if (!g.sinking) { g.sinking = { elapsed: 0 }; shipHorn(); } return; }
     if (g.type === 'row' && near(g.x, g.y - 4, 30) && !(g.wave! > 0)) { g.wave = 70; whistle(); return; }
     if (g.type === 'seal' && near(g.x + g.dir * 8, g.y - 2, 40) && !g.snort) { g.snort = 40; sealSnort(); return; }
     if (g.type === 'dolphin' && Math.abs(wx - g.x) < 60 && wy > g.y - 70 && wy < g.y + 10) { dolphinSplash(); spawnSplash(st, rng, fx.particles, g.x, 460); return; }
     if (g.type === 'whale' && Math.abs(wx - g.x) < 50 && wy > g.y - 24 && wy < g.y + 12) { whaleBlow(); if (fx.particles) for (let i = 0; i < 12; i++) whaleBlowParticle(st, rng, g.x, g.y); return; }
+  }
+  // Existing gimmick body targets keep priority over the newly interactive sky strings.
+  for (const g of fx.gimmicks ? st.gimmicks : []) {
+    if (g.done) continue;
+    if (g.type === 'kite') {
+      const geometry = kiteGeometry(g, fx.sea);
+      const nearest = nearestCurvePoint(g.cut?.curve ?? geometry.string, { x: wx, y: wy }, scale);
+      const bounds = env.visibleBounds;
+      // Sky strings are painted over by the sea/dune starting at y=440, even inside the viewport.
+      const visible = (p: { x: number; y: number }) => p.y < SEA_TOP && (!bounds || (p.x >= bounds.x0 && p.x <= bounds.x1 && p.y >= bounds.y0 && p.y <= bounds.y1));
+      if (visible({ x: wx, y: wy }) && visible(nearest.point) && nearest.distance <= (env.pointerType === 'touch' ? 12 : 6) / scale) {
+        if (!g.cut) g.cut = { elapsed: 0, curve: geometry.string, u: nearest.u, point: nearest.point, body: geometry.body, angle: geometry.angle, boat: geometry.boat, gap: 6 / scale };
+        return;
+      }
+    }
   }
   if (fx.clouds) {
     const lift = Math.min(0, env.viewY0) * 0.75;
