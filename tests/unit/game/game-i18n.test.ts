@@ -62,8 +62,10 @@ describe('Spieltexte in beiden Sprachen', () => {
 
   it('Ballnamen wechseln mit der Sprache', () => {
     expect(BALL_STYLES[6].name).toBe('Fußball');
+    expect(BALL_STYLES[14].name).toBe('Wobble Beach');
     setLang('en');
     expect(BALL_STYLES[6].name).toBe('Soccer Ball');
-    expect(BALL_STYLES).toHaveLength(14);
+    expect(BALL_STYLES).toHaveLength(15);
+    expect(BALL_STYLES[14].name).toBe('Wobble Beach');
   });
 });

@@ -1,3 +1,4 @@
+import { BALL_STYLE_COUNT } from '../config/constants';
 import { COLORS } from '../data/colors';
 import { countryCode } from '../data/countries';
 import { normInventory, normSkinRef, ownedFromSkin } from '../data/items';
@@ -30,7 +31,8 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     name: String(o.name).slice(0, 18),
     color: Object.prototype.hasOwnProperty.call(COLORS, o.color) ? o.color : 'Orange',
     device: (o.device || 'auto') as Device,
-    ball: o.ball ?? 'random',
+    // Historical absence and malformed choices keep the legacy random fallback.
+    ball: typeof o.ball === 'number' && Number.isInteger(o.ball) && o.ball >= 0 && o.ball < BALL_STYLE_COUNT ? o.ball : 'random',
     country: countryCode(o.country),
     skin,
     inventory: normInventory(owned),

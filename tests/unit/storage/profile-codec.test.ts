@@ -107,3 +107,17 @@ describe('profile codec: country migration', () => {
     ['🇺🇸 USA', 'US'], ['', 'DE'], [undefined, 'DE'], ['???', 'DE'], [7, 'DE'],
   ])('%j -> %s', (raw, code) => { expect(c(raw)).toBe(code); });
 });
+
+
+describe('300 saved ball compatibility', () => {
+  it.each([...Array.from({ length: 15 }, (_, i) => i), 'random'])('round-trips valid choice %s unchanged', ball => {
+    const raw = JSON.stringify([{ id: 'old', name: 'Old', ball }]);
+    const decoded = decodeProfiles(raw, 'old', id);
+    expect(decoded.profiles[0].ball).toBe(ball);
+    expect(decodeProfiles(encodeProfiles(decoded.profiles), 'old', id).profiles[0].ball).toBe(ball);
+    expect(splitNestedProfiles(raw, null, id).profiles[0].ball).toBe(ball);
+  });
+  it.each([undefined, null, -1, 15, 1.5, '2', {}, false])('falls back to random for missing/malformed choice %s', ball => {
+    expect(normProfile({ name: 'Old', ball }, id)!.ball).toBe('random');
+  });
+});

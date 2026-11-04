@@ -720,7 +720,7 @@ describe('quick match in the background (issue 205)', () => {
 
 describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
   /** Two real services over one fake link with 200-300 ms per hop (the handshake takes seconds); `host` waits, `guest` joins its room. */
-  async function pair(bg: { host?: boolean; guest?: boolean; guestRetry?: boolean } = {}) {
+  async function pair(bg: { host?: boolean; guest?: boolean; guestRetry?: boolean; logoBall?: boolean } = {}) {
     const link = fakeChannelLink({ seed: 7, minLatency: 2, maxLatency: 3, jitter: 0 });
     const make = (seed: number) => {
       const attempts: Attempt[] = [];
@@ -736,6 +736,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
       return { app, svc, attempts, c: app.session.online.conn };
     };
     const host = make(1), guest = make(11);
+    if (bg.logoBall) { host.app.session.ballChoice = 14; guest.app.session.ballChoice = 0; }
     const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host') });
     /** Time passes in 100 ms steps; the link delivers once per step. */
     const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
@@ -751,6 +752,29 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     guest.attempts[gi]!.resolve(peerLink(1));
     return { host, guest, run };
   }
+
+  it('300 host logo ball reaches both render sessions on initial match and rematch despite a different guest choice', async () => {
+    const { host, guest, run } = await pair({ logoBall: true });
+    await run(6_000);
+    expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
+    host.svc.start(); await run(1_000);
+    for (const peer of [host, guest]) {
+      expect(peer.app.session.online.phase).toBe('playing');
+      expect(peer.app.session.online.ballStyle).toBe(14);
+      expect(peer.app.session.ballStyle).toBe(14);
+      // Terminal-game fixture: release the game reader before the service re-handshakes.
+      peer.app.session.online.runner!.dispose();
+      peer.app.session.online.phase = 'ended'; peer.app.session.online.endReason = 'over';
+    }
+    host.svc.rematch(); guest.svc.rematch(); await run(6_000);
+    for (const peer of [host, guest]) {
+      expect(peer.app.session.online.phase).toBe('playing');
+      expect(peer.app.session.online.ballStyle).toBe(14);
+      expect(peer.app.session.ballStyle).toBe(14);
+      peer.svc.leave();
+    }
+    expect(guest.app.session.ballChoice).toBe(0);
+  });
 
   it('a background guest keeps its bot match until its own SPIELEN, then both start together', async () => {
     const { host, guest, run } = await pair({ guest: true });
