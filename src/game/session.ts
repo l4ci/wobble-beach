@@ -13,7 +13,7 @@ import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
-import { clearMessage, clearReason, clearZoom, showZoom, tickHud } from './hud-state';
+import { clearMessage, clearReason, clearZoom, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
 import { checkDeadlines, isLive, pauseOnline, resumeOnline } from './online';
 import { assignMenuSkins, assignSkins } from './skins';
@@ -66,7 +66,7 @@ export function nameOf(app: AppState, i: number): string {
 // Eingaben der Simulation für diesen Tick (effektive Regeln live, BALL_R/MAX_TOUCHES aus applyCustomRules)
 export function matchConfig(app: AppState): MatchConfig {
   const s = app.session;
-  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
+  return { mode: s.mode, level: s.mode === 'online' ? R.ONLINE_LEVEL : s.level, setBreakTicks: R.setBreakTicks(rules(s)), targetScore: effTarget(app), sets: effSets(app), deuce: effDeuce(app), gravityK: gravK(app),
     ballR: s.ballR, maxTouches: s.maxTouches, isBot: [isBot(app, 0), isBot(app, 1)], difficulty: DIFF, names: [nameOf(app, 0), nameOf(app, 1)] };
 }
 export function resetPositions(app: AppState, rng: Rng): void { simResetPositions(app.session.match, matchConfig(app), rng); }
@@ -178,8 +178,9 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   deps.updateDecor(match.frame + 1);
   tickHud(hud);
   if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
-  if (app.session.mode === 'online') { tickOnline(app, deps); return; }
-  handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
+  if (app.session.mode === 'online') tickOnline(app, deps);
+  else handleSimEvents(stepMatch(match, matchConfig(app), deps.controls(), deps.rng), deps.sinks);
+  syncSetAnnouncement(hud, R.setBreakTicks(rules(app.session)), match.timer);
 }
 
 /**

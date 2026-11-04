@@ -150,7 +150,7 @@ export function wire(): Wired {
 
   // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
   let buildOverride: string | null = null;
-  let netFixture: 'flight' | null = null;
+  let netFixture: 'flight' | 'set-break' | null = null;
   let netProfile: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
   installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
@@ -172,6 +172,10 @@ export function wire(): Wired {
       build: () => buildOverride ?? BUILD_ID,
       openMatch: () => {
         if (netFixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
+        if (netFixture === 'set-break') {
+          S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
+          Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
+        }
         menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
       download: saveFile,

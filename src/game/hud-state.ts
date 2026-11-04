@@ -1,6 +1,8 @@
+import { SET_BREAK_ENTRANCE_TICKS } from '../config/rules';
+
 /** Eine Stelle für den HUD-Zustand: Typen, Timer-Schwellen und die Operationen darauf. Der Renderer liest nur. */
 export interface ScoreFx { idx: number; t: number }
-export interface ZoomFx { text: string; color: string; t: number; hold?: boolean }
+export interface ZoomFx { text: string; color: string; t: number; hold?: boolean; setAnnouncement?: { name: string; setNumber: number } }
 export interface HudState {
   message: string; msgTimer: number; reason: string; reasonTimer: number;
   scoreFx: ScoreFx | null; zoomFx: ZoomFx | null;
@@ -33,5 +35,11 @@ export function tickHud(hud: HudState): void {
   if (hud.msgTimer > 0) hud.msgTimer--;
   if (hud.reasonTimer > 0) hud.reasonTimer--;
   const z = hud.zoomFx;
-  if (z) { z.t++; if (z.hold) z.t = Math.min(z.t, ZOOM_HOLD_T); else if (z.t > ZOOM_END_T) hud.zoomFx = null; }
+  if (z && !z.setAnnouncement) { z.t++; if (z.hold) z.t = Math.min(z.t, ZOOM_HOLD_T); else if (z.t > ZOOM_END_T) hud.zoomFx = null; }
+}
+
+/** Confirmed simulation progress also freezes the set entrance during pause/network holds. */
+export function syncSetAnnouncement(hud: HudState, total: number, remaining: number): void {
+  const z = hud.zoomFx;
+  if (z?.setAnnouncement) z.t = Math.max(0, Math.min(SET_BREAK_ENTRANCE_TICKS, total - remaining));
 }

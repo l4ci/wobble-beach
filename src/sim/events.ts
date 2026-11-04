@@ -12,7 +12,7 @@ export type SimEvent =
   | { kind: 'hit'; idx: Side; smash: boolean; x: number; y: number }
   /** `ends` = this point decided a set (more sets to play) or the whole game; absent = rally only. */
   | { kind: 'point'; winner: Side; reason: PointWhy; greedy: boolean; ends?: 'set' | 'game'; x: number; y: number }
-  | { kind: 'setEnd'; winner: Side }
+  | { kind: 'setEnd'; winner: Side; setNumber: number }
   /** `stats` = copy at game-over time (a same-tick hit by the other blob may still bump the live stats). */
   | { kind: 'gameOver'; winner: Side }
   | { kind: 'nextSet' }
