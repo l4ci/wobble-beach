@@ -16,6 +16,7 @@
   .slot.add{justify-content:center;align-items:center;background:rgba(255,255,255,.45);border-style:dashed;cursor:pointer;font-family:"Luckiest Guy",Impact,sans-serif;font-size:26px;color:var(--ink);min-height:120px;flex:0 1 180px}
   @media (hover:hover){.slot.add:hover{background:rgba(255,255,255,.7)}}
   .go:disabled{opacity:.5;cursor:default}
+  #m-input-conflict{width:min(760px,100%);box-sizing:border-box;margin:12px 0;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:rgba(255,255,255,.94);color:var(--ink);font-weight:700;text-align:center}
   #menu :focus{outline:none}
   #menu.kb :focus,#menu :focus-visible{outline:4px solid var(--sun);outline-offset:3px;border-radius:999px}
   #menu.kb .slot:focus-within{box-shadow:0 6px 0 var(--ink),0 0 0 4px var(--sun)}

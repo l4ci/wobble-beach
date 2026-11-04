@@ -26,7 +26,7 @@ import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -121,7 +121,7 @@ export function wire(): Wired {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
-    inputEnvironment: () => ({ hasFine, hasCoarse, hasTilt, gamepads: deviceEnv().gamepads }),
+    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
       if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
@@ -196,6 +196,9 @@ export function wire(): Wired {
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
+  for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
+    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') rerenderDevicePanels(); });
+  }
   const rerenderAllVisible = createRerenderVisible({
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
@@ -215,7 +218,10 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
-    router, hasFine, hasCoarse, hasTilt, deviceEnv,
+    router, deviceEnv,
+    get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
+    get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
+    get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: accountService.view,

@@ -73,20 +73,34 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await expect(picker.locator('.chip.on')).toHaveCount(3);
 });
 
-test('input conflict manual keeps both first choices until a player changes one @desktop', async ({ page }) => {
+test('local setup starts valid, disables occupied choices and preserves solo preferences @desktop', async ({ page }) => {
   await page.goto(BUILD);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.fill('#ob-name', 'Conflict');
   await page.click('#ob-go');
+  const preferences = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences);
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="2p"]');
-  await expect(page.locator('#m-slots .chip.on').filter({ hasText: 'Maus' })).toHaveCount(2);
-  await expect(page.locator('#m-play')).toBeDisabled();
-  await expect(page.locator('#m-step2 [role="status"]')).toContainText('Eingabe');
-  await page.locator('#m-slots .slot').nth(1).getByRole('button', { name: /WASD/ }).click();
-  await expect(page.locator('#m-slots .slot').first().getByRole('button', { name: /Maus/ })).toHaveClass(/on/);
+  const first = page.locator('#m-slots .slot').first();
+  const second = page.locator('#m-slots .slot').nth(1);
+  await expect(first.getByRole('button', { name: /Maus/ })).toHaveClass(/on/);
+  const occupied = second.getByRole('button', { name: /Maus/ });
+  await expect(occupied).toBeDisabled();
+  await expect(occupied).toHaveClass(/off/);
+  await second.getByRole('button', { name: /WASD/ }).focus();
+  await occupied.evaluate(el => { el.focus(); el.click(); });
+  await expect(occupied).not.toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(occupied).not.toHaveClass(/on/);
+  await expect(page.locator('#m-input-conflict')).toBeHidden();
   await expect(page.locator('#m-play')).toBeEnabled();
+  await page.locator('#m-slots .slot').nth(1).getByRole('button', { name: /WASD/ }).click();
+  await expect(first.getByRole('button', { name: /WASD/ })).toBeDisabled();
+  await expect(first.getByRole('button', { name: /← ↑ →/ })).toBeEnabled();
+  await expect(first.getByRole('button', { name: /Maus/ })).toHaveClass(/on/);
+  await expect(page.locator('#m-play')).toBeEnabled();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences)).toEqual(preferences);
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.reload();
