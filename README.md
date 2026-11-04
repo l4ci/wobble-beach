@@ -16,6 +16,12 @@ Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der
 
 Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und sinken. Die Drachenschnur reißt an der berührten Stelle, der Drachen fliegt davon. Sandburgen fallen bei direkter Berührung oder einer Landung in der Nähe zusammen. Diese Dekoration verändert weder Spielphysik noch Punkte oder Belohnungen.
 
+## Satzanzeige
+
+Bei Matches über mehrere Sätze steht über den Punkten eine Raute für jeden möglichen Satz. Ein beendeter Satz füllt die nächste Raute in der Farbe des Gewinners. Die Zahl 1 oder 2 in der Raute gehört zur gleichen Zahl neben dem Spielernamen; dadurch bleibt die Zuordnung auch bei ähnlichen Farben eindeutig. Bei einem vorzeitigen Matchsieg bleiben ungespielte Rauten leer. Einzelne Sätze zeigen keine Rauten.
+
+Screenreader erhalten den aktuellen Punktestand, die Satzbilanz und die Ergebnisse aller beendeten Sätze mit vollständigen Namen. Neue Satzsiege werden einmal angekündigt. Online zählt dafür ausschließlich der bestätigte Verlauf. Ein Rematch beginnt mit leeren Rauten.
+
 ## Online-Spielfluss
 
 Online-Matches puffern lokale Eingaben für 2–4 Spielticks. Fehlen kurz gegnerische Eingaben, werden Ball und Figuren gemeinsam bis zu acht Ticks vorhergesagt; danach wartet das Spiel. Bei Normaltempo sind das rund 33–67 ms Eingabepuffer und höchstens 133 ms Vorlauf. Eine verspätete Eingabe kann Positionen und Ballkontakte sichtbar korrigieren. Punkte, Effekte und Ergebnisse stammen ausschließlich aus bestätigten Eingaben; das Endergebnis wartet zusätzlich auf den Prüfsummenvergleich.
