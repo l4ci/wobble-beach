@@ -50,7 +50,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
     await page.fill('#ob-name', 'Tilt draft'); await page.click('#ob-go');
     await expect.poll(() => saved(page)).toEqual(['tilt']);
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
   for (const failure of ['denied', 'throw'] as const) test(`${failure} keeps Touch usable and saves defaults @mobile`, async ({ page }) => {
@@ -60,9 +60,9 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
     await page.fill('#ob-name', 'Keep touch'); await page.click('#ob-go');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
-    await page.reload(); await page.click('#m-settings1');
+    await page.reload(); await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -82,20 +82,20 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await tilt(page).click();
     await page.fill('#ob-name', 'Submitted'); await page.click('#ob-go');
     await answer(page, 'granted');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
-    await page.reload(); await page.click('#m-settings1');
+    await page.reload(); await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
 
   for (const result of ['granted', 'denied'] as const) test(`late ${result} after a profile switch preserves the new profile choice @mobile`, async ({ page }) => {
     await boot(page, 'deferred', lang);
     await page.fill('#ob-name', 'First'); await page.click('#ob-go');
-    await page.click('#m-settings1'); await tilt(page, 'c-devs').click();
+    await page.click('#settings-button'); await tilt(page, 'c-devs').click();
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
-    await page.click('#pf-back'); await page.click('#m-settings1');
+    await page.click('#pf-back'); await page.click('#settings-button');
     await page.locator('#c-devs').getByRole('button', { name: /Gamepad/ }).click();
     await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
     await answer(page, result);
@@ -117,7 +117,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(page.locator('#ob-dev')).not.toContainText(/Alle Geräte|All devices/);
     await page.fill('#ob-name', 'Both sources'); await page.click('#ob-go');
     await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
-    await page.reload(); await page.click('#m-settings1');
+    await page.reload(); await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
   });

@@ -39,7 +39,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.name)).toBe('Final name');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Final name');
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(page.locator('#c-lang .on')).toHaveText('English');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Pink', country: 'GB' });
   expect(await page.locator('#c-devs button').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);

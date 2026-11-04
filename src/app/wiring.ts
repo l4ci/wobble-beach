@@ -1,3 +1,5 @@
+import { createSettingsUi } from './settings-ui';
+import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
 import { mountMatchStatus } from '../ui/components/match-status';
 import { matchStatusView } from './match-status';
@@ -30,7 +32,7 @@ import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -182,6 +184,7 @@ export function wire(): Wired {
           S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
+        if (settingsUi.matchStarted()) return;
         menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.flash(true); },
       changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
       download: saveFile,
@@ -191,10 +194,12 @@ export function wire(): Wired {
     return { endPause: () => svc().endPause(), host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
+  let updateSettingsUi = (): void => {};
   const router = new ScreenRouter();
   router.onShow = id => {
     if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
+    updateSettingsUi();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
   const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -266,7 +271,8 @@ export function wire(): Wired {
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
-      showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: (from: SettingsFrom) => settingsScreen.show(from),
+      showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
+      returnFromSettings: target => { settingsUi.returnFromSettings(target); },
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
@@ -291,7 +297,7 @@ export function wire(): Wired {
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
-    else { router.show('m-settings'); settingsScreen.render(); }
+    else settingsUi.backToSettings();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => { if (!accountScreen.el.hidden) accountScreen.render(); });
@@ -303,6 +309,7 @@ export function wire(): Wired {
   const onlineEnd = mountOnlineEnd(uiCtx);
   const quickBar = mountOnlineQuickBar(uiCtx);
   const onlinePause = mountOnlinePause(uiCtx);
+  const appControls = mountAppControls(document.body, uiCtx);
   applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
   // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
   const rerenderMenuCards = (): void => { for (const h of [mainMenu, modeSelect, pauseMenu, matchSetup, tournamentSetup, onlineLobby, onlineStatus]) h.render(); };
@@ -338,11 +345,19 @@ export function wire(): Wired {
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
   });
+  const settingsUi = createSettingsUi({
+    app, router, menu, menuEl, menuButton: menuBtn, settings: settingsScreen, mainMenu,
+    onlineStatus, tournament: tournamentOverlay, onlinePause, controls: appControls, pauseGame,
+    releaseInputs: () => { releasePointerLock(); inputApi.resetAll(); },
+  });
+  updateSettingsUi = settingsUi.update;
+  updateSettingsUi();
   const frame = createFrame({
+    hudObstruction: appControls.bounds,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     onboardingColor: () => onboarding.previewColor,
-    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { if (S.mode === 'online' && S.online.phase === 'ended' && menu.menuOpen()) menu.closeMenu(); onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
+    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

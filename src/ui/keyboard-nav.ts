@@ -13,7 +13,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     return id ? $(id) : null;
   }
   function menuFocusables(v: HTMLElement): HTMLElement[] {
-    return ([...v.querySelectorAll('button, input, select, [tabindex="0"]')] as HTMLElement[]).filter(el => {
+    const toolbar = $('app-controls');
+    return ([...v.querySelectorAll('button, input, select, [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
@@ -26,12 +27,20 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
   // Nach einem Ansichtswechsel per Tastatur: Fokus gleich auf das Hauptelement der neuen Ansicht setzen
   function kbRefocus(): void {
     if (!menuEl.classList.contains('kb')) return;
-    setTimeout(() => { const v = visibleView(); if (!v) return; const p = primaryOf(v); const items = menuFocusables(v); const t = p && items.includes(p) ? p : items[0]; if (t) t.focus(); }, 30);
+    setTimeout(() => {
+      const v = visibleView(); if (!v) return;
+      const items = menuFocusables(v);
+      // Settings Back may already have restored the shared gear; keep that focus.
+      if ($('app-controls')?.contains(document.activeElement) && items.includes(document.activeElement as HTMLElement)) return;
+      const p = primaryOf(v), target = p && items.includes(p) ? p : items[0];
+      target?.focus();
+    }, 30);
   }
   function menuKey(e: KeyboardEvent): void {
     const v = visibleView(); if (!v) return;
     const dirs: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    const cur = document.activeElement && v.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+    const items = menuFocusables(v);
+    const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') { kbRefocus(); return; }   // Buttons: nativ
       const p = primaryOf(v); if (p && !(p as HTMLButtonElement).disabled) { e.preventDefault(); p.click(); kbRefocus(); }
@@ -40,7 +49,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     if (e.code === 'Space') { if (cur) return; e.preventDefault(); return; }   // Leertaste ohne Fokus: nichts (kein Spielstart)
     const d = dirs[e.code]; if (!d) return;
     e.preventDefault();
-    const items = menuFocusables(v); if (!items.length) return;
+    if (!items.length) return;
     if (!cur) { const p0 = primaryOf(v); (p0 && items.includes(p0) ? p0 : items[0]).focus(); menuEl.classList.add('kb'); return; }
     const cr = cur.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
     let best: HTMLElement | null = null, bestScore = Infinity;

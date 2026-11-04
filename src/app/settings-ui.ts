@@ -1,0 +1,123 @@
+import { t } from '../i18n';
+import type { AppState } from '../game/state';
+import type { ScreenRouter } from '../ui/router';
+import { replay } from '../ui/dom';
+import type { SettingsHandle } from '../ui/screens/settings';
+import type { ScreenHandle } from '../ui/screens/types';
+import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
+import type { Menu } from './menu';
+import { createSettingsNavigation } from './settings-navigation';
+
+const TOOLBAR_SCREENS: readonly string[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause'];
+const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote', 'reconnecting'];
+
+interface SettingsUiDeps {
+  app: AppState;
+  router: ScreenRouter;
+  menu: Pick<Menu, 'showContainer' | 'openMenu' | 'closeMenu' | 'menuOpen'>;
+  menuEl: HTMLElement;
+  menuButton: HTMLElement;
+  settings: SettingsHandle;
+  mainMenu: ScreenHandle;
+  onlineStatus: ScreenHandle;
+  tournament: TournamentOverlayHandle;
+  onlinePause: ScreenHandle;
+  controls: { update(state: { visible: boolean; disabled?: boolean; disabledReason?: string }): void };
+  pauseGame(reason: 'menu'): void;
+  releaseInputs(): void;
+  doc?: Document;
+}
+
+/** Presentation adapter for Settings; no initialization, match reset or room commands. */
+export function createSettingsUi(d: SettingsUiDeps) {
+  const doc = d.doc ?? document, s = d.app.session;
+  const tourVisible = () => !d.tournament.host.hidden;
+  const menuVisible = () => !d.menuEl.classList.contains('hidden');
+  const title = () => { doc.getElementById('m-title')!.textContent = 'Wobble Beach'; };
+  const nav = createSettingsNavigation({
+    state: () => ({
+      menuVisible: menuVisible(), visibleScreen: d.router.visible(), tournamentVisible: tourVisible(),
+      mode: s.mode, phase: s.match.phase, matchIdentity: s.matchIdentity, profileIdentity: s.profile,
+      online: { runner: s.online.runner, roomCode: s.online.conn.code, phase: s.online.phase,
+        localPause: s.online.pauseLocal, controlLocked: !!s.online.control?.locked },
+    }),
+    settings: { target: d.settings.target, retarget: d.settings.retarget, clear: d.settings.clear,
+      show: target => { d.menu.showContainer(); d.settings.show(target); } },
+    pauseGame: d.pauseGame, releaseInputs: d.releaseInputs,
+    suspendTournament: () => d.router.hide('tour'),
+    restore: target => {
+      if (target.kind === 'screen') {
+        d.menu.showContainer(); d.router.show(target.screen);
+        if (target.screen === 'm-online-status') d.onlineStatus.render();
+        title();
+        const screen = doc.getElementById(target.screen);
+        if (screen) replay(screen, true);
+      } else if (target.kind === 'tournament') {
+        d.router.hideAll('menu'); d.menu.closeMenu(); d.menuButton.classList.add('hidden');
+        d.router.show('tour'); d.tournament.render();
+      } else if (target.kind === 'pause') {
+        d.menu.openMenu('pause');
+        const pause = doc.getElementById('m-pause');
+        if (pause) replay(pause, true);
+      }
+      else { d.router.hideAll('menu'); d.menu.closeMenu(); }
+      update();
+    },
+    yieldToCurrent: () => {
+      d.router.hide('m-settings'); d.router.hide('m-account');
+      if (s.match.phase === 'paused' && s.mode !== 'online') d.menu.openMenu('pause');
+      else if (s.match.phase === 'menu') {
+        if (!s.profile) { d.menu.openMenu('start'); return; }
+        d.menu.showContainer();
+        if (s.online.conn.phase !== 'idle') { d.router.show('m-online-status'); d.onlineStatus.render(); }
+        else { d.router.show('m-step1'); d.mainMenu.render(); title(); }
+      } else if (s.match.phase === 'tourney') {
+        d.menu.closeMenu(); d.menuButton.classList.add('hidden'); d.router.show('tour'); d.tournament.render();
+      } else d.menu.closeMenu();
+    },
+  });
+  let pauseBannerHeight = '';
+  function update(): void {
+    const id = d.router.visible(), containerVisible = menuVisible();
+    const visible = !!s.profile && (tourVisible() || (containerVisible ? TOOLBAR_SCREENS.includes(id ?? '') : !['menu', 'tourney'].includes(s.match.phase)));
+    const disabled = s.mode === 'online' && s.online.phase !== 'idle' && s.online.phase !== 'ended'
+      && (s.online.phase === 'reconnecting' || !!s.online.control?.locked);
+    d.controls.update({ visible, disabled, disabledReason: disabled ? t('online.status.connecting') : undefined });
+    const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-account')
+      && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
+    doc.body.classList.toggle('settings-online-pause', withNote);
+    if (withNote) {
+      d.onlinePause.render();
+      const height = Math.ceil(d.onlinePause.el.getBoundingClientRect().height) + 'px';
+      if (height !== pauseBannerHeight) { pauseBannerHeight = height; doc.body.style.setProperty('--settings-pause-height', height); }
+    }
+  }
+  return {
+    showSettings(): void { nav.showSettings(); update(); },
+    returnFromSettings(target: Parameters<typeof nav.returnFromSettings>[0]): void { nav.returnFromSettings(target); update(); },
+    matchStarted(): boolean {
+      const editor = d.router.visible();
+      if (!nav.matchStarted()) return false;
+      d.menu.showContainer();
+      if (editor === 'm-settings' || editor === 'm-account') d.router.show(editor);
+      update(); return true;
+    },
+    /** Email links can enter Account without a Settings origin; seed its existing Back chain safely. */
+    backToSettings(): void {
+      if (d.settings.target()) { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('button:not([disabled])')?.focus(); }
+      else {
+        d.router.hide('m-account');
+        if (s.match.phase === 'menu') {
+          d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title();
+        } else d.menu.closeMenu();
+        nav.showSettings();
+      }
+      update();
+    },
+    syncLifecycle(): void {
+      nav.syncLifecycle();
+      if (s.mode === 'online' && s.online.phase === 'ended' && d.menu.menuOpen() && !d.settings.target()) d.menu.closeMenu();
+    },
+    update,
+  };
+}

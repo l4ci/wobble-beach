@@ -42,7 +42,7 @@ for (const mode of ['bot', 'bots'] as const) {
       await expect(page.locator('#m-vs')).toContainText(`🤖 ${bot.name} (`);
       expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
     }
-    await page.click('#m-settings2');
+    await page.click('#settings-button');
     await page.locator('#c-purist .chip').nth(1).click();
     await page.locator('#c-purist .chip').first().click();
     await page.click('#m-settings-back');
@@ -77,7 +77,7 @@ for (const mode of ['bot', 'bots'] as const) {
     expect(await looks()).toEqual(initial);
     await page.click('#m-play');
     await page.keyboard.press('Escape');
-    await page.click('#p-settings');
+    await page.click('#settings-button');
     await page.locator('#c-purist .chip').nth(1).click();
     for (const bot of (await looks()).filter(b => b.name !== null)) {
       expect(bot.skin).toEqual({ id: 'bumps', parts: [] });

@@ -21,7 +21,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   const host = {
     env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => false },
     canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
-    startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
+    startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
   const emit = (name: string, fields: object = {}) => {
@@ -53,6 +53,27 @@ describe('input runtime', () => {
     t.pointer('pointerdown', 2, 600, 400);
     expect(t.sceneFxAt).toHaveBeenCalledTimes(1);
     expect(t.sceneFxAt).toHaveBeenLastCalledWith(600, 400, true, 'touch');
+  });
+
+  it('keeps toolbar activation native without restarting or jumping', () => {
+    const t = setup(['wasd']);
+    for (const code of ['Enter', 'Space']) t.emit('keydown', { code,
+      target: { tagName: 'BUTTON', closest: (selector: string) => selector.includes('#app-controls') ? {} : null },
+    });
+    expect(t.host.startOrRestart).not.toHaveBeenCalled();
+    expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
+  });
+
+  it('preserves native toolbar touch and prevents gameplay behind it', () => {
+    const t = setup(['touch']);
+    const preventDefault = vi.fn();
+    const target = { closest: (selector: string) => selector.includes('#app-controls') ? {} : null };
+    t.emit('touchstart', { target, preventDefault });
+    t.emit('touchend', { target, preventDefault });
+    t.emit('pointerdown', { target, preventDefault, pointerType: 'touch', pointerId: 3, clientX: 700, clientY: 30, button: 0 });
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(t.sceneFxAt).not.toHaveBeenCalled();
+    expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
   });
 
   it('passes mouse/touch precision to scenery without consuming jump and cancel input', () => {

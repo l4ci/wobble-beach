@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { finishAnimations, SCENARIOS } from './scenarios';
+
+async function boot(page: Page, preset = PRESETS.player) {
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, preset);
+  await page.goto('/dist/index.html');
+  await page.evaluate(() => document.fonts.ready);
+  await finishAnimations(page);
+}
+
+async function gearBounds(page: Page) {
+  const box = await page.locator('#settings-button').boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(44);
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  return box!;
+}
+
+test('shared settings native Enter and Space preserve setup and restore focus @desktop', async ({ page }) => {
+  await boot(page);
+  const gear = page.locator('#settings-button');
+  await expect(gear).toHaveCount(1);
+  await expect(page.locator('#m-settings1, #m-settings2, #p-settings')).toHaveCount(0);
+  await expect(gear).toHaveAccessibleName(/Einstellungen|Settings/);
+  const home = await gearBounds(page);
+  for (const key of ['Enter', 'Space']) {
+    await gear.focus(); await page.keyboard.press(key);
+    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await expect(gear).toBeHidden();
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+    await page.click('#m-settings-back');
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await page.waitForTimeout(60);
+    await expect(gear).toBeFocused();
+  }
+  await page.click('#m-playbig'); await finishAnimations(page);
+  expect(await gearBounds(page)).toEqual(home);
+  await page.click('[data-mode="bot"]'); await finishAnimations(page);
+  const setup = await gearBounds(page);
+  expect(setup).toEqual(home);
+  await gear.focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await page.click('#m-settings-back');
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', true);
+});
+
+test('shared settings native touch stays in visible viewport and leaves the scene unobstructed @mobile', async ({ page }) => {
+  await boot(page);
+  const gear = page.locator('#settings-button');
+  await expect(gear).toHaveCount(1);
+  await expect(page.locator('#m-settings1, #m-settings2, #p-settings')).toHaveCount(0);
+  for (const size of [{ width: 393, height: 720 }, { width: 720, height: 393 }]) {
+    await page.setViewportSize(size);
+    const box = await gearBounds(page);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width - 11);
+    expect(box.y).toBeGreaterThanOrEqual(12);
+    const topmost = await gear.evaluate(el => {
+      const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    expect(topmost).toBe(true);
+    await gear.tap(); await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await page.locator('#m-settings-back').tap(); await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  }
+});
+
+async function titleClear(page: Page, selector: string) {
+  const overlap = await page.locator(selector).evaluate(el => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const textRects: DOMRect[] = [];
+    while (walker.nextNode()) {
+      const range = document.createRange(); range.selectNodeContents(walker.currentNode);
+      textRects.push(...range.getClientRects());
+    }
+    return [...document.querySelectorAll('#app-controls button, .back')].filter(button => {
+      const b = button as HTMLButtonElement, r = b.getBoundingClientRect();
+      return !b.disabled && r.width > 0 && r.height > 0 && textRects.some(title => title.left < r.right && title.right > r.left && title.top < r.bottom && title.bottom > r.top);
+    }).map(button => button.id);
+  });
+  expect(overlap).toEqual([]);
+}
+
+test('shared settings reserves the corner beside setup and pause titles in short landscape @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 240 });
+  await boot(page);
+  await page.click('[data-quick="bot"]'); await finishAnimations(page);
+  await titleClear(page, '#m-vs');
+  await page.click('#m-play');
+  const gear = await gearBounds(page), menu = (await page.locator('#menubtn').boundingBox())!;
+  expect(menu.width).toBeGreaterThanOrEqual(44); expect(menu.height).toBeGreaterThanOrEqual(44);
+  expect(gear.x - menu.x - menu.width).toBe(8);
+  const gapOwnsInput = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('#app-controls'), { x: menu.x + menu.width + 4, y: menu.y + 22 });
+  expect(gapOwnsInput).toBe(false);
+  await page.click('#menubtn'); await finishAnimations(page);
+  await titleClear(page, '#m-pause .pausehead');
+});
+
+
+test('shared settings and menu leave the native tilt permission action clear @mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 720 });
+  await page.addInitScript(() => {
+    class OrientationEvent extends Event {
+      static async requestPermission() { return 'granted'; }
+    }
+    Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: OrientationEvent });
+  });
+  const settings = JSON.parse(PRESETS.player['bv.settings']);
+  settings.devs = ['tilt', 'arrows'];
+  settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['tilt'] }, recovery: {}, deleted: [] };
+  await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) });
+  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  const permission = page.locator('#tiltperm');
+  await expect(permission).toBeVisible();
+  const overlaps = await permission.evaluate(el => {
+    const p = el.getBoundingClientRect();
+    return [...document.querySelectorAll('#app-controls button')].filter(button => {
+      const r = button.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && p.left < r.right && p.right > r.left && p.top < r.bottom && p.bottom > r.top;
+    }).map(button => button.id);
+  });
+  expect(overlaps).toEqual([]);
+  await permission.tap();
+  await expect(permission).toBeHidden();
+});
+
+test('shared settings result controls remain clear of the award notice @mobile', async ({ page }) => {
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.twoPlayers);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.evaluate(() => window.__tick(5));
+  await SCENARIOS.find(scenario => scenario.name === 'game-over-mobile')!.run(page);
+  await expect(page.locator('#toast')).toHaveClass(/show/);
+  const covered = await page.evaluate(() => {
+    const note = document.getElementById('toast')!.getBoundingClientRect();
+    return ['menubtn', 'settings-button'].filter(id => {
+      const r = document.getElementById(id)!.getBoundingClientRect();
+      return Math.min(r.right, note.right) > Math.max(r.left, note.left)
+        && Math.min(r.bottom, note.bottom) > Math.max(r.top, note.top);
+    });
+  });
+  expect(covered).toEqual([]);
+  const result = await page.evaluate(() => window.__wbDebug!.online.world().score);
+  await page.locator('#settings-button').tap();
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await page.locator('#m-settings-back').tap();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#gameover')).toHaveJSProperty('hidden', false);
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('over');
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().score)).toEqual(result);
+});
