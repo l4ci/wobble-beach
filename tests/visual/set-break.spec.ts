@@ -61,7 +61,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     if (process.env.UPDATE_REFS) {
       await mkdir(join(import.meta.dirname, '__refs__'), { recursive: true }); await writeFile(ref, capture);
     } else {
-      const { ratio } = diffPng(await readFile(ref), capture);
+      const { ratio } = await diffPng(await readFile(ref), capture);
       expect(ratio, `set announcement drift: ${ref}`).toBeLessThanOrEqual(0.001);
     }
     const remaining = await page.evaluate(() => window.__wbDebug!.setBreak().timer);
