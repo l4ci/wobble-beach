@@ -400,7 +400,9 @@ test.describe('smoke', () => {
     for (let x = 60; x <= 180; x += 20) { await touch('touchMove', x, y); await page.waitForTimeout(60); }
     await page.waitForTimeout(700); // blob runs right while the stick is held
     await touch('touchEnd');
-    await expect(page.locator('#stick')).not.toHaveClass(/active/);
+    // Default layout (#344): fixed, no auto-hide, so the stick stays visible at its anchor after release
+    await expect(page.locator('#stick')).toHaveClass(/idle/);
+    await expect(page.locator('#stick .knob')).toHaveAttribute('style', /left: 50%/);
     const after = await page.screenshot();
 
     const { ratio } = await diffPng(before, after);

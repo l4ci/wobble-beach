@@ -172,8 +172,9 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
   await page.locator('#c-ta .chip').nth(1).click();
   await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
   await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!));
-  expect(stored).toMatchObject({ touchFixed: false, touchAutoHide: true });
+  // saveSettings writes asynchronously: wait for the stored value instead of reading once
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!)))
+    .toMatchObject({ touchFixed: false, touchAutoHide: true });
 
   await page.reload();
   await page.click('#m-settings1');
