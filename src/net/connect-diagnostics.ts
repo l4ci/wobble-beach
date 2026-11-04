@@ -55,8 +55,9 @@ export function summarizeConnectFailure(i: ConnectSummaryInput): { title: string
   };
 }
 
-export const summarizeConnectSuccess = (role: string, elapsedMs: number, pair: string): string =>
-  `[net] connected (${role}, ${Math.round(elapsedMs)} ms), candidate pair: ${pair}`;
+/** Logged once the handshake has run, when the selected pair is final (not at channel open, where it may be provisional). */
+export const summarizeConnectSuccess = (role: string, pair: string): string =>
+  `[net] connected (${role}), candidate pair: ${pair}`;
 
 export function logConnectFailure(i: ConnectSummaryInput): void {
   const { title, lines } = summarizeConnectFailure(i);

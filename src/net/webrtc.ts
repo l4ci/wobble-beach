@@ -2,7 +2,7 @@ import type { Channel } from './channel';
 import type { NetMsg } from './protocol';
 import type { Signaling } from './signaling';
 import type { SignalPayload } from './signal-protocol';
-import { candidateTypeOf, logConnectFailure, newDiagnostics, summarizeConnectSuccess, type ConnectDiagnostics } from './connect-diagnostics';
+import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full';
 
@@ -165,7 +165,6 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       if (settled) return;
       finish();
       const link = peerLink(pc!, dc);
-      void link.pairType().then(t => { console.info(summarizeConnectSuccess(wanted, Date.now() - startedAt, t)); }, () => {});
       if (!keepSignaling) signaling.close();
       resolve(link);
     };

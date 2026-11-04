@@ -37,5 +37,5 @@ describe('summarizeConnectFailure', () => {
 });
 
 it('summarizeConnectSuccess is one short line', () => {
-  expect(summarizeConnectSuccess('guest', 842.2, 'srflx')).toBe('[net] connected (guest, 842 ms), candidate pair: srflx');
+  expect(summarizeConnectSuccess('guest', 'srflx')).toBe('[net] connected (guest), candidate pair: srflx');
 });

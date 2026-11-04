@@ -10,6 +10,7 @@ import { checkDeadlines, endForPause, isLive, leaveOnline, linkLost, linkRestore
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
+import { summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
@@ -304,7 +305,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
   function showPair(g: number, l: PeerLink): void {
-    void l.pairType().then(t => { if (g === gen) { c.pairType = t; d.changed(); } }, () => {});
+    void l.pairType().then(t => { if (g === gen) { c.pairType = t; console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); d.changed(); } }, () => {});
   }
   function begin(result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
     // The handshake is over; its listener would swallow the hello of the next one.
