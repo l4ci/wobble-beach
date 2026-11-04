@@ -164,8 +164,7 @@ test('touch controls: fixed off + auto-hide off keeps stick at touch point @mobi
 
 test('touch controls: settings chips persist across reload @mobile', async ({ page }) => {
   await startMatch(page, 'button', FIXED_DEFAULTS);
-  await page.click('#menubtn');
-  await page.click('#p-settings');
+  await page.click('#settings-button');
   await expect(page.locator('#c-tf .chip.on')).toHaveText(/An/);
   await expect(page.locator('#c-ta .chip.on')).toHaveText(/Aus/);
   await page.locator('#c-tf .chip').nth(1).click();
@@ -177,7 +176,7 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
     .toMatchObject({ touchFixed: false, touchAutoHide: true });
 
   await page.reload();
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
   await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
 });
