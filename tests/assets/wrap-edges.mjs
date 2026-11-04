@@ -5,6 +5,8 @@ import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
 
 const capture = process.argv.includes('--capture-base');
+const pixelReference = process.argv.find(arg => arg.startsWith('--match-wrap-pixels='))?.slice('--match-wrap-pixels='.length);
+const hashWrapPixels = process.argv.includes('--hash-wrap-pixels') || Boolean(pixelReference);
 const report = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
 const fixture = new URL('../fixtures/wrap-edges-before.json', import.meta.url);
 const server = await createServer({ configFile: false, logLevel: 'error', server: {
@@ -15,7 +17,7 @@ try {
   await server.listen();
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.config.server.port}/scripts/asset-sheet.html`);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async hashWrapPixels => {
     const { ITEMS } = await import('/src/data/items.ts');
     const { PALETTES } = await import('/src/data/colors.ts');
     const { blobGeometry, anchorFrames } = await import('/src/render/skins/geometry.ts');
@@ -30,6 +32,8 @@ try {
     const states = [];
     for (const wob of [-.28, 0, .3]) for (const sway of [-12, 0, 12]) for (const shrinkT of [0, 55]) states.push({ wob, sway, shrinkT, wobT: 0 });
     const bands = { piratebelt: [-1, 4, 9], leatherbelt: [1, 4, 7], tutu: [7, 10, 13] };
+    const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(v => v.toString(16).padStart(2, '0')).join('');
+    const wrapPixelHashes = [];
     const rows = [];
     let anchorCount = 0;
     const badAnchors = [];
@@ -49,6 +53,7 @@ try {
       // Supersample so a subpixel edge gap cannot disappear at game scale.
       ctx.scale(2, 2); partForItem(item.id).draw(ctx, f);
       const pixels = ctx.getImageData(0, 0, 600, 600).data;
+      if (hashWrapPixels) wrapPixelHashes.push(await hash(pixels));
       const c = Math.cos(f.rot), s = Math.sin(f.rot);
       const point = (x, y) => ({ x: f.x+g.sx*g.shr*(c*x-s*y), y: f.y+g.sy*g.shr*(s*x+c*y) });
       let missing = 0, maxGap = 0;
@@ -70,7 +75,6 @@ try {
     }
     // Whole-game and thumbnail bytes for every unaffected body item/variant.
     const controls = {};
-    const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))).map(v => v.toString(16).padStart(2, '0')).join('');
     for (const item of ITEMS.filter(i => ['overalls', 'vampirecape'].includes(i.part))) {
       const hashes = [];
       for (const state of states) for (const idx of [0, 1]) for (const shape of Object.keys(HEAD_SHAPES)) {
@@ -83,12 +87,18 @@ try {
       hashes.push(await hash(ctx.getImageData(0, 0, 600, 600).data));
       controls[item.id] = await hash(new TextEncoder().encode(hashes.join('')));
     }
-    return { anchorCount, rows, controls, badAnchors };
-  });
+    return { anchorCount, rows, controls, badAnchors,
+      wrapPixels: hashWrapPixels ? await hash(new TextEncoder().encode(wrapPixelHashes.join(''))) : undefined };
+  }, hashWrapPixels);
   const summary = { anchorCount: result.anchorCount, cases: result.rows.length, failingCases: result.rows.filter(r => r.missing).length,
     maxGap: Math.max(...result.rows.map(r => r.maxGap)), unchangedItems: Object.keys(result.controls).length };
   console.log(JSON.stringify(summary));
-  if (report) writeFileSync(report, JSON.stringify({ summary, failures: result.rows.filter(r => r.missing), badAnchors: result.badAnchors }, null, 2)+'\n');
+  if (report) writeFileSync(report, JSON.stringify({ summary, wrapPixels: result.wrapPixels, failures: result.rows.filter(r => r.missing), badAnchors: result.badAnchors }, null, 2)+'\n');
+  if (pixelReference) {
+    const approved = JSON.parse(readFileSync(pixelReference, 'utf8'));
+    assert.equal(typeof approved.wrapPixels, 'string', 'reference must contain a wrap pixel digest');
+    assert.equal(result.wrapPixels, approved.wrapPixels, 'wrap drawing RGBA bytes changed');
+  }
   if (capture) {
     assert.equal(result.anchorCount, 0, 'capture requires the pre-edge-anchor implementation');
     writeFileSync(fixture, JSON.stringify({ summary, controls: result.controls }, null, 2)+'\n');

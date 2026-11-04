@@ -43,6 +43,8 @@ The targeted Canvas check `ROTA_PORT_BASE=<allocated-port> node tests/assets/wra
 belt and tutu contact with the actual silhouette through deformation, tilt and shrink. It also checks
 that the two per-height edge anchors straddle the body path and that overalls/cape game and thumbnail
 pixels match their pre-change controls.
+For render optimizations, add `--hash-wrap-pixels --report=<file>` before the change,
+then use `--match-wrap-pixels=<file>` to check exact RGBA equality across the tested wrap drawings.
 
 ## Compare modes
 

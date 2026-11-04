@@ -11,8 +11,9 @@ export interface PartFrame { x: number; y: number; scale: number; rot: number; p
   tint?: Tint;
   /** Render-only body axes, including shrink; parts opt in via the body transform helper. */
   bodyScale?: { x: number; y: number };
-  /** Left/right silhouette anchors at a tilted garment-local waist/belly height. */
-  bodyEdgesAt?: (localY: number) => { left: number; right: number } }
+  /** Left/right silhouette anchors at a tilted garment-local waist/belly height.
+   * Results are shared within a frame. Unsupported/nonfinite heights throw RangeError. */
+  bodyEdgesAt?: (localY: number) => { readonly left: number; readonly right: number } }
 
 export interface SkinPart {
   id: string;
