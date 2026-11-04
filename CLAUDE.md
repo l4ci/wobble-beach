@@ -9,4 +9,4 @@
 - `PUBLIC_ORIGIN=https://wobble-beach.gg`; Resend-Absender `Wobble Beach <login@wobble-beach.gg>`. Neue Versanddomains separat in Resend verifizieren; der Sending-Key muss die Domain erlauben. SMTP auf Eve: Port 587, verpflichtendes STARTTLS.
 - Geheimnisse weder ausgeben noch committen; keine expandierte Compose-Konfiguration ausgeben. Umgebungsänderungen durch Neuerstellen des betroffenen Containers übernehmen.
 - Der Domainwechsel migriert keine Browser-Speicher oder Cookies (vom Betreiber ausdrücklich so gewählt). PostgreSQL und Löschjournal bleiben erhalten; das vorhandene Löschjournal niemals neu initialisieren.
-- Betriebsdetails und Prüfungen stehen im README unter „Deploy“ und „Optionale Spielerkonten“.
+- Betriebsdetails und Prüfungen stehen in `docs/deploy.md`, `docs/accounts.md` und `docs/account-operations.md`.
