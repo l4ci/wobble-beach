@@ -1,0 +1,97 @@
+import { expect, test } from '@playwright/test';
+import { PRESETS } from './presets';
+import { collectErrors } from './errors';
+
+test.use({ locale: 'de-DE' });
+
+for (const mode of ['bot', 'bots'] as const) {
+  test(`participant labels: ${mode} identity survives settings and language @desktop @mobile`, async ({ page }, info) => {
+    const errors = collectErrors(page);
+    await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
+    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await page.goto('/dist/index.html?wbdebug=1');
+    await page.waitForFunction(() => !!window.__wbDebug);
+    await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+    await page.evaluate(() => window.__tick(1));
+    await page.click('#m-playbig');
+    await page.click(`.modebtn[data-mode="${mode}"]`);
+    const looks = () => page.evaluate(() => window.__wbDebug!.botLooks());
+    const initial = await looks();
+    await page.evaluate(() => document.fonts.ready);
+    const assertTitleFits = async () => {
+      const geometry = await page.evaluate(() => {
+        const title = document.querySelector('#m-vs')!.getBoundingClientRect(), options = document.querySelector('#m-step2 .setup')!.getBoundingClientRect();
+        const ink = [...document.querySelectorAll('#m-vs i, #m-vs em')].map(el => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); });
+        return { titleBottom: title.bottom, optionsTop: options.top, left: Math.min(...ink.map(r => r.left)), right: Math.max(...ink.map(r => r.right)), width: innerWidth };
+      });
+      expect(geometry.titleBottom).toBeLessThanOrEqual(geometry.optionsTop - 4);
+      expect(geometry.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.right).toBeLessThanOrEqual(geometry.width);
+    };
+    await assertTitleFits();
+    if (info.project.name.includes('mobile')) {
+      const portrait = page.viewportSize()!;
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.evaluate(() => window.__tick(1));
+      await assertTitleFits();
+      await page.setViewportSize(portrait);
+      await page.evaluate(() => window.__tick(1));
+    }
+    expect(initial.filter(b => b.name !== null)).toHaveLength(mode === 'bots' ? 2 : 1);
+    for (const bot of initial.filter(b => b.name !== null)) {
+      await expect(page.locator('#m-vs')).toContainText(`🤖 ${bot.name} (`);
+      expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
+    }
+    await page.click('#m-settings2');
+    await page.locator('#c-purist .chip').nth(1).click();
+    await page.locator('#c-purist .chip').first().click();
+    await page.click('#m-settings-back');
+    expect(await looks()).toEqual(initial);
+    for (const difficulty of [0, 1, 2]) {
+      await page.locator('#c-diff .chip').nth(difficulty).click();
+      const label = ['Leicht', 'Mittel', 'Schwer'][difficulty];
+      await expect(page.locator('#m-vs')).toContainText(`(${label})`);
+      expect(await looks()).toEqual(initial);
+    }
+    await page.click('#m-play');
+    await page.evaluate(() => window.__tick(1));
+    expect(await looks()).toEqual(initial);
+    const painted = await page.evaluate(() => {
+      const texts: string[] = [], original = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) { texts.push(text); return original.call(this, text, x, y, ...rest); };
+      window.__wbDebug!.paintScene();
+      CanvasRenderingContext2D.prototype.fillText = original;
+      return texts;
+    });
+    // The HUD may wrap at spaces; verify both identity name tokens and localized difficulty were painted.
+    const paintedText = painted.join(' ');
+    for (const bot of initial.filter(b => b.name !== null)) {
+      expect(paintedText).toContain('🤖');
+      for (const token of bot.name!.split(' ')) expect(paintedText).toContain(token);
+    }
+    expect(paintedText).toContain('(Schwer)');
+    await page.screenshot({ path: info.outputPath(`${mode}-hud.png`) });
+    await page.keyboard.press('Escape');
+    await page.click('#p-setup');
+    await expect(page.locator('#m-vs')).toContainText('(Schwer)');
+    expect(await looks()).toEqual(initial);
+    await page.click('#m-play');
+    await page.keyboard.press('Escape');
+    await page.click('#p-settings');
+    await page.locator('#c-purist .chip').nth(1).click();
+    for (const bot of (await looks()).filter(b => b.name !== null)) {
+      expect(bot.skin).toEqual({ id: 'bumps', parts: [] });
+      expect(bot.storedSkin).toEqual(initial.find(b => b.name === bot.name)!.storedSkin);
+    }
+    await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+    await page.locator('#c-purist .chip').first().click();
+    expect(await looks()).toEqual(initial);
+    await page.click('#m-settings-back');
+    await page.click('#p-setup');
+    await expect(page.locator('#m-vs')).toContainText('(Hard)');
+    for (const bot of initial.filter(b => b.name !== null)) await expect(page.locator('#m-vs')).toContainText(bot.name!);
+    await page.click('#m-play');
+    expect(await looks()).toEqual(initial);
+    expect(errors).toEqual([]);
+  });
+}

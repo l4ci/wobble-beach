@@ -37,6 +37,8 @@ export interface OnlineDebugApi {
 }
 
 export interface DebugApi {
+  /** Independent snapshots of active/prepared bot cosmetics; no generation or simulation mutation. */
+  botLooks(): { name: string | null; storedSkin: SkinRef | null; skin: SkinRef }[];
   /** Frozen local-only HUD fixture; never mutates an online runner. */
   setSetHistory(maxSets: number, scores: [number, number][], equalColors?: boolean): void;
   /** Decorative fixtures only; snapshots cannot mutate the live scene. */
@@ -75,6 +77,7 @@ export function createDebugApi(
   const o = session.online;
   let historyColors: [string, string] | undefined;
   return {
+    botLooks: () => session.botIdentities.map((b, i) => structuredClone({ name: b?.name ?? null, storedSkin: b?.skin ?? null, skin: session.skins[i] })),
     setSetHistory(maxSets, scores, equalColors = false) {
       if (session.mode !== '2p') throw new Error('Set-history fixtures require a local two-player match');
       historyColors ??= [session.match.blobs[0].color, session.match.blobs[1].color];

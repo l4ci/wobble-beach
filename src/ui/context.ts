@@ -52,6 +52,8 @@ export interface SessionQuery {
   profileById(id: ProfileRef | undefined): Profile | null;
   profileAt(i: number): Profile | null;
   blobColor(i: number): string;
+  /** Raw bot identity from the prepared or active match (never generates). */
+  botName(i: number): string;
 }
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
