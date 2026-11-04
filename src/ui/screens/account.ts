@@ -55,7 +55,7 @@ export function accountModel(view: AccountView): { identity: string; status: str
   return {
     identity: view.session ? t(view.session.isAdmin ? 'account.admin' : 'account.player', { id: view.session.accountId }) : t('account.anonymous'),
     status: view.busy ? t('account.busy') : view.status === 'idle' ? '' : t(`account.${view.status}`),
-    showForm: !view.session,
+    showForm: !view.session || view.status === 'invalid-link',
     showConfirm: view.pendingConfirmation,
     showLogout: !!view.session,
   };
