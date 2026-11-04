@@ -136,6 +136,25 @@ const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
       for (let k = 0; k < 14; k++) { const a = k * 2.4, r = R * (0.35 + (k % 3) * 0.14); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a); ctx.fillStyle = sp[k % 5]; ctx.fillRect(-R * 0.09, -R * 0.03, R * 0.18, R * 0.06); ctx.restore(); }
       ctx.fillStyle = '#e0a060'; ctx.beginPath(); ctx.arc(0, 0, R * 0.22, 0, Math.PI * 2); ctx.fill();   // Loch (Teig)
     } },
+  { draw: (ctx, R) => {                   // menu-logo panels: src/ui/components/logo.ts BALL_PANELS
+      // The SVG's circle (50,50), radius 44 fills the existing render radius.
+      // Keep its exact panel/seam coordinates; game shading stays in drawBall/ballThumb.
+      ctx.save(); ctx.scale(R / 44, R / 44); ctx.translate(-50, -50);
+      ctx.fillStyle = '#fff'; ctx.fillRect(6, 6, 88, 88);
+      ctx.fillStyle = '#ffd21f';
+      ctx.beginPath(); ctx.moveTo(50, 6); ctx.quadraticCurveTo(36, 46, 2, 62); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2f8cff';
+      ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(50, 25, 86, 28); ctx.quadraticCurveTo(64.9, 44.9, 62.6, 74);
+      ctx.quadraticCurveTo(48.9, 38.1, 14, 30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd21f';
+      ctx.beginPath(); ctx.moveTo(86, 28); ctx.quadraticCurveTo(60, 50, 62, 96); ctx.lineTo(100, 100); ctx.lineTo(100, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#1d2340'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(50, 6); ctx.quadraticCurveTo(36, 46, 6, 62); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(44.9, 38.1, 62.6, 74); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(86, 28); ctx.quadraticCurveTo(60, 50, 62, 93); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(50, 25, 86, 28); ctx.stroke();
+      ctx.restore();
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ get name() { return t(`ball.${i}` as TextKey); }, draw: b.draw }));
