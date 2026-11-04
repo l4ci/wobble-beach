@@ -6,7 +6,7 @@ import { newMatchState } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
 
 /** Observe actual drawHUD calls, including canonical color and visible non-color identifiers. */
-function paint(history: [number, number][], maxSets = 3, predicted = false) {
+function paint(history: [number, number][], maxSets = 3, predicted = false, displayNames: [string, string] = ['A', 'B']) {
   const result = newMatchState([['#ef7600', '#fff'], ['#007bca', '#fff']], ['A', 'B']);
   result.phase = 'setend'; result.setScores = history;
   const preview = structuredClone(result);
@@ -15,18 +15,25 @@ function paint(history: [number, number][], maxSets = 3, predicted = false) {
     match: predicted ? preview : result, resultMatch: result,
     view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
     rules: { mode: 'online', ballR: 14, sets: maxSets, twoHumans: true, levelName: '' },
-    hud: createHud(), names: ['A', 'B'], levels: [null, null], streak: undefined, rng: seededRng(1),
+    hud: createHud(), names: displayNames, levels: [null, null], streak: undefined, rng: seededRng(1),
   };
   const fills: string[] = [], texts: string[] = [], outlines: string[] = [];
-  const ctx = new Proxy({ font: '', fillStyle: '', strokeStyle: '', measureText: (t: string) => ({ width: t.length * 8 }),
+  const ink: { text: string; x: number; y: number; font: string }[] = [];
+  const ctx = new Proxy({ font: '', fillStyle: '', strokeStyle: '', measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
     fill() { fills.push(this.fillStyle); }, stroke() { outlines.push(this.strokeStyle); },
-    fillText(t: string) { texts.push(t); },
+    fillText(t: string, x: number, y: number) { texts.push(t); ink.push({ text: t, x, y, font: this.font }); },
   }, { get(target, key) { return Reflect.get(target, key) ?? (() => {}); } }) as unknown as CanvasRenderingContext2D;
   drawHUD(ctx, s);
-  return { fills, texts, outlines };
+  return { fills, texts, outlines, ink };
 }
 
 describe('set diamonds in drawHUD', () => {
+  it('preserves the existing name columns and fitting when adding participant identifiers', () => {
+    const names: [string, string] = ['ABCDEFGHIJKLMNOPQRST', 'UVWXYZABCDEFGHIJKLMN'];
+    const nameInk = (sets: number) => paint([], sets, false, names).ink.filter(p => /[A-Z]{5}/.test(p.text));
+    expect(nameInk(3)).toEqual(nameInk(1));
+  });
+
   it('keeps unplayed outlines distinguishable against the deep-night sky', () => {
     const luminance = (hex: string) => {
       const raw = hex.slice(1), full = raw.length === 3 ? [...raw].map(c => c + c).join('') : raw;

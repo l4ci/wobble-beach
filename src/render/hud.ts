@@ -66,8 +66,8 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   let labelH = LABEL_LINE_H;
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
-    if (rules.sets > 1) drawParticipantBadge(ctx, i, cols[i] - 47, NAME_Y);
-    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i] + (rules.sets > 1 ? 7 : 0), NAME_Y, rules.sets > 1 ? 90 : 104));
+    if (rules.sets > 1) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), NAME_Y);
+    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i], NAME_Y, 104));
   }
 
   if (reasonTimer > 0) {
