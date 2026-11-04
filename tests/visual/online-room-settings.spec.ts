@@ -28,6 +28,8 @@ for (const lang of ['de', 'en'] as const) {
     await custom.focus();
     await page.keyboard.press('Enter');
     await expect(custom).toBeFocused();
+    await expect(page.locator('#ol-speed').locator('..')).toBeHidden();
+    await expect(page.locator('#ol-sets').locator('..')).toBeHidden();
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
     expect((await selector.boundingBox())!.y).toBeCloseTo(position!.y, 0);
     const notice = page.locator('#ol-rewards');
@@ -37,6 +39,8 @@ for (const lang of ['de', 'en'] as const) {
     await standard.focus();
     await page.keyboard.press('Enter');
     await expect(standard).toBeFocused();
+    await expect(page.locator('#ol-speed').locator('..')).toBeVisible();
+    await expect(page.locator('#ol-sets').locator('..')).toBeVisible();
     await expect(notice).toBeHidden();
     await expect(page.locator('#ol-speed .on')).toHaveText(lang === 'de' ? '⚡ Turbo · bis 10' : '⚡ Turbo · to 10');
     await expect(page.locator('#ol-sets .on')).toHaveText('Best of 3');
