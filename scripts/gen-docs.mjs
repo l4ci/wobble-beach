@@ -85,6 +85,7 @@ function build({ C, D, R, E, A, I, X }) {
       ['Turniersieg (Platz 1)', E.GOLD_TOURNAMENT_WIN],
       ['Serienbonus (Anteil eines Einzelsieg-Golds, wenn mehr als ein Satz gewonnen wurde)', E.SERIES_BONUS],
     ]),
+    `Bei gleichem Bot-Faktor zahlt ein regulärer Best-of-3-Sieg ${E.GOLD_PER_WIN * (2 + E.SERIES_BONUS)} Gold, ein Best-of-5-Sieg ${E.GOLD_PER_WIN * (3 + E.SERIES_BONUS)} Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die gutgeschriebene Summe auch online; der Serienbonus ist darin enthalten.`,
     '## Bot-Faktoren',
     table(['Stufe', 'Faktor auf Gold und XP'], lv),
   );
@@ -162,16 +163,19 @@ function build({ C, D, R, E, A, I, X }) {
   const cd = R.CUSTOM_DEFAULT, cc = R.CUSTOM_CHOICES;
   out['presets.md'] = page(
     'Regel-Presets',
-    'Standardregeln, Turbo, Sätze und der Eigene Modus (nur Lokal Coop).',
+    'Standardregeln, Turbo und Satzformate für Match, Turnier und Online-Raum. Der Eigene Modus bleibt separat wählbar.',
     '## Presets',
     table(['Preset', 'Tempo-Faktor', 'Zielpunkte', 'Sätze', 'Verlängerung', 'Schwerkraft-Faktor', 'Ball-Radius', 'Berührungen'], [
       preset('Standard', base({})),
       preset('Turbo', base({ turbo: true })),
       preset('Sätze (Best of 3)', base({ setsMode: 3 })),
       preset('Turbo + Best of 3', base({ turbo: true, setsMode: 3 })),
+      preset('Sätze (Best of 5)', base({ setsMode: 5 })),
+      preset('Turbo + Best of 5', base({ turbo: true, setsMode: 5 })),
       preset('Eigener Modus (Defaults)', base({ custom: { ...cd, on: true } })),
     ]),
     `Verlängerung: Ein Satz endet erst bei ${C.DEUCE_MARGIN} Punkten Abstand.`,
+    'Best of 3 endet beim zweiten Satzsieg, Best of 5 beim dritten. Ein Satz bleibt die Voreinstellung, auch für Quick Match. Die reguläre Auswahl wird gerätweit gespeichert; der Eigene Modus behält seinen separaten Entwurf.',
     '## Satzpause',
     `Zwischen zwei Sätzen nennt die Ankündigung den Gewinner und die Nummer des abgeschlossenen Satzes. Nach ${R.SET_BREAK_ENTRANCE_TICKS} Eintritts-Ticks bleibt sie ${R.SET_BREAK_READ_SECONDS} aktive Sekunden ruhig lesbar, auch bei Turbo und eigenem Tempo. Danach beginnt der nächste Satz automatisch. Eine Pause oder eine Online-Wartephase hält die verbleibende Satzpause an. Der letzte Satz führt weiterhin zum Match-Ergebnis.`,
     '## Eigener Modus: Standardwerte und wählbare Werte',

@@ -6,6 +6,8 @@ Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus eine
 
 Dieses Repo ist die Quelle für **[wobble-beach.gg](https://wobble-beach.gg)**. Gebaut wird es mit [rota](https://github.com/l4ci/rota): Backlog, Planung und Umsetzung laufen über rota-Skills und parallele Worker, der Zustand liegt in `.rota/`.
 
+Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End game“). In laufenden Matches mit menschlichen Spielern heißt die Aktion „Aufgeben“ beziehungsweise „Give up“.
+
 Im Einzelspiel lassen sich unter „Eingabe“ mehrere Steuerungen gleichzeitig aktivieren. Neue Profile starten am Desktop mit Maus, WASD, Pfeiltasten und Gamepad, auf Mobilgeräten mit Touch. Touch und Neigung wechseln sich ab; mindestens eine Eingabe bleibt aktiv. Die Auswahl gilt auf diesem Gerät je lokalem Profil (für Gäste separat), bleibt nach dem Neuladen erhalten und wird nicht per Cloud-Sync übertragen.
 
 Im lokalen Zweispielermodus verwendet jede Person genau eine Eingabe. Eine gültige Aufteilung bleibt erhalten; kollidierende oder nicht verfügbare Startbelegungen werden automatisch aufgeteilt, soweit die vorhandenen Geräte das erlauben. Dabei ändern sich möglichst wenige Zuordnungen. Bei Gleichstand bleibt P1s Auswahl erhalten; Alternativen folgen der Reihenfolge Maus, WASD, Pfeiltasten, Gamepad, Touch. Belegte exklusive Eingaben sind für die andere Person deaktiviert. Die Mehrfachauswahl fürs Einzelspiel bleibt unverändert.
@@ -14,9 +16,17 @@ Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen
 
 Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung über Pause → Einstellungen.
 
+Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwischen Menüs oder Einstellungen bleibt er erhalten; ein Sprachwechsel übersetzt dieselbe Zeile. Auch die Spielauswahl hat einen eigenen Untertitel.
+
 „Neigung neu ausrichten“ steht ausschließlich in den Einstellungen, auch während eines Matches über Pause → Einstellungen: Der aktuelle Haltewinkel wird zur neutralen Mitte. Beschriftung, Erklärung und Bestätigung folgen der gewählten Sprache; ohne Sensorfreigabe ist die Aktion deaktiviert.
 
 Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und sinken. Die Drachenschnur reißt an der berührten Stelle, der Drachen fliegt davon. Sandburgen fallen bei direkter Berührung oder einer Landung in der Nähe zusammen. Diese Dekoration verändert weder Spielphysik noch Punkte oder Belohnungen.
+
+## Satzanzeige
+
+Bei Matches über mehrere Sätze steht über den Punkten eine Raute für jeden möglichen Satz. Ein beendeter Satz füllt die nächste Raute in der Farbe des Gewinners. Die Zahl 1 oder 2 in der Raute gehört zur gleichen Zahl neben dem Spielernamen; dadurch bleibt die Zuordnung auch bei ähnlichen Farben eindeutig. Bei einem vorzeitigen Matchsieg bleiben ungespielte Rauten leer. Einzelne Sätze zeigen keine Rauten.
+
+Screenreader erhalten den aktuellen Punktestand, die Satzbilanz und die Ergebnisse aller beendeten Sätze mit vollständigen Namen. Neue Satzsiege werden einmal angekündigt. Online zählt dafür ausschließlich der bestätigte Verlauf. Ein Rematch beginnt mit leeren Rauten.
 
 ## Online-Spielfluss
 

@@ -6,6 +6,13 @@ const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
 
 describe('decodeSettings', () => {
+  it.each([1, 3, 5] as const)('round-trips regular format %s independently of the Custom draft', setsMode => {
+    const settings = { ...D, setsMode, custom: { ...D.custom, on: false, sets: 3 } };
+    expect(decodeSettings(encodeSettings(settings), D)).toEqual(settings);
+  });
+  it.each([0, 2, 4, 7, '5', null])('rejects unsupported regular format %s', setsMode => {
+    expect(dec({ setsMode }).setsMode).toBe(D.setsMode);
+  });
   it('retains the versioned local input map with canonical nonempty choices', () => {
     expect(dec({ inputPreferences: { version: 1, choices: { 'profile:p': ['arrows', 'mouse', 'mouse'], guest: [] }, recovery: {}, deleted: [] } })).toMatchObject({
       inputPreferences: { version: 1, choices: { 'profile:p': ['mouse', 'arrows'] }, recovery: {}, deleted: [] },

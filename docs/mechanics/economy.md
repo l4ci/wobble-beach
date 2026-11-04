@@ -25,6 +25,8 @@ Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + X
 | Turniersieg (Platz 1) | 60 |
 | Serienbonus (Anteil eines Einzelsieg-Golds, wenn mehr als ein Satz gewonnen wurde) | 0.5 |
 
+Bei gleichem Bot-Faktor zahlt ein regulärer Best-of-3-Sieg 50 Gold, ein Best-of-5-Sieg 70 Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die gutgeschriebene Summe auch online; der Serienbonus ist darin enthalten.
+
 ## Bot-Faktoren
 
 | Stufe | Faktor auf Gold und XP |

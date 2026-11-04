@@ -17,7 +17,7 @@ export interface Settings {
   /** Device-local preferences; never part of profile sync. */
   inputPreferences: InputPreferences;
   level: number;
-  setsMode: 1 | 3;
+  setsMode: 1 | 3 | 5;
   turbo: boolean;
   devs: [Device, Device];
   playerColor: ColorName | 'random';

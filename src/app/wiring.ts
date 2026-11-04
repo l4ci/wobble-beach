@@ -1,3 +1,5 @@
+import { mountMatchStatus } from '../ui/components/match-status';
+import { matchStatusView } from './match-status';
 import { createAdminService } from './admin-service';
 import { mountAdmin } from '../ui/screens/admin';
 import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
@@ -265,6 +267,7 @@ export function wire(): Wired {
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
+  const matchStatus = mountMatchStatus(canvas(), () => matchStatusView(app));
   // Touch-Sticks vor attachInput einhängen (der Input holt #stick/#stick2 per id)
   mountTouchSticks();
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
@@ -299,7 +302,7 @@ export function wire(): Wired {
   applyI18n(document);   // feste Texte der Screens und von index.html in der Startsprache
   // Menü-Karten, zu denen man ohne eigenes render() zurückkehrt (Zurück aus Einstellungen/Profil): auch versteckt neu zeichnen
   const rerenderMenuCards = (): void => { for (const h of [mainMenu, modeSelect, pauseMenu, matchSetup, tournamentSetup, onlineLobby, onlineStatus]) h.render(); };
-  installLanguageEffects({ rerenderVisible: () => { rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
+  installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
   for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory]) router.register(s.def, s.el);
@@ -333,6 +336,7 @@ export function wire(): Wired {
   });
   const frame = createFrame({
     fxRng,
+    renderMatchStatus: () => matchStatus.render(),
     onboardingColor: () => onboarding.previewColor,
     app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { if (S.mode === 'online' && S.online.phase === 'ended' && menu.menuOpen()) menu.closeMenu(); onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)

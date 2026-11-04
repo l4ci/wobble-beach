@@ -14,6 +14,10 @@ export const deMenu = {
   'menu.diff.2': 'Schwer',
 
   // Hauptmenü
+  'menu.main.tagline.lan': 'nur für erfahrene LAN-Gamer',
+  'menu.main.tagline.free': 'wie Crack, nur gratis',
+  'menu.main.tagline.again': 'kann nicht aufhören, will nicht aufhören',
+  'menu.main.tagline.gg': 'gg wp ez',
   'menu.main.profile': 'Profil',
   'menu.main.play': 'SPIELEN',
   'menu.main.quickBot': '🤖 Gegen Bot',
@@ -30,6 +34,7 @@ export const deMenu = {
 
   // Moduswahl
   'menu.mode.title': 'Wie spielst du?',
+  'menu.mode.subtitle': '… oder auch nicht, wenn du was Besseres vorhast.',
   'menu.mode.single': 'Singleplayer',
   'menu.mode.local': 'Lokaler Multiplayer',
   'menu.mode.online': 'Online',
@@ -144,6 +149,7 @@ export const deMenu = {
   'menu.pause.setup': 'Match-Setup',
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.giveUp': 'Aufgeben',
+  'menu.pause.endGame': 'Spiel beenden',
   'menu.pause.leave': 'Verlassen',
   'menu.pause.hint': 'Esc = Weiter',
 
