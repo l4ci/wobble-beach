@@ -32,7 +32,8 @@ describe('body-bound parts', () => {
     for (const wob of [-0.28, 0.3]) for (const sway of [-12, 12]) {
       const g = blobGeometry({ wob, sway, shrinkT: 55, wobT: 0 }, 0, 0);
       const f = anchorFrames(g, 137, 421, 1, PALETTES.Orange, 0)[PARTS[id].anchor];
-      const [x, y] = id === 'lei' ? [-18, 2] : id === 'leatherbelt' ? [-24, 0] : [-23, -2], c = Math.cos(f.rot), s = Math.sin(f.rot);
+      // Belt buckles keep their corners while the surrounding band follows the silhouette.
+      const [x, y] = id === 'lei' ? [-18, 2] : id === 'leatherbelt' ? [-6, -1] : [-8, -3], c = Math.cos(f.rot), s = Math.sin(f.rot);
       const [actual] = points(id, f);
       expect(actual[0]).toBeCloseTo(f.x + g.sx*g.shr*(c*x-s*y), 10);
       expect(actual[1]).toBeCloseTo(f.y + g.sy*g.shr*(s*x+c*y), 10);

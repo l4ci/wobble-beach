@@ -39,6 +39,13 @@ programmatically so the retained Shop still has visual coverage (#243).
 Not covered: animation parity. Finite CSS animations are jumped to their end state and infinite ones
 frozen at t=0 before each click and screenshot, so only end states are compared, not keyframes or timing.
 
+The targeted Canvas check `ROTA_PORT_BASE=<allocated-port> node tests/assets/wrap-edges.mjs` verifies
+belt and tutu contact with the actual silhouette through deformation, tilt and shrink. It also checks
+that the two per-height edge anchors straddle the body path and that overalls/cape game and thumbnail
+pixels match their pre-change controls.
+For render optimizations, add `--hash-wrap-pixels --report=<file>` before the change,
+then use `--match-wrap-pixels=<file>` to check exact RGBA equality across the tested wrap drawings.
+
 ## Compare modes
 
 Each scenario sets `compare`:
