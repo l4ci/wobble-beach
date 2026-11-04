@@ -2,7 +2,6 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { Gimmick } from '../../src/fx/gimmicks';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
-import { diffPng } from './compare';
 
 test.use({ locale: 'de-DE' });
 const tick = (page: Page, n = 1) => page.evaluate(n => window.__tick(n), n);
@@ -24,7 +23,9 @@ async function activate(page: Page, point: { x: number; y: number }, touch: bool
   expect(await progress(page), 'direct decorative activation does not award stats, gold or profile progress').toEqual(beforeProgress);
 }
 async function attachment(page: Page, info: TestInfo, name: string) {
-  await info.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+  const path = info.outputPath(`${name}.png`);
+  await page.screenshot({ path });
+  await info.attach(name, { path, contentType: 'image/png' });
 }
 // Measure actual composited canvas pixels, including sea and foreground layers.
 async function whiteShipPixels(page: Page) {
@@ -61,6 +62,7 @@ const castlePaint = (page: Page) => page.evaluate(() => {
 });
 // Exact interior palette avoids counting sky, sea, players or antialiased string pixels.
 const kitePaintY = (page: Page) => page.evaluate(() => {
+  window.__wbDebug!.paintScene();
   const c = document.querySelector('canvas')!, pixels = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
   const v = window.__wbDebug!.sceneView();
   let count = 0, sum = 0;
@@ -74,6 +76,21 @@ const kitePaintY = (page: Page) => page.evaluate(() => {
   }
   return { count, y: sum / count };
 });
+// Paint and read the same canvas frame atomically, including after native resize.
+const cutPatch = (page: Page, point: { x: number; y: number }) => page.evaluate(p => {
+  const api = window.__wbDebug!;
+  api.paintScene();
+  const v = api.sceneView(), c = document.querySelector('canvas')!;
+  const x = Math.round((v.ox + p.x * v.s) * v.dpr), y = Math.round((v.oy + p.y * v.s) * v.dpr);
+  return Array.from(c.getContext('2d')!.getImageData(x - 12, y - 12, 24, 24).data);
+}, point);
+function changedPixels(before: number[], after: number[]) {
+  let count = 0;
+  for (let i = 0; i < before.length; i += 4) {
+    if (Math.max(Math.abs(before[i] - after[i]), Math.abs(before[i + 1] - after[i + 1]), Math.abs(before[i + 2] - after[i + 2])) > 8) count++;
+  }
+  return count;
+}
 // Independent expected painted quadratic, sampled from the frozen gimmick frame.
 function stringPoint(g: Extract<Gimmick, { type: 'kite' }>, u: number) {
   const x = g.x + Math.sin(g.t * 0.03) * 22, y = g.y + Math.sin(g.t * 0.05) * 8;
@@ -154,18 +171,15 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
     const initialKitePaint = await kitePaintY(page);
     expect(initialKitePaint.count).toBeGreaterThan(5);
     const point = stringPoint(g, u);
-    const client = await project(page, point);
-    const gapClip = { x: Math.round(client.x) - 12, y: Math.round(client.y) - 12, width: 24, height: 24 };
-    const intactString = await page.screenshot({ clip: gapClip });
+    const intactString = await cutPatch(page, point);
     await activate(page, point, touch);
     const cut = (await state(page))[0];
     expect(cut).toMatchObject({ type: 'kite', cut: { elapsed: 0 } });
     if (cut.type !== 'kite' || !cut.cut) throw new Error('expected cut kite');
     expect(cut.cut.u).toBeCloseTo(u, 2);
     expect(Math.hypot(cut.cut.point.x - point.x, cut.cut.point.y - point.y)).toBeLessThan(2);
-    await page.evaluate(() => window.__wbDebug!.paintScene());
-    expect((await diffPng(intactString, await page.screenshot({ clip: gapClip }))).ratio,
-      'a visible gap opens at this exact touch location before any animation tick').toBeGreaterThan(0.002);
+    expect(changedPixels(intactString, await cutPatch(page, point)),
+      'a visible gap removes multiple string pixels at this exact touch location before any tick').toBeGreaterThanOrEqual(3);
     cuts.push(cut.cut.point);
     const savedPoint = cut.cut.point;
     await tick(page, 12);
