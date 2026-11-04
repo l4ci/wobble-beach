@@ -138,6 +138,7 @@ test.describe('tournament permission', () => {
     await boot(page);
     await page.fill('#ob-name', 'Tournament input'); await page.click('#ob-go');
     await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="tournament"]').click();
+    await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await page.click('#t-start');
     if (stage === 'paused') {
       await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-setup');

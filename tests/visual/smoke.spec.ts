@@ -545,6 +545,7 @@ for (const available of [true, false]) {
     await page.click('#m-playbig');
     await page.click('.modebtn[data-mode="tournament"]');
     await check('8'); // The tournament picker now offers Tilt too.
+    await page.click('#t-players > .slot.add');
     await page.click('#t-start');
     await check('8');
     if (available) await tiltNumber(page).fill('9');

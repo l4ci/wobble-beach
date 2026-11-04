@@ -103,7 +103,7 @@ export const enMenu = {
   'menu.tsetup.double': 'Double Elimination',
   'menu.tsetup.colorsRandom': 'More players than colors – everyone gets a random color each game',
   'menu.tsetup.addPlayer': '+ Player',
-  'menu.tsetup.minPlayers': 'AT LEAST 2 PLAYERS',
+  'menu.tsetup.minPlayers': 'AT LEAST 3 PLAYERS',
   'menu.tsetup.start': 'START TOURNAMENT',
 
   // tournament overview
