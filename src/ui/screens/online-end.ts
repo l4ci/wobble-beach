@@ -1,25 +1,28 @@
 import type { OnlineView, UiContext } from '../context';
 import { $, replay } from '../dom';
+import { matchRewardsAllowed } from '../../profile/economy';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { onlineErrorText } from './online-status';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 
-export interface OnlineEndModel { visible: boolean; note: string; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; }
+export interface OnlineEndModel { visible: boolean; note: string; rewardsNotice: string | null; rematchLabel: string; rematchDisabled: boolean; /** The room under the code is gone: the way on is a new one. */ newRoom: boolean; }
 
 /** The end-of-match overlay of an online match: after our ask the button waits, after the other side left it is locked. */
 export function endModel(mode: string, v: OnlineView): OnlineEndModel {
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
+  const rewardsNotice = visible && !matchRewardsAllowed(v.rules) ? t('online.rewards.none') : null;
   const note = v.message || (error ? onlineErrorText(error) : '');
-  if (!v.connectionAlive || error) return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true };
-  if (rematch.mine) return { visible, note, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false};
-  return { visible, note, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false};
+  if (!v.connectionAlive || error) return { visible, note, rewardsNotice, rematchLabel: t('online.end.rematch'), rematchDisabled: true, newRoom: true };
+  if (rematch.mine) return { visible, note, rewardsNotice, rematchLabel: t('online.end.waiting'), rematchDisabled: true, newRoom: false};
+  return { visible, note, rewardsNotice, rematchLabel: t('online.end.rematch'), rematchDisabled: false, newRoom: false};
 }
 
 const HTML = `<div id="online-end" hidden>
     <div class="onote" id="oe-note" hidden></div>
+    <div class="onote" id="oe-rewards" hidden></div>
     <div class="plist">
       <button class="fly d1" id="oe-rematch"></button>
       <button class="fly d2" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
@@ -32,6 +35,7 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
   const el = insertBefore('help', 'online-end', HTML);
   applyI18n(el);
   const rematch = el.querySelector<HTMLButtonElement>('#oe-rematch')!, note = el.querySelector<HTMLElement>('#oe-note')!;
+  const rewards = el.querySelector<HTMLElement>('#oe-rewards')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
   rematch.addEventListener('click', () => {
     if (!endModel(ctx.session.mode, ctx.query.online).rematchDisabled) ctx.actions.online.rematch();
@@ -50,6 +54,8 @@ export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
       const m = endModel(ctx.session.mode, ctx.query.online);
       if (el.hidden === m.visible) el.hidden = !m.visible;
       if (!m.visible) return;
+      if (rewards.textContent !== (m.rewardsNotice ?? '')) rewards.textContent = m.rewardsNotice ?? '';
+      rewards.hidden = !m.rewardsNotice;
       if (note.textContent !== m.note) { note.textContent = m.note; note.hidden = !m.note; }
       if (rematch.textContent !== m.rematchLabel) rematch.textContent = m.rematchLabel;
       if (rematch.disabled !== m.rematchDisabled) rematch.disabled = m.rematchDisabled;

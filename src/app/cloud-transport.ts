@@ -2,6 +2,7 @@ import { KEYS } from '../storage/keys';
 import type { KeyValueStore } from '../storage/kv-repository';
 import type { PushResult, SyncDoc } from '../storage/sync-protocol';
 import { TransportError, type SyncTransport } from '../storage/syncing-repository';
+import { requestDeadline } from './request-deadline';
 
 /** The device secret: created once (`POST /devices`), kept in `bv.sync.token`. */
 export interface TokenSource { get(): Promise<string>; drop(): void }
@@ -10,16 +11,12 @@ const DEADLINE_MS = 15_000;
 
 /** One request, bounded end to end (connect, headers and body): a stalled endpoint ends as a `TransportError`. */
 async function request(f: typeof fetch, url: string, init: RequestInit | undefined, timeoutMs: number): Promise<unknown> {
-  const ctl = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new TransportError('timeout')); }, timeoutMs); });
-  const work = (async (): Promise<unknown> => {
+  return requestDeadline(async signal => {
     let res: Response;
-    try { res = await f(url, { ...init, credentials: 'omit', signal: ctl.signal }); } catch (e) { throw new TransportError(String(e)); }
+    try { res = await f(url, { ...init, credentials: 'omit', signal }); } catch (e) { throw new TransportError(String(e)); }
     if (!res.ok) throw new TransportError(`HTTP ${res.status}`, res.status);
     try { return await res.json(); } catch { throw new TransportError('bad reply', res.status); }
-  })();
-  try { return await Promise.race([work, deadline]); } finally { clearTimeout(timer); }
+  }, timeoutMs, new TransportError('timeout'));
 }
 
 export function createTokenSource(origin: string, kv: KeyValueStore, f: typeof fetch, timeoutMs = DEADLINE_MS): TokenSource {

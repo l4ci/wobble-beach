@@ -20,8 +20,7 @@ export function stickAxis(x: number): number {
   return a < DEAD ? 0 : Math.sign(x) * Math.min(1, (a - DEAD) / (FULL - DEAD));
 }
 
-// Gamepads steuern die menschlichen Seiten in Verbindungsreihenfolge. Die Zuordnung ist abgeleitet
-// (kein gespeichertes Gerät): fällt ein Pad weg, gilt sofort wieder das vorherige Gerät der Seite.
+// New assignments use connection order. With two humans, surviving physical owners stay on their side.
 export function createGamepad(
   core: { host: InputHost; inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs },
   getPads: PadList,
@@ -45,7 +44,10 @@ export function createGamepad(
 
     const humans = [0, 1].filter(i => usesSource({ ...host.env, pad: undefined }, i, 'gamepad'));
     const next: [number | null, number | null] = [null, null];
-    humans.forEach((side, k) => { if (k < order.length) next[side] = order[k]; });
+    if (host.env.twoHumans()) {
+      for (const side of humans) if (owner[side] !== null && live.has(owner[side]!)) next[side] = owner[side];
+    }
+    for (const side of humans) if (next[side] === null) next[side] = order.find(ix => !next.includes(ix)) ?? null;
 
     let lostPad = false;
     for (let i = 0; i < 2; i++) {

@@ -1,3 +1,4 @@
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { ITEMS } from '../../../src/data/items';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,11 +11,12 @@ vi.mock('../../../src/app/host', async () => {
   const rng = seededRng(1);
   const app = createAppState({ rng, ballStyleCount: 4 });
   const S = app.session;
+  const { applyBallChoice } = await import('../../../src/game/session');
   return {
     repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
     app, S,
     devs: S.devs, playerNames: S.playerNames, tour: S.tour, match: S.match,
-    applyColors: vi.fn(), applyBallChoice: vi.fn(),
+    applyColors: vi.fn(), applyBallChoice: vi.fn(v => applyBallChoice(app, v)),
     twoHumans: () => S.mode === '2p' || S.mode === 'tournament',
   };
 });
@@ -35,6 +37,7 @@ import { newPlayerStats } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
 import { encodeStats } from '../../../src/storage/stats-codec';
 import { defaultSettings } from '../../../src/storage/settings-codec';
+import { applySettings } from '../../../src/game/settings-store';
 import type { MatchStats } from '../../../src/sim/types';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
@@ -187,6 +190,67 @@ describe('online statistics count the played rules, not the local settings', () 
       }
     }
     S.mode = 'bot';
+  });
+
+  it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('275 Custom online side %i winner %i keeps stats/achievements but earns no XP or gold', async (side, winner) => {
+    const mine = createProfile({ name: 'Custom', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'online'; S.online.side = side;
+    S.custom = { ...CUSTOM_DEFAULT, on: false };
+    S.online.rules = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, sets: 3, points: 5 } };
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    S.match.score = winner === 0 ? [5, 0] : [0, 5];
+    S.match.sets = winner === 0 ? [2, 0] : [0, 2];
+    S.match.setScores = winner === 0 ? [[5, 0], [5, 0]] : [[0, 5], [0, 5]];
+    S.lastAwards = [{ name: 'Previous', xp: 10, gold: 20, xpBefore: 0, xpAfter: 10 }, null];
+
+    recordProfileGame(winner, ST);
+
+    expect(S.stats[mine.id]).toMatchObject({ xp: 99, gold: 111, games: 1, wins: Number(side === winner), losses: Number(side !== winner), points: side === winner ? 5 : 0, bo3Wins: Number(side === winner) });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111, games: 1, wins: Number(side === winner) });
+    expect(S.lastAwards).toEqual([null, null]);
+    await afterToasts();
+    if (side === winner) expect(vi.mocked(toast).mock.calls.length).toBeGreaterThan(0); // achievements still unlock
+    recordProfileGame(winner, ST); // re-entering result recording must never pay either
+    profileService.recordProfileForfeit(winner); // reconnect/pause terminal path
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111 });
+    expect(S.lastAwards).toEqual([null, null]);
+    S.online.rules.custom.on = false; S.mode = 'bot';
+  });
+
+  it('275 indirect tournament completion cannot credit a Custom online session', async () => {
+    const mine = createProfile({ name: 'Indirect', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'online'; S.online.side = 0;
+    S.online.rules.custom.on = true;
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    tour.format = 'single';
+    tour.players.splice(0, tour.players.length,
+      { name: 'Indirect', color: 'Blau', device: 'wasd', profileId: mine.id, stats: newPlayerStats() },
+      { name: 'Guest', color: 'Pink', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    startRun(tour, seededRng(3));
+    const m = nextMatch(tour)!.m;
+    S.match.score = [5, 0]; S.match.sets = [1, 0];
+
+    // Defense at the persistence boundary: even a stale completion callback cannot pay.
+    tourRecord(m.a === 0 ? 0 : 1, ST);
+    profileService.secret('owl');
+
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111, tournamentWins: 1, secret: { owl: 1 } });
+    await afterToasts();
+    expect(vi.mocked(toast).mock.calls.length).toBeGreaterThan(0);
+    S.online.rules.custom.on = false; S.mode = 'bot';
+  });
+
+  it.each(['online', '2p', 'bot'] as const)('275 standard online and offline %s retain rewards despite local Custom draft', async mode => {
+    const mine = createProfile({ name: 'Paid', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = mode; S.online.side = 0; S.level = 1;
+    S.custom = { ...CUSTOM_DEFAULT, on: true };
+    S.online.rules.custom.on = false;
+    S.coopProf = [mine.id, null];
+    S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
+    recordProfileGame(0, { ...ST, smashes: [0, 0] });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 20, wins: 1 });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 20 });
+    S.custom.on = false; S.mode = 'bot';
   });
 
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
@@ -378,5 +442,85 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     expect(buyItem(other.id)).toBe(false);   // zu wenig Gold
     expect(p.inventory).not.toContain(other.id);
     expect(S.stats[p.id].gold).toBe(0);
+  });
+});
+
+describe('300 new profile logo-ball defaults', () => {
+  it.each(['onboarding', 'profile menu'])('%s saves and activates the logo ball over an old session override', async route => {
+    S.mode = 'bot'; S.match.phase = 'menu'; S.ballChoice = 3; S.ballStyle = 3;
+    // The menu route starts from an existing player whose choice must survive.
+    const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
+    setProfileBall('random');
+    S.ballChoice = 3; S.ballStyle = 3;
+    const created = route === 'onboarding'
+      ? createProfile({ name: 'New', color: 'Pink', inputs: ['wasd'], explicitInputs: false, country: 'DE' })
+      : profileService.newProfile();
+    expect(created.ball).toBe(14);
+    expect([S.ballChoice, S.ballStyle]).toEqual([14, 14]);
+    expect((await repo.loadSettings())?.ballChoice).toBe(14);
+    const saved = (await repo.loadProfiles()).profiles;
+    expect(saved.find(p => p.id === created.id)!.ball).toBe(14);
+    expect(saved.find(p => p.id === old.id)!.ball).toBe('random');
+  });
+});
+
+it.each([0, 13, 'random'] as const)('300 explicit profile activation restores existing choice %s after creating a logo profile', ball => {
+  const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
+  setProfileBall(ball);
+  profileService.newProfile();
+  profileService.switchProfile(old.id);
+  expect(S.ballChoice).toBe(ball);
+  expect(old.ball).toBe(ball);
+  setProfileBall(14);
+  expect([old.ball, S.ballChoice, S.ballStyle]).toEqual([14, 14, 14]);
+});
+
+describe('300 profile ball persistence', () => {
+  beforeEach(() => {
+    S.profiles = []; S.profile = null; S.stats = {};
+    S.mode = 'bot'; S.match.phase = 'menu';
+  });
+
+  const reload = async () => {
+    const settings = (await repo.loadSettings(defaultSettings()))!;
+    const saved = await repo.loadProfiles();
+    // Match bootstrap ordering: fresh session, saved settings, then active profile.
+    S.profile = null; S.profiles = []; S.ballChoice = 'random'; S.ballStyle = 0;
+    applySettings(app, settings, { muted: false });
+    S.profiles = saved.profiles;
+    S.profile = profileService.profileById(saved.activeId);
+    profileService.applyProfileToPlayer1();
+    return settings;
+  };
+
+  it.each([0, 13, 'random'] as const)('switching to existing choice %s survives reload', async ball => {
+    const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
+    setProfileBall(ball);
+    profileService.newProfile();
+
+    profileService.switchProfile(old.id);
+    expect(S.ballChoice).toBe(ball);
+    const settings = await reload();
+
+    expect(S.ballChoice).toBe(ball);
+    expect(settings.ballChoice).toBe(ball);
+    expect(S.profile).toMatchObject({ id: old.id, ball });
+    if (ball !== 'random') expect(S.ballStyle).toBe(ball);
+  });
+
+  it.each([0, 13, 'random'] as const)('deleting a logo profile preserves remaining choice %s after reload', async ball => {
+    const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
+    setProfileBall(ball);
+    const logo = profileService.newProfile();
+
+    expect(profileService.deleteActiveProfile().id).toBe(logo.id);
+    expect(S.ballChoice).toBe(ball);
+    const settings = await reload();
+
+    expect(S.ballChoice).toBe(ball);
+    expect(settings.ballChoice).toBe(ball);
+    expect(S.profiles.map(p => p.id)).toEqual([old.id]);
+    expect(S.profile).toMatchObject({ id: old.id, ball });
+    if (ball !== 'random') expect(S.ballStyle).toBe(ball);
   });
 });

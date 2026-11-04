@@ -116,6 +116,11 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   }
   let drift = 0;
   if (t >= 84 && !z.hold) { const p = Math.min(1, (t - 84) / 18); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
+  if (z.setAnnouncement) {
+    ctx.save(); ctx.translate(W / 2, 250); ctx.rotate(rot); ctx.scale(sx, sy); ctx.globalAlpha = alpha;
+    drawSetAnnouncement(ctx, view, z);
+    ctx.restore(); return;
+  }
   ctx.save();
   const k = 1 + (uiK(view) - 1) * 0.6, lines0 = z.text.split('\n');
   ctx.font = '64px "Luckiest Guy", "Arial Black", Impact, sans-serif';
@@ -132,6 +137,35 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   });
   ctx.restore();
 }
+/** Fit the winner separately: even an unbroken name cannot shrink the result line. */
+function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomFx): void {
+  const name = z.setAnnouncement!.name, result = z.text.split('\n').at(-1)!;
+  const avail = view.x1 - view.x0 - 64;
+  const font = (size: number) => { ctx.font = `${size}px "Luckiest Guy", "Arial Black", Impact, sans-serif`; };
+  font(64);
+  let names = [name];
+  if (ctx.measureText(name).width > avail) {
+    const chars = Array.from(name);
+    let split = Math.ceil(chars.length / 2), best = Infinity;
+    for (let i = 1; i < chars.length; i++) {
+      if (chars[i] !== ' ') continue;
+      const balance = Math.abs(i - chars.length / 2);
+      if (balance < best) { best = balance; split = i; }
+    }
+    names = [chars.slice(0, split).join('').trim(), chars.slice(split).join('').trim()];
+  }
+  const nameSize = Math.min(64, 64 * avail / Math.max(1, ...names.map(n => ctx.measureText(n).width)));
+  const resultSize = Math.min(56, 64 * avail / Math.max(1, ctx.measureText(result).width));
+  const height = names.length * (nameSize + 6) + resultSize + 12;
+  // Fixed center region keeps this clear of score/names above and court controls below.
+  const fit = Math.min(1, 190 / height);
+  ctx.scale(fit, fit); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  let y = -height / 2;
+  font(nameSize);
+  for (const line of names) { inkText(ctx, line, 0, y, z.color); y += nameSize + 6; }
+  font(resultSize); inkText(ctx, result, 0, y + 6, z.color);
+}
+
 export function drawFpsOverlay(ctx: CanvasRenderingContext2D, view: View, fpsShown: number, frameMs: number): void {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';

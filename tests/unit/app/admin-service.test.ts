@@ -3,10 +3,10 @@ import { createAdminService } from '../../../src/app/admin-service';
 import type { AccountView } from '../../../src/ui/context';
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 1, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 } };
 const reply = (value: unknown = stats, status = 200) => new Response(JSON.stringify(value), { status });
-function setup() {
+function setup(timeoutMs?: number) {
   const account: { value: AccountView } = { value: { enabled: true, busy: false, pendingConfirmation: false, status: 'idle', session: { accountId: 'a', isAdmin: true, csrfToken: 'c' } } };
   const fetch = vi.fn<typeof globalThis.fetch>(), refreshAccount = vi.fn(async () => {});
-  const service = createAdminService({ origin: '/api', fetch, account: () => account.value, refreshAccount, changed() {}, timeoutMs: 20 });
+  const service = createAdminService({ origin: '/api', fetch, account: () => account.value, refreshAccount, changed() {}, timeoutMs });
   return { service, fetch, account, refreshAccount };
 }
 afterEach(() => vi.useRealTimers());
@@ -43,10 +43,12 @@ describe('224 authorized aggregate client', () => {
     await service.refresh(); const pending = service.refresh(); expect(service.view.stats).toBeNull(); expect(service.view.status).toBe('loading');
     await pending; expect(service.view.status).toBe('error'); await service.refresh(); expect(service.view.status).toBe('ready');
   });
-  it('times out and ignores a late response even when fetch ignores abort', async () => {
-    vi.useFakeTimers(); const { service, fetch } = setup(); let resolve!: (res: Response) => void;
+  it.each([15_000, 20])('keeps late aggregates hidden after deadline %s', async deadline => {
+    vi.useFakeTimers(); const { service, fetch } = setup(deadline === 15_000 ? undefined : deadline); let resolve!: (res: Response) => void;
     fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; })); const pending = service.refresh();
-    await vi.advanceTimersByTimeAsync(20); await pending; resolve(reply()); await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(deadline - 1);
+    expect(service.view.status).toBe('loading');
+    await vi.advanceTimersByTimeAsync(1); await pending; resolve(reply()); await vi.advanceTimersByTimeAsync(0);
     expect(service.view.status).toBe('error'); expect(service.view.stats).toBeNull();
   });
 });

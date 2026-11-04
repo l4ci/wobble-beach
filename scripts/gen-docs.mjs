@@ -70,6 +70,7 @@ function build({ C, D, R, E, A, I, X }) {
   out['economy.md'] = page(
     'Wirtschaft',
     'XP und Gold pro Spiel. Alle Beträge gelten vor dem Bot-Faktor; im Bot-Modus werden Gold und XP mit dem Faktor der Stufe multipliziert und gerundet. Bot-gegen-Bot zahlt nichts.',
+    'Online-Spiele im Eigenen Modus vergeben derzeit keine XP und kein Gold, auch im Rematch. Maßgeblich sind die vereinbarten Raumregeln für beide Spieler. Spielstatistiken, Erfolge sowie Punkt- und Satzwertung zählen weiterhin; Standard-Online-Spiele und Offline-Modi behalten ihre bisherigen Belohnungen.',
     '## XP',
     table(['Quelle', 'XP'], [
       ['je Punkt', E.XP_PER_POINT],
@@ -171,6 +172,8 @@ function build({ C, D, R, E, A, I, X }) {
       preset('Eigener Modus (Defaults)', base({ custom: { ...cd, on: true } })),
     ]),
     `Verlängerung: Ein Satz endet erst bei ${C.DEUCE_MARGIN} Punkten Abstand.`,
+    '## Satzpause',
+    `Zwischen zwei Sätzen nennt die Ankündigung den Gewinner und die Nummer des abgeschlossenen Satzes. Nach ${R.SET_BREAK_ENTRANCE_TICKS} Eintritts-Ticks bleibt sie ${R.SET_BREAK_READ_SECONDS} aktive Sekunden ruhig lesbar, auch bei Turbo und eigenem Tempo. Danach beginnt der nächste Satz automatisch. Eine Pause oder eine Online-Wartephase hält die verbleibende Satzpause an. Der letzte Satz führt weiterhin zum Match-Ergebnis.`,
     '## Eigener Modus: Standardwerte und wählbare Werte',
     table(['Option', 'Standard', 'Wählbar'], [
       ['Tempo-Faktor', cd.speed, cc.speed.join(', ')],

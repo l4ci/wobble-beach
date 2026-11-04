@@ -8,7 +8,7 @@ export const enGame = {
   'hud.point.touches.named': '{name} touched the ball too often',
   'hud.point.touches.you': 'You touched the ball too often',
   'hud.point.touches.bot': 'Bot touched the ball too often',
-  'hud.setWin': 'SET FOR\n{name}!',
+  'hud.setWin': '{name}\nWON SET {n}',
   'hud.gameWin': '{name}\nWINS!',
   'hud.serve': 'LET\'S GO!',
   'hud.setLine': 'SET {n} · SETS {a} : {b}',
@@ -44,4 +44,5 @@ export const enGame = {
   'ball.11': 'Planet Earth',
   'ball.12': 'Smiley',
   'ball.13': 'Donut',
+  'ball.14': 'Wobble Beach',
 } as const satisfies Record<keyof typeof deGame, Msg>;

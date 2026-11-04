@@ -284,6 +284,50 @@ test.describe('online duel in the app', () => {
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 
+  test('275 Custom agreed rules restrict both peers through results, rematch and disconnected exit', async ({ browser }) => {
+    test.setTimeout(300_000);
+    const a = await openApp(browser, 'Custom Host', 0), b = await openApp(browser, 'Custom Guest', 3);
+    await pair(a, b, async page => {
+      await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+      await expect(page.locator('#ol-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
+      await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+      await page.locator('#ol-rules .chip').first().click();
+      await page.locator('#ol-rules .chip').last().click();
+      await expect(page.locator('#ol-custom .row').nth(2).locator('.on')).toHaveText('bis 5');
+    });
+    for (const p of [a.page, b.page]) await expect(p.locator('#os-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
+    await a.page.click('#os-start');
+    for (let round = 1; round <= 2; round++) {
+      // Play real rallies to the custom five-point target: no score injection or mocked recorder.
+      for (const p of [a.page, b.page]) {
+        await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
+        await expect(p.locator('#oe-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
+        await expect(p.locator('.award')).toHaveCount(0);
+        await expect.poll(() => storedResult(p)).toMatchObject({ games: round, xp: 0, gold: 0 });
+        const world = await p.evaluate(() => window.__wbDebug!.online.world());
+        expect(Math.max(...world.score)).toBe(5);
+        // Reopening the menu and returning to results must not record or pay again.
+        await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+        expect(await storedResult(p)).toMatchObject({ games: round, xp: 0, gold: 0 });
+      }
+      const [host, guest] = await Promise.all([storedResult(a.page), storedResult(b.page)]);
+      expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round]);
+      if (round === 1) {
+        await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
+        for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+      }
+    }
+    await a.page.evaluate(() => window.__wbDebug!.online.dropLink());
+    for (const p of [a.page, b.page]) {
+      await expect(p.locator('#oe-newroom')).toBeVisible();
+      await p.click('#oe-leave');
+      await p.reload(); // persisted balances remain unchanged after leaving/reloading
+      expect(await storedResult(p)).toMatchObject({ games: 2, xp: 0, gold: 0 });
+    }
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('after the match both ask for a rematch and a new countdown starts in the same room', async ({ browser }) => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
     await pair(a, b, async page => {
@@ -569,6 +613,10 @@ test.describe('online duel in the app', () => {
       const [ra, rb] = await Promise.all([wobble(a.page, 'a'), wobble(b.page, 'b')]);
       expect([ra.wins + rb.wins, ra.losses + rb.losses]).toEqual([1, 1]);
       expect(ra.wins + ra.losses).toBe(1);
+      const rewards = await Promise.all([storedResult(a.page), storedResult(b.page)]);
+      expect(rewards.every(r => r.xp > 0)).toBe(true);
+      expect(rewards[0].gold + rewards[1].gold).toBe(20);
+      for (const p of [a.page, b.page]) await expect(p.locator('#oe-rewards')).toBeHidden();
 
       await a.page.click('#oe-rematch');
       await b.page.click('#oe-rematch');
@@ -724,5 +772,38 @@ test('260 rendered free flight and local input stay responsive through short ord
   expect(free.length).toBeGreaterThan(10);
   for (const r of free) expect({ x: r.x, y: r.y }).toEqual(trajectory[r.frame]);
   console.log(`260 app input response ${reaction.at - input.at} ms, budget ${(stats.delay + 2) * 1000 / 60} ms, ${free.length} canvas flight samples`);
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('set break remains visible on both real peers through pause and delayed input', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const a = await openApp(browser, 'Anna Set', 0), b = await openApp(browser, 'Ben Set', 3);
+  for (const p of [a.page, b.page]) await p.evaluate(() => {
+    window.__wbDebug!.online.setFixture('set-break');
+    window.__wbDebug!.online.setProfile({ delayMs: 40, stallMs: 60, every: 12 });
+  });
+  await pair(a, b, turboBo3); await a.page.click('#os-start');
+  for (const p of [a.page, b.page]) {
+    await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text)).toBe('ANNA SET\nGEWINNT SATZ 1');
+  }
+  await a.page.keyboard.press('Escape');
+  await expect.poll(() => phase(a.page)).toBe('paused-local');
+  await expect.poll(() => phase(b.page)).toBe('paused-remote');
+  const held = await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())));
+  // A real pause longer than the whole old Turbo break must not consume its remaining ticks.
+  await b.page.waitForTimeout(2500);
+  expect(await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())))).toEqual(held);
+  await a.page.click('#p-resume');
+  for (const p of [a.page, b.page]) {
+    await expect.poll(() => phase(p)).toBe('playing');
+    expect((await p.evaluate(() => window.__wbDebug!.setBreak())).text).toBe('ANNA SET\nGEWINNT SATZ 1');
+  }
+  for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text), { timeout: 15_000 }).toBeNull();
+  for (const p of [a.page, b.page]) {
+    expect((await p.evaluate(() => window.__wbDebug!.setBreak())).sets).toEqual([1, 0]);
+    expect((await p.evaluate(() => window.__wbDebug!.online.netStats()))!.maxProvisionalTicks).toBeLessThanOrEqual(8);
+    await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum(359))).not.toBeNull();
+  }
+  expect(await a.page.evaluate(() => window.__wbDebug!.online.checksum(359))).toBe(await b.page.evaluate(() => window.__wbDebug!.online.checksum(359)));
   expect([...a.errors, ...b.errors]).toEqual([]);
 });

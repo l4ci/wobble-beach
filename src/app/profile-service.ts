@@ -1,3 +1,4 @@
+import { LOGO_BALL_STYLE } from '../config/constants';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -9,7 +10,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { bumpSecret, recordForfeitSide, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { applyAward, gameAwards, matchRewardsAllowed, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -24,7 +25,7 @@ import { customOn, effSets } from '../config/rules';
 import { onlineProfileAt } from '../game/online';
 import { equip, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
-import { reportSave, saveProfile, saveStatsOf } from './persistence';
+import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -47,14 +48,16 @@ export function setInputs(selection: InputSelection, id: string | null = S.profi
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
-  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
+  S.profile = p as Profile; saveProfile();
+  if (p) { applyBallChoice(p.ball); void saveSettings(); }   // persist explicit activation, including random, for reload
+  applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
 export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), country: (S.profile as Profile).country });
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: LOGO_BALL_STYLE, country: (S.profile as Profile).country });
   S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -69,10 +72,10 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: 'random', country: d.country });
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: LOGO_BALL_STYLE, country: d.country });
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
-  applyProfileToPlayer1(); applyColors(true);
+  applyBallChoice(S.profile.ball); void saveSettings(); applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
 export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);
@@ -146,7 +149,10 @@ function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.
 /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
 function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) => void): void {
   const st = statsOf(p), before = achTiers(st);
+  const rewardsAllowed = playedRules().rewardsAllowed, { xp, gold } = st;
   mutate(st);
+  // Keep statistics and achievement eligibility, but fence indirect awards before persisting.
+  if (!rewardsAllowed) { st.xp = xp; st.gold = gold; }
   saveStatsOf(p.id);
   // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`)
   const show = () => visibleFeatures(S).achievements;
@@ -176,10 +182,10 @@ export function secret(key: string, n = 1): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
-function playedRules(): { turbo: boolean; setsMode: 1 | 3 } {
-  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode };
+function playedRules(): { turbo: boolean; setsMode: 1 | 3; rewardsAllowed: boolean } {
+  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode, rewardsAllowed: true };
   const r = S.online.rules;
-  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1 };
+  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1, rewardsAllowed: matchRewardsAllowed(r) };
 }
 
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
@@ -194,7 +200,7 @@ export function recordProfileForfeit(winIdx: number): void {
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]);
+  const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]) : [null, null];
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], award = awards[i]; if (!p) continue;

@@ -3,6 +3,7 @@ export const deOnline = {
   // ----- Lobby -----
   'online.title': 'Online',
   'online.create.title': 'Raum erstellen',
+  'online.rewards.none': 'Eigener Modus: derzeit keine XP oder Gold.',
   'online.create.go': 'RAUM ERSTELLEN',
   'online.join.title': 'Code eingeben',
   'online.join.codePlaceholder': 'Code',

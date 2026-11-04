@@ -6,7 +6,7 @@ export const deGame = {
   'hud.point.touches.named': '{name} hat den Ball zu oft berührt',
   'hud.point.touches.you': 'Du hast den Ball zu oft berührt',
   'hud.point.touches.bot': 'Bot hat den Ball zu oft berührt',
-  'hud.setWin': 'SATZ FÜR\n{name}!',
+  'hud.setWin': '{name}\nGEWINNT SATZ {n}',
   'hud.gameWin': '{name}\nGEWINNT!',
   'hud.serve': 'LOS GEHT\'S!',
   'hud.setLine': 'SATZ {n} · SÄTZE {a} : {b}',
@@ -42,4 +42,5 @@ export const deGame = {
   'ball.11': 'Planet Erde',
   'ball.12': 'Smiley',
   'ball.13': 'Donut',
+  'ball.14': 'Wobble Beach',
 } as const;

@@ -5,6 +5,7 @@ import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
 import type { Cloud } from './cloud';
 import type { AccountSaveView, AccountSaveCandidate, AccountSaveSnapshot, AccountSaveActions } from '../ui/context';
+import { requestDeadline } from './request-deadline';
 
 interface Identity { accountId: string; csrfToken: string }
 type Version = AccountSave;
@@ -68,19 +69,17 @@ export function createAccountCloud(d: Deps): AccountCloud {
   async function call(path: string, method = 'GET', body?: unknown): Promise<unknown> {
     if (!session || !token) throw new Error('no account device');
     const identity = session, secret = token, requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
-    const ctl = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
-    const work = async () => {
+    const { res, data } = await requestDeadline(async signal => {
       const res = await d.fetch(`${d.origin}/account/saves${path}`, {
-        method, credentials: 'same-origin', cache: 'no-store', signal: ctl.signal,
+        method, credentials: 'same-origin', cache: 'no-store', signal,
         headers: { Authorization: `Bearer ${secret}`, ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
-      if (res.status === 410 && requestConnection === connection && repo.root().scope === requestScope && repo.root().epoch === requestEpoch) await prepareDeletion();
-      if (!res.ok) throw new ApiError(res.status);
-      return await res.json() as unknown;
-    };
-    try { return await Promise.race([work(), new Promise<never>((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 15_000); })]); }
-    finally { clearTimeout(timer); }
+      return { res, data: res.ok ? await res.json() as unknown : null };
+    }, 15_000);
+    if (res.status === 410 && requestConnection === connection && repo.root().scope === requestScope && repo.root().epoch === requestEpoch) await prepareDeletion();
+    if (!res.ok) throw new ApiError(res.status);
+    return data;
   }
   function showCandidates(remote: Candidates, local: LocalCapture): void {
     candidates = [{ source: 'local', collection: local.collection }, { source: 'device', collection: remote.device.collection }, ...(remote.account ? [{ source: 'account' as const, collection: remote.account.collection }] : [])];
@@ -206,19 +205,17 @@ export function createAccountCloud(d: Deps): AccountCloud {
   async function newDevice(): Promise<void> {
     if (busy || !session) return;
     const identity = session, c = connection; busy = true; changed();
-    const ctl = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const work = async (): Promise<string> => {
-        const res = await d.fetch(`${d.origin}/devices`, { method: 'POST', credentials: 'same-origin', signal: ctl.signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
+      const secret = await requestDeadline(async signal => {
+        const res = await d.fetch(`${d.origin}/devices`, { method: 'POST', credentials: 'same-origin', signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
         if (!res.ok) throw new Error('device registration');
         const raw = await res.json() as { secret?: unknown };
         if (typeof raw.secret !== 'string' || !raw.secret) throw new Error('device response');
         return raw.secret;
-      };
-      const secret = await Promise.race([work(), new Promise<never>((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, 15_000); })]);
+      }, 15_000);
       if (c === connection) { token = secret; reactivating = repo.root().disabled; }
     } catch { if (c === connection) status = 'error'; }
-    finally { clearTimeout(timer); busy = false; changed(); }
+    finally { busy = false; changed(); }
     if (c === connection && token) await refresh();
   }
   async function playAsGuest(): Promise<void> {

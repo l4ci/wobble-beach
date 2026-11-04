@@ -32,7 +32,7 @@ describe('Spieltexte in beiden Sprachen', () => {
 
   it('Overlay- und Statistiktexte: englische Fassung ist nicht länger als die deutsche', () => {
     const cases: [Parameters<typeof t>[0], Record<string, string | number>][] = [
-      ['hud.setWin', { name: 'ANNA' }], ['hud.gameWin', { name: 'ANNA' }], ['hud.serve', {}],
+      ['hud.setWin', { name: 'ANNA', n: 2 }], ['hud.gameWin', { name: 'ANNA' }], ['hud.serve', {}],
       ['hud.setLine', { n: 2, a: 1, b: 0 }], ['hud.stats.longest', { n: 12 }],
       ['hud.stats.smashFault', { a: 1, b: 2, c: 3, d: 4 }], ['hud.stats.streak', { cur: 2, best: 5, level: 'Mittel' }],
     ];
@@ -62,8 +62,10 @@ describe('Spieltexte in beiden Sprachen', () => {
 
   it('Ballnamen wechseln mit der Sprache', () => {
     expect(BALL_STYLES[6].name).toBe('Fußball');
+    expect(BALL_STYLES[14].name).toBe('Wobble Beach');
     setLang('en');
     expect(BALL_STYLES[6].name).toBe('Soccer Ball');
-    expect(BALL_STYLES).toHaveLength(14);
+    expect(BALL_STYLES).toHaveLength(15);
+    expect(BALL_STYLES[14].name).toBe('Wobble Beach');
   });
 });
