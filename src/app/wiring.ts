@@ -321,6 +321,7 @@ export function wire(): Wired {
   const inputApi = attachInput({
     env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt }, app.ui.tiltDenied) },
     touchJump: () => S.touchJump,
+    touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,
     canvas: canvas(),
     menuOpen: menu.menuOpen,

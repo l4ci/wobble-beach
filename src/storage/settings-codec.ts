@@ -16,7 +16,7 @@ export function defaultSettings(): Settings {
     level: 1, setsMode: 1, turbo: false,
     devs: ['auto', 'arrows'],
     playerColor: 'Orange', botColorChoice: 'random',
-    muted: false, vibration: true, touchJump: 'button', tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
+    muted: false, vibration: true, touchJump: 'button', touchFixed: true, touchAutoHide: false, tiltSensitivity: DEFAULT_TILT_SENSITIVITY, purist: false, lang: null,
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     mode: 'bot',
     playerNames: ['', ''],
@@ -50,6 +50,8 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (st.botColorChoice === 'random' || isColor(st.botColorChoice)) out.botColorChoice = st.botColorChoice;
   out.muted = !!st.muted; out.vibration = st.vibration !== false;
   out.touchJump = st.touchJump === 'stick' ? 'stick' : 'button';
+  out.touchFixed = st.touchFixed !== false;
+  out.touchAutoHide = st.touchAutoHide === true;
   out.tiltSensitivity = Number.isInteger(st.tiltSensitivity) && st.tiltSensitivity >= 1 && st.tiltSensitivity <= 10 ? st.tiltSensitivity : DEFAULT_TILT_SENSITIVITY;
   out.purist = st.purist === true;
   out.lang = isLang(st.lang) ? st.lang : null;

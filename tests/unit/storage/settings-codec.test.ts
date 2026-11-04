@@ -114,6 +114,18 @@ describe('touchJump (#131)', () => {
   });
 });
 
+describe('touch layout (#344)', () => {
+  it('defaults: missing fields -> touchFixed true, touchAutoHide false; junk values -> defaults; round-trip', () => {
+    expect(D.touchFixed).toBe(true);
+    expect(D.touchAutoHide).toBe(false);
+    expect(dec({ level: 1 })).toMatchObject({ touchFixed: true, touchAutoHide: false });
+    expect(dec({ touchFixed: 'no', touchAutoHide: 1 })).toMatchObject({ touchFixed: true, touchAutoHide: false });
+    expect(dec({ touchFixed: false, touchAutoHide: true })).toMatchObject({ touchFixed: false, touchAutoHide: true });
+    const s = { ...D, touchFixed: false, touchAutoHide: true };
+    expect(decodeSettings(encodeSettings(s), D)).toMatchObject({ touchFixed: false, touchAutoHide: true });
+  });
+});
+
 describe('mode online (AC-8)', () => {
   it('is never loaded from the settings', () => {
     const d = defaultSettings();

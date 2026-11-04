@@ -42,13 +42,23 @@ export function createSticks(core: InputCore) {
 
     // Stick wandert mit, wenn der Finger weiter zieht als der Ausschlag
     const over = (e.clientX - sd.ox) - dx;
-    if (over !== 0) { sd.ox += over; sticks[si].style.left = clientToCanvas(host.canvas, sd.ox, sd.oy).x + 'px'; }
+    if (over !== 0) {
+      sd.ox += over;
+      if (!fixedLayout()) sticks[si].style.left = clientToCanvas(host.canvas, sd.ox, sd.oy).x + 'px';
+    }
   }
+  /** Fester Anker nur solo; lokales Zwei-Spieler-Splitscreen bleibt schwebend (#344). */
+  function fixedLayout(): boolean { return host.touchLayout().fixed && !host.env.twoHumans(); }
   function beginStick(si: number, e: PointerEvent): void {
     const sd = sides[si];
     sd.stickId = e.pointerId; sd.ox = e.clientX; sd.oy = e.clientY; sd.jumpArmed = true; sd.stickHeld = false; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
-    const point = clientToCanvas(host.canvas, e.clientX, e.clientY);
-    sticks[si].style.left = point.x + 'px'; sticks[si].style.top = point.y + 'px';
+    const fixed = fixedLayout();
+    if (fixed) { sticks[si].style.left = ''; sticks[si].style.top = ''; }   // CSS-Anker gilt; veraltete Koordinaten aus dem Schwebe-Modus entfernen
+    else {
+      const point = clientToCanvas(host.canvas, e.clientX, e.clientY);
+      sticks[si].style.left = point.x + 'px'; sticks[si].style.top = point.y + 'px';
+    }
+    sticks[si].classList.toggle('fixed', fixed);
     sticks[si].classList.toggle('tj-stick', host.touchJump() === 'stick');
     sticks[si].classList.add('active'); stickMove(si, e);
   }

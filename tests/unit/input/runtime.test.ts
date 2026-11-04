@@ -20,7 +20,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   const host = {
     env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => false },
-    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
+    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', touchLayout: () => ({ fixed: false, autoHide: false }), tiltSensitivity: () => 5,
     startOrRestart() {}, pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
