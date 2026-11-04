@@ -14,6 +14,7 @@ import { burstConfetti as fxBurstConfetti } from '../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../fx/gimmicks';
 import { cameraForScreen } from './camera-policy';
 import { view, resize } from '../render/view';
+import { attachViewport } from './viewport';
 import { BALL_STYLES } from '../render/ball-styles';
 import { isNight } from '../data/daytime';
 import { createDebugApi, installDebugHook } from './debug-hook';
@@ -256,9 +257,9 @@ export function wire(): Wired {
     query: {
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
     },
-    actions: { requestTilt: () => inputApi.tilt.request(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
+    actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: (from: SettingsFrom) => settingsScreen.show(from),
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
@@ -290,7 +291,7 @@ export function wire(): Wired {
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
-  const tiltHud = mountTiltHud(() => inputApi.tilt.recalibrate(), () => { void inputApi.tilt.request(); });
+  const tiltHud = mountTiltHud(() => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
   const quickBar = mountOnlineQuickBar(uiCtx);
@@ -341,7 +342,7 @@ export function wire(): Wired {
       tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
     },
   });
-  addEventListener('resize', createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
+  attachViewport(createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
   // A friend's link: the room waits; without a profile the onboarding comes first (its button runs before this listener).
   let pendingRoom: string | null = null;
   function joinRoom(code: string): void {
