@@ -7,7 +7,7 @@ import type { Sticks } from './stick';
 import { mkSide, sourceInputs, type InputCore } from './types';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
-const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud';
+const UI_AREAS = '#app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud';
 
 export const look = { x: 400, y: 200 };
 
@@ -34,7 +34,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
     // Non-menu overlays own their whole target area, including blank space around controls.
-    if (tg.closest('#tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud')) return;
+    if (tg.closest('#app-controls, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud')) return;
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus

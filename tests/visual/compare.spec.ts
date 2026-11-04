@@ -5,10 +5,9 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
-import { waitForPageState } from './wait-for-state';
+import { waitForBuildBoot, waitForPageState } from './wait-for-state';
 
 const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
-const OUT = join(import.meta.dirname, '__out__');
 const LEGACY = '/legacy/Wobble%20Beach.html';
 const BUILD = '/dist/index.html';
 const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
@@ -42,12 +41,13 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
-    if (url.startsWith(BUILD)) {   // the app boots asynchronously: wait for the hook before pinning
-      await waitForPageState(page, () => !!window.__wbDebug, info.timeout);
+    if (url.startsWith(BUILD)) {   // Async storage boot must finish before the frozen clock advances.
+      await waitForBuildBoot(page, info.timeout);
       await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
+    } else {
+      // The frozen legacy initializes synchronously before queuing its loop.
+      await waitForPageState(page, () => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, info.timeout);
     }
-    // game script has queued its first rAF once it ran
-    await waitForPageState(page, () => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, info.timeout);
     await page.evaluate(() => window.__tick(5));
     await s.run(page);
     // CSS animations (.fly etc.) must not depend on wall-clock time
@@ -71,7 +71,7 @@ const REFS = join(import.meta.dirname, '__refs__');
 
 for (const s of SCENARIOS) {
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
-    const dir = join(OUT, s.name);
+    const dir = info.outputPath('pixels');
     await mkdir(dir, { recursive: true });
     let expected: Buffer;
     let build: Buffer;

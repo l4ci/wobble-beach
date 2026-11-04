@@ -43,7 +43,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.reload();
   await page.fill('#ob-name', 'Inputs');
   await page.click('#ob-go');
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   const picker = page.locator('#c-devs');
   await expect(picker.locator('.chip.on')).toHaveCount(4);
   await expect(picker).not.toContainText('Alle Geräte');
@@ -52,14 +52,14 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.evaluate(() => { const id = localStorage.getItem('bv.activeProfile'); return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id]; })).toEqual(['wasd', 'arrows', 'gamepad']);
   await page.reload();
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(picker.locator('.chip.on')).toHaveCount(3);
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'false');
   await page.click('#m-settings-back');
   await page.click('#m-profile1');
   await page.locator('#pf-switch').getByRole('button', { name: '+ Neu', exact: true }).click();
   await page.click('#pf-back');
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(picker.locator('.chip.on')).toHaveCount(4);
   for (const name of [/Maus/, /WASD/, /Gamepad/]) await picker.getByRole('button', { name }).click();
   await expect(picker.locator('.chip.on')).toHaveCount(1);
@@ -69,7 +69,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.click('#m-profile1');
   await page.locator('#pf-switch').getByRole('button', { name: '👤 Inputs', exact: true }).click();
   await page.click('#pf-back');
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(picker.locator('.chip.on')).toHaveCount(3);
 });
 
@@ -104,7 +104,7 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.reload();
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(4);
 });
 
@@ -114,8 +114,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  // Keep the original four icons (including the hidden shop) independent of admin access.
-  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(4);
+  // Keep the three dock icons (including the hidden shop) independent of admin access.
+  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(3);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
@@ -124,13 +124,13 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.click('#ob-go');
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toBeHidden();
-  await expect(dock.locator('button:visible > svg')).toHaveCount(3);
+  await expect(dock.locator('button:visible > svg')).toHaveCount(2);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(inventory).toHaveAttribute('title', 'Inventar');
   await expect(inventory).toHaveCSS('opacity', '1');
 
   const names = async (labels: readonly string[]) => {
-    for (const [index, id] of ['m-settings1', 'm-inv1', 'm-shop1', 'm-ach1'].entries()) {
+    for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-ach1'].entries()) {
       const button = page.locator(`#${id}`);
       // The shop stays hidden, but its translated name is ready for its eventual return.
       await expect(button).toHaveAttribute('aria-label', labels[index]!);
@@ -141,7 +141,7 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
     await expect(page.locator('#m-shop1')).toBeHidden();
   };
   await names(['Einstellungen', 'Inventar', 'Shop', 'Erfolge']);
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
@@ -159,10 +159,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   expect(shapes.length).toBeGreaterThanOrEqual(4);
   for (const shape of shapes) expect(shape).toEqual({ stroke: 'rgb(189, 55, 71)', fill: 'none' });
 
-  await page.locator('#m-settings1').focus();
+  await inventory.focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await page.keyboard.press(tab);
-  await expect(inventory).toBeFocused();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-ach1')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -179,7 +177,7 @@ test.describe('language', () => {
     await page.fill('#ob-name', 'Queued language');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.evaluate(() => new Promise<void>(acquired => {
       void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(release => {
@@ -210,7 +208,7 @@ test.describe('language', () => {
     await page.fill('#ob-name', 'Lang');
     await page.click('#ob-go');
     await shown(page, '#m-step1');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.locator('.chip', { hasText: 'Deutsch' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
@@ -265,7 +263,7 @@ test.describe('language switch reaches hidden screens', () => {
     await press('#menubtn');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Spiel beenden');
-    await page.click('#p-settings');
+    await page.click('#settings-button');
     await page.locator('#c-lang .chip', { hasText: 'English' }).click();
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
@@ -285,7 +283,7 @@ test.describe('language switch reaches hidden screens', () => {
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
-    await page.click('#p-settings');
+    await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.locator('.chip', { hasText: 'English' }).click();
     await page.click('#m-settings-back');
@@ -301,7 +299,7 @@ test.describe('language switch reaches hidden screens', () => {
     await page.click('#ob-go');
     await shown(page, '#m-step1');
     const before = await page.locator('#m-inv1').getAttribute('title');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.locator('.chip', { hasText: 'English' }).click();
     await page.click('#m-settings-back');
@@ -331,7 +329,7 @@ test.describe('smoke', () => {
     // Escape -> pause -> settings -> toggle sound -> back
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
-    await page.click('#p-settings');
+    await page.click('#settings-button');
     await shown(page, '#m-settings');
     const muted = page.locator('#c-sound .chip', { hasText: 'Aus' });
     await muted.click();
@@ -443,7 +441,7 @@ test.describe('menu motion', () => {
   test('a return to the menu flies in shorter than a first open @desktop', async ({ page }) => {
     await startMenu(page);
     expect((await firstFly(page, '#m-step1')).duration).toBe('0.5s');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await shown(page, '#m-settings');
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
@@ -494,7 +492,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'false');
   await page.fill('#ob-name', 'Mobile Inputs');
   await page.click('#ob-go');
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await expect(page.locator('#c-devs .chip.on')).toHaveCount(2);
   await expect(page.locator('#c-devs').getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
@@ -527,7 +525,7 @@ for (const available of [true, false]) {
     }
     await page.fill('#ob-name', 'Tilt');
     await page.click('#ob-go');
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await check('6');
     if (available) {
       await tiltNumber(page).fill('8');
@@ -543,7 +541,7 @@ for (const available of [true, false]) {
     await page.locator('#pf-switch .chip', { hasText: 'Tilt' }).click();
     await page.click('#pf-back');
     await page.reload();
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await check('8');
     await page.click('#m-settings-back');
     await page.click('#m-playbig');
@@ -593,7 +591,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   expect(defaultMovement).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__tick(1));
-  await page.click('#p-settings');
+  await page.click('#settings-button');
   await tiltNumber(page).fill('10');
   await page.click('#m-settings-back');
   await shown(page, '#m-pause');

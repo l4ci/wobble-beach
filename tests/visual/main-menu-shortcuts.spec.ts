@@ -72,12 +72,12 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#m-ach1')).toBeFocused();
 
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await page.locator('#c-purist .chip').nth(1).click();
   await page.click('#m-settings-back');
   await expect(shop).toBeHidden();
   await expect(page.locator('#m-inv1')).toBeHidden();
-  await page.click('#m-settings1');
+  await page.click('#settings-button');
   await page.locator('#c-purist .chip').first().click();
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');

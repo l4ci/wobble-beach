@@ -42,6 +42,8 @@ export interface FrameDeps {
   /** Confirmed semantic result, refreshed even while simulation is held. */
   renderMatchStatus?(): void;
   renderOnlineOverlays(): void;
+  /** Visible toolbar bounds in app-local CSS pixels, cached by the UI adapter. */
+  hudObstruction?(): Scene['hudObstruction'];
   ctx: CanvasRenderingContext2D;
   now?: () => number;
 }
@@ -76,7 +78,7 @@ export function createFrame(d: FrameDeps) {
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },
-      hud,
+      hud, hudObstruction: d.hudObstruction?.(),
       names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
     };

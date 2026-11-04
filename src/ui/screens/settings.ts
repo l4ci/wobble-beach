@@ -1,10 +1,11 @@
 import { inputSelectionChips } from '../components/input-selection';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
-import type { UiContext, SettingsFrom } from '../context';
+import type { UiContext } from '../context';
+import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef } from '../router';
 import type { FxFlags, TouchJump } from '../../config/types';
 import { audio } from '../../audio/context';
-import { $, replay } from '../dom';
+import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { chips } from '../components/chips';
 import { insertCard, type ScreenHandle } from './types';
@@ -45,7 +46,12 @@ const HTML = `<div id="m-settings" class="cv" hidden>
 
 export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
 
-export interface SettingsHandle extends ScreenHandle { show(from: SettingsFrom): void }
+export interface SettingsHandle extends ScreenHandle {
+  show(from: SettingsReturnTarget): void;
+  target(): SettingsReturnTarget | null;
+  retarget(from: SettingsReturnTarget): void;
+  clear(): void;
+}
 
 export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
@@ -54,7 +60,8 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     el.querySelector('.actions')!.insertAdjacentHTML('afterbegin', '<button id="m-settings-account" data-i18n="account.title"></button>');
     $('m-settings-account').addEventListener('click', () => ctx.account?.open());
   }
-  let settingsFrom: SettingsFrom = 'step1';
+  let settingsFrom: SettingsReturnTarget | null = null;
+  let focusOrigin: HTMLElement | null = null;
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   const calibrate = $('settings-tilt-calibrate') as HTMLButtonElement;
   calibrate.addEventListener('click', () => {
@@ -96,16 +103,25 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
     }
   }
-  function show(from: SettingsFrom): void {
-    settingsFrom = from; ctx.router.show('m-settings'); renderSettings();
+  function show(from: SettingsReturnTarget): void {
+    settingsFrom = from;
+    focusOrigin = document.activeElement as HTMLElement | null;
+    ctx.router.show('m-settings'); renderSettings();
+    el.querySelector<HTMLElement>('button:not([disabled])')?.focus();
   }
   function settingsBack(): void {
-    // Online pauses leave the simulation phase untouched (it is part of the checksum).
-    if (settingsFrom === 'pause' || ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); }
-    else if (settingsFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
-    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); }
+    const target = settingsFrom, origin = focusOrigin;
+    if (!target) return;
+    a.returnFromSettings(target);
+    if (target.kind === 'pause' && !$('m-pause').hidden) $('p-resume').focus();
+    else if (origin?.isConnected && origin !== document.body && origin.getClientRects().length) origin.focus();
+    else document.getElementById('settings-button')?.focus();
   }
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
-  return { el, def: SETTINGS_DEF, render: renderSettings, show };
+  return { el, def: SETTINGS_DEF, render: renderSettings, show,
+    target: () => settingsFrom,
+    retarget: from => { settingsFrom = from; },
+    clear: () => { settingsFrom = null; focusOrigin = null; },
+  };
 }

@@ -2,29 +2,42 @@ import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { IDLE_FRAME } from '../../src/net/lockstep';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
-import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
+import { signalingUrl, test } from './signaling';
 
-// The built app, twice, over a real WebRTC link and the local signaling server (see playwright.config.ts).
-const SIGNAL = `ws://127.0.0.1:${process.env.SIGNAL_PORT ?? 3175}/signal`;
-const APP = `/dist/index.html?wbdebug=1&wbsignal=${encodeURIComponent(SIGNAL)}`;
+// The built app, twice, over a real WebRTC link and a fresh test-scoped signaling server.
+type Build = 'dist' | 'dist-cloud';
+const appUrl = (build: Build = 'dist') => `/${build}/index.html?wbdebug=1&wbsignal=${encodeURIComponent(signalingUrl())}`;
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
 
 interface Side { page: Page; errors: string[] }
 
-/** Contexts `openApp` made; closed after each test, or a page still searching would pair with the next test's quick match. */
+/** Contexts `openApp` made; close them before the test-scoped signaling server shuts down. */
 const opened: BrowserContext[] = [];
 test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
 
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
-async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}): Promise<Side> {
+async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist'): Promise<Side> {
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   opened.push(context);
   const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
-  const errors = collectErrors(page);
-  await page.goto(APP);
+  const errors: string[] = build === 'dist-cloud' ? [] : collectErrors(page);
+  if (build === 'dist-cloud') {
+    page.on('pageerror', error => errors.push(`pageerror: ${error.stack ?? error.message}`));
+    page.on('console', message => {
+      // The guest identity query intentionally returns 401; retain every other console error.
+      const guest401 = message.location().url.endsWith('/api/account') && message.text().includes('401');
+      if (message.type() === 'error' && !guest401) errors.push(`console.error: ${message.text()}`);
+    });
+    // Keep the real Account screen enabled while these peers remain local guests.
+    await page.route('**/api/**', route => route.fulfill({
+      status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
+    }));
+  }
+  await page.goto(appUrl(build));
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await shown(page, '#m-onboard');
@@ -32,6 +45,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await page.locator('#ob-color .chip').nth(nth).click();
   await page.click('#ob-go');
   await shown(page, '#m-step1');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
   return { page, errors };
 }
 const openLobby = async (page: Page) => {
@@ -74,8 +88,8 @@ test.describe('online duel in the app', () => {
     return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
   });
   const advanceBoth = (pages: Page[], milliseconds: number) => Promise.all(pages.map(p => p.clock.runFor(milliseconds)));
-  async function pauseMatch(browser: Browser, kind: 'code' | 'quick'): Promise<[Side, Side]> {
-    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+  async function pauseMatch(browser: Browser, kind: 'code' | 'quick', build: Build = 'dist'): Promise<[Side, Side]> {
+    const a = await openApp(browser, 'Anna', 0, {}, build), b = await openApp(browser, 'Ben', 3, {}, build);
     // Install before starting: performance.now remains monotonic throughout the match.
     for (const p of [a.page, b.page]) await p.clock.install();
     if (kind === 'code') {
@@ -155,6 +169,185 @@ test.describe('online duel in the app', () => {
     });
   }
 
+  test('272 Settings on both peers releases only the local pause and preserves confirmed state', async ({ browser }) => {
+    const [a, b] = await runningMatch(browser);
+    const before = await Promise.all([a.page, b.page].map(storedResult));
+    await a.page.click('#settings-button');
+    await shown(a.page, '#m-settings');
+    await expect.poll(() => phase(b.page)).toBe('paused-remote');
+    // Opening from an opponent's pause must acquire this peer's own pause intent.
+    await b.page.click('#settings-button');
+    for (const p of [a.page, b.page]) {
+      await shown(p, '#m-settings');
+      await expect.poll(() => phase(p)).toBe('paused-local');
+      await expect.poll(() => p.evaluate(() => {
+        const note = document.getElementById('online-pause')!.getBoundingClientRect();
+        const card = document.getElementById('cardwrap')!.getBoundingClientRect();
+        return note.bottom <= card.top;
+      }), { message: 'The live pause budget must stay above the Settings card' }).toBe(true);
+      await p.click('#m-settings-back');
+      await shown(p, '#m-pause');
+      await expect.poll(() => phase(p)).toBe('paused-local');
+    }
+    await a.page.click('#p-resume');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await expect.poll(() => phase(b.page)).toBe('paused-local');
+    const held = await ticks(a.page);
+    await a.page.waitForTimeout(500);
+    expect((await ticks(a.page)) - held).toBeLessThan(HOLD_SLACK);
+    await b.page.click('#p-resume');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    const checkpoint = Math.ceil((held + 90) / 300) * 300 - 1;
+    for (const p of [a.page, b.page]) await expect.poll(() => checksumAt(p, checkpoint), { timeout: 30_000 }).not.toBeNull();
+    expect(await checksumAt(a.page, checkpoint)).toBe(await checksumAt(b.page, checkpoint));
+    expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  const endIsHitTarget = async (page: Page) => {
+    await expect(page.locator('#oe-rematch')).toBeVisible();
+    expect(await page.locator('#oe-rematch').evaluate(button => {
+      const r = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+  };
+
+  test('272 Settings reopen consumes the normal deadline and timeout dismisses the editor exactly once', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    const before = await Promise.all([a.page, b.page].map(storedResult));
+    await b.page.click('#settings-button');
+    await shown(b.page, '#m-settings');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await advanceBoth([a.page, b.page], 5000);
+    await expect(b.page.locator('#op-note')).toContainText(/Dein Pausenkonto: 2[45] s/);
+    await b.page.click('#m-settings-back');
+    await shown(b.page, '#m-pause');
+    await b.page.click('#settings-button');
+    await shown(b.page, '#m-settings');
+    // A duplicate activation cannot capture Settings as its own return destination.
+    await b.page.locator('#settings-button').evaluate(button => (button as HTMLButtonElement).click());
+    await b.page.click('#m-settings-back');
+    await shown(b.page, '#m-pause');
+    await expect.poll(() => phase(b.page)).toBe('paused-local');
+    await b.page.click('#settings-button');
+    await shown(b.page, '#m-settings');
+    await advanceBoth([a.page, b.page], 10_100);
+    for (const p of [a.page, b.page]) {
+      await expect.poll(() => phase(p)).toBe('ended');
+      await expect(p.locator('#m-settings')).toBeHidden();
+      await expect(p.locator('#menu')).toHaveClass(/hidden/);
+      await endIsHitTarget(p);
+    }
+    expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+    await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('272 eligible remote end dismisses nested Account without extra awards', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code', 'dist-cloud');
+    for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([1, 0]));
+    const before = await Promise.all([a.page, b.page].map(storedResult));
+    await b.page.click('#settings-button');
+    await shown(b.page, '#m-settings');
+    await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await b.page.click('#m-settings-account');
+    await shown(b.page, '#m-account');
+    await b.page.click('#account-back');
+    await shown(b.page, '#m-settings');
+    await b.page.click('#m-settings-account');
+    await shown(b.page, '#m-account');
+    await advanceBoth([a.page, b.page], 30_100);
+    await expect(a.page.locator('#op-end')).toBeVisible();
+    await a.page.click('#op-end');
+    for (const p of [a.page, b.page]) {
+      await expect.poll(() => phase(p)).toBe('ended');
+      await expect(p.locator('#m-settings')).toBeHidden();
+      await expect(p.locator('#m-account')).toBeHidden();
+      await endIsHitTarget(p);
+    }
+    const after = before.map((stats, i) => ({ ...stats, games: stats.games + 1, wins: stats.wins + Number(i === 0), losses: stats.losses + Number(i === 1) }));
+    expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(after);
+    await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(after);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  for (const kind of ['code', 'quick'] as const) {
+    test(`272 ${kind} start while Settings is open retains the editor and establishes local pause`, async ({ browser }) => {
+      const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+      const before = await Promise.all([a.page, b.page].map(storedResult));
+      let room: string;
+      if (kind === 'code') {
+        room = await pair(a, b, turboBo3);
+        await b.page.click('#settings-button');
+        await shown(b.page, '#m-settings');
+        await a.page.click('#os-start');
+      } else {
+        await openLobby(b.page); await b.page.click('#ol-quick');
+        await expect(b.page.locator('#os-title')).toHaveText('Suche Gegner …');
+        room = await b.page.evaluate(() => window.__wbDebug!.online.code);
+        await b.page.click('#settings-button');
+        await shown(b.page, '#m-settings');
+        await openLobby(a.page); await a.page.click('#ol-quick');
+      }
+      await expect.poll(() => phase(b.page), { timeout: 20_000 }).toBe('paused-local');
+      await expect.poll(() => phase(a.page)).toBe('paused-remote');
+      await shown(b.page, '#m-settings');
+      if (kind === 'code') expect(await b.page.evaluate(() => window.__wbDebug!.online.code)).toBe(room);
+      await b.page.click('#m-settings-back');
+      await shown(b.page, '#m-pause');
+      await expect.poll(() => phase(b.page)).toBe('paused-local');
+      await b.page.click('#p-resume');
+      for (const p of [a.page, b.page]) {
+        await expect.poll(() => phase(p)).toBe('playing');
+        await expect.poll(() => checksumAt(p, 299), { timeout: 20_000 }).not.toBeNull();
+      }
+      expect(await checksumAt(a.page, 299)).toBe(await checksumAt(b.page, 299));
+      expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+  }
+
+  test('272 Settings preserves the online lobby draft and the paired room', async ({ browser }) => {
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+    const controls = await a.page.evaluate(() => {
+      const legacy = [...document.querySelectorAll<HTMLElement>('#m-settings1,#m-settings2,#p-settings')];
+      const shared = [...document.querySelectorAll<HTMLElement>('#settings-button')];
+      const visible = [...legacy, ...shared].flatMap(button => {
+        const r = button.getBoundingClientRect();
+        return r.width && r.height ? [{ id: button.id, x: r.x, y: r.y, width: r.width, height: r.height }] : [];
+      });
+      return { legacy: legacy.length, shared: shared.length, visible };
+    });
+    console.log(`272 Settings controls on main: ${JSON.stringify(controls)}`);
+    await openLobby(a.page);
+    await a.page.fill('#ol-code', 'AB');
+    await expect(a.page.locator('#settings-button')).toBeVisible();
+    await turboBo3(a.page);
+    await a.page.click('#settings-button');
+    await shown(a.page, '#m-settings');
+    await a.page.click('#m-settings-back');
+    await shown(a.page, '#m-online');
+    await expect(a.page.locator('#ol-code')).toHaveValue('AB');
+    await expect(a.page.locator('#ol-speed .chip.on')).toContainText('Turbo');
+    await expect(a.page.locator('#ol-sets .chip.on')).toHaveText('Best of 3');
+    const room = await pair(a, b, async () => {});
+    const players = await b.page.locator('#os-players').textContent();
+    await b.page.click('#settings-button');
+    await shown(b.page, '#m-settings');
+    await b.page.click('#m-settings-back');
+    await shown(b.page, '#m-online-status');
+    await expect(b.page.locator('#os-title')).toHaveText('Match gefunden');
+    expect(await b.page.evaluate(() => window.__wbDebug!.online.code)).toBe(room);
+    expect(await b.page.locator('#os-players').textContent()).toBe(players);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('222 disconnected end offers a new room and preserves the unscored reason', async ({ browser }) => {
     const [a, b] = await pauseMatch(browser, 'code');
     const before = await storedResult(a.page);
@@ -224,7 +417,7 @@ test.describe('online duel in the app', () => {
       ws.addEventListener('open', () => ws.send(JSON.stringify({ t: 'join', code: c })));
       ws.addEventListener('message', () => resolve(), { once: true });
       (window as unknown as { __idle: WebSocket }).__idle = ws;
-    }), [SIGNAL, code]);
+    }), [signalingUrl(), code]);
     await openLobby(c.page);
     await c.page.fill('#ol-code', code);
     await c.page.click('#ol-join');
@@ -455,7 +648,7 @@ test.describe('online duel in the app', () => {
     const [a, b] = await runningMatch(browser);
     await b.page.keyboard.press('Escape');
     await shown(b.page, '#m-pause');
-    await b.page.click('#p-settings');
+    await b.page.click('#settings-button');
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(b.page)).toBe('paused-local');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
@@ -723,9 +916,9 @@ test.describe('online duel in the app', () => {
       opened.push(context);
       const page = await context.newPage();
       const errors = collectErrors(page);
-      await page.goto(`${APP}&room=${code}`);
+      await page.goto(`${appUrl()}&room=${code}`);
       await page.evaluate(() => localStorage.clear());
-      await page.goto(`${APP}&room=${code}`);
+      await page.goto(`${appUrl()}&room=${code}`);
       await shown(page, '#m-onboard');
       expect(page.url()).toContain(`room=${code}`);
       await page.fill('#ob-name', 'Ben');

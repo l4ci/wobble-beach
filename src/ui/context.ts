@@ -1,6 +1,7 @@
 import type { AdminStats } from '../../packages/shared';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
+import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
 import { $ } from './dom';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
@@ -96,7 +97,6 @@ export interface OnlineView {
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
-export type SettingsFrom = 'step1' | 'step2' | 'pause';
 
 /** Online flow (app/online-service.ts). The screens only call these and read `query.online`. */
 export interface OnlineActions {
@@ -129,7 +129,8 @@ export interface UiActions {
   applyBallChoice(v: number | 'random'): void;
   applyModeDefaults(): void;
   showProfile(from: ProfileFrom, tab?: string): void;
-  showSettings(from: SettingsFrom): void;
+  showSettings(): void;
+  returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */

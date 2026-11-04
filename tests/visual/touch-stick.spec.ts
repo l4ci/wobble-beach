@@ -79,7 +79,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   await pointer(page, 'pointerdown', 110, 500);
   await pointer(page, 'pointerup', 110, 500);
   await page.click('#menubtn');
-  await page.click('#p-settings');
+  await page.click('#settings-button');
   await page.locator('#c-tj .chip').first().click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');

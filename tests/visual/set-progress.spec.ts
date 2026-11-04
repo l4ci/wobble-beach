@@ -82,8 +82,16 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
         expect(name.x).toBeGreaterThanOrEqual(0); expect(name.right).toBeLessThanOrEqual(width);
         expect(name.y).toBeGreaterThan(scoreBottom); expect(name.bottom).toBeLessThan(height);
       }
-      const menu = await page.locator('#menubtn').boundingBox();
-      if (menu) for (const d of paints.diamonds) expect(d.right < menu.x || d.x > menu.x + menu.width || d.bottom < menu.y || d.y > menu.y + menu.height).toBe(true);
+      for (const id of ['menubtn', 'settings-button']) {
+        const control = await page.locator(`#${id}`).boundingBox();
+        if (!control) continue;
+        expect(control.width).toBeGreaterThanOrEqual(44);
+        expect(control.height).toBeGreaterThanOrEqual(44);
+        for (const d of paints.diamonds) {
+          expect(d.right < control.x || d.x > control.x + control.width || d.bottom < control.y || d.y > control.y + control.height,
+            `${label}: diamond ${JSON.stringify(d)} overlaps ${id} ${JSON.stringify(control)}`).toBe(true);
+        }
+      }
       const glyphs = paints.ink.filter(p => p.text === '1' || p.text === '2');
       for (let i = 0; i < history.length; i++) {
         const d = paints.diamonds[i], winner = history[i][0] > history[i][1] ? '1' : '2';

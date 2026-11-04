@@ -53,3 +53,8 @@
   #online-pause #op-end[hidden]{display:none}
   #oe-rematch[hidden]{display:none}
   #oe-newroom[hidden]{display:none}
+
+  /* The live pause budget stays above the editor and never covers its controls. */
+  body.settings-online-pause #online-pause{top:max(68px,calc(env(safe-area-inset-top) + 68px));font-size:14px;line-height:1.35;max-width:min(680px,calc(100% - 48px));box-sizing:border-box}
+  body.settings-online-pause #menu:has(.cv:not([hidden])){padding-top:calc(var(--settings-pause-height,72px) + max(80px,calc(env(safe-area-inset-top) + 80px)));box-sizing:border-box}
+  body.settings-online-pause .cardwrap{max-height:calc(var(--app-height,100dvh) - var(--settings-pause-height,72px) - max(104px,calc(env(safe-area-inset-top) + 104px)))}
