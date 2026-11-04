@@ -148,7 +148,9 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   expect(states.map(s => s.rows)).toEqual([1, 2, 3, 4, 5]);
   expect(states[3].sets).toEqual([2, 2]);
   expect(states[4]).toMatchObject({ phase: 'over', sets: [3, 2], rows: 5, gold: 70, games: 1, wins: 1, streak: 1 });
-  await paintedFits(page, lang === 'de' ? 'SATZ 5 · SÄTZE 3 : 2' : 'SET 5 · SETS 3 : 2');
+  // #286 replaced the "SATZ n · SÄTZE a : b" line with set diamonds; set-progress.spec.ts covers
+  // the five-slot Bo5 layout (fifth-final). Here: the completed result paints no text set line.
+  expect(await page.evaluate(() => { window.__bo5Text = []; window.__tick(1); return window.__bo5Text.some(p => /(?:SATZ|SET) [0-9] ·/.test(p.text)); })).toBe(false);
   await expect(page.locator('#gameover .award .gold')).toHaveText(lang === 'de' ? '+70 Gold' : '+70 gold');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').gold)).toBe(70);
   await finishAnimations(page);
