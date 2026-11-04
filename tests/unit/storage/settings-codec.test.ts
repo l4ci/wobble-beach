@@ -58,7 +58,8 @@ describe('decodeSettings', () => {
     expect(decodeTourPlayers(JSON.stringify([{ name: 'A', color: 'Navy' }, { name: 'B', color: 'Magenta' }]))!.map(p => p.color)).toEqual(['Navy', 'Orange']);
   });
   it('validates ballChoice, colors, mode, fx', () => {
-    expect(dec({ ballChoice: 14 }).ballChoice).toBe('random');
+    expect(dec({ ballChoice: 14 }).ballChoice).toBe(14);
+    expect(dec({ ballChoice: 15 }).ballChoice).toBe('random');
     expect(dec({ ballChoice: 1.5 }).ballChoice).toBe('random');
     for (const i of [6, 13]) expect(dec({ ballChoice: i }).ballChoice).toBe(i);
     expect(dec({ ballChoice: -1 }).ballChoice).toBe('random');

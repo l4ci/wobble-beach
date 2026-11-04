@@ -1,3 +1,4 @@
+import { LOGO_BALL_STYLE } from '../config/constants';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -24,7 +25,7 @@ import { customOn, effSets } from '../config/rules';
 import { onlineProfileAt } from '../game/online';
 import { equip, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
-import { reportSave, saveProfile, saveStatsOf } from './persistence';
+import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -47,15 +48,17 @@ export function setInputs(selection: InputSelection, id: string | null = S.profi
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
-  S.profile = p as Profile; saveProfile(); applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
+  S.profile = p as Profile; saveProfile();
+  if (p) applyBallChoice(p.ball);   // explicit activation restores this profile, including random
+  applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
 export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), country: (S.profile as Profile).country });
-  S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: LOGO_BALL_STYLE, country: (S.profile as Profile).country });
+  S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); void saveSettings(); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
 export function deleteActiveProfile(): Profile {
@@ -69,10 +72,10 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: 'random', country: d.country });
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: LOGO_BALL_STYLE, country: d.country });
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
-  applyProfileToPlayer1(); applyColors(true);
+  applyBallChoice(S.profile.ball); void saveSettings(); applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
 export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);

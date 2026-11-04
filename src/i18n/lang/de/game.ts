@@ -42,4 +42,5 @@ export const deGame = {
   'ball.11': 'Planet Erde',
   'ball.12': 'Smiley',
   'ball.13': 'Donut',
+  'ball.14': 'Wobble Beach',
 } as const;
