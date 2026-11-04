@@ -32,24 +32,41 @@ async function readable(page: Page, selector: string): Promise<void> {
 
 async function homeCopyClear(page: Page): Promise<void> {
   const geometry = await page.locator('#m-main-tagline').evaluate(el => {
-    const copy = el.getBoundingClientRect();
+    const overlaps = (selector: string) => {
+      const copy = el.getBoundingClientRect();
+      return [...document.querySelectorAll(selector)].flatMap(target => {
+        const r = target.getBoundingClientRect();
+        return !r.width || !r.height || copy.right <= r.left || copy.left >= r.right || copy.bottom <= r.top || copy.top >= r.bottom ? [] : [{ target: target.id || target.textContent, copy: copy.toJSON(), targetBounds: r.toJSON() }];
+      });
+    };
+    const buttonOverlaps = overlaps('#m-step1 button');
+    // The common tilt makes screen-aligned rectangles overlap even when their
+    // rotated boxes are separate. Compare logo/copy in their shared local frame.
+    const brand = el.parentElement!;
+    const transform = brand.style.getPropertyValue('transform');
+    const priority = brand.style.getPropertyPriority('transform');
+    brand.style.setProperty('transform', 'none', 'important');
+    let logoOverlaps: ReturnType<typeof overlaps>;
+    try {
+      logoOverlaps = overlaps('#m-step1 .logo .L, #m-logo-ball');
+    } finally {
+      if (transform) brand.style.setProperty('transform', transform, priority);
+      else brand.style.removeProperty('transform');
+    }
     const ball = document.getElementById('m-logo-ball')!;
     const style = getComputedStyle(ball);
     const b = ball.getBoundingClientRect();
     const w = ball.previousElementSibling!.getBoundingClientRect();
     const next = ball.nextElementSibling!.getBoundingClientRect();
-    const overlaps = [...document.querySelectorAll('#m-step1 button, #m-step1 .logo .L, #m-logo-ball')].flatMap(target => {
-      const r = target.getBoundingClientRect();
-      return !r.width || !r.height || copy.right <= r.left || copy.left >= r.right || copy.bottom <= r.top || copy.top >= r.bottom ? [] : [target.id || target.textContent];
-    });
     return { ballEm: parseFloat(style.width) / parseFloat(style.fontSize),
-      overlapsW: b.left < w.right, overlapsB: b.right > next.left, overlaps };
+      overlapsW: b.left < w.right, overlapsB: b.right > next.left, buttonOverlaps, logoOverlaps };
   });
   // Preserve #303's 150% ball while keeping every translated tagline clear.
   expect(geometry.ballEm).toBeCloseTo(1.23, 2);
   expect(geometry.overlapsW).toBe(true);
   expect(geometry.overlapsB).toBe(true);
-  expect(geometry.overlaps).toEqual([]);
+  expect(geometry.buttonOverlaps).toEqual([]);
+  expect(geometry.logoOverlaps).toEqual([]);
 }
 
 for (const [random, en, de] of [
