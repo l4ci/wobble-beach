@@ -3,6 +3,7 @@ import type { Device } from '../../config/types';
 import type { UiContext } from '../context';
 import type { ChipOption } from './chips';
 import { t } from '../../i18n';
+import { canAssignInput } from '../../profile/player-slots';
 
 /** Die Zeiger-Chips „Touch“ und (wo der Sensor existiert) „Neigung“. */
 export function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = true): ChipOption<Device>[] {
@@ -34,5 +35,9 @@ export function deviceOptions(ctx: UiContext, _i: number): ChipOption<Device>[] 
   opts.push(...touchOptions(ctx, ctx.session.mode !== '2p'));
   const selected = ctx.session.devs[_i];
   if (selected !== 'auto' && !opts.some(o => o.value === selected)) opts.push({ value: selected, label: DEV_LABEL[selected], disabled: true });
+  if (ctx.session.mode === '2p') {
+    const env = { ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: true };
+    for (const option of opts) option.disabled = !canAssignInput(option.value, ctx.session.devs[1 - _i], env);
+  }
   return opts;
 }
