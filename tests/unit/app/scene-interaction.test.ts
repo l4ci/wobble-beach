@@ -146,3 +146,29 @@ describe('WardrobeCamera', () => {
   });
 
 });
+
+
+describe('painted kite string interaction', () => {
+  it('uses touch precision in CSS pixels through the current camera transform', async () => {
+    const { view, setFit, applyCamera } = await import('../../../src/render/view');
+    setFit(1280, 800, 2);
+    applyCamera({ x: 500, y: 280, zoom: 1.6, ax: 0.55, ay: 0.45 });
+    const fxState = createFxState(), secret = vi.fn();
+    const kite = { type: 'kite' as const, dir: 1, x: 590, y: 120, t: 0, v: 0.6, col: ['red', 'gold'], done: false };
+    fxState.gimmicks.push(kite);
+    const scene = createSceneInteraction({ view,
+      fx: { gimmicks: true, particles: false, sea: true, sun: false, clouds: false, shadows: false, fps: false },
+      fxState, rng: seededRng(9), session: { profile: null, ballR: 20, daytime: 'noon', purist: false },
+      match: { phase: 'menu', ball: { x: 50, y: 50 } }, blobs: [], gimmicks: fxState.gimmicks,
+      clouds: [], menuOpen: () => true, secret,
+    });
+    // Independently evaluated B(.5) for (590,130), (500,310), (400,438).
+    const cx = view.ox + 497.5 * view.s + 9, cy = view.oy + 297 * view.s;
+    scene.sceneFxAt(cx, cy, true, 'mouse');
+    expect(kite).not.toHaveProperty('cut');
+    scene.sceneFxAt(cx, cy, true, 'touch');
+    expect(kite).toHaveProperty('cut');
+    expect(secret).not.toHaveBeenCalled();
+    setFit(800, 600, 1);
+  });
+});

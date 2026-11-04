@@ -14,7 +14,7 @@ import { setCameraTarget, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_
 
 /** Was Klicks in die Szene brauchen. Alles Lesende ist ein Live-Objekt oder Thunk; die Sim bleibt unberührt. */
 export interface SceneInteractionDeps {
-  view: { ox: number; oy: number; s: number; y0: number };
+  view: { ox: number; oy: number; s: number; y0: number; x0?: number; x1?: number; y1?: number };
   fx: FxFlags;
   fxState: FxState;
   rng: Rng;
@@ -32,7 +32,7 @@ export interface SceneInteraction {
   /** Klick-Ziele in der Szene (Weltkoordinaten): zählt Geheimnisse, solange das Menü zu ist. */
   sceneClick(clientX: number, clientY: number): void;
   /** Klick-Effekte (Sand staubt, Wasser spritzt). */
-  sceneFxAt(clientX: number, clientY: number, ground: boolean): void;
+  sceneFxAt(clientX: number, clientY: number, ground: boolean, pointerType?: string): void;
 }
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
@@ -48,9 +48,12 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       if (!hit) return;
       d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
     },
-    sceneFxAt(clientX, clientY, ground) {
+    sceneFxAt(clientX, clientY, ground, pointerType = 'mouse') {
       const [wx, wy] = world(clientX, clientY), sun = sunHit();
-      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs: d.blobs, clouds: d.clouds }, wx, wy, ground);
+      sceneFx(d.fxState, d.rng, { fx: sun ? d.fx : { ...d.fx, sun: false }, sunPos: sun, viewY0: d.view.y0, viewScale: d.view.s, pointerType,
+        visibleBounds: d.view.x0 !== undefined && d.view.x1 !== undefined && d.view.y1 !== undefined
+          ? { x0: d.view.x0, x1: d.view.x1, y0: d.view.y0, y1: d.view.y1 } : undefined,
+        phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, blobs: d.blobs, clouds: d.clouds }, wx, wy, ground);
     },
   };
 }

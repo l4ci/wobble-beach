@@ -20,3 +20,16 @@ describe('installDebugHook', () => {
     expect(S.skins).toEqual([{ id: 'plain', parts: [] }, { id: 'bumps', parts: ['cap'] }]);
   });
 });
+
+
+describe('decorative fixtures', () => {
+  it('exposes copied scenery state without changing match or profile data', () => {
+    const S = session(), api = createDebugApi(S);
+    const before = JSON.stringify({ match: S.match, profile: S.profile });
+    expect(api).toHaveProperty('gimmicks');
+    api.setGimmicks([{ type: 'castle', x: 180, y: 575, dir: 1, t: 0, done: false, fall: 0 }]);
+    const copy = api.gimmicks(); copy[0].x = 900;
+    expect(api.gimmicks()[0].x).toBe(180);
+    expect(JSON.stringify({ match: S.match, profile: S.profile })).toBe(before);
+  });
+});

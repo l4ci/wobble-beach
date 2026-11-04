@@ -1,5 +1,6 @@
 import { W } from '../config/constants';
 import type { Rng } from '../sim/rng';
+import type { Curve, Point } from './gimmick-geometry';
 import type { FxFlags } from '../config/types';
 import { sandSpray, spawnSplash, whaleBlowParticle } from './particles';
 import { retain, rnd, type FxState } from './state';
@@ -20,14 +21,14 @@ interface GimmickFields {
   meteor: { v: number; vy: number; trail: { x: number; y: number; t: number }[] };
   sail: { v: number; sail: string; hull: string; size: number };
   row: { v: number; hull: string };
-  cruise: { v: number };
+  cruise: { v: number; sinking?: { elapsed: number } };
   fish: Record<never, never>;
   worm: Record<never, never>;
   crab: { v: number };
   turtle: { v: number };
   bats: { v: number; n: number };
   hedgehog: { v: number };
-  kite: { v: number; col: string[] };
+  kite: { v: number; col: string[]; cut?: { elapsed: number; curve: Curve; u: number; point: Point; body: Point; angle: number; boat: Point; gap: number } };
   dolphin: { v: number; jumps: number };
   whale: Record<never, never>;
   castle: { fall: number };
@@ -124,13 +125,20 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
 /** Radius (px) in which a landing blob topples a sandcastle. */
 const CASTLE_REACT_RADIUS = 90;
 
+/** Shared one-shot transition for landing and direct pointer hits. */
+export function collapseCastle(st: FxState, rng: Rng, particles: boolean, g: Extract<Gimmick, { type: 'castle' }>): void {
+  if (g.done || g.fall !== 0) return;
+  g.fall = 1;
+  sandSpray(st, rng, particles, g.x, 14, false);
+}
+
 /**
  * A blob landed at x (sim `land` event, emitted by stepMatch after decor ran): a standing sandcastle
  * nearby collapses in the same tick. Legacy polled `landT === frame` before landT was written and never fired (D25).
  */
 export function reactToLanding(st: FxState, rng: Rng, particles: boolean, x: number): void {
   for (const g of st.gimmicks) {
-    if (g.type === 'castle' && g.fall === 0 && Math.abs(x - g.x) < CASTLE_REACT_RADIUS) { g.fall = 1; sandSpray(st, rng, particles, g.x, 14, false); }
+    if (g.type === 'castle' && g.fall === 0 && Math.abs(x - g.x) < CASTLE_REACT_RADIUS) { collapseCastle(st, rng, particles, g); }
   }
 }
 
@@ -147,6 +155,15 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
     g.t++;
     if (g.scare! > 0) g.scare!--;
     if (g.wave! > 0) g.wave!--;
+    if (g.type === 'cruise' && g.sinking) {
+      if (++g.sinking.elapsed >= 150) g.done = true;
+      continue;
+    }
+    if (g.type === 'kite' && g.cut) {
+      g.x += g.v * g.dir;
+      if (++g.cut.elapsed >= 120) g.done = true;
+      continue;
+    }
     if (isMoving(g)) {
       // Krabbe läuft in Schüben mit Pausen – erschreckt rennt sie durch
       const run = g.type === 'crab' ? (g.scare! > 0 ? 3 : (Math.sin(g.t * 0.05) > -0.2 ? 1 : 0)) : (g.scare! > 0 && ['gulls', 'swallows', 'heron'].includes(g.type)) ? 2 : 1;

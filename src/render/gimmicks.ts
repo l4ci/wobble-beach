@@ -1,21 +1,17 @@
-import { GROUND } from '../config/constants';
 import { inLayer, type Gimmick } from '../fx/gimmicks';
 import type { Rng } from '../sim/rng';
+import { KITE_BOAT_Y, kiteBoatX, kiteGeometry, splitCurve, type Curve } from '../fx/gimmick-geometry';
+export { KITE_BOAT_DX, KITE_BOAT_Y, kiteBoatX } from '../fx/gimmick-geometry';
 
 export interface SandEnv { frame: number }
 
-/** Horizontal distance (px) of the kite boat behind the kite; < despawn margin (220) so both leave the view together. */
-export const KITE_BOAT_DX = 190;
-/** Boat waterline on the horizon edge (sea spans y 440–472). */
-export const KITE_BOAT_Y = 446;
-export const kiteBoatX = (g: { x: number; dir: number }): number => g.x - KITE_BOAT_DX * g.dir;
 /** Distant boat holding the kite string, drawn in the far-sea pass (the sky pass is painted over by the sea). Only with sea. */
 export function drawKiteBoats(ctx: CanvasRenderingContext2D, gimmicks: Gimmick[], sea: boolean): void {
   if (!sea) return;
   for (const g of gimmicks) {
     if (g.type !== 'kite') continue;
     ctx.save();
-    ctx.translate(kiteBoatX(g), KITE_BOAT_Y + Math.sin(g.t * 0.05) * 0.6); ctx.scale(g.dir, 1);
+    ctx.translate(g.cut ? g.cut.boat.x + g.v * g.dir * g.cut.elapsed : kiteBoatX(g), (g.cut?.boat.y ?? KITE_BOAT_Y) + Math.sin(g.t * 0.05) * 0.6); ctx.scale(g.dir, 1);
     ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.moveTo(-9, -1); ctx.lineTo(9, -1); ctx.lineTo(6, 3); ctx.lineTo(-7, 3); ctx.closePath(); ctx.fill();   // Rumpf
     ctx.fillStyle = g.col[0]; ctx.fillRect(-9, -1, 18, 1);                                                                                              // Streifen
     ctx.fillStyle = '#4a2a12'; ctx.fillRect(-0.5, -8, 1, 7);                                                                                           // Mast (Schnurhalter)
@@ -130,13 +126,30 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
     }
     case 'kite': {
       // Lenkdrachen: schlingert im Wind; die Schnur führt mit Meer zum fernen Boot (drawKiteBoats), sonst schräg nach unten aus dem Bild
-      const sway = Math.sin(g.t * 0.03) * 22, bob = Math.sin(g.t * 0.05) * 8;
-      const kx = g.x + sway, ky = g.y + bob;
+      const geometry = kiteGeometry(g, sea), cut = g.cut;
+      const elapsed = cut?.elapsed ?? 0, dx = cut ? (g.v + .9) * g.dir * elapsed : 0, dy = cut ? -1.7 * elapsed : 0;
+      const body = cut?.body ?? geometry.body;
+      const kx = body.x + dx, ky = body.y + dy;
       ctx.strokeStyle = 'rgba(60,60,80,.45)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(kx, ky + 10); if (sea) ctx.quadraticCurveTo(kx - 90 * g.dir, ky + 190, kiteBoatX(g), KITE_BOAT_Y - 8);
-      else ctx.quadraticCurveTo(kx - 120 * g.dir, ky + 220, kx - 260 * g.dir, GROUND + 60);
-      ctx.stroke();
-      ctx.translate(kx, ky); ctx.rotate(Math.sin(g.t * 0.03) * 0.25 - g.dir * 0.35);
+      if (!cut) {
+        const c = geometry.string;
+        ctx.beginPath(); ctx.moveTo(c.p0.x, c.p0.y); ctx.quadraticCurveTo(c.p1.x, c.p1.y, c.p2.x, c.p2.y); ctx.stroke();
+      } else {
+        const { upper, lower } = splitCurve(cut.curve, cut.u);
+        const tangent = { x: lower.p1.x - upper.p1.x, y: lower.p1.y - upper.p1.y };
+        const length = Math.hypot(tangent.x, tangent.y) || 1;
+        const gapX = tangent.x / length * cut.gap / 2, gapY = tangent.y / length * cut.gap / 2;
+        const paint = (c: Curve) => { ctx.beginPath(); ctx.moveTo(c.p0.x, c.p0.y); ctx.quadraticCurveTo(c.p1.x, c.p1.y, c.p2.x, c.p2.y); ctx.stroke(); };
+        const slack = Math.min(40, elapsed) * .4;
+        paint({ p0: { x: upper.p0.x + dx, y: upper.p0.y + dy }, p1: { x: upper.p1.x + dx, y: upper.p1.y + dy + slack }, p2: { x: upper.p2.x + dx - gapX, y: upper.p2.y + dy - gapY + slack } });
+        if (elapsed < 40) {
+          const travel = g.v * g.dir * elapsed;
+          ctx.save(); ctx.globalAlpha = 1 - elapsed / 40;
+          paint({ p0: { x: lower.p0.x + travel + gapX, y: lower.p0.y + gapY + slack }, p1: { x: lower.p1.x + travel, y: lower.p1.y + elapsed * .9 }, p2: { x: lower.p2.x + travel, y: lower.p2.y } });
+          ctx.restore();
+        }
+      }
+      ctx.translate(kx, ky); ctx.rotate((cut?.angle ?? geometry.angle) + (cut ? g.dir * elapsed * .006 : 0));
       // Schwanz mit Schleifen
       ctx.strokeStyle = g.col[1]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 18);
       for (let i = 1; i <= 6; i++) ctx.lineTo(Math.sin(g.t * 0.2 + i) * 6, 18 + i * 9); ctx.stroke();
@@ -188,17 +201,21 @@ export function drawSeaGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
     switch (g.type) {
     case 'cruise': {
       if (!far) break;
-      // Kreuzfahrtschiff am Horizont
-      ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
-      ctx.fillStyle = '#1d3b6e'; ctx.beginPath(); ctx.moveTo(-90, 0); ctx.lineTo(96, 0); ctx.lineTo(84, 10); ctx.lineTo(-84, 10); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-80, -12, 160, 12); ctx.fillRect(-66, -24, 130, 12); ctx.fillRect(-50, -34, 90, 10);
-      ctx.fillStyle = '#e63946'; ctx.fillRect(-90, 0, 186, 2.5);
-      ctx.fillStyle = '#333'; ctx.fillRect(-20, -46, 10, 12); ctx.fillRect(4, -46, 10, 12);
-      ctx.fillStyle = '#8aa4c4';
-      for (let r = 0; r < 3; r++) for (let i = 0; i < [18, 14, 9][r]; i++) ctx.fillRect(-74 + i * 9 + r * 8, -9 - r * 11, 4, 4);
-      // Rauch
-      ctx.fillStyle = 'rgba(200,200,200,.35)';
-      for (let i = 0; i < 4; i++) { const p = ((g.t * 0.02) + i * 0.25) % 1; ctx.beginPath(); ctx.arc(-15 - p * 30 * g.dir * g.dir, -50 - p * 25, 3 + p * 6, 0, Math.PI * 2); ctx.fill(); }
+      if (!g.sinking) {
+        ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+        drawCruiseArtwork(ctx, g);
+      } else {
+        // This pass follows the sea fill. Clip to the original hull waterline before translating fragments downward.
+        ctx.beginPath(); ctx.rect(g.x - 300, g.y - 1000, 600, 1010); ctx.clip();
+        ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+        const elapsed = g.sinking.elapsed, split = Math.min(1, elapsed / 35);
+        const drop = elapsed * .08 + Math.max(0, elapsed - 35) * .95;
+        for (const side of [-1, 1]) {
+          ctx.save(); ctx.translate(side * split * 14, drop); ctx.rotate(side * split * .22);
+          ctx.beginPath(); ctx.rect(side < 0 ? -150 : 0, -150, 150, 300); ctx.clip();
+          drawCruiseArtwork(ctx, g); ctx.restore();
+        }
+      }
       break;
     }
     case 'whale': {
@@ -373,4 +390,17 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
     default: { const _exhaustive: never = g; void _exhaustive; }
     }
   }
+}
+
+/** Original ship artwork, also used by each clipped breakup fragment. */
+function drawCruiseArtwork(ctx: CanvasRenderingContext2D, g: Extract<Gimmick, { type: 'cruise' }>): void {
+  ctx.fillStyle = '#1d3b6e'; ctx.beginPath(); ctx.moveTo(-90, 0); ctx.lineTo(96, 0); ctx.lineTo(84, 10); ctx.lineTo(-84, 10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-80, -12, 160, 12); ctx.fillRect(-66, -24, 130, 12); ctx.fillRect(-50, -34, 90, 10);
+  ctx.fillStyle = '#e63946'; ctx.fillRect(-90, 0, 186, 2.5);
+  ctx.fillStyle = '#333'; ctx.fillRect(-20, -46, 10, 12); ctx.fillRect(4, -46, 10, 12);
+  ctx.fillStyle = '#8aa4c4';
+  for (let r = 0; r < 3; r++) for (let i = 0; i < [18, 14, 9][r]; i++) ctx.fillRect(-74 + i * 9 + r * 8, -9 - r * 11, 4, 4);
+  // Rauch
+  ctx.fillStyle = 'rgba(200,200,200,.35)';
+  for (let i = 0; i < 4; i++) { const p = ((g.t * 0.02) + i * 0.25) % 1; ctx.beginPath(); ctx.arc(-15 - p * 30 * g.dir * g.dir, -50 - p * 25, 3 + p * 6, 0, Math.PI * 2); ctx.fill(); }
 }
