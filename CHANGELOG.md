@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.5.0 — 2026-11-04
+
+Best of 5, Satz-Diamanten in den Spielerfarben, interaktive Strand-Gimmicks und Bots mit eigenen Namen.
+
+### Neu
+
+- Best of 5 für reguläre Matches, Turniere und Online-Räume. Fünf Sätze bringen mehr Gold als drei, nach Online-Matches wird das verdiente Gold angezeigt.
+- Statt der Satzzeile zeigen Diamanten über dem Spielstand den Verlauf der Serie, jeder in der Farbe des Satzgewinners. Abzeichen neben den Namen und eine Ansage für Screenreader machen das Ergebnis ohne Farbe lesbar.
+- Bots spielen mit zufälligen Namen und Outfits, die ein Match lang gleich bleiben. Der Schwierigkeitsgrad steht sichtbar dabei, z. B. „🤖 Name (Schwer)“.
+- Am Strand reagiert die Kulisse: Das Kreuzfahrtschiff bricht auseinander und sinkt, die Drachenschnur reißt an der berührten Stelle, Sandburgen fallen auf Antippen zusammen.
+- Neues Logo mit drehendem Ball. Der Logo-Ball ist auch als kostenloser Spielball zu haben und Standard für neue Profile. Unter dem Logo steht pro Besuch ein zufälliger Spruch, das Spielmenü hat einen frechen Untertitel.
+- Beim ersten Start lässt sich die Sprache wählen. Im Purist-Modus herrscht immer Mittagslicht.
+
+### Verbessert
+
+- Die Satzansage zwischen zwei Sätzen nennt Gewinner und Satznummer und bleibt bei jedem Tempo vier Sekunden lesbar.
+- Auf dem Handy erholt sich die Ansicht nach dem Drehen des Geräts. Die Quick-Match-Leiste passt auf schmale Bildschirme. „Neigung neu ausrichten“ steht jetzt in den Einstellungen statt im Spiel-HUD.
+- Lokale Eingaben werden sinnvoll verteilt, belegte Geräte sind gesperrt. Im Online-Raum steht die Moduswahl über den Regelfeldern, Custom-Matches bringen kein XP und kein Gold.
+- Gürtel und Tutu reichen bis an die Körperkontur, auch wenn sich die Figur verformt. Die Garderobe ist auf schmalen Querformat-Bildschirmen aufgeräumt, die Tastatursymbole sind lesbar.
+- Im Bot-gegen-Bot-Modus gibt es keine Farbwahl mehr für die Bots, beide bekommen eine zufällige Farbe. Die Pause zeigt dort „Spiel beenden“ statt „Aufgeben“.
+
+### Betrieb und Kompatibilität
+
+- Die Seite läuft jetzt unter wobble-beach.gg. Die alte Domain leitet weiter, Browser-Speicher und Cookies werden nicht übernommen. Dafür müssen `PUBLIC_ORIGIN` und der SMTP-Absender auf die neue Domain zeigen, die Versanddomain ist bei Resend verifiziert, und der API-Container wird neu erstellt. Auf Eve ist das erledigt.
+- Aufgezeichnete Replays mit mehreren Sätzen aus älteren Versionen laufen mit der längeren Satzpause ab und stimmen danach nicht mehr mit dem Original überein.
+- Frontend und API gemeinsam aktualisieren. Online-Regeln kennen jetzt Best of 5, ältere Builds werden beim Verbindungsaufbau abgewiesen. Nach dem Update beide Browser neu laden.
+- Die API startet über `tsx` statt `pnpm start`.
+- Bekannt: Bot gegen Bot überschreibt die gespeicherte Spielerfarbe von Spielern ohne Profil (#328). Die Rotation auf iOS Chrome ist auf echten Geräten noch nicht bestätigt (#294).
+
+## Stats
+
+144 Commits, 453 Dateien, +7.406 / −642 Zeilen.
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.4.0...v0.5.0
+
 ## v0.4.0 — 2026-11-03
 
 Konten mit gemeinsamen Spielständen, flüssigeres Online-Spiel und Admin-Kennzahlen.
