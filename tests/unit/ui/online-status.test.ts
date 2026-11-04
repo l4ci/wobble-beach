@@ -126,8 +126,8 @@ describe('pauseNote', () => {
   });
   it('347 the note says the countdown is on hold while both are paused', () => {
     const held = view({}, { phase: 'paused-local', pauseRemote: 'menu', pauseHeld: true, pauseLeft: 42 });
-    expect(pauseNote('online', held)).toContain('pausiert');
-    expect(pauseNote('online', held)).toContain('42 s');
+    expect(pauseNote('online', held)).toContain('Automatisches Ende pausiert, solange beide pausieren (42 s)');
+    expect(pauseNote('online', held)).not.toContain('Automatisches Ende in');
     expect(pauseNote('online', { ...held, pauseHeld: false })).toContain('Automatisches Ende in 42 s');
   });
   it('222 pause end action rechecks live eligibility', () => {
