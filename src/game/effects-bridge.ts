@@ -75,7 +75,13 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         showReason(hud, pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf));
         break;
       }
-      case 'setEnd': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); showZoom(hud, t('hud.setWin', { name: s.nameOf(e.winner).toUpperCase() }), s.blobColor(e.winner), true); clearReason(hud); break;
+      case 'setEnd': {
+        setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1);
+        const name = s.nameOf(e.winner).toUpperCase();
+        showZoom(hud, t('hud.setWin', { name, n: e.setNumber }), s.blobColor(e.winner), true);
+        hud.zoomFx!.setAnnouncement = { name, setNumber: e.setNumber };
+        clearReason(hud); break;
+      }
       case 'gameOver': setFace(s.faces, e.winner, 'cheer', -1); setFace(s.faces, (1 - e.winner) as Side, 'lost', -1); s.onGameOver(e.winner); break;
       case 'nextSet': resetFaces(s.faces); clearZoom(hud); s.onNextSet(); break;
       case 'countdownTick': showZoom(hud, String(e.n), '#ffffff'); s.countdownSound(); break;

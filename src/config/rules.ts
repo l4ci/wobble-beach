@@ -1,4 +1,4 @@
-import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, TOUCHES_UNLIMITED } from './constants';
+import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, TOUCHES_UNLIMITED, TICK_HZ } from './constants';
 
 // Eigener Modus (nur Lokal Coop): Regeln frei wählbar
 export interface CustomRules { on: boolean; speed: number; sets: number; points: number; deuce: boolean; gravity: number; ball: number; touches: number }
@@ -35,3 +35,10 @@ export function ballG(r: RuleInputs): number { return BALL_G0 * gravK(r); }
 export function blobG(r: RuleInputs, hold: boolean): number { return (hold ? BLOB_G_HOLD0 : BLOB_G0) * gravK(r); }
 export function effBallR(r: RuleInputs): number { return BALL_R0 * (customOn(r) ? r.custom.ball : 1); }
 export function effMaxTouches(r: RuleInputs): number { return customOn(r) ? r.custom.touches : DEFAULT_MAX_TOUCHES; }
+
+/** Existing zoom entrance, followed by four seconds of stable text at the played speed. */
+export const SET_BREAK_ENTRANCE_TICKS = 30;
+export const SET_BREAK_READ_SECONDS = 4;
+export function setBreakTicks(r: RuleInputs): number {
+  return SET_BREAK_ENTRANCE_TICKS + Math.ceil(SET_BREAK_READ_SECONDS * TICK_HZ * speedFactor(r));
+}

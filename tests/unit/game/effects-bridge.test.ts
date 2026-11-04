@@ -78,8 +78,8 @@ describe('handleSimEvents', () => {
   it('setEnd writes a held zoom and clears the reason', () => {
     const { hud, sinks } = setup();
     hud.reason = 'x'; hud.reasonTimer = 5;
-    handleSimEvents([{ kind: 'setEnd', winner: 1 }], sinks);
-    expect(hud.zoomFx).toEqual({ text: 'SATZ FÜR\nZWEI!', color: '#bbb', t: 0, hold: true });
+    handleSimEvents([{ kind: 'setEnd', winner: 1, setNumber: 2 }], sinks);
+    expect(hud.zoomFx).toEqual({ text: 'ZWEI\nGEWINNT SATZ 2', color: '#bbb', t: 0, hold: true, setAnnouncement: { name: 'ZWEI', setNumber: 2 } });
     expect(hud.reason).toBe(''); expect(hud.reasonTimer).toBe(0);
   });
   it('gameOver forwards the winner', () => {
@@ -159,14 +159,14 @@ describe('handleSimEvents', () => {
     });
     it('setEnd: winner cheers, loser stays lost until reset', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'setEnd', winner: 0 }], sinks);
+      handleSimEvents([{ kind: 'setEnd', winner: 0, setNumber: 1 }], sinks);
       expect(faces[0]).toEqual({ kind: 'cheer', framesLeft: -1 });
       expect(faces[1]).toEqual({ kind: 'lost', framesLeft: -1 });
     });
-    it('point then setEnd: both faces hold through the 160-frame set end (AC-3)', () => {
+    it('point then setEnd: both faces hold through the longest 390-frame set break (AC-3)', () => {
       const { faces, sinks } = setup();
-      handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }, { kind: 'setEnd', winner: 0 }], sinks);
-      for (let i = 0; i < 160; i++) tickFaces(faces);
+      handleSimEvents([{ kind: 'point', winner: 0, reason: 'ground', greedy: false, x: 0, y: 0 }, { kind: 'setEnd', winner: 0, setNumber: 1 }], sinks);
+      for (let i = 0; i < 390; i++) tickFaces(faces);
       expect(faces[0].kind).toBe('cheer');
       expect(faces[1].kind).toBe('lost');
     });

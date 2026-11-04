@@ -19,7 +19,7 @@ export function pointFor(m: MatchState, idx: Side, cfg: MatchConfig, out: SimEve
   if (setWon) {
     m.sets[idx]++; m.setScores.push([m.score[0], m.score[1]]);
     if (m.sets[idx] >= need) gameOverSim(m, idx, cfg, out);
-    else { m.phase = 'setend'; m.timer = 160; out.push({ kind: 'setEnd', winner: idx }); }
+    else { m.phase = 'setend'; m.timer = cfg.setBreakTicks; out.push({ kind: 'setEnd', winner: idx, setNumber: m.setScores.length }); }
   }
 }
 

@@ -18,7 +18,7 @@ export interface OnlineDebugApi {
   ticks(): number;
   netStats(): NetStats | null;
   setProfile(profile: ChannelProfile): void;
-  setFixture(fixture: 'flight' | null): void;
+  setFixture(fixture: 'flight' | 'set-break' | null): void;
   world(): { frame: number; ball: { x: number; y: number }; blobs: { x: number; y: number }[]; score: number[]; confirmedScore: number[]; phase: string };
   /** Hex checksum of the checkpoint after tick `tick` (default 599), null until this side reached it. Equal on both sides. */
   checksum(tick?: number): string | null;
@@ -47,6 +47,9 @@ export interface DebugApi {
   paintScene(): void;
   setSceneCamera(camera: Camera): void;
   online: OnlineDebugApi;
+  /** Confirmed set transition and factual announcement, never predicted state. */
+  setBreak(): { phase: string; timer: number; text: string | null; age: number | null; sets: number[] };
+
   setFaces(k: [FaceKind, FaceKind]): void;
   setSkins(r: [SkinRef, SkinRef]): void;
   /** Punktestand setzen, um ein Spielende ohne langes Match zu erreichen. */
@@ -66,7 +69,7 @@ export function createDebugApi(
   dropLink: () => void = () => {},
   exportLog: () => void = () => {},
   setProfile: (profile: ChannelProfile) => void = () => {},
-  setFixture: (fixture: 'flight' | null) => void = () => {},
+  setFixture: (fixture: 'flight' | 'set-break' | null) => void = () => {},
   decor: { view: View; paint(): void } = { view, paint() {} },
 ): DebugApi {
   const o = session.online;
@@ -86,6 +89,9 @@ export function createDebugApi(
       for (const i of [0, 1] as const) m.blobs[i].color = equalColors ? '#778899' : historyColors[i];
       decor.paint();
     },
+    setBreak: () => ({ phase: session.match.phase, timer: session.match.timer,
+      text: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.text : null,
+      age: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.t : null, sets: [...session.match.sets] }),
     setGimmicks(gimmicks) {
       session.fxState.gimmicks.splice(0, session.fxState.gimmicks.length, ...structuredClone(gimmicks));
       session.fxState.nextGimmick = 1e9;
