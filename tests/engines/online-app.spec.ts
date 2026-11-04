@@ -726,3 +726,36 @@ test('260 rendered free flight and local input stay responsive through short ord
   console.log(`260 app input response ${reaction.at - input.at} ms, budget ${(stats.delay + 2) * 1000 / 60} ms, ${free.length} canvas flight samples`);
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
+
+test('set break remains visible on both real peers through pause and delayed input', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const a = await openApp(browser, 'Anna Set', 0), b = await openApp(browser, 'Ben Set', 3);
+  for (const p of [a.page, b.page]) await p.evaluate(() => {
+    window.__wbDebug!.online.setFixture('set-break');
+    window.__wbDebug!.online.setProfile({ delayMs: 40, stallMs: 60, every: 12 });
+  });
+  await pair(a, b, turboBo3); await a.page.click('#os-start');
+  for (const p of [a.page, b.page]) {
+    await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text)).toBe('ANNA SET\nGEWINNT SATZ 1');
+  }
+  await a.page.keyboard.press('Escape');
+  await expect.poll(() => phase(a.page)).toBe('paused-local');
+  await expect.poll(() => phase(b.page)).toBe('paused-remote');
+  const held = await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())));
+  // A real pause longer than the whole old Turbo break must not consume its remaining ticks.
+  await b.page.waitForTimeout(2500);
+  expect(await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())))).toEqual(held);
+  await a.page.click('#p-resume');
+  for (const p of [a.page, b.page]) {
+    await expect.poll(() => phase(p)).toBe('playing');
+    expect((await p.evaluate(() => window.__wbDebug!.setBreak())).text).toBe('ANNA SET\nGEWINNT SATZ 1');
+  }
+  for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text), { timeout: 15_000 }).toBeNull();
+  for (const p of [a.page, b.page]) {
+    expect((await p.evaluate(() => window.__wbDebug!.setBreak())).sets).toEqual([1, 0]);
+    expect((await p.evaluate(() => window.__wbDebug!.online.netStats()))!.maxProvisionalTicks).toBeLessThanOrEqual(8);
+    await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum(359))).not.toBeNull();
+  }
+  expect(await a.page.evaluate(() => window.__wbDebug!.online.checksum(359))).toBe(await b.page.evaluate(() => window.__wbDebug!.online.checksum(359)));
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});

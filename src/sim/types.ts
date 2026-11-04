@@ -40,7 +40,7 @@ export interface MatchState {
 export interface MatchConfig {
   mode: GameMode; level: number;
   /** Effective rules (R.effTarget/effSets/effDeuce/gravK). */
-  targetScore: number; sets: number; deuce: boolean; gravityK: number;
+  setBreakTicks: number; targetScore: number; sets: number; deuce: boolean; gravityK: number;
   /** Legacy globals BALL_R / MAX_TOUCHES (set by applyCustomRules at match start). */
   ballR: number; maxTouches: number;
   isBot: [boolean, boolean]; difficulty: readonly Difficulty[];
