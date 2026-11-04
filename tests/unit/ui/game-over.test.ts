@@ -29,10 +29,10 @@ describe('gameOverVisible', () => {
 });
 
 describe('pauseMainLabel', () => {
-  it('Aufgeben im laufenden Spiel, Verlassen nach Spielende', () => {
-    expect(pauseMainLabel('play')).toBe('Aufgeben');
-    expect(pauseMainLabel('paused')).toBe('Aufgeben');
-    expect(pauseMainLabel('over')).toBe('Verlassen');
+  it.each(['bot', '2p', 'tournament', 'online'] as const)('%s: Aufgeben im laufenden Spiel, Verlassen nach Spielende', mode => {
+    expect(pauseMainLabel('play', mode)).toBe('Aufgeben');
+    expect(pauseMainLabel('paused', mode)).toBe('Aufgeben');
+    expect(pauseMainLabel('over', mode)).toBe('Verlassen');
   });
 });
 
