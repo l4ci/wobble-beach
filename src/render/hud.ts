@@ -151,7 +151,7 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   const m = ctx.measureText(lines[0]), yOff = ((m.actualBoundingBoxAscent || 46) - (m.actualBoundingBoxDescent || 0)) / 2 - (lines.length - 1) * LH / 2; // optische Mitte
   lines.forEach((ln, i) => {
     const y = yOff + i * LH;
-    inkText(ctx, ln, 0, y, z.color);
+    inkText(ctx, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : z.color);
   });
   ctx.restore();
 }
@@ -181,7 +181,7 @@ function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomF
   let y = -height / 2;
   font(nameSize);
   for (const line of names) { inkText(ctx, line, 0, y, z.color); y += nameSize + 6; }
-  font(resultSize); inkText(ctx, result, 0, y + 6, z.color);
+  font(resultSize); inkText(ctx, result, 0, y + 6, '#fff');
 }
 
 export function drawFpsOverlay(ctx: CanvasRenderingContext2D, view: View, fpsShown: number, frameMs: number): void {

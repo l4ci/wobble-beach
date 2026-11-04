@@ -172,7 +172,7 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<Se
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   const who = nameOf(app, idx).toUpperCase();
   const txt = t('hud.gameWin', { name: who });
-  showZoom(hud, txt, blobs[idx].color, true);
+  showZoom(hud, txt, blobs[idx].color, true, who);
   clearReason(hud);
   deps.burstConfetti(blobs[idx].x, blobs[idx].y - 60, [blobs[idx].color, blobs[idx].light, '#ffffff'], 90);
   deps.buzz([60, 40, 60]);
