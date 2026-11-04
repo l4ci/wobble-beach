@@ -1,14 +1,22 @@
 // Targeted real-Canvas regression for #235. Capture is only valid on the pre-split catalogue.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
 
 const fixture = new URL('../fixtures/neck-body-before.json', import.meta.url);
 const capture = process.argv.includes('--capture-base');
 const hash = value => createHash('sha256').update(value).digest('hex');
-const server = await createServer({ configFile: false, logLevel: 'error', server: {
+const baseRef = process.argv.find(arg => arg.startsWith('--base-ref='))?.slice(11);
+const refreshDrawings = process.argv.includes('--refresh-drawings');
+assert.ok(!refreshDrawings || baseRef, '--refresh-drawings requires an explicit unchanged base ref');
+const baseRoot = baseRef ? realpathSync(mkdtempSync(join(tmpdir(), `neck-body-base-${process.env.ROTA_DB_SUFFIX ?? 'test'}-`))) : undefined;
+if (baseRoot) execFileSync('tar', ['-x', '-C', baseRoot], { input: execFileSync('git', ['archive', baseRef, 'src', 'scripts/asset-sheet.html'], { maxBuffer: 16 * 1024 * 1024 }) });
+const server = await createServer({ root: baseRoot, configFile: false, logLevel: 'error', server: {
   host: '127.0.0.1', port: Number(process.env.ROTA_PORT_BASE ?? 20400), strictPort: true, hmr: false,
 }, optimizeDeps: { noDiscovery: true, entries: [] } });
 const browser = await chromium.launch();
@@ -91,6 +99,13 @@ try {
     console.log(`Captured pre-split profiles, gold, ${Object.keys(result.images).length} Lei renders and fit measurements.`);
   } else {
     const before = JSON.parse(readFileSync(fixture, 'utf8'));
+    if (refreshDrawings) {
+      // Body deformation (#219) supersedes the pre-split drawing geometry.
+      // Keep the original slot/frame evidence; refresh drawings only from a named base.
+      before.images = result.images;
+      for (const id of Object.keys(before.boxes)) before.boxes[id] = result.boxes[id];
+      writeFileSync(fixture, JSON.stringify(before, null, 2) + '\n');
+    }
     assert.deepEqual(result.images, before.images, 'Lei pixels stay identical for every variant, pose and facing');
     assert.deepEqual(result.frames.neck, before.frames.waist, 'Neck retains the old frame');
     assert.deepEqual(result.frames.body, { x0: -42, y0: -16, x1: 42, y1: 44 });
@@ -111,4 +126,5 @@ try {
 } finally {
   await browser.close();
   await server.close();
+  if (baseRoot) rmSync(baseRoot, { recursive: true, force: true });
 }

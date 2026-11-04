@@ -1,3 +1,4 @@
+import { wrapBand } from '../wrap-band';
 import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 
@@ -10,10 +11,10 @@ export const piratebelt: SkinPart = {
     ctx.lineWidth = 1.2; ctx.lineJoin = 'round';
     // Schärpe
     ctx.fillStyle = f.tint?.fill ?? '#d63a3a'; ctx.strokeStyle = f.tint?.edge ?? '#7a1414';
-    ctx.beginPath(); ctx.rect(-23, -2, 46, 13); ctx.fill(); ctx.stroke();
+    wrapBand(ctx, f, -2, 11, 23);
     // Ledergurt
     ctx.fillStyle = '#5a3a1c'; ctx.strokeStyle = '#2b1a0a';
-    ctx.beginPath(); ctx.rect(-23, 2, 46, 5); ctx.fill(); ctx.stroke();
+    wrapBand(ctx, f, 2, 7, 23);
     // Schnalle
     ctx.fillStyle = '#f2c230'; ctx.strokeStyle = '#8a6200';
     ctx.beginPath(); ctx.rect(-8, -3, 16, 14); ctx.fill(); ctx.stroke();
