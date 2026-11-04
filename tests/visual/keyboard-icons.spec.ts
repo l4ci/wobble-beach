@@ -37,7 +37,7 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
     }, PRESETS.player);
     await page.reload();
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     const picker = page.locator('#c-devs');
     for (const label of ['⌨ WASD', '⌨ ← ↑ →']) {
       const button = picker.getByRole('button', { name: label, exact: true });

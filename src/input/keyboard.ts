@@ -24,6 +24,8 @@ export function attachKeyboard(core: InputCore): void {
       return;
     }
     if (host.menuOpen()) { host.menuKey(e); return; }
+    // Native toolbar buttons own their keys even when no menu panel is open.
+    if (tg?.closest?.('#app-controls')) return;
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') host.startOrRestart();   // Leertaste/Enter: nach Spielende neue Runde
     const t = keyTarget(e.code); if (!t) return; e.preventDefault();
     const [inp, k, set] = t; held[set].add(e.code);

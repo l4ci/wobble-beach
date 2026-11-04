@@ -1,0 +1,24 @@
+/* #294 makes body the visible-viewport containing block, including after rotation. */
+#app-controls{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:22;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+#app-controls > button{box-sizing:border-box;min-width:44px;min-height:44px;pointer-events:auto;cursor:pointer;animation:none;transition:none}
+#app-controls #menubtn{position:static;transform:none;transition:none}
+#settings-button{display:grid;place-items:center;width:44px;height:44px;padding:7px;border:3px solid var(--ink);border-radius:50%;color:var(--ink);background:#fff;box-shadow:0 4px 0 var(--ink)}
+#settings-button[hidden]{display:none}
+#settings-button svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#settings-button:disabled{opacity:.6;cursor:default;box-shadow:none}
+#app-controls > button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+#settings-unavailable{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+/* Keep narrow quick-search placement from #294; wide banners leave room on both sides. */
+body:has(#settings-button:not([hidden])) #online-pause{top:max(14vh,calc(env(safe-area-inset-top) + 68px))}
+@container app-viewport (min-width:901px){
+  body:has(#settings-button:not([hidden])) #online-quick-bar{max-width:calc(100% - 360px)}
+}
+/* A short pause header can share the toolbar row; keep its painted edge clear. */
+@container app-viewport (min-width:701px){
+  @media (max-height:400px){
+    body:has(#settings-button:not([hidden])) #m-pause .pausehead{right:max(6vw,80px)}
+  }
+  body.viewport-constrained:has(#settings-button:not([hidden])) #m-pause .pausehead{right:max(6vw,80px)}
+}
+/* The separate sensor-permission action stays below the shared controls. */
+body:has(#settings-button:not([hidden])) #tilthud{top:max(68px,calc(env(safe-area-inset-top) + 68px));max-width:calc(100% - 24px)}

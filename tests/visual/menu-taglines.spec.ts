@@ -99,7 +99,7 @@ for (const [random, en, de] of [
     await page.evaluate(random => { Math.random = () => random < 0.5 ? 0.99 : 0; }, random);
     const playBefore = await page.locator('#m-playbig').boundingBox();
     // A setting update rerenders the main menu, while a language change reapplies DOM i18n.
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.click('#m-settings-back');
@@ -107,7 +107,7 @@ for (const [random, en, de] of [
     await expect(tagline).toHaveText(de);
     await readable(page, '#m-main-tagline');
     await homeCopyClear(page);
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await page.locator('#c-lang').getByRole('button', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await page.click('#m-settings-back');
@@ -131,7 +131,7 @@ for (const [random, en, de] of [
     await page.click('#m-sub-back');
     await settle(page);
     await expect(tagline).toHaveText(en);
-    await page.click('#m-settings1');
+    await page.click('#settings-button');
     await page.locator('#c-lang').getByRole('button', { name: 'Deutsch', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await page.click('#m-settings-back');

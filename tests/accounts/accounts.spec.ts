@@ -143,7 +143,7 @@ async function profile(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
 }
 async function account(page: Page): Promise<void> {
-  await page.locator('#m-settings1').click();
+  await page.locator('#settings-button').click();
   await page.locator('#m-settings-account').click();
 }
 

@@ -11,7 +11,6 @@ const HTML = `<div id="m-pause" hidden>
     <div class="plist">
       <button class="fly d1" id="p-resume" data-i18n="menu.pause.resume"></button>
       <button class="fly d2 dim" id="p-setup" data-i18n="menu.pause.setup"></button>
-      <button class="fly d2 dim" id="p-settings" data-i18n="menu.pause.settings"></button>
       <button class="fly d3 dim" id="p-main"></button>
     </div>
     <div class="phint" data-i18n="menu.pause.hint"></div>
@@ -27,7 +26,6 @@ export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play');
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
   $('p-setup').addEventListener('click', () => { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2')); });
-  $('p-settings').addEventListener('click', () => ctx.actions.showSettings('pause'));
   $('p-main').addEventListener('click', () => {
     // Online, giving up tells the other side (`leave`) before the link goes.
     if (ctx.session.mode === 'online') { ctx.actions.online.leave(); ctx.actions.toMainMenu(); } else $('m-main').click();

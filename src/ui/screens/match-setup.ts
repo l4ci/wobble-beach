@@ -26,7 +26,6 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
 
 const HTML = `<div id="m-step2" hidden>
     <button class="back btn" id="m-back" data-i18n="menu.back"></button>
-    <button class="btn gear2" id="m-settings2" data-i18n-title="menu.setup.settings"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.6 1 2.9 2.9 1-.6 3L22.5 12l-2.6 1.6.6 3-2.9 1-1 2.9-3-.6L12 21.5l-1.6-2.6-3 .6-1-2.9-2.9-1 .6-3L1.5 12l2.6-1.6-.6-3 2.9-1 1-2.9 3 .6z" fill="#ffd21f" stroke="#1d2340" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff" stroke="#1d2340" stroke-width="2"/></svg></button>
     <div class="vs head fly" id="m-vs"></div>
     <div class="setup fly d1">
 
@@ -193,7 +192,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
   }
 
   $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });
-  $('m-settings2').addEventListener('click', () => a.showSettings('step2'));
   $('m-play').addEventListener('click', () => {
     if (s.mode === '2p' && inputConflict(s.devs, inputEnv())) { renderStep2(); return; }
     a.startMatch();
