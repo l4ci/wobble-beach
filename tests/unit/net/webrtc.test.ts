@@ -44,6 +44,32 @@ describe('connectPeer: failures', () => {
     expect(silent.sent).toEqual([{ t: 'join', code: 'ABCD' }]);
   });
 
+  it('logs one grouped entry with states and candidate types, never addresses', async () => {
+    const group = vi.spyOn(console, 'groupCollapsed').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const sig = fakeSignaling();
+    const r = track(start(sig));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    const pc = FakePeerConnection.all[0]!;
+    const line = 'candidate:1 1 udp 1 203.0.113.9 40000 typ srflx raddr 0.0.0.0 rport 0';
+    pc.candidate({ toJSON: () => ({ candidate: line }) });
+    sig.emit({ t: 'signal', data: { kind: 'ice', candidate: { candidate: 'candidate:2 1 udp 1 abc.local 1 typ host' } } });
+    pc.setIce('checking');
+    pc.setIce('failed');
+    await flush();
+    expect(r.state).toBe('err');
+    expect(group).toHaveBeenCalledTimes(1);
+    expect(group.mock.calls[0]![0]).toMatch(/^\[net\] connect failed: ice-failed \(host, \d+ ms\)$/);
+    const out = info.mock.calls.map(c => String(c[0])).join('\n');
+    expect(out).toContain('checking @');
+    expect(out).toContain('local candidates: srflx x1');
+    expect(out).toContain('remote candidates: mdns x1');
+    expect(out).not.toMatch(/203\.0\.113|abc\.local/);
+    vi.restoreAllMocks();
+  });
+
   it('fails at once with ice-failed when ICE fails', async () => {
     const sig = fakeSignaling();
     const r = track(start(sig));
