@@ -2,6 +2,7 @@ import { BLOB_R_UP, BLOB_UP_Y } from '../../config/constants';
 import type { Palette } from '../../data/colors';
 import type { BlobCosmetic } from '../../sim/types';
 import type { Anchor, PartFrame } from './types';
+import { bodyEdgeAnchors } from './body-contour';
 
 export interface BlobGeom { sx: number; sy: number; shr: number; ux: number; uy: number; mx: number }
 
@@ -30,6 +31,6 @@ export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, p
     'eye-line': at(g.ux + (idx === 0 ? 9 : -9), g.uy - 2),
     mouth: at(g.ux + (idx === 0 ? 9 : -9), g.uy + 10),   // unter der Augenlinie, gleiche Blickseite
     neck: { ...at(g.mx, -52), bodyScale: { x: g.sx * g.shr, y: g.sy * g.shr } },
-    body: { ...at(g.mx, -42), bodyScale: { x: g.sx * g.shr, y: g.sy * g.shr } },
+    body: { ...at(g.mx, -42), bodyScale: { x: g.sx * g.shr, y: g.sy * g.shr }, bodyEdgesAt: bodyEdgeAnchors(g, rot) },
   };
 }

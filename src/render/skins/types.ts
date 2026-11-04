@@ -10,7 +10,9 @@ export interface PartFrame { x: number; y: number; scale: number; rot: number; p
   /** Variantenfarbe eines Items; fehlt sie, zeichnet das Teil seine Standardfarben. */
   tint?: Tint;
   /** Render-only body axes, including shrink; parts opt in via the body transform helper. */
-  bodyScale?: { x: number; y: number } }
+  bodyScale?: { x: number; y: number };
+  /** Left/right silhouette anchors at a tilted garment-local waist/belly height. */
+  bodyEdgesAt?: (localY: number) => { left: number; right: number } }
 
 export interface SkinPart {
   id: string;

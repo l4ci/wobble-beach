@@ -1,0 +1,17 @@
+{
+  "summary": {
+    "anchorCount": 0,
+    "cases": 1080,
+    "failingCases": 1080,
+    "maxGap": 10.375,
+    "unchangedItems": 6
+  },
+  "controls": {
+    "overalls": "cc70bebbb2e4e1465c5375acb53a48cc679ebe68e7c72b3ec3074be5c3461761",
+    "overalls:grün": "4f9ba1de030deb229c11a85288a1703f467e1f78fb028bd0f1d03225b5672023",
+    "overalls:braun": "0ce2126f625c8b2aea8c4b79ef155161f21f5cf372acb6b35805a27487a06707",
+    "vampirecape": "ba851941de24260ec2405c6471a5528113c9d9eecb8a376e3e4661f52da262f8",
+    "vampirecape:rot": "2b6322091c6dfb951b769f30acc37a13ad236bf74dc363dcdfd1c45d462ba166",
+    "vampirecape:lila": "e24d2b6e8db042c8a924bee6828e539aced2d686bddf0ab9cc3c499e216797d6"
+  }
+}
