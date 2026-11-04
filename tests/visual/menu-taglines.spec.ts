@@ -30,6 +30,28 @@ async function readable(page: Page, selector: string): Promise<void> {
   expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
 }
 
+async function homeCopyClear(page: Page): Promise<void> {
+  const geometry = await page.locator('#m-main-tagline').evaluate(el => {
+    const copy = el.getBoundingClientRect();
+    const ball = document.getElementById('m-logo-ball')!;
+    const style = getComputedStyle(ball);
+    const b = ball.getBoundingClientRect();
+    const w = ball.previousElementSibling!.getBoundingClientRect();
+    const next = ball.nextElementSibling!.getBoundingClientRect();
+    const overlaps = [...document.querySelectorAll('#m-step1 button, #m-step1 .logo .L, #m-logo-ball')].flatMap(target => {
+      const r = target.getBoundingClientRect();
+      return !r.width || !r.height || copy.right <= r.left || copy.left >= r.right || copy.bottom <= r.top || copy.top >= r.bottom ? [] : [target.id || target.textContent];
+    });
+    return { ballEm: parseFloat(style.width) / parseFloat(style.fontSize),
+      overlapsW: b.left < w.right, overlapsB: b.right > next.left, overlaps };
+  });
+  // Preserve #303's 150% ball while keeping every translated tagline clear.
+  expect(geometry.ballEm).toBeCloseTo(1.23, 2);
+  expect(geometry.overlapsW).toBe(true);
+  expect(geometry.overlapsB).toBe(true);
+  expect(geometry.overlaps).toEqual([]);
+}
+
 for (const [random, en, de] of [
   [0, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
   [0.3, 'like crack, but free', 'wie Crack, nur gratis'],
@@ -55,16 +77,9 @@ for (const [random, en, de] of [
     const tagline = page.locator('#m-main-tagline');
     await expect(tagline).toHaveText(en);
     await readable(page, '#m-main-tagline');
+    await homeCopyClear(page);
     // Any later accidental reroll must pick a different message.
     await page.evaluate(random => { Math.random = () => random < 0.5 ? 0.99 : 0; }, random);
-    const overlaps = await tagline.evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return [...document.querySelectorAll('#m-step1 button')].flatMap(button => {
-        const b = button.getBoundingClientRect();
-        return !b.width || !b.height || r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom ? [] : [{ id: button.id, copy: r.toJSON(), button: b.toJSON() }];
-      });
-    });
-    expect(overlaps).toEqual([]);
     const playBefore = await page.locator('#m-playbig').boundingBox();
     // A setting update rerenders the main menu, while a language change reapplies DOM i18n.
     await page.click('#m-settings1');
@@ -74,6 +89,7 @@ for (const [random, en, de] of [
     await settle(page);
     await expect(tagline).toHaveText(de);
     await readable(page, '#m-main-tagline');
+    await homeCopyClear(page);
     await page.click('#m-settings1');
     await page.locator('#c-lang').getByRole('button', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
