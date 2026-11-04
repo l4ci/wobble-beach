@@ -18,7 +18,7 @@ export function drawSetDiamonds(ctx: CanvasRenderingContext2D, slots: readonly (
     const x = (i - (slots.length - 1) / 2) * pitch, winner = slots[i];
     ctx.beginPath(); ctx.moveTo(x, y - radius); ctx.lineTo(x + radius, y); ctx.lineTo(x, y + radius); ctx.lineTo(x - radius, y); ctx.closePath();
     if (winner !== null) { ctx.fillStyle = colors[winner]; ctx.fill(); }
-    ctx.lineWidth = 2 / cssScale; ctx.strokeStyle = '#172e38'; ctx.stroke();
+    ctx.lineWidth = 2 / cssScale; ctx.strokeStyle = winner === null ? '#fff' : '#172e38'; ctx.stroke();
     // Unplayed sets remain empty; only confirmed winners carry a participant glyph.
     if (winner !== null) {
       ctx.lineWidth = 2 / cssScale; ctx.strokeStyle = '#172e38'; ctx.fillStyle = '#fff';

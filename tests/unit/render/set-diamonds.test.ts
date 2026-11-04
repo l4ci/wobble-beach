@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drawHUD, type HudScene } from '../../../src/render/hud';
+import { daytimeLook } from '../../../src/render/daytime';
 import { createHud } from '../../../src/game/hud-state';
 import { newMatchState } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
@@ -26,6 +27,21 @@ function paint(history: [number, number][], maxSets = 3, predicted = false) {
 }
 
 describe('set diamonds in drawHUD', () => {
+  it('keeps unplayed outlines distinguishable against the deep-night sky', () => {
+    const luminance = (hex: string) => {
+      const raw = hex.slice(1), full = raw.length === 3 ? [...raw].map(c => c + c).join('') : raw;
+      const rgb = full.match(/../g)!.map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+    };
+    const background = luminance(daytimeLook('deepnight').sky[0][1]);
+    const contrasts = paint([]).outlines.map(color => {
+      const foreground = luminance(color);
+      return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+    });
+    console.log(`unplayed deep-night contrast: ${Math.min(...contrasts).toFixed(3)}:1`);
+    expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
+  });
+
   it.each([0, 1, 2, 3])('paints all three slots with %i completed sets, preserving order', n => {
     const history: [number, number][] = [[15, 7], [8, 15], [16, 14]];
     const { fills, outlines, texts } = paint(history.slice(0, n));

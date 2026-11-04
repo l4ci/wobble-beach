@@ -66,6 +66,7 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
     ] as const) {
       const paints = await page.evaluate(({ maxSets, history, equal }) => {
         window.__progress = { diamonds: [], ink: [] };
+        window.__wbDebug!.pinDaytime(history.length === 0 && maxSets > 1 ? 'deepnight' : 'noon');
         window.__wbDebug!.setSetHistory(maxSets, history.map(p => [p[0], p[1]]), equal);
         return window.__progress;
       }, { maxSets, history, equal: label === 'equal-colors' });
