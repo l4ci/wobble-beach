@@ -19,11 +19,19 @@ describe('applyModeDefaults (#162 AC-2)', () => {
     expect(calls).toEqual(['p1']);
     expect(refreshHelp).toHaveBeenCalledOnce();
   });
-  it('two people keep the same first input until they explicitly resolve it', () => {
+  it('allocates a deterministic valid split without changing solo preferences', () => {
     const { e, calls, session } = env({ mode: '2p', two: true, hasFine: true, devs: ['auto', 'auto'] });
     applyModeDefaults(e);
     expect(calls).toEqual(['coop']);
-    expect(session.devs).toEqual(['mouse', 'mouse']);
+    expect(session.devs).toEqual(['mouse', 'wasd']);
+    expect(session.inputPreferences.choices).toEqual({});
+  });
+  it('keeps a valid session split and saved preferences across local entry', () => {
+    const { e, session } = env({ mode: '2p', two: true, devs: ['arrows', 'wasd'] });
+    session.inputPreferences.choices.guest = ['mouse', 'gamepad'];
+    applyModeDefaults(e);
+    expect(session.devs).toEqual(['arrows', 'wasd']);
+    expect(session.inputPreferences.choices.guest).toEqual(['mouse', 'gamepad']);
   });
   it('mobile defaults to Touch while explicit solo preferences survive mode changes', () => {
     const a = env({ hasFine: false }); applyModeDefaults(a.e); expect(a.session.devs[0]).toBe('touch');

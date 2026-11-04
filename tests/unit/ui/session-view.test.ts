@@ -12,7 +12,8 @@ function fixture(touch = false, tilt = false) {
   // Invariante: Session ist dem UI-Typ zuweisbar (bricht der Typcheck, wenn Session und SessionView auseinanderlaufen)
   const view: SessionView = session;
   const query = { twoHumans: () => session.mode === '2p' || session.mode === 'tournament' } as SessionQuery;
-  const ctx: Pick<UiContext, 'session' | 'query' | 'hasFine' | 'hasCoarse' | 'hasTilt'> = { session: view, query, hasFine: true, hasCoarse: touch, hasTilt: tilt };
+  const ctx: Pick<UiContext, 'session' | 'query' | 'hasFine' | 'hasCoarse' | 'hasTilt' | 'deviceEnv'> = { session: view, query, hasFine: true, hasCoarse: touch, hasTilt: tilt,
+    deviceEnv: () => ({ coarseOnly: false, shortSide: 800, gamepads: 0 }) };
   return { session, ctx };
 }
 
@@ -41,6 +42,8 @@ describe('SessionView über die echte Session', () => {
     expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
     ctx.session.mode = '2p';
     expect(values()).toEqual(['mouse', 'wasd', 'arrows', 'gamepad', 'touch']);
+    expect(deviceOptions(ctx as UiContext, 0).find(o => o.value === 'gamepad')?.disabled).toBe(true);
+    expect(deviceOptions(ctx as UiContext, 0).find(o => o.value === 'arrows')?.disabled).toBe(true);
   });
 
   it('deviceOptions: „Neigung“ nur mit Touch und Sensor, nicht im 2-Spieler-Setup (#132)', () => {

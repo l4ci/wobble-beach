@@ -2,13 +2,12 @@ import { deviceSelectionChips, inputSelectionChips } from '../components/input-s
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import type { Device } from '../../config/types';
 import { DIFF } from '../../config/difficulty';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { CUSTOM_CHOICES as CC } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { randomName } from '../../data/names';
-import { inputConflict } from '../../profile/player-slots';
+import { canAssignInput, effectivePairing, inputConflict } from '../../profile/player-slots';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { ballOptions } from '../components/ball-options';
@@ -66,8 +65,8 @@ const HTML = `<div id="m-step2" hidden>
         <div class="row"><span class="rl" id="l-col2">Bot</span><span class="chips sw" id="c-col2"></span></div>
       </div>
 
+      <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
     </div>
-    <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
     <button class="go fly d2" id="m-play" aria-describedby="m-input-conflict"></button>
     <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
     <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
@@ -82,6 +81,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
   const input = (id: string) => $(id) as HTMLInputElement;
 
   const sensitivity = mountTiltSensitivity($('match-tilt'), ctx);
+  const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
 
   function renderStep2(): void {
     const two = ctx.query.twoHumans(), botsM = s.mode === 'bots', locked = ctx.query.menuMode === 'pause';
@@ -149,10 +149,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
           onAttach: v => {
             s.coopProf[i] = v; const q = ctx.query.profileById(v);
             s.devs[i] = ctx.query.inputSelection(q?.id ?? null)[0];
+            [s.devs[0], s.devs[1]] = effectivePairing(s.devs[0], s.devs[1], ctx.query.tiltDenied, inputEnv());
             a.applyCoopProfiles(); a.applyColors(false);
           },
           devOpts: deviceOptions(ctx, i), device: s.devs[i],
-          onDevice: v => { s.devs[i] = v as Device; }
+          onDevice: v => { if (canAssignInput(v, s.devs[1 - i], inputEnv())) s.devs[i] = v; }
         }));
       }
     }
@@ -181,7 +182,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(ctx, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
     chips($('c-col2'), colorOptions(ctx, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
-    const conflict = two && !locked ? inputConflict(s.devs, { ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' }) : null;
+    const conflict = two && (!locked || s.mode === '2p') ? inputConflict(s.devs, inputEnv()) : null;
+    // Keep the explanation next to the controls inside the scrolling setup, including local slots.
+    (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));
+    (coop ? $('m-slots') : $('m-input')).setAttribute('aria-describedby', 'm-input-conflict');
     $('m-input-conflict').hidden = !conflict;
     $('m-input-conflict').textContent = conflict ? t(`screens.input.conflict.${conflict}`) : '';
     ($('m-play') as HTMLButtonElement).disabled = !!conflict;
@@ -190,7 +194,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
 
   $('m-back').addEventListener('click', () => { if (ctx.query.phase === 'paused') { ctx.router.show('m-pause'); replay($('m-pause'), true); } else { ctx.router.show('m-sub'); replay($('m-sub'), true); } });
   $('m-settings2').addEventListener('click', () => a.showSettings('step2'));
-  $('m-play').addEventListener('click', () => a.startMatch());
+  $('m-play').addEventListener('click', () => {
+    if (s.mode === '2p' && inputConflict(s.devs, inputEnv())) { renderStep2(); return; }
+    a.startMatch();
+  });
   $('m-resume').addEventListener('click', () => a.resumeGame());
   $('m-main').addEventListener('click', () => a.toMainMenu());
   [1, 2].forEach(i => {

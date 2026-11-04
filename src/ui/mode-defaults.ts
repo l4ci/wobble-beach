@@ -1,5 +1,5 @@
 import { preferredInputs } from '../profile/input-selection';
-import { resolveActiveRef } from '../profile/player-slots';
+import { effectivePairing, resolveActiveRef } from '../profile/player-slots';
 import type { SessionView } from './context';
 import type { TouchJump } from '../config/types';
 import { t } from '../i18n';
@@ -9,6 +9,7 @@ export interface ModeDefaultsEnv {
   hasFine: boolean;
   hasCoarse?: boolean;
   hasTilt?: boolean;
+  gamepads?: number;
   twoHumans(): boolean;
   applyProfileToPlayer1(): void;
   applyCoopProfiles(): void;
@@ -24,7 +25,8 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
   if (two) e.applyCoopProfiles();
   const caps = { hasFine: e.hasFine, hasCoarse: e.hasCoarse ?? !e.hasFine, hasTilt: e.hasTilt ?? false };
   if (two && S.mode !== 'tournament') {
-    for (const i of [0, 1] as const) devs[i] = preferredInputs(S.inputPreferences, resolveActiveRef(S.coopProf[i], S.profile?.id ?? null), caps)[0];
+    for (const i of [0, 1] as const) if (devs[i] === 'auto') devs[i] = preferredInputs(S.inputPreferences, resolveActiveRef(S.coopProf[i], S.profile?.id ?? null), caps)[0];
+    [devs[0], devs[1]] = effectivePairing(devs[0], devs[1], false, { ...caps, gamepads: e.gamepads ?? 0, localCoop: true });
   } else if (!two) devs[0] = preferredInputs(S.inputPreferences, S.profile?.id ?? null, caps)[0];
   e.refreshHelp();
 }
