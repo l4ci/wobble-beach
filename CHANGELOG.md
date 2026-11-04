@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.6.0 — 2026-11-05
+
+Einstellungen immer oben rechts, Touch-Steuerung mit festem Joystick und Sprungknopf, Raumlink sofort nach dem Erstellen und viele Feinschliffe.
+
+### Neu
+
+- Das Zahnrad für die Einstellungen sitzt jetzt auf jedem Bildschirm oben rechts: Hauptmenü, Spielauswahl, Match- und Turniervorbereitung, Spielplan, Online-Raum und im Spiel. Zurück oder Escape führt dorthin, wo man herkam; Entwürfe, Raum und Turnier bleiben erhalten. Im Match öffnet es zuerst die Pause.
+- Touch-Steuerung: Der Joystick steht standardmäßig fest unten links, der Sprungknopf unten rechts. In den Einstellungen lassen sich „Feste Steuerung“ und „Automatisch ausblenden“ umschalten. Auch bestehende Profile bekommen die neuen Standards; wer die alte schwebende Steuerung will, schaltet „Feste Steuerung“ aus und „Automatisch ausblenden“ ein. Lokale Zweispieler-Partien auf einem Handy behalten die schwebenden Sticks.
+- Nach „Raum erstellen“ stehen Raumlink und Teilen-Knopf sofort bereit.
+
+### Verbessert
+
+- Satz- und Matchgewinn-Ansagen zeigen nur den Namen in der Spielerfarbe, der Rest steht in Weiß. Die Ansagen nach jedem Ballwechsel bleiben unverändert.
+- Ein Turnier startet erst ab drei Spielern.
+- Auf „Wie spielst du?“ stehen die Gruppenüberschriften in Weiß mit Kontur.
+- Das Profil-Widget in Statistik und Erfolgen sitzt auf der Oberkante des Fensters.
+- Die Turnierstatistik am Ende passt auf Handybildschirme; die Tabelle scrollt innerhalb ihrer Karte.
+- Kontosync fragt im Leerlauf alle 15 Sekunden statt alle 1,5 Sekunden nach, wartet nach „Too Many Requests“ die vom Server genannte Zeit ab und zieht sich bei Fehlern schrittweise zurück. Lokale Änderungen werden weiter sofort übertragen, außer während einer solchen Wartezeit.
+- Scheitert eine Online-Verbindung, steht in der Browser-Konsole eine aufklappbare Diagnose: Grund, Rolle, Dauer, ICE-Zustände und Kandidatentypen, ohne IP-Adressen.
+
+### Entwicklung
+
+- Die README ist in thematische Seiten unter `docs/` aufgeteilt; `docs/README.md` sagt, wohin neue Hinweise gehören.
+- Die vollständige Prüfung läuft mit parallelen Playwright-Workern in rund sieben statt zwanzig Minuten. Abdeckung und Bildtoleranz sind unverändert. `PW_WORKERS` (1–4) legt die Zahl der Worker fest, `PW_WORKERS=1` läuft seriell. Diagnosebilder der Pixeltests liegen jetzt unter `test-results/`.
+- Bekannt: Zwei Online-Tests (Verbindungstyp bei ICE, gerenderter Freiflug) schlagen unter Last gelegentlich fehl (#329, #348).
+
+## Stats
+
+55 Commits, 339 Dateien, +2.685 / −431 Zeilen.
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.5.0...v0.6.0
+
 ## v0.5.0 — 2026-11-04
 
 Best of 5, Satz-Diamanten in den Spielerfarben, interaktive Strand-Gimmicks und Bots mit eigenen Namen.
