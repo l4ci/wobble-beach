@@ -13,12 +13,14 @@ const nameOf = (i: number) => (i === 0 ? 'Anna' : 'Ben');
 describe('Spieltexte in beiden Sprachen', () => {
   it('pointReasonText: de und en', () => {
     expect(pointReasonText('ground', 0, '2p', nameOf)).toBe('Ball auf der Seite von Anna');
-    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Bot hat den Ball zu oft berührt');
+    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben hat den Ball zu oft berührt');
     setLang('en');
     expect(pointReasonText('ground', 0, '2p', nameOf)).toBe("Ball on Anna's side");
     expect(pointReasonText('ground', 0, 'bot', nameOf)).toBe('Ball on your side');
     expect(pointReasonText('touches', 0, 'bot', nameOf)).toBe('You touched the ball too often');
     expect(pointReasonText('touches', 1, '2p', nameOf)).toBe('Ben touched the ball too often');
+    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben touched the ball too often');
+    expect(pointReasonText('ground', 1, 'bot', nameOf)).toBe("Ball on Ben's side");
   });
 
   it('englische Hinweiszeilen sind nie länger als die deutschen (feste Breite im Canvas)', () => {

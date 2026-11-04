@@ -1,3 +1,4 @@
+import type { BotIdentity } from '../profile/bot-identity';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
@@ -141,6 +142,9 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
+  /** Match-local cosmetics; prepared at deliberate setup entry, adopted by the first successful start. */
+  botIdentities: [BotIdentity | null, BotIdentity | null];
+  botsPrepared: boolean;
   /** Award des letzten Spiels je Seite für das Game-Over-Overlay; null = Seite ohne Profil/Award. Pro Spiel ein NEUES Tupel (Referenzvergleich). Nicht gespeichert. */
   lastAwards: [GameAwardView | null, GameAwardView | null];
   resolvedColor: [ColorName | null, ColorName | null];
@@ -189,6 +193,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     matchIdentity: 0,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
+    botIdentities: [null, null], botsPrepared: false,
     lastAwards: [null, null],
     resolvedColor: [null, null],
     ballStyle: Math.floor(rng.next() * ballStyleCount),

@@ -10,7 +10,7 @@ describe('pointReasonText (D23: German text lives in the host layer)', () => {
   });
   it('ground, bot: you vs bot side', () => {
     expect(pointReasonText('ground', 0, 'bot', nameOf)).toBe('Ball auf deiner Seite');
-    expect(pointReasonText('ground', 1, 'bot', nameOf)).toBe('Ball auf Bot-Seite');
+    expect(pointReasonText('ground', 1, 'bot', nameOf)).toBe('Ball auf der Seite von Ben');
   });
   it('touches, 2p: name of the loser', () => {
     expect(pointReasonText('touches', 0, '2p', nameOf)).toBe('Anna hat den Ball zu oft berührt');
@@ -18,6 +18,6 @@ describe('pointReasonText (D23: German text lives in the host layer)', () => {
   });
   it('touches, bot: Du/Bot', () => {
     expect(pointReasonText('touches', 0, 'bot', nameOf)).toBe('Du hast den Ball zu oft berührt');
-    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Bot hat den Ball zu oft berührt');
+    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben hat den Ball zu oft berührt');
   });
 });

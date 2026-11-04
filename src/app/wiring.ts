@@ -1,5 +1,6 @@
 import { createSettingsUi } from './settings-ui';
 import { mountAppControls } from '../ui/components/app-controls';
+import { createBotIdentity } from '../profile/bot-identity';
 import { mountMatchStatus } from '../ui/components/match-status';
 import { matchStatusView } from './match-status';
 import { createAdminService } from './admin-service';
@@ -124,8 +125,10 @@ export function wire(): Wired {
   const toMainMenu = () => G.toMainMenu(app, deps);
   const showTournament = () => G.showTournament(app, deps);
   const leaveTournament = () => G.leaveTournament(app, deps);
+  // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
+  const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
   const deps: SessionDeps = {
-    rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
+    rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
@@ -194,6 +197,7 @@ export function wire(): Wired {
   let updateSettingsUi = (): void => {};
   const router = new ScreenRouter();
   router.onShow = id => {
+    if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
@@ -264,9 +268,9 @@ export function wire(): Wired {
     query: {
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color,
+      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
-    actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => menu.applyModeDefaults(),
+    actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
