@@ -89,7 +89,7 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await expect(occupied).toBeDisabled();
   await expect(occupied).toHaveClass(/off/);
   await second.getByRole('button', { name: /WASD/ }).focus();
-  await occupied.evaluate(el => { el.focus(); el.click(); });
+  await occupied.evaluate(el => { (el as HTMLButtonElement).focus(); (el as HTMLButtonElement).click(); });
   await expect(occupied).not.toBeFocused();
   await page.keyboard.press('Enter');
   await expect(occupied).not.toHaveClass(/on/);
