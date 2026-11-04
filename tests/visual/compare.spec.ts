@@ -8,7 +8,6 @@ import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
 import { waitForPageState } from './wait-for-state';
 
 const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
-const OUT = join(import.meta.dirname, '__out__');
 const LEGACY = '/legacy/Wobble%20Beach.html';
 const BUILD = '/dist/index.html';
 const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
@@ -71,7 +70,7 @@ const REFS = join(import.meta.dirname, '__refs__');
 
 for (const s of SCENARIOS) {
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
-    const dir = join(OUT, s.name);
+    const dir = info.outputPath('pixels');
     await mkdir(dir, { recursive: true });
     let expected: Buffer;
     let build: Buffer;

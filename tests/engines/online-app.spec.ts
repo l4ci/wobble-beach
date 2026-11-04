@@ -2,19 +2,19 @@ import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { IDLE_FRAME } from '../../src/net/lockstep';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
-import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
+import { signalingUrl, test } from './signaling';
 
-// The built app, twice, over a real WebRTC link and the local signaling server (see playwright.config.ts).
-const SIGNAL = `ws://127.0.0.1:${process.env.SIGNAL_PORT ?? 3175}/signal`;
-const APP = `/dist/index.html?wbdebug=1&wbsignal=${encodeURIComponent(SIGNAL)}`;
+// The built app, twice, over a real WebRTC link and a fresh test-scoped signaling server.
+const appUrl = () => `/dist/index.html?wbdebug=1&wbsignal=${encodeURIComponent(signalingUrl())}`;
 const shown = (page: Page, sel: string) => expect(page.locator(sel)).toHaveJSProperty('hidden', false);
 
 interface Side { page: Page; errors: string[] }
 
-/** Contexts `openApp` made; closed after each test, or a page still searching would pair with the next test's quick match. */
+/** Contexts `openApp` made; close them before the test-scoped signaling server shuts down. */
 const opened: BrowserContext[] = [];
 test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
 
@@ -24,7 +24,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   opened.push(context);
   const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
   const errors = collectErrors(page);
-  await page.goto(APP);
+  await page.goto(appUrl());
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await shown(page, '#m-onboard');
@@ -224,7 +224,7 @@ test.describe('online duel in the app', () => {
       ws.addEventListener('open', () => ws.send(JSON.stringify({ t: 'join', code: c })));
       ws.addEventListener('message', () => resolve(), { once: true });
       (window as unknown as { __idle: WebSocket }).__idle = ws;
-    }), [SIGNAL, code]);
+    }), [signalingUrl(), code]);
     await openLobby(c.page);
     await c.page.fill('#ol-code', code);
     await c.page.click('#ol-join');
@@ -723,9 +723,9 @@ test.describe('online duel in the app', () => {
       opened.push(context);
       const page = await context.newPage();
       const errors = collectErrors(page);
-      await page.goto(`${APP}&room=${code}`);
+      await page.goto(`${appUrl()}&room=${code}`);
       await page.evaluate(() => localStorage.clear());
-      await page.goto(`${APP}&room=${code}`);
+      await page.goto(`${appUrl()}&room=${code}`);
       await shown(page, '#m-onboard');
       expect(page.url()).toContain(`room=${code}`);
       await page.fill('#ob-name', 'Ben');
