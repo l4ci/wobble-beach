@@ -132,6 +132,7 @@ describe('223 account collection controller', () => {
     expect(c.cloud.view.status).toBe('device-bound'); const before = s.log.length;
     await c.cloud.refresh(); expect(s.log.length).toBe(before);
     await c.cloud.newDevice(); expect(s.log.some(x => x.path === '/devices')).toBe(true);
+    expect(s.log.find(x => x.path === '/devices')?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'other' } });
     expect(c.kv.get(KEYS.syncToken)).toBe('device'); expect(c.cloud.view.status).toBe('choose');
   });
   it('holds guest uploads on a pending email or uncertain authentication even without a collection scope', async () => {
@@ -274,5 +275,58 @@ describe('223 stale revocation responses', () => {
     resolve(json({ error: 'cloud-deleted' }, 410)); await old;
     expect(c.cloud.repo.root().disabled).toBe(false);
     expect(c.cloud.deviceSecret()).toBe('fresh-b-device');
+  });
+});
+
+
+describe('request deadline state boundary', () => {
+  it('a device body arriving after the production deadline cannot bind a new secret', async () => {
+    vi.useFakeTimers();
+    try {
+      const s = server(); const c = await linked(s);
+      await c.cloud.connect({ accountId: 'b', csrfToken: 'new-csrf' });
+      let resolve!: (body: unknown) => void;
+      const response = json({});
+      vi.spyOn(response, 'json').mockReturnValue(new Promise(done => { resolve = done; }));
+      s.fetch.mockResolvedValueOnce(response);
+      const pending = c.cloud.newDevice();
+      expect(s.fetch.mock.calls.at(-1)).toMatchObject(['/api/devices', { credentials: 'same-origin', headers: { 'X-CSRF-Token': 'new-csrf' } }]);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(c.cloud.view.busy).toBe(true);
+      await vi.advanceTimersByTimeAsync(1); await pending;
+      expect(c.cloud.view.status).toBe('error');
+      const count = s.fetch.mock.calls.length;
+      resolve({ secret: 'late-secret' });
+      await vi.advanceTimersByTimeAsync(0);
+      await c.cloud.refresh();
+      expect(s.fetch).toHaveBeenCalledTimes(count);
+      expect(c.cloud.repo.root().accounts.a.deviceToken).toBe('device');
+      expect(c.kv.get(KEYS.syncToken)).toBe('device');
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([[403, 'device-bound'], [409, 'conflict'], [429, 'rate-limited'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
+    const s = server(); const c = await linked(s);
+    s.fetch.mockResolvedValueOnce(json({}, code));
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe(status);
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
+  });
+  it('a 410 arriving after the production deadline cannot disable the retained account', async () => {
+    vi.useFakeTimers();
+    try {
+      const s = server(); const c = await linked(s);
+      let resolve!: (response: Response) => void;
+      s.fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+      const pending = c.cloud.refresh();
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(c.cloud.view.busy).toBe(true);
+      await vi.advanceTimersByTimeAsync(1); await pending;
+      expect(c.cloud.view.status).toBe('error');
+      resolve(json({ error: 'cloud-deleted' }, 410));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(c.cloud.repo.root().disabled).toBe(false);
+      expect(c.cloud.view.status).toBe('error');
+      expect(c.cloud.deviceSecret()).toBe('device');
+    } finally { vi.useRealTimers(); }
   });
 });

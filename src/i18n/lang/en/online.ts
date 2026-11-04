@@ -5,6 +5,7 @@ export const enOnline = {
   // ----- lobby -----
   'online.title': 'Online',
   'online.create.title': 'Create room',
+  'online.rewards.none': 'Custom mode currently awards no XP or gold.',
   'online.create.go': 'CREATE ROOM',
   'online.join.title': 'Enter code',
   'online.join.codePlaceholder': 'Code',

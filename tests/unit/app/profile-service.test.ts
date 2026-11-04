@@ -1,3 +1,4 @@
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { ITEMS } from '../../../src/data/items';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -188,6 +189,67 @@ describe('online statistics count the played rules, not the local settings', () 
       }
     }
     S.mode = 'bot';
+  });
+
+  it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('275 Custom online side %i winner %i keeps stats/achievements but earns no XP or gold', async (side, winner) => {
+    const mine = createProfile({ name: 'Custom', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'online'; S.online.side = side;
+    S.custom = { ...CUSTOM_DEFAULT, on: false };
+    S.online.rules = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, sets: 3, points: 5 } };
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    S.match.score = winner === 0 ? [5, 0] : [0, 5];
+    S.match.sets = winner === 0 ? [2, 0] : [0, 2];
+    S.match.setScores = winner === 0 ? [[5, 0], [5, 0]] : [[0, 5], [0, 5]];
+    S.lastAwards = [{ name: 'Previous', xp: 10, gold: 20, xpBefore: 0, xpAfter: 10 }, null];
+
+    recordProfileGame(winner, ST);
+
+    expect(S.stats[mine.id]).toMatchObject({ xp: 99, gold: 111, games: 1, wins: Number(side === winner), losses: Number(side !== winner), points: side === winner ? 5 : 0, bo3Wins: Number(side === winner) });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111, games: 1, wins: Number(side === winner) });
+    expect(S.lastAwards).toEqual([null, null]);
+    await afterToasts();
+    if (side === winner) expect(vi.mocked(toast).mock.calls.length).toBeGreaterThan(0); // achievements still unlock
+    recordProfileGame(winner, ST); // re-entering result recording must never pay either
+    profileService.recordProfileForfeit(winner); // reconnect/pause terminal path
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111 });
+    expect(S.lastAwards).toEqual([null, null]);
+    S.online.rules.custom.on = false; S.mode = 'bot';
+  });
+
+  it('275 indirect tournament completion cannot credit a Custom online session', async () => {
+    const mine = createProfile({ name: 'Indirect', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'online'; S.online.side = 0;
+    S.online.rules.custom.on = true;
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    tour.format = 'single';
+    tour.players.splice(0, tour.players.length,
+      { name: 'Indirect', color: 'Blau', device: 'wasd', profileId: mine.id, stats: newPlayerStats() },
+      { name: 'Guest', color: 'Pink', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    startRun(tour, seededRng(3));
+    const m = nextMatch(tour)!.m;
+    S.match.score = [5, 0]; S.match.sets = [1, 0];
+
+    // Defense at the persistence boundary: even a stale completion callback cannot pay.
+    tourRecord(m.a === 0 ? 0 : 1, ST);
+    profileService.secret('owl');
+
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111, tournamentWins: 1, secret: { owl: 1 } });
+    await afterToasts();
+    expect(vi.mocked(toast).mock.calls.length).toBeGreaterThan(0);
+    S.online.rules.custom.on = false; S.mode = 'bot';
+  });
+
+  it.each(['online', '2p', 'bot'] as const)('275 standard online and offline %s retain rewards despite local Custom draft', async mode => {
+    const mine = createProfile({ name: 'Paid', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = mode; S.online.side = 0; S.level = 1;
+    S.custom = { ...CUSTOM_DEFAULT, on: true };
+    S.online.rules.custom.on = false;
+    S.coopProf = [mine.id, null];
+    S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
+    recordProfileGame(0, { ...ST, smashes: [0, 0] });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 20, wins: 1 });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 20 });
+    S.custom.on = false; S.mode = 'bot';
   });
 
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
