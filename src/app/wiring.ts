@@ -26,7 +26,7 @@ import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom, type SettingsFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -64,6 +64,7 @@ import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton,
 } from './profile-service';
 import { createFrame } from './frame';
+import { createFxRng } from './fx-rng';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
 import { createScreenNav, createSetPurist, createTiltDenied, createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from './screen-actions';
 
@@ -81,6 +82,7 @@ export interface Wired {
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
 export function wire(): Wired {
+  const fxRng = createFxRng();
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
   let identityKey: string | undefined;
@@ -119,9 +121,9 @@ export function wire(): Wired {
   const leaveTournament = () => G.leaveTournament(app, deps);
   const deps: SessionDeps = {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt,
-    burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, mathRng, fx.particles, x, y, colors, n),
+    burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
-    inputEnvironment: () => ({ hasFine, hasCoarse, hasTilt, gamepads: deviceEnv().gamepads }),
+    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
       if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
@@ -134,11 +136,11 @@ export function wire(): Wired {
   };
   // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
   const sinks: EffectSinks = {
-    hud, faces: S.faces, mode: () => S.mode, rand: () => mathRng.next(), blobColor: i => blobs[i].color, nameOf,
+    hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
     ...gameSounds, buzz,
-    spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, mathRng, fx.particles, x, y, color, n),
-    sandSpray: (x, n, big) => fxSandSpray(fxState, mathRng, fx.particles, x, n, big),
-    landNear: x => reactToLanding(fxState, mathRng, fx.particles, x),
+    spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),
+    sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
+    landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
     onNextSet: () => { G.pickBallStyle(app, mathRng, BALL_STYLES.length); G.pickSetDaytime(app, mathRng); },
@@ -151,9 +153,10 @@ export function wire(): Wired {
   let netFixture: 'flight' | 'set-break' | null = null;
   let netProfile: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
   installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
+    // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))) }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }, { view, paint: () => frame.draw() }), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
@@ -188,7 +191,7 @@ export function wire(): Wired {
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
   const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
-  const scene = createSceneInteraction({ view, fx, fxState, rng: mathRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
+  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
   const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
@@ -200,6 +203,9 @@ export function wire(): Wired {
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
+  for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
+    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') rerenderDevicePanels(); });
+  }
   const rerenderAllVisible = createRerenderVisible({
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
@@ -219,7 +225,10 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
-    router, hasFine, hasCoarse, hasTilt, deviceEnv,
+    router, deviceEnv,
+    get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
+    get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
+    get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: accountService.view,
@@ -322,6 +331,7 @@ export function wire(): Wired {
     sceneFxAt: scene.sceneFxAt,
   });
   const frame = createFrame({
+    fxRng,
     onboardingColor: () => onboarding.previewColor,
     app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { if (S.mode === 'online' && S.online.phase === 'ended' && menu.menuOpen()) menu.closeMenu(); onlineEnd.render(); onlinePause.render(); quickBar.render(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)

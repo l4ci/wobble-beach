@@ -39,7 +39,7 @@ export interface InputHost {
   gamepadActive?(active: boolean): void;   // ein Gamepad steuert (oder nicht mehr) eine Seite: Steuerungs-Hinweis umschalten
   tiltPermission?(state: TiltPermission): void;   // Neigungs-Berechtigung hat sich geändert (iOS: erteilt/verweigert)
   sceneClick(x: number, y: number): void;
-  sceneFxAt(x: number, y: number, ground: boolean): void;
+  sceneFxAt(x: number, y: number, ground: boolean, pointerType?: string): void;
 }
 
 export interface Side { stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; moved: boolean; dragId: number | null }

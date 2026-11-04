@@ -1,5 +1,6 @@
 import type { AdminStats } from '../../packages/shared';
 import type { AccountView, AdminView } from '../ui/context';
+import { requestDeadline } from './request-deadline';
 
 interface AdminDeps {
   origin: string | null;
@@ -42,16 +43,12 @@ export function createAdminService(d: AdminDeps) {
     if (!allowed()) { stats = null; d.changed(); return; }
     const auth = generation, current = ++request;
     stats = null; status = 'loading'; d.changed();
-    const ctl = new AbortController(); let timer: ReturnType<typeof setTimeout> | undefined;
     const currentRequest = () => { sync(); return auth === generation && current === request && allowed(); };
     try {
-      const work = async () => {
-        const res = await d.fetch(`${d.origin}/admin/stats`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', signal: ctl.signal });
+      const { res, data } = await requestDeadline(async signal => {
+        const res = await d.fetch(`${d.origin}/admin/stats`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', signal });
         return { res, data: res.ok ? await res.json() as AdminStats : null };
-      };
-      const { res, data } = await Promise.race([work(), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { ctl.abort(); reject(new Error('timeout')); }, d.timeoutMs ?? 15_000);
-      })]);
+      }, d.timeoutMs ?? 15_000);
       if (!currentRequest()) return;
       if (res.status === 401 || res.status === 403) {
         deniedSession = d.account().session; stats = null; status = 'denied'; generation++; d.changed();
@@ -60,7 +57,7 @@ export function createAdminService(d: AdminDeps) {
       if (!res.ok || !data || typeof data.asOf !== 'string' || !data.accounts || !data.devices || !data.storage) throw new Error('bad reply');
       stats = data; status = 'ready';
     } catch { if (currentRequest()) { stats = null; status = 'error'; } }
-    finally { clearTimeout(timer); d.changed(); }
+    finally { d.changed(); }
   }
   return { view, refresh, syncAuth() { sync(); d.changed(); } };
 }

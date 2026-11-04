@@ -93,3 +93,16 @@ Playwright Chromium user agent, keep the build the refs were made with, and rege
 Refs were generated twice in a row for `webkit` and `webkit-mobile`: all 26 PNGs byte-identical. Font pinning and the
 determinism script work unchanged under WebKit. No scenario is excluded for WebKit. If one turns flaky, add a per-scenario
 skip with a written reason; never raise the tolerance.
+
+## Interactive gimmick reactions (#288)
+
+`gimmick-reactions.spec.ts` uses the real built app and frozen harness clock in all four projects.
+Native mouse clicks and touchscreen taps activate a cruise ship, sandcastle and two distinct kite-string
+positions, including a resized viewport and camera transform. State assertions check one-shot activation
+and cleanup; composited canvas measurements check sinking decks, castle flattening and the immediate
+string gap at the tapped point. Full-scene screenshots are Playwright attachments, without stored refs.
+The spec also checks pause-button occlusion, ordinary jump input and right-click exclusion.
+
+Focused run (after `pnpm build`, with the worker's allocated `PORT`):
+`pnpm exec playwright test tests/visual/gimmick-reactions.spec.ts`.
+The fixture and paint APIs exist only through the existing `?wbdebug=1` hook.

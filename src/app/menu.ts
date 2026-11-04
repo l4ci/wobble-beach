@@ -1,5 +1,5 @@
 import { $, replay } from '../ui/dom';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities } from '../ui/context';
 import { menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
 import type { ScreenRouter } from '../ui/router';
@@ -53,7 +53,9 @@ export function createMenu(d: MenuDeps): Menu {
     d.resetInput();
   }
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
-  const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S, hasFine, hasCoarse, hasTilt, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
+  const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
+    ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }),
+    gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
   const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, device0: devs[0], tiltDenied: d.tiltDenied() });
   menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
   return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, applyModeDefaults, refreshHelp };

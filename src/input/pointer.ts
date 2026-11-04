@@ -7,7 +7,7 @@ import type { Sticks } from './stick';
 import { mkSide, sourceInputs, type InputCore } from './types';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
-const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #tilthud';
+const UI_AREAS = '#menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud';
 
 export const look = { x: 400, y: 200 };
 
@@ -33,14 +33,16 @@ export function attachPointer(core: InputCore, st: Sticks): void {
 
   addEventListener('pointerdown', e => {
     const tg = e.target as HTMLElement;
+    // Non-menu overlays own their whole target area, including blank space around controls.
+    if (tg.closest('#tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud')) return;
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
-      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(e.clientX, e.clientY, true);
+      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(e.clientX, e.clientY, true, e.pointerType);
       return;
     }
     e.preventDefault();
     document.getElementById('help')!.style.opacity = '0';
-    if (e.button !== 2) { host.sceneClick(e.clientX, e.clientY); host.sceneFxAt(e.clientX, e.clientY, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env)); }
+    if (e.button !== 2) { host.sceneClick(e.clientX, e.clientY); host.sceneFxAt(e.clientX, e.clientY, host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), e.pointerType); }
     const leftHalf = e.clientX < innerWidth / 2;
     if (e.pointerType === 'mouse') {
       const mp = mp0(); if (mp < 0) return;   // kein Spieler auf Maus

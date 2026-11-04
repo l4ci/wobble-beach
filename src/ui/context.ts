@@ -1,5 +1,5 @@
 import type { AdminStats } from '../../packages/shared';
-import type { InputSelection } from '../profile/input-selection';
+import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
 import type { Lang } from '../i18n';
 import { $ } from './dom';
@@ -262,6 +262,12 @@ export const menuBtn = $('menubtn');
 export const hasFine = matchMedia('(any-pointer:fine)').matches;
 export const hasCoarse = matchMedia('(any-pointer:coarse)').matches;
 export const hasTilt = hasCoarse && typeof DeviceOrientationEvent !== 'undefined';
+
+/** Local assignments must follow hardware changes without rewriting solo input preferences. */
+export function localInputCapabilities(): InputCapabilities {
+  const coarse = matchMedia('(any-pointer:coarse)').matches;
+  return { hasFine: matchMedia('(any-pointer:fine)').matches, hasCoarse: coarse, hasTilt: coarse && typeof DeviceOrientationEvent !== 'undefined' };
+}
 
 /** Sammelt die Browser-Abfragen für `twoPlayerLock` (nur hier, nie in der reinen Funktion). */
 export function deviceEnv(): TwoPlayerEnv {

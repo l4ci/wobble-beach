@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { TransportError } from '../../../src/storage/syncing-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
@@ -9,6 +9,7 @@ function memKv(init: Record<string, string> = {}): KeyValueStore & { data: Map<s
   return { data, get: k => data.get(k) ?? null, set: (k, v) => { data.set(k, v); }, remove: k => { data.delete(k); } };
 }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+afterEach(() => vi.useRealTimers());
 const doc: SyncDoc = { key: 'streak:2', body: { cur: 1, best: 3 }, updatedAt: 5 };
 
 describe('createTokenSource', () => {
@@ -120,27 +121,27 @@ describe('fetchTransport', () => {
     expect(err).toBeInstanceOf(TransportError);
     expect((err as TransportError).status).toBeUndefined();
   });
-  it('a response that never finishes ends as TransportError at the deadline, and a later call works', async () => {
-    let hang = true;
-    const f = vi.fn((_url: string, init?: RequestInit) => hang
-      ? new Promise<Response>((_, rej) => init?.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))))
-      : Promise.resolve(json(200, { docs: [], cursor: 0 })));
-    const t = fetchTransport('/api', token(), f as unknown as typeof fetch, 20);
-    const err = await t.pull(0).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(TransportError);
-    hang = false;
-    await expect(t.pull(0)).resolves.toEqual({ docs: [], cursor: 0 });
+  it.each([undefined, 20])('keeps late device secrets out of storage after timeout %s', async timeoutMs => {
+    vi.useFakeTimers();
+    const kv = memKv();
+    let resolve!: (response: Response) => void;
+    const f = vi.fn<typeof fetch>(() => new Promise(done => { resolve = done; }));
+    const source = createTokenSource('/api', kv, f, timeoutMs);
+    const pending = source.get().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync((timeoutMs ?? 15_000) - 1);
+    expect(f.mock.calls[0][1]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toBeInstanceOf(TransportError);
+    expect(await pending).toMatchObject({ message: 'timeout', status: undefined });
+    resolve(json(201, { secret: 'late-secret' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kv.get('bv.sync.token')).toBeNull();
+    f.mockResolvedValueOnce(json(201, { secret: 'fresh-secret' }));
+    expect(await source.get()).toBe('fresh-secret');
   });
-  it('a body that never finishes ends as TransportError at the deadline', async () => {
-    const stalled = new Response(new ReadableStream({ start() { /* never enqueues, never closes */ } }), { status: 200 });
-    const f = vi.fn(async (_url: string, init?: RequestInit) => {
-      const res = stalled;
-      init?.signal?.addEventListener('abort', () => { /* the stream errors on abort in real fetch; jsdom-less node: handled below */ });
-      return res;
-    });
-    const t = fetchTransport('/api', token(), f as unknown as typeof fetch, 20);
-    const err = await t.pull(0).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(TransportError);
+  it('maps a JSON body failure to bad reply with the HTTP status', async () => {
+    const t = fetchTransport('/api', token(), vi.fn<typeof fetch>().mockResolvedValue(new Response('bad JSON', { status: 200 })));
+    await expect(t.pull(0)).rejects.toMatchObject({ message: 'bad reply', status: 200 });
   });
   it('rejects a malformed reply as TransportError', async () => {
     const t = fetchTransport('/api', token(), (async () => json(200, { nope: 1 })) as unknown as typeof fetch);

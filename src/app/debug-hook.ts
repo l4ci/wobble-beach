@@ -1,11 +1,13 @@
 import type { ChannelProfile } from '../net/channel-profile';
 import type { NetStats } from '../net/diagnostics';
 import type { Daytime } from '../data/daytime';
-import type { GimmickType } from '../fx/gimmicks';
+import type { Gimmick, GimmickType } from '../fx/gimmicks';
 import type { FaceKind } from '../game/faces';
 import { showReason } from '../game/hud-state';
 import type { Session } from '../game/state';
 import type { SkinRef } from '../config/types';
+import { setCameraTarget, type Camera } from '../game/camera';
+import { view, applyCamera, type View } from '../render/view';
 
 /** Online state for tests: what both pages of a duel can compare. */
 export interface OnlineDebugApi {
@@ -35,6 +37,13 @@ export interface OnlineDebugApi {
 }
 
 export interface DebugApi {
+  /** Decorative fixtures only; snapshots cannot mutate the live scene. */
+  setGimmicks(gimmicks: Gimmick[]): void;
+  gimmicks(): Gimmick[];
+  sceneView(): View;
+  /** Paint a frozen frame without stepping input, simulation or decoration. */
+  paintScene(): void;
+  setSceneCamera(camera: Camera): void;
   online: OnlineDebugApi;
   /** Confirmed set transition and factual announcement, never predicted state. */
   setBreak(): { phase: string; timer: number; text: string | null; age: number | null; sets: number[] };
@@ -59,12 +68,22 @@ export function createDebugApi(
   exportLog: () => void = () => {},
   setProfile: (profile: ChannelProfile) => void = () => {},
   setFixture: (fixture: 'flight' | 'set-break' | null) => void = () => {},
+  decor: { view: View; paint(): void } = { view, paint() {} },
 ): DebugApi {
   const o = session.online;
   return {
     setBreak: () => ({ phase: session.match.phase, timer: session.match.timer,
       text: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.text : null,
       age: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.t : null, sets: [...session.match.sets] }),
+    setGimmicks(gimmicks) {
+      session.fxState.gimmicks.splice(0, session.fxState.gimmicks.length, ...structuredClone(gimmicks));
+      session.fxState.nextGimmick = 1e9;
+      decor.paint();
+    },
+    gimmicks: () => structuredClone(session.fxState.gimmicks),
+    sceneView: () => ({ ...decor.view }),
+    paintScene: () => decor.paint(),
+    setSceneCamera(camera) { setCameraTarget(session.camera, camera, 0); applyCamera(camera); decor.paint(); },
     online: {
       get phase() { return o.phase !== 'idle' ? o.phase : o.conn.phase; },
       get code() { return o.conn.code; },

@@ -149,6 +149,10 @@ export const SCENARIOS: Scenario[] = [
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: openModes },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-2p', '2p'), compare: 'ref' },
+  { ...setup('setup-2p-inputs', '2p'), compare: 'ref', run: async page => {
+    await openSetup(page, '2p');
+    await page.locator('#m-slots .slot').last().locator(':scope > .chips').last().scrollIntoViewIfNeeded();
+  } },
   { ...setup('setup-bots', 'bots'), compare: 'ref' },
   { ...setup('setup-tournament', 'tournament'), compare: 'ref' },
   {
