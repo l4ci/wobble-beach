@@ -1,14 +1,16 @@
 import type { Side } from '../sim/types';
 
 /** Local HUD geometry. Grow only markers on narrow screens, preserving the score/name sizing. */
-export function setDiamondLayout(count: number, cssScale: number): { radius: number; pitch: number; y: number; width: number } {
-  const size = Math.max(16, 16 / cssScale);
-  return { radius: size / 2, pitch: size * 23 / 16, y: -size / 2 - 8 / cssScale, width: Math.max(0, count - 1) * size * 23 / 16 + size };
+export function setDiamondLayout(count: number, cssScale: number, headroomCss = Infinity): { radius: number; pitch: number; y: number; width: number } {
+  // Reserve a 12 CSS px score gap and 2 px at the top, including the outline.
+  const available = Math.max(12, headroomCss - 12 - 2) / cssScale;
+  const size = Math.min(Math.max(16, 16 / cssScale), available);
+  return { radius: size / 2, pitch: size * 23 / 16, y: -size / 2 - 12 / cssScale, width: Math.max(0, count - 1) * size * 23 / 16 + size };
 }
 
 /** Canonical 1/2 glyphs and matching name badges make equal player colors unambiguous. */
-export function drawSetDiamonds(ctx: CanvasRenderingContext2D, slots: readonly (Side | null)[], colors: readonly [string, string], cssScale: number): void {
-  const { radius, pitch, y } = setDiamondLayout(slots.length, cssScale);
+export function drawSetDiamonds(ctx: CanvasRenderingContext2D, slots: readonly (Side | null)[], colors: readonly [string, string], cssScale: number, headroomCss = Infinity): void {
+  const { radius, pitch, y } = setDiamondLayout(slots.length, cssScale, headroomCss);
   ctx.save();
   ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `900 ${radius * 1.25}px system-ui, sans-serif`;

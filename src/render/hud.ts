@@ -40,8 +40,9 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   // Spielstand: wandert nach oben und wächst, wenn über dem Feld Platz ist
   const extra = Math.max(0, -view.y0);
   const k = Math.min(1.7, 1 + extra / 350);
+  const scoreY = Math.min(0, view.y0) * 0.9 + 48;
   ctx.save();
-  ctx.translate(W / 2, Math.min(0, view.y0) * 0.9 + 48); ctx.scale(k, k);
+  ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
   ctx.font = '50px "Luckiest Guy", "Arial Black", Impact, sans-serif';
   // Zahlen fest links/rechts vom Doppelpunkt, Namen zentriert darunter
@@ -58,7 +59,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     ctx.restore();
   }
   if (rules.sets > 1) {
-    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k);
+    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s);
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);

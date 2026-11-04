@@ -6,11 +6,15 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 
 interface Bounds { x: number; y: number; right: number; bottom: number }
-interface Ink extends Bounds { text: string; score: boolean }
+interface Ink extends Bounds { text: string; score: boolean; name: boolean }
 declare global { interface Window { __progress: { diamonds: Bounds[]; ink: Ink[] } } }
 
-for (const locale of ['de', 'en']) for (const [width, height] of [[1280, 800], [320, 568], [844, 390]]) {
-  test(`set progress ${locale} ${width}x${height} @desktop`, async ({ page }, info) => {
+const viewports = [
+  [1280, 800, 'desktop'], [320, 568, 'desktop'], [844, 390, 'desktop'], [568, 320, 'desktop'],
+  [320, 568, 'mobile'], [568, 320, 'mobile'],
+] as const;
+for (const locale of ['de', 'en']) for (const [width, height, target] of viewports) {
+  test(`set progress ${locale} ${width}x${height} @${target}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = collectErrors(page);
@@ -30,8 +34,8 @@ for (const locale of ['de', 'en']) for (const [width, height] of [[1280, 800], [
       proto.stroke = function(...args: [Path2D?]) {
         const p = paths.get(this);
         if (p?.length === 4 && p[0].x === p[2].x && p[1].y === p[3].y && p[0].y < 0) {
-          const points = p.map(v => this.getTransform().transformPoint(v));
-          window.__progress.diamonds.push({ x: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)), y: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)) });
+          const tr = this.getTransform(), points = p.map(v => tr.transformPoint(v)), edge = this.lineWidth * Math.abs(tr.a) / 2;
+          window.__progress.diamonds.push({ x: Math.min(...points.map(p => p.x)) - edge, right: Math.max(...points.map(p => p.x)) + edge, y: Math.min(...points.map(p => p.y)) - edge, bottom: Math.max(...points.map(p => p.y)) + edge });
         }
         Reflect.apply(stroke, this, args);
       };
@@ -40,7 +44,7 @@ for (const locale of ['de', 'en']) for (const [width, height] of [[1280, 800], [
         const a = tr.transformPoint({ x: x - m.actualBoundingBoxLeft, y: y - m.actualBoundingBoxAscent });
         const b = tr.transformPoint({ x: x + m.actualBoundingBoxRight, y: y + m.actualBoundingBoxDescent });
         const edge = this.lineWidth * Math.abs(tr.a) / 2;
-        window.__progress.ink.push({ text, score: this.font.startsWith('50px '), x: a.x - edge, y: a.y - edge, right: b.x + edge, bottom: b.y + edge });
+        window.__progress.ink.push({ text, score: this.font.startsWith('50px '), name: this.textBaseline === 'top' && y >= 53 && y <= 80, x: a.x - edge, y: a.y - edge, right: b.x + edge, bottom: b.y + edge });
         fillText.call(this, text, x, y, ...rest);
       };
     }, { preset });
@@ -49,6 +53,10 @@ for (const locale of ['de', 'en']) for (const [width, height] of [[1280, 800], [
     await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
     await page.evaluate(async () => { await document.fonts.ready; await document.fonts.load('50px "Luckiest Guy"'); window.__tick(5); });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+    await page.evaluate(() => {
+      const media = window.matchMedia.bind(window);
+      window.matchMedia = query => query === '(any-hover:hover)' ? { ...media(query), matches: true } as MediaQueryList : media(query);
+    });
     await page.click('#m-playbig'); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
     for (const [label, maxSets, history] of [
       ['empty', 3, []], ['alternating', 5, [[15, 8], [7, 15]]],
@@ -63,11 +71,18 @@ for (const locale of ['de', 'en']) for (const [width, height] of [[1280, 800], [
       }, { maxSets, history, equal: label === 'equal-colors' });
       expect(paints.diamonds).toHaveLength(maxSets > 1 ? maxSets : 0);
       for (const d of paints.diamonds) {
-        expect(d.right - d.x).toBeGreaterThanOrEqual(16 - 0.01);
+        expect(d.right - d.x).toBeGreaterThanOrEqual(12 - 0.01);
         expect(d.x).toBeGreaterThan(0); expect(d.right).toBeLessThan(width); expect(d.y).toBeGreaterThan(0);
       }
       const scoreTop = Math.min(...paints.ink.filter(p => p.score).map(p => p.y));
       for (const d of paints.diamonds) expect(scoreTop - d.bottom).toBeGreaterThanOrEqual(6);
+      const scoreBottom = Math.max(...paints.ink.filter(p => p.score).map(p => p.bottom));
+      for (const name of paints.ink.filter(p => p.name)) {
+        expect(name.x).toBeGreaterThanOrEqual(0); expect(name.right).toBeLessThanOrEqual(width);
+        expect(name.y).toBeGreaterThan(scoreBottom); expect(name.bottom).toBeLessThan(height);
+      }
+      const menu = await page.locator('#menubtn').boundingBox();
+      if (menu) for (const d of paints.diamonds) expect(d.right < menu.x || d.x > menu.x + menu.width || d.bottom < menu.y || d.y > menu.y + menu.height).toBe(true);
       const glyphs = paints.ink.filter(p => p.text === '1' || p.text === '2');
       for (let i = 0; i < history.length; i++) {
         const d = paints.diamonds[i], winner = history[i][0] > history[i][1] ? '1' : '2';
@@ -83,7 +98,7 @@ for (const locale of ['de', 'en']) for (const [width, height] of [[1280, 800], [
         expect(pixels.white).toBeGreaterThan(0); expect(pixels.dark).toBeGreaterThan(0);
       }
       await expect(page.locator('#c')).toHaveAttribute('aria-describedby', /match-status/);
-      const hud = await page.screenshot({ clip: { x: Math.max(0, width / 2 - 190), y: 0, width: Math.min(width, 380), height: 155 } });
+      const hud = await page.screenshot({ clip: { x: Math.max(0, width / 2 - 190), y: 0, width: Math.min(width, 380), height: 205 } });
       const ref = join(import.meta.dirname, '__refs__', `set-progress-${locale}-${width}x${height}-${label}-${info.project.name}.png`);
       if (process.env.UPDATE_REFS) { await mkdir(join(import.meta.dirname, '__refs__'), { recursive: true }); await writeFile(ref, hud); }
       else expect((await diffPng(await readFile(ref), hud)).ratio).toBeLessThanOrEqual(0.001);
