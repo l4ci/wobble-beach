@@ -141,6 +141,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   function setProfileTab(t: string): void {
     if (t === 'ach' && !ctx.query.features.achievements) t = 'stats';   // Puristen-Modus: kein Erfolge-Tab
     pfTab = t;
+    $('m-profile').classList.toggle('pfx', t !== 'settings');   // Kopf-Widget liegt in Stats/Erfolge über dem Kartenrand
     $('pf-tabs').hidden = t === 'settings';   // Profil und Statistik/Erfolge sind getrennte Ansichten (#138)
     $('pf-statsgrp').style.display = t === 'settings' ? '' : 'none';
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
@@ -149,7 +150,22 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
     renderTabTexts();
     resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+    placeHead();
   }
+  /** Das Widget ist in Stats/Erfolge `position:fixed` (die scrollende Karte würde es abschneiden) und wird mittig auf die Oberkante der Karte gesetzt. */
+  function placeHead(): void {
+    const head = $('pf-head'), card = $('cardwrap'), pane = $('m-profile');
+    if (!pane.classList.contains('pfx') || pane.hidden || head.style.display === 'none') { head.style.width = head.style.left = head.style.top = ''; pane.style.removeProperty('--pfx-pad'); return; }
+    // Platz unter dem Widget: halbe Höhe (Karte mittig) – reicht die Karte bis an den Rand, wandert das Widget nicht höher als 4px und der Platz wächst.
+    pane.style.setProperty('--pfx-pad', `${head.offsetHeight / 2 + 12}px`);
+    const r = card.getBoundingClientRect();
+    const top = Math.max(4, r.top - head.offsetHeight / 2);
+    pane.style.setProperty('--pfx-pad', `${top + head.offsetHeight - r.top + 12}px`);
+    head.style.width = `${r.width - 96}px`;
+    head.style.left = `${r.left + 48}px`;
+    head.style.top = `${top}px`;
+  }
+  window.addEventListener('resize', placeHead);
   function showProfile(from: ProfileFrom, tab?: string): void {
     profileFrom = from; pfDirty = false; statsFromProfile = false; ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
   }
