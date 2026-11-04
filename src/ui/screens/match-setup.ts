@@ -109,7 +109,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       chips($('cu-ball'), labeled(CC.ball, [t('menu.setup.ball.normal'), t('menu.setup.ball.huge'), t('menu.setup.ball.mini')]), custom.ball, v => custom.ball = v, locked);
       chips($('cu-touch'), labeled(CC.touches, ['1', '2', '3', '∞']), custom.touches, v => custom.touches = v, locked);
     }
-    chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }], s.setsMode, v => s.setsMode = v, locked);
+    chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     chips($('c-ball'), ballOptions(ctx), s.ballChoice, a.applyBallChoice);   // auch im laufenden Spiel änderbar
     $('r-diff').style.display = two ? 'none' : '';

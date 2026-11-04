@@ -41,6 +41,7 @@
   }
   #online-end{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding-bottom:12vh}
   #online-end[hidden]{display:none}
+  #online-end .awards:empty{display:none}
   #online-end .plist{pointer-events:auto;position:static;transform:none;align-items:center}
   #online-end button:disabled{opacity:.6;cursor:default}
   #online-end .onote{pointer-events:none;background:rgba(255,255,255,.9);border:3px solid var(--ink);border-radius:14px;padding:6px 14px;font-weight:700;color:var(--ink);max-width:min(440px,90vw);text-align:center}

@@ -179,10 +179,10 @@ export function secret(key: string, n = 1): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
-function playedRules(): { turbo: boolean; setsMode: 1 | 3; rewardsAllowed: boolean } {
+function playedRules(): { turbo: boolean; setsMode: number; rewardsAllowed: boolean } {
   if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode, rewardsAllowed: true };
   const r = S.online.rules;
-  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) > 1 ? 3 : 1, rewardsAllowed: matchRewardsAllowed(r) };
+  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r), rewardsAllowed: matchRewardsAllowed(r) };
 }
 
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
