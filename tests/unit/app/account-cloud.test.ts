@@ -50,16 +50,16 @@ async function client(s: ReturnType<typeof server>, name = 'Local', secret = 'de
   const data = new Map<string, string>([[KEYS.syncToken, secret]]); let tail = Promise.resolve();
   const kv: KeyValueStore = { get: k => data.get(k) ?? null, set: (k, v) => { data.set(k, v); }, remove: k => { data.delete(k); } };
   const exclusive = <T>(fn: () => Promise<T>): Promise<T> => { const run = tail.then(fn); tail = run.then(() => {}, () => {}); return run; };
-  const guest = new MemoryRepository(() => 'p', kv); const timers: (() => void)[] = [];
+  const guest = new MemoryRepository(() => 'p', kv); const timers: (() => void)[] = [], delays: number[] = [];
   const remote = collection(name); await guest.saveProfiles(remote.filter(d => d.key.startsWith('profile:')).map(d => ({ ...(d.body as object), device: 'auto' })) as never, 'p');
   await guest.saveStats('p', { ...newProfileStats(), games: 1 }); await guest.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false });
   s.devices.set(secret, { collection: collection('Device cloud'), revision: 2, linked: false });
   let apply = true;
   const onCollectionChanged = vi.fn(async (reason: string) => reason === 'incoming');
   const pause = vi.fn(async () => {}), start = vi.fn(async () => {});
-  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', origin: '/api', fetch: s.fetch, schedule: (_ms: number, fn: () => void) => { timers.push(fn); }, canApplyIncoming: () => apply, changed() {}, onCollectionChanged };
+  const d = { guest: { repo: guest, pause, start }, kv, exclusive, genId: () => 'id', origin: '/api', fetch: s.fetch, schedule: (ms: number, fn: () => void) => { delays.push(ms); timers.push(fn); }, canApplyIncoming: () => apply, changed() {}, onCollectionChanged };
   let cloud = createAccountCloud(d);
-  return { get cloud() { return cloud; }, guest, kv, data, timers, pause, start, onCollectionChanged, setApply(v: boolean) { apply = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
+  return { get cloud() { return cloud; }, guest, kv, data, timers, delays, pause, start, onCollectionChanged, setApply(v: boolean) { apply = v; }, reboot() { cloud = createAccountCloud(d); return cloud; } };
 }
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(identity); return c; }
@@ -310,6 +310,29 @@ describe('request deadline state boundary', () => {
     await c.cloud.refresh();
     expect(c.cloud.view.status).toBe(status);
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
+  });
+  it('idles at a slow poll, honors 429 Retry-After, backs off on errors and still syncs local changes promptly', async () => {
+    const s = server(); const c = await linked(s);
+    await c.cloud.refresh();
+    expect(c.delays.at(-1)).toBeGreaterThanOrEqual(10_000);
+    s.fetch.mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '60' } }));
+    await c.cloud.refresh();
+    expect(c.cloud.view.status).toBe('rate-limited');
+    expect(c.delays.at(-1)).toBeGreaterThanOrEqual(59_000);
+    const n = c.delays.length;
+    const p = await c.cloud.repo.loadProfiles(); p.profiles[0].name = 'During backoff'; await c.cloud.repo.saveProfiles(p.profiles, 'p');
+    expect(c.delays.slice(n).every(ms => ms >= 59_000)).toBe(true);
+    s.fetch.mockResolvedValueOnce(json({}, 500)); const e1 = (await c.cloud.refresh(), c.delays.at(-1)!);
+    s.fetch.mockResolvedValueOnce(json({}, 500)); await c.cloud.refresh();
+    expect(c.delays.at(-1)!).toBeGreaterThan(e1);
+  });
+  it('a local write replaces a pending idle timer with a prompt one', async () => {
+    const s = server(); const c = await linked(s);
+    await c.cloud.refresh();
+    expect(c.delays.at(-1)!).toBeGreaterThanOrEqual(10_000);
+    const p = await c.cloud.repo.loadProfiles(); p.profiles[0].name = 'Prompt'; await c.cloud.repo.saveProfiles(p.profiles, 'p');
+    expect(c.delays.at(-1)!).toBeLessThanOrEqual(300);
+    const before = s.log.length; c.timers.at(-1)!(); await vi.waitFor(() => expect(s.log.slice(before).some(l => l.init.method === 'PUT')).toBe(true));
   });
   it('a 410 arriving after the production deadline cannot disable the retained account', async () => {
     vi.useFakeTimers();
