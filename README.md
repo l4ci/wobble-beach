@@ -12,13 +12,17 @@ Im lokalen Zweispielermodus verwendet jede Person genau eine Eingabe. Eine gült
 
 Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen benötigen zwei angeschlossene Controller. Ein verbundener Controller bleibt seiner Person zugeordnet, wenn der andere ausfällt. Fehlt eine gewählte Eingabe, bleibt der Start gesperrt, bis das Gerät wieder verfügbar ist oder eine passende Alternative gewählt wird. Der Hinweis steht direkt bei den Eingabefeldern. Im Turnier werden Kollisionen weiterhin vor dem jeweiligen Match manuell aufgelöst.
 
-Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung über Pause → Einstellungen.
+Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung während einer Matchpause.
 
 Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwischen Menüs oder Einstellungen bleibt er erhalten; ein Sprachwechsel übersetzt dieselbe Zeile. Auch die Spielauswahl hat einen eigenen Untertitel.
 
-„Neigung neu ausrichten“ steht ausschließlich in den Einstellungen, auch während eines Matches über Pause → Einstellungen: Der aktuelle Haltewinkel wird zur neutralen Mitte. Beschriftung, Erklärung und Bestätigung folgen der gewählten Sprache; ohne Sensorfreigabe ist die Aktion deaktiviert.
+„Neigung neu ausrichten“ steht ausschließlich in den Einstellungen, auch während eines Matches über das Zahnrad oben rechts: Der aktuelle Haltewinkel wird zur neutralen Mitte. Beschriftung, Erklärung und Bestätigung folgen der gewählten Sprache; ohne Sensorfreigabe ist die Aktion deaktiviert.
 
 Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und sinken. Die Drachenschnur reißt an der berührten Stelle, der Drachen fliegt davon. Sandburgen fallen bei direkter Berührung oder einer Landung in der Nähe zusammen. Diese Dekoration verändert weder Spielphysik noch Punkte oder Belohnungen.
+
+## Einstellungen
+
+Das Zahnrad oben rechts öffnet die Einstellungen aus Hauptmenü, Spielauswahl, Match- und Turniervorbereitung, Spielplan und Online-Raum. Zurück oder Escape stellt dieselbe Ansicht wieder her; Entwürfe, Raum und Turnier bleiben erhalten. Während eines Matches öffnet es zuerst die normale Pause. Zurück führt in das Pausenmenü; erst „Fortsetzen“ setzt das Spiel fort. Online laufen Pausenfristen und das Pausenkonto während der Einstellungen weiter. Startet der Raum währenddessen, bleibt der Editor geöffnet und das neue Match wird regulär pausiert.
 
 ## Satzanzeige
 
@@ -184,7 +188,7 @@ Diese Datenbank ist ausschließlich für Tests: Integrationstests löschen ihre 
 
 ### Admin-Kennzahlen
 
-Ein bestätigtes Admin-Konto sieht im Hauptmenü neben Einstellungen den Einstieg **Admin-Kennzahlen**. `GET /api/admin/stats` prüft bei jedem Abruf die bestehende Kontositzung und die aktuelle Serverrolle, verwendet das gemeinsame Auth-Anfragelimit und liefert `Cache-Control: no-store`. Ohne Sitzung folgt 401, ohne Adminrolle 403; bei gesperrtem Löschjournal bleibt auch diese Route mit 503 geschlossen. Abmelden, Kontowechsel und festgestellter Rechteentzug entfernen angezeigte Summen und verwerfen laufende Antworten. Aktualisiert wird beim Öffnen oder über **Aktualisieren**.
+Ein bestätigtes Admin-Konto sieht im Hauptmenü den Einstieg **Admin-Kennzahlen**. `GET /api/admin/stats` prüft bei jedem Abruf die bestehende Kontositzung und die aktuelle Serverrolle, verwendet das gemeinsame Auth-Anfragelimit und liefert `Cache-Control: no-store`. Ohne Sitzung folgt 401, ohne Adminrolle 403; bei gesperrtem Löschjournal bleibt auch diese Route mit 503 geschlossen. Abmelden, Kontowechsel und festgestellter Rechteentzug entfernen angezeigte Summen und verwerfen laufende Antworten. Aktualisiert wird beim Öffnen oder über **Aktualisieren**.
 
 Die Ansicht enthält ausschließlich Summen: aktivierte Konten, bekannte unverknüpfte Gastgeräte, neue Konten/Geräte in den letzten 7/30 Tagen und getrennte Dokument-, Löschmarker-, Konto- und Wiederherstellungssicherungszahlen samt Bytes. Gäste sind Geräte, keine Menschenzahl; rein offline spielende Gäste fehlen. Neue Geräte umfassen auch verknüpfte Geräte. Gezählt werden aktuelle Bestände, daher können Löschungen Werte reduzieren. Migration 006 erfasst für neue Konten die erste Aktivierung; unbestätigte Anmeldelinks zählen nicht. Historische Konten ohne belegbaren Zeitpunkt erscheinen separat als unbekannt und fehlen in den 7/30-Tage-Werten. Der Memory-Adapter meldet die Datenbankgröße als nicht verfügbar.
 
