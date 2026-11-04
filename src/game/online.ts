@@ -233,6 +233,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   const cfg = matchConfig(app);
   resetSimState(s.match);
   restartMatch(s.match, cfg, o.rng);
+  s.matchIdentity++;
   assignOnlineSkins(app);
   const mine = s.profile;
   s.playerLevels = [null, null];

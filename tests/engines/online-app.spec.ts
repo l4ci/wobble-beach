@@ -824,10 +824,36 @@ test('set break remains visible on both real peers through pause and delayed inp
   for (const p of [a.page, b.page]) await p.evaluate(() => {
     window.__wbDebug!.online.setFixture('set-break');
     window.__wbDebug!.online.setProfile({ delayMs: 40, stallMs: 60, every: 12 });
+    const descriptionId = document.getElementById('c')!.getAttribute('aria-describedby')!.split(/\s+/).find(id => id.startsWith('match-status-'))!;
+    const live = document.getElementById(descriptionId)!.nextElementSibling!;
+    if (live.getAttribute('role') !== 'status') throw new Error('Match status live region missing');
+    const announcements: string[] = [];
+    Object.assign(window, { __setAnnouncements: announcements });
+    // Observe before the handshake starts the match, so an early or repeated announcement is caught.
+    new MutationObserver(records => {
+      for (const _ of records) announcements.push(live.textContent ?? '');
+    }).observe(live, { childList: true, subtree: true, characterData: true });
   });
+  const semantic = async (page: Page) => page.evaluate(() => {
+    const descriptionId = document.getElementById('c')!.getAttribute('aria-describedby')!.split(/\s+/).find(id => id.startsWith('match-status-'))!;
+    const description = document.getElementById(descriptionId)!;
+    const live = description.nextElementSibling!;
+    return { description: description.textContent, live: live.textContent, announcements: (window as unknown as { __setAnnouncements: string[] }).__setAnnouncements };
+  });
+  const announcement = 'Spieler 1, Anna Set, gewinnt Satz 1, 10:0.';
+  const assertHistory = async (page: Page) => {
+    const status = await semantic(page);
+    expect(status.description).toContain('Best of 3.');
+    expect(status.description).toContain('Sätze: Spieler 1, Anna Set, 1; Spieler 2, Ben Set, 0.');
+    expect(status.description).toContain('Satz 1: Spieler 1, Anna Set, 10:0.');
+    expect(status.description).toContain('2 Sätze offen.');
+    expect(status.live).toBe(announcement);
+    expect(status.announcements).toEqual([announcement]);
+  };
   await pair(a, b, turboBo3); await a.page.click('#os-start');
   for (const p of [a.page, b.page]) {
     await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text)).toBe('ANNA SET\nGEWINNT SATZ 1');
+    await assertHistory(p);
   }
   await a.page.keyboard.press('Escape');
   await expect.poll(() => phase(a.page)).toBe('paused-local');
@@ -836,14 +862,17 @@ test('set break remains visible on both real peers through pause and delayed inp
   // A real pause longer than the whole old Turbo break must not consume its remaining ticks.
   await b.page.waitForTimeout(2500);
   expect(await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.setBreak())))).toEqual(held);
+  for (const p of [a.page, b.page]) await assertHistory(p);
   await a.page.click('#p-resume');
   for (const p of [a.page, b.page]) {
     await expect.poll(() => phase(p)).toBe('playing');
     expect((await p.evaluate(() => window.__wbDebug!.setBreak())).text).toBe('ANNA SET\nGEWINNT SATZ 1');
+    await assertHistory(p);
   }
   for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.setBreak().text), { timeout: 15_000 }).toBeNull();
   for (const p of [a.page, b.page]) {
     expect((await p.evaluate(() => window.__wbDebug!.setBreak())).sets).toEqual([1, 0]);
+    await assertHistory(p); // The next-set transition preserves confirmed history without replaying it.
     expect((await p.evaluate(() => window.__wbDebug!.online.netStats()))!.maxProvisionalTicks).toBeLessThanOrEqual(8);
     await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum(359))).not.toBeNull();
   }

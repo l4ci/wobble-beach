@@ -106,3 +106,16 @@ The spec also checks pause-button occlusion, ordinary jump input and right-click
 Focused run (after `pnpm build`, with the worker's allocated `PORT`):
 `pnpm exec playwright test tests/visual/gimmick-reactions.spec.ts`.
 The fixture and paint APIs exist only through the existing `?wbdebug=1` hook.
+
+## Ordered set progress (#286)
+
+`set-progress.spec.ts` checks the real HUD in Chromium and WebKit, with desktop and touch contexts.
+It covers empty history, alternating winners, straight-set and final-set finishes, equal player colors,
+and single-set suppression in German and English. Empty multi-set rows also run against deep-night sky. The portrait and short landscape fixtures measure
+actual diamond paths, score/name ink bounds, menu-button separation and painted participant glyphs.
+References crop the composed HUD; the existing `set-break.spec.ts` keeps full-scene announcement coverage.
+
+Focused checks use the worker's allocated ports:
+`PORT=$ROTA_PORT_BASE pnpm test:visual --grep 'set progress|set break'`.
+The online engine test also checks the full-name semantic history and exactly one live announcement
+on both real peers through delayed input, pause, resume and the next-set transition.

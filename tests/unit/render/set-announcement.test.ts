@@ -7,6 +7,7 @@ it('fits a long winner independently so the result line remains readable', () =>
   const painted: { text: string; size: number }[] = [];
   const ctx = {
     font: '', save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fill() {},
     measureText(this: { font: string }, text: string) { return { width: Array.from(text).length * parseFloat(this.font) * 0.6, actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
     strokeText() {}, fillText(this: { font: string }, text: string) { painted.push({ text, size: parseFloat(this.font) }); },
   } as unknown as CanvasRenderingContext2D;

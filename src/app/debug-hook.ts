@@ -37,6 +37,8 @@ export interface OnlineDebugApi {
 }
 
 export interface DebugApi {
+  /** Frozen local-only HUD fixture; never mutates an online runner. */
+  setSetHistory(maxSets: number, scores: [number, number][], equalColors?: boolean): void;
   /** Decorative fixtures only; snapshots cannot mutate the live scene. */
   setGimmicks(gimmicks: Gimmick[]): void;
   gimmicks(): Gimmick[];
@@ -71,7 +73,22 @@ export function createDebugApi(
   decor: { view: View; paint(): void } = { view, paint() {} },
 ): DebugApi {
   const o = session.online;
+  let historyColors: [string, string] | undefined;
   return {
+    setSetHistory(maxSets, scores, equalColors = false) {
+      if (session.mode !== '2p') throw new Error('Set-history fixtures require a local two-player match');
+      historyColors ??= [session.match.blobs[0].color, session.match.blobs[1].color];
+      session.custom = { ...session.custom, on: true, sets: maxSets };
+      const m = session.match;
+      m.setScores = scores.map(p => [p[0], p[1]]);
+      m.sets = [scores.filter(p => p[0] > p[1]).length, scores.filter(p => p[1] > p[0]).length];
+      m.score = scores.length ? [...scores[scores.length - 1]] : [0, 0];
+      m.phase = Math.max(...m.sets) >= Math.floor(maxSets / 2) + 1 ? 'over' : 'serve';
+      m.timer = 1000000; m.autoRestart = 1000000;
+      session.hud.zoomFx = null; session.hud.scoreFx = null;
+      for (const i of [0, 1] as const) m.blobs[i].color = equalColors ? '#778899' : historyColors[i];
+      decor.paint();
+    },
     setBreak: () => ({ phase: session.match.phase, timer: session.match.timer,
       text: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.text : null,
       age: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.t : null, sets: [...session.match.sets] }),
