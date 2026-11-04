@@ -247,6 +247,36 @@ test.describe('language across screens', () => {
 });
 
 test.describe('language switch reaches hidden screens', () => {
+  test('bot vs bot pause action ends the game in both languages @desktop @mobile', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    const press = (selector: string) => testInfo.project.use.hasTouch ? page.locator(selector).tap() : page.locator(selector).click();
+    await playThroughMenus(page);
+    await press('#menubtn');
+    await shown(page, '#m-pause');
+    await expect(page.locator('#p-main')).toHaveText('Aufgeben');
+    await press('#p-main');
+    await shown(page, '#m-step1');
+    await page.click('#m-playbig');
+    await page.click('.modebtn[data-mode="bots"]');
+    await page.click('#m-play');
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+    await press('#menubtn');
+    await shown(page, '#m-pause');
+    await expect(page.locator('#p-main')).toHaveText('Spiel beenden');
+    await page.click('#settings-button');
+    await page.locator('#c-lang .chip', { hasText: 'English' }).click();
+    await page.click('#m-settings-back');
+    await shown(page, '#m-pause');
+    await expect(page.locator('#p-main')).toHaveText('End game');
+    await press('#p-resume');
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+    await press('#menubtn');
+    await shown(page, '#m-pause');
+    await expect(page.locator('#p-main')).toHaveText('End game');
+    await press('#p-main');
+    await shown(page, '#m-step1');
+    expect(errors).toEqual([]);
+  });
   test('pause and main menu show the new language when returned to @desktop', async ({ page }) => {
     await playThroughMenus(page);
     await page.waitForTimeout(500);

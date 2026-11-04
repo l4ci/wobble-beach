@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
 const capture = process.argv.includes('--capture-base');
+// #323 intentionally changes belts; their silhouette contact is proved in wrap-edges.mjs.
+const unchanged = values => Object.fromEntries(Object.entries(values).filter(([id]) => !['piratebelt', 'leatherbelt'].includes(id.split(':')[0])));
 const selected = process.argv.find(a=>a.startsWith('--parts='))?.slice(8).split(',') ?? ['vampirecape','overalls','tutu'];
 const fixture = new URL('../fixtures/clothing-before.json', import.meta.url);
 const before = capture ? null : JSON.parse(readFileSync(fixture, 'utf8'));
@@ -135,10 +137,10 @@ try {
   }, { oldIds:before ? Object.keys(before.controls) : null, capture, selected });
   if(capture) writeFileSync(fixture,JSON.stringify(result,null,2)+'\n');
   else {
-    assert.deepEqual(result.controls,before.controls,'existing item game/thumbnail pixels changed');
+    assert.deepEqual(unchanged(result.controls),unchanged(before.controls),'existing non-wrap item game/thumbnail pixels changed');
     assert.deepEqual(result.frame,before.frame,'body frame changed');
   }
-  console.log(`Exact old-item controls: ${Object.keys(result.controls).length} items × 7 poses × 2 facings × ${result.shapes.length} shapes + thumbnails`);
+  console.log(`Exact non-wrap controls: ${Object.keys(unchanged(result.controls)).length} items × 7 poses × 2 facings × ${result.shapes.length} shapes + thumbnails`);
   for(const [id,m] of Object.entries(result.metrics)) {
     assert.ok(m.rows.length>0,`${id}: missing registered drawing`);
     assert.ok(m.thumbEqual,`${id}: thumbnail pass composition`);assert.ok(m.imageEqual,`${id}: full figure composition`);

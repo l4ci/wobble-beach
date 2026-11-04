@@ -6,6 +6,8 @@ Beach-Volleyball im Browser. Läuft als TypeScript/Vite-App. Entstanden aus eine
 
 Dieses Repo ist die Quelle für **[wobble-beach.gg](https://wobble-beach.gg)**. Gebaut wird es mit [rota](https://github.com/l4ci/rota): Backlog, Planung und Umsetzung laufen über rota-Skills und parallele Worker, der Zustand liegt in `.rota/`.
 
+Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End game“). In laufenden Matches mit menschlichen Spielern heißt die Aktion „Aufgeben“ beziehungsweise „Give up“.
+
 Im Einzelspiel lassen sich unter „Eingabe“ mehrere Steuerungen gleichzeitig aktivieren. Neue Profile starten am Desktop mit Maus, WASD, Pfeiltasten und Gamepad, auf Mobilgeräten mit Touch. Touch und Neigung wechseln sich ab; mindestens eine Eingabe bleibt aktiv. Die Auswahl gilt auf diesem Gerät je lokalem Profil (für Gäste separat), bleibt nach dem Neuladen erhalten und wird nicht per Cloud-Sync übertragen.
 
 Im lokalen Zweispielermodus verwendet jede Person genau eine Eingabe. Eine gültige Aufteilung bleibt erhalten; kollidierende oder nicht verfügbare Startbelegungen werden automatisch aufgeteilt, soweit die vorhandenen Geräte das erlauben. Dabei ändern sich möglichst wenige Zuordnungen. Bei Gleichstand bleibt P1s Auswahl erhalten; Alternativen folgen der Reihenfolge Maus, WASD, Pfeiltasten, Gamepad, Touch. Belegte exklusive Eingaben sind für die andere Person deaktiviert. Die Mehrfachauswahl fürs Einzelspiel bleibt unverändert.

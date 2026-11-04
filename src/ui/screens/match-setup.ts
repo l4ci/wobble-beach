@@ -175,9 +175,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     concretePicker(1);
     // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
     if (s.mode === 'bot' || botsM) s.botColorChoice = 'random';
+    if (botsM) s.playerColor = 'random';
     $('c-col1').parentElement!.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
-    $('c-col2').parentElement!.style.display = (tn || s.mode === 'bot' || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
-    $('c-col1').parentElement!.parentElement!.style.display = (tn || s.mode === 'bot' || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)
+    $('c-col2').parentElement!.style.display = (tn || s.mode === 'bot' || botsM || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
+    $('c-col1').parentElement!.parentElement!.style.display = (tn || s.mode === 'bot' || botsM || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(ctx, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
     chips($('c-col2'), colorOptions(ctx, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });

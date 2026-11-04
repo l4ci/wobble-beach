@@ -142,3 +142,17 @@ describe('Hals und Körper', () => {
     }
   });
 });
+
+// Worked independently: at neutral body-local y=4, the lower circle center is
+// (0,11), radius 31; its intersections are ±sqrt(31²−7²).
+describe('body silhouette edge anchors', () => {
+  it('exposes both belly intersections and retains their local coordinates through stretch/shrink', () => {
+    for (const wob of [-.28, 0, .3]) for (const shrinkT of [0, 55]) {
+      const g = blobGeometry({ wob, wobT: 0, sway: 0, shrinkT }, 0, 0);
+      const f = anchorFrames(g, 100, 400, 0, PALETTES.Orange, 0).body;
+      const edges = f.bodyEdgesAt!(4);
+      expect(edges.left).toBeCloseTo(-30.199337741083, 10);
+      expect(edges.right).toBeCloseTo(30.199337741083, 10);
+    }
+  });
+});
