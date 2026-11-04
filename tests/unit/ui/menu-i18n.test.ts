@@ -12,12 +12,24 @@ import { seededRng } from '../../../src/sim/rng';
 afterEach(() => setLang('de'));
 
 describe('Menütexte folgen der Sprache', () => {
+  it.each([
+    ['de', 'Spiel beenden', 'Aufgeben'],
+    ['en', 'End game', 'Give up'],
+  ] as const)('%s: Bot gegen Bot bietet Spiel beenden statt Aufgeben', (lang, endGame, giveUp) => {
+    setLang(lang);
+    for (const phase of ['countdown', 'serve', 'play', 'point', 'paused', 'over']) {
+      expect(pauseMainLabel(phase, 'bots')).toBe(endGame);
+    }
+    for (const mode of ['bot', '2p', 'tournament', 'online'] as const) {
+      expect(pauseMainLabel('play', mode)).toBe(giveUp);
+    }
+  });
   it('Pause, Inventar-Kachel, 2-Spieler-Sperre', () => {
-    expect(pauseMainLabel('play')).toBe('Aufgeben');
+    expect(pauseMainLabel('play', 'bot')).toBe('Aufgeben');
     expect(inventoryTile(null).title).toBe('Inventar: erst ein Profil anlegen');
     setLang('en');
-    expect(pauseMainLabel('play')).toBe('Give up');
-    expect(pauseMainLabel('over')).toBe('Leave');
+    expect(pauseMainLabel('play', 'bot')).toBe('Give up');
+    expect(pauseMainLabel('over', 'bot')).toBe('Leave');
     expect(inventoryTile(null).title).toBe('Inventory: create a profile first');
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
   });

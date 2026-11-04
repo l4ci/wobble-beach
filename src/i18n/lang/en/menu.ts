@@ -151,6 +151,7 @@ export const enMenu = {
   'menu.pause.setup': 'Match setup',
   'menu.pause.settings': 'Settings',
   'menu.pause.giveUp': 'Give up',
+  'menu.pause.endGame': 'End game',
   'menu.pause.leave': 'Leave',
   'menu.pause.hint': 'Esc = Resume',
 
