@@ -29,3 +29,7 @@
   @media (max-width:700px){.setup .row .rl{width:100%;font-size:22px}}
   .go{position:absolute;left:50%;bottom:max(18px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(24px,4vw,38px);letter-spacing:2px;color:var(--ink);background:linear-gradient(#fff09a,var(--sun));border:4px solid var(--ink);border-radius:999px;padding:16px 44px 8px;line-height:1;cursor:pointer;box-shadow:0 8px 0 var(--ink),0 18px 30px rgba(0,0,0,.3);transition:transform .1s,box-shadow .1s;white-space:nowrap}
   .go:active{transform:translateX(-50%) translateY(6px);box-shadow:0 2px 0 var(--ink)}
+
+  /* Bot identities include a name and difficulty on each side; keep them clear of the options. */
+  .vs.bot-vs{font-size:clamp(20px,2.3vw,26px);line-height:1.1}
+  @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}

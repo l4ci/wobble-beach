@@ -90,6 +90,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     if (two && !tn0) a.applyCoopProfiles();
     const difficultyName = botDifficultyName(s.level);
     const bot0 = botsM, bot1 = s.mode === 'bot' || botsM;
+    $('m-vs').classList.toggle('bot-vs', bot0 || bot1);
     const raw0 = bot0 ? ctx.query.botName(0) : '';
     const raw1 = bot1 ? ctx.query.botName(1) : '';
     const n0 = tn0 ? tn0.a.name : bot0 ? botLabel(raw0, difficultyName) : (s.profile && s.mode === 'bot') ? s.profile.name : s.playerNames[0];

@@ -17,6 +17,26 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.click(`.modebtn[data-mode="${mode}"]`);
     const looks = () => page.evaluate(() => window.__wbDebug!.botLooks());
     const initial = await looks();
+    await page.evaluate(() => document.fonts.ready);
+    const assertTitleFits = async () => {
+      const geometry = await page.evaluate(() => {
+        const title = document.querySelector('#m-vs')!.getBoundingClientRect(), options = document.querySelector('#m-step2 .setup')!.getBoundingClientRect();
+        const ink = [...document.querySelectorAll('#m-vs i, #m-vs em')].map(el => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); });
+        return { titleBottom: title.bottom, optionsTop: options.top, left: Math.min(...ink.map(r => r.left)), right: Math.max(...ink.map(r => r.right)), width: innerWidth };
+      });
+      expect(geometry.titleBottom).toBeLessThanOrEqual(geometry.optionsTop - 4);
+      expect(geometry.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.right).toBeLessThanOrEqual(geometry.width);
+    };
+    await assertTitleFits();
+    if (info.project.name.includes('mobile')) {
+      const portrait = page.viewportSize()!;
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.evaluate(() => window.__tick(1));
+      await assertTitleFits();
+      await page.setViewportSize(portrait);
+      await page.evaluate(() => window.__tick(1));
+    }
     expect(initial.filter(b => b.name !== null)).toHaveLength(mode === 'bots' ? 2 : 1);
     for (const bot of initial.filter(b => b.name !== null)) {
       await expect(page.locator('#m-vs')).toContainText(`🤖 ${bot.name} (`);
