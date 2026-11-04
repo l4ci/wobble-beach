@@ -85,6 +85,13 @@ for (const [random, en, de] of [
     await settle(page);
     await expect(page.locator('#m-mode-subtitle')).toHaveText('… or not if you’ve got something better to do.');
     await readable(page, '#m-mode-subtitle');
+    const heading = await page.locator('#m-sub .screentitle').evaluate(el => {
+      const range = document.createRange(); range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      const b = document.getElementById('m-sub-back')!.getBoundingClientRect();
+      return { clear: r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom, title: r.toJSON(), back: b.toJSON() };
+    });
+    expect(heading.clear, JSON.stringify(heading)).toBe(true);
     const subtitle = await page.locator('#m-mode-subtitle').boundingBox();
     const cards = await page.locator('#m-sub .cards').boundingBox();
     expect(subtitle!.y + subtitle!.height).toBeLessThanOrEqual(cards!.y);

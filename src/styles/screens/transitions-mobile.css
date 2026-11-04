@@ -11,11 +11,11 @@
     .logo,.menu-brand{top:max(7vh,calc(env(safe-area-inset-top) + 24px));left:0;right:0;text-align:center;font-size:clamp(48px,15vw,80px)}
     .menu-brand{width:auto;max-width:none;padding:0 24px}
     .menu-brand .menu-subtitle{max-width:28ch;margin:20px auto 0}
-    .mode-heading{top:max(9vh,70px)}
+    .mode-heading{top:max(9vh,94px)}
     .mode-heading .menu-subtitle{font-size:14px;max-width:34ch;margin-top:10px}
     .stack{right:auto;left:50%;top:auto;bottom:24vh;transform:translateX(-50%) rotate(-4deg);align-items:center}
     .sub{justify-content:center}
-    .cards{top:max(22vh,160px);gap:8px;align-items:flex-start}
+    .cards{top:max(22vh,184px);gap:8px;align-items:flex-start}
     .modebtn{width:44vw;aspect-ratio:4/5}
     .group .gcards{gap:8px}
     .plist{right:auto;left:50%;transform:translateX(-50%);align-items:center}
