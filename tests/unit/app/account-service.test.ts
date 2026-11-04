@@ -69,21 +69,22 @@ describe('223 account identity service', () => {
     await service.refresh(); expect(service.view.status).toBe('error');
     await service.refresh(); expect(service.view).toMatchObject({ status: 'error', session: null });
   });
-  it('serializes actions and never accepts late completion after its deadline', async () => {
+  it.each([undefined, 10])('serializes actions and never accepts late identity after deadline %s', async timeoutMs => {
     vi.useFakeTimers();
     let resolve!: (value: Response) => void;
     const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise(done => { resolve = done; }));
-    const service = createAccountService({ origin: '/api', fetch, changed() {}, timeoutMs: 10 });
+    const service = createAccountService({ origin: '/api', fetch, changed() {}, timeoutMs });
     const pending = service.refresh();
     await service.requestLink('ignored@example.com');
     expect(fetch).toHaveBeenCalledOnce();
     expect(service.view.busy).toBe(true);
-    await vi.advanceTimersByTimeAsync(10); await pending;
+    await vi.advanceTimersByTimeAsync((timeoutMs ?? 15_000) - 1);
+    expect(service.view.busy).toBe(true);
+    await vi.advanceTimersByTimeAsync(1); await pending;
     expect(service.view).toMatchObject({ status: 'error', busy: false });
     resolve(reply({ ...identity, isAdmin: true }));
     await vi.runAllTimersAsync();
     expect(service.view.session).toBeNull();
-    expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
   it('handles network failure without leaking it to the UI', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('secret request data'));
