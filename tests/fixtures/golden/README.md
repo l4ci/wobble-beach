@@ -55,3 +55,12 @@ Bewusste Abweichung von Legacy: `controlFrom` setzt `Control.jump` aus `jumpPres
 springt also bei jeder Landung erneut. Die Fixtures bleiben byte-gleich: `rally-2p` setzt `jump` nur in Frames, in
 denen die Figur springen will (nahe am Ball), und die Bots-Fixtures nutzen eigene `Control`s ohne `controlFrom`.
 Ein Fixture mit gehaltenem Sprung am Boden müsste neu erzeugt werden (eigener Commit).
+
+## Between-set break (#287)
+The multi-set transition intentionally differs from legacy: 30 entrance ticks followed by four
+active seconds at the effective rule speed (210/270/330/390 total ticks). Pause and network
+holds preserve the remaining interval. Live and replay configs derive the same timer; replay
+logs use their build's rules rather than a versioned historic timing mode.
+The rule fixtures do not project the setend timer, and the numeric rally/bot traces are single-set,
+so their JSON stays unchanged. `set-break.test.ts` pins the new boundary and the engine harness
+compares every transition checksum, including a paused interval, with Node.

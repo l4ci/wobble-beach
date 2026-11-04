@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
-import { createHud } from '../../../src/game/hud-state';
 import { leaveOnline, onlineColors, onlineProfileAt, startOnline } from '../../../src/game/online';
-import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
+import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
@@ -26,7 +25,7 @@ function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) 
   const recorded: number[] = [];
   const hold = { frame: IDLE, tick: 0 };
   const sinks = {
-    hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
+    hud: app.session.hud, faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
     blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
     onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
       burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
@@ -316,5 +315,48 @@ describe('260 confirmed terminal ownership', () => {
     const checkpoint = ch.sent.find(msg => msg.t === 'checksum' && msg.tick === 29)!;
     ch.deliver(checkpoint); tickGame(p.app, p.deps); tickGame(p.app, p.deps);
     expect(o.endReason).toBe('over'); expect(p.recorded).toEqual([0]);
+  });
+});
+
+describe('confirmed online set break', () => {
+  it.each([[0.75, 210], [1, 270], [1.25, 330], [1.5, 390]])('holds the winner across delayed/reordered input and pause at speed %s', (speed, duration) => {
+    const link = fakeLink({ seed: 287, minLatency: 1, maxLatency: 4, jitter: 0.8, duplicate: 0.5 });
+    const hs = result({ rules: { ...RULES, custom: { ...CUSTOM_DEFAULT, on: true, speed, sets: 3, points: 5 } } });
+    const peers: [Peer, Peer] = [peer(0, link, hs), peer(1, link, hs)];
+    const transitions: number[][] = [[], []], sums: number[][] = [[], []];
+    for (const [i, p] of peers.entries()) {
+      const m = p.app.session.match;
+      m.phase = 'play'; m.score = [4, 0]; Object.assign(m.ball, { x: 500, y: 599, vx: 0, vy: 5 });
+      p.deps.sinks.onNextSet = () => { transitions[i].push(m.frame); sums[i].push(checksumMatch(m)); };
+      p.app.session.custom.speed = i ? 0.75 : 1.5; // contrary local menus cannot change agreed speed
+    }
+    play(link, peers, ps => ps.every(p => p.app.session.hud.zoomFx?.setAnnouncement));
+    for (const p of peers) {
+      expect(p.app.session.hud.zoomFx?.text).toBe('HANNA\nGEWINNT SATZ 1');
+      expect(p.app.session.match.phase).toBe('setend');
+    }
+    pauseGame(peers[0].app, { openMenu() {} });
+    play(link, peers, ps => ps.every(p => p.app.session.online.phase.startsWith('paused')));
+    // Drain cross-direction control messages and any agreed opening ticks.
+    for (let i = 0; i < 50; i++) { link.advance(); for (const p of peers) tickGame(p.app, p.deps); }
+    const held = peers.map(p => [p.app.session.match.timer, p.app.session.hud.zoomFx!.t]);
+    for (let i = 0; i < 100; i++) { link.advance(); for (const p of peers) tickGame(p.app, p.deps); }
+    expect(peers.map(p => [p.app.session.match.timer, p.app.session.hud.zoomFx!.t])).toEqual(held);
+    resumeGame(peers[0].app, { closeMenu() {} });
+    play(link, peers, () => transitions.every(a => a.length === 1), 3000);
+    expect(transitions).toEqual([[duration + 1], [duration + 1]]);
+    const head = Math.max(...peers.map(ticks)) + 20;
+    play(link, peers, ps => ps.every(p => ticks(p) >= head), 3000, head);
+    for (const p of peers) {
+      expect(p.app.session.hud.zoomFx).toBeNull();
+      expect(p.app.session.match.score).toEqual([0, 0]);
+      expect(p.app.session.match.setScores).toEqual([[5, 0]]);
+      expect(p.app.session.online.runner!.netStats().maxProvisionalTicks).toBeLessThanOrEqual(8);
+    }
+    expect(sums[0]).toEqual(sums[1]);
+    const checkpoint = Math.ceil((duration + 1) / 30) * 30 - 1;
+    play(link, peers, ps => ps.every(p => p.app.session.online.checkpoints.has(checkpoint)), 3000);
+    expect(peers[0].app.session.online.checkpoints.get(checkpoint)).toBeDefined();
+    expect(peers[0].app.session.online.checkpoints.get(checkpoint)).toBe(peers[1].app.session.online.checkpoints.get(checkpoint));
   });
 });

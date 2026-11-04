@@ -32,7 +32,7 @@ describe('Spieltexte in beiden Sprachen', () => {
 
   it('Overlay- und Statistiktexte: englische Fassung ist nicht länger als die deutsche', () => {
     const cases: [Parameters<typeof t>[0], Record<string, string | number>][] = [
-      ['hud.setWin', { name: 'ANNA' }], ['hud.gameWin', { name: 'ANNA' }], ['hud.serve', {}],
+      ['hud.setWin', { name: 'ANNA', n: 2 }], ['hud.gameWin', { name: 'ANNA' }], ['hud.serve', {}],
       ['hud.setLine', { n: 2, a: 1, b: 0 }], ['hud.stats.longest', { n: 12 }],
       ['hud.stats.smashFault', { a: 1, b: 2, c: 3, d: 4 }], ['hud.stats.streak', { cur: 2, best: 5, level: 'Mittel' }],
     ];

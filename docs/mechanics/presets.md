@@ -16,6 +16,10 @@ Standardregeln, Turbo, Sätze und der Eigene Modus (nur Lokal Coop).
 
 Verlängerung: Ein Satz endet erst bei 2 Punkten Abstand.
 
+## Satzpause
+
+Zwischen zwei Sätzen nennt die Ankündigung den Gewinner und die Nummer des abgeschlossenen Satzes. Nach 30 Eintritts-Ticks bleibt sie 4 aktive Sekunden ruhig lesbar, auch bei Turbo und eigenem Tempo. Danach beginnt der nächste Satz automatisch. Eine Pause oder eine Online-Wartephase hält die verbleibende Satzpause an. Der letzte Satz führt weiterhin zum Match-Ergebnis.
+
 ## Eigener Modus: Standardwerte und wählbare Werte
 
 | Option | Standard | Wählbar |
