@@ -1,13 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
+import { playwrightPorts } from '../support/playwright-ports';
 
-const PORT = Number(process.env.PORT ?? 4175);
-/** The signaling server of webrtc.spec.ts (`pnpm -F @wobble/server dev`, memory store). */
-const SIGNAL_PORT = Number(process.env.SIGNAL_PORT ?? 3175);
+const { port: PORT, workers } = playwrightPorts('engines');
 
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
-  workers: 1,
+  fullyParallel: true,
+  workers,
   reporter: 'list',
   webServer: [
     {
@@ -15,13 +15,6 @@ export default defineConfig({
       cwd: '../..',
       env: { PORT: String(PORT) },
       port: PORT,
-      reuseExistingServer: false,
-    },
-    {
-      command: 'pnpm -F @wobble/server dev',
-      cwd: '../..',
-      env: { PORT: String(SIGNAL_PORT), HOST: '127.0.0.1' },
-      port: SIGNAL_PORT,
       reuseExistingServer: false,
     },
   ],

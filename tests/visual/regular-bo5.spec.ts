@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
+import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
@@ -51,10 +52,15 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
 });
 
 // The dev server lets this test inspect the same live modules the app loaded; no production debug API is added.
-const modulePort = Number(process.env.PORT ?? 4173) + 3;
+let modulePort: number;
 let moduleServer: ViteDevServer;
-test.beforeAll(async () => {
-  moduleServer = await createServer({ server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false } });
+test.beforeAll(async ({}, info) => {
+  modulePort = playwrightPorts('visual', process.env, info.config.workers).workerPort(info.parallelIndex);
+  const cacheScope = process.env.ROTA_DB_SUFFIX ?? process.env.ROTA_SLOT ?? 'local';
+  moduleServer = await createServer({
+    cacheDir: join(import.meta.dirname, '__out__', `vite-${cacheScope}-${info.parallelIndex}`),
+    server: { host: '127.0.0.1', port: modulePort, strictPort: true, hmr: false },
+  });
   await moduleServer.listen();
 });
 test.afterAll(async () => { await moduleServer?.close(); });
