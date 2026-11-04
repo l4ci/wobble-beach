@@ -1,5 +1,6 @@
 import type { OnlineFailure, OnlineView, UiContext } from '../context';
 import type { ScreenDef } from '../router';
+import { matchRewardsAllowed } from '../../profile/economy';
 import { t } from '../../i18n';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS } from '../../data/colors';
@@ -48,6 +49,7 @@ export interface StatusModel {
   code: string | null;
   players: { name: string; color: string }[];
   rules: string[];
+  rewardsNotice: string | null;
   link: string | null;
   canStart: boolean;
   canReload: boolean;
@@ -59,7 +61,7 @@ export interface StatusModel {
 
 export function statusModel(v: OnlineView): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, canBot: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], rewardsNotice: null, link: null, canStart: false, canReload: false, canShare: false, canBot: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -79,7 +81,7 @@ export function statusModel(v: OnlineView): StatusModel {
         detail: host || conn.quick ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
         code: host && !conn.quick ? conn.code || null : null,
         players: v.cosmetics.map(c => ({ name: c.name, color: c.color })),
-        rules: ruleLabels(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
+        rules: ruleLabels(v.rules), rewardsNotice: matchRewardsAllowed(v.rules) ? null : t('online.rewards.none'), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
       };
     default:
       return base;
@@ -97,6 +99,7 @@ const HTML = `<div id="m-online-status" hidden>
         <div class="osurl" id="os-url" hidden></div>
         <div class="osplayers" id="os-players" hidden></div>
         <div class="osrules" id="os-rules" hidden></div>
+        <div class="olreward" id="os-rewards" hidden></div>
         <div class="oslink" id="os-link" hidden></div>
         <button class="go" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
         <button class="go" id="os-share" data-i18n="online.status.share" hidden></button>
@@ -124,6 +127,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
     set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}">${esc(p.name)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     set('os-rules', m.rules.length ? m.rules.map(r => `<span class="pill">${esc(r)}</span>`).join('') : null, true);
     set('os-link', m.link);
+    set('os-rewards', m.rewardsNotice);
     $('os-start').hidden = !m.canStart;
     $('os-reload').hidden = !m.canReload;
     $('os-share').hidden = !m.canShare;
