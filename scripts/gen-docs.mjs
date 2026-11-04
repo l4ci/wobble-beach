@@ -171,6 +171,8 @@ function build({ C, D, R, E, A, I, X }) {
       preset('Eigener Modus (Defaults)', base({ custom: { ...cd, on: true } })),
     ]),
     `Verlängerung: Ein Satz endet erst bei ${C.DEUCE_MARGIN} Punkten Abstand.`,
+    '## Satzpause',
+    `Zwischen zwei Sätzen nennt die Ankündigung den Gewinner und die Nummer des abgeschlossenen Satzes. Nach ${R.SET_BREAK_ENTRANCE_TICKS} Eintritts-Ticks bleibt sie ${R.SET_BREAK_READ_SECONDS} aktive Sekunden ruhig lesbar, auch bei Turbo und eigenem Tempo. Danach beginnt der nächste Satz automatisch. Eine Pause oder eine Online-Wartephase hält die verbleibende Satzpause an. Der letzte Satz führt weiterhin zum Match-Ergebnis.`,
     '## Eigener Modus: Standardwerte und wählbare Werte',
     table(['Option', 'Standard', 'Wählbar'], [
       ['Tempo-Faktor', cd.speed, cc.speed.join(', ')],
