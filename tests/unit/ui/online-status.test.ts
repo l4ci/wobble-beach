@@ -27,6 +27,10 @@ describe('statusModel', () => {
     const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }));
     expect([m.title, m.code, m.canStart]).toEqual(['Warte auf Gegner', 'K7QD', false]);
   });
+  it('shows the room link and share right away while a created room waits (issue 316)', () => {
+    expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }))).toMatchObject({ canShare: true, showLink: true });
+    expect(statusModel(view({ phase: 'waiting', role: 'host', code: '' }))).toMatchObject({ canShare: false, showLink: false });
+  });
   it('finds a match: both names and colours, the host rules as labels, start for the host only', () => {
     const host = statusModel(view({ phase: 'found', role: 'host', code: 'K7QD', pairType: 'host' }));
     expect(host.title).toBe('Match gefunden');
@@ -172,7 +176,7 @@ describe('the alternatives of a quick-match search (issue 205)', () => {
   });
   it('is no quick search for a room opened by code', () => {
     const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', alternatives: true }));
-    expect([m.canShare, m.canBot]).toEqual([false, false]);
+    expect([m.canShare, m.canBot]).toEqual([true, false]);
   });
 });
 

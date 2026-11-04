@@ -55,13 +55,15 @@ export interface StatusModel {
   canReload: boolean;
   /** Quick match, 20 s without an opponent: the room link can be handed on. */
   canShare: boolean;
+  /** Room opened by code: the room link is shown right away (and can be shared). */
+  showLink: boolean;
   /** The same: a bot match can fill the wait. */
   canBot: boolean;
 }
 
 export function statusModel(v: OnlineView): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], rewardsNotice: null, link: null, canStart: false, canReload: false, canShare: false, canBot: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], rewardsNotice: null, link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -72,7 +74,7 @@ export function statusModel(v: OnlineView): StatusModel {
         const alt = conn.alternatives;
         return { ...base, title: t('online.status.searching'), detail: alt ? t('online.status.altHint') : '', code: alt && conn.code ? conn.code : null, canShare: alt && !!conn.code, canBot: alt };
       }
-      return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null };
+      return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
     case 'connecting':
       return { ...base, title: t('online.status.connecting'), detail: host || conn.quick ? '' : t('online.status.room', { code: conn.code }) };
     case 'found':
@@ -132,7 +134,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
     $('os-reload').hidden = !m.canReload;
     $('os-share').hidden = !m.canShare;
     $('os-bot').hidden = !m.canBot;
-    if (!m.canShare) set('os-url', null);
+    if (m.showLink) set('os-url', roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) set('os-url', null);
   }
   /** `navigator.share`, else the clipboard with a toast, else the address as text under the code. */
   async function share(): Promise<void> {
