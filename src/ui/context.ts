@@ -45,6 +45,8 @@ export interface SessionQuery {
   readonly features: VisibleFeatures;
   /** Neigung verweigert (live): Anzeigen zeigen das effektive Gerät. */
   readonly tiltDenied: boolean;
+  /** Sensor available and permission granted; live so Settings never offers an unusable action. */
+  readonly tiltReady: boolean;
   readonly online: OnlineView;
   twoHumans(): boolean;
   profileById(id: ProfileRef | undefined): Profile | null;
@@ -117,6 +119,8 @@ export interface OnlineActions {
 export interface UiActions {
   /** Fragt die Neigungs-Berechtigung an (iOS); nur aus einem Klick-Handler aufrufen. */
   requestTilt(): Promise<boolean>;
+  /** Sets the current holding angle as neutral, without changing permission or sensitivity. */
+  recalibrateTilt(): void;
   saveSettings(): void;
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;

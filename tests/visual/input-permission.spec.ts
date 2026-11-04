@@ -167,7 +167,7 @@ test.describe('tournament permission', () => {
         await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
         await page.click('#t-go');
       }
-      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', false);
+      await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
       await expect(page.locator('#tiltperm')).toHaveJSProperty('hidden', true);
     });
 

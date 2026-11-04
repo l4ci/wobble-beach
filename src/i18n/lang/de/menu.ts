@@ -164,7 +164,6 @@ export const deMenu = {
   'menu.ctrl.rightClick': '🖱 rechts',
   'menu.ctrl.tap': '👆 Tippen',
   'menu.ctrl.jump': 'Springen',
-  'menu.tilt.recalibrateTitle': 'Neu ausrichten: aktuelle Haltung wird zur Mitte',
   'menu.tilt.enable': 'Neigung aktivieren',
 
   // Steuerungshilfe (Tastatur / Touch)
@@ -175,7 +174,7 @@ export const deMenu = {
   'menu.help.touch.bots': 'Bot gegen Bot – Menü-Button pausiert.',
   'menu.help.touch.twoStick': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen, nach oben ziehen oder kurz tippen = springen',
   'menu.help.touch.two': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen',
-  'menu.help.touch.tilt': 'Gerät kippen = laufen · Tippen = Springen · ⟲ oben = neu ausrichten',
+  'menu.help.touch.tilt': 'Gerät kippen = laufen · Tippen = Springen · Neu ausrichten unter Einstellungen',
   'menu.help.touch.soloStick': 'Linke Hälfte: Finger auflegen & ziehen = Stick, nach oben = Springen · Rechte Hälfte: Tippen = Springen',
   'menu.help.touch.solo': 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen',
 } as const;
