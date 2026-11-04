@@ -24,7 +24,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
 function parseRules(v: unknown): RuleInputs | null {
-  if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3) || !isObj(v.custom)) return null;
+  if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom)) return null;
   const c = v.custom;
   if (typeof c.on !== 'boolean' || !oneOf(CC.speed, c.speed) || !oneOf(CC.sets, c.sets) || !oneOf(CC.points, c.points)
     || !oneOf(CC.deuce, c.deuce) || !oneOf(CC.gravity, c.gravity) || !oneOf(CC.ball, c.ball) || !oneOf(CC.touches, c.touches)) return null;

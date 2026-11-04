@@ -17,6 +17,12 @@ const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> 
 });
 
 describe('statusModel', () => {
+  it('shows the agreed regular Best of 5 to a read-only guest', () => {
+    const online = view({ phase: 'found', role: 'guest' });
+    const model = statusModel({ ...online, rules: { ...online.rules, turbo: false, setsMode: 5 } });
+    expect(model.rules).toEqual(['Normal', 'Best of 5']);
+    expect(model.canStart).toBe(false);
+  });
   it('waits with the code', () => {
     const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }));
     expect([m.title, m.code, m.canStart]).toEqual(['Warte auf Gegner', 'K7QD', false]);

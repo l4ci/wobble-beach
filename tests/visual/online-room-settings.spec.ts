@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
-for (const lang of ['de', 'en'] as const) {
-  test(`room mode stays above fields and preserves focus and drafts (${lang}) @desktop @mobile`, async ({ page }, info) => {
+for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) {
+  test(`room mode stays above fields and preserves focus and Bo${format} drafts (${lang}) @desktop @mobile`, async ({ page }, info) => {
     await page.addInitScript(({ preset, lang }) => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
       const settings = JSON.parse(localStorage.getItem('bv.settings') ?? '{}');
@@ -22,7 +22,7 @@ for (const lang of ['de', 'en'] as const) {
     });
     expect(order).toEqual({ afterHeading: true, beforeSpeed: true });
     await page.locator('#ol-speed button').last().click();
-    await page.locator('#ol-sets button').last().click();
+    await page.locator('#ol-sets').getByRole('button', { name: `Best of ${format}`, exact: true }).click();
     await selector.scrollIntoViewIfNeeded();
     const position = await selector.boundingBox();
     await custom.focus();
@@ -43,7 +43,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#ol-sets').locator('..')).toBeVisible();
     await expect(notice).toBeHidden();
     await expect(page.locator('#ol-speed .on')).toHaveText(lang === 'de' ? '⚡ Turbo · bis 10' : '⚡ Turbo · to 10');
-    await expect(page.locator('#ol-sets .on')).toHaveText('Best of 3');
+    await expect(page.locator('#ol-sets .on')).toHaveText(`Best of ${format}`);
     await custom.focus();
     await page.keyboard.press('Enter');
     await expect(points.locator('.on')).toHaveText(lang === 'de' ? 'bis 5' : 'to 5');
