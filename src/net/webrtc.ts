@@ -2,11 +2,13 @@ import type { Channel } from './channel';
 import type { NetMsg } from './protocol';
 import type { Signaling } from './signaling';
 import type { SignalPayload } from './signal-protocol';
+import { candidateTypeOf, logConnectFailure, newDiagnostics, summarizeConnectSuccess, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full';
 
 export class ConnectError extends Error {
-  constructor(readonly reason: ConnectErrorReason) { super(`connect failed: ${reason}`); this.name = 'ConnectError'; }
+  /** `diagnostics` is what the attempt saw (states and candidate types); it is already in the console, the UI does not use it. */
+  constructor(readonly reason: ConnectErrorReason, readonly diagnostics?: ConnectDiagnostics) { super(`connect failed: ${reason}`); this.name = 'ConnectError'; }
 }
 
 /**
@@ -147,6 +149,8 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     let pending: unknown[] = [];
     let settled = false;
     const offs: Array<() => void> = [];
+    const startedAt = Date.now();
+    const diag = newDiagnostics();
 
     const finish = () => { settled = true; if (timer !== undefined) clearTimeout(timer); for (const off of offs) off(); };
     const fail = (reason: ConnectErrorReason) => {
@@ -154,12 +158,14 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       finish();
       pc?.close();
       if (!keepSignaling) signaling.close();
-      reject(new ConnectError(reason));
+      logConnectFailure({ ...diag, reason, role: wanted, elapsedMs: Date.now() - startedAt });
+      reject(new ConnectError(reason, diag));
     };
     const succeed = (dc: RTCDataChannel) => {
       if (settled) return;
       finish();
       const link = peerLink(pc!, dc);
+      void link.pairType().then(t => { console.info(summarizeConnectSuccess(wanted, Date.now() - startedAt, t)); }, () => {});
       if (!keepSignaling) signaling.close();
       resolve(link);
     };
@@ -176,9 +182,19 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
       const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })) });
       pc = next;
       next.addEventListener('icecandidate', e => {
-        if (e.candidate) send({ kind: 'ice', candidate: e.candidate.toJSON() });
+        if (!e.candidate) return;
+        const json = e.candidate.toJSON();
+        diag.local.push(candidateTypeOf(json.candidate));
+        send({ kind: 'ice', candidate: json });
       });
-      next.addEventListener('iceconnectionstatechange', () => { if (next === pc && next.iceConnectionState === 'failed') fail('ice-failed'); });
+      next.addEventListener('iceconnectionstatechange', () => {
+        if (next !== pc) return;
+        diag.ice.push({ state: next.iceConnectionState, atMs: Date.now() - startedAt });
+        if (next.iceConnectionState === 'failed') fail('ice-failed');
+      });
+      next.addEventListener('icegatheringstatechange', () => {
+        if (next === pc) diag.gathering.push({ state: next.iceGatheringState, atMs: Date.now() - startedAt });
+      });
       return next;
     }
     /** In a rejoin a candidate may belong to a connection the other side has replaced: the browser refuses it, nothing lost. */
@@ -264,6 +280,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
           }
           else if (data.kind === 'answer' && role === 'host') { exchanged = true; guard(setRemote('answer', data.sdp)); }
           else if (data.kind === 'ice') {
+            diag.remote.push(candidateTypeOf((data.candidate as { candidate?: unknown } | null)?.candidate));
             if (remoteSet) guard(addCandidate(pc, data.candidate));
             else pending.push(data.candidate);
           }
