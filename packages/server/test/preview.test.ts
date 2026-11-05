@@ -50,6 +50,12 @@ describe('GET /preview', () => {
     expect(meta(res.body, 'og:image')).toBe('https://wobble-beach.gg/og-image.png');
     expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg/?room=${code}`);
   });
+  it('renders the generic page for a repeated room parameter', async () => {
+    const a = await start();
+    const res = await a.inject({ method: 'GET', url: '/preview?room=a&room=b' });
+    expect(res.statusCode).toBe(200);
+    expect(meta(res.body, 'og:title')).toBe("You've been challenged on the beach. Scared?");
+  });
   it('uses the host language', async () => {
     const a = await start();
     const { code } = await host(a, { t: 'create', name: 'Volker', lang: 'de' });
