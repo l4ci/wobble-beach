@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { createUrlNavigation } from './url-navigation';
+import { createScreenRoutes } from './screen-routes';
 import { ReplayPlayer } from '../game/replay-player';
 import { mountReplayViewer } from '../ui/screens/replay-viewer';
 import { newId } from '../profile/model';
@@ -419,26 +420,34 @@ export function wire(): Wired {
     },
   });
   attachViewport(createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
+  const routes = createScreenRoutes({
+    session: S, router, menu, profile: profileScreen, settings: settingsScreen, settingsUi,
+    selectMode: mode => modeSelect.select(mode, false),
+    render: id => {
+      const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, credits, replayViewer, tournamentOverlay];
+      screens.find(screen => screen.def.id === id)?.render();
+      if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
+    },
+    openInventory: nav.openInventory, openReplays: nav.openReplays,
+    openAccount: () => accountScreen.show(), openAdmin: () => adminScreen.show(),
+    accountEnabled: () => accountService.view.enabled, adminAllowed: () => adminService.view.allowed,
+    closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
+    notice: text => toast(text), pause: () => pauseGame('menu'),
+    entryIdentity: () => history.state?.wbNav?.identity,
+  });
   navigation = createUrlNavigation({
     location, history, language: lang => setLanguage.applyFromUrl(lang),
-    route: () => router.visible() === 'm-settings' ? '/settings' : '',
-    apply: url => {
-      if (!S.profile) return;
-      if (router.visible() === 'm-settings' && url.hash !== '#/settings') {
-        const target = settingsScreen.target();
-        if (target) settingsUi.returnFromSettings(target);
-      }
-      if (url.hash === '#/settings') settingsUi.showSettings();
-      else { menu.showContainer(); router.show('m-step1'); mainMenu.render(); }
-    },
+    route: routes.route, apply: routes.apply,
   });
+  profileScreen.onTabChange = () => navigation?.schedule();
   addEventListener('popstate', () => navigation?.intake());
   addEventListener('hashchange', () => navigation?.intake());
+  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back, #account-back';
   document.addEventListener('click', event => {
-    const button = (event.target as Element).closest?.('#m-settings-back');
+    const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
     if (!button || navigation?.applying) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    navigation?.back(() => { const target = settingsScreen.target(); if (target) settingsUi.returnFromSettings(target); });
+    navigation?.back(() => button.click());
   }, true);
   // A friend's link: the room waits; without a profile the onboarding comes first (its button runs before this listener).
   let pendingRoom: string | null = null;

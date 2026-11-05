@@ -10,6 +10,13 @@ export const enScreens = {
   'screens.replayViewer.forward': '+5 s',
   'screens.replayViewer.timeline': 'Match timeline',
   'screens.replayViewer.loading': 'Loading replay …',
+  'screens.navigation.unavailable': 'This destination is unavailable. You are at the main menu.',
+  'screens.navigation.sessionExpired': 'This session is no longer available. Choose a new game.',
+  'screens.navigation.leaveTitle': 'Leave this game?',
+  'screens.navigation.leaveBody': 'The game is paused. Do you want to leave it?',
+  'screens.navigation.stay': 'Stay',
+  'screens.navigation.leave': 'Leave',
+
   // ----- shared -----
   'screens.common.back': 'Back',
   'screens.common.yourGold': 'Your gold',

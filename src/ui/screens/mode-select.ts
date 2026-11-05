@@ -63,28 +63,39 @@ export const MODE_SELECT_DEF: ScreenDef = {
   primary: root => root.querySelector<HTMLElement>('.modebtn'),
 };
 
+export interface ModeSelectHandle extends ScreenHandle {
+  /** Apply a setup destination in memory; only explicit user choices persist it. */
+  select(mode: GameMode, persist?: boolean): boolean;
+}
+
 /** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup. */
-export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export function mountModeSelect(root: HTMLElement, ctx: UiContext): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
-  el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.mode === 'online') {   // never a saved mode: the match sets it when it starts
+  let preparedMode: GameMode | null = null;
+  function select(mode: GameMode, persist = false): boolean {
+    if (mode === 'online') {   // never a saved mode: the match sets it when it starts
       ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
-      return;
+      return true;
     }
-    const mode = b.dataset.mode as GameMode;
-    if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
-    s.mode = mode; ctx.actions.saveSettings();
+    if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
+    const changed = s.mode !== mode || preparedMode !== mode;
+    s.mode = mode;
+    if (persist) ctx.actions.saveSettings();
     if (mode === 'tournament') {
       const ts = ctx.screens.tournamentSetup;
       ctx.router.show('m-tour');
       if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(); if (s.tour.players.length < 2) ts.addPlayer(); } else { ts.syncProfiles(); ts.render(); }
       replay($('m-tour'));
-      return;
+      preparedMode = mode;
+      return true;
     }
-    ctx.actions.applyModeDefaults();
+    if (changed) ctx.actions.applyModeDefaults();
+    preparedMode = mode;
     ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
-  }));
+    return true;
+  }
+  el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); }));
   $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
@@ -105,5 +116,5 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
     if (reason) b.title = reason; else b.removeAttribute('title');
   }
   applyI18n(el); render();
-  return { el, def: MODE_SELECT_DEF, render };
+  return { el, def: MODE_SELECT_DEF, render, select };
 }

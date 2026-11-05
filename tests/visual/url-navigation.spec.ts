@@ -46,3 +46,42 @@ test('URL navigation tracer: localized entries retain destination when selecting
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
 });
+
+const stableScreens = [
+  ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
+  ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
+  ['/profile', 'm-profile'], ['/profile/stats', 'm-profile'], ['/profile/achievements', 'm-profile'],
+  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
+] as const;
+
+test('URL navigation stable destinations: direct, reload, guarded fallbacks and history @desktop', async ({ page }) => {
+  await boot(page);
+  for (const [route, screen] of stableScreens) {
+    await page.goto(`/dist/de/#${route}`);
+    await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
+    await expect(page).toHaveURL(new RegExp(`#${route}$`));
+    await page.reload();
+    await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
+  }
+  for (const route of ['/shop', '/unknown', '/admin', '/onboarding']) {
+    await page.goto(`/dist/de/#${route}`);
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page).toHaveURL(/\/dist\/de\/$/);
+  }
+  await page.click('#m-playbig');
+  await page.click('[data-mode="bot"]');
+  await expect(page).toHaveURL(/#\/play\/bot$/);
+  await page.goBack();
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.goForward();
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
+  await page.click('#m-back');
+  await expect(page).toHaveURL(/#\/play$/);
+});
+
+test('URL navigation stateful replay viewer falls back to the library on fresh load @desktop', async ({ page }) => {
+  await boot(page, '#/replays/view');
+  await expect(page.locator('#m-replays')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/replays$/);
+});

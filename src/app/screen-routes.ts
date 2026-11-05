@@ -1,0 +1,137 @@
+import type { Session } from '../game/state';
+import type { GameMode } from '../config/rules';
+import { t } from '../i18n';
+import { visibleFeatures } from '../profile/features';
+import type { ScreenRouter } from '../ui/router';
+import type { ProfileHandle } from '../ui/screens/profile';
+import type { SettingsHandle } from '../ui/screens/settings';
+import type { NavigationSource } from './url-navigation';
+import type { Menu } from './menu';
+
+const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
+const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
+const SCREENS: Record<string, string> = {
+  'm-step1': '', 'm-sub': '/play', 'm-tour': '/play/tournament', 'm-online': '/play/online',
+  'm-online-status': '/play/online/status', 'm-settings': '/settings', 'm-account': '/account',
+  'm-admin': '/admin', 'm-onboard': '/onboarding', 'm-inventory': '/inventory',
+  'm-credits': '/credits', 'm-replays': '/replays', 'm-replay-viewer': '/replays/view', 'tour': '/tournament',
+};
+interface RouteDeps {
+  session: Session;
+  router: ScreenRouter;
+  menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
+  profile: ProfileHandle;
+  settings: Pick<SettingsHandle, 'target'>;
+  settingsUi: { showSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
+  selectMode(mode: GameMode): boolean;
+  render(id: string): void;
+  openInventory(): void;
+  openReplays(): void;
+  openAccount(): void;
+  openAdmin(): void;
+  accountEnabled(): boolean;
+  adminAllowed(): boolean;
+  closeReplay(): void;
+  clearInventory(): void;
+  notice(text: string): void;
+  pause(): void;
+  entryIdentity(): unknown;
+}
+
+/** Screen guards and presentation only. Neither traversal nor reload can start a game or a connection. */
+export function createScreenRoutes(d: RouteDeps) {
+  const s = d.session;
+  const matchRoute = () => `/match/${modeName(s.mode)}`;
+  const paused = () => s.mode === 'online' ? s.online.pauseLocal !== null : s.match.phase === 'paused';
+  const hasMatch = () => !['menu', 'tourney'].includes(s.match.phase);
+  function route(): string {
+    if (d.menu.menuOpen()) {
+      const id = d.router.visible();
+      if (id === 'm-step2') return `/play/${modeName(s.mode)}`;
+      if (id === 'm-profile') return d.profile.tab() === 'settings' ? '/profile' : `/profile/${d.profile.tab() === 'ach' ? 'achievements' : 'stats'}`;
+      if (id === 'm-pause') return `${matchRoute()}/pause`;
+      if (id && id in SCREENS) return SCREENS[id];
+    }
+    if (hasMatch()) return `${matchRoute()}${paused() ? '/pause' : ''}`;
+    return s.match.phase === 'tourney' ? '/tournament' : !s.profile ? '/onboarding' : '';
+  }
+  function show(id: string): void { d.menu.showContainer(); d.router.show(id); d.render(id); }
+  function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
+  function apply(url: URL, _source: NavigationSource): void {
+    const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
+    const previous = d.router.visible();
+    if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
+    if (previous === 'm-profile' && !path.startsWith('/profile')) d.profile.leave();
+    if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();
+    if ((previous === 'm-settings' || previous === 'm-account') && path !== '/settings' && path !== '/account') {
+      const target = d.settings.target();
+      if (target) {
+        d.settingsUi.returnFromSettings(target);
+        // Pause, result and tournament return through their established transaction.
+        if (route() === path || (hasMatch() && path === matchRoute())) return;
+      }
+    }
+    if (!s.profile && path !== '/account') { d.menu.openMenu('start'); return; }
+    if (!path) { show('m-step1'); return; }
+    if (path === '/onboarding') { show('m-step1'); return; }
+    if (path === '/settings') {
+      if (previous !== 'm-settings') d.settingsUi.showSettings();
+      return;
+    }
+    if (path === '/play') { show('m-sub'); return; }
+    if (path === '/play/online/status') {
+      if (s.online.conn.phase !== 'idle') show('m-online-status');
+      else { show('m-online'); d.notice(t('screens.navigation.sessionExpired')); }
+      return;
+    }
+    if (path.startsWith('/play/')) {
+      const mode = routeMode(path.slice(6));
+      if (!mode || !d.selectMode(mode)) unavailable();
+      return;
+    }
+    if (path === '/profile' || path === '/profile/stats' || path === '/profile/achievements') {
+      if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
+      const tab = path === '/profile' ? 'settings' : path.endsWith('/stats') ? 'stats' : 'ach';
+      d.menu.showContainer();
+      if (previous === 'm-profile') d.profile.setTab(tab);
+      else d.profile.show('step1', tab);
+      return;
+    }
+    if (path === '/inventory' && visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); return; }
+    if (path === '/replays' || path === '/replays/view') {
+      if (!visibleFeatures(s).replays) { unavailable(); return; }
+      if (path === '/replays/view' && s.replayPlayer) { show('m-replay-viewer'); return; }
+      d.menu.showContainer(); d.openReplays();
+      if (path.endsWith('/view')) d.notice(t('screens.navigation.sessionExpired'));
+      return;
+    }
+    if (path === '/credits') { show('m-credits'); return; }
+    if (path === '/account' && d.accountEnabled()) { d.menu.showContainer(); d.openAccount(); return; }
+    if (path === '/admin' && d.adminAllowed()) { d.menu.showContainer(); d.openAdmin(); return; }
+    if (path === '/tournament') {
+      if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); d.render('tour'); }
+      else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
+      return;
+    }
+    const match = /^\/match\/(bot|bots|local|tournament|online)(\/pause)?$/.exec(path);
+    if (match) {
+      const mode = routeMode(match[1])!;
+      const owned = d.entryIdentity();
+      if (hasMatch() && s.mode === mode && (owned === undefined || owned === s.matchIdentity)) {
+        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); }
+        else d.menu.closeMenu();
+      } else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
+      return;
+    }
+    unavailable();
+  }
+  function requiresLeave(url: URL): boolean {
+    const live = hasMatch() && (s.mode === 'online' ? s.online.phase !== 'ended' : s.match.phase !== 'over' && s.pausedFrom !== 'over');
+    if (!live) return false;
+    const path = url.hash.replace(/^#/, '');
+    // Settings is a presentation transaction over a paused match; no destructive departure.
+    if (path === '/settings' || (path === '/account' && d.settings.target())) return false;
+    return path !== matchRoute() && path !== `${matchRoute()}/pause`;
+  }
+  return { route, apply, requiresLeave };
+}

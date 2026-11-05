@@ -8,6 +8,13 @@ export const deScreens = {
   'screens.replayViewer.forward': '+5 s',
   'screens.replayViewer.timeline': 'Spielzeit',
   'screens.replayViewer.loading': 'Replay wird geladen …',
+  'screens.navigation.unavailable': 'Dieses Ziel ist nicht verfügbar. Du bist im Hauptmenü.',
+  'screens.navigation.sessionExpired': 'Diese Sitzung ist nicht mehr verfügbar. Wähle ein neues Spiel.',
+  'screens.navigation.leaveTitle': 'Spiel verlassen?',
+  'screens.navigation.leaveBody': 'Das Spiel ist pausiert. Möchtest du es verlassen?',
+  'screens.navigation.stay': 'Bleiben',
+  'screens.navigation.leave': 'Verlassen',
+
   // ----- gemeinsam -----
   'screens.common.back': 'Zurück',
   'screens.common.yourGold': 'Dein Gold',
