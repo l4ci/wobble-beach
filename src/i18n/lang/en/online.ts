@@ -64,6 +64,7 @@ export const enOnline = {
   'online.pause.remote': 'Opponent paused ({why})',
   'online.pause.local': 'You paused',
   'online.pause.countdown': 'Match ends automatically in {n} s',
+  'online.pause.held': 'Auto-end on hold while both are paused ({n} s)',
   'online.pause.remaining': 'Your pause budget: {n} s',
   'online.pause.end': 'End match and claim win',
   'online.pause.focus': 'switched away',
