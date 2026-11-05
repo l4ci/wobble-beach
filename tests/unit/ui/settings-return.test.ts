@@ -22,7 +22,7 @@ it('Settings Back returns the captured token through the semantic command', () =
   vi.stubGlobal('document', { getElementById: get, createElement: node, activeElement: null });
   vi.stubGlobal('navigator', {});
   const back = vi.fn();
-  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', inputSelection: () => ({}) },
+  const ctx = { router: { show: vi.fn() }, session: { fx: {}, profile: null }, query: { phase: 'menu', inputSelection: () => [] },
     actions: { returnFromSettings: back }, screens: { matchSetup: { render() {} } } } as unknown as UiContext;
   const settings = mountSettings(node() as unknown as HTMLElement, ctx);
   const token = { kind: 'screen', screen: 'm-online', profileIdentity: null };

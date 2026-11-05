@@ -180,3 +180,14 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
   await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
   await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
 });
+
+test('stick jump with floating controls starts the stick on the right half (#345) @mobile', async ({ page }) => {
+  await startMatch(page, 'stick', { touchFixed: false, touchAutoHide: true });
+  const stick = page.locator('#stick');
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  await pointer(page, 'pointerdown', w * 0.75, h / 2);
+  await expect(stick).toHaveClass(/active/);
+  const box = (await stick.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - w * 0.75)).toBeLessThan(5);
+  await pointer(page, 'pointerup', w * 0.75, h / 2);
+});

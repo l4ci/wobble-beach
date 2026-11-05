@@ -59,7 +59,7 @@ export function createMenu(d: MenuDeps): Menu {
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
-  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, device0: devs[0], tiltDenied: d.tiltDenied() });
+  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied() });
   menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
   return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, showContainer, applyModeDefaults, refreshHelp };
 }
