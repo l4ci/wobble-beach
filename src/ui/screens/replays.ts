@@ -10,6 +10,7 @@ import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
   <p id="replays-notice" role="status" hidden data-i18n="screens.replays.refused"></p>
+  <p id="replays-offline" role="status" hidden data-i18n="screens.replays.offline"></p>
   <div id="replays-list" aria-live="polite"></div>
   <div class="actions"><button id="m-replays-back" class="primary" data-i18n="screens.common.back"></button></div>
 </div>`;
@@ -57,15 +58,22 @@ export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
     $('replays-notice').hidden = !ctx.replays.refused?.();
+    $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = newestFirst(ctx.replays.list());
     $('replays-list').innerHTML = replayList(docs, verdictOf, !!ctx.replays.open);
     shown = docs.map(d => d.id);
-    shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => { if (!ctx.replays.remove(id)) toast(t('screens.replays.deleteFailed')); render(); }));
+    shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => {
+      const finish = (removed: boolean): void => { if (!removed) toast(t('screens.replays.deleteFailed')); render(); };
+      const result = ctx.replays.remove(id);
+      if (typeof result === 'boolean') finish(result);
+      else void result.then(finish, () => finish(false));
+    }));
   }
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);
     render();
     $('m-title').textContent = t('screens.title.replays');
+    void ctx.replays.refresh?.().then(() => render());
   }
   $('replays-list').addEventListener('click', e => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-open]')?.dataset.replayOpen;

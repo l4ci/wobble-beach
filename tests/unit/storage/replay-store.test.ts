@@ -146,3 +146,22 @@ describe('bounded replay persistence', () => {
     expect(values.get(KEYS.replays) ?? '[]').not.toContain('1');
   });
 });
+
+it('preserves pending bodies if a later match exceeds browser quota or its pending write fails', () => {
+  const { kv, values } = storage(), store = new ReplayStore(kv);
+  for (let i = 1; i <= 6; i++) expect(store.save(fixture(String(i)), 'account')).toBe(true);
+  const set = kv.set;
+  kv.set = (key, value) => { if (key === KEYS.replay('7') || key === KEYS.replaysPending && value.includes('8')) throw new Error('quota'); set(key, value); };
+  expect(store.save(fixture('7'), 'account')).toBe(false);
+  expect(store.save(fixture('8'), 'account')).toBe(false);
+  expect(store.list()).toHaveLength(6); expect(store.pending('account')).toHaveLength(6);
+  expect(values.has(KEYS.replay('1'))).toBe(true);
+});
+
+it('returns to the byte budget after pending uploads clear', () => {
+  const { kv, values } = storage(), store = new ReplayStore(kv);
+  for (let i = 1; i <= 6; i++) expect(store.save(fixture(String(i), 230_000), 'account')).toBe(true);
+  expect(store.list()).toHaveLength(6);
+  for (let i = 1; i <= 6; i++) store.clearPending(String(i));
+  store.trim(); expect(size(values)).toBeLessThanOrEqual(STORE_BYTES);
+});

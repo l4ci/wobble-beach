@@ -5,6 +5,7 @@ import { QuotaError } from './store';
 
 export interface ReplayStore {
   listAccount(proof:AccountProof, device:string):Promise<ReplaySummary[]>;
+  readAccount(proof:AccountProof, device:string, id:string):Promise<{body:unknown}|null>;
   putAccount(proof:AccountProof, device:string, id:string, body:unknown):Promise<void>;
   deleteAccount(proof:AccountProof, device:string, id:string):Promise<void>;
   /** Called inside the account-deletion transaction/fence. */
@@ -32,6 +33,7 @@ export function memoryReplayStore(authorize:(proof:AccountProof,device:string)=>
   const clone=<T>(v:T):T=>structuredClone(v);
   return {
     async listAccount(proof,device){const pending=wait();if(pending)await pending;authorize(proof,device);return clone(accounts.get(proof.accountId)??[]);},
+    async readAccount(proof,device,id){const pending=wait();if(pending)await pending;authorize(proof,device);const docs=bodies.get(proof.accountId);return docs?.has(id)?{body:clone(docs.get(id))}:null;},
     async putAccount(proof,device,id,body){
       const pending=wait();if(pending)await pending;authorize(proof,device);checkReplaySize(body);
       const rows=accounts.get(proof.accountId)??[];const prior=rows.find(r=>r.id===id);

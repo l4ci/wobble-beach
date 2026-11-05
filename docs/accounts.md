@@ -22,17 +22,20 @@ Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über ein
 
 ## Replay-API
 
-Replays liegen getrennt von der synchronisierten Profilsammlung und ihren Wiederherstellungssicherungen. Die API speichert den JSON-Inhalt ohne Prüfung des Replay-Formats; die Wiedergabe muss der Client prüfen. Diese Server-Routen ergänzen noch keine Schaltflächen oder Wiedergabe im Client.
+Replays liegen getrennt von der synchronisierten Profilsammlung und ihren Wiederherstellungssicherungen. Die API speichert den JSON-Inhalt ohne Prüfung des Replay-Formats; die Wiedergabe muss der Client prüfen. Die Replay-Liste zeigt bei aktiver Anmeldung die höchstens 20 neuesten Kontoreplays. Jedes beendete Match wird zuerst auf dem Gerät gespeichert und anschließend hochgeladen. Scheitert der Upload, bleibt das Replay bis zum nächsten Versuch beim Matchende oder Öffnen der Liste erhalten, auch über das normale Geräte-Limit hinaus. Ausstehende Uploads gehören zum Konto, unter dem das Match beendet wurde; ein Kontowechsel lädt sie nicht in das neue Konto hoch.
+
+Ist der Kontodienst nicht erreichbar, zeigt die Liste die fünf neuesten lokalen Replays mit einem Offline-Hinweis. Nach dem Abmelden erscheint wieder die lokale Liste. Vor der Wiedergabe prüft der Client jedes Replay durch Nachsimulation. Nicht abspielbare Kontoreplays bleiben löschbar. Bestätigtes Löschen eines Kontoreplays entfernt es auch auf dem Server; bei einem Fehler bleibt es in der Liste.
 
 | Route | Zugriff | Antwort |
 | --- | --- | --- |
 | `GET /account/replays` | Sitzung und Geräteschlüssel | `{ replays: [{ id, createdAt, summary }] }`, neueste zuerst |
+| `GET /account/replays/:id` | Sitzung und Geräteschlüssel | Gespeichertes JSON; `404` für unbekannte IDs und IDs anderer Konten |
 | `PUT /account/replays/:id` | Sitzung, Geräteschlüssel, Origin und CSRF | JSON-Dokument speichern, `204` |
 | `DELETE /account/replays/:id` | Sitzung, Geräteschlüssel, Origin und CSRF | Eintrag des angemeldeten Kontos löschen, `204` |
 | `POST /replays/share` | Geräteschlüssel | Unabhängige Kopie speichern, `{ shareId }` |
 | `GET /replays/:shareId` | Öffentlich, ohne Sitzung | Gespeichertes JSON oder `404` |
 
-Die Pfade gelten hinter dem bestehenden `/api`-Proxy. `summary` enthält die vorhandenen Felder `names`, `score`, `sets`, `length` und `tournament` sowie `mode` aus `rules.mode`; unbekannte Dokumentformen erhalten eine leere Zusammenfassung. `createdAt` ist die serverseitige Erstellungszeit in Millisekunden. Erneutes Speichern derselben ID ersetzt den Inhalt und behält diese Zeit. Pro Konto bleiben höchstens 20 Einträge; ein zusätzlicher Eintrag entfernt den ältesten. Gleiche Zeiten werden nach ID sortiert. Das Löschen einer unbekannten ID ist ebenfalls erfolgreich. Eine Route zum Laden einzelner Kontodokumente ist in diesem Server-Schritt noch nicht enthalten.
+Die Pfade gelten hinter dem bestehenden `/api`-Proxy. `summary` enthält die vorhandenen Felder `names`, `score`, `sets`, `length` und `tournament` sowie `mode` aus `rules.mode`; unbekannte Dokumentformen erhalten eine leere Zusammenfassung. `createdAt` ist die serverseitige Erstellungszeit in Millisekunden. Erneutes Speichern derselben ID ersetzt den Inhalt und behält diese Zeit. Pro Konto bleiben höchstens 20 Einträge; ein zusätzlicher Eintrag entfernt den ältesten. Gleiche Zeiten werden nach ID sortiert. Das Löschen einer unbekannten ID ist ebenfalls erfolgreich.
 
 Beide Upload-Routen erlauben bis zu 524288 Bytes (512 KiB) JSON; größere Requests erhalten `413`. Teilen ist auf zehn Requests pro Geräteschlüssel und Stunde begrenzt, danach folgt `429`. Mitgesendete Sitzungscookies unterliegen auch beim Teilen dem vorhandenen Origin-/CSRF-Schutz. Ohne Cookie genügt der Geräteschlüssel.
 
