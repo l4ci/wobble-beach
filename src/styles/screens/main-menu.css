@@ -14,10 +14,11 @@
   .logo .w2{--fill:linear-gradient(#fff 0 55%,#d6ecff 100%)}
   /* Ball als O: 150 % Buchstabengröße, ragt in W und B, über allen Buchstaben, hüpft, dreht sich langsam; Klick-Drall setzt JS auf .spin */
   .logo-ball{position:relative;z-index:2;display:inline-block;width:1.23em;height:1.23em;vertical-align:-.32em;margin:0 -.155em;cursor:pointer;
-    filter:drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3));animation:logo-bob 2.8s ease-in-out infinite}
+    animation:logo-bob 2.8s ease-in-out infinite}
   .logo-ball .spin,.logo-ball svg{display:block;width:100%;height:100%;overflow:visible}
   .logo-ball .core{animation:logo-spin 15s linear infinite}
-  .logo-ball .top{position:absolute;inset:0}
+  /* The static outline carries the silhouette shadow; its parent only bobs via transform. */
+  .logo-ball .top{position:absolute;inset:0;filter:drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3))}
   @keyframes logo-wob{0%,100%{transform:rotate(var(--r)) translateY(0)}50%{transform:rotate(calc(var(--r) * -1)) translateY(-4%)}}
   @keyframes logo-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
   @keyframes logo-spin{to{transform:rotate(360deg)}}
@@ -26,7 +27,7 @@
   @media (hover:hover){.play:hover{transform:scale(1.04) rotate(1deg)}}
   .play:active{transform:scale(.96) translateY(6px);text-shadow:0 2px 0 var(--ink)}
   .sub{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  .sub button{font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:8px 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
+  .sub button{min-height:44px;font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:8px 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
   .sub button span{display:inline-block;transform:skewX(8deg)}
   @media (hover:hover){.sub button:hover{background:var(--p);transform:skewX(-8deg) translateY(-2px)}}
   .sub button.dim,.sub button.locked{opacity:.55;cursor:default}
@@ -37,12 +38,12 @@
   #m-account1.account-signed-in::after,#m-account1.account-signed-out::after{content:"";position:absolute;top:0;right:0;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
   #m-account1.account-signed-in::after{content:"✓";display:grid;place-items:center;background:#35c780;font:700 10px/1 Fredoka}
   #m-account1.account-signed-out::after{background:#ffd21f}
-  .dock-icon{display:block;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .dock button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill{display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 12px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:17px;color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0 6px 28px 0;transition:transform .1s,box-shadow .1s;max-width:min(360px,80vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
   .lvring svg{position:absolute;inset:0;transform:rotate(-90deg)}
-  .lvring b{font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
+  .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
   .lvring.lg{width:56px;height:56px}.lvring.lg b{width:40px;height:40px;font-size:17px}
   .pfpill:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
   .pfpill i{width:18px;height:18px;border-radius:50%;background:var(--p);border:2px solid var(--ink);flex:none}

@@ -16,7 +16,7 @@
   .input-keyboard-icon{display:inline-block;width:24px;height:20px;vertical-align:-4px;margin-right:6px}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}
-  .sw .chip{width:40px;height:40px;padding:0;border-radius:50%}
+  .sw .chip{width:44px;height:44px;padding:0;border-radius:50%}
   .sw .chip.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
   .balls .chip{background-size:cover;background-position:center;width:46px;height:46px}
   .sw .chip.rnd{width:auto;padding:0 10px;border-radius:999px;background:#fff}
