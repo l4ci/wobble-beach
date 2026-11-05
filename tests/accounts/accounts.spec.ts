@@ -145,8 +145,7 @@ async function profile(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
 }
 async function account(page: Page): Promise<void> {
-  await page.locator('#settings-button').click();
-  await page.locator('#m-settings-account').click();
+  await page.locator('#m-account1').click();
 }
 
 test('223 email link signs in only the confirming browser and preserves the guest collection', async ({ browser }) => {
@@ -190,7 +189,6 @@ test('223 email link signs in only the confirming browser and preserves the gues
     expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
     // Account binding pauses guest uploads so all candidate collections survive until a choice.
     await first.locator('#account-back').click();
-    await first.locator('#m-settings-back').click();
     await first.locator('#m-profile1').click();
     await first.locator('#pf-name').fill('Still local');
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.identities'))).toContain('Still local');
@@ -251,7 +249,7 @@ for (const signedIn of [false, true]) {
         await expect(page.locator('#account-identity')).toHaveText(signedIn ? identity! : 'You are playing as a guest.');
         // A cookie refresh on reopening the screen must not erase the link error.
         await page.locator('#account-back').click();
-        await page.locator('#m-settings-account').click();
+        await account(page);
         await expect(page.locator('#account-status')).toHaveText(message);
         expect((await context.request.get(origin + '/api/account')).status()).toBe(signedIn ? 200 : 401);
         await confirmLink(page, await requestLink(page, 'rejection@example.test'));
@@ -267,7 +265,6 @@ async function confirmLink(page: Page, link: string): Promise<void> {
 }
 async function renameFromAccount(page: Page, name: string): Promise<void> {
   await page.locator('#account-back').click();
-  await page.locator('#m-settings-back').click();
   await page.locator('#m-profile1').click();
   await page.locator('#pf-name').fill(name);
   await page.locator('#pf-back').click();
@@ -310,7 +307,7 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await expect(second.locator('#account-snapshots')).toContainText('Local B');
     await expect(second.locator('#account-snapshots')).toContainText('Device B');
     await expect(second.locator('#account-snapshots')).toContainText('Account A');
-    await second.locator('#account-back').click(); await second.locator('#m-settings-back').click();
+    await second.locator('#account-back').click();
 
     // B's selection increments the account revision even though the collection is unchanged.
     // Let A observe it before editing, otherwise this is a stale write/conflict test.
@@ -411,7 +408,7 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await expect(second.locator('[data-source="local"]')).toHaveCount(2);
     const alternative = second.locator('[data-local-id]');
     await expect(alternative).toHaveCount(1);
-    await alternative.click();
+    await Promise.all([second.waitForEvent('load'), alternative.click()]);
     await expect(second.locator('#m-profile1')).toContainText('Both matches');
     const durableStats = () => second.evaluate(() => {
       const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
@@ -423,7 +420,7 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await account(second); await second.locator('#account-snapshots-open').click();
     const winnerBackup = second.locator('[data-snapshot-id]').filter({ hasText: `${won.xp} XP` });
     await expect(winnerBackup).toHaveCount(1);
-    await winnerBackup.locator('[data-restore-id]').click();
+    await Promise.all([second.waitForEvent('load'), winnerBackup.locator('[data-restore-id]').click()]);
     await expect.poll(durableStats).toMatchObject({ wins: 1, losses: 0, xp: won.xp, gold: won.gold });
   } finally { await context.close(); }
 });
