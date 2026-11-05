@@ -23,9 +23,9 @@ const TURBO_BO3: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom
 const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6, gravity: 0.55, touches: 2, points: 5, sets: 3 } };
 /** Own mode to 5 points, one set, no lead: a match that ends by itself within a few thousand ticks. */
 const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
-const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, country: 'XX', level: null });
+const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
 const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
+  ({ rules, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; replays: ReplayService; recordReplay(): void }
 
@@ -85,7 +85,7 @@ describe('the log of a running match (AC-1, AC-2)', () => {
     expect(shared).toBeGreaterThanOrEqual(1000 - 8);
     expect(a.frames.slice(0, shared)).toEqual(b.frames.slice(0, shared));
     expect([a.side, b.side]).toEqual([0, 1]);
-    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, ballStyle: 5, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
+    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
     for (const [log, p] of [[a, peers[0]], [b, peers[1]]] as const) {
       expect(checksumMatch(replayMatch(log))).toBe(checksumMatch(p.app.session.match));
       expect(log.end.checksum).toBe(checksumMatch(p.app.session.match));
@@ -197,7 +197,7 @@ describe('finished online replays (#380)', () => {
       const session = p.app.session;
       p.replays.onMatchEnd(encodeReplay({ seed: 1, rules: SHORT, frames: [] }, {
         id: 'older', createdAt: 0, build: 'b1', names: ['Earlier', 'Match'], skins: session.skins, faces: session.faces,
-        colors: [['a', 'b'], ['c', 'd']], ballStyle: 0, marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0],
+        colors: [['a', 'b'], ['c', 'd']], ballStyle: 5, marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0],
       }));
       return vi.spyOn(p.replays, 'onMatchEnd');
     });
@@ -213,7 +213,8 @@ describe('finished online replays (#380)', () => {
       expect(doc.skins).toEqual(p.app.session.skins);
       expect(doc.colors).toEqual(p.app.session.match.blobs.map(b => [b.color, b.light]));
       expect(doc.faces).toEqual([{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }]);
-      expect(doc.ballStyle).toBe(5);
+      expect(doc.ballStyle).toBe(14);
+      expect(doc.ballBySide).toEqual(['ball:logo', 'ball:logo']);
       expect(doc.marks.length).toBeGreaterThan(0);
       expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(checksumMatch(p.app.session.match));
       return doc;

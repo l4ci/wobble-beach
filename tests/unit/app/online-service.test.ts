@@ -1,3 +1,4 @@
+import type { Cosmetics } from '../../../src/net/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOnlineService, type OnlineService, type OnlineDeps } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -56,7 +57,7 @@ async function liveGuest() {
   const link = fakeLink();
   t.attempts[0]!.resolve(link);
   await flush();
-  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null } });
+  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
   await flush();
   link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
   await flush();
@@ -516,7 +517,7 @@ describe('quick match', () => {
 });
 
 describe('exportLog (AC-6)', () => {
-  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, ballStyle: 2, delay: 3, maxPredictionTicks: 8, cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }] as [never, never] };
+  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, delay: 3, maxPredictionTicks: 8, cosmetics: [{ ball: 'ball:earth', name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'DE', level: null }, { ball: 'ball:swirl', name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'FR', level: null }] as [Cosmetics, Cosmetics] };
   it('hands one parsable JSON file named after the seed and the side to download', () => {
     const files: Array<[string, string]> = [];
     const { app, svc } = setup((name, text) => { files.push([name, text]); });
@@ -736,7 +737,9 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
       return { app, svc, attempts, c: app.session.online.conn };
     };
     const host = make(1), guest = make(11);
-    if (bg.logoBall) { host.app.session.ballChoice = 14; guest.app.session.ballChoice = 0; }
+    if (bg.logoBall) {
+      for (const [peer, ball] of [[host, 'ball:earth'], [guest, 'ball:swirl']] as const) peer.app.session.profile = { id: ball, name: ball, ball, ballEquipmentVersion: 1, color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'naked', parts: [] }, inventory: ['ball:logo', ball] };
+    }
     const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host') });
     /** Time passes in 100 ms steps; the link delivers once per step. */
     const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
@@ -753,15 +756,15 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     return { host, guest, run };
   }
 
-  it('300 host logo ball reaches both render sessions on initial match and rematch despite a different guest choice', async () => {
+  it('273 distinct owned balls reach both sessions on initial match and rematch', async () => {
     const { host, guest, run } = await pair({ logoBall: true });
     await run(6_000);
     expect([host.c.phase, guest.c.phase]).toEqual(['found', 'found']);
     host.svc.start(); await run(1_000);
     for (const peer of [host, guest]) {
       expect(peer.app.session.online.phase).toBe('playing');
-      expect(peer.app.session.online.ballStyle).toBe(14);
-      expect(peer.app.session.ballStyle).toBe(14);
+      expect(peer.app.session.online.cosmetics.map(c => c.ball)).toEqual(['ball:earth', 'ball:swirl']);
+      expect(peer.app.session.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
       // Terminal-game fixture: release the game reader before the service re-handshakes.
       peer.app.session.online.runner!.dispose();
       peer.app.session.online.phase = 'ended'; peer.app.session.online.endReason = 'over';
@@ -769,11 +772,11 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     host.svc.rematch(); guest.svc.rematch(); await run(6_000);
     for (const peer of [host, guest]) {
       expect(peer.app.session.online.phase).toBe('playing');
-      expect(peer.app.session.online.ballStyle).toBe(14);
-      expect(peer.app.session.ballStyle).toBe(14);
+      expect(peer.app.session.online.cosmetics.map(c => c.ball)).toEqual(['ball:earth', 'ball:swirl']);
+      expect(peer.app.session.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
       peer.svc.leave();
     }
-    expect(guest.app.session.ballChoice).toBe(0);
+    expect(guest.app.session.profile?.ball).toBe('ball:swirl');
   });
 
   it('a background guest keeps its bot match until its own SPIELEN, then both start together', async () => {
@@ -837,7 +840,7 @@ describe('a premature start (issue 205 bounce 2)', () => {
     t.attempts[0]!.resolve(link);
     await flush();
     const ch = link.channel as ReturnType<typeof handChannel>;
-    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null } });
+    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
     await flush();
     ch.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
     await flush();
@@ -866,7 +869,7 @@ it('260 routes the real transport through an injected ordered stall before the h
 
 describe('invite achievement wiring', () => {
   const RULES = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
-  const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] as string[] }, country: 'XX', level: null as number | null };
+  const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] as string[] }, ball: 'ball:logo' as const, country: 'XX', level: null as number | null };
   function withInvite() {
     const recorded: string[] = [];
     const attempts: Attempt[] = [];
@@ -889,7 +892,7 @@ describe('invite achievement wiring', () => {
     const link = fakeLink();
     t.attempts[0]!.resolve(link);
     await flush();
-    link.channel.deliver({ t: 'hello', build: 'b', rules: RULES, seed: 5, ballStyle: 1, cosmetics: COS, invite: 'hostTok' });
+    link.channel.deliver({ t: 'hello', build: 'b', rules: RULES, seed: 5, cosmetics: COS, invite: 'hostTok' });
     await flush();
     return link.channel.sent.find(m => m.t === 'welcome');
   }

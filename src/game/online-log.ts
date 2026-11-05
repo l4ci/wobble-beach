@@ -1,3 +1,4 @@
+import { ballStyleIndex, type BallId } from '../data/balls';
 import { ONLINE_LEVEL } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { configFromRules, type InputLog } from '../sim/replay';
@@ -19,7 +20,7 @@ export interface OnlineLog extends InputLog {
   build: string;
   /** The side of the device that wrote the file; the frames hold both sides either way. */
   side: Side;
-  ballStyle: number;
+  ballBySide: [BallId, BallId];
   delay: number;
   names: [string, string];
   cosmetics: [Cosmetics, Cosmetics];
@@ -48,7 +49,7 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
     seed: o.seed,
     rules: { ...o.rules, custom: { ...o.rules.custom }, level: ONLINE_LEVEL, ballR: s.ballR, maxTouches: s.maxTouches },
     frames: o.lockstep.framesThrough(o.runner.stepped),
-    build: o.build, side: o.side, ballStyle: o.ballStyle, delay: o.delay,
+    build: o.build, side: o.side, ballBySide: [o.cosmetics[0].ball, o.cosmetics[1].ball], delay: o.delay,
     names: [o.cosmetics[0].name, o.cosmetics[1].name],
     cosmetics: structuredClone(o.cosmetics),
     end: {
@@ -69,7 +70,7 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   match.frame = log.initialFrame ?? 0;
   recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names,
     initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
-    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: log.ballStyle }, rng);
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: ballStyleIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide] }, rng);
   restartMatch(match, cfg, rng);
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
   if (match.phase !== 'over' || checksumMatch(match) !== log.end.checksum) return null;

@@ -14,8 +14,8 @@ function memKv(init: Record<string, string> = {}): KeyValueStore & { data: Map<s
 }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const profile = (id: string): Profile => ({
-  id, name: id, color: 'Orange', device: 'auto', ball: 0, country: 'DE',
-  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+  id, name: id, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap'],
 });
 
 /** The API: devices by secret, per-device documents with LWW, a call log. */

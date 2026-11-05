@@ -25,7 +25,7 @@ import type { RuleInputs } from '../config/rules';
  * Invariante (geprüft in tests/unit/ui/session-view.test.ts): `Session` ist dem Typ zuweisbar. Abgeleitete Werte
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
-export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice' | 'ballChoice'
+export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
   | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'tiltSensitivity' | 'purist' | 'lang'> {
   profile: Profile | null;
   profiles: Profile[];
@@ -144,7 +144,6 @@ export interface UiActions {
   saveSettings(): void;
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
-  applyBallChoice(v: number | 'random'): void;
   applyModeDefaults(): void;
   showProfile(from: ProfileFrom, tab?: string): void;
   showSettings(): void;
@@ -186,7 +185,6 @@ export interface ProfileActions {
   /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
   setName(name: string): void;
   setColor(color: Profile['color']): void;
-  setBall(ball: Profile['ball']): void;
   setCountry(country: string): void;
   setDevice(device: Profile['device']): void;
   setInputs(selection: InputSelection, id?: string | null): void;

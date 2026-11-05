@@ -14,7 +14,6 @@ import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
-import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -28,7 +27,6 @@ const HTML = `<div id="m-profile" class="cv" hidden>
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="pf-color"></span></div>
-        <div class="row"><span class="rl" data-i18n="screens.profile.ball"></span><span class="chips sw balls" id="pf-ball"></span></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select></div>
       </div>
       <div class="sect" data-sec="stats" hidden>
@@ -112,7 +110,6 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
     chips($('pf-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), profile.color, ctx.profileActions.setColor);
-    chips($('pf-ball'), ballOptions(ctx), profile.ball, ctx.profileActions.setBall);
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
     const st = s.stats[profile.id];
     renderHead();

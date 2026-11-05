@@ -1,4 +1,4 @@
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
 import { describe, expect, it } from 'vitest';
 import { tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
 import type { SkinRef } from '../../../src/config/types';
@@ -85,3 +85,25 @@ for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']] as const) {
     } finally { setLang('de'); }
   });
 }
+
+
+describe('ball inventory', () => {
+  it('shows owned and locked balls, retaining the equipped ball while previewing or clearing', () => {
+    const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
+    const before = structuredClone(p);
+    const balls = tilesFor('ball', p);
+    expect(balls).toHaveLength(15);
+    const white = balls.find(t => t.id === 'ball:white')!;
+    expect(white).toMatchObject({ owned: true, worn: true, price: 100 });
+    expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
+    expect(tapTarget(balls.find(t => t.id === 'ball:donut')!)).toEqual({ kind: 'locked', id: 'ball:donut', price: 100 });
+    expect(p).toEqual(before);
+  });
+  it.each([['de', 'Bälle'], ['en', 'Balls']] as const)('translates category and ball names in %s', (lang, label) => {
+    setLang(lang);
+    try {
+      expect(t('screens.inv.cat.ball')).toBe(label);
+      expect(tilesFor('ball', { ...prof(bare, ['ball:logo']), ball: 'ball:logo' }).find(b => b.id === 'ball:logo')!.name).toBe(t('ball.14'));
+    } finally { setLang('de'); }
+  });
+});

@@ -49,7 +49,7 @@ describe('223 email login and server role',()=>{
     await f.request();expect((await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin},payload:{token:f.mails[0].token}})).statusCode).toBe(403);
     expect((await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin:'https://evil.example','x-wobble-confirm':'1'},payload:{token:f.mails[0].token}})).statusCode).toBe(403);
     const s=await f.login();
-    for(const url of ['/account/logout','/sync']) {
+    for(const url of ['/account/logout','/v2/sync']) {
       for(const headers of [{cookie:s.cookie},{cookie:s.cookie,origin},{cookie:s.cookie,origin:'https://evil.example','x-csrf-token':s.csrfToken}]) expect((await f.app.inject({method:'POST',url,headers,payload:{docs:[]}})).statusCode).toBe(403);
     }
     expect((await f.app.inject({method:'POST',url:'/account/logout',headers:{cookie:s.cookie,origin,'x-csrf-token':s.csrfToken}})).statusCode).toBe(204);

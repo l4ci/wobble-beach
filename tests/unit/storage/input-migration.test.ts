@@ -7,8 +7,8 @@ import { defaultSettings } from '../../../src/storage/settings-codec';
 const desktop = { hasFine: true, hasCoarse: false, hasTilt: false };
 const mobile = { hasFine: false, hasCoarse: true, hasTilt: true };
 const profile = (id: string, device: Profile['device'] = 'auto'): Profile => ({
-  id, name: id, device, color: 'Orange', ball: 0, country: 'DE',
-  skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
+  id, name: id, device, color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+  skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
 });
 
 function store(profiles: unknown = [profile('a')], settings: unknown = {}) {

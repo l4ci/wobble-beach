@@ -1,4 +1,4 @@
-import { validateDoc } from '@wobble/shared';
+import { validateCurrentDoc } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
@@ -30,7 +30,7 @@ export function deviceLookup({ store, hashSecret }: Pick<AppDeps, 'store' | 'has
 
 export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   // No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
-  app.post('/sync', async (req, reply) => {
+  app.post('/v2/sync', async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) return reply.code(401).send({ error: 'unauthorized' });
     const docs = (req.body as { docs?: unknown[] } | null)?.docs;
@@ -40,8 +40,8 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
     const valid: SyncDoc[] = [];
     const invalid: string[] = [];
     for (const d of docs) {
-      // The shared validateDoc is the one rule (client and server): it also requires a safe non-negative integer updatedAt.
-      const v = validateDoc(d as SyncDoc);
+      // The shared validateCurrentDoc is the one rule (client and server): it also requires a safe non-negative integer updatedAt.
+      const v = validateCurrentDoc(d as SyncDoc);
       if (v) valid.push(v);
       else if (d !== null && typeof d === 'object' && typeof (d as { key?: unknown }).key === 'string') invalid.push((d as { key: string }).key);
     }
@@ -57,7 +57,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
     return out;
   });
 
-  app.get('/sync', async (req, reply) => {
+  app.get('/v2/sync', async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) return reply.code(401).send({ error: 'unauthorized' });
     const raw = (req.query as { since?: string }).since;

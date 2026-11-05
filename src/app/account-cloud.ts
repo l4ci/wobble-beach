@@ -80,7 +80,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (!session || !token) throw new Error('no account device');
     const identity = session, secret = token, requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
     const { res, data } = await requestDeadline(async signal => {
-      const res = await d.fetch(`${d.origin}/account/saves${path}`, {
+      const res = await d.fetch(`${d.origin}/v2/account/saves${path}`, {
         method, credentials: 'same-origin', cache: 'no-store', signal,
         headers: { Authorization: `Bearer ${secret}`, ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),

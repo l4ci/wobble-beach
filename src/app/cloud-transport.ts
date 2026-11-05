@@ -62,12 +62,12 @@ export function fetchTransport(origin: string, token: TokenSource, f: typeof fet
   };
   return {
     async push(docs: SyncDoc[]): Promise<PushResult> {
-      const r = await call('/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs }) }) as Partial<PushResult>;
+      const r = await call('/v2/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs }) }) as Partial<PushResult>;
       if (!isArr(r?.accepted) || !isArr(r.rejected)) throw new TransportError('bad reply');
       return { accepted: r.accepted, rejected: r.rejected };
     },
     async pull(since: number) {
-      const r = await call(`/sync?since=${since}`) as { docs?: unknown; cursor?: unknown };
+      const r = await call(`/v2/sync?since=${since}`) as { docs?: unknown; cursor?: unknown };
       if (!isArr(r?.docs) || typeof r.cursor !== 'number') throw new TransportError('bad reply');
       return { docs: r.docs as SyncDoc[], cursor: r.cursor };
     },

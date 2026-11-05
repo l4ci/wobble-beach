@@ -1,3 +1,4 @@
+import { DEFAULT_BALL, type BallId } from '../data/balls';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
@@ -93,9 +94,8 @@ export interface OnlineState {
   lockstep: Lockstep | null;
   /** Ticks between sampling and running a frame (from the handshake). */
   delay: number;
-  /** Seed, ball style and build id of the running match: what the input log needs besides the rules and the frames. */
+  /** Seed and build id of the running match: what the input log needs besides the rules and the frames. */
   seed: number;
-  ballStyle: number;
   build: string;
   /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
   now: () => number;
@@ -122,13 +122,13 @@ export interface OnlineState {
 }
 
 export function createOnlineState(): OnlineState {
-  const cos = (): Cosmetics => ({ name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
+  const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
-    channel: null, lockstep: null, delay: 0, seed: 0, ballStyle: 0, build: '', now: () => 0,
+    channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
     control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
   };
@@ -158,7 +158,8 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   /** Award des letzten Spiels je Seite für das Game-Over-Overlay; null = Seite ohne Profil/Award. Pro Spiel ein NEUES Tupel (Referenzvergleich). Nicht gespeichert. */
   lastAwards: [GameAwardView | null, GameAwardView | null];
   resolvedColor: [ColorName | null, ColorName | null];
-  ballStyle: number;
+  /** Match-start equipment in canonical side order; never simulation state. */
+  ballBySide: [BallId, BallId];
   /** Legacy globals BALL_R / MAX_TOUCHES, set by applyCustomRules(). */
   ballR: number;
   maxTouches: number;
@@ -207,7 +208,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     botIdentities: [null, null], botsPrepared: false,
     lastAwards: [null, null],
     resolvedColor: [null, null],
-    ballStyle: Math.floor(rng.next() * ballStyleCount),
+    ballBySide: [DEFAULT_BALL, DEFAULT_BALL],
     ballR: BALL_R0,
     maxTouches: DEFAULT_MAX_TOUCHES,
     pausedFrom: null,

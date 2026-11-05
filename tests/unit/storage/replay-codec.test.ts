@@ -46,6 +46,18 @@ describe('replay codec', () => {
       expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow();
     }
   });
+  it('273 round-trips isolated per-side equipment and reads old singleton replays', () => {
+    const meta = { ...replayMeta(), ballBySide: ['ball:earth', 'ball:swirl'] as ['ball:earth', 'ball:swirl'] };
+    const doc = codec.encodeReplay!(replayLog(), meta);
+    meta.ballBySide.reverse();
+    expect(doc.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
+    expect(codec.validateReplayDoc!(doc)).toBe(true);
+    expect(codec.validateReplayDoc!({ ...doc, ballBySide: ['ball:unknown', 'ball:logo'] })).toBe(false);
+    expect(codec.validateReplayDoc!({ ...doc, ballBySide: ['ball:earth'] })).toBe(false);
+    const legacy = { ...doc }; delete legacy.ballBySide;
+    expect(codec.validateReplayDoc!(legacy)).toBe(true);
+    expect(codec.decodeReplay!(doc)).toEqual(codec.decodeReplay!(legacy));
+  });
   it('refuses analog values off the sampling grid instead of rounding them', () => {
     const log = replayLog(), [a, b] = log.frames[2];
     expect(() => codec.encodeReplay!({ ...log, frames: [[{ ...a, axis: 0.123456789 }, b]] }, replayMeta())).toThrow();

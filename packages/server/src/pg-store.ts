@@ -1,3 +1,4 @@
+import { storedDoc } from './stored-save';
 import { pgReplayStore } from './pg-replay-store';
 import { pgAdminStore } from './pg-admin-store';
 import { wins } from '@wobble/shared';
@@ -100,7 +101,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
             await client.query('INSERT INTO docs (device_id, key, body, updated_at) VALUES ($1, $2, $3, $4)', [deviceId, d.key, body, d.updatedAt]);
           } else {
             const stored = toDoc(row);
-            if (!wins(d, stored)) { res.rejected.push(stored); continue; }
+            if (!wins(d, stored)) { res.rejected.push(storedDoc(stored)); continue; }
             await client.query(
               `UPDATE docs SET body = $3, updated_at = $4, seq = ${NEXT_SEQ} WHERE device_id = $1 AND key = $2`,
               [deviceId, d.key, body, d.updatedAt],
@@ -129,7 +130,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
         [deviceId, cursor, limit],
       );
       const last = r.rows[r.rows.length - 1];
-      return { docs: r.rows.map(toDoc), cursor: last ? Number(last.seq) : cursor };
+      return { docs: r.rows.map(row=>storedDoc(toDoc(row))), cursor: last ? Number(last.seq) : cursor };
     },
   };
 }

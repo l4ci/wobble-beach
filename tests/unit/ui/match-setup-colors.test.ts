@@ -10,8 +10,6 @@ import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 
-// Ball thumbnails need canvas; leave the setup, slot and color-picker code real.
-vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
 
 /** Minimal event/element tree for the setup screen, without a browser or canvas. */
 class ElementFake {
@@ -69,8 +67,8 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     const saves: Promise<unknown>[] = [];
     const saveSettings = () => { saves.push(repo.saveSettings(collectSettings(app, audio), [])); };
     const profile: Profile = {
-      id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 0, country: 'DE',
-      skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
+      id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+      skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
     };
     s.profile = withProfile ? profile : null;
     s.profiles = withProfile ? [profile] : [];

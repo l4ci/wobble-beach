@@ -1,4 +1,4 @@
-import { LOGO_BALL_STYLE } from '../config/constants';
+import { DEFAULT_BALL, ballById } from '../data/balls';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -19,14 +19,14 @@ import { hasFine, hasCoarse, hasTilt, type ProfileActions } from '../ui/context'
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
-import { app, S, devs, playerNames, tour, match, repo, applyColors, applyBallChoice, twoHumans } from './host';
+import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { customOn, effSets, type RuleInputs } from '../config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
-import { equip, unequip } from '../profile/inventory';
+import { equip, equipBall, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
-import { reportSave, saveProfile, saveSettings, saveStatsOf } from './persistence';
+import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
@@ -50,7 +50,6 @@ export function profileById(id: ProfileRef | undefined): Profile | null { return
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
   S.profile = p as Profile; saveProfile();
-  if (p) { applyBallChoice(p.ball); void saveSettings(); }   // persist explicit activation, including random, for reload
   applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
@@ -58,7 +57,7 @@ export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: LOGO_BALL_STYLE, country: (S.profile as Profile).country });
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: (S.profile as Profile).country });
   S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -73,10 +72,10 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: LOGO_BALL_STYLE, country: d.country });
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: d.country });
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
-  applyBallChoice(S.profile.ball); void saveSettings(); applyProfileToPlayer1(); applyColors(true);
+  applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
 export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);
@@ -103,7 +102,6 @@ export function applyProfileToPlayer1(): void {
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
   if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
-  if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
 }
 
 // ---------- Profil-Felder: mutieren, speichern, Folgen anwenden (eine Stelle) ----------
@@ -118,9 +116,6 @@ export function setProfileName(name: string): void {
 export function setProfileColor(color: Profile['color']): void {
   editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); });
 }
-export function setProfileBall(ball: Profile['ball']): void {
-  editProfile(p => { p.ball = ball; }, () => applyBallChoice(ball));
-}
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
   setInputs(legacyInputs(device, inputCaps) ?? defaultInputs(inputCaps));
@@ -134,7 +129,9 @@ export function resetActiveStats(): void {
 /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
 export function equipItem(id: string): void {
   if (!S.profile) return;
-  equipSkin(app, S.profile, equip(S.profile, id)); saveProfile();
+  if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); clearItemPreview(); }
+  else equipSkin(app, S.profile, equip(S.profile, id));
+  saveProfile();
 }
 export function unequipSlot(slot: ItemSlot): void {
   if (!S.profile) return;
@@ -142,7 +139,7 @@ export function unequipSlot(slot: ItemSlot): void {
 }
 
 /** Inventar-Vorschau: nur die Menüfigur, nie gespeichert. */
-export function previewItem(id: string): void { if (S.profile) previewSkin(app, S.profile, id); }
+export function previewItem(id: string): void { if (S.profile && !ballById(id)) previewSkin(app, S.profile, id); }
 export function clearItemPreview(): void { clearPreview(app, S.profile); }
 
 /** Per-profile stats (live); a profile without a stored entry starts from defaults. */
@@ -165,12 +162,12 @@ export function buyItem(id: string): boolean {
   const p = S.profile; if (!p) return false;
   const status = buyStatus(p, statsOf(p), id);
   if (status.kind !== 'buyable') {   // `buy` würfe hier; der Screen soll Rückmeldung statt eines Fehlers bekommen
-    toast({ ic: '⚠️', title: t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).shop });
+    toast({ ic: '⚠️', title: t(status.kind === 'owned' ? 'screens.shop.toastOwned' : 'screens.shop.toastShort'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
     return false;
   }
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
-  toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).shop });
+  toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
   return true;
 }
 
@@ -277,7 +274,7 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
 
 /** Die Profil-Operationen, die die UI über den Kontext erreicht (UiContext.profileActions). */
 export const profileActions: ProfileActions = {
-  setInputs, setName: setProfileName, setColor: setProfileColor, setBall: setProfileBall, setCountry: setProfileCountry, setDevice: setProfileDevice,
+  setInputs, setName: setProfileName, setColor: setProfileColor, setCountry: setProfileCountry, setDevice: setProfileDevice,
   resetStats: resetActiveStats, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
   equip: equipItem, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
 };

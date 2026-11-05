@@ -54,7 +54,7 @@ describe('LocalStorageRepository', () => {
     const repo = new LocalStorageRepository(gid, () => s);
     const { profiles, activeId } = await repo.loadProfiles();
     expect(activeId).toBe('prof0002');
-    expect(profiles.map(p => Object.keys(p).sort())).toEqual([['ball', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin'], ['ball', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']]);
+    expect(profiles.map(p => Object.keys(p).sort())).toEqual([['ball', 'ballEquipmentVersion', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin'], ['ball', 'ballEquipmentVersion', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']]);
     expect(s.getItem('bv.profiles')).toBe(nested);
     expect(s.getItem('bv.profile')).toBe(single);
     expect(Object.keys(s.dump()).sort()).toEqual(['bv.activeProfile', 'bv.identities', 'bv.profile', 'bv.profiles', 'bv.stats.prof0001', 'bv.stats.prof0002']);

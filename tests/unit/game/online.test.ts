@@ -14,9 +14,9 @@ import { fakeLink, handChannel, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
-const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] }, country: 'XX', level: null });
+const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
 const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules: RULES, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
+  ({ rules: RULES, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; frames: () => InputFrame; hold: { frame: InputFrame; tick: number } }
 
@@ -62,7 +62,7 @@ describe('display metadata after startOnline (#283)', () => {
   it('local profile data never overwrites the remote claim', () => {
     const link = fakeLink({ seed: 3 });
     const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
-    app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'random', country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
+    app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
     app.session.stats = { me: { ...app.session.stats['me'], xp: 99999 } as never };
     startOnline(app, { result: hs(), side: 1, channel: link.ends[1], build: 'b' });
     expect(app.session.playerLevels).toEqual([4, 9]);
@@ -83,7 +83,10 @@ describe('display metadata after startOnline (#283)', () => {
 describe('online match from a handshake (AC-1, AC-2)', () => {
   it('starts and rematches advance match identity on both sides, while pause and reconnect holds preserve it', () => {
     const link = fakeLink({ seed: 16 });
-    const peers: [Peer, Peer] = [peer(0, link), peer(1, link)];
+    const hs = result(); hs.cosmetics[0].ball = 'ball:earth'; hs.cosmetics[1].ball = 'ball:swirl';
+    const peers: [Peer, Peer] = [peer(0, link, hs), peer(1, link, hs)];
+    const balls = () => peers.map(p => p.app.session.ballBySide);
+    expect(balls()).toEqual([['ball:earth', 'ball:swirl'], ['ball:earth', 'ball:swirl']]);
     expect(peers.map(p => p.app.session.online.side)).toEqual([0, 1]);
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
     play(link, peers, ps => ps.every(p => ticks(p) >= 30));
@@ -102,8 +105,9 @@ describe('online match from a handshake (AC-1, AC-2)', () => {
     play(restored, peers, ps => ps.every(p => p.app.session.online.phase === 'playing'));
     expect(peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
+    expect(balls()).toEqual([['ball:earth', 'ball:swirl'], ['ball:earth', 'ball:swirl']]);
     const rematch = fakeLink({ seed: 18 });
-    for (const side of [0, 1] as const) startOnline(peers[side].app, { result: result({ seed: 999 }), side, channel: rematch.ends[side], build: 'b' });
+    for (const side of [0, 1] as const) startOnline(peers[side].app, { result: { ...hs, seed: 999 }, side, channel: rematch.ends[side], build: 'b' });
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([2, 2]);
     expect(peers.map(p => p.app.session.match.setScores)).toEqual([[], []]);
     play(rematch, peers, ps => ps.every(p => ticks(p) >= 30));
@@ -144,7 +148,7 @@ describe('cosmetics per side (AC-3)', () => {
       expect(p.app.session.resolvedColor).toEqual(['Orange', 'Blau']);
       expect(p.app.session.skins.map(k => k.id)).toEqual(['crown', 'wave']);
       expect([nameOf(p.app, 0), nameOf(p.app, 1)]).toEqual(['Hanna', 'Gus']);
-      expect(p.app.session.ballStyle).toBe(5);
+      expect(p.app.session.ballBySide).toEqual(['ball:logo', 'ball:logo']);
     }
   });
   it('an unknown guest colour counts as taken', () => {

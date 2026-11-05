@@ -1,3 +1,4 @@
+import { ballById, DEFAULT_BALL, type BallItem } from './balls';
 import { HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
@@ -70,8 +71,12 @@ const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
 export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 
+/** Shared purchase lookup; balls never enter player skin slots. */
+export type CosmeticItem = Item | BallItem;
+export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(id) ?? ballById(id);
+
 /** Immer besessen, nie im Shop. */
-export const FREE_ITEMS: readonly string[] = ['bumps'];
+export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL];
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
@@ -92,5 +97,5 @@ export function ownedFromSkin(skin: SkinRef): string[] {
 
 /** Besitz eines gespeicherten Profils: freie Items zuerst, nur bekannte IDs, ohne Doppelte. */
 export function normInventory(ids: readonly string[]): string[] {
-  return unique([...FREE_ITEMS, ...ids]).filter((id) => BY_ID.has(id));
+  return unique([...FREE_ITEMS, ...ids]).filter((id) => BY_ID.has(id) || !!ballById(id));
 }
