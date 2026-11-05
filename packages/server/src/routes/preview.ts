@@ -17,13 +17,16 @@ export function previewRoutes(app: FastifyInstance, rooms: Rooms): void {
   // array (`?room=a&room=b`), which the handler's `typeof` check sends to the generic page.
   const schema = { querystring: { type: 'object', properties: { room: { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } }, additionalProperties: true } };
   app.get('/preview', { schema }, async (req, reply) => {
-    const raw = (req.query as { room?: unknown }).room;
+    const query = req.query as { room?: unknown; path?: unknown };
+    const raw = query.room;
+    // Never reflect arbitrary query input into a public URL.
+    const path = query.path === '/de/' || query.path === '/en/' ? query.path : '/';
     const code = typeof raw === 'string' ? raw.toUpperCase() : '';
     const valid = CODE.test(code);
     const copy = previewCopy(valid ? rooms.card(code) : null);
     const title = escapeHtml(copy.title);
     const description = escapeHtml(copy.description);
-    const url = escapeHtml(`${ORIGIN}/${valid ? `?room=${code}` : ''}`);
+    const url = escapeHtml(`${ORIGIN}${path}${valid ? `?room=${code}` : ''}`);
     const locale = escapeHtml(copy.locale);
     const image = escapeHtml(`${ORIGIN}/og-image.png`);
     const html = `<!doctype html>

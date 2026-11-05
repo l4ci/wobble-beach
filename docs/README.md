@@ -5,6 +5,7 @@
 ## Themen
 
 - [Menüs und Navigation](menus.md)
+- [Sprach-URLs, Screen-Routen und geteilte Links](navigation.md)
 - [Lokale Replays](replays.md)
 - [Steuerung und Neigung](controls.md)
 - [Match und Regeln](match.md)

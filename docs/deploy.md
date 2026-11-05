@@ -38,12 +38,28 @@ Für Updates ohne solchen Datenformatwechsel gilt der bisherige Rollback per Tag
 
 ## Link previews for room links
 
-Social networks that scrape `https://wobble-beach.gg/?room=CODE` get a playful challenge that names the host. The web container's Caddy (`deploy/Caddyfile`, matcher `@preview`) sends requests to `/` with a `room` query and a known crawler User-Agent to the API route `GET /preview?room=CODE`. Everyone else gets the normal SPA. The edge Caddy needs no change.
+Social networks that scrape `https://wobble-beach.gg/de/?room=CODE` or `/en/?room=CODE` get a playful challenge that names the host. Old `/?room=CODE` links still work. The web container's Caddy (`deploy/Caddyfile`, matcher `@preview`) sends requests to `/`, `/de/` and `/en/` with a `room` query and a known crawler User-Agent to `GET /preview?room=CODE&path=/de/` (with the requested path). The API accepts only `/`, `/de/` or `/en/` for `og:url`; other values fall back to `/`. Everyone else gets the normal SPA. The edge Caddy needs no change.
 
 - The host's name and UI language travel in the signaling `create` message and live only as long as the room. Unknown, expired, quick-match and nameless rooms get the generic challenge in English.
 - Add a crawler to the User-Agent list in `@preview` when a network does not show the preview.
-- Check locally: `curl -A facebookexternalhit/1.1 'http://127.0.0.1:8092/?room=CODE'` returns the preview HTML. The same URL with a browser User-Agent returns `index.html`.
+- Check locally: `curl -A facebookexternalhit/1.1 'http://127.0.0.1:8092/de/?room=CODE'` returns the preview HTML. The same URL with a browser User-Agent returns `index.html`.
 - Roll out by recreating the `web` and `api` containers. Chat apps cache previews, so test with a fresh code or a debugger such as opengraph.xyz.
+
+
+## Language entry documents
+
+`pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.
+
+Vite keeps `base: './'`: the root document also works under a hosting subpath such as `/dist/index.html`. Nested language entries refer to `../assets/` and parent icons. Caddy redirects `/de` and `/en` to their trailing-slash directories, preserving the query, and serves all entry documents with `Cache-Control: no-cache`. Hashed `/assets/*` retain immutable caching. Unknown server paths return 404; screen routes live in the fragment.
+
+Run the production configuration smoke locally after building (use the ports allocated to your worker):
+
+```sh
+pnpm build
+PORT=20200 SIGNAL_PORT=20201 node tests/deploy/language-entries.mjs
+```
+
+This starts an isolated native Caddy, or a disposable `caddy:2-alpine` Docker container, against the actual `deploy/Caddyfile` and `dist/`. It checks redirects, delivered localized HTML in a JavaScript-disabled browser, asset status/MIME, caching and language-aware crawler rewrites. Its local preview upstream is a routing probe; `pnpm -F @wobble/server test test/preview.test.ts` separately checks the API's real preview HTML and requested-path validation. The smoke removes its own container/process on exit. `LANGUAGE_DIST=dist-cloud` selects the cloud build. Optional `WEB_ROOT` and `API_UPSTREAM` Caddy environment variables support this local smoke; production defaults remain `/srv` and `api:3000`.
 
 ## TURN relay
 

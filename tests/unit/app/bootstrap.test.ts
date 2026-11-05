@@ -37,7 +37,7 @@ const wired = (): Wired => ({
   step: vi.fn(), draw: vi.fn(),
   tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
   menu: { openMenu: vi.fn(() => calls.push('openMenu')) } as unknown as Wired['menu'],
-  openRoomLink: vi.fn(),
+  openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(),
   startAccount: vi.fn(async () => { calls.push('startAccount'); }),
   refreshAccountViews: vi.fn(),
 });
@@ -49,6 +49,7 @@ beforeEach(() => {
   calls.length = 0; shown.length = 0;
   vi.mocked(onAccountCollectionChange).mockClear(); vi.mocked(saveProfile).mockClear();
   S.match.phase = 'menu'; S.tour.stage = 'setup';
+  vi.stubGlobal('location', { pathname: '/', reload: vi.fn() });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('document', {
     fonts: undefined, documentElement: {}, title: '', querySelector: () => null,
@@ -59,6 +60,13 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('boot error boundary (#13 AC-3)', () => {
+  it('prepares the routed destination before reloading an explicit account collection choice', async () => {
+    const w = wired(); await boot(() => w);
+    const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
+    expect(await handler('explicit')).toBe(false);
+    expect(w.prepareCollectionReload).toHaveBeenCalledOnce();
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
   it('223 hydrates incoming account collections without saving stale session data back', async () => {
     const w = wired(); await boot(() => w);
     const incoming: Profile = { id: 'remote', name: 'Other device', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] };

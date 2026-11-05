@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLang } from '../../../src/i18n';
 import { failureOf, signalUrlFor } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
@@ -179,11 +180,12 @@ describe('pauseNote', () => {
 });
 
 describe('the alternatives of a quick-match search (issue 205)', () => {
-  it('shows the code, share and bot only once the alternatives are on', () => {
+  it('offers the room code, sharing and a bot after the quick-search timeout', () => {
     const early = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: false }), true);
     expect([early.title, early.code, early.canShare, early.canBot]).toEqual(['Suche Gegner …', null, false, false]);
     const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }), true);
     expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', 'K7QD', true, true]);
+    expect(late.detail).toBe('Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.');
   });
   it('offers nothing before the server named the room', () => {
     const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }), true);
@@ -196,8 +198,16 @@ describe('the alternatives of a quick-match search (issue 205)', () => {
 });
 
 describe('room links', () => {
-  it('builds ?room=CODE on the page address', () => {
-    expect(roomLink({ origin: 'https://wobble-beach.gg', pathname: '/' }, 'K7QD')).toBe('https://wobble-beach.gg/?room=K7QD');
+  afterEach(() => setLang('de'));
+  it('builds a sanitized localized invitation with its screen destination', () => {
+    const loc = { origin: 'https://wobble-beach.gg', pathname: '/', search: '?token=secret&wbdebug=1', hash: '#account-token=secret' };
+    expect(roomLink(loc, 'k7qd')).toBe('https://wobble-beach.gg/de/?room=K7QD#/play/online');
+    setLang('en');
+    expect(roomLink({ ...loc, pathname: '/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/en/?room=K7QD#/play/online');
+    expect(roomLink({ ...loc, pathname: '/dist/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/en/?room=K7QD#/play/online');
+    expect(roomLink({ ...loc, pathname: '/dist/index.html' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/index.html?room=K7QD#/play/online');
+    expect(roomLink(loc, 'ABC1')).toBeNull();
+    expect(roomLink(loc, 'K7QD&token=secret')).toBeNull();
   });
   it('reads a complete code from the address, upper-cased', () => {
     expect(roomFromSearch('?room=abcd')).toBe('ABCD');

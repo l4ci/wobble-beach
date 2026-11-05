@@ -52,7 +52,7 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => page.evaluate(() => { const id = localStorage.getItem('bv.activeProfile'); return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id]; })).toEqual(['wasd', 'arrows', 'gamepad']);
   await page.reload();
-  await page.click('#settings-button');
+  await shown(page, '#m-settings');
   await expect(picker.locator('.chip.on')).toHaveCount(3);
   await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'false');
   await page.click('#m-settings-back');

@@ -266,6 +266,14 @@ describe('223 stale account discovery revocation', () => {
   });
 });
 
+it('URL navigation scrubs both account secrets without erasing owned history state', () => {
+  const state = { wbNav: { v: 1, index: 7, identity: 12 } }, replaceState = vi.fn();
+  const history = { state, replaceState };
+  expect(takeAccountLinks({ href: 'https://game.test/en/?room=K7QD#account-token=login&account-delete-token=delete' }, history)).toEqual({ login: 'login', deletion: 'delete' });
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/en/?room=K7QD');
+  expect(JSON.stringify(replaceState.mock.calls)).not.toMatch(/login|delete/);
+});
+
 it('consumes only the replay token and preserves account links, query and path', async () => {
   const replaceState = vi.fn();
   expect(takeReplayLink({ href: 'https://wobble-beach.gg/en/?x=1#replay=a%2Fb&account-token=login' }, { replaceState })).toBe('a/b');
@@ -277,6 +285,14 @@ it('consumes only the replay token and preserves account links, query and path',
   replaceState.mockClear();
   expect(takeReplayLink({ href: 'https://wobble-beach.gg/#account-token=login' }, { replaceState })).toBeNull();
   expect(replaceState).not.toHaveBeenCalled();
+});
+
+it('URL navigation replay consumption preserves owned history state and unrelated fragment fields', () => {
+  const state = { wbNav: { v: 1, index: 8, identity: 12 }, marker: 'retained' }, replaceState = vi.fn();
+  const history = { state, replaceState };
+  expect(takeReplayLink({ href: 'https://game.test/en/?room=K7QD#replay=shared&account-token=login' }, history)).toBe('shared');
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/en/?room=K7QD#account-token=login');
+  expect(state).toEqual({ wbNav: { v: 1, index: 8, identity: 12 }, marker: 'retained' });
 });
 
  it('keeps an active session on network failure and distinguishes a fresh guest from a returning signed-out device', async () => {

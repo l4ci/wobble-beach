@@ -50,6 +50,20 @@ describe('GET /preview', () => {
     expect(meta(res.body, 'og:image')).toBe('https://wobble-beach.gg/og-image.png');
     expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg/?room=${code}`);
   });
+  it('keeps only validated requested language paths in preview URLs', async () => {
+    const a = await start();
+    const { code } = await host(a, { t: 'create', name: 'Volker', lang: 'en' });
+    for (const path of ['/', '/de/', '/en/']) {
+      const res = await a.inject({ method: 'GET', url: `/preview?room=${code}&path=${encodeURIComponent(path)}` });
+      expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg${path}?room=${code}`);
+    }
+    for (const query of ['path=//evil.example/', 'path=/de/?token=secret', 'path=/en/&path=/de/', 'path=%22%3E%3Cscript%3E']) {
+      const res = await a.inject({ method: 'GET', url: `/preview?room=${code}&${query}` });
+      expect(meta(res.body, 'og:url')).toBe(`https://wobble-beach.gg/?room=${code}`);
+    }
+    const invalid = await a.inject({ method: 'GET', url: '/preview?room=invalid&path=/en/' });
+    expect(meta(invalid.body, 'og:url')).toBe('https://wobble-beach.gg/en/');
+  });
   it('renders the generic page for a repeated room parameter', async () => {
     const a = await start();
     const res = await a.inject({ method: 'GET', url: '/preview?room=a&room=b' });

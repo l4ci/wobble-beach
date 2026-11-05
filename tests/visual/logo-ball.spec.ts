@@ -23,7 +23,10 @@ for (const locale of ['de-DE', 'en-US']) {
       await expect(logo).toHaveAttribute('aria-pressed', 'true');
       const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].ball);
       await expect.poll(saved).toBe('ball:logo');
-      await page.reload(); await activate(page.locator('#m-inv1')); await activate(page.locator('[data-cat="ball"]'));
+      await page.reload();
+      await expect(page.locator('#m-inventory')).toBeVisible();
+      await expect(page).toHaveURL(/#\/inventory$/);
+      await activate(page.locator('[data-cat="ball"]'));
       await expect(logo).toHaveAttribute('aria-pressed', 'true');
       await activate(page.locator('#inv-back')); await activate(page.locator('#m-playbig')); await activate(page.locator('.modebtn[data-mode="bot"]'));
       await expect(page.locator('#c-ball')).toHaveCount(0);

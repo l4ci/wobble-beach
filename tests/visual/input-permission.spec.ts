@@ -62,7 +62,8 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await page.fill('#ob-name', 'Keep touch'); await page.click('#ob-go');
     await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
-    await page.reload(); await page.click('#settings-button');
+    await page.reload();
+    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -85,7 +86,8 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await page.click('#settings-button');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
-    await page.reload(); await page.click('#settings-button');
+    await page.reload();
+    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
 

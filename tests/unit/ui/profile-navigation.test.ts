@@ -1,0 +1,77 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountProfile } from '../../../src/ui/screens/profile';
+import { newProfileStats } from '../../../src/profile/model';
+import type { UiContext } from '../../../src/ui/context';
+import { toast } from '../../../src/ui/components/toast';
+
+vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
+vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
+vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
+vi.mock('../../../src/ui/components/color-options', () => ({ colorOptions: () => [] }));
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+function setup() {
+  function node() {
+    const listeners = new Map<string, (event: unknown) => void>();
+    return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '',
+      style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
+      addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
+      fire: (event: string, value?: string) => listeners.get(event)?.({ target: { value } }),
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {},
+    };
+  }
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  const get = (id: string) => { if (id.startsWith('pf-reset')) throw new Error('removed profile reset control'); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  const document = { getElementById: get, querySelectorAll: () => [], activeElement: null as unknown };
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('window', { addEventListener() {} });
+  vi.stubGlobal('Option', class {});
+  const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE' };
+  const show = vi.fn(), refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
+  const setName = vi.fn((name: string) => { profile.name = name; });
+  const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
+    query: { features: { achievements: true, progression: true }, phase: 'menu' }, router: { show },
+    actions: { applyProfileToPlayer1, applyColors }, profileActions: { refreshButton, setName },
+    screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
+  } as unknown as UiContext;
+  const screen = mountProfile(node() as unknown as HTMLElement, ctx);
+  return { screen, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+}
+
+describe('profile navigation lifecycle', () => {
+  it('restores the saved valid name on fresh entry even when the input retained focus', () => {
+    const s = setup(); s.screen.show('step1');
+    s.get('pf-name').value = ''; s.document.activeElement = s.get('pf-name');
+    s.screen.show('step1');
+    expect(s.get('pf-name').value).toBe('Valid');
+  });
+  it('publishes actual tab changes and preserves valid edits through tab history', () => {
+    const s = setup(); s.screen.show('step2');
+    expect(s.screen).toHaveProperty('tab', expect.any(Function));
+    const changed = vi.fn(); s.screen.onTabChange = changed;
+    s.get('pf-name').fire('input', 'Edited');
+    s.screen.setTab('stats'); s.screen.setTab('stats');
+    expect(s.screen.tab()).toBe('stats');
+    s.screen.setTab('settings');
+    expect(s.profile.name).toBe('Edited');
+    expect(s.get('pf-back').textContent).toContain('Speichern');
+    expect(changed.mock.calls).toEqual([['stats'], ['settings']]);
+  });
+  it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
+    const s = setup(); s.screen.show(from);
+    s.get('pf-name').fire('input', 'Edited'); s.get('pf-del').hidden = true;
+    s.show.mockClear();
+    expect(s.screen).toHaveProperty('leave', expect.any(Function));
+    expect(() => { s.screen.leave(); s.screen.leave(); }).not.toThrow();
+    expect(s.show).not.toHaveBeenCalled(); expect(s.render).not.toHaveBeenCalled();
+    expect(s.refreshButton).toHaveBeenCalledOnce(); expect(s.get('pf-del').hidden).toBe(false);
+    expect(s.applyProfileToPlayer1).toHaveBeenCalledTimes(from === 'step2' ? 1 : 0);
+    expect(s.applyColors).toHaveBeenCalledTimes(from === 'step2' ? 1 : 0);
+    expect(s.syncProfiles).toHaveBeenCalledTimes(from === 'tour' ? 1 : 0);
+    expect(toast).toHaveBeenCalledTimes(1);
+    s.screen.show(from);
+    expect(s.get('pf-back').textContent).not.toContain('Speichern');
+    expect(s.profile.name).toBe('Edited');
+  });
+});

@@ -2,6 +2,11 @@ import { fetchIceServers } from './ice-config';
 import { bindReplayLinks } from './replay-links';
 import { ReplayCloud } from './replay-cloud';
 import { t } from '../i18n';
+import { createUrlNavigation } from './url-navigation';
+import { createScreenRoutes } from './screen-routes';
+import { roomCodeForAddress, updateRoomAddress } from './room-url';
+import { mountNavigationLeave } from '../ui/components/navigation-leave';
+import type { NavigationSource } from './url-navigation';
 import { ReplayPlayer } from '../game/replay-player';
 import { mountReplayViewer } from '../ui/screens/replay-viewer';
 import { newId } from '../profile/model';
@@ -97,6 +102,7 @@ export interface Wired {
   openRoomLink(): void;
   startAccount(): Promise<void>;
   refreshAccountViews(): void;
+  prepareCollectionReload(): void;
 }
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
@@ -150,13 +156,13 @@ export function wire(): Wired {
     changed: () => { mainMenu.render(); adminScreen.render(); },
   });
   // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
-  const newGame = () => G.newGame(app, deps);
-  const pauseGame = (reason?: PauseReason) => G.pauseGame(app, deps, reason);
-  const resumeGame = () => G.resumeGame(app, deps);
-  const startOrRestart = () => G.startOrRestart(app, deps);
-  const startMatch = () => G.startMatch(app, deps);
+  const newGame = () => { const started = G.newGame(app, deps); navigation?.changed(true); return started; };
+  const pauseGame = (reason?: PauseReason) => { G.pauseGame(app, deps, reason); navigation?.changed(true); };
+  const resumeGame = () => { G.resumeGame(app, deps); navigation?.changed(true); };
+  const startOrRestart = () => { G.startOrRestart(app, deps); navigation?.changed(true); };
+  const startMatch = () => { G.startMatch(app, deps); navigation?.changed(); };
   const toMainMenu = () => G.toMainMenu(app, deps);
-  const showTournament = () => G.showTournament(app, deps);
+  const showTournament = () => { G.showTournament(app, deps); navigation?.changed(true); };
   const leaveTournament = () => G.leaveTournament(app, deps);
   // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
   const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
@@ -226,23 +232,32 @@ export function wire(): Wired {
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
         if (settingsUi.matchStarted()) return;
-        menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(true); },
-      changed: () => { if (!onlineStatus.el.hidden) onlineStatus.render(); },
+        menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(true); navigation?.changed(true); },
+      changed: () => {
+        if (!onlineStatus.el.hidden) onlineStatus.render();
+        // Let an explicit lobby action publish its destination before automatic room/status replacement.
+        queueMicrotask(() => queueMicrotask(() => { syncRoomAddress(); navigation?.changed(true); }));
+      },
       download: saveFile,
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
       notify: text => toast(text),
       invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
     });
-    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => svc().join(c, v), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
+    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || offeredRoom === c; offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
   let updateSettingsUi = (): void => {};
+  let navigation: ReturnType<typeof createUrlNavigation> | undefined;
+  let replayLinks: ReturnType<typeof bindReplayLinks> | undefined;
   const router = new ScreenRouter();
   router.onShow = id => {
+    if (navigation && id === 'm-step1' && !S.profile) { menu.openMenu('start'); return; }
+    if (!navigation?.applying) replayLinks?.cancel();
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
+    navigation?.schedule();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
   const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -281,6 +296,7 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   let replayLoading = false;
+  const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation?.replaceLanguage() });
   const uiCtx: UiContext = {
     router, deviceEnv, accountNudge, replays: { share: id => replayService.share(id), refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
     replayViewer: {
@@ -326,7 +342,7 @@ export function wire(): Wired {
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
-      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
@@ -367,6 +383,7 @@ export function wire(): Wired {
   }
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
+    if (resumeDestination()) return;
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
     else settingsUi.backFromAccount();
   });
@@ -443,36 +460,189 @@ export function wire(): Wired {
     },
   });
   attachViewport(createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
-  // A friend's link: the room waits; without a profile the onboarding comes first (its button runs before this listener).
-  let pendingRoom: string | null = null;
-  function joinRoom(code: string): void {
-    const q = new URLSearchParams(location.search);
-    q.delete('room');
-    history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
-    router.show('m-online-status'); uiCtx.actions.online.join(code, true); onlineStatus.render(); replay($('m-online-status'));
+  const routes = createScreenRoutes({
+    session: S, router, menu, profile: profileScreen, settings: settingsScreen, settingsUi,
+    selectMode: mode => modeSelect.select(mode, false),
+    render: id => {
+      const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, credits, replayViewer, tournamentOverlay];
+      screens.find(screen => screen.def.id === id)?.render();
+      if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
+    },
+    replayScreen: (id, returning) => replay($(id), returning),
+    openInventory: nav.openInventory, openReplays: nav.openReplays,
+    openAccount: () => accountScreen.show(), openAdmin: () => adminScreen.show(),
+    accountEnabled: () => accountService.view.enabled, adminAllowed: () => adminService.view.allowed,
+    closeSettings: () => $('m-settings-back').click(),
+    closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
+    notice: text => toast(text), pause: () => pauseGame('menu'),
+    entryIdentity: () => history.state?.wbNav?.identity,
+  });
+  type PendingDestination = { url: string; source: NavigationSource; returnToOrigin?: boolean };
+  let pendingDestination: PendingDestination | null = null;
+  let offeredRoom: string | null = null;
+  let pendingAdmin: string | null = null;
+  let discardRoomOnBack = false;
+  let pendingSharedReplay: import('../storage/replay-codec').ReplayDoc | null = null;
+  let resumedSource: NavigationSource | null = null;
+  let initialLinks = accountLinks;
+  const confirmLeave = mountNavigationLeave(document.body);
+  function syncRoomAddress(): void {
+    const pendingCode = pendingDestination ? roomFromSearch(new URL(pendingDestination.url).search) : offeredRoom;
+    updateRoomAddress(location, history, roomCodeForAddress(S.online.conn) ?? pendingCode);
   }
-  $('ob-go').addEventListener('click', () => { if (pendingRoom && S.profile) { const code = pendingRoom; pendingRoom = null; joinRoom(code); } });
-  // Following an email link in this tab can be a fragment-only navigation: wire() does not run again.
-  addEventListener('hashchange', () => {
-    const links = takeAccountLinks(location, history);
-    if ((!links.login && !links.deletion) || !accountService.view.enabled) return;
-    void accountCloud?.hold();
-    if (links.login) accountService.receiveToken(links.login);
-    if (links.deletion) accountService.receiveDeletionToken(links.deletion);
-    accountScreen.show();
+  function resumeDestination(): boolean {
+    if (!pendingDestination) return false;
+    if (!S.profile) {
+      if (replayLinks?.()) { pendingDestination = null; return true; }
+      menu.openMenu('start'); navigation?.changed(true); return true;
+    }
+    const pending = pendingDestination;
+    pendingDestination = null; resumedSource = pending.source;
+    history.replaceState(history.state, '', pending.url);
+    navigation?.resume();
+    return true;
+  }
+  function beforeIntake(url: URL, source: NavigationSource): boolean {
+    if (discardRoomOnBack) { discardRoomOnBack = false; updateRoomAddress(location, history, null); }
+    const incoming = takeAccountLinks(location, history);
+    const links = source === 'initial' ? initialLinks : incoming;
+    initialLinks = { login: null, deletion: null };
+    url.href = location.href;
+    if ((links.login || links.deletion) && accountService.view.enabled) {
+      confirmLeave.cancel(); pendingSharedReplay = null;
+      replayLinks?.cancel(); replayLinks?.capture(); url.href = location.href;
+      // Retain only the sanitized destination; credentials remain inside AccountService.
+      const next = new URL(url);
+      // A hash-only email link retains the current connection's room query.
+      // That code describes its origin; a different code remains an invitation.
+      const code = roomFromSearch(next.search);
+      const invitation = code !== null && code !== roomCodeForAddress(S.online.conn);
+      const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !invitation;
+      if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : routes.route();
+      pendingDestination ??= { url: next.href, source, returnToOrigin };
+      void accountCloud?.hold();
+      if (incoming.login) accountService.receiveToken(incoming.login);
+      if (incoming.deletion) accountService.receiveDeletionToken(incoming.deletion);
+      if (!['menu', 'tourney'].includes(S.match.phase)) settingsUi.showSettings();
+      menu.showContainer(); accountScreen.show();
+      return false;
+    }
+    if ((source === 'initial' && replayLinks?.()) || replayLinks?.intake()) { confirmLeave.cancel(); return false; }
+    if (pendingSharedReplay && url.hash === '#/replays/view') return true;
+    if (url.hash === '#/admin' && !roomFromSearch(url.search) && !accountReady && accountService.view.enabled) {
+      pendingAdmin = url.href; return false;
+    }
+    if (!S.profile && url.hash !== '#/account') {
+      if (url.hash !== '#/onboarding') pendingDestination = { url: url.href, source };
+    }
+    return true;
+  }
+  function applyDestination(url: URL, intakeSource: NavigationSource): void {
+    replayLinks?.cancel(true);
+    if (pendingSharedReplay && url.hash === '#/replays/view') {
+      const doc = pendingSharedReplay; pendingSharedReplay = null;
+      offeredRoom = null; pendingDestination = null; onlineService?.leave();
+      updateRoomAddress(location, history, null); toMainMenu(); void openReplay(doc); return;
+    }
+    pendingSharedReplay = null;
+    const source = resumedSource ?? intakeSource;
+    resumedSource = null;
+    if (!S.profile) { routes.apply(url, source); return; }
+    const code = roomFromSearch(url.search), conn = S.online.conn;
+    const sameRoom = !!code && code === conn.code && conn.phase !== 'idle' && conn.phase !== 'failed' && !conn.quick;
+    if (code && source === 'initial' && !sameRoom) {
+      offeredRoom = null;
+      router.show('m-online-status'); uiCtx.actions.online.join(code, true);
+      onlineStatus.render(); replay($('m-online-status'));
+      return;
+    }
+    const path = url.hash.replace(/^#/, '');
+    // Leaving a pre-match room closes its connection; Settings retains the room origin.
+    if (conn.phase !== 'idle' && !S.online.runner && !['/settings', '/account', '/play/online/status'].includes(path) && !(sameRoom && (path === '/play/online' || !path))) {
+      offeredRoom = null; uiCtx.actions.online.leave();
+    }
+    if (code && !sameRoom && (!path || /^\/(play\/online|match\/online)(?:\/|$)/.test(path))) {
+      offeredRoom = code;
+      const lobby = new URL(url); lobby.hash = '/play/online'; routes.apply(lobby, source);
+      ($('ol-code') as HTMLInputElement).value = code; onlineLobby.render();
+      return;
+    }
+    if (code && !sameRoom) updateRoomAddress(location, history, null);
+    if (sameRoom && (path === '/play/online' || !path)) {
+      const status = new URL(url); status.hash = '/play/online/status'; routes.apply(status, source); return;
+    }
+    if (url.searchParams.has('room') && !code) {
+      updateRoomAddress(location, history, null);
+      const lobby = new URL(url); lobby.hash = '/play/online'; routes.apply(lobby, source);
+      toast(t('screens.navigation.unavailable')); return;
+    }
+    routes.apply(url, source);
+    if (!code && offeredRoom) offeredRoom = null;
+  }
+  navigation = createUrlNavigation({
+    location, history, language: lang => setLanguage.applyFromUrl(lang),
+    route: () => pendingAdmin ? '/admin' : routes.route(), apply: applyDestination, beforeIntake, identity: () => S.matchIdentity,
+    requiresLeave: routes.requiresLeave, pause: () => pauseGame('menu'),
+    confirmLeave: resolve => confirmLeave(leave => { if (!leave) pendingSharedReplay = null; resolve(leave); }),
+    leave: () => { pendingDestination = null; offeredRoom = null; uiCtx.actions.online.leave(); toMainMenu(); },
   });
-  const openInitialReplay = bindReplayLinks({
-    page: location, history, events: window, openShared: token => replayService.openShared(token), open: openReplay,
-    prepare: () => { onlineService?.leave(); toMainMenu(); }, router, notify: key => toast(t(key)),
+  profileScreen.onTabChange = () => navigation?.schedule();
+  addEventListener('popstate', () => navigation?.intake());
+  addEventListener('hashchange', () => navigation?.intake());
+  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back, #account-back';
+  document.addEventListener('click', event => {
+    const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
+    if (!button || navigation?.applying) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (button.id === 'account-back' && pendingDestination) {
+      // A consumed same-tab token added an entry over the existing origin.
+      // Return through that entry instead of replacing Account with a duplicate Settings URL.
+      if (pendingDestination.returnToOrigin) { pendingDestination = null; navigation?.back(() => settingsUi.backFromAccount()); }
+      else resumeDestination();
+      return;
+    }
+    if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
+    const parent = button.id === 'pf-back' && profileScreen.backTab() === 'settings' ? '/profile' : undefined;
+    navigation?.back(() => { discardRoomOnBack = false; button.click(); }, parent);
+  }, true);
+  // A user destination chosen while authorization resolves supersedes the pending Admin entry.
+  document.addEventListener('pointerdown', () => { pendingAdmin = null; }, true);
+  document.addEventListener('keydown', () => { pendingAdmin = null; }, true);
+  $('ol-code').addEventListener('input', () => { offeredRoom = null; });
+  $('ob-go').addEventListener('click', () => { if (S.profile) resumeDestination(); });
+
+  replayLinks = bindReplayLinks({
+    page: location, history, openShared: token => replayService.openShared(token),
+    prepare: () => { const destination = new URL(location.href); destination.hash = '/replays/view'; if (routes.requiresLeave(destination)) pauseGame('menu'); },
+    open: doc => {
+      // The verified payload stays in memory; the usual history transaction guards a live departure.
+      pendingSharedReplay = doc;
+      const destination = new URL(location.href); destination.hash = '/replays/view';
+      history.replaceState(history.state, '', destination); navigation?.intake();
+    },
+    router: { show: () => {
+      const destination = new URL(location.href); destination.hash = '/replays/view';
+      if (routes.requiresLeave(destination)) menu.openMenu('pause');
+      else if (S.online.conn.phase !== 'idle' && !S.online.runner) { menu.showContainer(); router.show('m-online-status'); onlineStatus.render(); }
+      else menu.openMenu('start');
+    } },
+    notify: key => toast(t(key)),
   });
-  const openRoomLink = (): void => { if ((accountToken || accountLinks.deletion) && accountService.view.enabled) { accountScreen.show(); return; } if (openInitialReplay()) return; const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
+  const openRoomLink = (): void => { navigation?.start(); };
   const startAccount = async (): Promise<void> => {
     if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
     await accountService.refresh();
     if (accountService.view.status === 'error' || accountService.view.status === 'unavailable' || accountService.view.status === 'rate-limited' || accountService.view.status === 'cloud-deleted') await accountCloud?.hold();
     await accountConnection;
     accountReady = true; mainMenu.render();
+    if (pendingAdmin) { const url = pendingAdmin; pendingAdmin = null; history.replaceState(history.state, '', url); navigation?.resume(); }
   };
   const refreshAccountViews = (): void => { rerenderMenuCards(); rerenderAllVisible(); };
-  return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews };
+  const prepareCollectionReload = (): void => {
+    // Explicit collection choices keep their established return home; a deferred link wins.
+    const url = new URL(pendingDestination?.url ?? location.href);
+    if (!pendingDestination && router.visible() === 'm-account') url.hash = '';
+    history.replaceState(history.state, '', url);
+  };
+  return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload };
 }
