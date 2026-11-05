@@ -8,7 +8,8 @@ import { participantLabel, type Participant } from '../profile/participant-label
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
-import { drawFittedLabel, inkText, LABEL_LINE_H, uiK } from './text';
+import { drawFittedLabel, inkText, uiK } from './text';
+import { hudMetrics, type HudMetrics } from './hud-layout';
 import type { View } from './view';
 
 export interface HudRules {
@@ -21,6 +22,8 @@ export interface HudScene {
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
   hudObstruction?: { x: number; y: number; right: number; bottom: number };
   view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; streak: Streak | undefined; rng: Rng;
+  /** Desktop mit Maus: Score und Namen kompakter (#280). Fehlt der Wert, gilt die volle Größe (mobil). */
+  compactDesktop?: boolean;
 }
 
 /** HUD-Beschriftung je Seite: `🇩🇪 Name (Lv 4)` für Menschen, `🤖 Name (Schwer)` für Bots (Namen unverändert). */
@@ -33,13 +36,12 @@ export function hudLabels(names: [string, string], levels: [number | null, numbe
   return [side(0), side(1)];
 }
 
-const NAME_Y = 54, REASON_GAP = 9;
 /** Y der Hinweiszeile: fester Abstand unter dem belegten Namensblock (einzeilig 80, zweizeilig weiter unten). */
-export function reasonY(labelH: number): number { return NAME_Y + labelH + REASON_GAP; }
+export function reasonY(labelH: number, m: HudMetrics = hudMetrics(false)): number { return m.nameY + labelH + m.reasonGap; }
 
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
-  const result = s.resultMatch ?? match;
+  const result = s.resultMatch ?? match, m = hudMetrics(s.compactDesktop);
   const { ball, blobs } = match;
   const { stats } = result;
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
@@ -63,7 +65,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
-  ctx.font = '50px "Luckiest Guy", "Arial Black", Impact, sans-serif';
+  ctx.font = `${m.scoreSize}px "Luckiest Guy", "Arial Black", Impact, sans-serif`;
   // Zahlen fest links/rechts vom Doppelpunkt, Namen zentriert darunter
   const cols = [-58, 58];
   ctx.textAlign = 'center';
@@ -72,27 +74,30 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     ctx.save();
     if (scoreFx && scoreFx.idx === i) {        // Zahl des Punktgewinners pulsiert & wackelt
       const f = scoreFx.t / 22;
-      ctx.translate(cols[i] + (rng.next() - 0.5) * 6 * f, 24 + (rng.next() - 0.5) * 6 * f); ctx.scale(1 + 0.45 * f, 1 + 0.45 * f); ctx.translate(-cols[i], -24);
+      ctx.translate(cols[i] + (rng.next() - 0.5) * 6 * f, m.pulseY + (rng.next() - 0.5) * 6 * f); ctx.scale(1 + 0.45 * f, 1 + 0.45 * f); ctx.translate(-cols[i], -m.pulseY);
     }
     inkText(ctx, String(result.score[i]), cols[i], 0, scoreFx && scoreFx.idx === i ? blobs[i].color : '#fff');
     ctx.restore();
   }
+  // 1/2 only help when both players look alike (#339); different colors read from the fill alone.
+  const sameColor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   if (rules.sets > 1) {
-    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s);
+    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s, sameColor(result.blobs[0].color, result.blobs[1].color));
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, s.countries, rules, s.showLevel);
-  let labelH = LABEL_LINE_H;
+  let labelH = m.lineH;
+  const badges = rules.sets > 1 && sameColor(result.blobs[0].color, result.blobs[1].color);
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
-    if (rules.sets > 1) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), NAME_Y);
-    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i], NAME_Y, 104));
+    if (badges) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), m.nameY);
+    labelH = Math.max(labelH, drawFittedLabel(ctx, labels[i], cols[i], m.nameY, m.nameMaxW, m.label));
   }
 
   if (reasonTimer > 0) {
     ctx.font = '16px "Luckiest Guy", "Arial Black", Impact, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.globalAlpha = Math.min(1, reasonTimer / 20);
-    inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH), '#fff'); ctx.globalAlpha = 1;
+    inkText(ctx, reason.toUpperCase(), 0, reasonY(labelH, m), '#fff'); ctx.globalAlpha = 1;
   }
   ctx.restore();
   // Pfeil, wenn der Ball oben aus dem Bild ist

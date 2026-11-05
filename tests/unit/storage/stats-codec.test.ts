@@ -20,4 +20,16 @@ describe('stats codec', () => {
     expect(decodeStats('{"gold":"40","xp":Infinity}'.replace('Infinity', '1e999'))).toMatchObject({ gold: 0, xp: 0 });
     expect(decodeStats('{"gold":40,"xp":250}')).toMatchObject({ gold: 40, xp: 250 });
   });
+  it('link-join fields stay absent until used and are sanitized', () => {
+    expect(decodeStats('{"games":1}')).not.toHaveProperty('linkJoins');
+    expect(decodeStats('{"games":1}')).not.toHaveProperty('inviteToken');
+    const bad = decodeStats('{"linkJoins":["a",5,"a","b"],"inviteToken":7}');
+    expect(bad.linkJoins).toEqual(['a', 'b']);
+    expect(bad).not.toHaveProperty('inviteToken');
+    const many = JSON.stringify({ linkJoins: Array.from({ length: 30 }, (_, i) => `h${i}`), inviteToken: 'tok' });
+    const st = decodeStats(many);
+    expect(st.linkJoins).toHaveLength(16);
+    expect(st.linkJoins![15]).toBe('h29');
+    expect(st.inviteToken).toBe('tok');
+  });
 });

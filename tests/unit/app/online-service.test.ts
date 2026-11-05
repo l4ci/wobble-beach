@@ -863,3 +863,59 @@ it('260 routes the real transport through an injected ordered stall before the h
   t.svc.leave();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+describe('invite achievement wiring', () => {
+  const RULES = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
+  const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] as string[] }, country: 'XX', level: null as number | null };
+  function withInvite() {
+    const recorded: string[] = [];
+    const attempts: Attempt[] = [];
+    const sockets: FakeSignaling[] = [];
+    const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const svc = createOnlineService({
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
+      invite: { token: () => 'tok', guestId: () => 'me', record: h => recorded.push(h) },
+      net: {
+        connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; },
+        connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
+      },
+    });
+    return { svc, attempts, sockets, recorded };
+  }
+  async function guestJoins(viaLink: boolean) {
+    const t = withInvite();
+    t.svc.join('ABCD', viaLink);
+    t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    link.channel.deliver({ t: 'hello', build: 'b', rules: RULES, seed: 5, ballStyle: 1, cosmetics: COS, invite: 'hostTok' });
+    await flush();
+    return link.channel.sent.find(m => m.t === 'welcome');
+  }
+  it('a guest that joined by the room link answers hello with a hash, not its profile id', async () => {
+    const welcome = await guestJoins(true);
+    expect(welcome).toMatchObject({ t: 'welcome', linkJoin: { id: expect.any(String) } });
+    expect(JSON.stringify(welcome)).not.toContain('"me"');
+  });
+  it('a guest that typed the code sends no link join', async () => {
+    const welcome = await guestJoins(false);
+    expect(welcome).toBeDefined();
+    expect(welcome).not.toHaveProperty('linkJoin');
+  });
+  it('the host records a link-joined guest only once the handshake completed', async () => {
+    const t = withInvite();
+    t.svc.host(RULES);
+    t.attempts[0]!.opts.onRoom!('ABCD');
+    t.sockets[0]!.emit({ t: 'room', code: 'ABCD' });
+    const link = fakeLink();
+    t.attempts[0]!.resolve(link);
+    await flush();
+    expect(link.channel.sent.find(m => m.t === 'hello')).toMatchObject({ invite: 'tok' });
+    link.channel.deliver({ t: 'welcome', cosmetics: COS, linkJoin: { id: 'abc' } });
+    await flush();
+    expect(t.recorded).toEqual([]);
+    for (let n = 0; n < 5; n++) { link.channel.deliver({ t: 'pong', n }); await flush(); }
+    expect(t.recorded).toEqual(['abc']);
+  });
+});

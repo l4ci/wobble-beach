@@ -38,3 +38,16 @@ describe('reasonY', () => {
     expect(reasonY(h)).toBeGreaterThan(80);
   });
 });
+
+describe('drawFittedLabel: Metriken', () => {
+  const compact = { start: 15, min: 11, wrapStart: 14, wrapMin: 10, lineH: 15 };
+  it('kompakt: kurzer Name belegt die kompakte Zeilenhöhe und schreibt kleiner', () => {
+    const fonts: number[] = [];
+    const ctx = fakeCtx(); (ctx as unknown as { fillText: () => void }).fillText = function (this: { font: string }) { fonts.push(parseFloat(this.font)); };
+    expect(drawFittedLabel(ctx, 'VOLKER', 0, 48, 104, compact)).toBe(15);
+    expect(Math.max(...fonts)).toBeLessThanOrEqual(15);
+  });
+  it('kompakt: langer Name bricht um und belegt mehr als eine Zeile', () => {
+    expect(drawFittedLabel(fakeCtx(), 'MAXIMILIAN MUSTERMANN · LV 7', 0, 48, 104, compact)).toBeGreaterThan(15);
+  });
+});

@@ -32,8 +32,11 @@ export type NetMsg =
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }
   /** Host to guest, first message: everything the match is built from. */
-  | { t: 'hello'; build: string; rules: RuleInputs; seed: number; ballStyle: number; cosmetics: Cosmetics }
-  | { t: 'welcome'; cosmetics: Cosmetics }
+  | { t: 'hello'; build: string; rules: RuleInputs; seed: number; ballStyle: number; cosmetics: Cosmetics;
+      /** The host's invite token; a guest that came through the room link answers with a hash of it (`welcome.linkJoin`). */
+      invite?: string }
+  /** `linkJoin.id`: `inviteHash(guest profile id, hello.invite)`; only a guest that joined through `?room=CODE` sends it. */
+  | { t: 'welcome'; cosmetics: Cosmetics; linkJoin?: { id: string } }
   | { t: 'reject'; reason: RejectReason }
   | { t: 'ping'; n: number }
   | { t: 'pong'; n: number }

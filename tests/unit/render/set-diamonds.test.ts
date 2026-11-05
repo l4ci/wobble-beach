@@ -6,9 +6,10 @@ import { newMatchState } from '../../../src/sim/match';
 import { seededRng } from '../../../src/sim/rng';
 
 /** Observe actual drawHUD calls, including canonical color and visible non-color identifiers. */
-function paint(history: [number, number][], maxSets = 3, predicted = false, displayNames: [string, string] = ['A', 'B']) {
+function paint(history: [number, number][], maxSets = 3, predicted = false, displayNames: [string, string] = ['A', 'B'], sameColor = false) {
   const result = newMatchState([['#ef7600', '#fff'], ['#007bca', '#fff']], ['A', 'B']);
   result.phase = 'setend'; result.setScores = history;
+  if (sameColor) { result.blobs[1].color = result.blobs[0].color; }
   const preview = structuredClone(result);
   if (predicted) { preview.setScores = [[15, 0]]; preview.blobs[0].color = '#bad'; preview.blobs[1].color = '#bad'; }
   const s: HudScene = {
@@ -54,7 +55,16 @@ describe('set diamonds in drawHUD', () => {
     const { fills, outlines, texts } = paint(history.slice(0, n));
     expect(outlines).toHaveLength(3);
     expect(fills).toEqual(['#ef7600', '#007bca', '#ef7600'].slice(0, n));
+    // Different colors: no digits in diamonds, no name badges (#339).
+    expect(texts.filter(t => t === '1' || t === '2')).toEqual([]);
+  });
+  it.each([0, 1, 2, 3])('same colors: digits and badges appear with %i completed sets', n => {
+    const history: [number, number][] = [[15, 7], [8, 15], [16, 14]];
+    const { texts } = paint(history.slice(0, n), 3, false, ['A', 'B'], true);
     expect(texts.filter(t => t === '1' || t === '2')).toEqual([...['1', '2', '1'].slice(0, n), '1', '2']);
+  });
+  it('same colors in a single-set match show no badges', () => {
+    expect(paint([[15, 4]], 1, false, ['A', 'B'], true).texts.filter(t => t === '1' || t === '2')).toEqual([]);
   });
   it('keeps the empty tail on straight-set finishes and resets on rematch', () => {
     expect(paint([[15, 0], [15, 4]]).outlines).toHaveLength(3);
