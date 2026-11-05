@@ -1,0 +1,102 @@
+// Exercises actual built bytes through the repository's production Caddyfile.
+// Preview upstream is a routing probe; server/test/preview.test.ts tests real preview HTML.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from '@playwright/test';
+
+const port = Number(process.env.PORT);
+const apiPort = Number(process.env.SIGNAL_PORT);
+assert(Number.isInteger(port) && port > 0, 'Set PORT to an allocated worker port');
+assert(Number.isInteger(apiPort) && apiPort > 0 && apiPort !== port, 'Set SIGNAL_PORT to another allocated worker port');
+const root = resolve(process.env.LANGUAGE_DIST ?? 'dist');
+assert(existsSync(`${root}/en/index.html`), 'Run pnpm build first');
+const native = spawnSync('caddy', ['version'], { stdio: 'ignore' }).status === 0;
+if (!native && spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
+  throw new Error('Caddy runtime unavailable. Install caddy or start Docker, then run PORT=20200 SIGNAL_PORT=20201 node tests/deploy/language-entries.mjs after pnpm build.');
+}
+let forwarded;
+const api = createServer((req, res) => {
+  forwarded = req.url;
+  res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
+  res.end('<!doctype html><title>preview routing probe</title>');
+});
+await new Promise(resolve => api.listen(apiPort, '0.0.0.0', resolve));
+const name = `wobble-language-${process.pid}`;
+let caddy;
+let dockerStarted = false;
+let browser;
+try {
+  if (native) {
+    caddy = spawn('caddy', ['run', '--config', resolve('deploy/Caddyfile'), '--adapter', 'caddyfile'], {
+      env: { ...process.env, SITE_ADDRESS: `:${port}`, WEB_ROOT: root, API_UPSTREAM: `127.0.0.1:${apiPort}` },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+  } else {
+    const result = spawnSync('docker', ['run', '--detach', '--rm', '--name', name,
+      '-p', `127.0.0.1:${port}:80`, '-e', 'SITE_ADDRESS=:80', '-e', `API_UPSTREAM=host.docker.internal:${apiPort}`,
+      '-v', `${resolve('deploy/Caddyfile')}:/etc/caddy/Caddyfile:ro`, '-v', `${root}:/srv:ro`, 'caddy:2-alpine'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    dockerStarted = true;
+  }
+  const origin = `http://127.0.0.1:${port}`;
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(origin)).ok) { ready = true; break; } } catch { /* startup */ }
+    await delay(100);
+  }
+  assert(ready, 'Production Caddy starts successfully');
+  browser = await chromium.launch();
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const lang of ['de', 'en']) {
+    const redirected = await fetch(`${origin}/${lang}?room=K7QD`, { redirect: 'manual' });
+    assert.equal(redirected.status, 308);
+    assert.equal(redirected.headers.get('location'), `/${lang}/?room=K7QD`);
+    const response = await page.goto(`${origin}/${lang}/?room=K7QD#/settings`);
+    assert.equal(response.status(), 200);
+    assert.equal(response.headers()['cache-control'], 'no-cache');
+    // response.text inspects delivered bytes; the context cannot repair the head with JavaScript.
+    const html = await response.text();
+    assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), `https://wobble-beach.gg/${lang}/`);
+    assert.equal(await page.locator('meta[property="og:url"]').getAttribute('content'), `https://wobble-beach.gg/${lang}/`);
+    assert.equal(await page.locator('meta[property="og:locale"]').getAttribute('content'), lang === 'de' ? 'de_DE' : 'en_US');
+    assert.equal(await page.title(), lang === 'de' ? 'Wobble Beach – Beach-Volleyball im Browser' : 'Wobble Beach – Beach Volleyball in Your Browser');
+    for (const alt of ['de', 'en']) {
+      assert.equal(await page.locator(`link[hreflang="${alt}"]`).getAttribute('href'), `https://wobble-beach.gg/${alt}/`);
+    }
+    assert.equal(await page.locator('link[hreflang="x-default"]').getAttribute('href'), 'https://wobble-beach.gg/');
+    const assets = [...html.matchAll(/(?:src|href)="(\.\.\/assets\/[^"]+)"/g)].map(m => m[1]);
+    assert(assets.length >= 2);
+    for (const asset of assets) {
+      const res = await fetch(new URL(asset, `${origin}/${lang}/`));
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-type'), asset.endsWith('.js') ? /javascript/ : /css/);
+      assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+    }
+    const index = await fetch(`${origin}/${lang}/index.html`);
+    assert.equal(index.headers.get('cache-control'), 'no-cache');
+  }
+  assert.equal((await fetch(origin)).headers.get('cache-control'), 'no-cache');
+  for (const path of ['/', '/de/', '/en/']) {
+    const preview = await fetch(`${origin}${path}?room=K7QD`, { headers: { 'User-Agent': 'Twitterbot' } });
+    assert.equal(preview.status, 200);
+    assert.match(await preview.text(), /preview routing probe/);
+    const routed = new URL(forwarded, origin);
+    assert.equal(routed.pathname, '/preview');
+    assert.equal(routed.searchParams.get('room'), 'K7QD');
+    assert.equal(routed.searchParams.get('path'), path);
+    assert.match(preview.headers.get('cache-control'), /(?:^|, )no-store(?:,|$)/);
+  }
+  assert.equal((await fetch(`${origin}/unknown`)).status, 404, 'No unbounded SPA fallback');
+  console.log(`PASS production Caddy language entries, assets, caching and preview rewrites (${native ? 'native' : 'Docker'})`);
+} finally {
+  await browser?.close();
+  caddy?.kill('SIGTERM');
+  if (dockerStarted) spawnSync('docker', ['stop', name], { stdio: 'ignore' });
+  await new Promise(resolve => api.close(resolve));
+}

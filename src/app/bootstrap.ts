@@ -12,7 +12,7 @@ import { resolveActiveRef } from '../profile/player-slots';
 import { app, S, canvas, ctx, fx, streaks, tour, repo, startCloud, accountCloud, onAccountCollectionChange, applyColors, resetPositions } from './host';
 import { collectSettings, saveProfile } from './persistence';
 import { profileById, applyProfileToPlayer1, refreshProfileButton } from './profile-service';
-import { applyDocumentLanguage, applyLanguage } from './language';
+import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
 import type { Wired } from './wiring';
 
@@ -28,7 +28,7 @@ export async function boot(wireApp: () => Wired): Promise<void> {
 
 async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
-  applyLanguage(null);
+  applyLanguage(null, navigator.language, languageFromPath(location.pathname));
   applyDocumentLanguage();
   const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
@@ -36,7 +36,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
   for (const l of DIFF.keys()) streaks[l] = await repo.loadStreak(l);
   if (st) applySettings(app, st, audio);
-  applyLanguage(S.lang);
+  applyLanguage(S.lang, navigator.language, languageFromPath(location.pathname));
   if (tp) tour.players = tp.map(p => Object.assign({}, p, { stats: newPlayerStats() }));
   try {
     S.profiles = prof.profiles;

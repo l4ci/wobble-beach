@@ -1,5 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deMeta } from '../../../src/i18n/lang/de/meta';
+import { enMeta } from '../../../src/i18n/lang/en/meta';
 
 /** IHDR width/height of a PNG file. */
 function pngSize(path: string): { w: number; h: number } {
@@ -13,5 +18,41 @@ describe('public/ assets', () => {
     expect(pngSize('public/favicon-32.png')).toEqual({ w: 32, h: 32 });
     expect(pngSize('public/apple-touch-icon.png')).toEqual({ w: 180, h: 180 });
     expect(pngSize('public/og-image.png')).toEqual({ w: 1200, h: 630 });
+  });
+});
+
+
+describe('built language entry documents', () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'wobble-language-'));
+  beforeAll(async () => { await build({ build: { outDir }, logLevel: 'silent' }); }, 60000);
+  afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+  for (const [lang, copy] of [['de', deMeta], ['en', enMeta]] as const) {
+    it(`${lang} delivers localized metadata, reciprocal alternatives and working relative assets`, () => {
+      const entry = join(outDir, lang, 'index.html');
+      expect(existsSync(entry), `${lang} entry exists`).toBe(true);
+      const html = readFileSync(entry, 'utf8');
+      expect(html).toContain(`<html lang="${lang}">`);
+      expect(html).toContain(`<title>${copy['meta.title']}</title>`);
+      expect(html).toContain(`<meta name="description" content="${copy['meta.description']}">`);
+      expect(html).toContain(`<meta property="og:locale" content="${copy['meta.ogLocale']}">`);
+      expect(html).toContain(`<meta property="og:title" content="${copy['meta.title']}">`);
+      expect(html).toContain(`<meta name="twitter:title" content="${copy['meta.title']}">`);
+      expect(html).toContain(`<meta name="twitter:description" content="${copy['meta.shortDescription']}">`);
+      expect(html).toContain(`<meta property="og:description" content="${copy['meta.shortDescription']}">`);
+      expect(html).toContain(`<meta property="og:url" content="https://wobble-beach.gg/${lang}/">`);
+      expect(html).toContain(`<link rel="canonical" href="https://wobble-beach.gg/${lang}/">`);
+      for (const alt of ['de', 'en']) expect(html).toContain(`<link rel="alternate" hreflang="${alt}" href="https://wobble-beach.gg/${alt}/">`);
+      expect(html).toContain('<link rel="alternate" hreflang="x-default" href="https://wobble-beach.gg/">');
+      const assets = [...html.matchAll(/(?:src|href)="(\.\.\/assets\/[^"]+)"/g)].map(m => m[1]);
+      expect(assets.length).toBeGreaterThanOrEqual(2);
+      for (const asset of assets) expect(existsSync(join(outDir, lang, asset)), asset).toBe(true);
+      expect(html).not.toMatch(/(?:src|href)="(?:\.\/|\/)assets\//);
+    });
+  }
+  it('keeps the root document usable below an arbitrary hosting subpath', () => {
+    const html = readFileSync(join(outDir, 'index.html'), 'utf8');
+    expect(html).toMatch(/src="\.\/assets\//);
+    expect(html).toContain('<link rel="canonical" href="https://wobble-beach.gg/">');
+    expect(html).toContain('hreflang="en"');
   });
 });

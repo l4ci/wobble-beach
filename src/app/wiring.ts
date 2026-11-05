@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { createUrlNavigation } from './url-navigation';
 import { ReplayPlayer } from '../game/replay-player';
 import { mountReplayViewer } from '../ui/screens/replay-viewer';
 import { newId } from '../profile/model';
@@ -214,12 +215,14 @@ export function wire(): Wired {
   }
 
   let updateSettingsUi = (): void => {};
+  let navigation: ReturnType<typeof createUrlNavigation> | undefined;
   const router = new ScreenRouter();
   router.onShow = id => {
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
+    navigation?.schedule();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
   const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -258,6 +261,7 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   let replayLoading = false;
+  const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation?.replaceLanguage() });
   const uiCtx: UiContext = {
     router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
     replayViewer: {
@@ -302,7 +306,7 @@ export function wire(): Wired {
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
-      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
@@ -415,6 +419,27 @@ export function wire(): Wired {
     },
   });
   attachViewport(createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
+  navigation = createUrlNavigation({
+    location, history, language: lang => setLanguage.applyFromUrl(lang),
+    route: () => router.visible() === 'm-settings' ? '/settings' : '',
+    apply: url => {
+      if (!S.profile) return;
+      if (router.visible() === 'm-settings' && url.hash !== '#/settings') {
+        const target = settingsScreen.target();
+        if (target) settingsUi.returnFromSettings(target);
+      }
+      if (url.hash === '#/settings') settingsUi.showSettings();
+      else { menu.showContainer(); router.show('m-step1'); mainMenu.render(); }
+    },
+  });
+  addEventListener('popstate', () => navigation?.intake());
+  addEventListener('hashchange', () => navigation?.intake());
+  document.addEventListener('click', event => {
+    const button = (event.target as Element).closest?.('#m-settings-back');
+    if (!button || navigation?.applying) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    navigation?.back(() => { const target = settingsScreen.target(); if (target) settingsUi.returnFromSettings(target); });
+  }, true);
   // A friend's link: the room waits; without a profile the onboarding comes first (its button runs before this listener).
   let pendingRoom: string | null = null;
   function joinRoom(code: string): void {
@@ -433,7 +458,7 @@ export function wire(): Wired {
     if (links.deletion) accountService.receiveDeletionToken(links.deletion);
     accountScreen.show();
   });
-  const openRoomLink = (): void => { if ((accountToken || accountLinks.deletion) && accountService.view.enabled) { accountScreen.show(); return; } const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
+  const openRoomLink = (): void => { navigation?.start(); if ((accountToken || accountLinks.deletion) && accountService.view.enabled) { accountScreen.show(); return; } const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
   const startAccount = async (): Promise<void> => {
     if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
     await accountService.refresh();

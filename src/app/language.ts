@@ -1,21 +1,41 @@
-import { detectLang, getLang, onLangChange, setLang, t } from '../i18n';
+import { detectLang, getLang, onLangChange, setLang } from '../i18n';
 import type { Lang } from '../i18n';
+import { LANGUAGE_ALTERNATES, languageMetadata, languageUrl } from '../config/language-meta';
 import { applyI18n } from '../ui/i18n-dom';
 
-/** Wirksame Sprache: gespeicherte Wahl, sonst die des Browsers (`navigator.language`), sonst Englisch. */
-export const resolveLang = (saved: Lang | null, browser: string | null | undefined): Lang => saved ?? detectLang(browser);
+/** URL language applies for this visit; only selector changes persist a preference. */
+export const resolveLang = (saved: Lang | null, browser: string | null | undefined, urlLang: Lang | null = null): Lang => urlLang ?? saved ?? detectLang(browser);
+
+/** Recognize actual language entry directories, including subpath deployments. */
+export function languageFromPath(path: string): Lang | null {
+  const match = /\/(de|en)\/(?:index\.html)?$/.exec(path);
+  return match ? match[1] as Lang : null;
+}
+
+/** Only the public root and existing language directories can change entry paths. */
+export function languagePath(path: string, lang: Lang): string {
+  if (path === '/') return `/${lang}/`;
+  if (path.endsWith('/index.html')) return path;
+  return languageFromPath(path) ? path.replace(/(de|en)\/$/, `${lang}/`) : path;
+}
 
 /** Seitenkopf in der aktiven Sprache: `<html lang>`, Titel, Beschreibung, Open Graph und Twitter-Karte. */
 export function applyDocumentLanguage(doc: Document = document): void {
-  doc.documentElement.lang = getLang();
-  doc.title = t('meta.title');
+  const lang = getLang(), meta = languageMetadata(lang);
+  doc.documentElement.lang = lang;
+  doc.title = meta.title;
   const set = (sel: string, value: string) => doc.querySelector(sel)?.setAttribute('content', value);
-  set('meta[name="description"]', t('meta.description'));
-  set('meta[property="og:title"]', t('meta.title'));
-  set('meta[name="twitter:title"]', t('meta.title'));
-  set('meta[property="og:description"]', t('meta.shortDescription'));
-  set('meta[name="twitter:description"]', t('meta.shortDescription'));
-  set('meta[property="og:locale"]', t('meta.ogLocale'));
+  set('meta[name="description"]', meta.description);
+  set('meta[property="og:title"]', meta.title);
+  set('meta[name="twitter:title"]', meta.title);
+  set('meta[property="og:description"]', meta.shortDescription);
+  set('meta[name="twitter:description"]', meta.shortDescription);
+  set('meta[property="og:locale"]', meta.ogLocale);
+  set('meta[property="og:url"]', languageUrl(lang));
+  doc.querySelector('link[rel="canonical"]')?.setAttribute('href', languageUrl(lang));
+  for (const alternate of LANGUAGE_ALTERNATES) {
+    doc.querySelector(`link[rel="alternate"][hreflang="${alternate.lang}"]`)?.setAttribute('href', alternate.href);
+  }
 }
 
 /**
@@ -28,17 +48,24 @@ export function installLanguageEffects(d: { rerenderVisible(): void; doc?: Docum
 }
 
 /** Publish only after the queued save settles, so a reload after the visible change retains the choice. */
-export function createSetLanguage(d: { session: { lang: Lang | null }; saveSettings(): Promise<unknown> }): (lang: Lang) => Promise<void> {
+export type SetLanguage = ((lang: Lang) => Promise<void>) & { applyFromUrl(lang: Lang): void };
+
+export function createSetLanguage(d: { session: { lang: Lang | null }; saveSettings(): Promise<unknown>; onAccepted?(lang: Lang): void }): SetLanguage {
   let generation = 0;
-  return async lang => {
+  const select = async (lang: Lang) => {
     const current = ++generation;
     d.session.lang = lang;
     await d.saveSettings();
-    if (current === generation) setLang(lang);
+    if (current === generation) {
+      setLang(lang);
+      // Effects may synchronously navigate; honor a newer URL language in that case too.
+      if (current === generation) d.onAccepted?.(lang);
+    }
   };
+  return Object.assign(select, { applyFromUrl(lang: Lang) { ++generation; setLang(lang); } });
 }
 
 /** Sprache setzen (Browser-Erkennung beim Start, gespeicherte Wahl nach dem Laden, Umschalter). */
-export function applyLanguage(saved: Lang | null, browser: string | null | undefined = navigator.language): void {
-  setLang(resolveLang(saved, browser));
+export function applyLanguage(saved: Lang | null, browser: string | null | undefined = navigator.language, urlLang: Lang | null = null): void {
+  setLang(resolveLang(saved, browser, urlLang));
 }
