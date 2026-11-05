@@ -30,6 +30,7 @@ export const deMenu = {
   'menu.main.inventory': 'Inventar',
   'menu.main.inventoryLockedTitle': 'Inventar: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
+  'menu.main.replays': 'Replays',
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Erfolge',
 

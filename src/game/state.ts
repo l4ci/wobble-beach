@@ -23,6 +23,7 @@ import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import type { PauseControl } from './online-control';
 import type { TickDeps } from './session';
+import type { ReplayRecorder } from './replay-recorder';
 
 /**
  * `idle` = no online match; `ended` = over or aborted, `endReason` says which. The three between are the net
@@ -140,6 +141,8 @@ export function createOnlineState(): OnlineState {
 export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
+  localRng: SeededRng | null;
+  replayRecorder: ReplayRecorder | null;
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
@@ -191,7 +194,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchIdentity: 0,
+    matchIdentity: 0, localRng: null, replayRecorder: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     botIdentities: [null, null], botsPrepared: false,

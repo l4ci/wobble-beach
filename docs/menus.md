@@ -2,6 +2,8 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
+Das Film-Symbol im Hauptmenü öffnet die [lokalen Replays](replays.md).
+
 ## Pausemenü
 
 Die Übersicht zeigt beide aktuellen Teilnehmer, Satzformat und effektives Tempo. Bei Bots steht die Schwierigkeit beim Namen. Online gelten die vereinbarten Raumregeln; im Turnier erscheinen die Teilnehmer der aktuellen Paarung. Diese Angaben lassen sich in der Pause nicht ändern. Auf schmalen Ansichten stehen Übersicht und Aktionen untereinander und lassen sich gemeinsam scrollen.

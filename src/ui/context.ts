@@ -14,6 +14,7 @@ import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
+import type { ReplayDoc } from '../storage/replay-codec';
 import type { RuleInputs } from '../config/rules';
 
 /**
@@ -149,6 +150,7 @@ export interface UiActions {
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;
+  openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
@@ -265,6 +267,7 @@ export interface AdminView { readonly allowed: boolean; readonly status: 'idle' 
 export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
 
 export interface UiContext {
+  replays: { list(): readonly ReplayDoc[]; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
   router: ScreenRouter;

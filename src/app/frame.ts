@@ -56,7 +56,10 @@ export function createFrame(d: FrameDeps) {
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
 
   function stepGame(): void {
-    if (S.mode === 'online' && S.online.phase === 'playing') { d.input.poll(); d.syncTiltUi(); }
+    // Observe pause/resume for device calibration even while replay simulation/sampling is held.
+    if ((S.mode === 'online' && S.online.phase === 'playing') || (S.mode !== 'online' && match.phase === 'paused')) {
+      d.input.poll(); d.syncTiltUi();
+    }
     G.tickGame(app, {
       rng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
