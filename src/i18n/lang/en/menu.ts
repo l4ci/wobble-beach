@@ -53,8 +53,6 @@ export const enMenu = {
   'menu.mode.onlineMatch': 'Online Match',
   'menu.mode.onlineSub': 'By code · LAN and internet',
 
-  'menu.pause.bestOf': 'Best of {n}',
-
   // match setup
   'menu.setup.settings': 'Settings',
   'menu.setup.game': 'Game',
@@ -151,7 +149,6 @@ export const enMenu = {
   // pause
   'menu.pause.title': 'PAUSED',
   'menu.pause.resume': 'RESUME',
-  'menu.pause.setup': 'Match setup',
   'menu.pause.settings': 'Settings',
   'menu.pause.giveUp': 'Give up',
   'menu.pause.endGame': 'End game',

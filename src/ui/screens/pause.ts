@@ -30,7 +30,7 @@ export const PAUSE_DEF: ScreenDef = { id: 'm-pause', group: 'menu', primary: 'p-
 
 export function overviewHtml(view: MatchOverview): string {
   const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${esc(p.color)}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
-  const sets = view.maxSets === 1 ? t('menu.setup.oneSet') : view.maxSets === 3 ? t('menu.setup.bo3') : view.maxSets === 5 ? t('menu.setup.bo5') : t('menu.pause.bestOf', { n: view.maxSets });
+  const sets = view.maxSets === 1 ? t('menu.setup.oneSet') : view.maxSets === 3 ? t('menu.setup.bo3') : view.maxSets === 5 ? t('menu.setup.bo5') : t('online.rule.bestOf', { n: view.maxSets });
   const speed = view.custom ? t('menu.setup.custom') : t(view.speedFactor === 1 ? 'menu.setup.speed.1' : 'menu.setup.speed.2');
   return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules"><div><dt>${esc(t('menu.setup.sets'))}</dt><dd>${esc(sets)}</dd></div><div><dt>${esc(t('menu.setup.speed'))}</dt><dd>${esc(speed)} · ${view.speedFactor}×</dd></div></dl>`;
 }
