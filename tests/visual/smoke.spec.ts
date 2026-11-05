@@ -114,8 +114,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  // Keep the three dock icons (including the hidden shop) independent of admin access.
-  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(3);
+  // Keep the three dock icons (including the hidden shop) independent of admin and account access.
+  await expect(dock.locator('button:not(#m-admin1):not(#m-account1) > svg')).toHaveCount(3);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
