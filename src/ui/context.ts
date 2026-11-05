@@ -14,6 +14,7 @@ import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
+import type { ReplayDoc } from '../storage/replay-codec';
 import type { RuleInputs } from '../config/rules';
 
 /**
@@ -39,6 +40,7 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
 
 /** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
 export interface SessionQuery {
+  readonly matchOverview: MatchOverview;
   inputSelection(id?: string | null): InputSelection;
   readonly phase: string;
   readonly menuMode: 'start' | 'pause';
@@ -55,6 +57,19 @@ export interface SessionQuery {
   blobColor(i: number): string;
   /** Raw bot identity from the prepared or active match (never generates). */
   botName(i: number): string;
+}
+
+/** Effective current-match facts; translation belongs to the screen render. */
+export interface MatchOverview {
+  readonly participants: readonly [MatchParticipant, MatchParticipant];
+  readonly maxSets: number;
+  readonly speedFactor: number;
+  readonly custom: boolean;
+}
+export interface MatchParticipant {
+  readonly name: string;
+  readonly color: string;
+  readonly difficulty: number | null;
 }
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
@@ -77,6 +92,8 @@ export interface OnlineView {
   readonly reconnectLeft: number;
   /** Whole seconds until the current pause automatically ends the match. */
   readonly pauseLeft: number;
+  /** Both sides are paused: the auto-end countdown is frozen at `pauseLeft`. */
+  readonly pauseHeld: boolean;
   /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
   readonly pauseBudgetLeft: readonly [number, number];
   readonly canEndPause: boolean;
@@ -102,7 +119,8 @@ export type ProfileFrom = 'step1' | 'step2' | 'tour';
 export interface OnlineActions {
   /** Opens a room with these rules; the code arrives in `query.online.conn.code`. */
   host(rules: RuleInputs): void;
-  join(code: string): void;
+  /** `viaLink`: the code came from a room link (`?room=CODE`), which the host's invite achievement counts; typing a code does not. */
+  join(code: string, viaLink?: boolean): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
   quick(): void;
   /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */
@@ -132,6 +150,7 @@ export interface UiActions {
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;
+  openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
@@ -211,7 +230,7 @@ export interface AccountView {
   readonly session: AccountSession | null;
   readonly pendingConfirmation: boolean;
   readonly busy: boolean;
-  readonly status: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
+  readonly status: 'idle' | 'sent' | 'error' | 'invalid-link' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
   readonly pendingDeletion?: boolean;
   readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
 }
@@ -248,6 +267,7 @@ export interface AdminView { readonly allowed: boolean; readonly status: 'idle' 
 export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
 
 export interface UiContext {
+  replays: { list(): readonly ReplayDoc[]; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
   router: ScreenRouter;

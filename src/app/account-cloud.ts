@@ -141,14 +141,16 @@ export function createAccountCloud(d: Deps): AccountCloud {
       const state = repo.state();
       if (state?.conflicts.length) { status = 'conflict'; return; }
       if (scope !== session.accountId || !state || !remote.device.linked || !remote.account) { status = 'choose'; return; }
-      if (state.dirty && remote.account.revision !== state.revision) {
+      // Selecting an unchanged account on another device advances only its revision.
+      // The stored base still permits our pending collection to use that newer CAS revision.
+      if (state.dirty && remote.account.revision !== state.revision && !collectionsEqual(state.base, remote.account.collection)) {
         if (collectionsEqual(state.collection, remote.account.collection)) {
           if (!(await repo.acknowledgePush(remote.account.collection, remote.account.revision, state.generation))) throw new LocalCommitError(); status = 'ready';
         } else status = 'conflict';
         return;
       }
       if (state.dirty) {
-        const result = versionOf(await call('', 'PUT', { collection: state.collection, revision: state.revision }));
+        const result = versionOf(await call('', 'PUT', { collection: state.collection, revision: remote.account.revision }));
         if (!valid(c, scope, epoch)) return;
         if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation))) throw new LocalCommitError();
         status = repo.state()?.dirty ? 'pending' : 'ready';

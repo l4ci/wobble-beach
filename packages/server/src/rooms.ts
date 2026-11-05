@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type ServerMsg, type SignalPayload, type SignalRole } from '@wobble/shared';
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type ServerMsg, type SignalLang, type SignalPayload, type SignalRole } from '@wobble/shared';
 
 /** One end of a connection, as the rooms see it. */
 export interface Member { send(msg: ServerMsg): void }
@@ -16,13 +16,17 @@ export interface RoomsOptions {
   onExpire?(members: Member[]): void;
 }
 
+/** What a link preview shows of a room: its host's name and UI language. */
+export interface RoomCard { name: string; lang: SignalLang }
+
 export type CreateResult = { code: string } | { error: 'bad-request' };
 export type JoinResult = { role: SignalRole } | { error: 'not-found' | 'full' | 'bad-request' };
 
 export type QuickResult = { code: string; role: SignalRole; waiting: boolean } | { error: 'bad-request' | 'queue-full' };
 
 export interface Rooms {
-  create(member: Member): CreateResult;
+  /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. */
+  create(member: Member, card?: RoomCard): CreateResult;
   /** Takes the free role: guest, or host when the host has left. */
   join(code: string, member: Member): JoinResult;
   /**
@@ -31,6 +35,8 @@ export interface Rooms {
    * list when it fills, empties or expires.
    */
   quick(member: Member, build: string): QuickResult;
+  /** The card of the live code room `code`, or null when it is unknown, expired, a quick-match room or has no card. Never extends the room's life. */
+  card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
   relay(from: Member, data: SignalPayload): boolean;
   /** Removes `member`; the one left behind hears `peer-left`. A room left empty is dropped. */
@@ -40,7 +46,7 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { host: Member | null; guest: Member | null; lastActivity: number; /** Build id this room is listed under in the quick queue. */ listed?: string }
+interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Build id this room is listed under in the quick queue. */ listed?: string }
 
 const MAX_CODE_TRIES = 64;
 
@@ -65,12 +71,12 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   const other = (room: Room, m: Member) => (room.host === m ? room.guest : room.host);
 
   const self: Rooms = {
-    create(member) {
+    create(member, card) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const code = newCode();
       if (!code) return { error: 'bad-request' };
-      rooms.set(code, { host: member, guest: null, lastActivity: now() });
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), card });
       roomOf.set(member, code);
       return { code };
     },
@@ -110,6 +116,10 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       roomOf.set(member, code);
       queue.set(build, code);
       return { code, role: 'host', waiting: true };
+    },
+    card(code) {
+      self.sweep();
+      return rooms.get(code)?.card ?? null;
     },
     relay(from, data) {
       const room = rooms.get(roomOf.get(from) ?? '');

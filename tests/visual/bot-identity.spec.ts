@@ -72,10 +72,9 @@ for (const mode of ['bot', 'bots'] as const) {
     expect(paintedText).toContain('(Schwer)');
     await page.screenshot({ path: info.outputPath(`${mode}-hud.png`) });
     await page.keyboard.press('Escape');
-    await page.click('#p-setup');
-    await expect(page.locator('#m-vs')).toContainText('(Schwer)');
+    await expect(page.locator('#p-overview')).toContainText('Schwer');
     expect(await looks()).toEqual(initial);
-    await page.click('#m-play');
+    await page.click('#p-resume');
     await page.keyboard.press('Escape');
     await page.click('#settings-button');
     await page.locator('#c-purist .chip').nth(1).click();
@@ -87,10 +86,9 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.locator('#c-purist .chip').first().click();
     expect(await looks()).toEqual(initial);
     await page.click('#m-settings-back');
-    await page.click('#p-setup');
-    await expect(page.locator('#m-vs')).toContainText('(Hard)');
-    for (const bot of initial.filter(b => b.name !== null)) await expect(page.locator('#m-vs')).toContainText(bot.name!);
-    await page.click('#m-play');
+    await expect(page.locator('#p-overview')).toContainText('Hard');
+    for (const bot of initial.filter(b => b.name !== null)) await expect(page.locator('#p-overview')).toContainText(bot.name!);
+    await page.click('#p-resume');
     expect(await looks()).toEqual(initial);
     expect(errors).toEqual([]);
   });

@@ -30,6 +30,7 @@ export const deMenu = {
   'menu.main.inventory': 'Inventar',
   'menu.main.inventoryLockedTitle': 'Inventar: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
+  'menu.main.replays': 'Replays',
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Erfolge',
 
@@ -147,7 +148,6 @@ export const deMenu = {
   // Pause
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
-  'menu.pause.setup': 'Match-Setup',
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.giveUp': 'Aufgeben',
   'menu.pause.endGame': 'Spiel beenden',
@@ -178,5 +178,6 @@ export const deMenu = {
   'menu.help.touch.two': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen',
   'menu.help.touch.tilt': 'Gerät kippen = laufen · Tippen = Springen · Neu ausrichten unter Einstellungen',
   'menu.help.touch.soloStick': 'Linke Hälfte: Finger auflegen & ziehen = Stick, nach oben = Springen · Rechte Hälfte: Tippen = Springen',
+  'menu.help.touch.soloStickFloat': 'Überall Finger auflegen & ziehen = Stick, nach oben ziehen = Springen · Zweiter Finger: Tippen = Springen',
   'menu.help.touch.solo': 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen',
 } as const;

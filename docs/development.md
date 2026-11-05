@@ -26,3 +26,7 @@ tests/visual/              Playwright: Pixel-Vergleich legacy vs. build, Smoke-S
 tests/fixtures/            Golden-Fixtures und Skripte zu ihrer Erzeugung
 legacy/                    Originaldatei (eingefroren, Referenz)
 ```
+
+## WebRTC-Engine-Test
+
+`pnpm test:engines` prüft unter anderem zwei Browser-Kontexte über WebRTC gegen ein Node-Replay. Beide Peers müssen alle Ticks ohne Desync beenden und exakt die Node-Checksumme erreichen. Als ICE-Pair-Typen sind `host` und `srflx` erlaubt; andere Typen, einschließlich TURN (`relay`), schlagen mit dem erkannten Typ in der Fehlermeldung fehl.

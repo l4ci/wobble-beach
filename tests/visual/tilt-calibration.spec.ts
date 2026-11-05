@@ -6,7 +6,10 @@ const copy = {
   en: { label: 'Recalibrate tilt', help: 'Your current holding angle becomes the neutral center.', permission: 'Enable tilt controls and allow sensor access first.', done: 'Tilt recalibrated.' },
 };
 
-async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'absent' = 'granted'): Promise<void> {
+const tiltChip = (page: Page) => page.locator('#c-devs').getByRole('button', { name: /Neigung|Tilt/ });
+
+/** Settings shows the tilt rows only while tilt is the selected input, so select it unless the case tests that step. */
+async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'absent' = 'granted', selectTilt = permission === 'granted'): Promise<void> {
   await page.addInitScript(permission => {
     class OrientationEvent extends Event {}
     if (permission !== 'granted') Object.assign(OrientationEvent, { requestPermission: async () => permission === 'denied' ? 'denied' : 'granted' });
@@ -16,6 +19,7 @@ async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'a
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.fill('#ob-name', 'Calibration'); await page.click('#ob-go');
   await page.click('#settings-button');
+  if (selectTilt) await tiltChip(page).tap();
 }
 
 for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang}`, () => {
@@ -43,6 +47,24 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     }
   });
 
+  test('switching input shows and hides the tilt rows immediately @mobile', async ({ page }) => {
+    await boot(page);
+    await expect(page.locator('#settings-tilt')).toBeVisible();
+    await expect(page.locator('#settings-tilt-calibration')).toBeVisible();
+    await page.locator('#c-devs').getByRole('button', { name: /Touch/ }).tap();
+    await expect(page.locator('#settings-tilt')).toBeHidden();
+    await expect(page.locator('#settings-tilt-calibration')).toBeHidden();
+  });
+
+  test('sensitivity number sits right of the slider on one line @mobile', async ({ page }) => {
+    await boot(page);
+    const slider = await page.locator('#settings-tilt-slider').boundingBox();
+    const number = await page.locator('#settings-tilt input[type=number]').boundingBox();
+    expect(slider && number).toBeTruthy();
+    expect(number!.x).toBeGreaterThanOrEqual(slider!.x + slider!.width - 1);
+    expect(Math.abs((number!.y + number!.height / 2) - (slider!.y + slider!.height / 2))).toBeLessThan(4);
+  });
+
   for (const permission of ['needed', 'denied', 'absent'] as const) test(`calibration is not actionable when tilt is ${permission} @mobile`, async ({ page }) => {
     await boot(page, permission);
     const action = page.locator('#settings-tilt-calibrate');
@@ -50,13 +72,15 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
       await expect(page.locator('#settings-tilt-calibration')).toHaveJSProperty('hidden', true);
       await expect(action).not.toBeVisible();
     } else {
-      if (permission === 'denied') await page.locator('#c-devs').getByRole('button', { name: /Neigung|Tilt/ }).tap();
-      await expect(action).toBeDisabled();
-      await expect(page.locator('#settings-tilt-permission')).toBeVisible();
-      await expect(page.locator('#settings-tilt-permission')).toHaveText(copy[lang].permission);
-      await expect(page.locator('#settings-tilt-status')).toBeEmpty();
-      if (permission === 'needed') {
-        await page.locator('#c-devs').getByRole('button', { name: /Neigung|Tilt/ }).tap();
+      // Tilt is not selected yet: no sensitivity row, no calibration block.
+      await expect(page.locator('#settings-tilt')).toHaveJSProperty('hidden', true);
+      await expect(page.locator('#settings-tilt-calibration')).toHaveJSProperty('hidden', true);
+      await tiltChip(page).tap();
+      if (permission === 'denied') {
+        // A denied request never commits the selection, so the rows stay hidden.
+        await expect(page.locator('#settings-tilt-calibration')).toHaveJSProperty('hidden', true);
+      } else {
+        await expect(page.locator('#settings-tilt')).toBeVisible();
         await expect(action).toBeEnabled();
         await expect(page.locator('#settings-tilt-permission')).toHaveJSProperty('hidden', true);
       }
@@ -69,7 +93,6 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     });
     await page.addInitScript({ path: 'tests/visual/determinism.js' });
     await boot(page);
-    await page.locator('#c-devs').getByRole('button', { name: /Neigung|Tilt/ }).tap();
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await page.click('#m-play');
     await page.evaluate(() => window.__tick(220));

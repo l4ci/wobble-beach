@@ -62,6 +62,7 @@ export const enData = {
   'ach.bo3.name': 'Best-of-3 wins', 'ach.bo3.t0': 'Set King', 'ach.bo3.t1': 'Set Emperor', 'ach.bo3.t2': 'Set God',
   'ach.clean.name': 'Wins without a four-touch fault', 'ach.clean.t0': 'Cool Head', 'ach.clean.t1': 'Ice Cold', 'ach.clean.t2': 'Absolute Zero',
   'ach.tours.name': 'Tournament wins', 'ach.tours.t0': 'Tournament Winner', 'ach.tours.t1': 'Serial Winner', 'ach.tours.t2': 'Dynasty',
+  'ach.invites.name': 'Friends who joined through your link', 'ach.invites.t0': 'Good Host',
   'ach.sun.name': 'Clicked the sun ten times', 'ach.sun.t0': 'Sunburn',
   'ach.turtle.name': 'Tapped the turtle', 'ach.turtle.t0': 'Slow and Steady',
   'ach.fish.name': 'Tapped the jumping fish', 'ach.fish.t0': 'Gone Fishing',

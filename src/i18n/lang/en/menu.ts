@@ -32,6 +32,7 @@ export const enMenu = {
   'menu.main.inventory': 'Inventory',
   'menu.main.inventoryLockedTitle': 'Inventory: create a profile first',
   'menu.main.inventoryLockedToast': 'Inventory: create a profile first.',
+  'menu.main.replays': 'Replays',
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Achievements',
 
@@ -149,7 +150,6 @@ export const enMenu = {
   // pause
   'menu.pause.title': 'PAUSED',
   'menu.pause.resume': 'RESUME',
-  'menu.pause.setup': 'Match setup',
   'menu.pause.settings': 'Settings',
   'menu.pause.giveUp': 'Give up',
   'menu.pause.endGame': 'End game',
@@ -180,5 +180,6 @@ export const enMenu = {
   'menu.help.touch.two': 'Left half = P1, right half = P2: drag a finger = run · second finger or quick tap = jump',
   'menu.help.touch.tilt': 'Tilt the device = run · Tap = jump · Recalibrate in Settings',
   'menu.help.touch.soloStick': 'Left half: touch & drag = stick, up = jump · Right half: tap = jump',
+  'menu.help.touch.soloStickFloat': 'Touch anywhere & drag = stick, drag up = jump · Second finger: tap = jump',
   'menu.help.touch.solo': 'Left half: touch & drag = stick · Right half: tap = jump',
 } as const satisfies Record<keyof typeof deMenu, Msg>;

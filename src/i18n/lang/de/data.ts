@@ -109,6 +109,8 @@ export const deData = {
   'ach.tours.t0': 'Turniersieger',
   'ach.tours.t1': 'Seriensieger',
   'ach.tours.t2': 'Dynastie',
+  'ach.invites.name': 'Freunde, die über deinen Link beigetreten sind',
+  'ach.invites.t0': 'Gastgeber',
   'ach.sun.name': 'Zehnmal in die Sonne geklickt',
   'ach.sun.t0': 'Sonnenbrand',
   'ach.turtle.name': 'Die Schildkröte angetippt',

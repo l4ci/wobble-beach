@@ -7,7 +7,7 @@ import { statusModel } from '../../../src/ui/screens/online-status';
 
 const view = (custom: boolean, changes: Partial<OnlineView> = {}): OnlineView => ({
   side: 1, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: custom } },
-  cosmetics: [{ name: 'Host', color: 'Orange' }, { name: 'Guest', color: 'Blau' }], phase: 'ended', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
+  cosmetics: [{ name: 'Host', color: 'Orange' }, { name: 'Guest', color: 'Blau' }], phase: 'ended', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   conn: { phase: 'found', role: 'guest', code: 'K7QD', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
   ...changes,
 });

@@ -44,6 +44,8 @@ export interface FrameDeps {
   renderOnlineOverlays(): void;
   /** Visible toolbar bounds in app-local CSS pixels, cached by the UI adapter. */
   hudObstruction?(): Scene['hudObstruction'];
+  /** Desktop mit Maus: kompaktes HUD (#280). Fehlt der Hook, bleibt die volle Größe. */
+  compactDesktop?(): boolean;
   ctx: CanvasRenderingContext2D;
   now?: () => number;
 }
@@ -54,7 +56,10 @@ export function createFrame(d: FrameDeps) {
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
 
   function stepGame(): void {
-    if (S.mode === 'online' && S.online.phase === 'playing') { d.input.poll(); d.syncTiltUi(); }
+    // Observe pause/resume for device calibration even while replay simulation/sampling is held.
+    if ((S.mode === 'online' && S.online.phase === 'playing') || (S.mode !== 'online' && match.phase === 'paused')) {
+      d.input.poll(); d.syncTiltUi();
+    }
     G.tickGame(app, {
       rng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
@@ -78,7 +83,7 @@ export function createFrame(d: FrameDeps) {
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },
-      hud, hudObstruction: d.hudObstruction?.(),
+      hud, hudObstruction: d.hudObstruction?.(), compactDesktop: d.compactDesktop?.() ?? false,
       names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
     };

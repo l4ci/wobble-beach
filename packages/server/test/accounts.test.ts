@@ -87,6 +87,22 @@ describe('223 email login and server role',()=>{
     expect((await f.confirm(undefined,a.cookie)).statusCode).toBe(401);
     expect((await f.app.inject({url:'/account',headers:{cookie:a.cookie}})).statusCode).toBe(200);await f.app.close();
   });
+  it.each([false,true])('333 rejects used and default-TTL-expired links with the same error (live session %s)',async signedIn=>{
+    const f=await fixture();
+    try {
+      expect(loadAuthPolicy({}).loginTtlMs).toBe(900000);
+      const a=await f.login();const used=f.mails.at(-1)!.token;
+      const cookie=signedIn?a.cookie:undefined;
+      const replay=await f.confirm(used,cookie);
+      expect(replay.statusCode).toBe(401);expect(replay.json()).toEqual({error:'invalid-link'});
+      expect(replay.headers['set-cookie']).toBeUndefined();
+      await f.request();f.advance(900000);
+      const expired=await f.confirm(undefined,cookie);
+      expect(expired.statusCode).toBe(401);expect(expired.json()).toEqual({error:'invalid-link'});
+      expect(expired.headers['set-cookie']).toBeUndefined();
+      expect((await f.app.inject({url:'/account',headers:cookie?{cookie}:{}})).statusCode).toBe(signedIn?200:401);
+    } finally {await f.app.close();}
+  });
   it('charges unknown session reads to the shared IP budget',async()=>{
     const f=await fixture({AUTH_SESSION_PER_IP:'2'});
     expect((await f.app.inject({url:'/account'})).statusCode).toBe(401);

@@ -1,5 +1,7 @@
 export const enAccount = {
   "account.title": "Account",
+  "account.dock.signedIn": "Account · logged in",
+  "account.dock.signedOut": "Account · not logged in",
   "account.guest": "An account is optional. You can keep playing as a guest at any time.",
   "account.anonymous": "You are playing as a guest.",
   "account.player": "Signed in · Account {id} · Player",
@@ -13,6 +15,7 @@ export const enAccount = {
   "account.busy": "Please wait …",
   "account.sent": "Link requested. Check your email inbox.",
   "account.error": "That did not work. Try again or request a new link.",
+  "account.invalid-link": "This sign-in link has expired or was already used. Request a new link.",
   "account.unavailable": "The account service is currently unavailable. You can keep playing as a guest.",
   "account.rate-limited": "Too many attempts. Please wait a little and try again.",
   "account.save.title": "Shared save",

@@ -1,18 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountModel, mountAccount, snapshotTitle } from '../../../src/ui/screens/account';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang } from '../../../src/i18n';
 import type { AccountView, UiContext } from '../../../src/ui/context';
-
-describe('223 optional account entry', () => {
-  it('settings offers the configured account action', () => {
-    const settings = readFileSync('src/ui/screens/settings.ts', 'utf8');
-    expect(settings).toContain('m-settings-account');
-    expect(settings).toContain('ctx.account');
-  });
-});
 
 // Screen behavior uses the same small DOM seam as other screen unit tests.
 
@@ -46,12 +37,11 @@ function context(view: AccountView = guest) {
 }
 
 describe('223 account card', () => {
-  it('opens from settings only when the API is configured, preserving absent-API markup', () => {
+  it('does not inject an account entry into settings, with or without the API', () => {
     for (const enabled of [false, true]) {
       const d = dom(); const c = context({ ...guest, enabled });
       mountSettings(d.root, c.ctx);
-      expect(d.nodes.has('m-settings-account')).toBe(enabled);
-      if (enabled) { d.get('m-settings-account').fire('click'); expect(c.open).toHaveBeenCalledOnce(); }
+      expect(d.nodes.has('m-settings-account')).toBe(false);
     }
   });
   it('reads the session when shown, and confirms only after the user presses the confirm button', () => {
@@ -91,8 +81,18 @@ describe('223 account card', () => {
     expect(d.get('account-logout').hidden).toBe(false);
     d.get('account-logout').fire('click'); expect(c.actions.logout).toHaveBeenCalledOnce();
   });
-  it('keeps requesting a fresh link available after an expired confirmation', () => {
-    expect(accountModel({ ...guest, pendingConfirmation: true, status: 'error' })).toMatchObject({ showForm: true, showConfirm: true });
+  it.each(['de', 'en'] as const)('shows rejected-link feedback and fresh-link recovery even with a live session in %s', lang => {
+    setLang(lang);
+    for (const session of [null, { accountId: 'a1', isAdmin: false, csrfToken: 'c' }]) {
+      const d = dom(); const c = context({ ...guest, session, status: 'invalid-link' });
+      mountAccount(d.root, c.ctx, () => {}).render();
+      expect(d.get('account-status').textContent).toBe(lang === 'en'
+        ? 'This sign-in link has expired or was already used. Request a new link.'
+        : 'Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet. Fordere einen neuen Link an.');
+      expect(d.get('account-form').hidden).toBe(false);
+      expect(d.get('account-confirmation').hidden).toBe(true);
+      expect(d.get('account-identity').textContent).toContain(session ? 'a1' : lang === 'en' ? 'guest' : 'Gast');
+    }
   });
   it.each(['de', 'en'] as const)('translates status and server role in %s', lang => {
     setLang(lang);

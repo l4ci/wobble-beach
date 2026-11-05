@@ -141,8 +141,8 @@ test.describe('tournament permission', () => {
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await page.click('#t-start');
     if (stage === 'paused') {
-      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-setup');
-      return page.locator('#c-dev1');
+      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#settings-button');
+      return page.locator('#c-settings-dev1');
     }
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-players > .slot').first().locator(':scope > .chips').last();
   }
@@ -162,9 +162,13 @@ test.describe('tournament permission', () => {
       await answer(page, 'granted');
       await expect(picker.getByRole('button', { name: /Neigung/ })).toHaveClass(/\bon\b/);
       await expect.poll(() => tourDevices(page)).toContain('tilt');
-      if (stage === 'paused') await page.click('#m-play');
+      if (stage === 'paused') { await page.click('#m-settings-back'); await page.click('#p-resume'); }
       else {
-        if (stage === 'setup') await page.click('#t-start');
+        if (stage === 'setup') {
+          // Reverse the three seeds so the selected first player plays instead of receiving the bye.
+          await page.evaluate(() => { Math.random = () => 0.25; });
+          await page.click('#t-start');
+        }
         await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
         await page.click('#t-go');
       }
@@ -184,7 +188,8 @@ test.describe('tournament permission', () => {
     test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
       await picker.getByRole('button', { name: /Neigung/ }).click();
-      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-play' : '#t-go');
+      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-settings-back' : '#t-go');
+      if (stage === 'paused') await page.click('#p-resume');
       await answer(page, 'granted');
       await expect.poll(() => tourDevices(page)).not.toContain('tilt');
       if (stage === 'setup') await page.click('#t-go');
@@ -192,15 +197,15 @@ test.describe('tournament permission', () => {
     });
   }
 
-  test('solo paused setup ignores a grant after resuming @mobile', async ({ page }) => {
+  test('solo paused Settings ignores a grant after resuming @mobile', async ({ page }) => {
     await boot(page);
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
     await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
-    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-setup');
-    await tilt(page, 'c-dev1').click();
-    await expect(touch(page, 'c-dev1')).toHaveAttribute('aria-pressed', 'true');
-    await page.click('#m-play'); await answer(page, 'granted');
+    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#settings-button');
+    await tilt(page, 'c-devs').click();
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await page.click('#m-settings-back'); await page.click('#p-resume'); await answer(page, 'granted');
     await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
     await expect.poll(() => saved(page)).toEqual(['touch']);
   });

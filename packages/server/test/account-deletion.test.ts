@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
@@ -40,12 +40,14 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('purges all linked devices, sessions, recovery snapshots and every unused precreation/login/reauth link',async()=>{
   const f=await fixture();try{
+   expect((await f.app.inject({method:'PUT',url:'/account/replays/replay',headers:f.headers,payload:{names:['A','B']}})).statusCode).toBe(204);
+   const replayCleanup=vi.spyOn(f.store.replays,'deleteAllForAccount');
    await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
    const second=await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
    await f.app.inject({method:'POST',url:'/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));
    await f.request();const unused=f.links.at(-1)!.link.split('=')[1];const extra=await f.link();const d=await f.link();
-   expect((await f.remove(d.token)).statusCode).toBe(204);
+   expect((await f.remove(d.token)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);
    for(const authorization of ['Bearer device-one','Bearer device-two'])for(const [method,url,payload]of [['GET','/sync',undefined],['POST','/sync',{docs:collection(4)}],['GET','/account/saves',undefined],['POST','/devices',undefined],['POST','/account/delete',{token:d.token,confirm:true}]] as const){
     const r=await f.app.inject({method,url,headers:{...f.headers,authorization},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});
    }

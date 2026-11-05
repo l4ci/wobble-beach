@@ -17,6 +17,25 @@ export interface MatchResult {
   hour: number;
 }
 
+/** Guests remembered for the invite achievement; more than the highest threshold, bounded so the stats doc stays small. */
+export const LINK_JOIN_CAP = 16;
+
+/** Remembers a link-joined guest by its invite hash. A known hash changes nothing; past the cap the oldest drops. */
+export function recordLinkJoin(st: ProfileStats, hash: string): void {
+  const joins = st.linkJoins ??= [];
+  if (joins.includes(hash)) return;
+  joins.push(hash);
+  if (joins.length > LINK_JOIN_CAP) joins.splice(0, joins.length - LINK_JOIN_CAP);
+}
+
+/**
+ * Union of two devices' join sets, `older` first: a hash keeps the age of its first appearance (like `recordLinkJoin`, a
+ * repeat does not refresh it) and past the cap the oldest drop. Pure; absent sets count as empty.
+ */
+export function mergeLinkJoins(older: readonly string[] | undefined, newer: readonly string[] | undefined): string[] {
+  return [...new Set([...(older ?? []), ...(newer ?? [])])].slice(-LINK_JOIN_CAP);
+}
+
 export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
   st.secret = st.secret || {};
   st.secret[key] = (st.secret[key] || 0) + n;

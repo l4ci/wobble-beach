@@ -42,6 +42,7 @@ export const ACH: readonly AchievementDef[] = [
   def('bo3', '🥇', [1, 10, 50], (st) => st.bo3Wins),
   def('clean', '🧊', [1, 25, 100], (st) => st.cleanWins),
   def('tours', '🏆', [1, 5, 20], (st) => st.tournamentWins),
+  def('invites', '🤝', [5], (st) => (st.linkJoins || []).length),
   // Versteckte Erfolge: erscheinen erst nach dem Freischalten
   def('sun', '🕶', [10], (st) => (st.secret || {}).sun || 0, { hidden: true }),
   def('turtle', '🐢', [1], (st) => (st.secret || {}).turtle || 0, { hidden: true }),

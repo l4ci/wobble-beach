@@ -62,6 +62,7 @@ export const deOnline = {
   'online.pause.remote': 'Gegner pausiert ({why})',
   'online.pause.local': 'Du pausierst',
   'online.pause.countdown': 'Automatisches Ende in {n} s',
+  'online.pause.held': 'Automatisches Ende pausiert, solange beide pausieren ({n} s)',
   'online.pause.remaining': 'Dein Pausenkonto: {n} s',
   'online.pause.end': 'Match beenden und gewinnen',
   'online.pause.focus': 'Fenster verlassen',

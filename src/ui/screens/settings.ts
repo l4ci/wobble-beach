@@ -1,4 +1,7 @@
-import { inputSelectionChips } from '../components/input-selection';
+import { effectiveInputs } from '../../profile/input-selection';
+import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
+import { deviceOptions } from '../components/device-options';
+import { canAssignInput } from '../../profile/player-slots';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
@@ -17,6 +20,11 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
         <div class="label" data-i18n="screens.common.input"></div>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
+        <div id="settings-player-inputs" hidden>
+          <div class="row"><span class="rl" id="l-settings-dev1"></span><span class="chips" id="c-settings-dev1" role="group" aria-labelledby="l-settings-dev1"></span></div>
+          <div class="row"><span class="rl" id="l-settings-dev2"></span><span class="chips" id="c-settings-dev2" role="group" aria-labelledby="l-settings-dev2"></span></div>
+        </div>
+        <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div id="settings-tilt"></div>
         <div id="settings-tilt-calibration" hidden>
           <div class="row"><button id="settings-tilt-calibrate" type="button" class="btn" aria-describedby="settings-tilt-help" data-i18n="screens.settings.tiltRecalibrate"></button></div>
@@ -35,7 +43,6 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="label" data-i18n="screens.settings.sound"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.sound"></span><span class="chips" id="c-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" data-i18n="screens.settings.haptics"></span><span class="chips" id="c-vib"></span></div>
-        <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div class="row" id="r-tf"><span class="rl" data-i18n="screens.settings.touchFixed"></span><span class="chips" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
       </div>
@@ -56,10 +63,6 @@ export interface SettingsHandle extends ScreenHandle {
 export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  if (ctx.account?.view.enabled) {
-    el.querySelector('.actions')!.insertAdjacentHTML('afterbegin', '<button id="m-settings-account" data-i18n="account.title"></button>');
-    $('m-settings-account').addEventListener('click', () => ctx.account?.open());
-  }
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
@@ -75,21 +78,42 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
-    // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
+    // During a paused two-human match, edit the active slots rather than the global profile.
+    const participants = settingsFrom?.kind === 'pause' && ctx.query.twoHumans();
     $('s-input').style.display = '';
-    $('r-settings-device').hidden = false;
-    sensitivity.render();
-    $('settings-tilt-calibration').hidden = !ctx.hasTilt;
+    $('r-settings-device').hidden = participants;
+    $('settings-player-inputs').hidden = !participants;
+    const inputs = participants ? s.devs : effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
+    const tiltSelected = inputs.includes('tilt');
+    sensitivity.render(tiltSelected);
+    $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;
     $('settings-tilt-status').textContent = '';
-    const profile = s.profile;
-    inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
+    if (participants) {
+      const target = settingsFrom, mode = s.mode, match = s.tour.cur;
+      const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
+      for (const side of [0, 1] as const) {
+        const profile = ctx.query.profileAt(side);
+        $('l-settings-dev' + (side + 1)).textContent = ctx.query.matchOverview.participants[side].name;
+        const options = deviceOptions(ctx, side).map(o => ({ ...o, disabled: o.disabled || !canAssignInput(o.value, s.devs[1 - side], env()) }));
+        deviceSelectionChips($('c-settings-dev' + (side + 1)), ctx, options, s.devs[side], v => {
+          if (v === 'auto' || !canAssignInput(v, s.devs[1 - side], env())) return;
+          s.devs[side] = v;
+          if (mode === 'tournament' && match) (side === 0 ? match.a : match.b).device = v;
+          a.saveSettings(); renderSettings();
+        }, () => !el.hidden && settingsFrom === target && s.mode === mode && ctx.query.profileAt(side) === profile
+          && (mode !== 'tournament' || s.tour.cur === match));
+      }
+    } else {
+      const profile = s.profile;
+      inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
+    }
     chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));
     chips($('c-sound'), [{ value: false, label: t('screens.settings.sound.on') }, { value: true, label: t('screens.settings.sound.off') }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
     chips($('c-vib'), [{ value: true, label: t('screens.settings.vib.on') }, { value: false, label: t('screens.common.off') }], s.vibration, v => s.vibration = v);
-    $('r-tj').style.display = ctx.hasCoarse ? '' : 'none';   // nur auf Geräten mit Touch
+    $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // nur auf Geräten mit Touch und nur bei gewähltem Touch
     chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
     for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // wie r-tj: nur auf Geräten mit Touch
     chips<boolean>($('c-tf'), [{ value: true, label: t('screens.settings.touch.on') }, { value: false, label: t('screens.common.off') }], s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); });
