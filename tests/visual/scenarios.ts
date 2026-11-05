@@ -314,7 +314,12 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, '2p');
       await tick(page, 100);
       await page.evaluate((type) => {
-        window.__wbDebug!.spawnGimmick(type, 500);
+        const api = window.__wbDebug!;
+        api.spawnGimmick(type, type === 'santa' ? 650 : 500);
+        const gimmicks = api.gimmicks();
+        // Show the fully visible vignette rather than its brief entrance fade.
+        gimmicks.find(g => g.type === type)!.t = 160;
+        api.setGimmicks(gimmicks);
         document.getElementById('ctrlhint')?.remove();
       }, type);
       await tick(page, 20);
@@ -326,7 +331,7 @@ export const SCENARIOS: Scenario[] = [
       await startMatch(page, '2p');
       await tick(page, 100);
       await page.evaluate(() => {
-        window.__wbDebug!.spawnGimmick('santa', 450);
+        window.__wbDebug!.spawnGimmick('santa', 650);
         window.__wbDebug!.spawnGimmick('snowman', 550);
         document.getElementById('ctrlhint')?.remove();
       });
