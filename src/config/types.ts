@@ -67,6 +67,8 @@ export interface ProfileStats {
   inviteToken?: string;
   /** Hashes of guests that joined through this profile's room link, oldest first, capped (profile/stats `LINK_JOIN_CAP`). */
   linkJoins?: string[];
+  /** Consecutive bot/online match wins that pay a reward multiplier; absent until the first eligible result, read as 0. Never counts local games or sets. */
+  rewardStreak?: number;
 }
 
 export interface Profile {

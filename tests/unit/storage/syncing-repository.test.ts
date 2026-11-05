@@ -2101,6 +2101,16 @@ describe('SyncingRepository link-join union', () => {
   const joins = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `h${from + i}`);
   const withJoins = (games: number, linkJoins: string[]) => ({ ...newProfileStats(), games, linkJoins });
 
+  it('297 the union keeps the winner\'s reward streak together with its gold and xp', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', { ...withJoins(1, ['a']), rewardStreak: 2, gold: 40, xp: 200 });
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: { ...withJoins(7, ['b']), rewardStreak: 5, gold: 90, xp: 500 }, updatedAt: env.now + 5000 });
+    await repo.start();
+    expect(await repo.loadStats('p1')).toMatchObject({ rewardStreak: 5, gold: 90, xp: 500, linkJoins: ['a', 'b'] });
+  });
+
   it('a pulled newer stats doc keeps the local-only joins, unions them and pushes the result', async () => {
     const { repo, inner, transport, env } = setup();
     await inner.saveProfiles([profile('p1')], 'p1');
