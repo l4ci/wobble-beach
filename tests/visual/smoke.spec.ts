@@ -526,6 +526,13 @@ for (const available of [true, false]) {
     await page.fill('#ob-name', 'Tilt');
     await page.click('#ob-go');
     await page.click('#settings-button');
+    // Settings shows the tilt row only while tilt is the selected input.
+    const tiltChip = page.locator('#c-devs').getByRole('button', { name: /Neigung/ });
+    if (available) {
+      await expect(tiltSlider(page)).toHaveCount(0);
+      await tiltChip.click();
+      await expect(tiltChip).toHaveAttribute('aria-pressed', 'true');
+    }
     await check('6');
     if (available) {
       await tiltNumber(page).fill('8');
