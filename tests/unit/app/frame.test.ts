@@ -12,6 +12,7 @@ import { IDLE_FRAME } from '../../../src/net/lockstep';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { handChannel } from '../net/fake-channel';
 import type { ColorName } from '../../../src/data/colors';
+import type { SeasonId } from '../../../src/data/seasons';
 import { normProfile } from '../../../src/storage/profile-codec';
 import { applyColors } from '../../../src/game/session';
 
@@ -38,6 +39,27 @@ it('reads live injected seasons for cosmetic spawns without changing the match R
     return { rng: rng.state(), match: s.match };
   };
   expect(run(true)).toEqual(run(false));
+});
+
+it.each([
+  ['newYear', false, 5, 'fireworks', 'rocket'],
+  ['midsummer', true, 0, 'fireflies', 'bats'],
+] as const)('passes reduced-motion preferences into %s selection', (season: SeasonId, night, index, ordinary, reduced) => {
+  const app = createAppState({ rng: seededRng(8), ballStyleCount: 1 });
+  const s = app.session;
+  s.match.phase = 'paused'; s.daytime = night ? 'night' : 'noon';
+  s.fx.gimmicks = true; s.fx.sea = true;
+  let reduce = false;
+  const frame = createFrame({ app, fxRng: { next: () => (index + 0.5) / 21 }, seasons: () => [season], reducedMotion: () => reduce,
+    ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  for (const [preference, expected] of [[false, ordinary], [true, reduced]] as const) {
+    reduce = preference; s.fxState.gimmicks.length = 0;
+    s.fxState.nextGimmick = 0; frame.step();
+    expect(s.fxState.gimmicks.map(g => g.type)).toEqual([expected]);
+  }
 });
 
 it('uses the effective daytime for subsequent automatic decorations without resetting existing ones', () => {
