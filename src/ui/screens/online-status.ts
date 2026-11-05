@@ -39,8 +39,8 @@ export function roomLink(loc: Pick<Location, 'origin' | 'pathname'>, rawCode: st
   const code = rawCode.toUpperCase();
   if (!isCompleteCode(code)) return null;
   // Preserve custom index.html mounts used by embedded hosts and built-app harnesses.
-  const path = loc.pathname === '/' || /^\/(de|en)\/(?:index\.html)?$/.test(loc.pathname)
-    ? `/${getLang()}/` : loc.pathname;
+  const path = loc.pathname === '/' || /^\/(de|en)\/index\.html$/.test(loc.pathname)
+    ? `/${getLang()}/` : loc.pathname.replace(/\/(de|en)\/$/, `/${getLang()}/`);
   return `${loc.origin}${path}?room=${code}#/play/online`;
 }
 
