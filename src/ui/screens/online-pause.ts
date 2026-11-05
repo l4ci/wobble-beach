@@ -11,7 +11,7 @@ export function pauseNote(mode: string, v: OnlineView): string {
   const notes = [];
   if (v.phase === 'paused-local') notes.push(t('online.pause.local'));
   if (v.pauseRemote) notes.push(t('online.pause.remote', { why: t(v.pauseRemote === 'focus' ? 'online.pause.focus' : 'online.pause.menu') }));
-  notes.push(t('online.pause.countdown', { n: v.pauseLeft }));
+  notes.push(t(v.pauseHeld ? 'online.pause.held' : 'online.pause.countdown', { n: v.pauseLeft }));
   notes.push(t('online.pause.remaining', { n: v.pauseBudgetLeft[v.side === 0 ? 0 : 1] }));
   return notes.join(' · ');
 }

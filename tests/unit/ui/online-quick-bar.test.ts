@@ -5,7 +5,7 @@ import { quickBarModel } from '../../../src/ui/screens/online-quick-bar';
 
 const view = (over: Partial<OnlineView['conn']> = {}, names: [string, string] = ['Ann', 'Ben']): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: names[0], color: 'Orange' }, { name: names[1], color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
+  cosmetics: [{ name: names[0], color: 'Orange' }, { name: names[1], color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   conn: { phase: 'waiting', role: 'host', code: 'K7QD', error: null, pairType: null, rematch: { mine: false }, quick: true, alternatives: true, background: true, acceptLeft: null, ...over },
 });
 
