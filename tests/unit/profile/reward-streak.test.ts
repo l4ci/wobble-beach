@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, streakTenths } from '../../../src/profile/reward-streak';
+import { newProfileStats } from '../../../src/profile/model';
+
+const on = { ...CUSTOM_DEFAULT, on: true }, off = { ...CUSTOM_DEFAULT, on: false };
+
+describe('reward streak (#297)', () => {
+  it('multiplier steps: 1.0, 1.2, 1.3 ... 2.0, then capped', () => {
+    expect([1, 2, 3, 4, 9, 10, 11, 500].map(streakTenths)).toEqual([10, 12, 13, 14, 19, 20, 20, 20]);
+  });
+  it('a win adds one and saturates, a loss resets', () => {
+    expect(nextRewardStreak(0, true)).toBe(1); expect(nextRewardStreak(7, false)).toBe(0);
+    expect(nextRewardStreak(Number.MAX_SAFE_INTEGER, true)).toBe(Number.MAX_SAFE_INTEGER);
+  });
+  it('extras are rounded from the final base and add to it once', () => {
+    expect(streakAward({ xp: 110, gold: 20 }, 1)).toMatchObject({ award: { xp: 110, gold: 20 }, extraXp: 0, extraGold: 0, tenths: 10 });
+    expect(streakAward({ xp: 55, gold: 25, seriesBonus: 10 }, 2)).toMatchObject({ award: { xp: 66, gold: 30, seriesBonus: 10 }, extraXp: 11, extraGold: 5 });
+    expect(streakAward({ xp: 33, gold: 7 }, 10)).toMatchObject({ award: { xp: 66, gold: 14 } });
+  });
+  it('Bo5 stays above Bo3 under equal streaks', () => {
+    for (const n of [1, 2, 5, 10]) expect(streakAward({ xp: 100, gold: 70 }, n).award.gold).toBeGreaterThan(streakAward({ xp: 100, gold: 50 }, n).award.gold);
+  });
+  it('only bot and online with paying rules are eligible', () => {
+    expect(streakEligible('bot', { mode: 'bot', custom: on })).toBe(true);
+    expect(streakEligible('online', { mode: 'online', custom: off })).toBe(true);
+    expect(streakEligible('online', { mode: 'online', custom: on })).toBe(false);
+    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m, { mode: m, custom: off })).toBe(false);
+  });
+  it('a reset of an absent count keeps the field absent', () => {
+    const st = newProfileStats(); setRewardStreak(st, 0); expect('rewardStreak' in st).toBe(false);
+    setRewardStreak(st, 2); setRewardStreak(st, 0); expect(st.rewardStreak).toBe(0);
+  });
+});

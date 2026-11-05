@@ -1,4 +1,5 @@
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { setLang } from '../../../src/i18n';
 import { cardHtml } from '../../../src/ui/screens/game-over';
 import { levelSegments } from '../../../src/profile/economy';
 import { ITEMS } from '../../../src/data/items';
@@ -50,6 +51,8 @@ const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], 
 const afterToasts = () => vi.advanceTimersByTimeAsync(700);
 
 afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
+// A match result settles once per match identity (297); every test plays a fresh match.
+beforeEach(() => { S.matchIdentity++; });
 
 describe('Screensaver watching through the host path', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
@@ -253,6 +256,7 @@ describe('online statistics count the played rules, not the local settings', () 
         const saveStats = vi.spyOn(repo, 'saveStats');
         const saveProfiles = vi.spyOn(repo, 'saveProfiles');
 
+        S.matchIdentity++;
         recordForfeit(winner);
 
         const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side) };
@@ -394,6 +398,7 @@ describe('Puristen-Modus (#81 AC-5): verstecken, nicht abschalten', () => {
     S.match.score = [15, 9]; S.match.sets = [1, 0];
     vi.spyOn(Date.prototype, 'getHours').mockReturnValue(12);
     vi.mocked(toast).mockClear();
+    S.matchIdentity++;
     recordProfileGame(0, ST);
     await afterToasts();
     const shown = vi.mocked(toast).mock.calls.map(c => c[0]).filter(m => typeof m === 'string' || !m.show || m.show());
@@ -551,6 +556,7 @@ describe('regular series reward credit and presentation (#298)', () => {
       const need = (setsMode + 1) / 2, goldBefore = S.stats[p.id].gold;
       S.match.score = [15, 7]; S.match.sets = [need, 0];
       S.match.setScores = Array.from({ length: need }, () => [15, 7]);
+      S.matchIdentity++;
       recordProfileGame(0, ST);
       const credited = (await repo.loadStats(p.id)).gold - goldBefore;
       const view = S.lastAwards[0]!;
@@ -643,5 +649,110 @@ describe('300 profile ball persistence', () => {
     expect(S.profiles.map(p => p.id)).toEqual([old.id]);
     expect(S.profile).toMatchObject({ id: old.id, ball });
     if (ball !== 'random') expect(S.ballStyle).toBe(ball);
+  });
+});
+
+describe('297 win-streak reward multiplier', () => {
+  beforeEach(() => { vi.useFakeTimers(); S.custom.on = false; S.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...CUSTOM_DEFAULT, on: false } }; });
+  afterEach(() => { S.mode = 'bot'; S.online.rules.custom.on = false; });
+  const mk = (name = 'Streak') => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+  /** One finished single-set game, 15:9 for side 0 (bot level 1 pays 110 XP / 20 gold for the win). A new match identity per call, like `newGame`. */
+  const play = (winner: 0 | 1, mode: typeof S.mode = 'bot') => {
+    S.mode = mode; S.level = 1; S.setsMode = 1; S.online.side = 0; S.matchIdentity++;
+    S.match.score = winner === 0 ? [15, 9] : [9, 15]; S.match.sets = winner === 0 ? [1, 0] : [0, 1]; S.match.setScores = [S.match.score.slice() as [number, number]];
+    recordProfileGame(winner, { ...ST, smashes: [0, 0] });
+  };
+
+  it('counts consecutive wins, pays the exact multiplier on top of the base and keeps the count above ten', async () => {
+    const p = mk(); const expected = [[1, 10, 0, 0], [2, 12, 22, 4], [3, 13, 33, 6], [9, 19, 99, 18], [10, 20, 110, 20], [11, 20, 110, 20]] as const;
+    let at = 0, xp = 0, gold = 0;
+    for (let n = 1; n <= 11; n++) {
+      play(0);
+      const e = expected.find(x => x[0] === n);
+      const b = n < 2 ? 0 : Math.min(n, 10);
+      xp += 110 + Math.round(110 * b / 10); gold += 20 + Math.round(20 * b / 10);
+      if (e) {
+        const v = S.lastAwards[0]!;
+        expect(v).toMatchObject({ streakCount: n, streakTenths: e[1], xp: 110 + e[2], gold: 20 + e[3] });
+        expect(v.streakExtraXp ?? 0).toBe(e[2]); expect(v.streakExtraGold ?? 0).toBe(e[3]);
+        at = n;
+      }
+      expect(S.stats[p.id].rewardStreak).toBe(n);
+      expect(S.stats[p.id]).toMatchObject({ xp, gold });
+    }
+    expect(at).toBe(11);
+    expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 11, xp, gold });
+    expect(S.lastAwards[0]!.xpAfter - S.lastAwards[0]!.xpBefore).toBe(S.lastAwards[0]!.xp);
+  });
+
+  it('shares one count across bot and online and resets on a loss without a multiplier', () => {
+    const p = mk(); play(0, 'bot'); play(0, 'online'); S.level = 0; play(0, 'bot');
+    expect(S.stats[p.id].rewardStreak).toBe(3);
+    play(1, 'online');
+    expect(S.stats[p.id].rewardStreak).toBe(0);
+    expect(S.lastAwards[0]!.streakCount).toBeUndefined(); expect(S.lastAwards[0]!.streakExtraXp).toBeUndefined();
+    play(0);
+    expect(S.stats[p.id].rewardStreak).toBe(1);
+  });
+
+  it('keeps streaks per profile', () => {
+    const a = mk('A'); play(0); play(0);
+    const b = mk('B'); play(0);
+    expect(S.stats[a.id].rewardStreak).toBe(2); expect(S.stats[b.id].rewardStreak).toBe(1);
+  });
+
+  it.each([0, 1] as const)('2p neither advances nor resets the count (winner %i)', winner => {
+    const p = mk(); S.stats[p.id].rewardStreak = 4; const xp = S.stats[p.id].xp;
+    S.coopProf = [p.id, null];
+    play(winner, '2p');
+    expect(S.stats[p.id].rewardStreak).toBe(4);
+    expect(S.lastAwards[0]!.streakExtraXp).toBeUndefined(); expect(S.lastAwards[0]!.streakCount).toBeUndefined();
+    expect(S.stats[p.id].xp - xp).toBe(winner === 0 ? 110 : S.lastAwards[0]!.xp);
+  });
+
+  it.each([0, 1] as const)('tournament match neither advances nor resets the count (winner %i)', winner => {
+    const p = mk(); S.stats[p.id].rewardStreak = 4;
+    tour.players.splice(0, tour.players.length,
+      { name: 'T', color: 'Blau', device: 'wasd', profileId: p.id, stats: newPlayerStats() },
+      { name: 'U', color: 'Pink', device: 'wasd', profileId: null, stats: newPlayerStats() });
+    tour.cur = { a: tour.players[0], b: tour.players[1] } as unknown as typeof tour.cur;
+    play(winner, 'tournament');
+    expect(S.stats[p.id].rewardStreak).toBe(4);
+    expect(S.lastAwards[0]?.streakExtraXp).toBeUndefined();
+    tour.cur = null as unknown as typeof tour.cur;
+  });
+
+  it('online Custom completed results and forfeits freeze the count', async () => {
+    const p = mk(); S.stats[p.id].rewardStreak = 4;
+    S.online.rules.custom.on = true;
+    for (const winner of [0, 1] as const) { play(winner, 'online'); expect(S.stats[p.id].rewardStreak).toBe(4); S.matchIdentity++; profileService.recordProfileForfeit(winner); expect(S.stats[p.id].rewardStreak).toBe(4); }
+    expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 4 });
+  });
+
+  it('a scored online forfeit resets the loser and leaves the winner unchanged, without rewards', () => {
+    const p = mk(); S.mode = 'online'; S.online.side = 0; S.stats[p.id].rewardStreak = 4;
+    S.matchIdentity++; profileService.recordProfileForfeit(0);
+    expect(S.stats[p.id].rewardStreak).toBe(4);
+    S.matchIdentity++; profileService.recordProfileForfeit(1);
+    expect(S.stats[p.id].rewardStreak).toBe(0);
+  });
+
+  it('settles one match identity once on either path; a rematch settles again', () => {
+    const p = mk(); S.mode = 'online'; S.level = 1; S.online.side = 0;
+    play(0, 'online'); const after = structuredClone(S.stats[p.id]);
+    recordProfileGame(0, ST); profileService.recordProfileForfeit(1); profileService.recordProfileForfeit(0);
+    expect(S.stats[p.id]).toEqual(after);
+    play(0, 'online');
+    expect(S.stats[p.id].rewardStreak).toBe(2);
+    S.matchIdentity++; profileService.recordProfileForfeit(1); const f = structuredClone(S.stats[p.id]);
+    profileService.recordProfileForfeit(1); recordProfileGame(0, ST);
+    expect(S.stats[p.id]).toEqual(f);
+  });
+
+  it('shows streak, separate multiplier and the extra amounts on the reward card, and nothing extra for win 1', () => {
+    setLang('en'); mk(); play(0); const first = cardHtml(S.lastAwards[0]!, levelSegments(S.lastAwards[0]!.xpBefore, S.lastAwards[0]!.xpAfter));
+    expect(first).toContain('Streak ×1'); expect(first).toContain('×1.0'); expect(first).not.toContain('Streak bonus');
+    play(0); const second = cardHtml(S.lastAwards[0]!, levelSegments(S.lastAwards[0]!.xpBefore, S.lastAwards[0]!.xpAfter));
+    expect(second).toContain('Streak ×2'); expect(second).toContain('×1.2'); expect(second).toContain('+22 XP'); expect(second).toContain('+4 gold'); setLang('de');
   });
 });
