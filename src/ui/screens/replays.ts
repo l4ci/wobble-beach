@@ -58,7 +58,7 @@ export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
     if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
     $('replays-notice').hidden = !ctx.replays.refused?.();
     const docs = newestFirst(ctx.replays.list());
-    $('replays-list').innerHTML = replayList(docs, verdictOf);
+    $('replays-list').innerHTML = replayList(docs, verdictOf, !!ctx.replays.open);
     shown = docs.map(d => d.id);
     shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => { if (!ctx.replays.remove(id)) toast(t('screens.replays.deleteFailed')); render(); }));
   }
