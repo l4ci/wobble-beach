@@ -119,7 +119,7 @@ export function wire(): Wired {
   const accountService = createAccountService({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), token: accountToken, deletionToken: accountLinks.deletion,
     deviceToken: () => accountCloud?.deviceSecret() ?? null,
-    wasSignedOut: () => !!accountCloud?.repo.root().signedOut,
+    wasSignedOut: () => { try { return !!accountCloud?.repo.root().signedOut; } catch { return false; } },
     onSignedOut: async () => { await accountCloud?.connect(null); },
     beforeDelete: () => accountCloud?.prepareDeletion() ?? Promise.resolve(false),
     onCloudDeleted: async device => {
