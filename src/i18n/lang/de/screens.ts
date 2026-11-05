@@ -226,6 +226,9 @@ export const deScreens = {
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} Gold',
   'screens.go.series': 'davon Serienbonus +{n} Gold',
+  'screens.go.streak': 'Siegesserie ×{n}',
+  'screens.go.streakMult': 'Belohnung ×{m}',
+  'screens.go.streakBonus': 'Siegesbonus (enthalten): +{xp} XP · +{gold} Gold',
   'screens.go.lv': 'LV',
   'screens.go.left': 'noch <b>{left}</b> bis LV {next}',
 
