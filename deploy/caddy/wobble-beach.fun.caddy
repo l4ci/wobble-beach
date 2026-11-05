@@ -19,6 +19,8 @@ wobble-beach.gg {
 
 	# API und Signaling (WebSocket) laufen als eigener Dienst nur auf Loopback.
 	# Das Präfix fällt weg: /api/signal kommt als /signal an.
+	# /api/ice nutzt denselben Pfad; die API setzt no-store für TURN-Credentials.
+	# TURN auf 3478 und den Relay-UDP-Ports läuft direkt neben Caddy.
 	handle_path /api/* {
 		reverse_proxy 127.0.0.1:8093
 	}
