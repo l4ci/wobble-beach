@@ -1,7 +1,7 @@
 import { equippedBall } from '../data/balls';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH, type IceServer } from '../config/net';
+import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH, ICE_SERVERS, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
@@ -12,7 +12,7 @@ import { checkDeadlines, endForPause, isLive, leaveOnline, linkLost, linkRestore
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
-import { summarizeConnectSuccess } from '../net/connect-diagnostics';
+import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
@@ -164,7 +164,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         ice: names(diag?.ice.map(s => s.state) ?? [], ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed']),
         gathering: names(diag?.gathering.map(s => s.state) ?? [], ['new', 'gathering', 'complete']),
         local: names(diag?.local ?? [], types), remote: names(diag?.remote ?? [], types),
-        build: /^[a-f0-9]{12}$/.test(build) ? build : 'unknown', browser });
+        build: /^[a-f0-9]{12}$/.test(build) ? build : 'unknown', browser,
+        ...(diag ? { iceServers: iceServersReport(diag) } : {}) });
       const url = new URL('connect-failures', d.signalUrl);
       if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
@@ -290,11 +291,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** Resolve credentials before opening signaling or starting connectPeer's timer; late responses cannot revive a cancelled attempt. */
-  function withIce(g: number, start: (servers: readonly IceServer[]) => Promise<PeerLink>): Promise<PeerLink> {
-    if (typeof d.iceServers !== 'function') return start(d.iceServers);
+  function withIce(g: number, start: (servers: readonly IceServer[], source: 'api' | 'fallback') => Promise<PeerLink>): Promise<PeerLink> {
+    if (typeof d.iceServers !== 'function') return start(d.iceServers, 'fallback');
     return d.iceServers().then(servers => {
       if (g !== gen) throw new ConnectError('signaling-closed');
-      return start(servers);
+      return start(servers, servers === ICE_SERVERS ? 'fallback' : 'api');
     });
   }
   /**
@@ -304,7 +305,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
    */
   async function relink(g: number, timeoutMs: number): Promise<PeerLink> {
     const started = d.now();
-    return withIce(g, iceServers => {
+    return withIce(g, (iceServers, iceServerSource) => {
       const remaining = timeoutMs - (d.now() - started);
       if (g !== gen || remaining <= 0) throw new ConnectError('timeout');
       if (sigState === 'dead') {
@@ -315,7 +316,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       // This attempt owns this socket: a late settle must never touch a later session.
       const mine = sig!;
       return d.net.connectPeer({
-        role: c.role!, code: c.code, signaling: mine, iceServers, timeoutMs: remaining, keepSignaling: true,
+        role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, timeoutMs: remaining, keepSignaling: true,
         rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
       }).finally(() => { if (g !== gen) mine.close(); });
     });
@@ -389,11 +390,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
-    return withIce(g, iceServers => {
+    return withIce(g, (iceServers, iceServerSource) => {
       const signaling = d.net.connectSignaling(d.signalUrl);
       sig = signaling; track(signaling);
       return d.net.connectPeer({
-        role, code, signaling, iceServers, timeoutMs, keepSignaling: true,
+        role, code, signaling, iceServers, iceServerSource, timeoutMs, keepSignaling: true,
         onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
@@ -476,11 +477,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quickTries++;
     c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     d.changed();
-    withIce(g, iceServers => {
+    withIce(g, (iceServers, iceServerSource) => {
       const signaling = d.net.connectSignaling(d.signalUrl);
       sig = signaling; track(signaling);
       return d.net.connectPeer({
-        role: 'quick', signaling, iceServers, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
+        role: 'quick', signaling, iceServers, iceServerSource, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
           onSeat: (role, code) => {
