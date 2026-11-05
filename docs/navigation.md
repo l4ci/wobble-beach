@@ -1,5 +1,7 @@
 # Navigation and shared links
 
+[Documentation](README.md) · [Menus](menus.md)
+
 German and English have real HTML entries at `/de/` and `/en/`. The root `/`
 selects the saved preference, then browser language, then English, and replaces
 its address with the language entry. An explicit language entry applies for the
@@ -17,7 +19,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | none, `#/` | Main menu; onboarding without a profile |
 | `#/play` | Mode selection |
 | `#/play/bot`, `#/play/bots` | Bot match setup, without starting a match |
-| `#/play/local` | Local setup, subject to the device availability check |
+| `#/play/local` | Local setup; an unavailable device returns to mode selection with its explanation |
 | `#/play/tournament` | Tournament setup; retains the current participant draft |
 | `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
 | `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |

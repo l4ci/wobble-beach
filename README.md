@@ -24,6 +24,7 @@ pnpm asset:sheet <teil-id>  # Kompakter Kontaktbogen mit Qualitätsprüfung
 
 - [Dokumentation und Hinweise für Beiträge](docs/README.md)
 - [Menüs und Navigation](docs/menus.md)
+- [Sprach-URLs, Screen-Routen und geteilte Links](docs/navigation.md)
 - [Lokale Replays](docs/replays.md)
 - [Steuerung und Neigung](docs/controls.md)
 - [Match und Regeln](docs/match.md)
