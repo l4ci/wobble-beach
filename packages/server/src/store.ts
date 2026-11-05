@@ -1,3 +1,4 @@
+import type { ReplayStore } from './replay-store';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
@@ -16,6 +17,7 @@ export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.bo
 
 export interface DocStore {
   admin: AdminStore;
+  replays: ReplayStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. */

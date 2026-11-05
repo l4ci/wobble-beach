@@ -12,3 +12,6 @@ export { RECONNECT_MS } from '../../src/config/net';
 export { parseClientMsg, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, SIGNAL_MAX_BYTES } from '../../src/net/signal-protocol';
 export { normalizeCollection } from '../../src/storage/account-protocol';
 export type { AccountCollection, AccountSave, AccountSaveCandidates, AccountSaveChoice, AccountSelection, AccountWrite, AccountRestore, AccountSnapshot, AccountSnapshotsReply, AccountSaveErrorCode } from '../../src/storage/account-protocol';
+
+export { REPLAY_BODY_BYTES, ACCOUNT_REPLAY_MAX, SHARE_TTL_MS, SHARES_PER_HOUR } from './src/replay-protocol';
+export type { ReplaySummary, ShareReply } from './src/replay-protocol';
