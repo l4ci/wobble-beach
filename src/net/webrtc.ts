@@ -1,7 +1,7 @@
 import type { Channel } from './channel';
 import type { NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import type { SignalPayload } from './signal-protocol';
+import type { SignalLang, SignalPayload } from './signal-protocol';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full';
@@ -36,6 +36,8 @@ export interface ConnectOptions {
   quick?: { build: string; onSeat: (role: 'host' | 'guest', code: string) => void; pairedTimeoutMs: number };
   /** Room to join; required for the guest. */
   code?: string;
+  /** Host only: the display name and UI language the server keeps on the room for its link preview. */
+  card?: { name: string; lang: SignalLang };
   /** The host's room code as soon as the server made the room: show it to the guest. */
   onRoom?: (code: string) => void;
   signaling: Signaling;
@@ -138,7 +140,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -301,7 +303,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
         if (rejoin.reuse) sayReady(); else signaling.send({ t: 'join', code });
       } else if (!rejoin.reuse) signaling.send({ t: 'join', code });
       else if (rejoin.peerReady !== undefined) guard(offer(rejoin.peerReady));
-    } else if (role === 'host') signaling.send({ t: 'create' });
+    } else if (role === 'host') signaling.send({ t: 'create', ...card });
     else if (code === undefined) fail('not-found');
     else signaling.send({ t: 'join', code });
   });
