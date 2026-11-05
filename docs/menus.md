@@ -2,7 +2,11 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
+Das Film-Symbol im Hauptmenü öffnet die [lokalen Replays](replays.md).
+
 ## Pausemenü
+
+Die Übersicht zeigt beide aktuellen Teilnehmer, Satzformat und effektives Tempo. Bei Bots steht die Schwierigkeit beim Namen. Online gelten die vereinbarten Raumregeln; im Turnier erscheinen die Teilnehmer der aktuellen Paarung. Diese Angaben lassen sich in der Pause nicht ändern. Auf schmalen Ansichten stehen Übersicht und Aktionen untereinander und lassen sich gemeinsam scrollen.
 
 Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End game“). In laufenden Matches mit menschlichen Spielern heißt die Aktion „Aufgeben“ beziehungsweise „Give up“.
 
@@ -13,3 +17,5 @@ Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwisc
 ## Einstellungen
 
 Das Zahnrad oben rechts öffnet die Einstellungen aus Hauptmenü, Spielauswahl, Match- und Turniervorbereitung, Spielplan und Online-Raum. Zurück oder Escape stellt dieselbe Ansicht wieder her; Entwürfe, Raum und Turnier bleiben erhalten. Während eines Matches öffnet es zuerst die normale Pause. Zurück führt in das Pausenmenü; erst „Fortsetzen“ setzt das Spiel fort. Online laufen Pausenfristen und das Pausenkonto während der Einstellungen weiter. Startet der Raum währenddessen, bleibt der Editor geöffnet und das neue Match wird regulär pausiert.
+
+Im pausierten lokalen Zweispieler- oder Turniermatch lässt sich das Eingabegerät für jeden Teilnehmer einzeln wählen. Bereits exklusiv belegte Geräte sind gesperrt. Die Wahl gilt für die Match-Plätze; gespeicherte Profilpräferenzen bleiben erhalten.

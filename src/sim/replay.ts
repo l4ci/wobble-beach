@@ -9,6 +9,8 @@ export interface ReplayRules extends R.RuleInputs { level?: number; ballR?: numb
 /** A match as data: everything `replayMatch` needs to reproduce it bit for bit. */
 export interface InputLog {
   seed: number;
+  /** Scene frame at match start; local rematches retain the running scene clock. */
+  initialFrame?: number;
   rules: ReplayRules;
   frames: ReadonlyArray<readonly [InputFrame, InputFrame]>;
 }
@@ -29,6 +31,7 @@ export function replayMatch(log: InputLog, upTo: number = log.frames.length): Ma
   const cfg = configFromRules(log.rules);
   const rng = seededRng(log.seed);
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
+  m.frame = log.initialFrame ?? 0;
   restartMatch(m, cfg, rng);
   for (const frame of log.frames.slice(0, upTo)) stepMatch(m, cfg, frame, rng);
   return m;

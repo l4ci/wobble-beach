@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sample } from '../../../src/input/sample';
+import { sample, sampleSources } from '../../../src/input/sample';
 import { newPlayerInput, type PlayerInput } from '../../../src/input/types';
 
 const pair = (): [PlayerInput, PlayerInput] => [newPlayerInput(), newPlayerInput()];
@@ -33,5 +33,16 @@ describe('sample', () => {
     inputs[0].dragX = 123.5; inputs[1].left = true;
     const frame = sample(inputs);
     expect(JSON.parse(JSON.stringify(frame))).toStrictEqual(frame);
+  });
+  it('quantizes analog input where the simulation consumes it: whole px, 1/1024 axis', () => {
+    const inputs = pair();
+    inputs[0].dragX = 123.456; inputs[0].axis = 0.123456789; inputs[1].axis = -0.0001;
+    const [a, b] = sample(inputs);
+    expect(a.dragX).toBe(123); expect(a.axis).toBe(126 / 1024); expect(Object.is(b.axis, 0)).toBe(true);
+    const zero = { wasd: pair(), arrows: pair(), mouse: pair(), touch: pair(), tilt: pair(), gamepad: pair() };
+    zero.mouse[1].dragX = 77.6; zero.tilt[0].axis = 0.3333;
+    const [c, d] = sampleSources(zero);
+    expect(d.dragX).toBe(78); expect(c.axis).toBe(341 / 1024);
+    expect(sampleSources(zero)[0].dragX).toBeNull();
   });
 });

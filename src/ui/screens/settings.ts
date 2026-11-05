@@ -1,5 +1,7 @@
 import { effectiveInputs } from '../../profile/input-selection';
-import { inputSelectionChips } from '../components/input-selection';
+import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
+import { deviceOptions } from '../components/device-options';
+import { canAssignInput } from '../../profile/player-slots';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
@@ -18,6 +20,10 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
         <div class="label" data-i18n="screens.common.input"></div>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
+        <div id="settings-player-inputs" hidden>
+          <div class="row"><span class="rl" id="l-settings-dev1"></span><span class="chips" id="c-settings-dev1" role="group" aria-labelledby="l-settings-dev1"></span></div>
+          <div class="row"><span class="rl" id="l-settings-dev2"></span><span class="chips" id="c-settings-dev2" role="group" aria-labelledby="l-settings-dev2"></span></div>
+        </div>
         <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div id="settings-tilt"></div>
         <div id="settings-tilt-calibration" hidden>
@@ -72,19 +78,37 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
-    // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
+    // During a paused two-human match, edit the active slots rather than the global profile.
+    const participants = settingsFrom?.kind === 'pause' && ctx.query.twoHumans();
     $('s-input').style.display = '';
-    $('r-settings-device').hidden = false;
-    // Tilt and touch options only show while that device is actually selected for this profile
-    const inputs = effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
+    $('r-settings-device').hidden = participants;
+    $('settings-player-inputs').hidden = !participants;
+    const inputs = participants ? s.devs : effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
     const tiltSelected = inputs.includes('tilt');
     sensitivity.render(tiltSelected);
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;
     $('settings-tilt-status').textContent = '';
-    const profile = s.profile;
-    inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
+    if (participants) {
+      const target = settingsFrom, mode = s.mode, match = s.tour.cur;
+      const env = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: mode === '2p' });
+      for (const side of [0, 1] as const) {
+        const profile = ctx.query.profileAt(side);
+        $('l-settings-dev' + (side + 1)).textContent = ctx.query.matchOverview.participants[side].name;
+        const options = deviceOptions(ctx, side).map(o => ({ ...o, disabled: o.disabled || !canAssignInput(o.value, s.devs[1 - side], env()) }));
+        deviceSelectionChips($('c-settings-dev' + (side + 1)), ctx, options, s.devs[side], v => {
+          if (v === 'auto' || !canAssignInput(v, s.devs[1 - side], env())) return;
+          s.devs[side] = v;
+          if (mode === 'tournament' && match) (side === 0 ? match.a : match.b).device = v;
+          a.saveSettings(); renderSettings();
+        }, () => !el.hidden && settingsFrom === target && s.mode === mode && ctx.query.profileAt(side) === profile
+          && (mode !== 'tournament' || s.tour.cur === match));
+      }
+    } else {
+      const profile = s.profile;
+      inputSelectionChips($('c-devs'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderSettings(); }, () => s.profile === profile && !el.hidden);
+    }
     chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));
     chips($('c-sound'), [{ value: false, label: t('screens.settings.sound.on') }, { value: true, label: t('screens.settings.sound.off') }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann

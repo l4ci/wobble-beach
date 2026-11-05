@@ -11,7 +11,8 @@ export interface ScreenNavDeps {
   mainMenu: Pick<ScreenHandle, 'render'>;
   shop: { open(): void };
   inventory: { show(): void };
-  features(): Pick<VisibleFeatures, 'shop' | 'inventory'>;
+  replays?: { open(): void };
+  features(): Pick<VisibleFeatures, 'shop' | 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
   setMenuTitle(text: string): void;
 }
 
@@ -19,6 +20,7 @@ export interface ScreenNavDeps {
 export function createScreenNav(d: ScreenNavDeps) {
   const backToMainMenu = (): void => { d.router.show('m-step1'); d.mainMenu.render(); d.setMenuTitle('Wobble Beach'); };
   return {
+    openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
     openShop(): void { if (d.features().shop) d.shop.open(); else backToMainMenu(); },
     openInventory(): void { if (d.features().inventory) d.inventory.show(); else backToMainMenu(); },
   };

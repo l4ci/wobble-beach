@@ -12,6 +12,8 @@ import { setupCloud } from './cloud';
 import { createAccountCloud } from './account-cloud';
 import { applyLanguage } from './language';
 import { browserTabs } from './tabs';
+import { ReplayStore } from '../storage/replay-store';
+import { ReplayService } from './replay-service';
 
 // Host singletons: repository, canvas, the one AppState and the render assets. Everything else in src/app builds on these.
 // With VITE_API_ORIGIN the local repository is wrapped for cloud backup; without it nothing changes (pixel builds, dev).
@@ -38,6 +40,7 @@ export const accountCloud = apiOrigin && tabs ? createAccountCloud({
   onCollectionChanged: reason => collectionHandler(reason),
 }) : null;
 export const repo = accountCloud?.repo ?? guestCloud.repo;
+export const replayService = new ReplayService(new ReplayStore(localStorageKv()));
 /** Started after local play is ready and the initial identity query has settled. */
 export const startCloud = (): Promise<void> => (accountCloud ?? guestCloud).start();
 

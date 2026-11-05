@@ -5,6 +5,7 @@
 ## Themen
 
 - [Menüs und Navigation](menus.md)
+- [Lokale Replays](replays.md)
 - [Steuerung und Neigung](controls.md)
 - [Match und Regeln](match.md)
 - [Online-Spielfluss und Pausen](online.md)

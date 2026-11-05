@@ -45,7 +45,9 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await tick(page);
   expect(await sky(page)).toEqual(menuNoon);
   await page.keyboard.press('Escape');
-  await page.click('#p-setup');
+  await page.click('#p-main');
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await tick(page);
   expect(await sky(page), 'a new match stays at noon while Purist is active').toEqual(menuNoon);
@@ -55,7 +57,9 @@ test('Purist toggles pinned night to menu noon during a paused match @desktop @m
   await tick(page);
   expect(await sky(page), 'disabling must reveal the still-pinned night').toEqual(regularNight);
   await page.click('#m-settings-back');
-  await page.click('#p-setup');
+  await page.click('#p-main');
+  await page.click('#m-playbig');
+  await page.click('.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await tick(page);
   expect(await sky(page), 'starting again must retain the night pin').toEqual(regularNight);
