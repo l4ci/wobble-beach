@@ -93,7 +93,6 @@ describe('local match recording through tickGame', () => {
       expect(checksumMatch(replayMatch(decodeReplay(docs[n])))).toBe(docs[n].finalChecksum);
     }
     expect(service.list().map(d => d.id)).toEqual(['replay-5', 'replay-4', 'replay-3', 'replay-2', 'replay-1']);
-    console.log('AC-2 branch: six finished matches, stored=5, oldest=replay-1');
   });
 
   it('gives an automatic bot rematch its own replay and fresh seed', () => {
@@ -204,7 +203,6 @@ it('stores three tournament matches with their bracket round and distinct match 
   }
   expect(service.list()).toHaveLength(3);
   const metadata = docs.map(d => d.tournament);
-  console.log('AC-3 measurement: entries=' + service.list().length + ', labelled=' + metadata.filter(Boolean).length + ', distinct=' + new Set(metadata.filter(Boolean).map(m => JSON.stringify(m))).size);
   expect(metadata).toEqual(expected);
   expect(new Set(metadata.map(m => JSON.stringify(m))).size).toBe(3);
   for (const doc of docs) expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(doc.finalChecksum);
