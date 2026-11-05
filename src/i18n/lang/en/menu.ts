@@ -15,12 +15,19 @@ export const enMenu = {
   'menu.diff.1': 'Medium',
   'menu.diff.2': 'Hard',
   'menu.diff.unavailable': 'Difficulty unavailable',
+  'participant.level': 'Lv {n}',
+  'participant.level.unknown': 'Lv —',
+  'participant.level.say': 'level {n}',
+  'participant.level.say.unknown': 'level unavailable',
+  'participant.country.say': 'country: {country}',
+  'participant.country.say.unknown': 'country unknown',
 
   // main menu
   'menu.main.tagline.lan': 'only for experienced LAN gamers',
   'menu.main.tagline.free': 'like crack, but free',
   'menu.main.tagline.again': 'can’t stop won’t stop',
   'menu.main.tagline.gg': 'gg wp ez',
+  'menu.main.accountNudge.saveProgress': 'Keep your progress: create an account!',
   'menu.main.profile': 'Profile',
   'menu.main.play': 'PLAY',
   'menu.main.quickBot': '🤖 Vs Bot',
@@ -32,6 +39,7 @@ export const enMenu = {
   'menu.main.inventory': 'Inventory',
   'menu.main.inventoryLockedTitle': 'Inventory: create a profile first',
   'menu.main.inventoryLockedToast': 'Inventory: create a profile first.',
+  'menu.main.replays': 'Replays',
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Achievements',
 
@@ -149,7 +157,6 @@ export const enMenu = {
   // pause
   'menu.pause.title': 'PAUSED',
   'menu.pause.resume': 'RESUME',
-  'menu.pause.setup': 'Match setup',
   'menu.pause.settings': 'Settings',
   'menu.pause.giveUp': 'Give up',
   'menu.pause.endGame': 'End game',

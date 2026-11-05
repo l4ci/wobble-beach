@@ -13,6 +13,7 @@ const newApp = () => createAppState({ rng: seededRng(7), ballStyleCount: 6 });
 const CHANGED: Settings = {
   inputPreferences: { version: 1, choices: { guest: ["arrows"] }, recovery: {}, deleted: [] },
   level: 2, setsMode: 3, turbo: true,
+  accountNudgeLastShown: 1793880000000,
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
   muted: true, vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',

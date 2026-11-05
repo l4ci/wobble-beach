@@ -1,0 +1,13 @@
+import type { AppState } from '../game/state';
+import { customOn, effSets, isBot, nameOf, speedFactor } from '../game/session';
+import type { MatchOverview, MatchParticipant } from '../ui/context';
+
+/** Uses the same identities and effective rules as the running simulation/HUD. */
+export function matchOverview(app: AppState): MatchOverview {
+  const s = app.session;
+  const participant = (i: 0 | 1): MatchParticipant => ({
+    name: nameOf(app, i), color: s.match.blobs[i].color,
+    difficulty: isBot(app, i) ? s.level : null,
+  });
+  return { participants: [participant(0), participant(1)], maxSets: effSets(app), speedFactor: speedFactor(app), custom: customOn(app) };
+}

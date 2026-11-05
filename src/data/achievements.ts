@@ -53,4 +53,5 @@ export const ACH: readonly AchievementDef[] = [
   def('zero', '🫠', [1], (st) => (st.secret || {}).zero || 0, { hidden: true }),
   def('credits', '🎬', [1], (st) => (st.secret || {}).credits || 0, { hidden: true }),
   def('time', '⏱', [3600, 5 * 3600, 24 * 3600], (st) => st.seconds, {}, fmtTime),
+  def('screensaver', '📺', [10 * 60, 30 * 60, 60 * 60], (st) => st.botWatchSeconds, {}, fmtTime),
 ];

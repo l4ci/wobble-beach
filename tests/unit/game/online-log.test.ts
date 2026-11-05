@@ -19,7 +19,7 @@ const TURBO_BO3: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom
 const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, ball: 1.6, gravity: 0.55, touches: 2, points: 5, sets: 3 } };
 /** Own mode to 5 points, one set, no lead: a match that ends by itself within a few thousand ticks. */
 const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
-const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] } });
+const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, country: 'XX', level: null });
 const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
   ({ rules, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
 

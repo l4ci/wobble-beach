@@ -51,12 +51,12 @@ function sizes(compactDesktop: boolean | undefined, name = 'VOLKER'): { score: n
   match.phase = 'play'; match.score = [12, 3];
   const s: HudScene = {
     match, view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
-    rules: { mode: '2p', ballR: 14, sets: 1, twoHumans: true, levelName: '' },
-    hud: createHud(), names: [name, 'B'], levels: [null, null], streak: undefined, rng: seededRng(1), compactDesktop,
+    rules: { mode: '2p', ballR: 14, sets: 1, twoHumans: true, levelName: '', level: 1 },
+    hud: createHud(), names: [name, 'B'], levels: [null, null], countries: [null, null], showLevel: false, streak: undefined, rng: seededRng(1), compactDesktop,
   };
   const out = { score: 0, name: 0 };
   const ctx = new Proxy({ font: '', fillStyle: '', measureText(t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16) }; },
-    fillText(t: string) { const size = parseFloat(this.font); if (t === '12') out.score = size; if (t === name.toUpperCase()) out.name = size; },
+    fillText(t: string) { const size = parseFloat(this.font); if (t === '12') out.score = size; if (t.toUpperCase().includes(name.toUpperCase())) out.name = size; },
   }, { get(target, key) { return Reflect.get(target, key) ?? (() => {}); } }) as unknown as CanvasRenderingContext2D;
   drawHUD(ctx, s);
   return out;

@@ -1,4 +1,8 @@
 export const KEYS = {
+  replays: 'bv.replays',
+  replay: (id: string) => `bv.replay:${id}`,
+  /** Temporary filler held while a replay is written, so profile saves keep headroom; never meaningful data. */
+  replaysReserve: 'bv.replays.reserve',
   settings: 'bv.settings',
   tourPlayers: 'bv.tourPlayers',
   /** Identity list (Profile[]); written by saveProfiles and by the one-time migration (commit marker). */

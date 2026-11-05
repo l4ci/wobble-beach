@@ -76,6 +76,18 @@ export function createSettingsUi(d: SettingsUiDeps) {
       } else d.menu.closeMenu();
     },
   });
+  const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title(); };
+  const showSettingsEditor = (): void => { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('button:not([disabled])')?.focus(); };
+  /** Email links can enter Account without a Settings origin; seed its existing Back chain safely. */
+  function backToSettings(): void {
+    if (d.settings.target()) showSettingsEditor();
+    else {
+      d.router.hide('m-account');
+      if (s.match.phase === 'menu') showMenuHome(); else d.menu.closeMenu();
+      nav.showSettings();
+    }
+    update();
+  }
   let pauseBannerHeight = '';
   function update(): void {
     const id = d.router.visible(), containerVisible = menuVisible();
@@ -102,16 +114,12 @@ export function createSettingsUi(d: SettingsUiDeps) {
       if (editor === 'm-settings' || editor === 'm-account') d.router.show(editor);
       update(); return true;
     },
-    /** Email links can enter Account without a Settings origin; seed its existing Back chain safely. */
-    backToSettings(): void {
-      if (d.settings.target()) { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('button:not([disabled])')?.focus(); }
-      else {
-        d.router.hide('m-account');
-        if (s.match.phase === 'menu') {
-          d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title();
-        } else d.menu.closeMenu();
-        nav.showSettings();
-      }
+    backToSettings,
+    /** Account Back: an open Settings origin wins; the bare main menu returns home; anything else seeds Settings. */
+    backFromAccount(): void {
+      if (d.settings.target()) showSettingsEditor();
+      else if (s.match.phase === 'menu') { d.router.hide('m-account'); showMenuHome(); }
+      else { backToSettings(); return; }
       update();
     },
     syncLifecycle(): void {

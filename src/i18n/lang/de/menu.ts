@@ -13,12 +13,19 @@ export const deMenu = {
   'menu.diff.1': 'Mittel',
   'menu.diff.2': 'Schwer',
   'menu.diff.unavailable': 'Schwierigkeit nicht verfügbar',
+  'participant.level': 'Lv {n}',
+  'participant.level.unknown': 'Lv —',
+  'participant.level.say': 'Stufe {n}',
+  'participant.level.say.unknown': 'Stufe nicht verfügbar',
+  'participant.country.say': 'Land: {country}',
+  'participant.country.say.unknown': 'Land unbekannt',
 
   // Hauptmenü
   'menu.main.tagline.lan': 'nur für erfahrene LAN-Gamer',
   'menu.main.tagline.free': 'wie Crack, nur gratis',
   'menu.main.tagline.again': 'kann nicht aufhören, will nicht aufhören',
   'menu.main.tagline.gg': 'gg wp ez',
+  'menu.main.accountNudge.saveProgress': 'Bewahre deinen Fortschritt: Erstelle ein Konto!',
   'menu.main.profile': 'Profil',
   'menu.main.play': 'SPIELEN',
   'menu.main.quickBot': '🤖 Gegen Bot',
@@ -30,6 +37,7 @@ export const deMenu = {
   'menu.main.inventory': 'Inventar',
   'menu.main.inventoryLockedTitle': 'Inventar: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
+  'menu.main.replays': 'Replays',
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Erfolge',
 
@@ -147,7 +155,6 @@ export const deMenu = {
   // Pause
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
-  'menu.pause.setup': 'Match-Setup',
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.giveUp': 'Aufgeben',
   'menu.pause.endGame': 'Spiel beenden',
