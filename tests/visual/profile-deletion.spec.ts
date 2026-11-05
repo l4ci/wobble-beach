@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+
+test.use({ locale: 'en-US' });
+
+async function boot(page: Page, preset = PRESETS.player, cloud = false): Promise<void> {
+  await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
+  await page.evaluate(preset => {
+    localStorage.clear();
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, preset);
+  await page.reload();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+}
+
+async function confirmDeletion(page: Page): Promise<void> {
+  await page.click('#pf-del');
+  await expect(page.locator('#pf-del-go')).toBeDisabled();
+  await expect(page.locator('#pf-del-cancel')).toBeVisible();
+  await expect(page.locator('#pf-del-go')).toBeEnabled({ timeout: 7_000 });
+  await page.click('#pf-del-go');
+}
+
+for (const lang of ['de', 'en']) test(`stats and achievements keep navigation without a reset (${lang}) @desktop @mobile`, async ({ page }) => {
+  await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), lang }) });
+  await page.click('#m-profile1');
+  await expect(page.locator('#pf-stats-open')).toBeVisible();
+  await page.click('#pf-stats-open');
+  await expect(page.locator('#pf-stats .stat')).not.toHaveCount(0);
+  await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
+  await expect(page.locator('#pf-del')).toBeHidden();
+  await page.click('#pf-tabs [data-tab="ach"]');
+  await expect(page.locator('#pf-ach .ach')).not.toHaveCount(0);
+  await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
+  await page.click('#pf-back');
+  await expect(page.locator('#pf-name')).toBeVisible();
+});
+
+for (const cloud of [false, true]) test(`last profile deletion returns to a usable intro (${cloud ? 'signed in' : 'local'}) @desktop @mobile`, async ({ page }) => {
+  const errors: string[] = [], accountMutations: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  if (cloud) await page.route('**/api/**', route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/api/account' && route.request().method() === 'GET') {
+      return route.fulfill({ json: { accountId: 'kept-account', isAdmin: false, csrfToken: 'csrf' } });
+    }
+    if (pathname.startsWith('/api/account') && route.request().method() !== 'GET') accountMutations.push(pathname);
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const settings = { ...JSON.parse(PRESETS.player['bv.settings']), inputPreferences: {
+    version: 1, choices: { 'profile:prof0001': ['gamepad'] }, recovery: { 'profile:prof0001': ['arrows'] }, deleted: [],
+  } };
+  await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) }, cloud);
+  if (cloud) await expect(page.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.stats.prof0001'))).not.toBeNull();
+  await page.click('#m-profile1');
+  await expect(page.locator('#pf-del')).toBeVisible();
+  await page.click('#pf-del');
+  await page.click('#pf-del-cancel');
+  await expect(page.locator('#pf-del')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toHaveLength(1);
+  await confirmDeletion(page);
+  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', true);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('bv.activeProfile'))).toBe('');
+  expect(await page.evaluate(() => localStorage.getItem('bv.stats.prof0001'))).toBeNull();
+  const inputs = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).inputPreferences);
+  expect(inputs.choices).not.toHaveProperty('profile:prof0001');
+  expect(inputs.recovery).not.toHaveProperty('profile:prof0001');
+  expect(inputs.deleted).toContain('profile:prof0001');
+  // Cover both the immediate intro and a reload over the historical migration source.
+  if (cloud) {
+    await page.reload();
+    await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  }
+  await page.fill('#ob-name', 'Fresh start');
+  await page.selectOption('#ob-country', 'FR');
+  await page.click('#ob-go');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-profile1')).toContainText('Fresh start');
+  await page.click('#m-profile1');
+  await page.click('#pf-stats-open');
+  await expect(page.locator('#pf-stats .stat').first().locator('b')).toHaveText('0');
+  await page.reload();
+  await expect(page.locator('#m-profile1')).toContainText('Fresh start');
+  if (cloud) await expect(page.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  expect(accountMutations).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('deleting one of several profiles keeps the first remaining profile and toast @desktop @mobile', async ({ page }) => {
+  await boot(page, PRESETS.twoProfiles);
+  await page.click('#m-profile1');
+  await confirmDeletion(page);
+  await expect(page.locator('#m-profile')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#pf-name')).toHaveValue('Gast');
+  await expect(page.locator('#toast')).toContainText('Profile “Volker” deleted.');
+  await expect(page.locator('#pf-del')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.activeProfile'))).toBe('prof0002');
+  await page.reload();
+  await expect(page.locator('#m-profile1')).toContainText('Gast');
+});
