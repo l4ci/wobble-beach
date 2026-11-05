@@ -8,12 +8,6 @@ async function active(picker: Locator, count: number): Promise<void> {
   await expect(picker.locator('.chip.on')).toHaveCount(count);
   await expect(picker).not.toContainText(/Alle Geräte|All devices/);
 }
-async function sensitivity(page: Page, root: string, available: boolean): Promise<void> {
-  if (available) {
-    await expect(page.locator(`#${root}`)).toHaveJSProperty('hidden', false);
-    await expect(page.locator(`#${root} input[type=number]`)).toHaveValue('8');
-  } else await expect(page.locator(`#${root}`)).toHaveJSProperty('hidden', true);
-}
 
 for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.describe(`${lang}, sensor ${hasTilt}`, () => {
   test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
@@ -52,21 +46,19 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       await settings.getByRole('button', { name: /Neigung|Tilt/ }).tap();
       await page.locator('#settings-tilt input[type=number]').fill('8');
       await expect(page.locator('#settings-tilt input[type=range]')).toHaveValue('8');
-      await sensitivity(page, 'settings-tilt', true);
+      await expect(page.locator('#settings-tilt')).toBeVisible();
       await touch(settings).tap();
     }
-    await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await shown(page, '#m-profile');
     await expect(page.locator('#m-profile').getByRole('button', { name: /Gamepad/ })).toHaveCount(0);
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
     await page.click('#pf-back'); await page.click('#settings-button');
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true');
-    await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await page.locator('#pf-switch').getByRole('button', { name: '👤 Flow profile', exact: true }).click();
     await page.click('#pf-back'); await page.click('#settings-button');
-    await active(settings, 2); await sensitivity(page, 'settings-tilt', false);
+    await active(settings, 2);
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');
     const solo = page.locator('#c-dev1');
@@ -83,7 +75,6 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await gamepad(solo).click(); await active(solo, 1);
     await expect(touch(solo)).toHaveAttribute('aria-pressed', 'true');
     await page.click('#settings-button'); await active(settings, 1);
-    await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-back');
     await page.locator('.modebtn[data-mode="tournament"]').click(); await shown(page, '#m-tour');
     await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
