@@ -7,9 +7,15 @@ afterEach(() => { vi.unstubAllGlobals(); });
 function dom() {
   const nodes = new Map<string, Record<string, unknown>>();
   function node(): Record<string, unknown> {
+    const children: Record<string, unknown>[] = [];
+    const listeners = new Map<string, () => void>();
+    let html = '';
     return {
-      hidden: true, disabled: false, textContent: '', innerHTML: '', style: {}, className: '', id: '',
-      addEventListener() {}, setAttribute() {}, append() {}, appendChild() {}, replaceChildren() {},
+      children, click: () => listeners.get('click')?.(), contains: (child: Record<string, unknown>) => children.includes(child),
+      hidden: true, disabled: false, textContent: '', style: {}, className: '', id: '',
+      get innerHTML() { return html; }, set innerHTML(value: string) { html = value; children.length = 0; },
+      addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),
+      setAttribute() {}, append() {}, appendChild: (child: Record<string, unknown>) => children.push(child), replaceChildren() {},
       querySelectorAll: () => [], querySelector: (s: string) => get(s.slice(1)),
       insertAdjacentHTML(_p: string, html: string) { for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
       isConnected: true, closest: () => null, classList: { toggle() {}, add() {}, remove() {} }, focus() {},
@@ -52,4 +58,50 @@ describe('Settings input-dependent rows', () => {
       const d = render(inputs, { hasTilt: true, hasCoarse });
       expect((d.get('r-tj').style as { display: string }).display).toBe(display);
     });
+});
+
+describe('paused participant input rows', () => {
+  function paused(mode: '2p' | 'tournament', origin: 'pause' | 'screen' = 'pause') {
+    const d = dom();
+    const cur = { a: { name: 'Tournament A', device: 'wasd' }, b: { name: 'Tournament B', device: 'arrows' } };
+    const secondProfile = { id: 'p2' };
+    const setInputs = vi.fn(), saveSettings = vi.fn();
+    const ctx = { hasFine: true, hasCoarse: true, hasTilt: true, deviceEnv: () => ({ gamepads: 0 }),
+      session: { mode, devs: ['wasd', 'arrows'], playerNames: ['Guest A', 'Guest B'], coopProf: [null, 'p2'],
+        tour: { cur }, profile: { id: 'unrelated' }, fx: {}, tiltSensitivity: 5 },
+      query: { twoHumans: () => true, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'],
+        matchOverview: { participants: [{ name: mode === '2p' ? 'Guest A' : cur.a.name }, { name: mode === '2p' ? 'Guest B' : cur.b.name }] },
+        profileAt: (side: number) => side === 1 ? secondProfile : null },
+      actions: { saveSettings }, profileActions: { setInputs },
+      router: { show: () => { d.get('m-settings').hidden = false; } },
+    } as unknown as UiContext;
+    const screen = mountSettings(d.root, ctx);
+    screen.show({ kind: origin, screen: 'm-step2', mode, profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
+    const buttons = (side: number) => d.get(`c-settings-dev${side + 1}`).children as { textContent: string; disabled: boolean; click(): void }[];
+    const button = (side: number, label: string) => buttons(side).find(b => b.textContent.includes(label))!;
+    return { d, ctx, setInputs, saveSettings, screen, button };
+  }
+
+  it.each(['2p', 'tournament'] as const)('%s targets the actual participant and rejects exclusive duplicates', mode => {
+    const f = paused(mode);
+    expect(f.d.get('r-settings-device').hidden).toBe(true);
+    expect(f.d.get('settings-player-inputs').hidden).toBe(false);
+    expect(f.d.get('l-settings-dev2').textContent).toBe(mode === '2p' ? 'Guest B' : 'Tournament B');
+    expect(f.button(1, 'WASD').disabled).toBe(true);
+    f.button(1, 'WASD').click();
+    expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
+    f.button(1, 'Maus').click();
+    expect(f.ctx.session.devs).toEqual(['wasd', 'mouse']);
+    expect(f.setInputs).toHaveBeenCalledExactlyOnceWith(['mouse'], 'p2');
+    if (mode === 'tournament') expect(f.ctx.session.tour.cur!.b.device).toBe('mouse');
+    f.button(0, 'Touch').click();
+    expect(f.ctx.session.devs).toEqual(['touch', 'mouse']);
+    expect(f.setInputs).toHaveBeenCalledTimes(1); // Guest stays session-only.
+  });
+
+  it('keeps the normal profile chooser outside a paused match', () => {
+    const f = paused('2p', 'screen');
+    expect(f.d.get('r-settings-device').hidden).toBe(false);
+    expect(f.d.get('settings-player-inputs').hidden).toBe(true);
+  });
 });

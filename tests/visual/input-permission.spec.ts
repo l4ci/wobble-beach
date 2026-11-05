@@ -141,8 +141,8 @@ test.describe('tournament permission', () => {
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await page.click('#t-start');
     if (stage === 'paused') {
-      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-setup');
-      return page.locator('#c-dev1');
+      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#settings-button');
+      return page.locator('#c-settings-dev1');
     }
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-players > .slot').first().locator(':scope > .chips').last();
   }
@@ -162,7 +162,7 @@ test.describe('tournament permission', () => {
       await answer(page, 'granted');
       await expect(picker.getByRole('button', { name: /Neigung/ })).toHaveClass(/\bon\b/);
       await expect.poll(() => tourDevices(page)).toContain('tilt');
-      if (stage === 'paused') await page.click('#m-play');
+      if (stage === 'paused') { await page.click('#m-settings-back'); await page.click('#p-resume'); }
       else {
         if (stage === 'setup') {
           // Reverse the three seeds so the selected first player plays instead of receiving the bye.
@@ -188,7 +188,8 @@ test.describe('tournament permission', () => {
     test(`${stage} ignores a grant after leaving its screen @mobile`, async ({ page }) => {
       const picker = await openTournament(page, stage);
       await picker.getByRole('button', { name: /Neigung/ }).click();
-      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-play' : '#t-go');
+      await page.click(stage === 'setup' ? '#t-start' : stage === 'paused' ? '#m-settings-back' : '#t-go');
+      if (stage === 'paused') await page.click('#p-resume');
       await answer(page, 'granted');
       await expect.poll(() => tourDevices(page)).not.toContain('tilt');
       if (stage === 'setup') await page.click('#t-go');
