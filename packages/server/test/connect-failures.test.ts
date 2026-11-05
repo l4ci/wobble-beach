@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+
+const report = {
+  reason: 'ice-failed', role: 'guest', elapsedMs: 15000,
+  ice: ['checking', 'failed'], gathering: ['gathering', 'complete'],
+  local: ['mdns', 'srflx'], remote: ['host'], build: '012345abcdef', browser: 'firefox',
+};
+const makeApp = () => buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'secret' });
+afterEach(() => vi.restoreAllMocks());
+
+describe('anonymous connect-failure reports', () => {
+  it('writes exactly one structured line without request metadata or identifiers', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const store = memoryStore(), lookup = vi.spyOn(store, 'deviceBySecretHash');
+    const a = await buildApp({ store, hashSecret: s => s, newSecret: () => 'secret' });
+    try {
+      const r = await a.inject({ method: 'POST', url: '/connect-failures', payload: report,
+        remoteAddress: '192.0.2.1', headers: { authorization: 'Bearer device-secret', cookie: 'session=account', 'user-agent': 'full identifying UA' } });
+      expect.soft(r.statusCode).toBe(204);
+      expect.soft(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0]).toEqual([JSON.stringify({ event: 'connect-failure', ...report })]);
+      expect(lookup).not.toHaveBeenCalled();
+    } finally { await a.close(); }
+  });
+
+  it('rejects malformed, unknown-field and oversized reports without logging their contents', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const a = await makeApp();
+    try {
+      const invalid = [null, [], {}, { ...report, room: 'ABCD' }, { ...report, elapsedMs: '15000' },
+        { ...report, elapsedMs: -1 }, { ...report, elapsedMs: 1.5 }, { ...report, elapsedMs: 86400001 },
+        { ...report, build: '192.0.2.1' }, { ...report, browser: 'full user agent' },
+        { ...report, ice: ['192.0.2.1'] }, { ...report, gathering: ['checking'] },
+        { ...report, remote: ['candidate:1 1 udp 1 192.0.2.1 1234 typ host'] },
+        { ...report, local: Array(7).fill('host') }, { ...report, local: ['host', 'host'] },
+        { ...report, reason: 'arbitrary error with room code' }];
+      for (const payload of invalid) {
+        const isolated = await makeApp();
+        try {
+          const r = await isolated.inject({ method: 'POST', url: '/connect-failures', payload: JSON.stringify(payload), headers: { 'content-type': 'application/json' } });
+          expect(r.statusCode, JSON.stringify(payload)).toBe(400);
+        } finally { await isolated.close(); }
+      }
+      expect((await a.inject({ method: 'POST', url: '/connect-failures', payload: { ...report, extra: 'x'.repeat(1024) } })).statusCode).toBe(413);
+      expect(log).not.toHaveBeenCalled();
+    } finally { await a.close(); }
+  });
+
+  it('limits reports globally without retaining IP or device identity', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const a = await makeApp();
+    try {
+      for (let i = 0; i < 10; i++) expect((await a.inject({ method: 'POST', url: '/connect-failures', payload: report })).statusCode).toBe(204);
+      expect((await a.inject({ method: 'POST', url: '/connect-failures', payload: report, headers: { authorization: 'Bearer another-device' } })).statusCode).toBe(429);
+      expect((await a.inject({ method: 'POST', url: '/connect-failures', payload: report, remoteAddress: '192.0.2.2' })).statusCode).toBe(429);
+    } finally { await a.close(); }
+  });
+
+  it('accepts a 1024-byte JSON body and rejects one byte more', async () => {
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const a = await makeApp();
+    try {
+      const payload = JSON.stringify(report).padEnd(1024, ' ');
+      const send = (body: string) => a.inject({ method: 'POST', url: '/connect-failures', payload: body, headers: { 'content-type': 'application/json' } });
+      expect((await send(payload)).statusCode).toBe(204);
+      expect((await send(payload + ' ')).statusCode).toBe(413);
+      expect(log).toHaveBeenCalledTimes(1);
+    } finally { await a.close(); }
+  });
+});

@@ -16,6 +16,7 @@ import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { defaultSkinRef } from '../config/skin';
+import { requestDeadline } from './request-deadline';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. */
 export const HOST_WAIT_MS = 10 * 60_000;
@@ -125,6 +126,39 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const closeSignaling = (): void => { sig?.close(); sig = null; sigState = 'dead'; };
   /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
   let gen = 0;
+  let attempt: { gen: number; started: number; role: 'host' | 'guest' | 'quick'; stage: 'transport' | 'handshake'; finished: boolean } | null = null;
+
+  /** Best effort only: never serialize an exception, candidate string, room, profile or full user agent. */
+  function reportFailure(e: unknown): void {
+    const a = attempt;
+    if (!a || a.gen !== gen || a.finished) return;
+    a.finished = true; // teardown can reject the handshake again
+    if (e instanceof QuickUnanswered || (searching && e instanceof ConnectError && e.reason === 'signaling-closed' && !paired)) return;
+    try {
+      const diag = e instanceof ConnectError ? e.diagnostics : undefined;
+      const names = (seen: readonly string[], allowed: readonly string[]) => [...new Set(seen.filter(s => allowed.includes(s)))];
+      const types = ['host', 'srflx', 'prflx', 'relay', 'mdns', 'unknown'];
+      const transportReasons = ['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full'];
+      const reason = e instanceof HandshakeError ? `handshake-${['version', 'invalid', 'closed'].includes(e.reason) ? e.reason : 'error'}`
+        : e instanceof ConnectError && transportReasons.includes(e.reason) ? (a.stage === 'handshake' && e.reason === 'timeout' ? 'handshake-timeout' : e.reason)
+        : `${a.stage}-error`;
+      const ua = globalThis.navigator?.userAgent ?? '';
+      const browser = /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|Chromium|CriOS|Edg|OPR/i.test(ua) ? 'chromium' : /Safari/i.test(ua) ? 'safari' : 'other';
+      const build = d.build(), elapsed = d.now() - a.started;
+      const body = JSON.stringify({ reason, role: a.role,
+        elapsedMs: Number.isFinite(elapsed) ? Math.max(0, Math.min(86_400_000, Math.round(elapsed))) : 0,
+        ice: names(diag?.ice.map(s => s.state) ?? [], ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed']),
+        gathering: names(diag?.gathering.map(s => s.state) ?? [], ['new', 'gathering', 'complete']),
+        local: names(diag?.local ?? [], types), remote: names(diag?.remote ?? [], types),
+        build: /^[a-f0-9]{12}$/.test(build) ? build : 'unknown', browser });
+      const url = new URL('connect-failures', d.signalUrl);
+      if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
+      url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
+      url.username = ''; url.password = ''; url.search = ''; url.hash = '';
+      void requestDeadline(signal => globalThis.fetch(url.href, { method: 'POST', credentials: 'omit',
+        referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body, signal }), 5000).catch(() => {});
+    } catch { /* Reporting must never change the connection failure or the player's flow. */ }
+  }
   let ready: HandshakeResult | null = null;
   /** The guest's tap on the link: a rematch hello that comes before the guest asked for one is kept for its handshake. */
   let inbox: HelloInbox | null = null;
@@ -170,6 +204,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   let selfAccepted = false, peerAccepted = false;
   function reset(): void {
     clearWatchdog();
+    attempt = null;
     gen++;
     disposeAttemptResources();
     relinking = false;
@@ -187,6 +222,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   function fail(g: number, e: unknown): void {
     if (g !== gen) return;
+    reportFailure(e);
     if (searching) {
       const lonely = e instanceof ConnectError && e.reason === 'signaling-closed' && !paired;
       const retry = !lonely && !(e instanceof ConnectError && e.reason === 'queue-full') && quickTries < QUICK_TRIES;
@@ -308,6 +344,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     void l.pairType().then(t => { if (g === gen) { c.pairType = t; console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); d.changed(); } }, () => {});
   }
   function begin(result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
+    attempt = null;
     // The handshake is over; its listener would swallow the hello of the next one.
     hs?.close(); hs = null;
     inbox?.clear();
@@ -321,6 +358,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
+    attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
     const signaling = d.net.connectSignaling(d.signalUrl);
     sig = signaling; track(signaling);
     return d.net.connectPeer({
@@ -335,6 +373,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   async function hostLink(g: number, l: PeerLink, rules: RuleInputs): Promise<void> {
     if (g !== gen) { l.close(); return; }
+    if (attempt) attempt.stage = 'handshake';
     if (searching) armWatchdog(g);
     link = l; watch(g, l);
     if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
@@ -359,6 +398,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   async function guestLink(g: number, l: PeerLink): Promise<void> {
     if (g !== gen) { l.close(); return; }
+    if (attempt) attempt.stage = 'handshake';
     if (searching) armWatchdog(g);
     link = l; watch(g, l);
     inbox = bufferHello(l.channel);
@@ -398,6 +438,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** One pairing try on a new socket: the server seats us, then it is an ordinary host or guest link. */
   function startQuickAttempt(g: number): void {
+    attempt = { gen: g, started: d.now(), role: 'quick', stage: 'transport', finished: false };
     quickTries++;
     c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     d.changed();

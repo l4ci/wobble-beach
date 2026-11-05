@@ -15,6 +15,31 @@ import { adminRoutes } from './routes/admin';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
 
+const FAILURE_REASONS = ['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full',
+  'handshake-version', 'handshake-invalid', 'handshake-closed', 'handshake-timeout', 'transport-error', 'handshake-error'];
+const ICE_STATES = ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed'];
+const GATHERING_STATES = ['new', 'gathering', 'complete'];
+const CANDIDATE_TYPES = ['host', 'srflx', 'prflx', 'relay', 'mdns', 'unknown'];
+interface FailureReport {
+  reason: string; role: string; elapsedMs: number; ice: string[]; gathering: string[];
+  local: string[]; remote: string[]; build: string; browser: string;
+}
+function isFailureReport(value: unknown): value is FailureReport {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  const keys = ['reason', 'role', 'elapsedMs', 'ice', 'gathering', 'local', 'remote', 'build', 'browser'];
+  const oneOf = (x: unknown, allowed: readonly string[]) => typeof x === 'string' && allowed.includes(x);
+  const names = (x: unknown, allowed: readonly string[]) => Array.isArray(x) && x.length <= allowed.length
+    && new Set(x).size === x.length && x.every(s => oneOf(s, allowed));
+  return Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k))
+    && oneOf(v.reason, FAILURE_REASONS) && oneOf(v.role, ['host', 'guest', 'quick'])
+    && typeof v.elapsedMs === 'number' && Number.isInteger(v.elapsedMs) && v.elapsedMs >= 0 && v.elapsedMs <= 86_400_000
+    && names(v.ice, ICE_STATES) && names(v.gathering, GATHERING_STATES)
+    && names(v.local, CANDIDATE_TYPES) && names(v.remote, CANDIDATE_TYPES)
+    && typeof v.build === 'string' && /^(?:[a-f0-9]{12}|unknown)$/.test(v.build)
+    && oneOf(v.browser, ['chromium', 'firefox', 'safari', 'other']);
+}
+
 export interface AppDeps {
   store: DocStore;
   auth?: AuthDeps;
@@ -60,6 +85,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${req.ip}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
+  app.post('/connect-failures', {
+    bodyLimit: 1024,
+    // A separate global budget bounds log volume without retaining IP/device keys or looking up credentials.
+    config: { rateLimit: { max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' } },
+  }, async (req, reply) => {
+    if (!isFailureReport(req.body)) return reply.code(400).send({ error: 'invalid-report' });
+    const { reason, role, elapsedMs, ice, gathering, local, remote, build, browser } = req.body;
+    // Fastify's request logger is disabled. Only this allowlisted JSON reaches stdout, never request metadata.
+    console.info(JSON.stringify({ event: 'connect-failure', reason, role, elapsedMs, ice, gathering, local, remote, build, browser }));
+    return reply.code(204).send();
+  });
   accountsRoutes(app, deps);
   accountSavesRoutes(app, deps, deviceOf);
   accountDeletionRoutes(app,deps,()=>{runtimeReady=false;});
