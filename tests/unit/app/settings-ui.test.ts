@@ -28,3 +28,44 @@ it('yields an invalidated profile to the established onboarding presentation', (
   expect(router.visible()).toBe('m-onboard');
   expect(openMenu).toHaveBeenCalledExactlyOnceWith('start');
 });
+
+function accountBackFixture(token: SettingsReturnTarget | null) {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+  app.session.match.phase = 'menu';
+  const router = new ScreenRouter();
+  const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-account'].map(id => [id, { hidden: id !== 'm-account' }]));
+  for (const [id, host] of Object.entries(hosts)) router.register({ id, group: 'menu' }, host);
+  const title = { textContent: '' };
+  const focus = vi.fn();
+  const show = vi.fn();
+  const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings', group: 'menu' as const }, render: vi.fn(),
+    target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
+  const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1', group: 'menu' as const }, render: vi.fn() };
+  const screen = { el: {} as HTMLElement, def: { id: 'test', group: 'menu' as const }, render: vi.fn() };
+  const ui = createSettingsUi({ app, router, settings,
+    menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
+    menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu, onlineStatus: screen,
+    tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
+    controls: { update() {} }, pauseGame() {}, releaseInputs() {},
+    doc: { getElementById: () => title, body: { classList: { toggle() {} } } } as unknown as Document,
+  });
+  return { ui, router, settings, mainMenu, title, show, target: () => token };
+}
+
+it('Account Back returns to Settings when a Settings origin is set', () => {
+  const f = accountBackFixture({ kind: 'screen', screen: 'm-step1', profileIdentity: {} });
+  f.ui.backFromAccount();
+  expect(f.router.visible()).toBe('m-settings');
+  expect(f.settings.render).toHaveBeenCalled();
+  expect(f.target()).not.toBeNull();
+});
+
+it('Account Back returns to the main menu on the bare menu without seeding Settings', () => {
+  const f = accountBackFixture(null);
+  f.ui.backFromAccount();
+  expect(f.router.visible()).toBe('m-step1');
+  expect(f.mainMenu.render).toHaveBeenCalled();
+  expect(f.title.textContent).toBe('Wobble Beach');
+  expect(f.show).not.toHaveBeenCalled();
+  expect(f.target()).toBeNull();
+});
