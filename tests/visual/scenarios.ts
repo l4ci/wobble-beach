@@ -1,3 +1,4 @@
+import { openReplayFixture } from './replay-viewer-helpers';
 import type { Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
 import { PRESETS } from './presets';
@@ -135,6 +136,16 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 ];
 
 export const SCENARIOS: Scenario[] = [
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'desktop' ? 'replay-viewer' : 'replay-viewer-mobile', preset: 'player', viewport, compare: 'ref',
+    async run(page) {
+      await openReplayFixture(page);
+      await page.locator('#replay-toggle').click();
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowRight');
+      await tick(page, 1);
+    },
+  })),
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: async () => {} },

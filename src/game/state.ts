@@ -1,3 +1,4 @@
+import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
@@ -143,6 +144,7 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   matchIdentity: number;
   localRng: SeededRng | null;
   replayRecorder: ReplayRecorder | null;
+  replayPlayer: ReplayPlayer | null;
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
@@ -194,7 +196,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchIdentity: 0, localRng: null, replayRecorder: null,
+    matchIdentity: 0, localRng: null, replayRecorder: null, replayPlayer: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     botIdentities: [null, null], botsPrepared: false,
