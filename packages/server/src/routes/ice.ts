@@ -10,7 +10,7 @@ export function iceRoutes(app: FastifyInstance, turn: TurnConfig, now: () => num
     // Guests need no device registration. Rate-limit by IP without a credential lookup.
     config: { rateLimit: { max: 20, timeWindow: '1 minute', keyGenerator: req => `ice:ip:${req.ip}` } },
   }, async (_req, reply) => {
-    reply.header('Cache-Control', 'no-store').header('Access-Control-Allow-Origin', '*');
+    reply.header('Cache-Control', 'no-store');
     const iceServers: Array<{ urls: string | readonly string[]; username?: string; credential?: string }> = [{ urls: STUN_URL }];
     if (turn.secret && turn.urls.length) {
       const username = `${Math.floor(now() / 1000) + TURN_TTL_SECONDS}:${randomBytes(16).toString('hex')}`;

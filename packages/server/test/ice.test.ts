@@ -17,7 +17,7 @@ describe('GET /ice', () => {
       const response = await app.inject({ method: 'GET', url: '/ice' });
       expect(response.statusCode).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
-      expect(response.headers['access-control-allow-origin']).toBe('*');
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
       const body = response.json();
       expect(body.ttlSeconds).toBe(7200);
       expect(body.iceServers[0]).toEqual({ urls: 'stun:stun.l.google.com:19302' });
