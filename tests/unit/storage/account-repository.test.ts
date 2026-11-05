@@ -241,3 +241,19 @@ describe('223 canonical snapshot stability', () => {
     expect(boot.state()?.collection.find(doc => doc.key === 'profile:removed')?.body).toBeNull();
   });
 });
+
+it('sign-out deletes only the current account envelope, retains its binding and fences older tabs', async () => {
+  const f = fixture(); await activate(f, 'a');
+  const a = f.repo.root().accounts.a;
+  const capture = await f.repo.capture();
+  await f.repo.activate({ accountId: 'b', collection: capture.collection, revision: 2, deviceToken: 'token-b', capture, transferPreferences: false });
+  f.repo.acknowledgeHydration('b', f.repo.epoch);
+  const stale = f.make();
+  const guest = [...f.data].filter(([key]) => key !== ACCOUNT_STORE_KEY);
+  expect(await f.repo.signOut()).toBe(true);
+  expect(f.repo.root()).toMatchObject({ scope: null, signedOut: true, accounts: { a }, accountDevices: { b: 'token-b' } });
+  expect(f.repo.root().accounts).not.toHaveProperty('b');
+  expect([...f.data].filter(([key]) => key !== ACCOUNT_STORE_KEY)).toEqual(guest);
+  expect((await stale.saveStats('p', newProfileStats())).ok).toBe(false);
+  expect(f.make().root().signedOut).toBe(true);
+});

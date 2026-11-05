@@ -545,3 +545,52 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     expect(retained.find((d: { key: string }) => d.key === 'stats:upgrade-p').body.gold).toBe(250);
   } finally { await a.close(); await b.close(); }
 });
+
+for (const reason of ['expiry', 'logout'] as const) {
+  test(`424 ${reason} clears only the account save and re-login fetches cloud without selection`, async ({ browser }) => {
+    const context = await browser.newContext({ locale: 'en-US' });
+    try {
+      const page = await context.newPage(); await profile(page, 'Original guest');
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+      const guestBefore = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /^bv\.(identities|stats\.|streak\.)/.test(key))));
+      await account(page); await confirmLink(page, await requestLink(page, 'session-loss@example.test'));
+      await page.locator('#account-use-local').click();
+      await expect(page.locator('#m-profile1')).toContainText('Original guest');
+      await renameFromMenu(page, 'Account cloud');
+      await expect.poll(() => page.evaluate(() => {
+        const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+        return root.accounts[root.scope]?.dirty;
+      })).toBe(false);
+      await account(page);
+      if (reason === 'expiry') {
+        // Transport failure must leave the scoped account playable and intact.
+        await page.route('**/api/account', route => route.abort());
+        await page.locator('#account-save-refresh').click();
+        await expect(page.locator('#account-status')).toContainText('That did not work');
+        expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope)).not.toBeNull();
+        await page.unroute('**/api/account');
+        authOffset += loadAuthPolicy({}).absoluteMs + 1;
+        await page.locator('#account-save-refresh').click();
+      } else await page.locator('#account-logout').click();
+      await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope)).toBeNull();
+      // The scope transition reloads the app; re-open the card if navigation returned to the menu.
+      await expect(page.locator('#m-profile1')).toContainText('Original guest');
+      if (await page.locator('#m-account').isHidden()) await account(page);
+      await expect(page.locator('#account-status')).toHaveText('You were signed out. Sign in again.');
+      await expect(page.locator('#account-form')).toBeVisible();
+      await expect(page.locator('#account-logout')).toBeHidden();
+      await expect(page.locator('#m-account1')).toHaveAttribute('aria-label', 'Account · not logged in');
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).accounts)).toEqual({});
+      expect(await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /^bv\.(identities|stats\.|streak\.)/.test(key))))).toEqual(guestBefore);
+      const selections = requests.filter(r => r.path.endsWith('/select')).length;
+      await page.goto(await requestLink(page, 'session-loss@example.test'));
+      await page.locator('#account-confirm').click();
+      await expect(page.locator('#m-profile1')).toContainText('Account cloud');
+      await expect(page.locator('#m-account1')).toHaveAttribute('aria-label', 'Account · logged in');
+      expect(requests.filter(r => r.path.endsWith('/select'))).toHaveLength(selections);
+      if (await page.locator('#m-account').isHidden()) await account(page);
+      await expect(page.locator('#account-save-status')).toHaveText('Account save synchronized.');
+      await expect(page.locator('#account-candidates')).toBeEmpty();
+    } finally { await context.close(); }
+  });
+}

@@ -120,6 +120,8 @@ export function wire(): Wired {
   const accountService = createAccountService({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), token: accountToken, deletionToken: accountLinks.deletion,
     deviceToken: () => accountCloud?.deviceSecret() ?? null,
+    wasSignedOut: () => { try { return !!accountCloud?.repo.root().signedOut; } catch { return false; } },
+    onSignedOut: async () => { await accountCloud?.signOut(); },
     beforeDelete: () => accountCloud?.prepareDeletion() ?? Promise.resolve(false),
     onCloudDeleted: async device => {
       if (!accountCloud) return false;
@@ -129,6 +131,7 @@ export function wire(): Wired {
     changed: () => {
       if (!accountScreen.el.hidden) accountScreen.render();
       adminService.syncAuth();
+      mainMenu.render();
       const v = accountService.view;
       if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
       const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
@@ -368,7 +371,10 @@ export function wire(): Wired {
     else settingsUi.backFromAccount();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
-  onAccountCloudChange(() => { if (!accountScreen.el.hidden) accountScreen.render(); });
+  onAccountCloudChange(() => {
+    if (!accountScreen.el.hidden) accountScreen.render();
+    if (accountCloud?.view.status === 'signed-out' && accountService.view.session) void accountService.refresh();
+  });
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
