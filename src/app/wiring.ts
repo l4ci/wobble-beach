@@ -314,6 +314,7 @@ export function wire(): Wired {
       open: () => { accountScreen.show(); void accountCloud?.refresh(); },
     },
     screens: {
+      get onboarding() { return onboarding; },
       get mainMenu() { return mainMenu; },
       get matchSetup() { return matchSetup; },
       get tournamentSetup() { return tournamentSetup; },
