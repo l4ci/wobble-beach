@@ -20,7 +20,7 @@ export default defineConfig({
   ],
   use: { baseURL: `http://localhost:${PORT}` },
   projects: [
-    { name: 'chromium', use: devices['Desktop Chrome'] },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] } } },
     { name: 'webkit', use: devices['Desktop Safari'], testIgnore: /(webrtc|online-app)\.spec/ },
   ],
 });
