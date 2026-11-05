@@ -275,6 +275,8 @@ export interface UiContext {
   replays: { list(): readonly ReplayDoc[]; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
+  /** App-owned cadence; screens only consume it when the reminder becomes visible. */
+  accountNudge?: { readonly due: boolean; shown(): void };
   router: ScreenRouter;
   session: SessionView;
   query: SessionQuery;
