@@ -24,7 +24,7 @@ Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über ein
 
 Bestätigt der nächste Kontoabruf mit HTTP 401 eine beendete Sitzung, erscheint „Du wurdest abgemeldet. Melde dich erneut an.“ zusammen mit dem Anmeldeformular. Der Konto-Knopf zeigt sofort die fehlende Anmeldung an. Die aktive lokale Kontosammlung samt ausstehenden Änderungen, Konfliktkopien und kontolokalen Eingabepräferenzen wird auf diesem Gerät entfernt. Das Spiel lädt den ursprünglichen Gastspielstand; dessen Daten bleiben unverändert. Der Hinweis bleibt auch nach dem Neuladen sichtbar. Eine erfolgreiche ausdrückliche Abmeldung führt zum selben Zustand.
 
-Für die erneute Anmeldung bleibt nur die Gerätebindung zum Konto erhalten. Nach der Anmeldung lädt das Spiel den aktuellen Kontostand aus der Cloud, ohne die entfernte Kopie zur Spielstandauswahl anzubieten. Eine unterbrochene Verbindung oder ein Serverfehler entfernt keine Kontodaten. Die gesonderte Sperre nach Kontolöschung oder einem Cloud-Widerruf bleibt bestehen und bewahrt weiterhin die lokalen Kopien.
+Für die erneute Anmeldung bleibt nur die Gerätebindung zum Konto erhalten. Nach der Anmeldung lädt das Spiel den aktuellen Kontostand aus der Cloud, ohne die entfernte Kopie zur Spielstandauswahl anzubieten. Eine unterbrochene Verbindung, ein Timeout oder ein Serverfehler entfernt keine Kontodaten, auch wenn anschließend ein neuer Anmeldelink angefordert wird. Meldet der Server bei einer ausdrücklichen Abmeldung, dass die Sitzung bereits beendet ist, wird die Abmeldung ebenfalls abgeschlossen. Die gesonderte Sperre nach Kontolöschung oder einem Cloud-Widerruf bleibt bestehen und bewahrt weiterhin die lokalen Kopien.
 
 ## Spielstand-Upgrade für Ball-Skins
 

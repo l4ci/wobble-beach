@@ -112,9 +112,10 @@ export function createAccountService(d: AccountDeps): AccountService {
       }
       else if (res.status === 401) {
         session = null;
-        if (kind === 'refresh') await d.onSignedOut?.();
+        const signedOut = kind === 'refresh' || kind === 'logout';
+        if (signedOut) await d.onSignedOut?.();
         if (deleting) deletionStatus = 'error';
-        else if (status !== 'invalid-link') status = kind === 'refresh' ? (wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
+        else if (status !== 'invalid-link') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
       }
       else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }

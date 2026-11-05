@@ -299,3 +299,12 @@ it('retains the signed-out notice across reload and awaits confirmed sign-out cl
   await service.logout(); expect(service.view).toMatchObject({ session: null, status: 'signed-out' });
   expect(onSignedOut).toHaveBeenCalledTimes(2);
 });
+
+it('completes explicit logout when the server reports the session already ended', async () => {
+  const onSignedOut = vi.fn(async () => {});
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, 401));
+  const account = createAccountService({ origin: '/api', fetch, onSignedOut, changed() {} });
+  await account.refresh(); await account.logout();
+  expect(account.view).toMatchObject({ session: null, status: 'signed-out' });
+  expect(onSignedOut).toHaveBeenCalledOnce();
+});

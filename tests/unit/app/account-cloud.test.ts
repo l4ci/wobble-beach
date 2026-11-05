@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAccountCloud } from '../../../src/app/account-cloud';
+import { createAccountService } from '../../../src/app/account-service';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { normalizeCollection, type AccountCollection } from '../../../src/storage/account-protocol';
 import { KEYS } from '../../../src/storage/keys';
@@ -63,6 +64,73 @@ async function client(s: ReturnType<typeof server>, name = 'Local', secret = 'de
 }
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(identity); return c; }
+
+it.each([
+  ['network failure', 'error'], ['500', 'error'], ['503', 'unavailable'], ['timeout', 'error'],
+] as const)('preserves the dirty account envelope when a boot %s is followed by a sign-in link request', async (failure, status) => {
+  const c = await linked(server());
+  const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Unsynced progress';
+  await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
+  const envelope = c.cloud.repo.root().accounts.a;
+  expect(envelope.dirty).toBe(true);
+  c.reboot();
+  let connection = Promise.resolve();
+  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementationOnce(async () => {
+    if (failure === 'network failure') throw new Error('offline');
+    if (failure === 'timeout') return new Promise<Response>(() => {});
+    return json({}, Number(failure));
+  }).mockResolvedValueOnce(json({ status: 'sent' }, 202));
+  const onSignedOut = vi.fn(() => c.cloud.signOut());
+  const service = createAccountService({ origin: '/api', fetch, onSignedOut, timeoutMs: 10, changed() {
+    const v = service.view;
+    if (!v.busy && v.status === 'sent') connection = c.cloud.connect(v.session);
+  } });
+  vi.useFakeTimers();
+  try {
+    const refresh = service.refresh();
+    if (failure === 'timeout') await vi.advanceTimersByTimeAsync(10);
+    await refresh; await c.cloud.hold();
+    expect(service.view.status).toBe(status);
+    await service.requestLink('player@example.com'); await connection;
+    expect(service.view.status).toBe('sent');
+    expect(c.cloud.repo.scope).toBe('a');
+    expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Unsynced progress');
+    expect(onSignedOut).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
+it('disconnecting a live identity pauses sync and preserves the dirty account copy', async () => {
+  const c = await linked(server());
+  const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Still local';
+  await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
+  const envelope = c.cloud.repo.root().accounts.a;
+  c.pause.mockClear();
+  await c.cloud.connect(null);
+  expect(c.pause).toHaveBeenCalled();
+  expect(c.cloud.view.status).toBe('signed-out');
+  expect(c.cloud.repo.scope).toBe('a');
+  expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
+});
+
+it('a confirmed 401 at boot wipes the account envelope and shows the signed-out notice over the unchanged guest save', async () => {
+  const c = await linked(server());
+  const guest = await c.guest.loadProfiles();
+  const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Unsynced account';
+  await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
+  c.reboot();
+  const service = createAccountService({
+    origin: '/api', fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(json({}, 401)),
+    wasSignedOut: () => !!c.cloud.repo.root().signedOut,
+    onSignedOut: () => c.cloud.signOut(), changed() {},
+  });
+  await service.refresh();
+  expect(service.view).toMatchObject({ session: null, status: 'signed-out' });
+  expect(c.cloud.repo.scope).toBeNull();
+  expect(c.cloud.repo.root().accounts).toEqual({});
+  expect(await c.cloud.repo.loadProfiles()).toEqual(guest);
+  expect(await c.guest.loadProfiles()).toEqual(guest);
+});
 
 describe('223 account collection controller', () => {
   it('pauses guest first, exposes local/device/account separately and sends complete CAS selection with credentials+CSRF', async () => {
@@ -144,7 +212,7 @@ describe('223 account collection controller', () => {
     expect(c.cloud.repo.state()?.dirty).toBe(true);
     // Server account data differs from the pending device copy.
     s.setAccount('Latest cloud');
-    await c.cloud.connect(null);
+    await c.cloud.signOut();
     expect(c.cloud.view.scope).toBeNull();
     expect(c.cloud.repo.root().accounts).toEqual({});
     expect([...c.data].filter(([key]) => key !== 'bv.accounts.v1')).toEqual(guestBefore);
@@ -385,20 +453,20 @@ describe('request deadline state boundary', () => {
 
 it('preserves disabled local copies on sign-out and leaves guest writes available on a fresh device', async () => {
   const s = server(); const c = await linked(s); await c.cloud.prepareDeletion();
-  await c.cloud.connect(null);
+  await c.cloud.signOut();
   expect(c.cloud.view.status).toBe('disabled');
   expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
-  const fresh = await client(server()); await fresh.cloud.connect(null);
+  const fresh = await client(server()); await fresh.cloud.signOut();
   expect(fresh.pause).not.toHaveBeenCalled();
   expect((await fresh.cloud.repo.saveStats('p', { ...newProfileStats(), games: 7 })).ok).toBe(true);
 });
 it('fences writes when the atomic sign-out commit fails and allows a later retry', async () => {
   const c = await linked(server()); const before = c.kv.get('bv.accounts.v1');
   const set = c.kv.set; c.kv.set = () => { throw new Error('quota'); };
-  await c.cloud.connect(null);
+  await c.cloud.signOut();
   expect(c.cloud.view.status).toBe('local-error');
   expect(c.kv.get('bv.accounts.v1')).toBe(before);
   expect((await c.cloud.repo.saveStats('p', newProfileStats())).ok).toBe(false);
-  c.kv.set = set; await c.cloud.connect(null);
+  c.kv.set = set; await c.cloud.signOut();
   expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.repo.root().accounts).toEqual({});
 });
