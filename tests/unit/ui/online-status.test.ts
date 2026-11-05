@@ -11,33 +11,42 @@ import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '..
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
+  cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
   ...rest,
 });
 
 describe('statusModel', () => {
+  it('labels each peer with their own claimed country and level, host first', () => {
+    const m = statusModel(view({ phase: 'found', role: 'guest' }), true);
+    expect(m.players.map(p => p.label)).toEqual(['🇩🇪 Ann (Lv 4)', '🏳️ Ben (Lv —)']);
+    expect(m.players[0]!.spoken).toBe('Ann, Land: Deutschland, Stufe 4');
+  });
+  it('Purist hides the levels but keeps the flags', () => {
+    const m = statusModel(view({ phase: 'found', role: 'guest' }), false);
+    expect(m.players.map(p => p.label)).toEqual(['🇩🇪 Ann', '🏳️ Ben']);
+  });
   it('shows the agreed regular Best of 5 to a read-only guest', () => {
     const online = view({ phase: 'found', role: 'guest' });
-    const model = statusModel({ ...online, rules: { ...online.rules, turbo: false, setsMode: 5 } });
+    const model = statusModel({ ...online, rules: { ...online.rules, turbo: false, setsMode: 5 } }, true);
     expect(model.rules).toEqual(['Normal', 'Best of 5']);
     expect(model.canStart).toBe(false);
   });
   it('waits with the code', () => {
-    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }));
+    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }), true);
     expect([m.title, m.code, m.canStart]).toEqual(['Warte auf Gegner', 'K7QD', false]);
   });
   it('shows the room link and share right away while a created room waits (issue 316)', () => {
-    expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }))).toMatchObject({ canShare: true, showLink: true });
-    expect(statusModel(view({ phase: 'waiting', role: 'host', code: '' }))).toMatchObject({ canShare: false, showLink: false });
+    expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }), true)).toMatchObject({ canShare: true, showLink: true });
+    expect(statusModel(view({ phase: 'waiting', role: 'host', code: '' }), true)).toMatchObject({ canShare: false, showLink: false });
   });
   it('finds a match: both names and colours, the host rules as labels, start for the host only', () => {
-    const host = statusModel(view({ phase: 'found', role: 'host', code: 'K7QD', pairType: 'host' }));
+    const host = statusModel(view({ phase: 'found', role: 'host', code: 'K7QD', pairType: 'host' }), true);
     expect(host.title).toBe('Match gefunden');
-    expect(host.players).toEqual([{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }]);
+    expect(host.players.map(p => [p.name, p.color])).toEqual([['Ann', 'Orange'], ['Ben', 'Blau']]);
     expect(host.rules).toEqual(['Turbo', 'Best of 3']);
     expect([host.link, host.canStart]).toEqual(['Direkt im LAN', true]);
-    const guest = statusModel(view({ phase: 'found', role: 'guest', pairType: 'srflx' }));
+    const guest = statusModel(view({ phase: 'found', role: 'guest', pairType: 'srflx' }), true);
     expect([guest.link, guest.canStart, guest.detail]).toEqual(['Über das Netz', false, 'Warte auf den Start durch Ann']);
   });
   it.each<[OnlineFailure, string]>([
@@ -46,7 +55,7 @@ describe('statusModel', () => {
     ['no-direct', 'Keine direkte Verbindung möglich'],
     ['version', 'Andere Version – Seite neu laden'],
   ])('shows %s as "%s"', (error, text) => {
-    const m = statusModel(view({ phase: 'failed', error }));
+    const m = statusModel(view({ phase: 'failed', error }), true);
     expect([m.title, m.canReload]).toEqual([text, error === 'version']);
   });
 });
@@ -171,17 +180,17 @@ describe('pauseNote', () => {
 
 describe('the alternatives of a quick-match search (issue 205)', () => {
   it('shows the code, share and bot only once the alternatives are on', () => {
-    const early = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: false }));
+    const early = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: false }), true);
     expect([early.title, early.code, early.canShare, early.canBot]).toEqual(['Suche Gegner …', null, false, false]);
-    const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }));
+    const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }), true);
     expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', 'K7QD', true, true]);
   });
   it('offers nothing before the server named the room', () => {
-    const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }));
+    const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }), true);
     expect([m.code, m.canShare, m.canBot]).toEqual([null, false, true]);
   });
   it('is no quick search for a room opened by code', () => {
-    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', alternatives: true }));
+    const m = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', alternatives: true }), true);
     expect([m.canShare, m.canBot]).toEqual([true, false]);
   });
 });

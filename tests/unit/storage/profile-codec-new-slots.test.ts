@@ -35,7 +35,8 @@ describe('profile codec: Hals/Körper ohne Speichermigration', () => {
     expect(equippedIn(profile.skin, slot)).toBe(id);
     expect(equip(profile, id)).toEqual(old.skin);
     expect(JSON.parse(encodeProfiles(decoded.profiles))).toEqual(original);
-    expect(encodeStats(decodeStats(before.stats))).toBe(before.stats);
+    // Keep the captured old save frozen; the new watching counter defaults to zero.
+    expect(JSON.parse(encodeStats(decodeStats(before.stats)))).toEqual({ ...JSON.parse(before.stats), botWatchSeconds: 0 });
     expect(decodeStats(before.stats).gold).toBe(713);
   });
   it('leitet auch bei Profilen ohne Inventarliste den Besitz aus alten IDs ab', () => {

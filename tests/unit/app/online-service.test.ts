@@ -56,7 +56,7 @@ async function liveGuest() {
   const link = fakeLink();
   t.attempts[0]!.resolve(link);
   await flush();
-  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
+  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null } });
   await flush();
   link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
   await flush();
@@ -837,7 +837,7 @@ describe('a premature start (issue 205 bounce 2)', () => {
     t.attempts[0]!.resolve(link);
     await flush();
     const ch = link.channel as ReturnType<typeof handChannel>;
-    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
+    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, ballStyle: 1, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null } });
     await flush();
     ch.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
     await flush();
@@ -866,7 +866,7 @@ it('260 routes the real transport through an injected ordered stall before the h
 
 describe('invite achievement wiring', () => {
   const RULES = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT } };
-  const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] as string[] } };
+  const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] as string[] }, country: 'XX', level: null as number | null };
   function withInvite() {
     const recorded: string[] = [];
     const attempts: Attempt[] = [];

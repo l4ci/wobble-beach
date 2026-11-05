@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountMainMenu } from '../../../src/ui/screens/main-menu';
+import { visibleFeatures } from '../../../src/profile/features';
+import type { UiContext } from '../../../src/ui/context';
+import { mountReplays, replayList } from '../../../src/ui/screens/replays';
+import type { ReplayDoc } from '../../../src/storage/replay-codec';
+import { backStep } from '../../../src/ui/menu-nav';
+import { setLang } from '../../../src/i18n';
+
+function dom() {
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  let markup = '';
+  function node() {
+    const listeners = new Map<string, () => void>();
+    return { hidden: true, textContent: '', innerHTML: '', style: {} as Record<string, string>, title: '', dataset: {},
+      classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
+      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
+      querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
+  }
+  function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
+  function insert(_position: string, html: string) { markup += html; for (const match of html.matchAll(/id="([^"]+)"/g)) get(match[1]); }
+  vi.stubGlobal('document', { getElementById: get, querySelector: () => null });
+  return { get, markup: () => markup, root: node() as unknown as HTMLElement };
+}
+function context(purist = false) {
+  const openReplays = vi.fn(), show = vi.fn();
+  const ctx = { router: { show }, session: { profile: null }, query: { features: visibleFeatures({ purist }) },
+    actions: { openReplays }, replays: { list: () => [] }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
+  return { ctx, openReplays, show };
+}
+afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
+describe('local replay list (#377)', () => {
+  it('exposes replay visibility alongside the other purist features', () => {
+    expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
+    expect(visibleFeatures({ purist: true })).toHaveProperty('replays', false);
+  });
+  it('places a working replay dock button between inventory and achievements, preserving the hidden shop', () => {
+    const d = dom(), c = context(); mountMainMenu(d.root, c.ctx);
+    expect(d.markup()).toContain('id="m-replays1"');
+    expect(d.markup().indexOf('id="m-replays1"')).toBeGreaterThan(d.markup().indexOf('id="m-inv1"'));
+    expect(d.markup().indexOf('id="m-replays1"')).toBeLessThan(d.markup().indexOf('id="m-ach1"'));
+    expect(d.markup()).toContain('id="m-shop1" hidden');
+    d.get('m-replays1').fire('click'); expect(c.openReplays).toHaveBeenCalledOnce();
+  });
+  it('updates replay visibility when purist mode changes', () => {
+    const d = dom(), c = context(true), screen = mountMainMenu(d.root, c.ctx);
+    expect(d.get('m-replays1').style.display).toBe('none');
+    c.ctx.query = { ...c.ctx.query, features: visibleFeatures({ purist: false }) }; screen.render();
+    expect(d.get('m-replays1').style.display).toBe('');
+  });
+});
+
+function doc(id: string, createdAt: number, name: string): ReplayDoc {
+  return { id, createdAt, names: [name, 'Opponent'], rules: { mode: 'bot' }, score: [15, 8], sets: [2, 1] } as unknown as ReplayDoc;
+}
+it.each(['de', 'en'] as const)('lists newest first with translated date, mode, names, points and sets in %s', lang => {
+  setLang(lang);
+  const docs = [doc('older', Date.UTC(2026, 10, 1), 'Older'), doc('newer', Date.UTC(2026, 10, 4), '<Newer>')];
+  const html = replayList(docs);
+  expect(html.indexOf('&lt;Newer&gt;')).toBeLessThan(html.indexOf('Older'));
+  expect(html).toContain('2026-11-04T00:00:00.000Z');
+  expect(html).toContain(new Date(docs[1].createdAt).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }));
+  expect(html).toContain(lang === 'de' ? 'Gegen Bot' : 'Vs Bot');
+  expect(html).toContain('Opponent'); expect(html).toContain('15 : 8'); expect(html).toContain('2 : 1');
+  expect(html).toContain(lang === 'de' ? 'Punkte:' : 'Points:');
+  expect(html).toContain(lang === 'de' ? 'Sätze:' : 'Sets:');
+  expect(html).not.toContain('<Newer>'); expect(html).not.toContain('<button');
+  expect(docs.map(d => d.id)).toEqual(['older', 'newer']);
+});
+it('refreshes on open, handles an empty list and returns to the main menu', () => {
+  const d = dom(), c = context();
+  let docs: readonly ReplayDoc[] = [];
+  c.ctx.replays = { list: () => docs };
+  const screen = mountReplays(d.root, c.ctx);
+  expect(d.get('replays-list').innerHTML).toContain('Noch keine Replays');
+  docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
+  screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
+  expect(d.get('replays-list').innerHTML).toContain('Latest');
+  expect(d.get('m-title').textContent).toBe('Replays');
+  d.get('m-replays-back').fire('click'); expect(c.show).toHaveBeenLastCalledWith('m-step1');
+  expect(d.get('m-title').textContent).toBe('Wobble Beach');
+  expect(screen.def.primary).toBe('m-replays-back');
+});
+
+it('routes Escape from the replay list to its Back button', () => {
+  expect(backStep('m-replays', false)).toEqual({ click: 'm-replays-back' });
+});
+it.each(['de', 'en'] as const)('shows a notice on the list only while the latest save was refused (%s)', lang => {
+  setLang(lang);
+  const d = dom(), c = context();
+  let refused = true;
+  c.ctx.replays = { list: () => [], refused: () => refused };
+  const screen = mountReplays(d.root, c.ctx);
+  expect(d.markup()).toContain('data-i18n="screens.replays.refused"');
+  expect(d.get('replays-notice').hidden).toBe(false);
+  refused = false; screen.open();
+  expect(d.get('replays-notice').hidden).toBe(true);
+});
+
+it.each(['de', 'en'] as const)('shows an escaped tournament round and match number (%s)', lang => {
+  setLang(lang);
+  const match = { ...doc('tour', 100, 'A'), tournament: { round: '<Semifinal>', matchIndex: 1 } };
+  const html = replayList([match]);
+  expect(html).toContain('&lt;Semifinal&gt;');
+  expect(html).toContain('Match 2');
+});

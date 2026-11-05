@@ -1,3 +1,4 @@
+import { configFromRules } from '../sim/replay';
 import { t } from '../i18n';
 import type { TextKey } from '../i18n';
 import * as G from '../game/session';
@@ -7,7 +8,7 @@ import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
 import { COLORS, type ColorName } from '../data/colors';
-import { visibleFeatures, shownLevels, shownDaytime } from '../profile/features';
+import { visibleFeatures, shownDaytime } from '../profile/features';
 import { mathRng, type Rng } from '../sim/rng';
 import { createFxRng } from './fx-rng';
 import { updateParticles } from '../fx/particles';
@@ -41,6 +42,7 @@ export interface FrameDeps {
   renderGameOver(): void;
   /** Confirmed semantic result, refreshed even while simulation is held. */
   renderMatchStatus?(): void;
+  renderReplayViewer?(): void;
   renderOnlineOverlays(): void;
   /** Visible toolbar bounds in app-local CSS pixels, cached by the UI adapter. */
   hudObstruction?(): Scene['hudObstruction'];
@@ -56,7 +58,28 @@ export function createFrame(d: FrameDeps) {
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
 
   function stepGame(): void {
-    if (S.mode === 'online' && S.online.phase === 'playing') { d.input.poll(); d.syncTiltUi(); }
+    if (S.replayPlayer) {
+      const player = S.replayPlayer;
+      updateParticles(fxState);
+      player.advance(events => {
+        // Explicit allowlist: playback never enters live match/result/progression callbacks.
+        for (const e of events) switch (e.kind) {
+          case 'hit': d.sinks.hitSound(e.idx, e.smash); d.sinks.spawnParticles(e.x, e.y, player.doc!.colors[e.idx][0], e.smash ? 12 : 6); break;
+          case 'wall': d.sinks.wallSound(); break;
+          case 'net': d.sinks.netSound(); break;
+          case 'point': if (e.ends) d.sinks.matchEndSound(); else d.sinks.pointSound(); break;
+          case 'countdownTick': d.sinks.countdownSound(); break;
+          case 'serveStart': d.sinks.serveSound(); break;
+          case 'jump': d.sinks.sandSpray(e.x, 8, false); break;
+          case 'land': d.sinks.sandSpray(e.x, 16, true); break;
+        }
+      });
+      return;
+    }
+    // Observe pause/resume for device calibration even while replay simulation/sampling is held.
+    if ((S.mode === 'online' && S.online.phase === 'playing') || (S.mode !== 'online' && match.phase === 'paused')) {
+      d.input.poll(); d.syncTiltUi();
+    }
     G.tickGame(app, {
       rng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
@@ -75,17 +98,32 @@ export function createFrame(d: FrameDeps) {
       // Copy presentation data only: language/chip saves must never persist the draft color.
       shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], color, light }, shownMatch.blobs[1]] };
     }
+    const player = S.replayPlayer, doc = player?.doc;
+    if (player && doc) {
+      const cfg = configFromRules(doc.rules, doc.names);
+      return {
+        view, match: player.match, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)),
+        ballStyle: BALL_STYLES[doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
+        faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
+        rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(`menu.diff.${cfg.level}` as TextKey), level: cfg.level },
+        hud: player.hud, compactDesktop: d.compactDesktop?.() ?? false,
+        // Aufzeichnungen tragen weder Level noch Land: neutrale Flagge, kein Level-Suffix (#283).
+        names: doc.names, levels: [null, null], countries: [null, null], showLevel: false, streak: { cur: 0, best: 0 },
+        decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
+      };
+    }
     return {
       view, match: shownMatch,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },
+      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey), level: S.level },
       hud, hudObstruction: d.hudObstruction?.(), compactDesktop: d.compactDesktop?.() ?? false,
-      names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: S.streaks[S.level],
+      names: [nameOf(0), nameOf(1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
     };
   }
   return {
+    buildScene,
     step(): void {
       // Zoom gehört nur der Umkleide (und dem Rück-Tween im Hauptmenü); jede andere Ansicht und das Match sehen Zoom 1.
       // Ungeskalierte Zeit: Turbo/eigene Geschwindigkeit ändern die Tween-Dauer nicht.
@@ -94,9 +132,9 @@ export function createFrame(d: FrameDeps) {
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
       stepGame();
-      d.renderGameOver();
-      d.renderOnlineOverlays();
+      if (S.replayPlayer) d.renderReplayViewer?.();
+      if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },
-    draw(): void { d.renderMatchStatus?.(); if (S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
+    draw(): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
   };
 }

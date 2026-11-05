@@ -89,6 +89,23 @@ describe('223 account collection controller', () => {
     expect(b.onCollectionChanged).toHaveBeenCalledWith('incoming');
     expect(b.cloud.view.status).toBe('ready');
   });
+  it('pushes a dirty collection when another device selected the unchanged account before the next poll', async () => {
+    const s = server(); const a = await linked(s); const b = await client(s, 'Second device', 'other');
+    await b.cloud.connect(identity); await b.cloud.select('account');
+    expect(a.cloud.repo.state()?.revision).toBe(1);
+    expect(s.account?.revision).toBe(2);
+
+    const profiles = await a.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Before poll A';
+    expect((await a.cloud.repo.saveProfiles(profiles.profiles, 'p')).ok).toBe(true);
+    await a.cloud.refresh();
+
+    expect(a.cloud.view.status).toBe('ready');
+    expect(a.cloud.repo.state()).toMatchObject({ revision: 3, dirty: false });
+    expect(s.log.at(-1)).toMatchObject({ init: { method: 'PUT' }, body: { revision: 2 } });
+    b.reboot(); await b.cloud.connect(identity);
+    expect((await b.cloud.repo.loadProfiles()).profiles[0].name).toBe('Before poll A');
+    expect(b.cloud.view.status).toBe('ready');
+  });
   it('defers the entire incoming adoption during gameplay and shows conflict if local edits then diverge', async () => {
     const s = server(); const c = await linked(s); c.setApply(false); s.setAccount('Remote change');
     await c.cloud.refresh(); expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');

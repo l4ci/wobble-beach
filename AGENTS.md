@@ -1,6 +1,6 @@
 # Wobble Beach
 
-Beach-Volleyball im Browser. TypeScript + Vite, pnpm 11. Refactor aus `legacy/Wobble Beach.html` ist abgeschlossen; `legacy/` ist eingefroren (nie ändern) und dient als Referenz des visuellen Tests.
+Beach-Volleyball im Browser. TypeScript + Vite, pnpm 11. Refactor aus `legacy/Wobble Beach.html` ist abgeschlossen; `legacy/` ist eingefroren (nie ändern) und dient nur noch als Quelle der Golden-Fixtures (`pnpm gen:golden`).
 
 ## Befehle
 
@@ -9,7 +9,7 @@ pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
-pnpm test:visual  # build + Playwright: 33 Pixel-Szenarien (je Szenario gegen Legacy oder gespeicherte Referenzbilder) + Smoke-Spec
+pnpm test:visual  # build + Playwright: 75 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
 pnpm check        # typecheck + test + build
@@ -27,7 +27,7 @@ Jede Änderung läuft durch `pnpm check && pnpm test:visual && pnpm test:engines
 - `sim/`, `storage/`, `tournament/`, `profile/`, `config/`, `data/`, `game/` sind browserfrei: kein `document`, `window`, `localStorage`. `game/loop.ts` darf `requestAnimationFrame`.
 - `Math.random`, `new Date`, `setTimeout` u. ä. sind verboten in `src/{config,data,sim,storage,tournament,profile,game}`. Ausnahmen: `sim/rng.ts` (Zufallsquelle), `storage/local-storage-repository.ts` (localStorage), `game/loop.ts` (rAF, performance). Erlaubt in `app/`, `ui/`, `audio/`, `render/`, `fx/`, `input/` (z. B. `new Date().getHours()` in `app/profile-service.ts`). Die Sim zieht Zufall nur über den injizierten `Rng`.
 - Engine-abhängige `Math`-Funktionen (`sin`, `hypot`, `pow` u. ä.) nutzt `src/sim` nur über `sim/math.ts`.
-- Persistenz nur über `SaveRepository` (`storage/`); Validierung und Migration liegen in den Codecs.
+- Persistenz über `SaveRepository` (`storage/`); Replays über den separaten `ReplayStore`. Validierung und Migration liegen in den Codecs.
 - `any` nur mit Kommentar `// legacy:` und Grund.
 - Screens in `ui/screens/` bestehen aus Template + Handlern + `render()`. 
 - Geteilter Spiel-/Session-Zustand lebt in `game/state.ts` und wird über Live-Getter gelesen. Screen-lokaler Navigationszustand (`profileFrom`, `pfTab`, `pfDirty`, `settingsFrom`, Onboarding-Entwurf) lebt im Screen-Modul.

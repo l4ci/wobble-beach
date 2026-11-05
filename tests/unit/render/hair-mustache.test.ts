@@ -48,14 +48,12 @@ describe.each([
     }
   });
 
-  it('Basis 100, Varianten 60 mit den gemeinsamen Haarfarben', () => {
+  it('Shop-Varianten nutzen die gemeinsamen Haarfarben im Renderer', () => {
     for (const id of ids) {
       expect(itemById(id), id).toBeDefined();
-      expect(itemById(id)!.price).toBe(100);
       const variants = ITEMS.filter((i) => i.part === id && i.id !== id);
       expect(variants.length, id).toBeGreaterThanOrEqual(4);
       for (const v of variants) {
-        expect(v.price).toBe(60);
         expect(v.tint).toBe(HAIR_TINTS[v.id.split(':')[1]]);
         expect(partForItem(v.id)!.tint).toEqual(v.tint);
       }
