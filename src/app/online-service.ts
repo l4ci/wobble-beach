@@ -1,7 +1,7 @@
 import { equippedBall } from '../data/balls';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
-import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH } from '../config/net';
+import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH, type IceServer } from '../config/net';
 import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
@@ -54,7 +54,8 @@ export function signalUrlFor(loc: Pick<Location, 'protocol' | 'host'>): string {
 export interface OnlineDeps {
   app: AppState;
   signalUrl: string;
-  iceServers: readonly { urls: string }[];
+  /** Production fetches credentials per attempt; explicit static lists keep deterministic transport adapters synchronous. */
+  iceServers: readonly IceServer[] | (() => Promise<readonly IceServer[]>);
   /** The build id both sides compare; a function so the debug hook can override it. */
   build(): string;
   /** Monotonic milliseconds (`performance.now`). */
@@ -288,24 +289,36 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     });
   }
 
+  /** Resolve credentials before opening signaling or starting connectPeer's timer; late responses cannot revive a cancelled attempt. */
+  function withIce(g: number, start: (servers: readonly IceServer[]) => Promise<PeerLink>): Promise<PeerLink> {
+    if (typeof d.iceServers !== 'function') return start(d.iceServers);
+    return d.iceServers().then(servers => {
+      if (g !== gen) throw new ConnectError('signaling-closed');
+      return start(servers);
+    });
+  }
   /**
    * Finds the other side again in the room under the same code; nobody leaves the room for it. The socket is the one
    * that is open: a member says where it is, one outside joins again, and a dead one is replaced by a new one that joins.
    * Refuses when the session this attempt belongs to is over: the shared socket and role are the next session's then.
    */
   async function relink(g: number, timeoutMs: number): Promise<PeerLink> {
-    if (g !== gen) throw new ConnectError('signaling-closed');
-    if (sigState === 'dead') {
-      closeSignaling();
-      sig = d.net.connectSignaling(d.signalUrl);
-      track(sig);
-    }
-    // This attempt owns this socket: a late settle of an old attempt must never touch the session that came after it.
-    const mine = sig!;
-    return d.net.connectPeer({
-      role: c.role!, code: c.code, signaling: mine, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
-      rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
-    }).finally(() => { if (g !== gen) mine.close(); });
+    const started = d.now();
+    return withIce(g, iceServers => {
+      const remaining = timeoutMs - (d.now() - started);
+      if (g !== gen || remaining <= 0) throw new ConnectError('timeout');
+      if (sigState === 'dead') {
+        closeSignaling();
+        sig = d.net.connectSignaling(d.signalUrl);
+        track(sig);
+      }
+      // This attempt owns this socket: a late settle must never touch a later session.
+      const mine = sig!;
+      return d.net.connectPeer({
+        role: c.role!, code: c.code, signaling: mine, iceServers, timeoutMs: remaining, keepSignaling: true,
+        rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
+      }).finally(() => { if (g !== gen) mine.close(); });
+    });
   }
   /** Follows a socket: whether the server seated it, and what it heard of the other side (it may hear before we start to wait). */
   function track(s: Signaling): void {
@@ -376,12 +389,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
-    const signaling = d.net.connectSignaling(d.signalUrl);
-    sig = signaling; track(signaling);
-    return d.net.connectPeer({
-      role, code, signaling, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
-      onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
-      card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
+    return withIce(g, iceServers => {
+      const signaling = d.net.connectSignaling(d.signalUrl);
+      sig = signaling; track(signaling);
+      return d.net.connectPeer({
+        role, code, signaling, iceServers, timeoutMs, keepSignaling: true,
+        onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
+        card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
+      });
     });
   }
 
@@ -461,19 +476,21 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quickTries++;
     c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     d.changed();
-    const signaling = d.net.connectSignaling(d.signalUrl);
-    sig = signaling; track(signaling);
-    d.net.connectPeer({
-      role: 'quick', signaling, iceServers: d.iceServers, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
-      quick: {
-        build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
-        onSeat: (role, code) => {
-          if (g !== gen) return;
-          c.role = role; c.code = code;
-          if (role === 'guest') c.phase = 'connecting';
-          d.changed();
+    withIce(g, iceServers => {
+      const signaling = d.net.connectSignaling(d.signalUrl);
+      sig = signaling; track(signaling);
+      return d.net.connectPeer({
+        role: 'quick', signaling, iceServers, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
+        quick: {
+          build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
+          onSeat: (role, code) => {
+            if (g !== gen) return;
+            c.role = role; c.code = code;
+            if (role === 'guest') c.phase = 'connecting';
+            d.changed();
+          },
         },
-      },
+      });
     }).then(l => (c.role === 'host' ? hostLink(g, l, QUICK_RULES) : guestLink(g, l))).catch(e => fail(g, e));
   }
 

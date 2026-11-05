@@ -1,3 +1,4 @@
+import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import type { NetMsg } from './protocol';
 import type { Signaling } from './signaling';
@@ -41,7 +42,7 @@ export interface ConnectOptions {
   /** The host's room code as soon as the server made the room: show it to the guest. */
   onRoom?: (code: string) => void;
   signaling: Signaling;
-  iceServers: readonly { urls: string }[];
+  iceServers: readonly IceServer[];
   /** From the call, not from the first message. */
   timeoutMs: number;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */

@@ -1,7 +1,8 @@
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits } from './config';
+import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits, type TurnConfig } from './config';
+import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
 import { signalRoutes } from './routes/signal';
@@ -52,6 +53,7 @@ export interface AppDeps {
   hashSecret(secret: string): string;
   newSecret(): string;
   limits?: Limits;
+  turn?: TurnConfig;
   /** Trust X-Forwarded-For (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: boolean;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
@@ -96,6 +98,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${req.ip}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
+  iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
   app.post('/connect-failures', {
     bodyLimit: 1024,
     // A separate global budget bounds log volume without retaining IP/device keys or looking up credentials.
