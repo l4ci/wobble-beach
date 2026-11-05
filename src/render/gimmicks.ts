@@ -24,6 +24,93 @@ export function drawSkyGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmick
     if (!inLayer(g, 'sky')) continue;
     ctx.save();
     switch (g.type) {
+    case 'fireworks': {
+      ctx.translate(g.x, g.y);
+      const fade = Math.min(1, g.t / 45, (1200 - g.t) / 90);
+      // Three slow, distant blooms; no screen flash or particle side effects.
+      for (let bloom = 0; bloom < 3; bloom++) {
+        const phase = ((g.t + bloom * 110) % 360) / 360;
+        const radius = 8 + phase * 25;
+        ctx.globalAlpha = Math.max(0, fade * Math.sin(phase * Math.PI) * 0.85);
+        ctx.strokeStyle = ['#ffd768', '#f49ba6', '#b6e6dc'][bloom]; ctx.lineWidth = 1.7; ctx.lineCap = 'round';
+        const bx = (bloom - 1) * 17, by = bloom === 1 ? -13 : 5;
+        for (let ray = 0; ray < 12; ray++) {
+          const angle = ray * Math.PI / 6 + bloom * 0.3;
+          ctx.beginPath(); ctx.moveTo(bx + Math.cos(angle) * radius * 0.6, by + Math.sin(angle) * radius * 0.6);
+          ctx.lineTo(bx + Math.cos(angle) * radius, by + Math.sin(angle) * radius); ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'heartBirds': {
+      ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      ctx.strokeStyle = '#fff4f2'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      for (const [x, y] of [[0, -7], [-25, 8]]) {
+        const flap = Math.sin(g.t * 0.08 + x) * 5;
+        ctx.beginPath(); ctx.moveTo(x - 12, y + flap); ctx.quadraticCurveTo(x - 4, y - 5, x, y); ctx.quadraticCurveTo(x + 4, y - 5, x + 12, y + flap); ctx.stroke();
+        ctx.fillStyle = '#e7b658'; ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + 7, y + 1); ctx.lineTo(x + 2, y + 2); ctx.fill();
+      }
+      for (let i = 0; i < 4; i++) {
+        ctx.save(); ctx.translate(-45 - i * 17, Math.sin(g.t * 0.025 + i) * 7);
+        ctx.globalAlpha = 0.65 - i * 0.12; ctx.fillStyle = '#ee91a2';
+        ctx.beginPath(); ctx.moveTo(0, 4); ctx.bezierCurveTo(-11, -2, -5, -9, 0, -4); ctx.bezierCurveTo(5, -9, 11, -2, 0, 4); ctx.fill(); ctx.restore();
+      }
+      break;
+    }
+    case 'rainbow': {
+      ctx.translate(g.x, g.y);
+      ctx.globalAlpha = Math.max(0, Math.min(1, g.t / 60, (1200 - g.t) / 60));
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 5; i++) { ctx.strokeStyle = ['#e87d78', '#f3b35f', '#f5d976', '#85b989', '#8aaee0'][i]; ctx.beginPath(); ctx.arc(0, 8, 47 - i * 4, Math.PI, 0); ctx.stroke(); }
+      // Decorative pot and gold coins, with no link to game currency.
+      ctx.fillStyle = '#3b4146'; ctx.beginPath(); ctx.ellipse(40, 12, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#edc65e'; ctx.beginPath(); ctx.ellipse(40, 5, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#8b692e'; ctx.lineWidth = 0.8;
+      for (const [x, y] of [[34, 5], [41, 3], [47, 5]]) { ctx.beginPath(); ctx.ellipse(x, y, 3, 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+      for (const [x, y] of [[-39, 12], [-24, 21]]) {
+        ctx.strokeStyle = '#448154'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 3, y + 8); ctx.stroke();
+        ctx.fillStyle = '#559866'; ctx.beginPath(); ctx.arc(x - 4, y, 4, 0, Math.PI * 2); ctx.arc(x, y - 5, 4, 0, Math.PI * 2); ctx.arc(x + 4, y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+    case 'fireflies': {
+      ctx.translate(g.x, g.y);
+      const fade = Math.max(0, Math.min(1, g.t / 90, (1200 - g.t) / 90));
+      for (let i = 0; i < 13; i++) {
+        const x = Math.sin(i * 2.4) * 37 + Math.sin(g.t * 0.008 + i) * 6;
+        const y = Math.cos(i * 1.7) * 19 + Math.sin(g.t * 0.012 + i * 2) * 4;
+        ctx.globalAlpha = fade * (0.45 + 0.2 * Math.sin(g.t * 0.015 + i));
+        ctx.fillStyle = '#e5eaa0'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = fade * 0.85; ctx.fillStyle = '#fff5b3'; ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+    case 'santa': {
+      ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      ctx.strokeStyle = '#d4b572'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(5, 0); ctx.quadraticCurveTo(50, 8, 93, -4); ctx.stroke();
+      for (const x of [43, 82]) {
+        const step = Math.sin(g.t * 0.08 + x) * 4;
+        ctx.strokeStyle = '#74513c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+        for (const leg of [-7, 7]) { ctx.beginPath(); ctx.moveTo(x + leg, -1); ctx.lineTo(x + leg - 4, 9 + step); ctx.lineTo(x + leg + 1, 11 + step); ctx.stroke(); }
+        ctx.fillStyle = '#a47b56'; ctx.beginPath(); ctx.ellipse(x, -5, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + 7, -6); ctx.lineTo(x + 10, -18); ctx.lineTo(x + 16, -15); ctx.lineTo(x + 18, -7); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#765740'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x + 12, -17); ctx.lineTo(x + 9, -27); ctx.lineTo(x + 4, -29); ctx.moveTo(x + 9, -24); ctx.lineTo(x + 14, -28); ctx.stroke();
+        ctx.fillStyle = '#292c30'; ctx.beginPath(); ctx.arc(x + 15, -15, 1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b95949'; ctx.beginPath(); ctx.arc(x + 18, -10, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#b6363e'; ctx.beginPath(); ctx.moveTo(-29, -7); ctx.lineTo(-8, -3); ctx.quadraticCurveTo(9, 2, 14, -10); ctx.lineTo(16, 3); ctx.quadraticCurveTo(3, 13, -25, 6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#e8c779'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-31, 13); ctx.lineTo(12, 13); ctx.quadraticCurveTo(23, 13, 22, 6); ctx.stroke();
+      ctx.fillStyle = '#6b7852'; ctx.beginPath(); ctx.ellipse(-24, -10, 9, 12, -0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d64c4c'; ctx.beginPath(); ctx.ellipse(-5, -10, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#efc5a2'; ctx.beginPath(); ctx.arc(-4, -23, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff6e8'; ctx.beginPath(); ctx.moveTo(-10, -22); ctx.quadraticCurveTo(-4, -9, 2, -22); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#d64c4c'; ctx.beginPath(); ctx.moveTo(-11, -27); ctx.lineTo(-5, -37); ctx.lineTo(4, -27); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#fff6e8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-11, -27); ctx.lineTo(3, -27); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-5, -37, 2, 0, Math.PI * 2); ctx.fillStyle = '#fff6e8'; ctx.fill();
+      break;
+    }
     case 'gulls': {
       // Möwen: groß, weiß, gleiten mit langsamem Flügelschlag
       ctx.lineWidth = 2.5; ctx.lineCap = 'round';

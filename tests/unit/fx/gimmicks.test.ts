@@ -168,7 +168,7 @@ describe('seasonal spawn invariants', () => {
     expect(spawn(15, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('hedgehog');
     expect(spawn(2, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('bats');
     expect(SEASON_SWAP.halloween).toEqual({ castle: 'pumpkins' });
-    expect(Object.values(SEASON_SWAP).flatMap(row => Object.keys(row))).toEqual(['castle']);
+    expect(SEASON_SWAP.christmas).toEqual({ plane: 'santa' });
   });
   it('forced types bypass seasonal and night swaps', () => {
     for (const type of ['castle', 'pumpkins'] as const) {
@@ -222,6 +222,70 @@ describe('seasonal spawn invariants', () => {
   it('does not read dates in fx or rendering', () => {
     for (const file of ['src/fx/gimmicks.ts', 'src/render/gimmicks.ts']) {
       expect(readFileSync(file, 'utf8')).not.toMatch(/\bDate\b/);
+    }
+  });
+});
+
+// Pool indices stay tied to the unchanged 21-entry legacy pool.
+describe('seasonal sky vignettes', () => {
+  const spawn = (index: number, env: Partial<GimmickEnv>) => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, ...env });
+    return st.gimmicks[0]!;
+  };
+  it('selects each sky vignette only in its season', () => {
+    for (const [index, season, expected] of [[5, 'newYear', 'fireworks'], [0, 'valentine', 'heartBirds'], [16, 'stPatrick', 'rainbow'], [3, 'christmas', 'santa']] as const) {
+      expect(spawn(index, { seasons: [season] }).type).toBe(expected);
+      expect(spawn(index, { seasons: [] }).type).not.toBe(expected);
+    }
+    expect(spawn(0, { seasons: ['midsummer'], night: true }).type).toBe('fireflies');
+    expect(spawn(0, { seasons: ['midsummer'] }).type).toBe('gulls');
+    expect(spawn(0, { seasons: ['valentine'], night: true }).type).toBe('bats');
+  });
+  it('falls back to the post-night base type for reduced motion', () => {
+    expect(spawn(5, { seasons: ['newYear'], reducedMotion: true }).type).toBe('rocket');
+    expect(spawn(0, { seasons: ['midsummer'], night: true, reducedMotion: true }).type).toBe('bats');
+    expect(spawn(3, { seasons: ['christmas'], reducedMotion: true }).type).toBe('santa');
+  });
+});
+
+
+describe('sky vignette placement and lifetime', () => {
+  const skyTypes = ['fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa'] as const;
+  it('forced previews bypass reduced-motion fallback and all seasonal selection', () => {
+    for (const type of skyTypes) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view, reducedMotion: true }, type);
+      expect(st.gimmicks[0]!.type).toBe(type);
+    }
+  });
+  it('places sky anchors safely between 150 and 230, with stationary effects inside the mobile view', () => {
+    for (const type of skyTypes) for (const edge of [0, 0.99999]) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([edge, edge, edge, edge]), { fx: flags, view: { x0: 240, x1: 560, y0: 0 } }, type);
+      const g = st.gimmicks[0]!;
+      expect(g.y).toBeGreaterThanOrEqual(150);
+      expect(g.y).toBeLessThanOrEqual(230);
+      if (type === 'fireworks' || type === 'rainbow' || type === 'fireflies') {
+        expect(g.x).toBeGreaterThanOrEqual(300);
+        expect(g.x).toBeLessThanOrEqual(500);
+      }
+    }
+  });
+  it('bounds stationary sky effects and clears every type with the gimmicks toggle', () => {
+    for (const type of skyTypes) {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view }, type);
+      const g = st.gimmicks[0]!;
+      if (type === 'fireworks' || type === 'rainbow' || type === 'fireflies') {
+        g.t = 60 * 20;
+        updateGimmicks(st, sequenceRng([]), { fx: flags, view });
+        expect(st.gimmicks).toHaveLength(0);
+        spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view }, type);
+      }
+      updateGimmicks(st, sequenceRng([]), { fx: { ...flags, gimmicks: false }, view });
+      expect(st.gimmicks).toHaveLength(0);
     }
   });
 });

@@ -35,6 +35,11 @@ interface GimmickFields {
   castle: { fall: number };
   pumpkins: Record<never, never>;
   seal: { snort: number };
+  fireworks: Record<never, never>;
+  heartBirds: { v: number };
+  rainbow: Record<never, never>;
+  fireflies: Record<never, never>;
+  santa: { v: number };
 }
 export type GimmickType = keyof GimmickFields;
 export type Gimmick = { [K in GimmickType]: GimmickBase & { type: K } & GimmickFields[K] }[GimmickType];
@@ -81,13 +86,19 @@ const TRAITS = {
   bats: { weight: 0, moving: true, layer: 'sky' },
   hedgehog: { weight: 0, moving: true, layer: 'sand' },
   pumpkins: { weight: 0, moving: false, layer: 'sand' },
+  fireworks: { weight: 0, moving: false, layer: 'sky' },
+  heartBirds: { weight: 0, moving: true, layer: 'sky' },
+  rainbow: { weight: 0, moving: false, layer: 'sky' },
+  fireflies: { weight: 0, moving: false, layer: 'sky' },
+  santa: { weight: 0, moving: true, layer: 'sky' },
 } as const satisfies Record<GimmickType, { weight: number; moving: boolean; layer: GimmickLayer }>;
 /** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */
 const NIGHT_SWAP: Partial<Record<GimmickType, GimmickType>> = { gulls: 'bats', swallows: 'bats', heron: 'bats', turtle: 'hedgehog' };
 /** Applied after the night swap without drawing another random value. Forced spawns bypass both tables. */
 export const SEASON_SWAP: Record<SeasonId, Partial<Record<GimmickType, GimmickType>>> = {
-  newYear: {}, valentine: {}, stPatrick: {}, easter: {}, midsummer: {},
-  halloween: { castle: 'pumpkins' }, christmas: {}, winter: {},
+  newYear: { rocket: 'fireworks' }, valentine: { gulls: 'heartBirds' },
+  stPatrick: { kite: 'rainbow' }, easter: {}, midsummer: { bats: 'fireflies' },
+  halloween: { castle: 'pumpkins' }, christmas: { plane: 'santa' }, winter: {},
 };
 type LayerType<L extends GimmickLayer> = { [K in GimmickType]: (typeof TRAITS)[K]['layer'] extends L ? K : never }[GimmickType];
 const SPAWN_POOL = (Object.keys(TRAITS) as GimmickType[]).flatMap(t => Array<GimmickType>(TRAITS[t].weight).fill(t));
@@ -104,7 +115,7 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
   if (!force) {
     for (const season of env.seasons ?? []) {
       const swapped = SEASON_SWAP[season][nightType];
-      if (swapped) { t = swapped; break; }
+      if (swapped) { t = env.reducedMotion && (swapped === 'fireworks' || swapped === 'fireflies') ? nightType : swapped; break; }
     }
   }
   if (st.gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
@@ -113,6 +124,15 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
   const base = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
   let g: Gimmick;
   switch (t) {
+    case 'fireworks':
+    case 'rainbow':
+    case 'fireflies': {
+      const margin = Math.min(60, (env.view.x1 - env.view.x0) / 2);
+      g = { ...base, type: t, x: rnd(rng, env.view.x0 + margin, env.view.x1 - margin), y: rnd(rng, 175, 205) };
+      break;
+    }
+    case 'heartBirds': g = { ...base, type: t, y: rnd(rng, 165, 215), v: rnd(rng, 1, 1.6) }; break;
+    case 'santa': g = { ...base, type: t, y: rnd(rng, 195, 215), v: rnd(rng, 1.1, 1.6) }; break;
     case 'gulls': g = { ...base, type: t, y: rnd(rng, 60, 200), v: rnd(rng, 1.0, 1.6), n: 2 + Math.floor(rng.next() * 3) }; break;
     case 'swallows': g = { ...base, type: t, y: rnd(rng, 90, 260), v: rnd(rng, 2.6, 3.4), n: 4 + Math.floor(rng.next() * 4) }; break;
     case 'heron': g = { ...base, type: t, y: rnd(rng, 110, 230), v: rnd(rng, 0.8, 1.1) }; break;
@@ -200,6 +220,7 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
       if (g.type === 'rocket' && g.y < view.y0 - 80) g.done = true;
       if (g.x < view.x0 - 220 || g.x > view.x1 + 220) g.done = true;
     }
+    if ((g.type === 'fireworks' || g.type === 'rainbow' || g.type === 'fireflies') && g.t > 60 * 20) g.done = true;
     if (g.type === 'fish') { if (g.t > 70) g.done = true; if (g.t === 2 || g.t === 62) spawnSplash(st, rng, fx.particles, g.x, 462); }
     if (g.type === 'worm') { if (g.t > 240) g.done = true; }
     if (g.type === 'whale') { if (g.t > 60 && g.t < 110 && g.t % 2 === 0 && fx.particles) whaleBlowParticle(st, rng, g.x, g.y); if (g.t > 260) g.done = true; }
