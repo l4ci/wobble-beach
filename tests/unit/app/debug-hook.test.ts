@@ -23,6 +23,14 @@ describe('installDebugHook', () => {
 
 
 describe('decorative fixtures', () => {
+  it('forwards explicit seasonal pins, including an empty-season pin', () => {
+    const pins: unknown[] = [];
+    const api = createDebugApi(session(), undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      season => pins.push(season));
+    expect(api).toHaveProperty('pinSeason');
+    api.pinSeason('halloween'); api.pinSeason(null);
+    expect(pins).toEqual(['halloween', null]);
+  });
   it('exposes copied scenery state without changing match or profile data', () => {
     const S = session(), api = createDebugApi(S);
     const before = JSON.stringify({ match: S.match, profile: S.profile });

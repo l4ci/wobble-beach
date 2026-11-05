@@ -1,6 +1,7 @@
 import type { ChannelProfile } from '../net/channel-profile';
 import type { NetStats } from '../net/diagnostics';
 import type { Daytime } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import type { Gimmick, GimmickType } from '../fx/gimmicks';
 import type { FaceKind } from '../game/faces';
 import { showReason } from '../game/hud-state';
@@ -64,6 +65,8 @@ export interface DebugApi {
   showReason(text: string): void;
   /** Tageszeit festnageln (statt Zufall pro Satz) und sofort setzen; `null` hebt den Pin auf. */
   pinDaytime(d: Daytime | null): void;
+  /** Pin one season; null explicitly disables the calendar for stable previews. */
+  pinSeason(id: SeasonId | null): void;
   /** Gimmick erzwingen (Typ, optional feste x-Position), z. B. Fledermaus oder Igel bei Nacht. */
   spawnGimmick(type: GimmickType, x?: number): void;
 }
@@ -77,6 +80,7 @@ export function createDebugApi(
   setProfile: (profile: ChannelProfile) => void = () => {},
   setFixture: (fixture: 'flight' | 'set-break' | null) => void = () => {},
   decor: { view: View; paint(): void } = { view, paint() {} },
+  pinSeason: (id: SeasonId | null) => void = () => {},
 ): DebugApi {
   const o = session.online;
   let historyColors: [string, string] | undefined;
@@ -131,6 +135,7 @@ export function createDebugApi(
     setScore: s => { session.match.score = [s[0], s[1]]; },
     showReason: t => showReason(session.hud, t),
     pinDaytime: d => { session.daytimePin = d; if (d) session.daytime = d; },
+    pinSeason,
     spawnGimmick,
     setSkins: r => { for (const i of [0, 1] as const) session.skins[i] = { id: r[i].id, parts: [...r[i].parts] }; },
   };
