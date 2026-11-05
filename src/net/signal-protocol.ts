@@ -4,6 +4,9 @@ export { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH };
 /** Largest signaling message the server takes, in bytes. An SDP is a few KiB. */
 export const SIGNAL_MAX_BYTES = 16 * 1024;
 
+/** Longest host name a `create` may carry; the same limit as a profile name in the handshake. */
+export const SIGNAL_NAME_MAX = 18;
+export type SignalLang = 'de' | 'en';
 export type SignalRole = 'host' | 'guest';
 export type SignalErrorCode = 'not-found' | 'full' | 'too-large' | 'bad-request' | 'queue-full';
 /** Longest build id a `quick` message may carry. */
@@ -23,7 +26,8 @@ export type SignalPayload =
 
 /** Client to server. */
 export type ClientMsg =
-  | { t: 'create' }
+  /** `name` and `lang` are optional (old clients send neither): the host's display name and UI language, shown in the link preview. */
+  | { t: 'create'; name?: string; lang?: SignalLang }
   | { t: 'join'; code: string }
   /** Atomic quick match: join the room that waits for this build, or open a listed one. Answered with `joined` or `room`. */
   | { t: 'quick'; build: string }
@@ -51,13 +55,28 @@ function isPayload(v: unknown): v is SignalPayload {
   return v.kind === 'ice' && 'candidate' in v;
 }
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+
+/** The name in a `create`: trimmed, control characters stripped, 1 to `SIGNAL_NAME_MAX` characters; undefined otherwise. */
+function cleanName(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const name = v.replace(CONTROL_CHARS, '').trim();
+  return name.length >= 1 && name.length <= SIGNAL_NAME_MAX ? name : undefined;
+}
+
 /** The client message in `raw`, or null when it is not JSON or not one of the five shapes. */
 export function parseClientMsg(raw: string): ClientMsg | null {
   let v: unknown;
   try { v = JSON.parse(raw); } catch { return null; }
   if (!isObject(v)) return null;
   switch (v.t) {
-    case 'create': case 'leave': return { t: v.t };
+    case 'leave': return { t: 'leave' };
+    case 'create': {
+      const name = cleanName(v.name);
+      const lang = v.lang === 'de' || v.lang === 'en' ? v.lang : undefined;
+      return { t: 'create', ...(name !== undefined && { name }), ...(lang !== undefined && { lang }) };
+    }
     case 'join': return typeof v.code === 'string' ? { t: 'join', code: v.code } : null;
     case 'quick': return typeof v.build === 'string' && v.build.length >= 1 && v.build.length <= SIGNAL_BUILD_MAX ? { t: 'quick', build: v.build } : null;
     case 'signal': return isPayload(v.data) ? { t: 'signal', data: v.data } : null;
