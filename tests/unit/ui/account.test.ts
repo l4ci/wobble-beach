@@ -7,10 +7,9 @@ import { setLang } from '../../../src/i18n';
 import type { AccountView, UiContext } from '../../../src/ui/context';
 
 describe('223 optional account entry', () => {
-  it('settings offers the configured account action', () => {
+  it('settings leaves account access to the main-menu dock', () => {
     const settings = readFileSync('src/ui/screens/settings.ts', 'utf8');
-    expect(settings).toContain('m-settings-account');
-    expect(settings).toContain('ctx.account');
+    expect(settings).not.toContain('m-settings-account');
   });
 });
 
@@ -46,12 +45,11 @@ function context(view: AccountView = guest) {
 }
 
 describe('223 account card', () => {
-  it('opens from settings only when the API is configured, preserving absent-API markup', () => {
+  it('does not inject an account entry into settings, with or without the API', () => {
     for (const enabled of [false, true]) {
       const d = dom(); const c = context({ ...guest, enabled });
       mountSettings(d.root, c.ctx);
-      expect(d.nodes.has('m-settings-account')).toBe(enabled);
-      if (enabled) { d.get('m-settings-account').fire('click'); expect(c.open).toHaveBeenCalledOnce(); }
+      expect(d.nodes.has('m-settings-account')).toBe(false);
     }
   });
   it('reads the session when shown, and confirms only after the user presses the confirm button', () => {

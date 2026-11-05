@@ -143,8 +143,7 @@ async function profile(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
 }
 async function account(page: Page): Promise<void> {
-  await page.locator('#settings-button').click();
-  await page.locator('#m-settings-account').click();
+  await page.locator('#m-account1').click();
 }
 
 test('223 email link signs in only the confirming browser and preserves the guest collection', async ({ browser }) => {
@@ -188,7 +187,6 @@ test('223 email link signs in only the confirming browser and preserves the gues
     expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
     // Account binding pauses guest uploads so all candidate collections survive until a choice.
     await first.locator('#account-back').click();
-    await first.locator('#m-settings-back').click();
     await first.locator('#m-profile1').click();
     await first.locator('#pf-name').fill('Still local');
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.identities'))).toContain('Still local');
@@ -217,7 +215,6 @@ async function confirmLink(page: Page, link: string): Promise<void> {
 }
 async function renameFromAccount(page: Page, name: string): Promise<void> {
   await page.locator('#account-back').click();
-  await page.locator('#m-settings-back').click();
   await page.locator('#m-profile1').click();
   await page.locator('#pf-name').fill(name);
   await page.locator('#pf-back').click();
@@ -260,7 +257,7 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await expect(second.locator('#account-snapshots')).toContainText('Local B');
     await expect(second.locator('#account-snapshots')).toContainText('Device B');
     await expect(second.locator('#account-snapshots')).toContainText('Account A');
-    await second.locator('#account-back').click(); await second.locator('#m-settings-back').click();
+    await second.locator('#account-back').click();
 
     await renameFromMenu(first, 'Online A');
     await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: 15_000 });

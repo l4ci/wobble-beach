@@ -1,5 +1,7 @@
 export const enAccount = {
   "account.title": "Account",
+  "account.dock.signedIn": "Account · logged in",
+  "account.dock.signedOut": "Account · not logged in",
   "account.guest": "An account is optional. You can keep playing as a guest at any time.",
   "account.anonymous": "You are playing as a guest.",
   "account.player": "Signed in · Account {id} · Player",
