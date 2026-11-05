@@ -20,14 +20,12 @@ function setup() {
 }
 it('uploads once on match end and clears the durable pending mark', async () => {
   const f = setup(); f.service.onMatchEnd(make('1')); await f.service.refresh?.();
-  console.log('MEASURE match-end PUT count:', f.cloud.upload.mock.calls.length);
   expect(f.cloud.upload).toHaveBeenCalledTimes(1);
   expect(f.store.pending(identity.accountId)).toEqual([]);
 });
 it('keeps seven pending bodies across recreation and retries on list open', async () => {
   const f = setup(); f.cloud.upload.mockRejectedValue(new Error('offline'));
   for (let i = 1; i <= 7; i++) { f.service.onMatchEnd(make(String(i))); await f.service.refresh?.(); }
-  console.log('MEASURE retained after seven pending matches:', f.store.list().length);
   expect(f.store.list()).toHaveLength(7);
   expect(new ReplayStore(f.kv).pending(identity.accountId)).toHaveLength(7);
   f.cloud.upload.mockImplementation(async d => { f.remote.set(d.id, d); });
@@ -40,7 +38,6 @@ it('shows twenty account entries on another device, local five offline and on lo
   for (let i = 1; i <= 6; i++) f.store.save(make(String(i)));
   for (let i = 21; i <= 40; i++) f.remote.set(String(i), make(String(i)));
   await f.service.refresh?.();
-  console.log('MEASURE account list:', f.service.list().length, 'source:', f.service.source?.());
   expect(f.service.list().map(d => d.id)).toEqual(Array.from({ length: 20 }, (_, i) => String(40 - i)));
   expect(f.service.source()).toBe('account');
   f.cloud.list.mockRejectedValue(new Error('offline')); await f.service.refresh();
