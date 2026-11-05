@@ -1,0 +1,76 @@
+# Navigation and shared links
+
+German and English have real HTML entries at `/de/` and `/en/`. The root `/`
+selects the saved preference, then browser language, then English, and replaces
+its address with the language entry. An explicit language entry applies for the
+visit; choosing a language in Settings saves that preference and replaces the
+current URL while retaining its destination and room. Existing `*/index.html`
+entries remain reloadable at their original path, including subpath hosts.
+
+Each delivered language page contains localized title, description and social
+metadata, a self-canonical, reciprocal German/English alternatives and `/` as
+`x-default`. Canonical and Open Graph page URLs contain neither room queries nor
+screen fragments. Screen fragments describe app navigation, not indexable pages.
+
+| Fragment | Destination and guard |
+| --- | --- |
+| none, `#/` | Main menu; onboarding without a profile |
+| `#/play` | Mode selection |
+| `#/play/bot`, `#/play/bots` | Bot match setup, without starting a match |
+| `#/play/local` | Local setup, subject to the device availability check |
+| `#/play/tournament` | Tournament setup; retains the current participant draft |
+| `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
+| `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |
+| `#/settings` | Settings using its existing screen/pause/result/tournament return transaction |
+| `#/profile` | Profile editor |
+| `#/profile/stats` | Profile statistics |
+| `#/profile/achievements` | Achievements when enabled |
+| `#/inventory` | Inventory when enabled and a profile exists |
+| `#/credits` | Credits |
+| `#/replays` | Replay library when enabled |
+| `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |
+| `#/account` | Account screen when the account service is enabled |
+| `#/admin` | Administration only with current administrator authorization |
+| `#/onboarding` | Onboarding; an existing profile replaces this with the main menu |
+| `#/tournament` | Current in-memory tournament bracket; fresh load opens tournament setup |
+| `#/match/bot`, `#/match/bots`, `#/match/local`, `#/match/tournament`, `#/match/online` | Current in-memory match; an expired identity or fresh load opens its setup/lobby |
+| Match fragment plus `/pause` | Current paused match; never resumes it on traversal |
+
+Unsupported or unavailable destinations, including the hidden `#/shop`, replace
+with the main menu and an explanation. Onboarding retains a requested destination
+and continues once after profile creation. Replays, profiles, scores, settings
+drafts and match data are not serialized into routes.
+
+A distinct user destination pushes one history entry. Initial normalization,
+guard fallbacks, language choices and automatic room/session changes replace it.
+Duplicate `popstate`/`hashchange` events do not perform a second action. In-app Back
+uses a prior owned entry, or the screen's existing parent action for a direct
+entry. Profile edits keep their existing immediate-save behavior and close
+cleanup. History applies setup mode in memory without saving settings.
+
+Back/Forward or a hash edit that would leave a live match pauses through the
+existing game action and asks Leave or Stay. Stay retains the paused match. Leave
+uses the normal room departure/game exit before applying the latest requested
+destination. The coordinator restores owned history entries without pushing
+confirmation loops; external document exits remain ordinary browser navigation.
+Settings over a pause, result or bracket uses the existing return transaction and
+does not ask Leave/Stay. History never starts or resumes a match.
+
+Code rooms keep `?room=CODE` in both host and guest addresses until departure or
+failure, including through kickoff and rematch. A copied invitation contains only
+the selected language entry, validated code and `#/play/online`; credentials,
+debug queries and match fragments are excluded. Quick-match search, retry and
+pairing expose no room URL. A room link is an invitation while joinable, not a
+reconnect or saved-match capability. An occupied/expired room shows the existing
+connection failure and clears the stale code.
+
+A plain initial invitation joins after onboarding. History returning to an
+inactive room offers its code in the lobby and requires a deliberate Join; that
+action retains invitation credit. Account sign-in and deletion fragments are
+consumed before route intake and scrubbed without erasing history ownership.
+Account confirmation remains explicit, and a sanitized pending room/destination
+continues after Account Back and onboarding. Neither credentials nor consumed
+link tokens enter history state or generated invitations.
+
+Build/deployment checks, language document caching and crawler preview routing
+are described in [deploy.md](deploy.md).
