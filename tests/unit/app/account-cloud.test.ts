@@ -137,11 +137,12 @@ describe('223 account collection controller', () => {
   it('sign out removes the local account collection, preserves guest data and restores cloud directly after login', async () => {
     const s = server(); const c = await linked(s);
     const guestBefore = [...c.data].filter(([key]) => key !== 'bv.accounts.v1');
-    const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Stale offline copy';
-    await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
     const staleWriter = c.cloud; c.reboot();
     await c.cloud.connect(identity);
-    // Server account data differs from the stale device copy.
+    const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Stale offline copy';
+    await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
+    expect(c.cloud.repo.state()?.dirty).toBe(true);
+    // Server account data differs from the pending device copy.
     s.setAccount('Latest cloud');
     await c.cloud.connect(null);
     expect(c.cloud.view.scope).toBeNull();
