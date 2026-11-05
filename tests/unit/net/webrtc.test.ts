@@ -539,3 +539,17 @@ describe('connectPeer: quick match', () => {
   });
 });
 
+
+it('preserves TURN credentials and leaves direct candidates eligible', async () => {
+  const sig = fakeSignaling();
+  const servers = [...ICE, { urls: ['turn:relay.example:3478?transport=udp'], username: '7200:random', credential: 'derived' }];
+  const r = track(start(sig, { iceServers: servers }));
+  sig.emit({ t: 'room', code: 'ABCD' }); sig.emit({ t: 'peer-joined' }); await flush();
+  const pc = FakePeerConnection.all[0]!;
+  expect(pc.config).toEqual({ iceServers: servers }); // Default policy is all: host/srflx retain ICE priority.
+  pc.stats = [{ id: 'transport', type: 'transport', selectedCandidatePairId: 'pair' },
+    { id: 'pair', type: 'candidate-pair', localCandidateId: 'local', remoteCandidateId: 'remote' },
+    { id: 'local', candidateType: 'relay' }, { id: 'remote', candidateType: 'srflx' }];
+  pc.channel!.open(); await flush();
+  expect(r.state).toBe('ok'); expect(await r.value!.pairType()).toBe('relay');
+});

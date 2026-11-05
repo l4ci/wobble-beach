@@ -1,7 +1,8 @@
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits } from './config';
+import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits, type TurnConfig } from './config';
+import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
 import { signalRoutes } from './routes/signal';
@@ -24,7 +25,7 @@ const GATHERING_STATES = ['new', 'gathering', 'complete'];
 const CANDIDATE_TYPES = ['host', 'srflx', 'prflx', 'relay', 'mdns', 'unknown'];
 interface FailureReport {
   reason: string; role: string; elapsedMs: number; ice: string[]; gathering: string[];
-  local: string[]; remote: string[]; build: string; browser: string;
+  local: string[]; remote: string[]; build: string; browser: string; iceServers?: string;
 }
 function isFailureReport(value: unknown): value is FailureReport {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -33,7 +34,9 @@ function isFailureReport(value: unknown): value is FailureReport {
   const oneOf = (x: unknown, allowed: readonly string[]) => typeof x === 'string' && allowed.includes(x);
   const names = (x: unknown, allowed: readonly string[]) => Array.isArray(x) && x.length <= allowed.length
     && new Set(x).size === x.length && x.every(s => oneOf(s, allowed));
-  return Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k))
+  return Object.keys(v).every(k => keys.includes(k) || k === 'iceServers') && keys.every(k => Object.hasOwn(v, k))
+    && (!Object.hasOwn(v, 'iceServers') || (typeof v.iceServers === 'string' && v.iceServers.length <= 64
+      && /^stun x[0-9]{1,2}, (?:turn x[0-9]{1,2}|turn unavailable) \((?:api|fallback)\); relay local [0-9]{1,2}, remote [0-9]{1,2}$/.test(v.iceServers)))
     && oneOf(v.reason, FAILURE_REASONS) && oneOf(v.role, ['host', 'guest', 'quick'])
     && typeof v.elapsedMs === 'number' && Number.isInteger(v.elapsedMs) && v.elapsedMs >= 0 && v.elapsedMs <= 86_400_000
     && names(v.ice, ICE_STATES) && names(v.gathering, GATHERING_STATES)
@@ -52,6 +55,7 @@ export interface AppDeps {
   hashSecret(secret: string): string;
   newSecret(): string;
   limits?: Limits;
+  turn?: TurnConfig;
   /** Trust X-Forwarded-For (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: boolean;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
@@ -96,15 +100,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${req.ip}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
+  iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
   app.post('/connect-failures', {
     bodyLimit: 1024,
     // A separate global budget bounds log volume without retaining IP/device keys or looking up credentials.
     config: { rateLimit: { max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' } },
   }, async (req, reply) => {
     if (!isFailureReport(req.body)) return reply.code(400).send({ error: 'invalid-report' });
-    const { reason, role, elapsedMs, ice, gathering, local, remote, build, browser } = req.body;
+    const { reason, role, elapsedMs, ice, gathering, local, remote, build, browser, iceServers } = req.body;
     // Fastify's request logger is disabled. Only this allowlisted JSON reaches stdout, never request metadata.
-    console.info(JSON.stringify({ event: 'connect-failure', reason, role, elapsedMs, ice, gathering, local, remote, build, browser }));
+    console.info(JSON.stringify({ event: 'connect-failure', reason, role, elapsedMs, ice, gathering, local, remote, build, browser,
+      ...(iceServers !== undefined ? { iceServers } : {}) }));
     return reply.code(204).send();
   });
   accountsRoutes(app, deps);

@@ -39,6 +39,8 @@ services:
     environment:
       DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
       TRUST_PROXY: "1"
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_SECRET: ${TURN_SECRET:-}
       # Optional accounts. Without SMTP guests and device backups remain available.
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://wobble-beach.gg}
       SMTP_HOST: ${SMTP_HOST:-}
@@ -58,6 +60,43 @@ services:
       timeout: 3s
       retries: 3
       start_period: 10s
+
+  # Optional TURN fallback. Enable explicitly with --profile turn after setting deploy/.env.
+  # Caddy cannot proxy this UDP traffic. Keep relay ports mapped one-to-one.
+  coturn:
+    image: coturn/coturn:4.18.0-r0
+    profiles: [turn]
+    restart: unless-stopped
+    environment:
+      TURN_SECRET: ${TURN_SECRET:-}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    # Fail closed instead of opening a relay with a known/empty shared secret.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -n "$$TURN_SECRET"
+        test -n "$$TURN_EXTERNAL_IP"
+        exec turnserver -n --log-file=stdout --use-auth-secret \
+          --static-auth-secret="$$TURN_SECRET" --realm=wobble-beach.gg \
+          --listening-port=3478 --min-port=49160 --max-port=49200 \
+          --external-ip="$$TURN_EXTERNAL_IP" --no-cli --no-tls --fingerprint \
+          --no-multicast-peers --no-tcp-relay \
+          --denied-peer-ip=0.0.0.0-0.255.255.255 \
+          --denied-peer-ip=10.0.0.0-10.255.255.255 \
+          --denied-peer-ip=100.64.0.0-100.127.255.255 \
+          --denied-peer-ip=127.0.0.0-127.255.255.255 \
+          --denied-peer-ip=169.254.0.0-169.254.255.255 \
+          --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.168.0.0-192.168.255.255 \
+          --denied-peer-ip=:: --denied-peer-ip=::1 \
+          --denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff \
+          --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --user-quota=4 --total-quota=80 --max-bps=200000
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+      - "49160-49200:49160-49200/udp"
 
   db:
     image: postgres:16-alpine
