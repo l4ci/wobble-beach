@@ -1,6 +1,8 @@
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
 import { decodeProfiles } from './profile-codec';
+import { normStats } from './stats-codec';
+import { mergeLinkJoins } from '../profile/stats';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { projectProfile, validateDoc, wins } from './sync-docs';
@@ -334,7 +336,10 @@ export class SyncingRepository implements SaveRepository {
       }
       const local: SyncDoc = { key: server.key, body, updatedAt: t };
       if (server.key.startsWith('profile:')) local.body = validateDoc(local)?.body ?? body;
-      if (!wins(server, local)) return true; // the local version stays; if marked, it is pushed
+      const serverWins = wins(server, local);
+      const union = this.unionedStats(server, raw, serverWins);
+      if (union) return this.saveUnion(server, union);
+      if (!serverWins) return true; // the local version stays; if marked, it is pushed
       if (body === null && server.body === null) { // nothing to delete, keep the version
         if (!this.record(new Map([[server.key, { t: server.updatedAt, h: DEL }]]), false)) return false;
       } else if (!(await this.adopt(server, local0))) return false;
@@ -629,6 +634,8 @@ export class SyncingRepository implements SaveRepository {
         if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
         const current = this.readLocal(server.key);
         if (current.raw === 'error') return false; // unknown local state: retry later
+        const union = this.unionedStats(server, current.raw, true);
+        if (union) return this.saveUnion(server, union); // a newer marked write of the union, not a drop of the mark
         if (!(await this.adopt(server, current))) return false;
         this.dropIfUnchanged(server.key, version);
         return true;
@@ -639,6 +646,30 @@ export class SyncingRepository implements SaveRepository {
     if (!adoptedAll) return false;
     for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && !this.deferred.has(key) && this.dirty.get(key) === v) return false;
     return true;
+  }
+
+  /**
+   * Stats documents merge last-write-wins except `linkJoins`, a set the invite achievement counts: both devices' hashes
+   * survive. Returns the winner's body with the unioned set when that adds to the winner's set, else null (plain LWW).
+   */
+  private unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
+    if (!server.key.startsWith('stats:') || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
+    const theirs = normStats(server.body), mine = normStats(local.body);
+    const [winner, loser] = serverWins ? [theirs, mine] : [mine, theirs];
+    const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
+    if (merged.length === (winner.linkJoins?.length ?? 0) && merged.every((h, i) => h === winner.linkJoins![i])) return null;
+    return { ...winner, linkJoins: merged };
+  }
+
+  /**
+   * Store a unioned stats body as a new local write: write-ahead stamp strictly newer than the server version, marked, so
+   * the push carries the union to every device. Stamp and hash proofs are the ordinary save path's.
+   */
+  private async saveUnion(server: SyncDoc, body: ProfileStats): Promise<boolean> {
+    if (this.env.canAdopt?.() === false) return false;
+    this.lastT = Math.max(this.lastT, server.updatedAt); // bump() then lands after the version it merges
+    const [, id] = split(server.key);
+    return (await this.guarded([{ key: server.key, h: docHash(server.key, body) }], () => this.inner.saveStats(id, body))).ok;
   }
 
   /** The local document of a key whose pending stamp is proven by the stored body, as a versioned doc; else null. */
