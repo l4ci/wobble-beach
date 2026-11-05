@@ -58,8 +58,10 @@ mouse, touch and keyboard, and the hidden Shop entry across settings changes and
 previews and equips through Inventory. The `shop` pixel scenarios invoke the hidden dock entry's handler
 programmatically so the retained Shop still has visual coverage (#243).
 
-Not covered: animation parity. Finite CSS animations are jumped to their end state and infinite ones
-frozen at t=0 before each click and screenshot, so only end states are compared, not keyframes or timing.
+Pixel comparisons cover animation end states: finite CSS animations jump to their end and infinite ones
+freeze at t=0. `ui-polish.spec.ts` separately checks mode-card transition interruption, the 150ms
+overlay entrance, toast exits and reduced-motion jump feedback. It also measures touch targets and
+concentric radii, and selects inventory swatches with real taps near their edges.
 
 `pause-over` lets the final point's score pulse finish before pausing. Its clock is frozen, but
 the pulse draws fresh cosmetic randomness on each paint; a frozen clock alone cannot freeze it.
