@@ -54,7 +54,7 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
   function matchHtml(m: Match, isNext: boolean): string {
     const cls = (pid: number | null | undefined) => (!m.done || m.winner === null) ? '' : (m.winner === pid ? 'win' : 'lose');
     return `<div class="match ${isNext ? 'next' : ''} ${m.done ? 'done' : ''}">${pTag(m.a, cls(m.a))}${pTag(m.b, cls(m.b))}` +
-      (m.score ? `<div style="text-align:right;font-size:12px;opacity:.7">${esc(m.score)}</div>` : '') + `</div>`;
+      (m.score ? `<div class="match-score">${esc(m.score)}</div>` : '') + `</div>`;
   }
   function renderTournament(): void {
     relabel(tour);   // Rundennamen in der aktiven Sprache

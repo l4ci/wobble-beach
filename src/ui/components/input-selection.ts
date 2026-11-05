@@ -9,7 +9,7 @@ const intents = new WeakMap<HTMLElement, number>();
 const visiblePicker = (el: HTMLElement) => el.isConnected && !el.closest('[hidden], .hidden');
 
 // Fixed geometry keeps the keyboard readable independently of the platform's Unicode font.
-const KEYBOARD_ICON = `<svg class="input-keyboard-icon" viewBox="0 0 24 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="21" height="14" rx="2"/><path d="M5 7h1m3 0h1m3 0h1m3 0h1M5 10h1m3 0h1m3 0h1m3 0h1M7 13h10"/></svg>`;
+const KEYBOARD_ICON = `<svg class="input-keyboard-icon" viewBox="0 0 24 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="21" height="14" rx="2"/><path d="M5 7h1m3 0h1m3 0h1m3 0h1M5 10h1m3 0h1m3 0h1m3 0h1M7 13h10"/></svg>`;
 
 /** Concrete assignments commit only after permission, while their original picker is current. */
 export function deviceSelectionChips(el: HTMLElement, ctx: UiContext, options: readonly ChipOption<Device>[],

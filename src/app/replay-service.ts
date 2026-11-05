@@ -1,6 +1,9 @@
+import type { ReplaySummary } from '../../packages/shared';
+import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
 import { decodeReplay, validateReplayDoc, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
+import type { ReplayCloudPort, ReplayIdentity } from './replay-cloud';
 import type { ReplayStore } from '../storage/replay-store';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
@@ -8,16 +11,79 @@ export class ReplayService {
   /** True while the latest finished match was refused by the store; the replay list tells the player. */
   refused = false;
 
-  constructor(private readonly store: ReplayStore, private readonly now: () => number = Date.now) {}
+  private identity: ReplayIdentity | null = null;
+  private generation = 0;
+  private accountDocs: ReplayDoc[] | null = null;
+  private queue: Promise<void> = Promise.resolve();
+  constructor(private readonly store: ReplayStore, private readonly now: () => number = Date.now, private cloud?: ReplayCloudPort) {}
+
+  setCloud(cloud: ReplayCloudPort): void { this.cloud = cloud; cloud.connect(this.identity); }
+  connect(identity: ReplayIdentity | null): void {
+    this.identity = identity; this.generation++; this.accountDocs = null;
+    this.cloud?.connect(identity);
+  }
+  source(): 'account' | 'local' { return this.identity && this.accountDocs ? 'account' : 'local'; }
+  signedIn(): boolean { return !!this.identity; }
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work); this.queue = next.then(() => {}, () => {}); return next;
+  }
+  private async retry(generation: number, accountId: string): Promise<void> {
+    for (const id of this.store.pending(accountId)) {
+      if (generation !== this.generation || !this.cloud) return;
+      const doc = this.store.load(id);
+      if (!doc) continue;
+      try {
+        await this.cloud.upload(doc);
+        if (generation !== this.generation) return;
+        this.store.clearPending(id);
+      } catch { /* retain this account's body and marker for the next attempt */ }
+    }
+    try { this.store.trim(); } catch { /* storage can become unavailable between requests */ }
+  }
+  refresh(): Promise<void> {
+    const generation = this.generation, identity = this.identity;
+    if (!identity || !this.cloud) return Promise.resolve();
+    return this.enqueue(async () => {
+      if (generation !== this.generation) return;
+      await this.retry(generation, identity.accountId);
+      if (generation !== this.generation) return;
+      try {
+        const rows = await this.cloud!.list();
+        if (generation !== this.generation) return;
+        const docs = await Promise.all(rows.slice(0, 20).map(async row => {
+          const doc = await this.cloud!.load(row.id);
+          if (!validateReplayDoc(doc) || doc.id !== row.id) return unplayableSummary(row);
+          return { ...doc, createdAt: row.createdAt };
+        }));
+        if (generation === this.generation) this.accountDocs = docs.sort((a, b) => b.createdAt - a.createdAt);
+      } catch { if (generation === this.generation) this.accountDocs = null; }
+    });
+  }
 
   onMatchEnd(doc: ReplayDoc): boolean {
-    this.refused = !this.store.save({ ...doc, createdAt: this.now() });
+    this.refused = !this.store.save({ ...doc, createdAt: this.now() }, this.identity?.accountId);
+    if (!this.refused && this.identity && this.cloud) {
+      const generation = this.generation, accountId = this.identity.accountId;
+      void this.enqueue(() => this.retry(generation, accountId));
+    }
     return !this.refused;
   }
 
-  list(): ReplayDoc[] { return this.store.list(); }
+  list(): ReplayDoc[] { return this.identity && this.accountDocs ? this.accountDocs : this.store.list().slice(0, 5); }
 
-  remove(id: string): boolean { return this.store.remove(id); }
+  remove(id: string): boolean | Promise<boolean> {
+    if (this.source() !== 'account' || !this.cloud) return this.store.remove(id);
+    const generation = this.generation;
+    return this.enqueue(async () => {
+      if (generation !== this.generation) return false;
+      try {
+        await this.cloud!.remove(id);
+        if (generation !== this.generation) return false;
+        this.accountDocs = this.accountDocs?.filter(doc => doc.id !== id) ?? null;
+        return this.store.remove(id);
+      } catch { return false; }
+    });
+  }
 
   /**
    * Full re-simulation. Only the final checksum decides: the build stamp is informational, so a doc
@@ -29,4 +95,23 @@ export class ReplayService {
       return checksumMatch(replayMatch(decodeReplay(doc))) === doc.finalChecksum ? 'ok' : 'checksum';
     } catch { return 'invalid'; }
   }
+}
+
+/** Keep corrupt remote entries visible and deletable without trusting their render fields. */
+function unplayableSummary(row: ReplaySummary): ReplayDoc {
+  const pair = (value: unknown): [number, number] => Array.isArray(value) && value.length === 2
+    && value.every(n => Number.isSafeInteger(n) && n >= 0) ? [value[0], value[1]] : [0, 0];
+  const summary = row.summary && typeof row.summary === 'object' ? row.summary : {};
+  const names: [string, string] = Array.isArray(summary.names) && summary.names.length === 2 && summary.names.every(n => typeof n === 'string')
+    ? [summary.names[0], summary.names[1]] : ['—', '—'];
+  const mode = summary.mode;
+  return {
+    version: 1, id: row.id, createdAt: row.createdAt, seed: 0,
+    rules: { mode: mode === 'bot' || mode === 'bots' || mode === 'online' || mode === 'tournament' ? mode : '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
+    names, score: pair(summary.score), sets: pair(summary.sets),
+    skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['', ''], ['', '']],
+    ballStyle: 0, build: '', length: 0, marks: [], finalChecksum: 0,
+    body: '!', // Intentionally invalid: this display-only summary must never pass verify or play.
+  };
 }

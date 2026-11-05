@@ -1,3 +1,4 @@
+import { ReplayCloud } from './replay-cloud';
 import { t } from '../i18n';
 import { createUrlNavigation } from './url-navigation';
 import { createScreenRoutes } from './screen-routes';
@@ -124,9 +125,11 @@ export function wire(): Wired {
       const v = accountService.view;
       if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
       const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
-      if (key !== identityKey) { identityKey = key; accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
+      if (key !== identityKey) { identityKey = key; replayService.connect(v.session); if (!replays.el.hidden) replays.render(); accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
     },
   });
+  const replayOrigin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
+  if (replayOrigin !== null) replayService.setCloud(new ReplayCloud({ origin: replayOrigin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null }));
   const accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
     account: () => accountService.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
@@ -272,7 +275,7 @@ export function wire(): Wired {
   let replayLoading = false;
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation?.replaceLanguage() });
   const uiCtx: UiContext = {
-    router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
+    router, deviceEnv, accountNudge, replays: { refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
     replayViewer: {
       get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
       toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },

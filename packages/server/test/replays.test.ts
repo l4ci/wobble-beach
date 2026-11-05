@@ -69,3 +69,22 @@ describe('378 replay routes',()=>{
   expect((await f.app.inject({url:'/replays/unknown'})).statusCode).toBe(404);
  });
 });
+
+it('reads an account replay body only for its owner with session and device auth (#382)',async()=>{
+ const f=await fixture();
+ await f.app.inject({method:'PUT',url:'/account/replays/owned',headers:f.headers,payload:doc});
+ const read=await f.app.inject({url:'/account/replays/owned',headers:f.headers});
+ expect(read.statusCode).toBe(200);expect(read.json()).toEqual(doc);
+ expect(read.headers['cache-control']).toBe('no-store');
+ expect((await f.app.inject({url:'/account/replays/unknown',headers:f.headers})).statusCode).toBe(404);
+ for(const headers of [{authorization:'Bearer device'},{cookie:f.headers.cookie},{...f.headers,authorization:'Bearer invalid'}]){
+  expect((await f.app.inject({url:'/account/replays/owned',headers})).statusCode).toBe(401);
+ }
+ let token='';
+ const otherApp=await buildApp({store:f.store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:f.auth,now:()=>1000,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});
+ closers.push(()=>otherApp.close());
+ await otherApp.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'other@example.com'}});
+ const login=await otherApp.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}});
+ const headers={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0]};
+ expect((await otherApp.inject({url:'/account/replays/owned',headers})).statusCode).toBe(404);
+});

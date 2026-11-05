@@ -15,6 +15,9 @@ export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnT
   it('isolates identical ids per account and deletes just the requested account',async()=>{
    const f=await make();const foreign=await f.other();const second=await f.store.createDevice('second');const r=f.store.replays;
    await r.putAccount(f.proof,f.device,'same',doc);await r.putAccount(foreign,second,'same',{names:['X','Y']});
+   expect(await r.readAccount(f.proof,f.device,'same')).toEqual({body:doc});
+   expect(await r.readAccount(foreign,second,'same')).toEqual({body:{names:['X','Y']}});
+   expect(await r.readAccount(f.proof,f.device,'missing')).toBeNull();
    await r.deleteAccount(f.proof,f.device,'missing');await r.deleteAccount(foreign,second,'same');expect(await r.listAccount(f.proof,f.device)).toHaveLength(1);expect(await r.listAccount(foreign,second)).toEqual([]);
    await r.deleteAllForAccount(f.proof.accountId);expect(await r.listAccount(f.proof,f.device)).toEqual([]);
   });
@@ -23,7 +26,7 @@ export function replayStoreContract(name:string,make:()=>Promise<Awaited<ReturnT
    await expect(r.listAccount({...f.proof,sessionHash:'invalid'},f.device)).rejects.toMatchObject({code:'unauthorized'});
    await f.store.accounts.select(f.proof,f.device,{local:[],accountRevision:0,deviceRevision:0,choice:'local'},{maxDocs:100,maxBytes:100000,maxSnapshots:10,maxSnapshotBytes:100000});
    await expect(r.putAccount(await f.other(),f.device,'foreign',doc)).rejects.toMatchObject({code:'account-linked'});
-   await f.auth.revoke(f.proof.sessionHash);await expect(r.deleteAccount(f.proof,f.device,'any')).rejects.toMatchObject({code:'unauthorized'});
+   await f.auth.revoke(f.proof.sessionHash);await expect(r.readAccount(f.proof,f.device,'same')).rejects.toMatchObject({code:'unauthorized'});await expect(r.deleteAccount(f.proof,f.device,'any')).rejects.toMatchObject({code:'unauthorized'});
    const expired=await make();expired.advance(200000);await expect(expired.store.replays.listAccount(expired.proof,expired.device)).rejects.toMatchObject({code:'unauthorized'});
   });
   it('refuses oversized documents without evicting an account entry or creating a share',async()=>{
