@@ -45,7 +45,7 @@ for (const [locale, neck, body] of [['de-DE', 'Hals', 'Körper'], ['en-US', 'Nec
       }
       await expect(page.locator('#inv-gold')).toHaveText('80');
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0]);
-      expect(saved.inventory).toEqual(['bumps', 'lei', 'leatherbelt', 'piratebelt', 'goldchain', 'goldchain:silber', 'goldchain:roségold']);
+      expect(saved.inventory).toEqual(['bumps', 'ball:logo', 'lei', 'leatherbelt', 'piratebelt', 'ball:beach', 'goldchain', 'goldchain:silber', 'goldchain:roségold']); // #273 grants the free logo and the preset's selected legacy ball
     });
   });
 }
