@@ -25,7 +25,7 @@ function dom() {
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn();
   const ctx = { router: { show }, session: { profile: null }, query: { features: visibleFeatures({ purist }) },
-    actions: { openReplays }, replays: { list: () => [] }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
+    actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) } as unknown as UiContext;
   return { ctx, openReplays, show };
 }
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
@@ -64,13 +64,13 @@ it.each(['de', 'en'] as const)('lists newest first with translated date, mode, n
   expect(html).toContain('Opponent'); expect(html).toContain('15 : 8'); expect(html).toContain('2 : 1');
   expect(html).toContain(lang === 'de' ? 'Punkte:' : 'Points:');
   expect(html).toContain(lang === 'de' ? 'Sätze:' : 'Sets:');
-  expect(html).not.toContain('<Newer>'); expect(html).not.toContain('<button');
+  expect(html).not.toContain('<Newer>');
   expect(docs.map(d => d.id)).toEqual(['older', 'newer']);
 });
 it('refreshes on open, handles an empty list and returns to the main menu', () => {
   const d = dom(), c = context();
   let docs: readonly ReplayDoc[] = [];
-  c.ctx.replays = { list: () => docs };
+  c.ctx.replays = { list: () => docs, verify: () => 'ok', remove: () => true };
   const screen = mountReplays(d.root, c.ctx);
   expect(d.get('replays-list').innerHTML).toContain('Noch keine Replays');
   docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
@@ -89,10 +89,48 @@ it.each(['de', 'en'] as const)('shows a notice on the list only while the latest
   setLang(lang);
   const d = dom(), c = context();
   let refused = true;
-  c.ctx.replays = { list: () => [], refused: () => refused };
+  c.ctx.replays = { list: () => [], verify: () => 'ok', remove: () => true, refused: () => refused };
   const screen = mountReplays(d.root, c.ctx);
   expect(d.markup()).toContain('data-i18n="screens.replays.refused"');
   expect(d.get('replays-notice').hidden).toBe(false);
   refused = false; screen.open();
   expect(d.get('replays-notice').hidden).toBe(true);
+});
+
+describe('delete and unplayable entries (#381)', () => {
+  const verdicts: Record<string, 'ok' | 'checksum' | 'invalid'> = { good: 'ok', bad: 'checksum', broken: 'invalid' };
+  it.each(['de', 'en'] as const)('marks unplayable entries and offers Delete on every entry (%s)', lang => {
+    setLang(lang);
+    const docs = [doc('good', 3, 'Good'), doc('bad', 2, 'Bad'), doc('broken', 1, 'Broken')];
+    const html = replayList(docs, d => verdicts[d.id]!);
+    expect(html.match(/data-unplayable/g)).toHaveLength(2);
+    expect(html.match(/id="rp-del-\d"/g)).toHaveLength(3);
+    expect(html).toContain(lang === 'de' ? 'Nicht abspielbar' : 'Cannot play');
+    expect(html).toContain(lang === 'de' ? 'Löschen' : 'Delete');
+  });
+  it('deletes a confirmed entry through the service and refreshes the list', () => {
+    vi.useFakeTimers();
+    try {
+      const d = dom(), c = context();
+      let docs: ReplayDoc[] = [doc('a', 2, 'Alpha'), doc('b', 1, 'Beta')];
+      const remove = vi.fn((id: string) => { docs = docs.filter(x => x.id !== id); return true; });
+      c.ctx.replays = { list: () => docs, verify: () => 'ok', remove };
+      const screen = mountReplays(d.root, c.ctx);
+      screen.open();
+      d.get('rp-del-0').fire('click');
+      d.get('rp-del-0-go').fire('click');
+      expect(remove).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+      d.get('rp-del-0-go').fire('click');
+      expect(remove).toHaveBeenCalledWith('a');
+      expect(d.get('replays-list').innerHTML).not.toContain('Alpha');
+      expect(d.get('replays-list').innerHTML).toContain('Beta');
+    } finally { vi.useRealTimers(); }
+  });
+  it('opens a list holding an unplayable entry without throwing', () => {
+    const d = dom(), c = context();
+    c.ctx.replays = { list: () => [doc('bad', 1, 'Bad')], verify: () => 'checksum', remove: () => true };
+    expect(() => mountReplays(d.root, c.ctx).open()).not.toThrow();
+    expect(d.get('replays-list').innerHTML).toContain('data-unplayable');
+  });
 });

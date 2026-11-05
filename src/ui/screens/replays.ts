@@ -4,6 +4,7 @@ import type { ScreenDef } from '../router';
 import { $, esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
+import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
@@ -14,30 +15,42 @@ const HTML = `<div id="m-replays" class="cv" hidden>
 export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary: 'm-replays-back' };
 export interface ReplaysHandle extends ScreenHandle { open(): void }
 
-/** Read-only summaries; copying before sorting keeps the store's order untouched. */
-export function replayList(docs: readonly ReplayDoc[]): string {
+export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
+const delId = (i: number): string => `rp-del-${i}`;
+
+/** Summaries with a Delete per entry; copying before sorting keeps the store's order untouched. */
+export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok'): string {
   if (!docs.length) return `<p>${esc(t('screens.replays.empty'))}</p>`;
   const modeKeys: Record<ReplayDoc['rules']['mode'], TextKey> = {
     bot: 'menu.mode.bot', '2p': 'menu.mode.2p', bots: 'menu.mode.bots',
     tournament: 'menu.main.quickTour', online: 'menu.main.online',
   };
-  return [...docs].sort((a, b) => b.createdAt - a.createdAt).map(doc => {
+  return [...docs].sort((a, b) => b.createdAt - a.createdAt).map((doc, i) => {
     const date = new Date(doc.createdAt);
-    return `<article class="sect" style="overflow-wrap:anywhere">
+    const unplayable = verdict(doc) !== 'ok';
+    const id = delId(i);
+    return `<article class="sect"${unplayable ? ' data-unplayable' : ''} style="overflow-wrap:anywhere">
       <p><time datetime="${date.toISOString()}">${esc(date.toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' }))}</time> · ${esc(t(modeKeys[doc.rules.mode]))}</p>
       <h3>${esc(doc.names[0])} · ${esc(doc.names[1])}</h3>
       <p>${esc(t('screens.replays.points', { score: doc.score.join(' : ') }))} · ${esc(t('screens.replays.sets', { score: doc.sets.join(' : ') }))}</p>
+      ${unplayable ? `<p role="status">${esc(t('screens.replays.unplayable'))}</p>` : ''}
+      <span class="left"><button id="${id}" class="danger">${esc(t('screens.replays.delete'))}</button><button id="${id}-cancel" hidden>${esc(t('screens.common.cancel'))}</button><button id="${id}-go" class="danger" hidden disabled></button></span>
     </article>`;
   }).join('');
 }
 
 export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
+  let shown: string[] = [];
   function render(): void {
     applyI18n(el);
+    shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
     $('replays-notice').hidden = !ctx.replays.refused?.();
-    $('replays-list').innerHTML = replayList(ctx.replays.list());
+    const docs = [...ctx.replays.list()].sort((a, b) => b.createdAt - a.createdAt);
+    $('replays-list').innerHTML = replayList(docs, d => ctx.replays.verify(d));
+    shown = docs.map(d => d.id);
+    shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => { ctx.replays.remove(id); render(); }));
   }
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);

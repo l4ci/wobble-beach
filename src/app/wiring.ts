@@ -244,7 +244,7 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
-    router, deviceEnv, replays: { list: () => replayService.list(), refused: () => replayService.refused },
+    router, deviceEnv, replays: { list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused },
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },

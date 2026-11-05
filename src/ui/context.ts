@@ -267,7 +267,7 @@ export interface AdminView { readonly allowed: boolean; readonly status: 'idle' 
 export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
 
 export interface UiContext {
-  replays: { list(): readonly ReplayDoc[]; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
+  replays: { list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): 'ok' | 'checksum' | 'invalid'; remove(id: string): boolean; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
   router: ScreenRouter;
