@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { leaveOnline, startOnline } from '../../../src/game/online';
-import { onlineMatchLog, type OnlineLog } from '../../../src/game/online-log';
+import { onlineMatchLog, replayFromOnlineLog, type OnlineLog } from '../../../src/game/online-log';
 import { gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -12,6 +12,10 @@ import { checksumMatch } from '../../../src/sim/checksum';
 import { replayMatch } from '../../../src/sim/replay';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, MatchStats, Side } from '../../../src/sim/types';
+import { createOnlineService } from '../../../src/app/online-service';
+import { ReplayService } from '../../../src/app/replay-service';
+import { ReplayStore } from '../../../src/storage/replay-store';
+import { decodeReplay, encodeReplay, type ReplayDoc } from '../../../src/storage/replay-codec';
 import { fakeLink, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
@@ -23,11 +27,18 @@ const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { 
 const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
   ({ rules, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
 
-interface Peer { app: AppState; deps: TickDeps; recorded: number[] }
+interface Peer { app: AppState; deps: TickDeps; recorded: number[]; replays: ReplayService; recordReplay(): void }
 
 function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Peer {
   const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
   const recorded: number[] = [];
+  const values = new Map<string, string>();
+  const replays = new ReplayService(new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }), () => 1234);
+  const svc = createOnlineService({ app, signalUrl: 'ws://unused', iceServers: [], build: () => build, now: () => 0,
+    rng: seededRng(10), ballStyleCount: 14, openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {},
+    replay: { meta: () => ({ id: `online-${side}`, createdAt: 0, build }), save: (doc: ReplayDoc) => { replays.onMatchEnd(doc); } },
+  });
+  const recordReplay = () => svc.recordReplay();
   let tick = 0;
   const script = (t: number): InputFrame => {
     const right = (t + side * 37) % 90 < 45;
@@ -37,14 +48,14 @@ function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Pe
     hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
     blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
     onGameOver: (w: Side) => gameOver(app, w, app.session.match.stats as MatchStats, {
-      burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recorded.push(w2); },
+      burstConfetti() {}, buzz() {}, tourRecord() {}, saveStreak() {}, recordProfileGame: w2 => { recordReplay(); recorded.push(w2); },
     }),
     hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
   } as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(99), controls: () => [script(tick++), IDLE], updateDecor() {}, sinks };
   startOnline(app, { result: hs, side, channel: link.ends[side], build });
-  return { app, deps, recorded };
+  return { app, deps, recorded, replays, recordReplay };
 }
 
 const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
@@ -175,4 +186,72 @@ it('exports only actual confirmed physics when leaving eight predicted ticks ahe
   expect(log.frames.length).toBe(o.runner!.confirmedTicks);
   expect(checksumMatch(replayMatch(wire(log)))).toBe(log.end.checksum);
   expect(log.end.score).toEqual(p.app.session.match.score);
+});
+
+
+describe('finished online replays (#380)', () => {
+  it('converts the normal result on both devices, lists it first once, and reproduces the same checksum and point marks', () => {
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
+    const peers = [peer(0, link, result(SHORT)), peer(1, link, result(SHORT))];
+    const saveCalls = peers.map(p => {
+      const session = p.app.session;
+      p.replays.onMatchEnd(encodeReplay({ seed: 1, rules: SHORT, frames: [] }, {
+        id: 'older', createdAt: 0, build: 'b1', names: ['Earlier', 'Match'], skins: session.skins, faces: session.faces,
+        colors: [['a', 'b'], ['c', 'd']], ballStyle: 0, marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0],
+      }));
+      return vi.spyOn(p.replays, 'onMatchEnd');
+    });
+    play(link, peers, ended);
+    const docs = peers.map((p, index) => {
+      p.recordReplay(); // a repeated notification cannot add the result again
+      expect(saveCalls[index]).toHaveBeenCalledOnce();
+      expect(p.replays.list()).toHaveLength(2);
+      expect(p.replays.list()[1].id).toBe('older');
+      const doc = p.replays.list()[0];
+      expect(doc.createdAt).toBe(1234);
+      expect(doc.names).toEqual(['Hanna', 'Gus']);
+      expect(doc.skins).toEqual(p.app.session.skins);
+      expect(doc.colors).toEqual(p.app.session.match.blobs.map(b => [b.color, b.light]));
+      expect(doc.faces).toEqual([{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }]);
+      expect(doc.ballStyle).toBe(5);
+      expect(doc.marks.length).toBeGreaterThan(0);
+      expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(checksumMatch(p.app.session.match));
+      return doc;
+    });
+    expect(docs[0].finalChecksum).toBe(docs[1].finalChecksum);
+    expect(docs[0].body).toBe(docs[1].body);
+    expect(docs[0].marks).toEqual(docs[1].marks);
+  });
+
+  it.each(['left', 'abandoned', 'disconnected', 'desync', 'forfeit', 'scoreless', 'simultaneous'] as const)('refuses a %s result', reason => {
+    const convert = replayFromOnlineLog;
+    const link = fakeLink({ seed: 5 });
+    const peers = [peer(0, link, result(SHORT)), peer(1, link, result(SHORT))];
+    play(link, peers, ps => ps.every(p => ticks(p) >= 100), 30000, 100);
+    for (const p of peers) {
+      p.app.session.online.phase = 'ended'; p.app.session.online.endReason = reason;
+      expect(convert(logOf(p))).toBeNull();
+      p.recordReplay(); expect(p.replays.list()).toHaveLength(0);
+    }
+  });
+
+  it('keeps the result lifecycle running when online replay storage throws', () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const link = fakeLink({ seed: 5 });
+      const peers = [peer(0, link, result(SHORT)), peer(1, link, result(SHORT))];
+      vi.spyOn(peers[0].replays, 'onMatchEnd').mockImplementation(() => { throw new Error('storage'); });
+      expect(() => play(link, peers, ended)).not.toThrow();
+      expect(peers.map(p => p.recorded.length)).toEqual([1, 1]);
+      expect(warning).toHaveBeenCalled();
+    } finally { warning.mockRestore(); }
+  });
+});
+
+it('refuses an over log whose final checksum does not match its inputs', () => {
+  const link = fakeLink({ seed: 5 });
+  const peers = [peer(0, link, result(SHORT)), peer(1, link, result(SHORT))];
+  play(link, peers, ended);
+  const log = logOf(peers[0]); log.end.checksum ^= 1;
+  expect(replayFromOnlineLog(log)).toBeNull();
 });
