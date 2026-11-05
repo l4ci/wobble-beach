@@ -1,18 +1,20 @@
 import { BALL_STYLE_COUNT } from '../config/constants';
 import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
 import type { Channel } from './channel';
+import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 
 /** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
 export interface HandshakeResult { rules: RuleInputs; seed: number; ballStyle: number; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics] }
 /** What the guest may look at before the host starts the match. */
-export interface HandshakePreview { rules: RuleInputs; seed: number; ballStyle: number; host: Cosmetics }
+export interface HandshakePreview { rules: RuleInputs; seed: number; ballStyle: number; host: Cosmetics; invite?: string }
 
 export class HandshakeError extends Error {
   constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
 }
 
 export const DELAY_MIN = 2, DELAY_MAX = 4, PING_COUNT = 5;
+const MAX_INVITE = 64;
 const MAX_NAME = 18, MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
 
 /** Input delay in frames for a measured round trip: half the rtt plus 8 ms of slack, rounded up to whole ticks. */
@@ -45,7 +47,7 @@ export function parseCosmetics(v: unknown): Cosmetics | null {
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
 const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] } });
-const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, ballStyle: p.ballStyle, host: cloneCosmetics(p.host) });
+const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, ballStyle: p.ballStyle, host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}) });
 
 const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;
 const isBallStyle = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < BALL_STYLE_COUNT;
@@ -56,7 +58,8 @@ export function validateHello(msg: unknown, ownBuild: string): { ok: true; previ
   if (msg.build !== ownBuild) return { ok: false, reason: 'version' };
   const rules = parseRules(msg.rules), host = parseCosmetics(msg.cosmetics);
   if (!rules || !host || !isSeed(msg.seed) || !isBallStyle(msg.ballStyle)) return { ok: false, reason: 'invalid' };
-  return { ok: true, preview: { rules, seed: msg.seed, ballStyle: msg.ballStyle, host } };
+  const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
+  return { ok: true, preview: { rules, seed: msg.seed, ballStyle: msg.ballStyle, host, ...(invite !== undefined ? { invite } : {}) } };
 }
 
 /** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
@@ -78,11 +81,15 @@ export interface HostOptions {
   /** Monotonic milliseconds; injected because `net` owns no clock. */
   now: () => number;
   tickMs?: number;
+  /** This host's invite token, offered to every guest in `hello`. */
+  invite?: string;
 }
 
 export interface HandshakeHost {
   /** Resolves when the guest accepted and the rtt is measured; rejects with a `HandshakeError` on `reject`. */
   result: Promise<HandshakeResult>;
+  /** The guest's invite hash from `welcome`, once `result` has resolved; null when it did not come through the room link. */
+  linkJoin(): string | null;
   /** Tells the guest to begin. Throws before `result` has resolved and after `close()`. */
   start(): void;
   /** Terminal and idempotent: stops listening and rejects every still-pending promise with `closed`. */
@@ -96,7 +103,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   const result = deferred<HandshakeResult>();
   const sentAt = new Map<number, number>();
   const rtts: number[] = [];
-  let guest: Cosmetics | null = null, ready: HandshakeResult | null = null, failed = false, closed = false;
+  let guest: Cosmetics | null = null, guestLink: string | null = null, ready: HandshakeResult | null = null, failed = false, closed = false;
 
   const ping = () => { const n = sentAt.size; sentAt.set(n, o.now()); o.channel.send({ t: 'ping', n }); };
   const off = o.channel.onMessage((msg: NetMsg) => {
@@ -106,6 +113,8 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
       const cos = parseCosmetics(msg.cosmetics);
       if (!cos) { failed = true; o.channel.send({ t: 'reject', reason: 'invalid' }); result.reject(new HandshakeError('invalid')); return; }
       guest = cos;
+      const id = isObj(msg.linkJoin) && typeof msg.linkJoin.id === 'string' && msg.linkJoin.id.length >= 1 && msg.linkJoin.id.length <= MAX_INVITE ? msg.linkJoin.id : null;
+      guestLink = o.invite !== undefined ? id : null;   // a guest cannot claim a link join for a host that offered no token
       ping();
     } else if (msg.t === 'pong' && guest && Number.isInteger(msg.n) && sentAt.has(msg.n) && msg.n === rtts.length) {
       rtts.push(o.now() - sentAt.get(msg.n)!);
@@ -116,9 +125,10 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     }
   });
 
-  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, ballStyle, cosmetics: cloneCosmetics(own) });
+  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, ballStyle, cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}) });
   return {
     result: result.promise,
+    linkJoin: () => (ready ? guestLink : null),
     start() {
       if (closed) throw new HandshakeError('closed');
       if (!ready) throw new Error('handshake: start() before the guest is ready');
@@ -132,7 +142,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   };
 }
 
-export interface GuestOptions { channel: Channel; build: string; cosmetics: Cosmetics }
+export interface GuestOptions { channel: Channel; build: string; cosmetics: Cosmetics; linkJoin?: { profileId: string } }
 
 export interface HandshakeGuest {
   /** Host rules and cosmetics, available before the match starts. Rejects on a version or shape mismatch. */
@@ -154,7 +164,8 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
       const v = validateHello(msg, o.build);
       if (!v.ok) { o.channel.send({ t: 'reject', reason: v.reason }); fail(v.reason); return; }
       accepted = v.preview;
-      o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own) });
+      const link = o.linkJoin && accepted.invite !== undefined ? { id: inviteHash(o.linkJoin.profileId, accepted.invite) } : undefined;
+      o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own), ...(link ? { linkJoin: link } : {}) });
       preview.resolve(clonePreview(accepted));
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });

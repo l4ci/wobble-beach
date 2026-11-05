@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { delayFor, guestHandshake, hostHandshake, type HandshakeGuest, type HandshakeHost } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
+import { inviteHash } from '../../../src/net/invite';
 import { fakeLink, type FakeLink } from './fake-channel';
 
 const TICK = 1000 / 60;
@@ -10,13 +11,13 @@ const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'str
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT, on: true, points: 10, touches: 2 }, turbo: false, setsMode: 3 };
 
 /** One link tick is 50 ms of fake time, so latency 1 means 50 ms each way. */
-function setup(opts: { rules?: RuleInputs; ballStyle?: number; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg } = {}) {
+function setup(opts: { rules?: RuleInputs; ballStyle?: number; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string } = {}) {
   const link: FakeLink = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: opts.duplicate ?? 0, tamper: opts.tamper ? (m, from) => (from === 0 ? opts.tamper!(m) : m) : undefined });
   let clock = 0;
   const sent: NetMsg[] = [];
   const spy = (c: typeof link.ends[0]) => ({ ...c, send: (m: NetMsg) => { sent.push(m); c.send(m); } });
-  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, ballStyle: opts.ballStyle ?? 3, cosmetics: HOST_COS, now: () => clock, tickMs: TICK });
-  const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS });
+  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, ballStyle: opts.ballStyle ?? 3, cosmetics: HOST_COS, now: () => clock, tickMs: TICK, invite: opts.invite });
+  const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS, linkJoin: opts.guestProfileId ? { profileId: opts.guestProfileId } : undefined });
   const outcome = <T>(p: Promise<T>) => {
     const o: { value?: T; error?: unknown; done: boolean } = { done: false };
     p.then(v => { o.value = v; o.done = true; }, e => { o.error = e; o.done = true; });
@@ -212,4 +213,25 @@ it.each([undefined, 0, 7, 8.5, 9])('260 rejects invalid prediction limit %s', as
   const s = setup({ tamper: m => m.t === 'start' ? { ...m, maxPredictionTicks: limit as number } : m });
   await s.pump(); s.host.start(); await s.pump(5);
   expect(s.started.error).toMatchObject({ reason: 'invalid' });
+});
+
+describe('link-join invite', () => {
+  it('the host sends its token in hello; a link-joining guest answers with a hash, never the profile id', async () => {
+    const s = setup({ invite: 'tok123', guestProfileId: 'guest01' });
+    await s.pump();
+    expect(s.sent.find(m => m.t === 'hello')).toMatchObject({ invite: 'tok123' });
+    expect(s.host.linkJoin()).toBe(inviteHash('guest01', 'tok123'));
+    expect(JSON.stringify(s.sent)).not.toContain('guest01');
+  });
+  it('a guest that did not come through the link sends nothing', async () => {
+    const s = setup({ invite: 'tok123' });
+    await s.pump();
+    expect(s.host_.done).toBe(true);
+    expect(s.host.linkJoin()).toBeNull();
+  });
+  it('the hash differs per host token and is stable per host', () => {
+    expect(inviteHash('g', 'a')).toBe(inviteHash('g', 'a'));
+    expect(inviteHash('g', 'a')).not.toBe(inviteHash('g', 'b'));
+    expect(inviteHash('g', 'a')).not.toBe(inviteHash('h', 'a'));
+  });
 });
