@@ -19,7 +19,7 @@ function trackedElement() {
   return el as unknown as HTMLElement;
 }
 
-function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], bounds = { left: 0, top: 0, width: 800, height: 600 }, opts: { track?: boolean } = {}) {
+function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], bounds = { left: 0, top: 0, width: 800, height: 600 }, opts: { track?: boolean; two?: boolean } = {}) {
   vi.useFakeTimers();
   setFit(800, 600, 1);
   const listeners = new Map<string, EventListener[]>();
@@ -34,10 +34,10 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
   let selected = initial, pads: Gamepad[] = [], menu = false;
-  const cfg = { fixed: false, autoHide: false, jump: 'stick' as 'stick' | 'button', two: false };
+  const cfg = { fixed: false, autoHide: false, jump: 'stick' as 'stick' | 'button', two: opts.two ?? false };
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   const host = {
-    env: { devs: ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => i === 1, twoHumans: () => cfg.two },
+    env: { devs: initial.includes('touch') ? ['touch', 'touch'] : ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => !cfg.two && i === 1, twoHumans: () => cfg.two },
     canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
@@ -191,15 +191,67 @@ describe('input runtime', () => {
     expect(t.sample()).toMatchObject({ axis: 0 });
   });
 
-  it.each([
-    ['button jump', { jump: 'button' as const }],
-    ['fixed controls', { fixed: true }],
-  ])('keeps the half split for %s (#345)', (_name, cfg) => {
+  it.each([false, true])('keeps the half split for button jump (fixed=%s)', fixed => {
     const t = setup(['touch']);
-    Object.assign(t.cfg, cfg);
+    Object.assign(t.cfg, { jump: 'button', fixed });
     t.pointer('pointerdown', 1, 600, 400);
     t.pointer('pointermove', 1, 649, 400);
     expect(t.sample()).toMatchObject({ axis: 0, jump: true, jumpPressed: true });
+  });
+
+  it.each([false, true])('stick jump starts across the bottom width without tap jumps (fixed=%s) (#429)', fixed => {
+    const t = setup(['touch']);
+    t.cfg.fixed = fixed;
+    const starts = [];
+    for (const x of [8, 200, 400, 600, 792]) {
+      t.pointer('pointerdown', 1, x, 550);
+      t.pointer('pointermove', 1, x - 40, 550);
+      starts.push(t.sample());
+      t.pointer('pointerup', 1, x - 40, 550);
+      expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
+    }
+    expect(starts).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ axis: -1, jump: false, jumpPressed: false })));
+  });
+
+  it.each([false, true])('ignores extra fingers and releases stick jumps without rearming early (fixed=%s) (#429)', fixed => {
+    const t = setup(['touch']);
+    t.cfg.fixed = fixed;
+    t.pointer('pointerdown', 1, 600, 550);
+    t.pointer('pointerdown', 2, 200, 550);
+    t.pointer('pointermove', 2, 251, 499);
+    expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
+    t.pointer('pointerup', 2, 251, 499);
+    t.pointer('pointermove', 1, 600, 519);
+    expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+    t.pointer('pointerdown', 3, 700, 550);
+    t.pointer('pointermove', 1, 600, 520);
+    expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
+    t.pointer('pointermove', 1, 600, 519);
+    expect(t.sample()).toMatchObject({ jump: true, jumpPressed: false });
+    t.pointer('pointermove', 1, 600, 550);
+    t.pointer('pointermove', 1, 600, 519);
+    expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+    t.pointer('pointercancel', 1, 600, 519);
+    expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
+    // An ignored finger never takes over when the controlling finger ends.
+    t.pointer('pointermove', 3, 649, 499);
+    t.pointer('pointerup', 3, 649, 499);
+    expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
+  });
+
+  it.each(['stick', 'button'] as const)('keeps one touch half per local player with %s jumps (#429)', jump => {
+    const t = setup(['touch'], undefined, { two: true });
+    Object.assign(t.cfg, { fixed: true, jump });
+    t.pointer('pointerdown', 1, 200, 550);
+    t.pointer('pointermove', 1, 251, 550);
+    expect(t.api.sample()).toMatchObject([{ axis: 1, jump: false }, { axis: 0, jump: false }]);
+    t.pointer('pointerdown', 2, 600, 550);
+    t.pointer('pointermove', 2, 549, 550);
+    expect(t.api.sample()).toMatchObject([{ axis: 1, jump: false }, { axis: -1, jump: false }]);
+    t.pointer('pointercancel', 1, 251, 550);
+    expect(t.api.sample()).toMatchObject([{ axis: 0 }, { axis: -1 }]);
+    t.pointer('pointercancel', 2, 549, 550);
+    expect(t.api.sample()).toMatchObject([{ axis: 0 }, { axis: 0 }]);
   });
 
   it('keeps keyboard sets and held jump keys independent through release and idle gamepad polling', () => {
