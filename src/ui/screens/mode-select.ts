@@ -88,14 +88,15 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
   $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
+    const { Grün: green, Weiß: white } = PALETTES;
     // Preserve the old cards' profile accent and opponent color, read again on every opening.
     const style = getComputedStyle(document.documentElement);
     const player = paletteFor(style.getPropertyValue('--p').trim());
     const opponent = paletteFor(style.getPropertyValue('--o').trim());
     el.querySelectorAll<HTMLButtonElement>('.modebtn').forEach(card => {
       const mode = card.dataset.mode;
-      const palettes = mode === 'tournament' ? [player, PALETTES.Grün, PALETTES.Pink, PALETTES.Gelb]
-        : mode === 'bots' ? [PALETTES.Grau, PALETTES.Weiß]
+      const palettes = mode === 'tournament' ? [player, green, PALETTES.Pink, PALETTES.Gelb]
+        : mode === 'bots' ? [PALETTES.Grau, white]
         : [player, mode === 'bot' ? PALETTES.Grau : opponent];
       paintPlayers(card.querySelector<HTMLCanvasElement>('canvas')!, palettes);
     });
