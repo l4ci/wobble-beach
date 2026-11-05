@@ -312,8 +312,18 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await expect(second.locator('#account-snapshots')).toContainText('Account A');
     await second.locator('#account-back').click(); await second.locator('#m-settings-back').click();
 
+    // B's selection increments the account revision even though the collection is unchanged.
+    // Let A observe it before editing, otherwise this is a stale write/conflict test.
+    const accountRevision = (page: Page) => page.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      return root.accounts[root.scope].revision as number;
+    });
+    const selectedRevision = await accountRevision(second);
+    // Idle sync polls every 15 s; allow another 5 s for HTTP and menu hydration.
+    const idleSyncTimeout = 20_000;
+    await expect.poll(() => accountRevision(first), { timeout: idleSyncTimeout }).toBe(selectedRevision);
     await renameFromMenu(first, 'Online A');
-    await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: 15_000 });
+    await expect(second.locator('#m-profile1')).toContainText('Online A', { timeout: idleSyncTimeout });
     await b.setOffline(true);
     await renameFromMenu(second, 'Offline B');
     await renameFromMenu(first, 'Latest A');
