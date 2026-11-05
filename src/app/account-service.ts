@@ -11,6 +11,15 @@ export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<His
   }
   return { login, deletion };
 }
+/** Public replay links are consumed tokens, independent of screen routes and account grants. */
+export function takeReplayLink(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): string | null {
+  const url = new URL(page.href), hash = new URLSearchParams(url.hash.slice(1));
+  if (!hash.has('replay')) return null;
+  const token = hash.get('replay')!;
+  hash.delete('replay'); url.hash = hash.toString();
+  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  return token;
+}
 export function takeAccountToken(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): string | null {
   return takeAccountLinks(page, history).login;
 }

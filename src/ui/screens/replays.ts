@@ -21,7 +21,7 @@ const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort(
 const delId = (i: number): string => `rp-del-${i}`;
 
 /** Summaries with a Delete per entry; copying before sorting keeps the store's order untouched. */
-export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false): string {
+export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false, canShare = false): string {
   if (!docs.length) return `<p>${esc(t('screens.replays.empty'))}</p>`;
   const modeKeys: Record<ReplayDoc['rules']['mode'], TextKey> = {
     bot: 'menu.mode.bot', '2p': 'menu.mode.2p', bots: 'menu.mode.bots',
@@ -37,6 +37,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
       <p>${esc(t('screens.replays.points', { score: doc.score.join(' : ') }))} · ${esc(t('screens.replays.sets', { score: doc.sets.join(' : ') }))}</p>
       ${unplayable ? `<p role="status">${esc(t('screens.replays.unplayable'))}</p>` : ''}
       ${canOpen ? `<button class="btn" data-replay-open="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replayViewer.play'))}</button>` : ''}
+      ${canShare ? `<button class="btn" data-replay-share="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replays.share'))}</button>` : ''}
       <span class="left"><button id="${id}" class="danger">${esc(t('screens.replays.delete'))}</button><button id="${id}-cancel" hidden>${esc(t('screens.common.cancel'))}</button><button id="${id}-go" class="danger" hidden disabled></button></span>
     </article>`;
   }).join('');
@@ -45,6 +46,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
 export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
   let shown: string[] = [];
+  const sharing = new Set<string>();
   // Re-simulation is costly: a verdict stays valid while id and final checksum are unchanged.
   const verdicts = new Map<string, ReplayVerdict>();
   const verdictOf = (d: ReplayDoc): ReplayVerdict => {
@@ -60,7 +62,7 @@ export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
     $('replays-notice').hidden = !ctx.replays.refused?.();
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = newestFirst(ctx.replays.list());
-    $('replays-list').innerHTML = replayList(docs, verdictOf, !!ctx.replays.open);
+    $('replays-list').innerHTML = replayList(docs, verdictOf, !!ctx.replays.open, !!ctx.replays.share);
     shown = docs.map(d => d.id);
     shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => {
       const finish = (removed: boolean): void => { if (!removed) toast(t('screens.replays.deleteFailed')); render(); };
@@ -75,7 +77,25 @@ export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
     $('m-title').textContent = t('screens.title.replays');
     void ctx.replays.refresh?.().then(() => render());
   }
+  async function share(id: string): Promise<void> {
+    if (sharing.has(id) || !ctx.replays.share) return;
+    sharing.add(id);
+    try {
+      const link = await ctx.replays.share(id);
+      await navigator.clipboard.writeText(link);
+      toast(t('screens.replays.shared'));
+    } catch (error) {
+      const status = error && typeof error === 'object' && 'status' in error ? error.status : null;
+      toast(t(status === 413 ? 'screens.replays.tooLarge' : status === 429 ? 'screens.replays.tryLater' : 'screens.replays.shareFailed'));
+    } finally { sharing.delete(id); }
+  }
   $('replays-list').addEventListener('click', e => {
+    const shareId = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-share]')?.dataset.replayShare;
+    if (shareId !== undefined) {
+      const doc = ctx.replays.list().find(doc => doc.id === shareId);
+      if (doc && verdictOf(doc) === 'ok') void share(shareId);
+      return;
+    }
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-open]')?.dataset.replayOpen;
     const doc = ctx.replays.list().find(doc => doc.id === id);
     if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);

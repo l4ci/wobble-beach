@@ -1,3 +1,4 @@
+import { bindReplayLinks } from './replay-links';
 import { ReplayCloud } from './replay-cloud';
 import { t } from '../i18n';
 import { ReplayPlayer } from '../game/replay-player';
@@ -262,7 +263,7 @@ export function wire(): Wired {
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   let replayLoading = false;
   const uiCtx: UiContext = {
-    router, deviceEnv, accountNudge, replays: { refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
+    router, deviceEnv, accountNudge, replays: { share: id => replayService.share(id), refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
     replayViewer: {
       get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
       toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
@@ -436,7 +437,11 @@ export function wire(): Wired {
     if (links.deletion) accountService.receiveDeletionToken(links.deletion);
     accountScreen.show();
   });
-  const openRoomLink = (): void => { if ((accountToken || accountLinks.deletion) && accountService.view.enabled) { accountScreen.show(); return; } const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
+  const openInitialReplay = bindReplayLinks({
+    page: location, history, events: window, openShared: token => replayService.openShared(token), open: openReplay,
+    prepare: () => { onlineService?.leave(); toMainMenu(); }, router, notify: key => toast(t(key)),
+  });
+  const openRoomLink = (): void => { if ((accountToken || accountLinks.deletion) && accountService.view.enabled) { accountScreen.show(); return; } if (openInitialReplay()) return; const code = roomFromSearch(location.search); if (!code) return; if (S.profile) joinRoom(code); else pendingRoom = code; };
   const startAccount = async (): Promise<void> => {
     if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
     await accountService.refresh();

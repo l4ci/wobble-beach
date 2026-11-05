@@ -12,7 +12,7 @@ function setup() {
   const values = new Map<string, string>();
   const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
   const store = new ReplayStore(kv), remote = new Map<string, ReturnType<typeof make>>();
-  const cloud = { connect: vi.fn(), list: vi.fn(async () => [...remote.values()].map(d => ({ id: d.id, createdAt: d.createdAt, summary: {} }))), load: vi.fn(async (id: string) => remote.get(id)!), upload: vi.fn(async (doc: ReturnType<typeof make>) => { remote.set(doc.id, doc); }), remove: vi.fn(async (id: string) => { remote.delete(id); }) };
+  const cloud = { share: vi.fn(async () => 'share'), loadShared: vi.fn(async () => null), connect: vi.fn(), list: vi.fn(async () => [...remote.values()].map(d => ({ id: d.id, createdAt: d.createdAt, summary: {} }))), load: vi.fn(async (id: string) => remote.get(id)!), upload: vi.fn(async (doc: ReturnType<typeof make>) => { remote.set(doc.id, doc); }), remove: vi.fn(async (id: string) => { remote.delete(id); }) };
   let now = 0;
   const service = new ReplayService(store, () => ++now, cloud);
   service.connect?.(identity);
