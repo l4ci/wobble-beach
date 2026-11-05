@@ -77,8 +77,10 @@ inactive room offers its code in the lobby and requires a deliberate Join; that
 action retains invitation credit. Account sign-in and deletion fragments are
 consumed before route intake and scrubbed without erasing history ownership.
 Account confirmation remains explicit, and a sanitized pending room/destination
-continues after Account Back and onboarding. A same-tab token returns through
-the existing origin entry, keeping Settings Back usable. Neither credentials nor
+continues after Account Back and onboarding. A same-tab token without an explicit
+screen route or a new room invitation returns through the existing origin entry,
+keeping Settings Back usable. The current connection's retained room query stays
+part of that origin. Neither credentials nor
 consumed link tokens enter history state or generated invitations.
 
 Public `#replay=TOKEN` links use the same consumed-link dispatcher before screen

@@ -502,8 +502,12 @@ export function wire(): Wired {
       replayLinks?.cancel(); replayLinks?.capture(); url.href = location.href;
       // Retain only the sanitized destination; credentials remain inside AccountService.
       const next = new URL(url);
-      const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !roomFromSearch(next.search);
-      if (!next.hash.startsWith('#/')) next.hash = roomFromSearch(next.search) ? '/play/online' : source === 'initial' ? '' : routes.route();
+      // A hash-only email link retains the current connection's room query.
+      // That code describes its origin; a different code remains an invitation.
+      const code = roomFromSearch(next.search);
+      const invitation = code !== null && code !== roomCodeForAddress(S.online.conn);
+      const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !invitation;
+      if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : routes.route();
       pendingDestination ??= { url: next.href, source, returnToOrigin };
       void accountCloud?.hold();
       if (incoming.login) accountService.receiveToken(incoming.login);
