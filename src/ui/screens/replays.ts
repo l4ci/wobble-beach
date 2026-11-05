@@ -20,7 +20,7 @@ const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort(
 const delId = (i: number): string => `rp-del-${i}`;
 
 /** Summaries with a Delete per entry; copying before sorting keeps the store's order untouched. */
-export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok'): string {
+export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false): string {
   if (!docs.length) return `<p>${esc(t('screens.replays.empty'))}</p>`;
   const modeKeys: Record<ReplayDoc['rules']['mode'], TextKey> = {
     bot: 'menu.mode.bot', '2p': 'menu.mode.2p', bots: 'menu.mode.bots',
@@ -35,6 +35,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
       <h3>${esc(doc.names[0])} · ${esc(doc.names[1])}</h3>
       <p>${esc(t('screens.replays.points', { score: doc.score.join(' : ') }))} · ${esc(t('screens.replays.sets', { score: doc.sets.join(' : ') }))}</p>
       ${unplayable ? `<p role="status">${esc(t('screens.replays.unplayable'))}</p>` : ''}
+      ${canOpen ? `<button class="btn" data-replay-open="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replayViewer.play'))}</button>` : ''}
       <span class="left"><button id="${id}" class="danger">${esc(t('screens.replays.delete'))}</button><button id="${id}-cancel" hidden>${esc(t('screens.common.cancel'))}</button><button id="${id}-go" class="danger" hidden disabled></button></span>
     </article>`;
   }).join('');
@@ -66,6 +67,11 @@ export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
     render();
     $('m-title').textContent = t('screens.title.replays');
   }
+  $('replays-list').addEventListener('click', e => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-replay-open]')?.dataset.replayOpen;
+    const doc = ctx.replays.list().find(doc => doc.id === id);
+    if (doc && verdictOf(doc) === 'ok') ctx.replays.open?.(doc);
+  });
   $('m-replays-back').addEventListener('click', () => {
     ctx.router.show('m-step1');
     $('m-title').textContent = 'Wobble Beach';

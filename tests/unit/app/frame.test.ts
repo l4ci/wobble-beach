@@ -225,3 +225,38 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
   expect(run(0, true), 'cleanup must not change later simulation RNG draws').toEqual(ordinary);
   expect(run(3, true), 'render frequency must not change simulation or rewards').toEqual(ordinary);
 });
+
+it('presents the isolated replay with recorded names, skins, faces, ball and HUD; no live progression or input', async () => {
+  const { ReplayPlayer } = await import('../../../src/game/replay-player');
+  const { replayFixture } = await import('../../support/replay-fixture');
+  const { doc } = replayFixture();
+  const player = new ReplayPlayer(); await player.load(doc); player.seek(1000); player.play();
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+  app.session.replayPlayer = player;
+  const before = structuredClone({ match: app.session.match, stats: app.session.stats, profile: app.session.profile, streaks: app.session.streaks });
+  const calls: { method: string; args: unknown[] }[] = [];
+  vi.stubGlobal('Path2D', class { ellipse() {} });
+  const ctx = new Proxy({ canvas: { width: 1000, height: 600 } }, { get(target, key) {
+    if (key in target) return Reflect.get(target, key);
+    if (key === 'measureText') return (text: string) => ({ width: text.length * 8 });
+    if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
+    return (...args: unknown[]) => calls.push({ method: String(key), args });
+  } }) as unknown as CanvasRenderingContext2D;
+  const forbidden = vi.fn(), sound = vi.fn(), sample = vi.fn(() => [IDLE_FRAME, IDLE_FRAME] as const);
+  const sinks = new Proxy({ hitSound: sound, wallSound: sound, netSound: sound, pointSound: sound, matchEndSound: sound, countdownSound: sound, serveSound: sound, spawnParticles() {}, sandSpray() {} }, {
+    get: (t, k) => Reflect.get(t, k) ?? forbidden,
+  }) as unknown as EffectSinks;
+  const frame = createFrame({ app, ctx, visibleScreen: () => 'm-replay-viewer', input: { poll: forbidden, sample, look: { x: 0, y: 0 } }, sinks, syncTiltUi: forbidden, renderGameOver: forbidden, renderOnlineOverlays: forbidden, renderMatchStatus: forbidden });
+  for (let i = 0; i < doc.length; i++) frame.step();
+  frame.draw();
+  const scene = frame.buildScene();
+  const { BALL_STYLES } = await import('../../../src/render/ball-styles');
+  const { resolveSkin } = await import('../../../src/render/skins/registry');
+  expect(scene.match).toBe(player.match); expect(scene.names).toEqual(doc.names);
+  expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
+  expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
+  expect(forbidden).not.toHaveBeenCalled(); expect(sample).not.toHaveBeenCalled(); expect(sound).toHaveBeenCalled();
+  expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('SUNNY'))).toBe(true);
+  expect(calls.some(c => c.method === 'translate' && c.args[0] === player.match.ball.x && c.args[1] === player.match.ball.y)).toBe(true);
+  expect({ match: app.session.match, stats: app.session.stats, profile: app.session.profile, streaks: app.session.streaks }).toEqual(before);
+});

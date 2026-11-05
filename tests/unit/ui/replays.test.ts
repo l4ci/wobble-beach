@@ -11,10 +11,10 @@ function dom() {
   const nodes = new Map<string, ReturnType<typeof node>>();
   let markup = '';
   function node() {
-    const listeners = new Map<string, () => void>();
+    const listeners = new Map<string, (ev?: unknown) => void>();
     return { hidden: true, textContent: '', innerHTML: '', style: {} as Record<string, string>, title: '', dataset: {},
       classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
-      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string) => listeners.get(event)?.(),
+      addEventListener: (event: string, handler: () => void) => listeners.set(event, handler), fire: (event: string, ev?: unknown) => listeners.get(event)?.(ev),
       querySelectorAll: () => [], querySelector: () => node(), insertAdjacentHTML: insert };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
@@ -140,6 +140,18 @@ describe('delete and unplayable entries (#381)', () => {
       d.get('rp-del-0').fire('click'); vi.advanceTimersByTime(5000); d.get('rp-del-0-go').fire('click');
       expect(verify).toHaveBeenCalledTimes(2);
     } finally { vi.useRealTimers(); }
+  });
+  it('disables Play for a checksum-mismatch entry and refuses to open it', () => {
+    const d = dom(), c = context();
+    const open = vi.fn();
+    const good = doc('good', 2, 'Good'), bad = doc('bad', 1, 'Bad');
+    c.ctx.replays = { list: () => [good, bad], verify: x => x.id === 'bad' ? 'checksum' : 'ok', remove: () => true, open };
+    mountReplays(d.root, c.ctx).open();
+    const html = d.get('replays-list').innerHTML;
+    expect(html.match(/data-replay-open="[a-z]+"( disabled)?/g)).toEqual(['data-replay-open="good"', 'data-replay-open="bad" disabled']);
+    const click = (id: string) => (d.get('replays-list') as unknown as { fire(e: string, ev?: unknown): void }).fire('click', { target: { closest: () => ({ dataset: { replayOpen: id } }) } });
+    click('bad'); expect(open).not.toHaveBeenCalled();
+    click('good'); expect(open).toHaveBeenCalledWith(good);
   });
   it('opens a list holding an unplayable entry without throwing', () => {
     const d = dom(), c = context();
