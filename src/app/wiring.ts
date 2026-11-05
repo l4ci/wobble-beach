@@ -208,7 +208,11 @@ export function wire(): Wired {
         now: () => performance.now(), profile: () => netProfile,
         schedule: (ms, fn) => { const timer = setTimeout(fn, ms); return () => clearTimeout(timer); },
       }) : undefined,
-      app, iceServers: () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS), rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+      app,
+      // The engine app harness owns only signaling, with no API at the page origin; keep its ICE list explicitly STUN-only.
+      iceServers: new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).has('wbsignal')
+        ? ICE_SERVERS : () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS),
+      rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
       // Tests start their own signaling server on another port; a page link must never redirect the signaling.
       signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
       build: () => buildOverride ?? BUILD_ID, replay: deps.replay,
