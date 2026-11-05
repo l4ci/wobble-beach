@@ -13,7 +13,7 @@ async function boot(page: Page, cloud: boolean) {
 for (const locale of ['de-DE', 'en-US'] as const) {
   test.describe(locale, () => {
     test.use({ locale });
-    test('Account dock opens directly and tracks confirmation/logout in normal and purist mode @desktop @mobile', async ({ page }) => {
+    test('Account dock opens directly and tracks confirmation/logout in normal and purist mode @desktop @mobile', async ({ page }, info) => {
       let signedIn = false;
       const session = { accountId: 'player', isAdmin: false, csrfToken: 'csrf' };
       await page.route('**/api/**', route => {
@@ -34,7 +34,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button).toHaveAttribute('aria-label', guestLabel);
       await expect(button).toHaveClass(/account-signed-out/);
       await expect(button.locator('svg')).toHaveCount(1);
-      await button.click();
+      await page.screenshot({ path: info.outputPath('account-dock-guest.png') });
+      if (info.project.use.hasTouch) await button.tap(); else await button.click();
       await expect(page.locator('#m-account')).toBeVisible();
       await page.click('#account-back');
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
@@ -56,6 +57,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none');
       await page.click('#account-back');
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      await page.screenshot({ path: info.outputPath('account-dock-signed-in-purist.png') });
       await button.click();
       await page.click('#account-logout');
       await expect(button).not.toHaveClass(/account-signed-in|account-signed-out/);
