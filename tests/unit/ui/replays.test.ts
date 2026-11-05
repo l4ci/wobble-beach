@@ -96,3 +96,11 @@ it.each(['de', 'en'] as const)('shows a notice on the list only while the latest
   refused = false; screen.open();
   expect(d.get('replays-notice').hidden).toBe(true);
 });
+
+it.each(['de', 'en'] as const)('shows an escaped tournament round and match number (%s)', lang => {
+  setLang(lang);
+  const match = { ...doc('tour', 100, 'A'), tournament: { round: '<Semifinal>', matchIndex: 1 } };
+  const html = replayList([match]);
+  expect(html).toContain('&lt;Semifinal&gt;');
+  expect(html).toContain('Match 2');
+});

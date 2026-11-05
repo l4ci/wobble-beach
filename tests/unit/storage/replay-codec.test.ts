@@ -79,3 +79,18 @@ describe('replay codec', () => {
     expect(store.save(codec.encodeReplay!(replayLog(), replayMeta()))).toBe(false);
   });
 });
+
+it('keeps optional tournament metadata detached and rejects malformed labels or indices (#380)', () => {
+  const meta = { ...replayMeta(), tournament: { round: 'Semifinal', matchIndex: 1 } };
+  const doc = codec.encodeReplay!(replayLog(), meta);
+  meta.tournament.round = 'Changed';
+  expect(doc.tournament).toEqual({ round: 'Semifinal', matchIndex: 1 });
+  const stored = JSON.parse(JSON.stringify(doc));
+  expect(codec.validateReplayDoc!(stored)).toBe(true);
+  expect(codec.decodeReplay!(stored)).toEqual(replayLog());
+  for (const tournament of [null, {}, { round: '', matchIndex: 0 }, { round: 'Final', matchIndex: -1 }, { round: 'Final', matchIndex: 0.5 }]) {
+    expect(codec.validateReplayDoc!({ ...doc, tournament })).toBe(false);
+  }
+  const { tournament: _tournament, ...legacy } = doc;
+  expect(codec.validateReplayDoc!(legacy)).toBe(true);
+});

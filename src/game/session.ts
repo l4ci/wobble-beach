@@ -167,6 +167,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], skins: s.skins, faces: s.faces,
+      ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: s.ballStyle }, s.localRng);
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }

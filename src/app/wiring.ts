@@ -142,7 +142,10 @@ export function wire(): Wired {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
-    buzz, tourRecord, recordProfileGame,
+    buzz, tourRecord, recordProfileGame: (winner, stats) => {
+      if (S.mode === 'online') onlineService?.recordReplay();
+      recordProfileGame(winner, stats);
+    },
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
@@ -189,7 +192,7 @@ export function wire(): Wired {
       app, iceServers: ICE_SERVERS, rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
       // Tests start their own signaling server on another port; a page link must never redirect the signaling.
       signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
-      build: () => buildOverride ?? BUILD_ID,
+      build: () => buildOverride ?? BUILD_ID, replay: deps.replay,
       openMatch: () => {
         if (netFixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
         if (netFixture === 'set-break') {
