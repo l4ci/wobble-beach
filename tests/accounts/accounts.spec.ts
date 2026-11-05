@@ -348,7 +348,7 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await expect(second.locator('[data-source="local"]')).toHaveCount(2);
     const alternative = second.locator('[data-local-id]');
     await expect(alternative).toHaveCount(1);
-    await alternative.click();
+    await Promise.all([second.waitForEvent('load'), alternative.click()]);
     await expect(second.locator('#m-profile1')).toContainText('Both matches');
     const durableStats = () => second.evaluate(() => {
       const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
@@ -360,7 +360,7 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await account(second); await second.locator('#account-snapshots-open').click();
     const winnerBackup = second.locator('[data-snapshot-id]').filter({ hasText: `${won.xp} XP` });
     await expect(winnerBackup).toHaveCount(1);
-    await winnerBackup.locator('[data-restore-id]').click();
+    await Promise.all([second.waitForEvent('load'), winnerBackup.locator('[data-restore-id]').click()]);
     await expect.poll(durableStats).toMatchObject({ wins: 1, losses: 0, xp: won.xp, gold: won.gold });
   } finally { await context.close(); }
 });

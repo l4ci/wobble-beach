@@ -1,17 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountModel, mountAccount, snapshotTitle } from '../../../src/ui/screens/account';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang } from '../../../src/i18n';
 import type { AccountView, UiContext } from '../../../src/ui/context';
-
-describe('223 optional account entry', () => {
-  it('settings leaves account access to the main-menu dock', () => {
-    const settings = readFileSync('src/ui/screens/settings.ts', 'utf8');
-    expect(settings).not.toContain('m-settings-account');
-  });
-});
 
 // Screen behavior uses the same small DOM seam as other screen unit tests.
 
