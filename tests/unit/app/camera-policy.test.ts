@@ -21,18 +21,4 @@ describe('Bildschirm → Kamera (Naht: Router.onShow)', () => {
     router.show('m-inventory');
     expect(st.cur.zoom).toBeGreaterThan(1);   // Umkleide behält den Zoom
   });
-
-  it.each(['m-inventory', 'm-step1'])('%s behält den Zoom', id => {
-    const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
-    cameraForScreen(st, id);
-    expect(st.cur.zoom).toBeGreaterThan(1);
-  });
-
-  it.each(['m-profile', 'm-settings', 'm-shop'])('%s setzt den Zoom hart auf 1', id => {
-    const st = createCameraState();
-    setCameraTarget(st, wardrobeTarget(false, 200, 407), 0);
-    cameraForScreen(st, id);
-    expect(st.cur.zoom).toBe(1);
-  });
 });

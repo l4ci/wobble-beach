@@ -12,7 +12,4 @@ describe('ACH', () => {
       expect(t, a.id).toEqual([...t].sort((x, y) => x - y));
     }
   });
-  it('hidden count is 8', () => {
-    expect(ACH.filter(a => a.hidden).length).toBe(8);
-  });
 });

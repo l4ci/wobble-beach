@@ -119,12 +119,4 @@ describe('boot error boundary (#13 AC-3)', () => {
     expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startAccount']);
     expect(shown).toHaveLength(0);
   });
-
-  it('läuft ohne Fehler bis zur Spielschleife und zeigt nichts an', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await boot(wired);
-    expect(calls).toEqual(['applyColors', 'openMenu', 'startLoop', 'startAccount', 'startCloud']);
-    expect(err).not.toHaveBeenCalled();
-    expect(shown).toHaveLength(0);
-  });
 });

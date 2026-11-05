@@ -21,8 +21,8 @@ it.each(['de', 'en'] as const)('shows exactly five set slots during play and at 
     get: (target, key) => key in target ? target[key as keyof typeof target] : () => {},
   }) as unknown as CanvasRenderingContext2D;
   const scene: HudScene = {
-    view, match, hud: app.session.hud, names: ['A', 'B'], levels: [null, null], streak: undefined, rng: seededRng(1),
-    rules: { mode: '2p', ballR: 28, sets: 5, twoHumans: true, levelName: '' },
+    view, match, hud: app.session.hud, names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(1),
+    rules: { mode: '2p', ballR: 28, sets: 5, twoHumans: true, levelName: '', level: 1 },
   };
   const four: [number, number][] = [[15, 9], [9, 15], [15, 11], [12, 15]];
   for (const phase of ['play', 'over'] as const) {

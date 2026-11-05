@@ -31,7 +31,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
     const unplayable = verdict(doc) !== 'ok';
     const id = delId(i);
     return `<article class="sect"${unplayable ? ' data-unplayable' : ''} style="overflow-wrap:anywhere">
-      <p><time datetime="${date.toISOString()}">${esc(date.toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' }))}</time> · ${esc(t(modeKeys[doc.rules.mode]))}</p>
+      <p><time datetime="${date.toISOString()}">${esc(date.toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' }))}</time> · ${esc(t(modeKeys[doc.rules.mode]))}${doc.tournament ? ` · ${esc(t('screens.replays.round', { round: doc.tournament.round, n: doc.tournament.matchIndex + 1 }))}` : ''}</p>
       <h3>${esc(doc.names[0])} · ${esc(doc.names[1])}</h3>
       <p>${esc(t('screens.replays.points', { score: doc.score.join(' : ') }))} · ${esc(t('screens.replays.sets', { score: doc.sets.join(' : ') }))}</p>
       ${unplayable ? `<p role="status">${esc(t('screens.replays.unplayable'))}</p>` : ''}

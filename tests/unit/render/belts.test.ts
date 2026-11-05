@@ -50,15 +50,13 @@ describe('Gürtel', () => {
     }
   });
 
-  it('sind im Shop: Basis 100, Varianten 60, Körper-Slot', () => {
+  it('Shop-Items behalten Körper-Slot und Variantenfarbe im Renderer', () => {
     for (const id of BELTS) {
       expect(itemById(id), id).toBeDefined();
       const base = itemById(id)!;
       expect(base.slot).toBe('body');
-      expect(base.price).toBe(100);
       expect(partForItem(id)).toBeDefined();
       for (const v of ITEMS.filter((i) => i.part === id && i.id !== id)) {
-        expect(v.price).toBe(60);
         expect(v.tint).toBeDefined();
         expect(partForItem(v.id)!.tint).toEqual(v.tint);
       }

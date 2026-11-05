@@ -13,7 +13,7 @@ import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { decodeReplay, type ReplayDoc } from '../../../src/storage/replay-codec';
 import { ReplayStore } from '../../../src/storage/replay-store';
 import { ReplayService } from '../../../src/app/replay-service';
-import { startRun, nextMatch } from '../../../src/tournament/run';
+import { recordResult, startRun, nextMatch } from '../../../src/tournament/run';
 import { newPlayerStats } from '../../../src/tournament/model';
 
 it('starts a local replay with its own seeded RNG and preserves the scene frame', () => {
@@ -93,7 +93,6 @@ describe('local match recording through tickGame', () => {
       expect(checksumMatch(replayMatch(decodeReplay(docs[n])))).toBe(docs[n].finalChecksum);
     }
     expect(service.list().map(d => d.id)).toEqual(['replay-5', 'replay-4', 'replay-3', 'replay-2', 'replay-1']);
-    console.log('AC-2 branch: six finished matches, stored=5, oldest=replay-1');
   });
 
   it('gives an automatic bot rematch its own replay and fresh seed', () => {
@@ -185,4 +184,41 @@ describe('replay failures preserve the match lifecycle', () => {
       expect(app.session.match.phase).toBe('over');
     } finally { vi.restoreAllMocks(); }
   });
+});
+
+
+it('stores three tournament matches with their bracket round and distinct match labels (#380 AC-3)', () => {
+  const { app, deps, service, docs, tick } = setup('tournament'), tour = app.session.tour;
+  tour.players = ['A', 'B', 'C', 'D'].map((name, i) => ({ name, color: i % 2 ? 'Blau' : 'Orange', device: i % 2 ? 'arrows' : 'wasd', profileId: null, stats: newPlayerStats() }));
+  startRun(tour, seededRng(12));
+  // The bronze match is optional; this fixture runs only the two semifinals and final.
+  tour.order = tour.order.filter(m => m !== tour.third); tour.third = null;
+  deps.tourRecord = (winner, stats) => recordResult(tour, { winIdx: winner as 0 | 1, score: app.session.match.score, sets: app.session.match.sets, setsMode: 1, stats });
+  const expected: NonNullable<ReplayDoc['tournament']>[] = [];
+  while (nextMatch(tour)) {
+    expected.push({ round: tour.cur!.m.label, matchIndex: tour.order.indexOf(tour.cur!.m) });
+    newGame(app, deps);
+    for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
+    expect(app.session.match.phase).toBe('over');
+  }
+  expect(service.list()).toHaveLength(3);
+  const metadata = docs.map(d => d.tournament);
+  expect(metadata).toEqual(expected);
+  expect(new Set(metadata.map(m => JSON.stringify(m))).size).toBe(3);
+  for (const doc of docs) expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(doc.finalChecksum);
+});
+
+it('adds no frames for a long pause and reaches the live checksum (#380 AC-4)', () => {
+  const { app, deps, docs, tick } = setup('2p');
+  newGame(app, deps);
+  const start = app.session.match.frame;
+  for (let i = 0; i < 20; i++) tick();
+  pauseGame(app, deps);
+  for (let i = 0; i < 600; i++) tick();
+  expect(app.session.match.frame).toBe(start + 20);
+  resumeGame(app, deps);
+  for (let i = 0; i < 10_000 && !docs.length; i++) tick();
+  expect(docs).toHaveLength(1);
+  expect(docs[0].length).toBe(app.session.match.frame - start);
+  expect(checksumMatch(replayMatch(decodeReplay(docs[0])))).toBe(checksumMatch(app.session.match));
 });

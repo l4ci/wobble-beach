@@ -1,6 +1,13 @@
 import { ONLINE_LEVEL } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
-import type { InputLog } from '../sim/replay';
+import { configFromRules, type InputLog } from '../sim/replay';
+import { newMatchState, restartMatch, stepMatch } from '../sim/match';
+import { seededRng } from '../sim/rng';
+import type { Cosmetics } from '../net/protocol';
+import { COLORS } from '../data/colors';
+import { onlineColors } from './online';
+import { ReplayRecorder } from './replay-recorder';
+import type { ReplayDoc } from '../storage/replay-codec';
 import type { MatchState, Side } from '../sim/types';
 import type { AppState, OnlineEnd } from './state';
 
@@ -15,6 +22,7 @@ export interface OnlineLog extends InputLog {
   ballStyle: number;
   delay: number;
   names: [string, string];
+  cosmetics: [Cosmetics, Cosmetics];
   end: {
     reason: OnlineEnd;
     score: MatchState['score'];
@@ -42,6 +50,7 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
     frames: o.lockstep.framesThrough(o.runner.stepped),
     build: o.build, side: o.side, ballStyle: o.ballStyle, delay: o.delay,
     names: [o.cosmetics[0].name, o.cosmetics[1].name],
+    cosmetics: structuredClone(o.cosmetics),
     end: {
       reason: o.endReason,
       score: [...m.score], sets: [...m.sets], setScores: m.setScores.map(p => [...p] as [number, number]),
@@ -49,4 +58,20 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
       checksum: checksumMatch(m),
     },
   };
+}
+
+/** Convert only a normally settled duel; rebuild point marks from the confirmed input stream. */
+export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.build}-${log.seed}-${log.end.checksum}`, createdAt: 0 }): ReplayDoc | null {
+  if (log.end.reason !== 'over') return null;
+  const colors = onlineColors(log.cosmetics).map(c => [...COLORS[c]]) as [[string, string], [string, string]];
+  const rng = seededRng(log.seed), cfg = configFromRules(log.rules, log.names);
+  const match = newMatchState(colors, log.names), recorder = new ReplayRecorder();
+  match.frame = log.initialFrame ?? 0;
+  recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names,
+    initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: log.ballStyle }, rng);
+  restartMatch(match, cfg, rng);
+  for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
+  if (match.phase !== 'over' || checksumMatch(match) !== log.end.checksum) return null;
+  return recorder.finish(match);
 }

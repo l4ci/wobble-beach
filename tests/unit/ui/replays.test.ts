@@ -160,3 +160,11 @@ describe('delete and unplayable entries (#381)', () => {
     expect(d.get('replays-list').innerHTML).toContain('data-unplayable');
   });
 });
+
+it.each(['de', 'en'] as const)('shows an escaped tournament round and match number (%s)', lang => {
+  setLang(lang);
+  const match = { ...doc('tour', 100, 'A'), tournament: { round: '<Semifinal>', matchIndex: 1 } };
+  const html = replayList([match]);
+  expect(html).toContain('&lt;Semifinal&gt;');
+  expect(html).toContain('Match 2');
+});

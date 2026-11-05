@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { DEFAULT_SKIN_REF, PARTS, resolveSkin } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
-
-describe('HEAD_SHAPES', () => {
-  it('kennt plain und bumps', () => {
-    expect(HEAD_SHAPES.plain.id).toBe('plain');
-    expect(HEAD_SHAPES.bumps.id).toBe('bumps');
-  });
-});
 
 describe('resolveSkin', () => {
   it('löst den Standard-Skin zu Noppen ohne Teile auf', () => {

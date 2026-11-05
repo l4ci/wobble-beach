@@ -37,6 +37,8 @@ export interface SessionDeps {
   buzz(ms: number | number[]): void;
   tourRecord(winIdx: number, ms: MatchStats): void;
   recordProfileGame(winIdx: number, ms: MatchStats): void;
+  /** Persist partial spectator time before leaving; headless hosts may omit persistence. */
+  recordBotWatchTime?(): void;
   saveStreak(level: number, st: { cur: number; best: number }): void;
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
@@ -159,14 +161,16 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   // Metadata is completed below once skins and ball style have been assigned.
   const replayRules = { ...rules(s), custom: { ...s.custom }, level: s.level, ballR: s.ballR, maxTouches: s.maxTouches };
   s.matchIdentity++;
+  s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
-  for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; }
+  for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null];
   newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
   s.replayRecorder = null;
   if (recorder && deps.replay) try {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], skins: s.skins, faces: s.faces,
+      ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: s.ballStyle }, s.localRng);
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
@@ -314,7 +318,8 @@ function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   // stepMatch kehrt in menu/tourney früh zurück: Kosmetik klingt dort nie ab, also hier auf Null.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
 }
-export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu'>): void {
+export function toMainMenu(app: AppState, deps: Pick<SessionDeps, 'rng' | 'openMenu' | 'recordBotWatchTime'>): void {
+  if (app.session.mode === 'bots') deps.recordBotWatchTime?.();
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;
   app.session.tour.stage = 'setup'; resetToIdle(app, 'menu', deps.rng);
   enterMenu(app);
