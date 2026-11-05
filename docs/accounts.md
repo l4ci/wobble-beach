@@ -2,7 +2,9 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
-Im Cloud-Build erscheint unter **Einstellungen → Konto** die Anmeldung per E-Mail-Link. Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
+Im Cloud-Build öffnet der **Konto**-Knopf im Hauptmenü neben den Erfolgen die Anmeldung per E-Mail-Link. Zurück führt ins Hauptmenü. Ein gelber Punkt zeigt eine fehlende Anmeldung, ein grünes Häkchen eine aktive Sitzung; beide Zustände werden auch vorgelesen. Im Puristenmodus entfällt nur der gelbe Hinweis. Ohne konfigurierten Kontodienst bleibt der Knopf verborgen.
+
+Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
 
 Anmeldelinks gelten standardmäßig 15 Minuten und können nur einmal bestätigt werden. Ist ein Link abgelaufen oder bereits verwendet, zeigt die Kontoansicht nach dem Bestätigungsversuch eine entsprechende Meldung und bietet einen neuen Link an. Eine bereits bestehende Sitzung bleibt dabei angemeldet. Auch das erneute Öffnen der Kontoansicht blendet die Meldung nicht aus.
 
@@ -10,6 +12,26 @@ Konten speichern E-Mail-Adresse, interne Konto-ID, serverseitige Rolle sowie Tok
 
 Beim Verbinden zeigt die Kontoansicht die lokale Profilsammlung, die bisherige Geräte-Sicherung und den Kontostand. Unterschiedliche Ausgangsstände bleiben vor der ausdrücklichen Auswahl als benannte Wiederherstellungssicherungen erhalten. Die Sammlung umfasst Profile, Statistiken und Serien; Eingabepräferenzen und Einstellungen bleiben lokal pro Gerät und Konto. Gleichzeitige Änderungen führen erneut zur Auswahl. Eine ausgeschöpfte Sicherungsquote bricht die Auswahl ab, ohne einen Ausgangsstand zu ersetzen. Abmelden hält die lokale Kontokopie zurück; sie wird nicht als Gast-Sicherung hochgeladen. Auch konkurrierende abgeschlossene Spiele in mehreren Tabs desselben Browsers bleiben als getrennte lokale Sammlungen erhalten. Die Kontoansicht zeigt diese zur ausdrücklichen Auswahl; vor der Auswahl werden alle Varianten als Kontosicherungen gespeichert. Statistiken und Belohnungen werden dabei nicht addiert. Scheitert das Sichern, bleiben die lokalen Alternativen bestehen.
 
+Wählt ein weiteres Gerät den unveränderten Kontostand, werden ausstehende lokale Änderungen auf dem bisherigen Gerät automatisch synchronisiert. Eine erneute Spielstandauswahl ist dafür nicht nötig, auch wenn die lokale Änderung vor dem nächsten Cloud-Abruf erfolgt.
+
 Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückliche Bestätigung. Sie entfernt Konto, Sitzungen, offene Anmeldelinks und alle verknüpften Anwendungs-Cloud-Sicherungen einschließlich Wiederherstellungssicherungen. Lokale Kopien bleiben spielbar, die automatische Cloud-Sicherung bleibt abgeschaltet. Auch ein später wieder online gehendes Gerät darf seinen widerrufenen Geräteschlüssel nicht durch automatische Neuregistrierung ersetzen. Eine erneute Cloud-Aktivierung erfordert eine bewusste Nutzeraktion. Infrastrukturbackups und Versanddienstlogs liegen außerhalb dieser Anwendungstransaktion; deren reale Aufbewahrung ist vor Aktivierung zu dokumentieren.
 
 Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über eine neue E-Mail-Anmeldung, **Cloud ausdrücklich erneut verbinden** und die anschließende Spielstandauswahl. Auch bei gleicher E-Mail-Adresse entsteht eine neue Konto-ID. Ein anonymer Cloud-Neustart nach Kontolöschung wird derzeit nicht angeboten; lokales Gastspiel und die Sicherung zuvor nie verknüpfter Gastgeräte bleiben verfügbar.
+
+## Replay-API
+
+Replays liegen getrennt von der synchronisierten Profilsammlung und ihren Wiederherstellungssicherungen. Die API speichert den JSON-Inhalt ohne Prüfung des Replay-Formats; die Wiedergabe muss der Client prüfen. Diese Server-Routen ergänzen noch keine Schaltflächen oder Wiedergabe im Client.
+
+| Route | Zugriff | Antwort |
+| --- | --- | --- |
+| `GET /account/replays` | Sitzung und Geräteschlüssel | `{ replays: [{ id, createdAt, summary }] }`, neueste zuerst |
+| `PUT /account/replays/:id` | Sitzung, Geräteschlüssel, Origin und CSRF | JSON-Dokument speichern, `204` |
+| `DELETE /account/replays/:id` | Sitzung, Geräteschlüssel, Origin und CSRF | Eintrag des angemeldeten Kontos löschen, `204` |
+| `POST /replays/share` | Geräteschlüssel | Unabhängige Kopie speichern, `{ shareId }` |
+| `GET /replays/:shareId` | Öffentlich, ohne Sitzung | Gespeichertes JSON oder `404` |
+
+Die Pfade gelten hinter dem bestehenden `/api`-Proxy. `summary` enthält die vorhandenen Felder `names`, `score`, `sets`, `length` und `tournament` sowie `mode` aus `rules.mode`; unbekannte Dokumentformen erhalten eine leere Zusammenfassung. `createdAt` ist die serverseitige Erstellungszeit in Millisekunden. Erneutes Speichern derselben ID ersetzt den Inhalt und behält diese Zeit. Pro Konto bleiben höchstens 20 Einträge; ein zusätzlicher Eintrag entfernt den ältesten. Gleiche Zeiten werden nach ID sortiert. Das Löschen einer unbekannten ID ist ebenfalls erfolgreich. Eine Route zum Laden einzelner Kontodokumente ist in diesem Server-Schritt noch nicht enthalten.
+
+Beide Upload-Routen erlauben bis zu 524288 Bytes (512 KiB) JSON; größere Requests erhalten `413`. Teilen ist auf zehn Requests pro Geräteschlüssel und Stunde begrenzt, danach folgt `429`. Mitgesendete Sitzungscookies unterliegen auch beim Teilen dem vorhandenen Origin-/CSRF-Schutz. Ohne Cookie genügt der Geräteschlüssel.
+
+Freigaben laufen exakt 30 Tage nach ihrer Erstellung ab. Abgelaufene Freigaben liefern `404` und werden beim Lesen gelöscht; der Produktionsserver bereinigt zusätzlich beim Start und jede Stunde. Replay-Antworten verwenden `Cache-Control: no-store`. Kontolöschung entfernt die Kontoreplays innerhalb der bestehenden Löschtransaktion samt Journal-Wiederherstellung. Bereits geteilte Kopien bleiben bis zu ihrem Ablauf bestehen; das gilt auch beim Löschen eines Kontoreplays.

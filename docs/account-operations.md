@@ -57,11 +57,11 @@ DATABASE_URL=postgres://wobble_test:wobble_test@127.0.0.1:20410/wobble_test_w2 \
 RESTORE_PG_CONTAINER=wobble-accounts-pg-w2 \
   pnpm -F @wobble/server test:int
 SMTP_TEST_PORT=20402 pnpm -F @wobble/server exec vitest run test/smtp.test.ts
-VITE_API_ORIGIN=/api pnpm exec vite build --config tests/accounts/vite.config.ts
-PORT=20400 ACCOUNT_TEST_BUILD=tests/visual/__out__/accounts \
-  pnpm exec playwright test --config tests/accounts/playwright.config.ts
+PORT=20400 pnpm test:accounts
 docker stop wobble-accounts-pg-w2
 ```
+
+`pnpm test:accounts` baut den eigenen Account-Harness und prüft die Browser-Flows ohne Postgres oder SMTP. Im Worker `PORT` auf einen Port aus dem zugeteilten `ROTA_PORT_BASE`-Block setzen. Für drei aufeinanderfolgende Durchläufe des Shared-Collection-Falls: `PORT=$ROTA_PORT_BASE pnpm test:accounts --grep "shared collection" --repeat-each=3`. Der Fall wartet nach einer Auswahl auf die neue Revision im anderen Browser, bevor dieser schreibt. Der anschließende automatische Empfang erhält 20 Sekunden: 15 Sekunden Idle-Poll plus Spielraum für HTTP und Menü-Aktualisierung.
 
 Diese Datenbank ist ausschließlich für Tests: Integrationstests löschen ihre Anwendungstabellen. Die Zugangsdaten oben sind wegwerfbare Testwerte. Erst nach erfolgreicher Bereitschaftsprüfung testen.
 

@@ -14,6 +14,7 @@ import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
+import type { ReplayDoc } from '../storage/replay-codec';
 import type { RuleInputs } from '../config/rules';
 
 /**
@@ -39,6 +40,7 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
 
 /** Lesende Ableitungen, die nicht im `Session`-Objekt liegen (Match-Phase, Menümodus, Blobfarben, Profilsuche). */
 export interface SessionQuery {
+  readonly matchOverview: MatchOverview;
   inputSelection(id?: string | null): InputSelection;
   readonly phase: string;
   readonly menuMode: 'start' | 'pause';
@@ -55,6 +57,19 @@ export interface SessionQuery {
   blobColor(i: number): string;
   /** Raw bot identity from the prepared or active match (never generates). */
   botName(i: number): string;
+}
+
+/** Effective current-match facts; translation belongs to the screen render. */
+export interface MatchOverview {
+  readonly participants: readonly [MatchParticipant, MatchParticipant];
+  readonly maxSets: number;
+  readonly speedFactor: number;
+  readonly custom: boolean;
+}
+export interface MatchParticipant {
+  readonly name: string;
+  readonly color: string;
+  readonly difficulty: number | null;
 }
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
@@ -135,6 +150,7 @@ export interface UiActions {
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;
+  openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
@@ -251,6 +267,7 @@ export interface AdminView { readonly allowed: boolean; readonly status: 'idle' 
 export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
 
 export interface UiContext {
+  replays: { list(): readonly ReplayDoc[]; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
   router: ScreenRouter;

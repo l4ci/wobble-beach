@@ -97,8 +97,8 @@ async function terminalHost() {
   return { ...t, link, result: prepare.result };
 }
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true })); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('attempt resource ownership', () => {
   it('replacing a guest closes its handshake, socket, link and inbox before a late rejection can affect the next attempt', async () => {

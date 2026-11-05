@@ -1,9 +1,12 @@
+import { newId } from '../profile/model';
+import { mountReplays } from '../ui/screens/replays';
 import { createSettingsUi } from './settings-ui';
 import { readCompactDesktop } from './hud-presentation';
 import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
 import { mountMatchStatus } from '../ui/components/match-status';
 import { matchStatusView } from './match-status';
+import { matchOverview } from './match-overview';
 import { createAdminService } from './admin-service';
 import { mountAdmin } from '../ui/screens/admin';
 import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
@@ -62,6 +65,7 @@ import {
   app, S, canvas, ctx, devs, fx, streaks, match, fxState, hud, blobs, ball,
   gimmicks, repo, buzz, twoHumans, isBot, nameOf,
   applyColors, applyBallChoice, CLOUDS, accountCloud, onAccountCloudChange,
+  replayService,
 } from './host';
 import { createSetLanguage, installLanguageEffects } from './language';
 import { applyI18n } from '../ui/i18n-dom';
@@ -130,6 +134,7 @@ export function wire(): Wired {
   const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
   const deps: SessionDeps = {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
+    replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
@@ -206,7 +211,7 @@ export function wire(): Wired {
   };
   const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
-  const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
+  const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
@@ -226,7 +231,7 @@ export function wire(): Wired {
       { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
-      { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
+      { get el() { return replays.el; }, render: () => replays.render() }, { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
     tourHidden, renderTournament: () => tournamentOverlay.render(),
   });
@@ -239,7 +244,7 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
-    router, deviceEnv,
+    router, deviceEnv, replays: { list: () => replayService.list(), refused: () => replayService.refused },
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
@@ -268,6 +273,7 @@ export function wire(): Wired {
     },
     session: S,
     query: {
+      get matchOverview() { return matchOverview(app); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
@@ -275,7 +281,7 @@ export function wire(): Wired {
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
-      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
@@ -296,9 +302,11 @@ export function wire(): Wired {
   const profileScreen = mountProfile(cardwrap, uiCtx);
   const credits = mountCredits(cardwrap, uiCtx);
   const inventory = mountInventory(cardwrap, uiCtx);
+  const replays = mountReplays(cardwrap, uiCtx);
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
+    else if (S.match.phase === 'menu') { mainMenu.render(); router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; }
     else settingsUi.backToSettings();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
@@ -318,7 +326,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,

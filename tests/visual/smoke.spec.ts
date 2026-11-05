@@ -114,8 +114,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  // Keep the three dock icons (including the hidden shop) independent of admin access.
-  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(3);
+  // Keep the four dock icons (including the hidden shop) independent of admin and account access.
+  await expect(dock.locator('button:not(#m-admin1):not(#m-account1) > svg')).toHaveCount(4);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
@@ -124,13 +124,13 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.click('#ob-go');
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toBeHidden();
-  await expect(dock.locator('button:visible > svg')).toHaveCount(2);
+  await expect(dock.locator('button:visible > svg')).toHaveCount(3);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(inventory).toHaveAttribute('title', 'Inventar');
   await expect(inventory).toHaveCSS('opacity', '1');
 
   const names = async (labels: readonly string[]) => {
-    for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-ach1'].entries()) {
+    for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1'].entries()) {
       const button = page.locator(`#${id}`);
       // The shop stays hidden, but its translated name is ready for its eventual return.
       await expect(button).toHaveAttribute('aria-label', labels[index]!);
@@ -140,19 +140,19 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
     }
     await expect(page.locator('#m-shop1')).toBeHidden();
   };
-  await names(['Einstellungen', 'Inventar', 'Shop', 'Erfolge']);
+  await names(['Einstellungen', 'Inventar', 'Shop', 'Replays', 'Erfolge']);
   await page.click('#settings-button');
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
-  await names(['Settings', 'Inventory', 'Shop', 'Achievements']);
+  await names(['Settings', 'Inventory', 'Shop', 'Replays', 'Achievements']);
   await expect(inventory).toHaveAttribute('title', 'Inventory');
 
   // Exercise CSS inheritance on every painted shape, including the hidden shop.
   await dock.locator('button').evaluateAll(buttons => {
     for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
   });
-  const shapes = await dock.locator('svg path, svg circle').evaluateAll(elements => elements.map(element => {
+  const shapes = await dock.locator('svg path, svg circle, svg rect').evaluateAll(elements => elements.map(element => {
     const css = getComputedStyle(element);
     return { stroke: css.stroke, fill: css.fill };
   }));
@@ -161,6 +161,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
 
   await inventory.focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await expect(page.locator('#m-replays1')).toBeFocused();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-ach1')).toBeFocused();
   await page.keyboard.press('Enter');
@@ -558,12 +560,16 @@ for (const available of [true, false]) {
     await page.click('#t-players > .slot.add');
     await page.click('#t-start');
     await expect(tiltSlider(page)).toHaveCount(0);
+    for (const side of [0, 1]) await page.locator(`#t-dev-${side}`).getByRole('button', { name: /Touch/ }).click();
     await page.click('#t-go');
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
-    await page.click('#p-setup');
-    await shown(page, '#m-step2');
     await expect(tiltSlider(page)).toHaveCount(0);
+    await page.click('#settings-button');
+    await shown(page, '#m-settings');
+    await expect(tiltSlider(page)).toHaveCount(0);
+    if (available) await page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ }).click();
+    await check('8');
     expect(errors).toEqual([]);
   });
 }

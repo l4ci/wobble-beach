@@ -75,7 +75,6 @@ test('settings return remains usable after a direct Account link @desktop', asyn
   await page.evaluate(() => { location.hash = 'account-token=pending-link'; });
   await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
   await page.click('#account-back');
-  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
-  await page.click('#m-settings-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await settingsRoundTrip(page, '#m-step1');
 });

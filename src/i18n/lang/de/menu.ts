@@ -36,6 +36,7 @@ export const deMenu = {
   'menu.main.inventory': 'Inventar',
   'menu.main.inventoryLockedTitle': 'Inventar: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
+  'menu.main.replays': 'Replays',
   'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Erfolge',
 
@@ -153,7 +154,6 @@ export const deMenu = {
   // Pause
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
-  'menu.pause.setup': 'Match-Setup',
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.giveUp': 'Aufgeben',
   'menu.pause.endGame': 'Spiel beenden',

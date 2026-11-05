@@ -2096,3 +2096,98 @@ describe('SyncingRepository across tabs', () => {
     expect(transport.pulls.length).toBeGreaterThan(1); // the cursor path ran
   });
 });
+
+describe('SyncingRepository link-join union', () => {
+  const joins = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `h${from + i}`);
+  const withJoins = (games: number, linkJoins: string[]) => ({ ...newProfileStats(), games, linkJoins });
+
+  it('a pulled newer stats doc keeps the local-only joins, unions them and pushes the result', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', withJoins(1, ['a', 'b', 'c']));
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: withJoins(7, ['c', 'd']), updatedAt: env.now + 5000 });
+    await repo.start();
+    const merged = await repo.loadStats('p1');
+    expect(merged.games).toBe(7); // other fields: last write wins
+    expect(merged.linkJoins).toEqual(['a', 'b', 'c', 'd']);
+    const onServer = transport.server.get('stats:p1')!;
+    expect((onServer.body as { linkJoins: string[] }).linkJoins).toEqual(['a', 'b', 'c', 'd']); // proof stayed valid: the push was accepted
+    expect(onServer.updatedAt).toBeGreaterThan(env.now + 5000);
+  });
+
+  it('a local newer doc keeps its fields and gains the remote-only joins', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    transport.put({ key: 'stats:p1', body: withJoins(2, ['x', 'y']), updatedAt: 500 });
+    await repo.saveStats('p1', withJoins(9, ['y', 'z']));
+    await repo.start();
+    const merged = await repo.loadStats('p1');
+    expect(merged.games).toBe(9);
+    expect(merged.linkJoins).toEqual(['x', 'y', 'z']);
+    expect((transport.server.get('stats:p1')!.body as { linkJoins: string[] }).linkJoins).toEqual(['x', 'y', 'z']);
+    expect(transport.server.get('stats:p1')!.updatedAt).toBeGreaterThan(500); // the union push with its proof was accepted
+  });
+
+  it('the same joins in another order are plain last write wins: no union write, no push', async () => {
+    const { repo, inner, transport, env, dirty } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', withJoins(1, ['x', 'y']));
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: withJoins(7, ['y', 'x']), updatedAt: env.now + 5000 });
+    await repo.start();
+    const stat = await repo.loadStats('p1');
+    expect(stat.games).toBe(7);
+    expect(stat.linkJoins).toEqual(['y', 'x']); // the winner's order, not rewritten
+    expect(transport.server.get('stats:p1')!.updatedAt).toBe(env.now + 5000);
+    expect(dirty()).toEqual([]);
+  });
+
+  it('disjoint join sets union, older first', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', withJoins(1, ['a', 'b']));
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: withJoins(2, ['c', 'd']), updatedAt: env.now + 5000 });
+    await repo.start();
+    expect((await repo.loadStats('p1')).linkJoins).toEqual(['a', 'b', 'c', 'd']);
+    expect((transport.server.get('stats:p1')!.body as { linkJoins: string[] }).linkJoins).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('caps the union at 16 and drops the oldest', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', withJoins(1, joins(12)));
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: withJoins(2, joins(12, 6)), updatedAt: env.now + 5000 });
+    await repo.start();
+    expect((await repo.loadStats('p1')).linkJoins).toEqual(joins(18).slice(2));
+  });
+
+  it('a second device converges on the union and the invite tier follows the set size', async () => {
+    const a = setup();
+    await a.inner.saveProfiles([profile('p1')], 'p1');
+    await a.repo.saveStats('p1', withJoins(1, joins(3)));
+    await a.repo.start();
+    const b = setup({ transport: a.transport });
+    await b.inner.saveProfiles([profile('p1')], 'p1');
+    b.env.now = 2000;
+    await b.repo.saveStats('p1', withJoins(1, joins(3, 2)));
+    await b.repo.start();
+    await b.repo.flush();
+    const a2 = a.restart();
+    await a2.start();
+    for (const repo of [a2, b.repo]) expect((await repo.loadStats('p1')).linkJoins).toEqual(joins(5));
+  });
+
+  it('leaves docs without joins on plain last write wins', async () => {
+    const { repo, inner, transport } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', { ...newProfileStats(), games: 1 });
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: { ...newProfileStats(), games: 5 }, updatedAt: 9000 });
+    await repo.start();
+    expect(await repo.loadStats('p1')).not.toHaveProperty('linkJoins');
+    expect((await repo.loadStats('p1')).games).toBe(5);
+  });
+});
