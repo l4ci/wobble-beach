@@ -72,9 +72,11 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     if (ctx.account?.view.enabled && !ctx.account.view.session) ctx.account.open();
   });
   // The router also hides panels without rendering them (hide/hideAll); closing the menu hides its container.
-  const visibility = new MutationObserver(() => render());
-  visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  if (ctx.accountNudge) {
+    const visibility = new MutationObserver(() => render());
+    visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
 
   // Keep the message identity for this mounted page, including language/settings rerenders.
   const taglines = ['menu.main.tagline.lan', 'menu.main.tagline.free', 'menu.main.tagline.again', 'menu.main.tagline.gg'] as const;
