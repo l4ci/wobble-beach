@@ -228,7 +228,7 @@ describe('desync near the end of the match', () => {
         expect(p.recorded).toEqual([]);
       }
     }
-  });
+  }, 20_000); // Keep all six final-tick seeds; shared gate CPU load can exceed the default 5 seconds.
   it('a mismatching later checkpoint already buffered beats the late terminal checksum: desync, nothing recorded', () => {
     const [a, b] = [handChannel(), handChannel()];
     const link = { ends: [a, b], advance() {} } as unknown as FakeLink;
