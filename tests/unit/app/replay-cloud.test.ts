@@ -10,3 +10,33 @@ it('uses cookie, device and CSRF, accepts 200/204 writes and loads the exact doc
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin', cache: 'no-store', method: 'PUT', body: JSON.stringify(doc), headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } });
   expect(fetch.mock.calls[3][1]?.headers).toMatchObject({ 'X-CSRF-Token': 'csrf' });
 });
+
+it.each([false, true])('shares one body and publicly reads without device or credentials (signed in: %s)', async signedIn => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(new Response('{"shareId":"public-token"}')).mockResolvedValueOnce(new Response('{"id":"doc"}'));
+  const cloud = new ReplayCloud({ origin: '/api', fetch, deviceToken: () => 'device' });
+  expect(await cloud.share({ id: 'doc' } as never)).toBe('public-token');
+  expect(fetch.mock.calls[0]).toMatchObject(['/api/replays/share', { method: 'POST', body: '{"id":"doc"}', headers: { Authorization: 'Bearer device' } }]);
+  const deviceToken = vi.fn(() => null);
+  const reader = new ReplayCloud({ origin: '/api', fetch, deviceToken });
+  reader.connect(signedIn ? { accountId: 'account', csrfToken: 'csrf' } : null);
+  expect(await reader.loadShared('a/b')).toEqual({ id: 'doc' });
+  expect(fetch.mock.calls[1]).toMatchObject(['/api/replays/a%2Fb', { method: 'GET', credentials: 'omit' }]);
+  expect(fetch.mock.calls[1][1]?.headers).not.toHaveProperty('Authorization');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(deviceToken).not.toHaveBeenCalled();
+});
+
+it.each([413, 429])('preserves share HTTP %s for the matching toast', async status => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(null, { status }));
+  const cloud = new ReplayCloud({ origin: '/api', fetch, deviceToken: () => 'device' });
+  await expect(cloud.share({ id: 'doc' } as never)).rejects.toMatchObject({ status });
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it('includes CSRF on a share with an active account session', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response('{"shareId":"token"}'));
+  const cloud = new ReplayCloud({ origin: '/api', fetch, deviceToken: () => 'device' });
+  cloud.connect({ accountId: 'account', csrfToken: 'csrf' });
+  await cloud.share({ id: 'doc' } as never);
+  expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin', headers: { 'X-CSRF-Token': 'csrf' } });
+});

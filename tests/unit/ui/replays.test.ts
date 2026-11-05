@@ -5,6 +5,8 @@ import type { UiContext } from '../../../src/ui/context';
 import { mountReplays, replayList } from '../../../src/ui/screens/replays';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
+import { toast } from '../../../src/ui/components/toast';
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 import { setLang } from '../../../src/i18n';
 
 function dom() {
@@ -195,4 +197,36 @@ it('waits for a confirmed account deletion before rendering the updated list', a
     docs = []; finish(true); await Promise.resolve();
     expect(d.get('replays-list').innerHTML).not.toContain('Account replay');
   } finally { vi.useRealTimers(); }
+});
+
+
+describe('share a replay (#383)', () => {
+  it('offers Share for playable entries', () => {
+    expect(replayList([doc('good', 1, 'Good')], () => 'ok', true, true)).toContain('data-replay-share="good"');
+    expect(replayList([doc('bad', 1, 'Bad')], () => 'checksum', true, true)).toMatch(/data-replay-share="bad" disabled/);
+  });
+  it('issues one share on repeated clicks, copies the returned link and toasts', async () => {
+    const d = dom(), c = context();
+    let finish!: (url: string) => void;
+    const share = vi.fn(() => new Promise<string>(resolve => { finish = resolve; }));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share };
+    mountReplays(d.root, c.ctx);
+    const event = { target: { closest: (selector: string) => selector === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } };
+    d.get('replays-list').fire('click', event); d.get('replays-list').fire('click', event);
+    expect(share).toHaveBeenCalledExactlyOnceWith('good');
+    finish('https://wobble-beach.gg/#replay=secret');
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith('https://wobble-beach.gg/#replay=secret'));
+    expect(toast).toHaveBeenLastCalledWith('Link kopiert. Er ist 30 Tage gültig.');
+  });
+  it.each([[413, 'Zu groß zum Teilen.'], [429, 'Bitte versuche es später erneut.']])('maps HTTP %s to its toast without copying', async (status, message) => {
+    const d = dom(), c = context(), writeText = vi.fn();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share: vi.fn().mockRejectedValue({ status }) };
+    mountReplays(d.root, c.ctx);
+    d.get('replays-list').fire('click', { target: { closest: (s: string) => s === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } });
+    await vi.waitFor(() => expect(toast).toHaveBeenLastCalledWith(message));
+    expect(writeText).not.toHaveBeenCalled();
+  });
 });
