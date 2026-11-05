@@ -20,7 +20,7 @@ const opened: BrowserContext[] = [];
 test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
 
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
-async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist'): Promise<Side> {
+async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist', beforeLoad?: (page: Page) => Promise<void>): Promise<Side> {
   const context = await browser.newContext({ locale: 'de-DE', ...options });
   opened.push(context);
   const page = await context.newPage();   // the texts below are German; manual contexts do not take `test.use`
@@ -37,6 +37,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
       status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
     }));
   }
+  await beforeLoad?.(page);
   await page.goto(appUrl(build));
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -969,35 +970,89 @@ test('260 bounded rollback is visible through a profiled real WebRTC channel', a
 
 test('260 rendered free flight and local input stay responsive through short ordered bursts', async ({ browser }) => {
   test.setTimeout(90_000);
-  const a = await openApp(browser, 'Flight A', 0), b = await openApp(browser, 'Flight B', 3);
-  for (const p of [a.page, b.page]) await p.evaluate(() => {
+  type FlightWindow = typeof window & { __flight: {
+    sentNext: number;
+    sentStart: boolean;
+    rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[];
+  } };
+  // Install before navigation so timers, rAF and performance share one monotonic clock from app startup.
+  const installClock = (page: Page) => page.clock.install();
+  const a = await openApp(browser, 'Flight A', 0, {}, 'dist', installClock);
+  const b = await openApp(browser, 'Flight B', 3, {}, 'dist', installClock);
+  const pages = [a.page, b.page];
+  for (const p of pages) await p.evaluate(() => {
     const api = window.__wbDebug!.online;
     api.setProfile({ delayMs: 50, stallMs: 67, every: 12 }); api.setFixture('flight');
-    const rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[] = [];
-    Object.assign(window, { __rollbackRendered: rendered });
+    const state: FlightWindow['__flight'] = { sentNext: 0, sentStart: false, rendered: [] };
+    (window as FlightWindow).__flight = state;
+    const send = RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send = function(data: string | Blob | ArrayBuffer | ArrayBufferView<ArrayBuffer>) {
+      Reflect.apply(send, this, [data]);
+      if (typeof data === 'string') {
+        const msg = JSON.parse(data) as { t: string; tick?: number };
+        if (msg.t === 'input' && typeof msg.tick === 'number') state.sentNext = Math.max(state.sentNext, msg.tick + 1);
+        if (msg.t === 'start') state.sentStart = true;
+      }
+    };
     const original = CanvasRenderingContext2D.prototype.translate;
     CanvasRenderingContext2D.prototype.translate = function(x, y) {
       const w = api.world();
-      if (api.phase === 'playing' && x === w.ball.x && y === w.ball.y) rendered.push({ frame: w.frame, x, y, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
+      if (api.phase === 'playing' && x === w.ball.x && y === w.ball.y) state.rendered.push({ frame: w.frame, x, y, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
       original.call(this, x, y);
     };
   });
-  await pair(a, b, async () => {}); await a.page.click('#os-start');
-  await expect.poll(() => phase(a.page)).toBe('playing');
+  // Measure the real handshake normally, then remove wall-clock scheduling gaps from the flight itself.
+  await pair(a, b, async () => {});
+  await Promise.all(pages.map(async p => p.clock.pauseAt(await p.evaluate(() => Date.now() + 1000))));
+  // Align both rAF phases before starting; profile timers then expire between their 16 ms frame boundaries.
+  await Promise.all(pages.map(async p => p.clock.runFor(16 - (await p.evaluate(() => performance.now())) % 16)));
+  const advance = async () => {
+    // Four slices let real RTC callbacks deliver an expired profile timer before the next rAF runs.
+    for (let slice = 0; slice < 4; slice++) {
+      await Promise.all(pages.map(p => p.clock.runFor(4)));
+      const sent = await Promise.all(pages.map(p => p.evaluate(() => {
+        const { sentNext, sentStart } = (window as FlightWindow).__flight;
+        return { sentNext, sentStart };
+      })));
+      if (sent[0]!.sentStart) await expect.poll(() => phase(b.page), {
+        intervals: [1, 5, 10], message: 'deliver the profiled RTC start',
+      }).toBe('playing');
+      // Wait only for packets already sent below the profile queue; packets withheld by its
+      // 50/67 ms timers remain withheld until a later clock advance.
+      await Promise.all(pages.map((p, i) => expect.poll(
+        () => p.evaluate(() => window.__wbDebug!.online.netStats()?.remoteNext ?? 0),
+        { intervals: [1, 5, 10], message: 'deliver the other peer\'s already-sent RTC inputs' },
+      ).toBeGreaterThanOrEqual(sent[1 - i]!.sentNext)));
+    }
+  };
+  await a.page.click('#os-start');
+  for (let step = 0; step < 20; step++) {
+    if ((await Promise.all(pages.map(phase))).every(value => value === 'playing')) break;
+    await advance();
+  }
+  expect(await Promise.all(pages.map(phase))).toEqual(['playing', 'playing']);
   // A real DOM event, observed before the next sampler, must alter a drawn player within the browser budget.
   const input = await a.page.evaluate(() => {
     const at = performance.now(), x = window.__wbDebug!.online.world().blobs[0]!.x;
     dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', bubbles: true }));
     return { at, x };
   });
-  await expect.poll(() => a.page.evaluate(() => window.__wbDebug!.online.world().blobs[0]!.x)).toBeGreaterThan(input.x);
+  for (let step = 0; step < 12; step++) await advance();
+  expect(await a.page.evaluate(() => window.__wbDebug!.online.world().blobs[0]!.x)).toBeGreaterThan(input.x);
   await a.page.evaluate(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', bubbles: true })));
-  await expect.poll(() => ticks(a.page)).toBeGreaterThan(60);
-  const rendered = await a.page.evaluate(() => (window as unknown as { __rollbackRendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[] }).__rollbackRendered);
-  const stats = await a.page.evaluate(() => window.__wbDebug!.online.netStats()!);
+  for (let step = 0; step < 88; step++) await advance();
+  const rendered = await a.page.evaluate(() => (window as FlightWindow).__flight.rendered);
+  const peerStats = await Promise.all(pages.map(p => p.evaluate(() => window.__wbDebug!.online.netStats()!)));
+  const stats = peerStats[0]!;
   const reaction = rendered.find(r => r.at >= input.at && r.blobX > input.x)!;
   expect(reaction).toBeDefined(); expect(reaction.at - input.at).toBeLessThanOrEqual((stats.delay + 2) * 1000 / 60);
-  expect(stats.waitPhases).toBe(0); expect(rendered.some(r => r.predicted > 0)).toBe(true);
+  for (const peer of peerStats) {
+    expect(peer.waitPhases).toBe(0); expect(peer.ticks).toBeGreaterThan(60); expect(peer.verifiedThrough).toBeGreaterThanOrEqual(59);
+  }
+  const checkpoints = await Promise.all(pages.map(p => p.evaluate(() => window.__wbDebug!.online.checksum(59))));
+  for (const checkpoint of checkpoints) expect(checkpoint).not.toBeNull();
+  expect(checkpoints[0]).toBe(checkpoints[1]);
+  expect(rendered.some(r => r.predicted > 0)).toBe(true);
   // Compare actual canvas translations, by simulation frame, with unchanged free-flight physics in Node.
   const cfg = configFromRules({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
   const rng = seededRng(1), reference = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(reference, cfg, rng);
@@ -1007,7 +1062,7 @@ test('260 rendered free flight and local input stay responsive through short ord
   const free = rendered.filter(r => r.frame <= 35);
   expect(free.length).toBeGreaterThan(10);
   for (const r of free) expect({ x: r.x, y: r.y }).toEqual(trajectory[r.frame]);
-  console.log(`260 app input response ${reaction.at - input.at} ms, budget ${(stats.delay + 2) * 1000 / 60} ms, ${free.length} canvas flight samples`);
+  console.log(`260 app input response ${reaction.at - input.at} ms, budget ${(stats.delay + 2) * 1000 / 60} ms, ${free.length} canvas flight samples, waits ${peerStats.map(peer => peer.waitPhases).join('/')}, checkpoint ${checkpoints[0]}`);
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
 
