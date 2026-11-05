@@ -1,7 +1,7 @@
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH } from '../config/net';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
@@ -326,6 +326,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return d.net.connectPeer({
       role, code, signaling, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
       onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
+      card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
     });
   }
 
