@@ -1,0 +1,33 @@
+/** Local calendar dates use month numbers 1–12. The app owns the clock. */
+export type SeasonId = 'newYear' | 'valentine' | 'stPatrick' | 'easter' | 'midsummer' | 'halloween' | 'christmas' | 'winter';
+
+/** Western Easter Sunday, using the anonymous Gregorian computus. */
+export function easterSunday(y: number): { m: number; d: number } {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const n = Math.floor((a + 11 * h + 22 * l) / 451);
+  const date = h + l - 7 * n + 114;
+  return { m: Math.floor(date / 31), d: date % 31 + 1 };
+}
+
+/** Inclusive festive windows; all date selection remains deterministic and browser-free. */
+export function activeSeasons(y: number, m: number, d: number): SeasonId[] {
+  const seasons: SeasonId[] = [];
+  if ((m === 12 && d === 31) || (m === 1 && d >= 1 && d <= 2)) seasons.push('newYear');
+  if (m === 2 && d >= 13 && d <= 15) seasons.push('valentine');
+  if (m === 3 && d >= 15 && d <= 17) seasons.push('stPatrick');
+  const easter = easterSunday(y);
+  // Easter and its window fall only in March/April. A March-relative day handles month rollover.
+  const relativeDay = m === 3 ? d : m === 4 ? 31 + d : -100;
+  const easterDay = easter.m === 3 ? easter.d : 31 + easter.d;
+  if (relativeDay >= easterDay - 2 && relativeDay <= easterDay + 1) seasons.push('easter');
+  if (m === 6 && d >= 20 && d <= 24) seasons.push('midsummer');
+  if (m === 10 && d >= 25 && d <= 31) seasons.push('halloween');
+  if (m === 12 && d >= 20 && d <= 26) seasons.push('christmas');
+  if (m === 12 || m === 1 || m === 2) seasons.push('winter');
+  return seasons;
+}

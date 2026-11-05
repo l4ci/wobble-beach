@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type Gimmick, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
+import { type Gimmick, type GimmickEnv, SEASON_SWAP, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
-import { sequenceRng } from '../../../src/sim/rng';
+import { seededRng, sequenceRng } from '../../../src/sim/rng';
 
 const flags = { gimmicks: true, sea: true, particles: true };
 const view = { x0: 0, x1: 800, y0: 0 };
@@ -127,5 +128,257 @@ describe('night gimmicks', () => {
     st.gimmicks.push({ type: 'bats', dir: 1, t: 0, x: 100, y: 120, v: 1.5, n: 3, done: false });
     updateGimmicks(st, sequenceRng([]), night);
     expect(st.gimmicks[0]!.x).toBeCloseTo(101.5);
+  });
+});
+
+
+describe('seasonal gimmicks', () => {
+  it('swaps the castle draw for Halloween pumpkins without extra rng draws', () => {
+    const st = createFxState();
+    const rng = sequenceRng([19.5 / 21, 0.2, 0.3, 0.4, 0.5]);
+    const env = { fx: flags, view, seasons: ['halloween'] as const };
+    spawnGimmick(st, rng, env);
+    expect(st.gimmicks.map(g => g.type)).toEqual(['pumpkins']);
+    expect(rng.count).toBe(5);
+  });
+});
+
+
+describe('seasonal spawn invariants', () => {
+  const seasonal: GimmickEnv = { fx: flags, view, seasons: ['halloween'] };
+  const spawn = (index: number, env: GimmickEnv) => {
+    const st = createFxState();
+    const rng = sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
+    spawnGimmick(st, rng, env);
+    return { gimmicks: st.gimmicks, count: rng.count };
+  };
+  it('preserves all 21 pool draws and rng consumption with absent or empty seasons', () => {
+    const expected = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'sail', 'row', 'cruise', 'fish', 'worm', 'crab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal'];
+    for (const night of [false, true]) for (let i = 0; i < 21; i++) {
+      const absent = spawn(i, { fx: flags, view, night });
+      const empty = spawn(i, { fx: flags, view, night, seasons: [] });
+      expect(empty).toEqual(absent);
+      if (!night) expect(absent.gimmicks[0]!.type).toBe(expected[i]);
+    }
+    expect(spawn(19, seasonal).count).toBe(spawn(19, { fx: flags, view }).count);
+  });
+  it('swaps Halloween scenery after the night substitution', () => {
+    expect(spawn(19, { ...seasonal, seasons: ['winter'] }).gimmicks[0]!.type).toBe('castle');
+    expect(spawn(19, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('pumpkins');
+    expect(spawn(15, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('hedgehog');
+    expect(spawn(2, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('bats');
+    expect(SEASON_SWAP.halloween).toEqual({ castle: 'pumpkins', heron: 'bats' });
+    expect(SEASON_SWAP.christmas).toEqual({ plane: 'santa' });
+  });
+  it('forced types bypass seasonal and night swaps', () => {
+    for (const type of ['castle', 'pumpkins'] as const) {
+      const st = createFxState();
+      const rng = sequenceRng([0.2, 0.3, 0.4, 0.5]);
+      spawnGimmick(st, rng, { ...seasonal, night: true }, type);
+      expect(st.gimmicks[0]!.type).toBe(type);
+      expect(rng.count).toBe(4);
+    }
+  });
+  it('rejects duplicate pumpkins before consuming spawn-field rng', () => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), seasonal, 'pumpkins');
+    const rng = sequenceRng([19.5 / 21]);
+    spawnGimmick(st, rng, seasonal);
+    expect(st.gimmicks).toHaveLength(1);
+    expect(rng.count).toBe(1);
+  });
+  it('places pumpkins in castle bands, inside the mobile view, with the same draw count', () => {
+    for (const side of [0, 1]) for (const position of [0, 1]) {
+      const st = createFxState();
+      const rng = sequenceRng([0.2, side, position, position]);
+      spawnGimmick(st, rng, seasonal, 'pumpkins');
+      const g = st.gimmicks[0]!;
+      expect(g.x).toBeGreaterThanOrEqual(side === 0 ? 70 : 500);
+      expect(g.x).toBeLessThanOrEqual(side === 0 ? 300 : 730);
+      expect(g.y).toBeGreaterThanOrEqual(560);
+      expect(g.y).toBeLessThanOrEqual(590);
+      expect(rng.count).toBe(4);
+      const mobile = createFxState();
+      spawnGimmick(mobile, sequenceRng([0.2, side, position, position]), { ...seasonal, view: { x0: 240, x1: 560, y0: 0 } }, 'pumpkins');
+      expect(mobile.gimmicks[0]!.x).toBeGreaterThanOrEqual(280);
+      expect(mobile.gimmicks[0]!.x).toBeLessThanOrEqual(520);
+    }
+  });
+  it('keeps pumpkins static and passive, expires them after 50 seconds, and clears them with the toggle', () => {
+    const st = createFxState();
+    st.nextGimmick = 1e9;
+    spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), seasonal, 'pumpkins');
+    const { x, y } = st.gimmicks[0]!;
+    reactToLanding(st, sequenceRng([]), true, x);
+    for (let i = 0; i < 60 * 50; i++) updateGimmicks(st, sequenceRng([]), seasonal);
+    expect(st.gimmicks).toMatchObject([{ type: 'pumpkins', x, y }]);
+    expect(st.particles).toHaveLength(0);
+    updateGimmicks(st, sequenceRng([]), seasonal);
+    expect(st.gimmicks).toHaveLength(0);
+    spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), seasonal, 'pumpkins');
+    updateGimmicks(st, sequenceRng([]), { ...seasonal, fx: { ...flags, gimmicks: false } });
+    expect(st.gimmicks).toHaveLength(0);
+  });
+  it('does not read dates in fx or rendering', () => {
+    for (const file of ['src/fx/gimmicks.ts', 'src/render/gimmicks.ts']) {
+      expect(readFileSync(file, 'utf8')).not.toMatch(/\bDate\b/);
+    }
+  });
+});
+
+// Pool indices stay tied to the unchanged 21-entry legacy pool.
+describe('seasonal sky vignettes', () => {
+  const spawn = (index: number, env: Partial<GimmickEnv>) => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, ...env });
+    return st.gimmicks[0]!;
+  };
+  it('selects each sky vignette only in its season', () => {
+    for (const [index, season, expected] of [[5, 'newYear', 'fireworks'], [0, 'valentine', 'heartBirds'], [16, 'stPatrick', 'rainbow'], [3, 'christmas', 'santa']] as const) {
+      expect(spawn(index, { seasons: [season] }).type).toBe(expected);
+      expect(spawn(index, { seasons: [] }).type).not.toBe(expected);
+    }
+    expect(spawn(0, { seasons: ['midsummer'], night: true }).type).toBe('fireflies');
+    expect(spawn(0, { seasons: ['midsummer'] }).type).toBe('gulls');
+    expect(spawn(0, { seasons: ['valentine'], night: true }).type).toBe('bats');
+  });
+  it('falls back to the post-night base type for reduced motion', () => {
+    expect(spawn(5, { seasons: ['newYear'], reducedMotion: true }).type).toBe('rocket');
+    expect(spawn(0, { seasons: ['midsummer'], night: true, reducedMotion: true }).type).toBe('bats');
+    expect(spawn(3, { seasons: ['christmas'], reducedMotion: true }).type).toBe('santa');
+  });
+});
+
+
+describe('sky vignette placement and lifetime', () => {
+  const skyTypes = ['fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa'] as const;
+  it('forced previews bypass reduced-motion fallback and all seasonal selection', () => {
+    for (const type of skyTypes) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view, reducedMotion: true }, type);
+      expect(st.gimmicks[0]!.type).toBe(type);
+    }
+  });
+  it('places sky anchors safely between 150 and 230, with stationary effects inside the mobile view', () => {
+    for (const type of skyTypes) for (const edge of [0, 0.99999]) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([edge, edge, edge, edge]), { fx: flags, view: { x0: 240, x1: 560, y0: 0 } }, type);
+      const g = st.gimmicks[0]!;
+      expect(g.y).toBeGreaterThanOrEqual(150);
+      expect(g.y).toBeLessThanOrEqual(230);
+      if (type === 'fireworks' || type === 'rainbow' || type === 'fireflies') {
+        expect(g.x).toBeGreaterThanOrEqual(300);
+        expect(g.x).toBeLessThanOrEqual(500);
+      }
+    }
+  });
+  it('bounds stationary sky effects and clears every type with the gimmicks toggle', () => {
+    for (const type of skyTypes) {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view }, type);
+      const g = st.gimmicks[0]!;
+      if (type === 'fireworks' || type === 'rainbow' || type === 'fireflies') {
+        g.t = 60 * 20;
+        updateGimmicks(st, sequenceRng([]), { fx: flags, view });
+        expect(st.gimmicks).toHaveLength(0);
+        spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view }, type);
+      }
+      updateGimmicks(st, sequenceRng([]), { fx: { ...flags, gimmicks: false }, view });
+      expect(st.gimmicks).toHaveLength(0);
+    }
+  });
+});
+
+describe('seasonal sand swaps', () => {
+  it('replaces crab, turtle and seal and reuses bats for the Halloween heron', () => {
+    for (const [index, season, expected] of [[14, 'newYear', 'partyCrab'], [15, 'easter', 'bunny'], [20, 'winter', 'snowman'], [2, 'halloween', 'bats']] as const) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, seasons: [season] });
+      expect(st.gimmicks[0]!.type).toBe(expected);
+    }
+  });
+});
+
+
+describe('complete festive calendar spawn bounds', () => {
+  const seasons = Object.keys(SEASON_SWAP) as (keyof typeof SEASON_SWAP)[];
+  const env: GimmickEnv = { fx: flags, view, seasons };
+  it('uses distinct base types for overlapping events and selection consumes no extra rng', () => {
+    const bases = Object.values(SEASON_SWAP).flatMap(row => Object.keys(row));
+    expect(new Set(bases).size).toBe(bases.length);
+    expect(bases).toHaveLength(10);
+    for (const [index, night] of [[5, false], [14, false], [0, false], [16, false], [15, false], [0, true], [19, false], [2, false], [3, false], [20, false]] as const) {
+      const st = createFxState(), forced = createFxState();
+      const naturalRng = sequenceRng([(index + 0.5) / 21, ...new Array(10).fill(0.4)]);
+      const forcedRng = sequenceRng(new Array(10).fill(0.4));
+      spawnGimmick(st, naturalRng, { ...env, night });
+      spawnGimmick(forced, forcedRng, env, st.gimmicks[0]!.type);
+      expect(naturalRng.count).toBe(forcedRng.count + 1);
+      expect(st.gimmicks).toEqual(forced.gimmicks);
+    }
+  });
+  it('honors night swaps before Easter and Halloween season swaps', () => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([15.5 / 21, 0.2, 0.3, 0.4]), { ...env, night: true });
+    expect(st.gimmicks[0]!.type).toBe('hedgehog');
+  });
+  it('maintains cap, uniqueness and 14–28 second cadence through all-event overlap', () => {
+    for (const night of [false, true]) {
+      const st = createFxState();
+      st.nextGimmick = 1;
+      const rng = seededRng(night ? 123 : 456);
+      let attempts = 0;
+      for (let frame = 0; frame < 60000; frame++) {
+        const attemptsSpawn = st.nextGimmick <= 1;
+        updateGimmicks(st, rng, { ...env, night });
+        expect(st.gimmicks.length).toBeLessThanOrEqual(2);
+        expect(new Set(st.gimmicks.map(g => g.type)).size).toBe(st.gimmicks.length);
+        if (attemptsSpawn) {
+          attempts++;
+          expect(st.nextGimmick).toBeGreaterThanOrEqual(60 * 14);
+          expect(st.nextGimmick).toBeLessThanOrEqual(60 * 28);
+        }
+      }
+      expect(attempts).toBeGreaterThan(30);
+    }
+  });
+  it('keeps sand vignettes passive on landings and clears each with the toggle', () => {
+    for (const type of ['partyCrab', 'bunny', 'snowman', 'pumpkins'] as const) {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), env, type);
+      const g = st.gimmicks[0]!;
+      reactToLanding(st, sequenceRng([]), true, g.x);
+      updateGimmicks(st, sequenceRng([]), env);
+      expect(st.particles).toHaveLength(0);
+      expect(g.scare).toBeUndefined();
+      expect(g.y).toBeGreaterThanOrEqual(530);
+      expect(g.y).toBeLessThanOrEqual(590);
+      if (type === 'partyCrab' || type === 'bunny') expect(g.x).toBeGreaterThan(-120);
+      updateGimmicks(st, sequenceRng([]), { ...env, fx: { ...flags, gimmicks: false } });
+      expect(st.gimmicks).toHaveLength(0);
+    }
+  });
+  it('places snowmen within seal bands and the mobile view; lifetime is bounded', () => {
+    for (const edge of [0, 0.99999]) {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      spawnGimmick(st, sequenceRng([edge, edge, edge, edge]), { ...env, view: { x0: 240, x1: 560, y0: 0 } }, 'snowman');
+      const g = st.gimmicks[0]!;
+      expect(g.x).toBeGreaterThanOrEqual(275);
+      expect(g.x).toBeLessThanOrEqual(525);
+      expect(g.y).toBeGreaterThanOrEqual(580);
+      expect(g.y).toBeLessThanOrEqual(590);
+      g.t = 60 * 50;
+      updateGimmicks(st, sequenceRng([]), env);
+      expect(st.gimmicks).toHaveLength(0);
+    }
+    for (const side of [0, 0.99999]) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([0.2, side, 0.5, 0.5]), env, 'snowman');
+      expect(st.gimmicks[0]!.x).toBeGreaterThanOrEqual(side === 0 ? 80 : 500);
+      expect(st.gimmicks[0]!.x).toBeLessThanOrEqual(side === 0 ? 300 : 720);
+    }
   });
 });

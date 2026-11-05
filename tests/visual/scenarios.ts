@@ -1,6 +1,7 @@
 import { openReplayFixture } from './replay-viewer-helpers';
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
+import type { SeasonId } from '../../src/data/seasons';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS } from './presets';
 
@@ -20,6 +21,8 @@ export interface Scenario {
   query?: string;
   /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
   daytime?: Daytime;
+  /** Explicitly pinned calendar; omitted seasons disable seasonal selection. */
+  season?: SeasonId;
   /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch). */
   locale?: string;
   run(page: Page): Promise<void>;
@@ -284,6 +287,67 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 1);
     },
   })),
+  {
+    name: 'canvas-play-season-pumpkins', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', season: 'halloween',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => {
+        window.__wbDebug!.spawnGimmick('pumpkins', 570);
+        document.getElementById('ctrlhint')?.remove();
+      });
+      await tick(page, 20);
+    },
+  },
+  ...([
+    ['fireworks', 'newYear', 'night'],
+    ['heartBirds', 'valentine', 'noon'],
+    ['rainbow', 'stPatrick', 'noon'],
+    ['fireflies', 'midsummer', 'night'],
+    ['santa', 'christmas', 'noon'],
+    ['partyCrab', 'newYear', 'noon'],
+    ['bunny', 'easter', 'noon'],
+    ['snowman', 'winter', 'noon'],
+  ] as const).map(([type, season, daytime]): Scenario => ({
+    name: `canvas-play-season-${type}`, preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', season, daytime,
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate((type) => {
+        const api = window.__wbDebug!;
+        api.spawnGimmick(type, type === 'santa' ? 650 : 500);
+        const gimmicks = api.gimmicks();
+        // Show the fully visible vignette rather than its brief entrance fade.
+        gimmicks.find(g => g.type === type)!.t = 160;
+        api.setGimmicks(gimmicks);
+        document.getElementById('ctrlhint')?.remove();
+      }, type);
+      await tick(page, 20);
+    },
+  })),
+  {
+    name: 'canvas-play-season-christmas-mobile', preset: 'twoPlayersGimmicks', viewport: 'mobile', compare: 'ref', season: 'christmas',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => {
+        window.__wbDebug!.spawnGimmick('santa', 650);
+        window.__wbDebug!.spawnGimmick('snowman', 550);
+        document.getElementById('ctrlhint')?.remove();
+      });
+      await tick(page, 20);
+      const { view, gimmicks } = await page.evaluate(() => ({ view: window.__wbDebug!.sceneView(), gimmicks: window.__wbDebug!.gimmicks() }));
+      // Conservative painted bounds include reindeer, antlers, hat and snowman's arms.
+      for (const [type, halfWidth, top, bottom] of [['santa', 103, -39, 15], ['snowman', 32, -54, 8]] as const) {
+        const g = gimmicks.find(g => g.type === type)!;
+        expect(g).toBeDefined();
+        expect(g.x - halfWidth).toBeGreaterThanOrEqual(view.x0);
+        expect(g.x + halfWidth).toBeLessThanOrEqual(view.x1);
+        expect(g.y + top).toBeGreaterThanOrEqual(type === 'santa' ? 50 : 520);
+        expect(g.y + bottom).toBeLessThanOrEqual(type === 'santa' ? 260 : 600);
+      }
+    },
+  },
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',
