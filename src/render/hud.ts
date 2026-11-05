@@ -83,7 +83,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
   const labels = hudLabels(names, s.levels, rules);
   let labelH = m.lineH;
-  const badges = rules.sets > 1 && sameColor(blobs[0].color, blobs[1].color);
+  const badges = rules.sets > 1 && sameColor(result.blobs[0].color, result.blobs[1].color);
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;
     if (badges) drawParticipantBadge(ctx, i, cols[i] + (i === 0 ? -64 : 64), m.nameY);
