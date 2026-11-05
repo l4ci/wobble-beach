@@ -71,7 +71,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng } from './fx-rng';
@@ -195,8 +195,9 @@ export function wire(): Wired {
       download: saveFile,
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
       notify: text => toast(text),
+      invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
     });
-    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
+    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => svc().join(c, v), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
   let updateSettingsUi = (): void => {};
@@ -379,7 +380,7 @@ export function wire(): Wired {
     const q = new URLSearchParams(location.search);
     q.delete('room');
     history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
-    router.show('m-online-status'); uiCtx.actions.online.join(code); onlineStatus.render(); replay($('m-online-status'));
+    router.show('m-online-status'); uiCtx.actions.online.join(code, true); onlineStatus.render(); replay($('m-online-status'));
   }
   $('ob-go').addEventListener('click', () => { if (pendingRoom && S.profile) { const code = pendingRoom; pendingRoom = null; joinRoom(code); } });
   // Following an email link in this tab can be a fragment-only navigation: wire() does not run again.

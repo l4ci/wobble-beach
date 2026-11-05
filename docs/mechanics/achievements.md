@@ -2,7 +2,7 @@
 
 # Erfolge
 
-24 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+25 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
@@ -57,6 +57,7 @@
 | 🏆 Turniersiege | nein | 1 | 1 | Turniersieger |
 |  |  | 2 | 5 | Seriensieger |
 |  |  | 3 | 20 | Dynastie |
+| 🤝 Freunde, die über deinen Link beigetreten sind | nein | 1 | 5 | Gastgeber |
 | 🕶 Zehnmal in die Sonne geklickt | ja | 1 | 10 | Sonnenbrand |
 | 🐢 Die Schildkröte angetippt | ja | 1 | 1 | Langsam, aber stetig |
 | 🐟 Den springenden Fisch angetippt | ja | 1 | 1 | Petri Heil |

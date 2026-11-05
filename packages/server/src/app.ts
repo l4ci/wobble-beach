@@ -3,6 +3,7 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits } from './config';
 import { devicesRoutes } from './routes/devices';
+import { previewRoutes } from './routes/preview';
 import { signalRoutes } from './routes/signal';
 import { deviceLookup, syncRoutes } from './routes/sync';
 import type { DocStore } from './store';
@@ -67,6 +68,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS }, metrics.observe);
+  previewRoutes(app, rooms);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });
   app.addHook('onClose', async () => { await metrics.close(); });
   return app;

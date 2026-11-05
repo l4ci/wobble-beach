@@ -1,4 +1,3 @@
-import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { HiddenHost, ScreenDef } from '../router';
 import type { Match } from '../../tournament/model';
@@ -24,7 +23,6 @@ const HTML = `<div id="tour" class="hidden">
     <div id="t-podium"></div>
     <div id="t-next"></div>
     <div id="t-input-conflict" role="status" aria-live="polite"></div>
-    <div id="t-tilt"></div>
     <div id="t-bracket"></div>
     <div id="t-statsbox"></div>
   </div>
@@ -43,7 +41,6 @@ export interface TournamentOverlayHandle extends ScreenHandle {
 export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle {
   const el = insertBefore('version', TOURNAMENT_OVERLAY_DEF.id, HTML);
   const s = ctx.session, tour = s.tour, a = ctx.actions;
-  const sensitivity = mountTiltSensitivity($('t-tilt'), ctx);
   const host: HiddenHost = {
     get hidden() { return el.classList.contains('hidden'); },
     set hidden(v) { el.classList.toggle('hidden', v); },
@@ -62,7 +59,6 @@ export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle 
   function renderTournament(): void {
     relabel(tour);   // Rundennamen in der aktiven Sprache
     const R = tour.rounds.length, nm = upcomingMatch(tour);
-    sensitivity.render(tour.stage !== 'done' && !!nm);
     let html = '';
     tour.rounds.forEach((rd, r) => { html += `<div class="round"><h4>${roundName(r, R)}</h4>` + rd.map(m => matchHtml(m, m === nm)).join('') + '</div>'; });
     if (tour.third) html += `<div class="round"><h4>${t('menu.tour.thirdHead')}</h4>${matchHtml(tour.third, tour.third === nm)}</div>`;

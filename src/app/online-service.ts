@@ -1,7 +1,7 @@
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH } from '../config/net';
-import { t } from '../i18n';
+import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
@@ -70,6 +70,8 @@ export interface OnlineDeps {
   /** The network adapters; tests pass fakes. */
   /** Optional test transport decorator; production omits it. */
   profileChannel?: (channel: Channel) => ProfiledChannel;
+  /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
+  invite?: { token(): string | null; guestId(): string | null; record(hash: string): void };
   net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
 }
 
@@ -117,6 +119,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The listener of the guest's last `ready` on this socket since the link was last up: a rejoining host offers to it at once. */
   let heardReady: number | undefined;
   let relinking = false;
+  /** The current guest attempt came from a room link; set by `join`, cleared by every reset. */
+  let viaLink = false;
   /** A quick match is looking for its pair (until the match begins): a failed pairing starts over instead of ending. */
   let searching = false;
   let quickTries = 0;
@@ -172,7 +176,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     clearWatchdog();
     gen++;
     disposeAttemptResources();
-    relinking = false;
+    relinking = false; viaLink = false;
     ready = null; selfAccepted = false; peerAccepted = false;
     c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
     c.rematch.mine = false; c.quick = false;
@@ -221,6 +225,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const skin = p?.skin ?? defaultSkinRef();
     return { name, color, skin: { id: skin.id, parts: [...skin.parts] } };
   }
+  const inviteOffer = (): string | undefined => d.invite?.token() ?? undefined;
+  /** The guest's side of the invite: only a guest that came through the room link, and has a profile, answers. */
+  const linkJoinOf = (): { profileId: string } | undefined => { const id = viaLink ? d.invite?.guestId() : null; return id ? { profileId: id } : undefined; };
+  const countLinkJoin = (host: HandshakeHost): void => { const h = host.linkJoin(); if (h) d.invite?.record(h); };
   const newSeed = (): number => Math.floor(d.rng.next() * 0x100000000);
   const newBall = (): number => (S.ballChoice === 'random' ? Math.floor(d.rng.next() * d.ballStyleCount) : S.ballChoice);
 
@@ -326,6 +334,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return d.net.connectPeer({
       role, code, signaling, iceServers: d.iceServers, timeoutMs, keepSignaling: true,
       onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
+      card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
     });
   }
 
@@ -339,10 +348,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     link = l; watch(g, l);
     if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
     c.phase = 'connecting'; d.changed();
-    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
+    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now, invite: inviteOffer() });
     hs = host;
     const result = await host.result;
     if (g !== gen) return;
+    countLinkJoin(host);
     ready = result; show(result);
     c.phase = 'found'; d.changed();
     showPair(g, l);
@@ -362,7 +372,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (searching) armWatchdog(g);
     link = l; watch(g, l);
     inbox = bufferHello(l.channel);
-    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own() });
+    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf() });
     hs = guest;
     const preview = await guest.preview;
     if (g !== gen) return;
@@ -443,8 +453,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       d.startBot();
       d.changed();
     },
-    join(code) {
+    join(code, fromLink = false) {
       reset();
+      viaLink = fromLink;
       const g = gen;
       c.role = 'guest'; c.phase = 'connecting'; c.code = code;
       d.changed();
@@ -481,16 +492,17 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The rematch handshake on a link that is up. */
   function askRematch(g: number, l: PeerLink): void {
     if (c.role === 'host') {
-      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now });
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now, invite: inviteOffer() });
       hs = host;
       // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
       void host.result.then(result => {
         if (g !== gen) return;
+        countLinkJoin(host);
         host.start();
         begin(result, 0, l);
       }, e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
     } else {
-      const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own() });
+      const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf() });
       hs = guest;
       void guest.preview.catch(e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
       void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
