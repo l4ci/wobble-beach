@@ -90,3 +90,22 @@ describe('anonymous connect-failure reports', () => {
     } finally { await a.close(); }
   });
 });
+
+it('accepts a bounded identifier-free ICE summary and rejects oversized or arbitrary diagnostic content', async () => {
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+  const a = await makeApp();
+  try {
+    const iceServers = 'stun x99, turn unavailable (fallback); relay local 99, remote 99';
+    expect(iceServers).toHaveLength(64);
+    const maximal = { ...report, ice: ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed'],
+      gathering: ['new', 'gathering', 'complete'], local: ['host', 'srflx', 'prflx', 'relay', 'mdns', 'unknown'],
+      remote: ['host', 'srflx', 'prflx', 'relay', 'mdns', 'unknown'], iceServers };
+    expect(Buffer.byteLength(JSON.stringify(maximal))).toBeLessThanOrEqual(1024);
+    const send = (iceServers: string) => a.inject({ method: 'POST', url: '/connect-failures', payload: { ...maximal, iceServers } });
+    expect((await send(iceServers)).statusCode).toBe(204);
+    expect(log).toHaveBeenLastCalledWith(JSON.stringify({ event: 'connect-failure', ...maximal }));
+    expect((await send(iceServers + 'x')).statusCode).toBe(400);
+    expect((await send('turn:relay.example credential=secret')).statusCode).toBe(400);
+    expect(log).toHaveBeenCalledTimes(1);
+  } finally { await a.close(); }
+});

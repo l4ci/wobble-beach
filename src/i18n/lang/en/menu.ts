@@ -186,7 +186,7 @@ export const enMenu = {
   'menu.help.touch.twoStick': 'Left half = P1, right half = P2: drag a finger = run, drag up or quick tap = jump',
   'menu.help.touch.two': 'Left half = P1, right half = P2: drag a finger = run · second finger or quick tap = jump',
   'menu.help.touch.tilt': 'Tilt the device = run · Tap = jump · Recalibrate in Settings',
-  'menu.help.touch.soloStick': 'Left half: touch & drag = stick, up = jump · Right half: tap = jump',
-  'menu.help.touch.soloStickFloat': 'Touch anywhere & drag = stick, drag up = jump · Second finger: tap = jump',
+  'menu.help.touch.soloStick': 'Anywhere at the bottom: touch & drag = stick · Only stick up = jump',
+  'menu.help.touch.soloStickFloat': 'Anywhere at the bottom: touch & drag = stick · Only stick up = jump',
   'menu.help.touch.solo': 'Left half: touch & drag = stick · Right half: tap = jump',
 } as const satisfies Record<keyof typeof deMenu, Msg>;

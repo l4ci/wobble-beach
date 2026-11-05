@@ -227,7 +227,7 @@ export interface AccountView {
   readonly session: AccountSession | null;
   readonly pendingConfirmation: boolean;
   readonly busy: boolean;
-  readonly status: 'idle' | 'sent' | 'error' | 'invalid-link' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
+  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
   readonly pendingDeletion?: boolean;
   readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
 }

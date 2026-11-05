@@ -1,6 +1,7 @@
 import { emptyInputPreferences } from '../../../src/profile/input-selection';
 import { describe, expect, it, vi } from 'vitest';
 import { applyModeDefaults, controlHelpText } from '../../../src/ui/mode-defaults';
+import { setLang } from '../../../src/i18n';
 
 function env(over: { mode?: string; two?: boolean; profile?: { id: string } | null; devs?: string[]; hasFine?: boolean; coop0?: unknown } = {}) {
   const session = { inputPreferences: emptyInputPreferences(), mode: over.mode ?? 'bot', profile: over.profile ?? null, coopProf: [over.coop0 ?? undefined, undefined], devs: over.devs ?? ['auto', 'auto'] };
@@ -54,8 +55,17 @@ describe('controlHelpText', () => {
   it('zwei Menschen und Stick-Sprung', () => {
     expect(controlHelpText({ ...base, two: true }).kb).toContain('P1');
     expect(controlHelpText({ ...base, two: true, touchJump: 'stick' }).touch).toContain('nach oben ziehen');
-    expect(controlHelpText({ ...base, touchJump: 'stick', touchFixed: true }).touch).toContain('Rechte Hälfte');
-    expect(controlHelpText({ ...base, touchJump: 'stick', touchFixed: false }).touch).toContain('Zweiter Finger');
     expect(controlHelpText({ ...base, touchJump: 'tap', touchFixed: false }).touch).toContain('Rechte Hälfte');
+  });
+  it.each(['de', 'en'] as const)('explains bottom-wide solo stick starts and stick-only jumps in %s (#429)', lang => {
+    setLang(lang);
+    try {
+      for (const touchFixed of [true, false]) {
+        const help = controlHelpText({ ...base, touchJump: 'stick', touchFixed }).touch;
+        expect(help).toContain(lang === 'de' ? 'Unten überall' : 'Anywhere at the bottom');
+        expect(help).toContain(lang === 'de' ? 'Nur Stick nach oben' : 'Only stick up');
+        expect(help).not.toMatch(/Tippen|tap|Zweiter Finger|Second finger/);
+      }
+    } finally { setLang('de'); }
   });
 });

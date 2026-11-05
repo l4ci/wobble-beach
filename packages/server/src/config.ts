@@ -58,6 +58,26 @@ export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
 /** How long a signaling room with one member lives without traffic. */
 export const SIGNAL_IDLE_MS = 5 * 60_000;
 
+/** TURN REST credentials must remain valid for allocation refresh throughout a match. */
+export const TURN_TTL_SECONDS = 7200;
+
+export interface TurnConfig { urls: readonly string[]; secret: string }
+
+/** TURN is optional. Partial configuration disables it; malformed enabled URLs fail at startup. */
+export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>): TurnConfig {
+  const secret = env.TURN_SECRET ?? '';
+  const raw = env.TURN_URLS?.trim() ?? '';
+  if (!secret.trim() || !raw) return { urls: [], secret: '' };
+  const urls = raw.split(',').map(url => url.trim());
+  // Bounds keep the entire ICE response below 1 KiB, including credentials and JSON punctuation.
+  if (urls.length > 4 || urls.some(url => {
+    if (url.length > 128 || !/^turns?:(?:\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::[0-9]{1,5})?(?:\?transport=(?:udp|tcp))?$/i.test(url)) return true;
+    try { return new URL(url.replace(/^turns?:/i, 'http://')).port === '0'; }
+    catch { return true; }
+  })) throw new Error('TURN_URLS must contain 1..4 TURN/TURNS URLs of at most 128 characters');
+  return { urls, secret };
+}
+
 /** `PORT` as a TCP port (1–65535), default 3000; anything else is a startup error, not a silent NaN. */
 export function loadPort(env: Readonly<Record<string, string | undefined>>): number {
   const raw = env.PORT;

@@ -1,3 +1,4 @@
+import { fetchIceServers } from './ice-config';
 import { bindReplayLinks } from './replay-links';
 import { ReplayCloud } from './replay-cloud';
 import { t } from '../i18n';
@@ -125,6 +126,8 @@ export function wire(): Wired {
   const accountService = createAccountService({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), token: accountToken, deletionToken: accountLinks.deletion,
     deviceToken: () => accountCloud?.deviceSecret() ?? null,
+    wasSignedOut: () => { try { return !!accountCloud?.repo.root().signedOut; } catch { return false; } },
+    onSignedOut: async () => { await accountCloud?.signOut(); },
     beforeDelete: () => accountCloud?.prepareDeletion() ?? Promise.resolve(false),
     onCloudDeleted: async device => {
       if (!accountCloud) return false;
@@ -134,6 +137,7 @@ export function wire(): Wired {
     changed: () => {
       if (!accountScreen.el.hidden) accountScreen.render();
       adminService.syncAuth();
+      mainMenu.render();
       const v = accountService.view;
       if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
       const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
@@ -213,7 +217,11 @@ export function wire(): Wired {
         now: () => performance.now(), profile: () => netProfile,
         schedule: (ms, fn) => { const timer = setTimeout(fn, ms); return () => clearTimeout(timer); },
       }) : undefined,
-      app, iceServers: ICE_SERVERS, rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+      app,
+      // The engine app harness owns only signaling, with no API at the page origin; keep its ICE list explicitly STUN-only.
+      iceServers: new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).has('wbsignal')
+        ? ICE_SERVERS : () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS),
+      rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
       // Tests start their own signaling server on another port; a page link must never redirect the signaling.
       signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
       build: () => buildOverride ?? BUILD_ID, replay: deps.replay,
@@ -380,7 +388,10 @@ export function wire(): Wired {
     else settingsUi.backFromAccount();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
-  onAccountCloudChange(() => { if (!accountScreen.el.hidden) accountScreen.render(); });
+  onAccountCloudChange(() => {
+    if (!accountScreen.el.hidden) accountScreen.render();
+    if (accountCloud?.view.status === 'signed-out' && accountService.view.session) void accountService.refresh();
+  });
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
