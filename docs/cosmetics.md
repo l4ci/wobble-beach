@@ -10,6 +10,23 @@ Bots tragen zufällige Namen und Outfits aus dem bestehenden Kosmetikkatalog. Se
 
 Ein Klick oder Tipp auf das Kreuzfahrtschiff lässt es auseinanderbrechen und sinken. Die Drachenschnur reißt an der berührten Stelle, der Drachen fliegt davon. Sandburgen fallen bei direkter Berührung oder einer Landung in der Nähe zusammen. Diese Dekoration verändert weder Spielphysik noch Punkte oder Belohnungen.
 
+## Saisonale Strandgäste
+
+Rund um ausgewählte Feste ersetzt die Stranddekoration gelegentlich ein gewohntes Motiv. Es gilt das lokale Datum des Geräts; beim Start und zwischen Sätzen wird der Kalender aktualisiert. Die Zeitfenster schließen beide Randtage ein.
+
+| Anlass | Zeitraum | Motiv |
+| --- | --- | --- |
+| Neujahr | 31. Dezember–2. Januar | Fernes Feuerwerk und eine Krabbe mit Partyhut |
+| Valentinstag | 13.–15. Februar | Vogelpaar mit Herzspur |
+| St. Patrick’s Day | 15.–17. März | Regenbogen, Kleeblätter und dekorativer Goldtopf |
+| Ostern | Karfreitag–Ostermontag, westlicher Osterkalender | Vorbeilaufender Hase |
+| Mittsommer | 20.–24. Juni, nachts | Glühwürmchen |
+| Halloween | 25.–31. Oktober | Kürbisse und Fledermäuse |
+| Weihnachten | 20.–26. Dezember | Weihnachtsmann im Schlitten mit Rentieren |
+| Winter | Dezember–Februar, auch am Schalttag | Schneemann |
+
+Alle Motive folgen dem Schalter für Gimmicks, auch im Puristen-Modus. Sie verändern weder Spielregeln noch Belohnungen und erscheinen höchstens zu zweit; überlappende Feste erhöhen die Spawn-Häufigkeit nicht. Bei aktivierter Systemeinstellung für reduzierte Bewegung bleiben statt Feuerwerk und Glühwürmchen die bisherigen Motive Rakete und Fledermäuse erhalten. Kürbisse und Schneemänner reagieren nicht auf Berührungen oder Landungen. Der Winterzeitraum gilt weltweit; Zeitzonen können dafür sorgen, dass die Geräte eines Online-Matches unterschiedliche Dekoration zeigen.
+
 ## Kontaktbogen und Qualitätsprüfung
 
 `pnpm asset:sheet <teil-id> --out docs/asset-sheets/<teil-id>.png` zeigt Verformungen, Gegenrichtung, Kopfformen und Farbvarianten im PR-Streifen. Darunter stehen Rahmen-, Spiegel-, Farb- und Gesichtsmesswerte. Rahmenverletzungen, Spiegelabweichung ab 3 %, Farbänderung bis 30 % und Ruhe-Gesichtsüberdeckung über 2 % enden nach dem PNG-Schreiben mit Exit 1. Extrem-Gesichtsüberdeckung und Körperkontakt sind Warnungen. Details und Ausnahmen stehen im [Cosmetic-Skill](../.claude/skills/new-cosmetic/SKILL.md).
