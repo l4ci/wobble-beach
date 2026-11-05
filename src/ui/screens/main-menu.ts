@@ -117,7 +117,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
       document.addEventListener('pointerdown', onPointer, true);
       document.addEventListener('click', onClick, true);
       document.addEventListener('keydown', onKey, true);
-    } else if (!nudge.hidden) nudge.textContent = t('menu.main.accountNudge.saveProgress');
+    } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
     // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
     for (const [id, on] of [['m-inv1', f.inventory], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }
