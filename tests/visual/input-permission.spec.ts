@@ -164,7 +164,11 @@ test.describe('tournament permission', () => {
       await expect.poll(() => tourDevices(page)).toContain('tilt');
       if (stage === 'paused') await page.click('#m-play');
       else {
-        if (stage === 'setup') await page.click('#t-start');
+        if (stage === 'setup') {
+          // Reverse the three seeds so the selected first player plays instead of receiving the bye.
+          await page.evaluate(() => { Math.random = () => 0.25; });
+          await page.click('#t-start');
+        }
         await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
         await page.click('#t-go');
       }
