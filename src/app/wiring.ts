@@ -76,7 +76,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng } from './fx-rng';
@@ -145,7 +145,7 @@ export function wire(): Wired {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
-    buzz, tourRecord, recordProfileGame,
+    buzz, tourRecord, recordProfileGame, recordBotWatchTime,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
