@@ -283,3 +283,31 @@ test('URL navigation combined account and replay tokens keep Account precedence 
   expect(loads).toBe(1);
   expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/combined-account|combined-replay/);
 });
+
+
+test('URL navigation profile Back skips sibling tabs and leaves through the original screen @desktop @mobile', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await boot(page);
+  await page.click('#m-profile1');
+  await page.fill('#pf-name', 'Edited');
+  await page.click('#pf-stats-open');
+  await page.click('#pf-tabs [data-tab="ach"]');
+  await expect(page).toHaveURL(/#\/profile\/achievements$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/profile\/achievements$/);
+  const length = await page.evaluate(() => history.length);
+  await page.click('#pf-back');
+  await expect(page).toHaveURL(/#\/profile$/);
+  await expect(page.locator('#pf-name')).toBeVisible();
+  await expect(page.locator('#pf-name')).toHaveValue('Edited');
+  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.click('#pf-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.click('#settings-button');
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  expect(errors).toEqual([]);
+});

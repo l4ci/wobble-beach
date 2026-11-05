@@ -69,6 +69,8 @@ export interface ProfileHandle extends ScreenHandle {
   show(from: ProfileFrom, tab?: string): void;
   setTab(t: string): void;
   tab(): string;
+  /** In-screen Back from statistics opened through the profile returns to its editor. */
+  backTab(): 'settings' | null;
   onTabChange?: (tab: string) => void;
   /** Run close cleanup without navigating or rendering the originating setup. */
   leave(): void;
@@ -186,7 +188,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   function leaveProfile(): void {
     if (!active) return;
     active = false;
-    resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+    resetConfirmIdle('pf-del');
     if (pfDirty) toast(t('screens.profile.toastSaved'));
     pfDirty = false; statsFromProfile = false;
     $('m-title').textContent = 'Wobble Beach';
@@ -208,6 +210,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     renderProfile(); toast(t('screens.profile.toastDeleted', { name: gone.name }));
   });
   applyI18n(el);
-  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab, tab: () => pfTab, leave: leaveProfile };
+  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab, tab: () => pfTab,
+    backTab: () => pfTab !== 'settings' && statsFromProfile ? 'settings' : null, leave: leaveProfile };
   return handle;
 }

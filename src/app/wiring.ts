@@ -587,7 +587,8 @@ export function wire(): Wired {
       return;
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
-    navigation?.back(() => { discardRoomOnBack = false; button.click(); });
+    const parent = button.id === 'pf-back' && profileScreen.backTab() === 'settings' ? '/profile' : undefined;
+    navigation?.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.
   document.addEventListener('pointerdown', () => { pendingAdmin = null; }, true);

@@ -33,6 +33,9 @@ export function createUrlNavigation(d: NavigationDeps) {
   let active = false, applying = false, index = 0, last = '';
   let scheduled = false, restoring = false, transaction = 0;
   let currentState: unknown = null;
+  // Only route names, in memory: a screen Back may skip sibling tabs while
+  // native Back/Forward continues to visit every distinct destination.
+  const routes = new Map<number, string>();
   let pending: Departure | null = null;
   let authorized: Destination | null = null;
   const address = (u: URL) => `${u.pathname}${u.search}${u.hash}`;
@@ -49,12 +52,16 @@ export function createUrlNavigation(d: NavigationDeps) {
     u.hash = d.route();
     const next = address(u);
     if (!replace && next === last) return;
-    if (!replace) index++;
+    if (!replace) {
+      index++;
+      for (const known of routes.keys()) if (known >= index) routes.delete(known);
+    }
     const previous = d.history.state;
     const state = { ...(previous && typeof previous === 'object' ? previous : {}), wbNav: { v: 1, index, ...(d.identity ? { identity: d.identity() } : {}) } };
     d.history[replace ? 'replaceState' : 'pushState'](state, '', next);
     last = next;
     currentState = state;
+    routes.set(index, d.route().replace(/^#/, ''));
   }
   function applyDestination(url: URL, source: NavigationSource): void {
     suppressed(() => {
@@ -153,8 +160,10 @@ export function createUrlNavigation(d: NavigationDeps) {
     },
     replaceLanguage(): void { write(true); },
     /** Direct-entry Back keeps the screen's own parent action and replaces its entry. */
-    back(fallback: () => void): void {
-      if (index > 0) d.history.go(-1);
+    back(fallback: () => void, parent?: string): void {
+      const target = parent === undefined ? index - 1 : Math.max(-1,
+        ...Array.from(routes, ([known, route]) => known < index && route === parent ? known : -1));
+      if (target >= 0) d.history.go(target - index);
       else { suppressed(fallback); write(true); }
     },
     get applying() { return applying; },

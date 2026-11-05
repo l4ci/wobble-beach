@@ -22,7 +22,7 @@ function setup() {
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  const get = (id: string) => { if (id.startsWith('pf-reset')) throw new Error('removed profile reset control'); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const document = { getElementById: get, querySelectorAll: () => [], activeElement: null as unknown };
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', { addEventListener() {} });
@@ -60,12 +60,12 @@ describe('profile navigation lifecycle', () => {
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
     const s = setup(); s.screen.show(from);
-    s.get('pf-name').fire('input', 'Edited'); s.get('pf-reset').hidden = true;
+    s.get('pf-name').fire('input', 'Edited'); s.get('pf-del').hidden = true;
     s.show.mockClear();
     expect(s.screen).toHaveProperty('leave', expect.any(Function));
-    s.screen.leave(); s.screen.leave();
+    expect(() => { s.screen.leave(); s.screen.leave(); }).not.toThrow();
     expect(s.show).not.toHaveBeenCalled(); expect(s.render).not.toHaveBeenCalled();
-    expect(s.refreshButton).toHaveBeenCalledOnce(); expect(s.get('pf-reset').hidden).toBe(false);
+    expect(s.refreshButton).toHaveBeenCalledOnce(); expect(s.get('pf-del').hidden).toBe(false);
     expect(s.applyProfileToPlayer1).toHaveBeenCalledTimes(from === 'step2' ? 1 : 0);
     expect(s.applyColors).toHaveBeenCalledTimes(from === 'step2' ? 1 : 0);
     expect(s.syncProfiles).toHaveBeenCalledTimes(from === 'tour' ? 1 : 0);

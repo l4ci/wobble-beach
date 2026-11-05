@@ -47,8 +47,11 @@ A distinct user destination pushes one history entry. Initial normalization,
 guard fallbacks, language choices and automatic room/session changes replace it.
 Duplicate `popstate`/`hashchange` events do not perform a second action. In-app Back
 uses a prior owned entry, or the screen's existing parent action for a direct
-entry. Profile edits keep their existing immediate-save behavior and close
-cleanup. History applies setup mode in memory without saving settings and reuses the
+entry. The profile's Back button returns from Stats or Achievements opened in
+the editor directly to that editor, skipping sibling tabs in history. Browser
+Back/Forward still visits those tabs individually. Profile edits keep their
+existing immediate-save behavior and close cleanup. History applies setup mode
+in memory without saving settings and reuses the
 prepared setup when the mode is unchanged. An explicit click on a match-setup mode
 refreshes device and profile defaults every time. History returns use the existing short menu animation.
 

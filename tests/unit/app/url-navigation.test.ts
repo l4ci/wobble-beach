@@ -167,6 +167,26 @@ describe('route parsing and history transactions', () => {
     f.history.go(-1); f.flush(f.nav);
     expect(f.apply).toHaveBeenCalledTimes(2);
   });
+  it('returns to a requested parent across sibling tabs without adding entries', () => {
+    const f = fixture(); f.visit('#/profile'); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
+    const fallback = vi.fn(), count = f.stack.length;
+    f.nav.back(fallback, '/profile'); f.flush(f.nav);
+    expect(f.location.href).toContain('#/profile');
+    expect(new URL(f.location.href).hash).toBe('#/profile');
+    expect(f.history.state).toMatchObject({ wbNav: { index: 1 } });
+    expect(fallback).not.toHaveBeenCalled();
+    expect(f.stack).toHaveLength(count);
+    f.nav.back(fallback); f.flush(f.nav);
+    expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
+  });
+  it('uses the screen parent fallback when a requested route has no owned entry', () => {
+    const f = fixture(); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
+    const fallback = vi.fn(() => f.apply(new URL('https://wobble.test/de/#/profile')));
+    f.nav.back(fallback, '/profile');
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(new URL(f.location.href).hash).toBe('#/profile');
+    expect(f.stack).toHaveLength(3);
+  });
   it('uses direct Back fallback once and preserves unrelated state and session identity', () => {
     const f = fixture(); const fallback = vi.fn(); f.nav.back(fallback);
     expect(fallback).toHaveBeenCalledTimes(1);
