@@ -221,6 +221,9 @@ export const enScreens = {
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} gold',
   'screens.go.series': 'incl. series bonus +{n} gold',
+  'screens.go.streak': 'Streak ×{n}',
+  'screens.go.streakMult': 'Rewards ×{m}',
+  'screens.go.streakBonus': 'Streak bonus (included): +{xp} XP · +{gold} gold',
   'screens.go.lv': 'LV',
   'screens.go.left': '<b>{left}</b> to go until LV {next}',
 

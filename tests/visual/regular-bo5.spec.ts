@@ -170,7 +170,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   await page.click('#m-playbig'); await finishAnimations(page);
   await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: 'Best of 3', exact: true }).click(); await page.click('#m-play');
-  const before = await page.evaluate(async () => { const path = '/src/app/host.ts'; const { S } = await import(path); return S.stats[S.profile.id].gold; });
+  const before = await page.evaluate(async () => { const path = '/src/app/host.ts'; const { S } = await import(path); delete S.stats[S.profile.id].rewardStreak; return S.stats[S.profile.id].gold; });  // comparable base: no streak multiplier (#297)
   await winSet(page, 0); const bo3 = await winSet(page, 0);
   expect(bo3.gold - before).toBe(50);
   await expect(page.locator('#gameover .award .gold')).toHaveText(lang === 'de' ? '+50 Gold' : '+50 gold');
@@ -186,6 +186,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
       S.online.rules.setsMode = format; S.online.rules.custom.on = false;
       S.match.phase = 'over'; S.match.sets = [format === 3 ? 2 : 3, 0];
       S.match.setScores = Array.from({ length: S.match.sets[0] }, () => [15, 0]); S.match.score = [15, 0];
+      delete S.stats[S.profile.id].rewardStreak; S.matchIdentity++;   // base award only: no streak (#297), a new match
       const before = S.stats[S.profile.id].gold;
       recordProfileGame(0, S.match.stats); window.__tick(2);
       return S.stats[S.profile.id].gold - before;

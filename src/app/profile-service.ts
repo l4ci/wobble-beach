@@ -21,7 +21,8 @@ import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
-import { customOn, effSets } from '../config/rules';
+import { customOn, effSets, type RuleInputs } from '../config/rules';
+import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
 import { equip, equipBall, unequip } from '../profile/inventory';
 import type { ItemSlot } from '../data/items';
@@ -199,12 +200,26 @@ function playedRules(): { turbo: boolean; setsMode: number; rewardsAllowed: bool
   return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r), rewardsAllowed: matchRewardsAllowed(r) };
 }
 
+/** The rules as inputs for eligibility checks: online the handshake's, otherwise the local mode and Custom draft. */
+function playedRuleInputs(): Pick<RuleInputs, 'mode' | 'custom'> { return S.mode === 'online' ? S.online.rules : { mode: S.mode, custom: S.custom }; }
+
+/** Match identity whose result was already settled in this session; guards both result paths against a second delivery. */
+let settledMatchIdentity = -1;
+/** True once per match identity (`newGame` and every online start/rematch advance it); false for a repeat. */
+function claimSettlement(): boolean {
+  if (settledMatchIdentity === S.matchIdentity) return false;
+  settledMatchIdentity = S.matchIdentity; return true;
+}
+
 /** Records an agreed online forfeit; the game consumes the terminal result exactly once. */
 export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
   const side = S.online.side, p = onlineProfileAt(S, side);
-  if (!p) return;
-  recordForfeitSide(statsOf(p), side, winIdx);
+  if (!p || !claimSettlement()) return;
+  const st = statsOf(p);
+  recordForfeitSide(st, side, winIdx);
+  // A scored forfeit breaks the loser's streak; the winner keeps it. Custom rules freeze it, checked here, not by the xp/gold fence.
+  if (winIdx !== side && streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(0, false));
   saveStatsOf(p.id);
 }
 
@@ -223,15 +238,26 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     S.lastAwards = [null, null];
     return;
   }
+  if (!claimSettlement()) return;   // a second delivery of the same match pays and counts nothing
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]) : [null, null];
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
+  const streaming = streakEligible(S.mode, playedRuleInputs());
   for (let i = 0; i < 2; i++) {
-    const p = profiles[i], award = awards[i]; if (!p) continue;
-    const xpBefore = statsOf(p).xp;
-    mutateStats(p, S.mode === '2p', st => { recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() }); if (award) applyAward(st, award); });
-    if (award) views[i] = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp, ...(award.seriesBonus ? { seriesBonus: award.seriesBonus } : {}) };
+    const p = profiles[i], base = awards[i]; if (!p) continue;
+    const xpBefore = statsOf(p).xp, won = winIdx === i;
+    const next = streaming ? nextRewardStreak(statsOf(p).rewardStreak ?? 0, won) : 0;
+    const boosted = streaming && won && base ? streakAward(base, next) : null, award = boosted?.award ?? base;
+    mutateStats(p, S.mode === '2p', st => {
+      recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() });
+      if (award) applyAward(st, award);
+      if (streaming) setRewardStreak(st, next);
+    });
+    if (award) views[i] = {
+      name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp, ...(award.seriesBonus ? { seriesBonus: award.seriesBonus } : {}),
+      ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
+    };
     if (p === S.profile) refreshProfileButton();
   }
   S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz

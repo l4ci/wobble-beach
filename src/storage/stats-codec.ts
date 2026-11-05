@@ -13,6 +13,8 @@ export function normStats(raw: unknown): ProfileStats {
   // Optional and absent until used, so stats stored before the invite achievement re-encode byte for byte.
   if (typeof st.inviteToken !== 'string') delete st.inviteToken;
   if (Array.isArray(st.linkJoins)) st.linkJoins = [...new Set(st.linkJoins.filter((h): h is string => typeof h === 'string'))].slice(-LINK_JOIN_CAP); else delete st.linkJoins;
+  // Optional like the two above: an absent count keeps old documents (and their sync hash) unchanged.
+  if (typeof st.rewardStreak === 'number' && Number.isFinite(st.rewardStreak) && st.rewardStreak >= 0) st.rewardStreak = Math.min(Math.floor(st.rewardStreak), Number.MAX_SAFE_INTEGER); else delete st.rewardStreak;
   return st;
 }
 
