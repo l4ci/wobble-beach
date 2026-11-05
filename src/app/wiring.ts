@@ -76,7 +76,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng } from './fx-rng';
@@ -148,7 +148,7 @@ export function wire(): Wired {
     buzz, tourRecord, recordProfileGame: (winner, stats) => {
       if (S.mode === 'online') onlineService?.recordReplay();
       recordProfileGame(winner, stats);
-    },
+    }, recordBotWatchTime,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();

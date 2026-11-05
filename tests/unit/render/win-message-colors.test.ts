@@ -15,7 +15,7 @@ function paint(zoomFx: ZoomFx): Map<string, string> {
   match.phase = 'setend';
   const hud = createHud(); hud.zoomFx = zoomFx;
   drawHUD(ctx, { match, hud, view: { s: 0.4, dpr: 1, ox: 0, oy: 0, x0: 0, x1: 800, y0: -400, y1: 1000 },
-    rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '' }, names: ['A', 'B'], levels: [null, null], streak: undefined, rng: { next: () => 0.5 } } satisfies HudScene);
+    rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1 }, names: ['A', 'B'], levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: { next: () => 0.5 } } satisfies HudScene);
   return fills;
 }
 

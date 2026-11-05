@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { hudLabels } from '../../../src/render/hud';
 
-const twoHumans = { mode: '2p', twoHumans: true, levelName: 'Mittel' } as const;
-const vsBot = { mode: 'bot', twoHumans: false, levelName: 'Mittel' } as const;
-const bots = { mode: 'bots', twoHumans: false, levelName: 'Mittel' } as const;
+const twoHumans = { mode: '2p', twoHumans: true, level: 1 } as const;
+const vsBot = { mode: 'bot', twoHumans: false, level: 1 } as const;
+const bots = { mode: 'bots', twoHumans: false, level: 1 } as const;
+const on = true, purist = false;
 
 describe('hudLabels', () => {
-  it('hängt das Level an Seiten mit Profil', () => {
-    expect(hudLabels(['Volker', 'Anna'], [7, 2], twoHumans)).toEqual(['VOLKER · LV 7', 'ANNA · LV 2']);
+  it('Mensch: Flagge, Name unverändert, Level', () => {
+    expect(hudLabels(['Volker', 'Anna'], [7, 2], ['DE', 'AT'], twoHumans, on)).toEqual(['🇩🇪 Volker (Lv 7)', '🇦🇹 Anna (Lv 2)']);
   });
-  it('Seite ohne Profil bleibt beim Namen', () => {
-    expect(hudLabels(['Volker', 'Gast'], [7, null], twoHumans)).toEqual(['VOLKER · LV 7', 'GAST']);
+  it('Seite ohne Profil: neutrale Flagge, kein erfundenes Level', () => {
+    expect(hudLabels(['Volker', 'Gast'], [7, null], ['DE', null], twoHumans, on)).toEqual(['🇩🇪 Volker (Lv 7)', '🏳️ Gast (Lv —)']);
   });
-  it('Bot trägt seinen unveränderten Namen und Schwierigkeit, Profil-Seite zeigt Level', () => {
-    expect(hudLabels(['Volker', 'BeachBob'], [7, null], vsBot)).toEqual(['VOLKER · LV 7', '🤖 BeachBob (Mittel)']);
-    expect(hudLabels(['Volker', 'BeachBob'], [null, null], vsBot)).toEqual(['VOLKER', '🤖 BeachBob (Mittel)']);
+  it('Purist blendet nur das Level aus, nicht die Flagge', () => {
+    expect(hudLabels(['Volker', 'Anna'], [7, 2], ['DE', 'AT'], twoHumans, purist)).toEqual(['🇩🇪 Volker', '🇦🇹 Anna']);
   });
-  it('ein Level auf der Bot-Seite ändert das Bot-Label nicht', () => {
-    expect(hudLabels(['Volker', 'BeachBob'], [7, 9], vsBot)[1]).toBe('🤖 BeachBob (Mittel)');
+  it('Bot: Roboter und Schwierigkeit, nie Flagge oder Level', () => {
+    expect(hudLabels(['Volker', 'BeachBob'], [7, 9], ['DE', 'FR'], vsBot, on)).toEqual(['🇩🇪 Volker (Lv 7)', '🤖 BeachBob (Mittel)']);
   });
-  it('Bot gegen Bot zeigt beide Identitäten mit derselben tatsächlichen Schwierigkeit', () => {
-    expect(hudLabels(['BeachBob', 'SandAnna'], [null, null], bots)).toEqual(['🤖 BeachBob (Mittel)', '🤖 SandAnna (Mittel)']);
-    expect(hudLabels(['BeachBob', 'SandAnna'], [7, 9], { ...bots, levelName: 'Hard' })).toEqual(['🤖 BeachBob (Hard)', '🤖 SandAnna (Hard)']);
+  it('Bot gegen Bot: beide mit tatsächlicher Schwierigkeit', () => {
+    expect(hudLabels(['BeachBob', 'SandAnna'], [7, 9], ['DE', 'FR'], { ...bots, level: 2 }, on)).toEqual(['🤖 BeachBob (Schwer)', '🤖 SandAnna (Schwer)']);
   });
 });
