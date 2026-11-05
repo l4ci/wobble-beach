@@ -58,7 +58,7 @@ export interface SessionQuery {
 }
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
-export interface OnlineLook { name: string; color: string }
+export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null }
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
 export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
 

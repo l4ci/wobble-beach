@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shownDaytime, shownLevels, visibleFeatures } from '../../../src/profile/features';
+import { shownDaytime, visibleFeatures } from '../../../src/profile/features';
 import { DAYTIMES } from '../../../src/data/daytime';
 
 describe('visibleFeatures', () => {
@@ -23,14 +23,5 @@ describe('shownDaytime', () => {
     expect(shownDaytime(daytime, visibleFeatures(settings))).toBe('noon');
     settings.purist = false;
     expect(shownDaytime(daytime, visibleFeatures(settings))).toBe(daytime);
-  });
-});
-
-describe('shownLevels', () => {
-  it('reicht die Level durch, solange Fortschritt sichtbar ist', () => {
-    expect(shownLevels([7, null], visibleFeatures({ purist: false }))).toEqual([7, null]);
-  });
-  it('liefert [null, null] im Puristen-Modus', () => {
-    expect(shownLevels([7, 3], visibleFeatures({ purist: true }))).toEqual([null, null]);
   });
 });

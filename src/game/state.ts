@@ -120,7 +120,7 @@ export interface OnlineState {
 }
 
 export function createOnlineState(): OnlineState {
-  const cos = (): Cosmetics => ({ name: '', color: 'Orange', skin: { ...defaultSkinRef() } });
+  const cos = (): Cosmetics => ({ name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()],
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
@@ -143,6 +143,8 @@ export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
   /** Spielerlevel je Seite, bei newGame aus dem Profil der Seite gesetzt; null = Gast oder Bot. Nicht gespeichert. */
   playerLevels: [number | null, number | null];
+  /** Ländercode je Seite, gleiche Erfassung wie `playerLevels`; null = Gast oder Bot. Nicht gespeichert. */
+  playerCountries: [string | null, string | null];
   /** Match-local cosmetics; prepared at deliberate setup entry, adopted by the first successful start. */
   botIdentities: [BotIdentity | null, BotIdentity | null];
   botsPrepared: boolean;
@@ -194,6 +196,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
     matchIdentity: 0,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
+    playerCountries: [null, null],
     botIdentities: [null, null], botsPrepared: false,
     lastAwards: [null, null],
     resolvedColor: [null, null],

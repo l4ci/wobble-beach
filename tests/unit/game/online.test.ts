@@ -14,7 +14,7 @@ import { fakeLink, handChannel, type FakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
-const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] } });
+const cos = (name: string, color: string, skin = 'bumps'): Cosmetics => ({ name, color, skin: { id: skin, parts: [] }, country: 'XX', level: null });
 const result = (o: Partial<HandshakeResult> = {}): HandshakeResult =>
   ({ rules: RULES, seed: 4242, ballStyle: 5, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Blau')], ...o });
 

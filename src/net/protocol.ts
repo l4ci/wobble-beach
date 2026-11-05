@@ -2,7 +2,8 @@ import type { RuleInputs } from '../config/rules';
 import type { InputFrame } from '../sim/types';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
-export interface Cosmetics { name: string; color: string; skin: { id: string; parts: string[] } }
+/** `country` (`XX` = unknown) and `level` (null = unknown) are display-only peer claims: never part of the checksum, rules, rewards or accounts. */
+export interface Cosmetics { name: string; color: string; skin: { id: string; parts: string[] }; country: string; level: number | null }
 export type RejectReason = 'version' | 'invalid';
 /** Why a side stopped sampling: it opened the pause menu, or the window lost focus. */
 export type PauseReason = 'menu' | 'focus';

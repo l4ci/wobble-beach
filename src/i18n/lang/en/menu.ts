@@ -15,6 +15,12 @@ export const enMenu = {
   'menu.diff.1': 'Medium',
   'menu.diff.2': 'Hard',
   'menu.diff.unavailable': 'Difficulty unavailable',
+  'participant.level': 'Lv {n}',
+  'participant.level.unknown': 'Lv —',
+  'participant.level.say': 'level {n}',
+  'participant.level.say.unknown': 'level unavailable',
+  'participant.country.say': 'country: {country}',
+  'participant.country.say.unknown': 'country unknown',
 
   // main menu
   'menu.main.tagline.lan': 'only for experienced LAN gamers',

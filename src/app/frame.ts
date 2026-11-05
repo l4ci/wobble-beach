@@ -7,7 +7,7 @@ import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
 import { COLORS, type ColorName } from '../data/colors';
-import { visibleFeatures, shownLevels, shownDaytime } from '../profile/features';
+import { visibleFeatures, shownDaytime } from '../profile/features';
 import { mathRng, type Rng } from '../sim/rng';
 import { createFxRng } from './fx-rng';
 import { updateParticles } from '../fx/particles';
@@ -77,9 +77,9 @@ export function createFrame(d: FrameDeps) {
       view, match: shownMatch,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[S.ballStyle], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
-      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey) },
+      rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey), level: S.level },
       hud, hudObstruction: d.hudObstruction?.(),
-      names: [nameOf(0), nameOf(1)], levels: shownLevels(S.playerLevels, visibleFeatures(S)), streak: S.streaks[S.level],
+      names: [nameOf(0), nameOf(1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[S.level],
       decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
     };
   }

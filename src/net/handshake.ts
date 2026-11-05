@@ -40,11 +40,15 @@ export function parseCosmetics(v: unknown): Cosmetics | null {
   const { id, parts } = v.skin;
   if (v.name.length < 1 || v.name.length > MAX_NAME || v.color.length > MAX_COLOR) return null;
   if (typeof id !== 'string' || id.length > MAX_SKIN_ID || !Array.isArray(parts) || parts.length > MAX_PARTS || !parts.every(p => typeof p === 'string')) return null;
-  return { name: v.name, color: v.color, skin: { id, parts: [...parts as string[]] } };
+  return { name: v.name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level) };
 }
 
+/** Optional display metadata degrades to neutral (`XX`/null) instead of rejecting an otherwise valid handshake. Whether the code is in the catalogue is the display layer's call. */
+export const parseCountry = (v: unknown): string => typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : 'XX';
+export const parseLevel = (v: unknown): number | null => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
+
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
-const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] } });
+const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level) });
 const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, ballStyle: p.ballStyle, host: cloneCosmetics(p.host) });
 
 const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;

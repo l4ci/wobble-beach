@@ -4,7 +4,7 @@ import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
-import { botLabel } from '../profile/bot-label';
+import { participantLabel, type Participant } from '../profile/participant-label';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -12,7 +12,7 @@ import { drawFittedLabel, inkText, LABEL_LINE_H, uiK } from './text';
 import type { View } from './view';
 
 export interface HudRules {
-  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string;
+  mode: GameMode; ballR: number; /** effective sets (R.effSets) */ sets: number; twoHumans: boolean; levelName: string; /** Bot difficulty index (S.level) for the label. */ level: number;
 }
 /** Everything the HUD reads; `Scene` extends this. */
 export interface HudScene {
@@ -20,13 +20,17 @@ export interface HudScene {
   resultMatch?: MatchState;
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
   hudObstruction?: { x: number; y: number; right: number; bottom: number };
-  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; streak: Streak | undefined; rng: Rng;
+  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; streak: Streak | undefined; rng: Rng;
 }
 
-/** HUD-Beschriftung je Seite: menschliche Namen wie bisher, Bots mit Identität und Schwierigkeit. */
-export function hudLabels(names: [string, string], levels: [number | null, number | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'levelName'>): [string, string] {
-  const human = (i: 0 | 1): string => names[i].toUpperCase() + (levels[i] === null || rules.mode === 'bots' ? '' : ` · LV ${levels[i]}`);
-  return [rules.mode === 'bots' ? botLabel(names[0], rules.levelName) : human(0), rules.twoHumans ? human(1) : botLabel(names[1], rules.levelName)];
+/** HUD-Beschriftung je Seite: `🇩🇪 Name (Lv 4)` für Menschen, `🤖 Name (Schwer)` für Bots (Namen unverändert). */
+export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean): [string, string] {
+  const side = (i: 0 | 1): string => {
+    const bot = rules.mode === 'bots' || (i === 1 && !rules.twoHumans);
+    const p: Participant = bot ? { kind: 'bot', name: names[i], difficulty: rules.level } : { kind: 'human', name: names[i], country: countries[i], level: levels[i] };
+    return participantLabel(p, { showLevel });
+  };
+  return [side(0), side(1)];
 }
 
 const NAME_Y = 54, REASON_GAP = 9;
@@ -77,7 +81,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s);
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
-  const labels = hudLabels(names, s.levels, rules);
+  const labels = hudLabels(names, s.levels, s.countries, rules, s.showLevel);
   let labelH = LABEL_LINE_H;
   for (let i = 0; i < 2; i++) {
     ctx.fillStyle = blobs[i].color;

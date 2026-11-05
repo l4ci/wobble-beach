@@ -124,7 +124,7 @@ it('draws the online preview world and the confirmed score through the real rend
   const channel = handChannel();
   startOnline(app, { side: 0, channel, build: 'test', result: {
     seed: 42, maxPredictionTicks: 8, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
-    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }],
+    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null }],
   } });
   const match = app.session.match;
   match.phase = 'play'; Object.assign(match.ball, { x: 400, y: 100, vx: 2, vy: -2 });

@@ -5,8 +5,8 @@ import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
 import { fakeLink, type FakeLink } from './fake-channel';
 
 const TICK = 1000 / 60;
-const HOST_COS: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] } };
-const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] } };
+const HOST_COS: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, country: 'XX', level: null };
+const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] }, country: 'XX', level: null };
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT, on: true, points: 10, touches: 2 }, turbo: false, setsMode: 3 };
 
 /** One link tick is 50 ms of fake time, so latency 1 means 50 ms each way. */
@@ -165,8 +165,8 @@ describe('handshake', () => {
 
   it('results come from the transmitted snapshot, not live inputs or the returned preview', async () => {
     const rules: RuleInputs = { ...RULES, custom: { ...RULES.custom } };
-    const hostCos: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] } };
-    const guestCos: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] } };
+    const hostCos: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, country: 'XX', level: null };
+    const guestCos: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] }, country: 'XX', level: null };
     const opts = { channel: undefined as never, build: 'aaa', rules, seed: 12345, ballStyle: 3, cosmetics: hostCos, now: () => clock, tickMs: TICK };
     const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
     let clock = 0;
@@ -212,4 +212,34 @@ it.each([undefined, 0, 7, 8.5, 9])('260 rejects invalid prediction limit %s', as
   const s = setup({ tamper: m => m.t === 'start' ? { ...m, maxPredictionTicks: limit as number } : m });
   await s.pump(); s.host.start(); await s.pump(5);
   expect(s.started.error).toMatchObject({ reason: 'invalid' });
+});
+
+describe('display metadata (country, level)', () => {
+  const claim = (m: Cosmetics, over: Record<string, unknown>) => ({ ...m, ...over });
+  it('parseCosmetics keeps valid metadata and degrades malformed values to neutral', async () => {
+    const { parseCosmetics } = await import('../../../src/net/handshake');
+    const ok = parseCosmetics(claim(HOST_COS, { country: 'AT', level: 12 }));
+    expect([ok?.country, ok?.level]).toEqual(['AT', 12]);
+    for (const level of [0, -3, 1.5, NaN, Infinity, '7', null, undefined, Number.MAX_SAFE_INTEGER + 2]) expect(parseCosmetics(claim(HOST_COS, { level }))?.level).toBeNull();
+    for (const country of ['de', 'DEU', 'D', 7, null, undefined, '']) expect(parseCosmetics(claim(HOST_COS, { country }))?.country).toBe('XX');
+    expect(parseCosmetics(claim(HOST_COS, { name: '' }))).toBeNull();   // required validation is unchanged
+  });
+  it('a peer without metadata still completes the handshake', async () => {
+    const strip = (c: Cosmetics) => { const { country: _c, level: _l, ...rest } = c; return rest; };
+    const s = setup({ tamper: m => (m.t === 'hello' ? { ...m, cosmetics: strip(m.cosmetics) as Cosmetics } : m) });
+    await s.pump(); s.host.start(); await s.pump(5);
+    expect(s.started.value!.cosmetics[0]).toMatchObject({ country: 'XX', level: null });
+  });
+  it('metadata is a snapshot: later mutation of the source does not reach the result', async () => {
+    const hostCos: Cosmetics = { ...HOST_COS, country: 'DE', level: 4 };
+    const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
+    let clock = 0;
+    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, ballStyle: 1, cosmetics: hostCos, now: () => clock, tickMs: TICK });
+    const guest = guestHandshake({ channel: link.ends[1], build: 'aaa', cosmetics: { ...GUEST_COS, country: 'FR', level: 9 } });
+    const pump = async (n: number) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
+    await pump(2); hostCos.country = 'US'; hostCos.level = 99;
+    await pump(40); host.start(); await pump(5);
+    const r = await guest.started;
+    expect(r.cosmetics.map(c => [c.country, c.level])).toEqual([['DE', 4], ['FR', 9]]);
+  });
 });

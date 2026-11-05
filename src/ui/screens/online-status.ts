@@ -2,6 +2,8 @@ import type { OnlineFailure, OnlineView, UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { matchRewardsAllowed } from '../../profile/economy';
 import { t } from '../../i18n';
+import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
+import { visibleFeatures } from '../../profile/features';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
 import { COLORS } from '../../data/colors';
 import { ROOM_CODE_LENGTH } from '../../config/net';
@@ -47,7 +49,8 @@ export interface StatusModel {
   detail: string;
   /** Room code to hand out (host, while waiting or found). */
   code: string | null;
-  players: { name: string; color: string }[];
+  /** `label` is the visible `🇩🇪 Name (Lv 4)`, `spoken` its emoji-free equivalent. */
+  players: { name: string; color: string; label: string; spoken: string }[];
   rules: string[];
   rewardsNotice: string | null;
   link: string | null;
@@ -61,7 +64,7 @@ export interface StatusModel {
   canBot: boolean;
 }
 
-export function statusModel(v: OnlineView): StatusModel {
+export function statusModel(v: OnlineView, showLevel = true): StatusModel {
   const { conn } = v, host = conn.role === 'host';
   const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], rewardsNotice: null, link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false };
   switch (conn.phase) {
@@ -82,7 +85,10 @@ export function statusModel(v: OnlineView): StatusModel {
         ...base, title: t('online.status.found'),
         detail: host || conn.quick ? '' : t('online.status.waitStart', { name: v.cosmetics[0].name }),
         code: host && !conn.quick ? conn.code || null : null,
-        players: v.cosmetics.map(c => ({ name: c.name, color: c.color })),
+        players: v.cosmetics.map(c => {
+          const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
+          return { name: c.name, color: c.color, label: participantLabel(p, { showLevel }), spoken: accessibleParticipantLabel(p, { showLevel }) };
+        }),
         rules: ruleLabels(v.rules), rewardsNotice: matchRewardsAllowed(v.rules) ? null : t('online.rewards.none'), link: linkLabel(conn.pairType), canStart: host && !conn.quick,
       };
     default:
@@ -122,11 +128,11 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
   };
   function render(): void {
-    const m = statusModel(ctx.query.online);
+    const m = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression);
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
-    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}">${esc(p.name)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
+    set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}" role="img" aria-label="${esc(p.spoken)}">${esc(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     set('os-rules', m.rules.length ? m.rules.map(r => `<span class="pill">${esc(r)}</span>`).join('') : null, true);
     set('os-link', m.link);
     set('os-rewards', m.rewardsNotice);

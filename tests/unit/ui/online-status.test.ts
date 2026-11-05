@@ -11,12 +11,21 @@ import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '..
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
+  cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
   ...rest,
 });
 
 describe('statusModel', () => {
+  it('labels each peer with their own claimed country and level, host first', () => {
+    const m = statusModel(view({ phase: 'found', role: 'guest' }));
+    expect(m.players.map(p => p.label)).toEqual(['🇩🇪 Ann (Lv 4)', '🏳️ Ben (Lv —)']);
+    expect(m.players[0]!.spoken).toBe('Ann, Land: Deutschland, Stufe 4');
+  });
+  it('Purist hides the levels but keeps the flags', () => {
+    const m = statusModel(view({ phase: 'found', role: 'guest' }), false);
+    expect(m.players.map(p => p.label)).toEqual(['🇩🇪 Ann', '🏳️ Ben']);
+  });
   it('shows the agreed regular Best of 5 to a read-only guest', () => {
     const online = view({ phase: 'found', role: 'guest' });
     const model = statusModel({ ...online, rules: { ...online.rules, turbo: false, setsMode: 5 } });
@@ -34,7 +43,7 @@ describe('statusModel', () => {
   it('finds a match: both names and colours, the host rules as labels, start for the host only', () => {
     const host = statusModel(view({ phase: 'found', role: 'host', code: 'K7QD', pairType: 'host' }));
     expect(host.title).toBe('Match gefunden');
-    expect(host.players).toEqual([{ name: 'Ann', color: 'Orange' }, { name: 'Ben', color: 'Blau' }]);
+    expect(host.players.map(p => [p.name, p.color])).toEqual([['Ann', 'Orange'], ['Ben', 'Blau']]);
     expect(host.rules).toEqual(['Turbo', 'Best of 3']);
     expect([host.link, host.canStart]).toEqual(['Direkt im LAN', true]);
     const guest = statusModel(view({ phase: 'found', role: 'guest', pairType: 'srflx' }));
