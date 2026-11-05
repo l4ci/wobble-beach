@@ -2,16 +2,16 @@ import type { AccountSession, AccountView, AccountActions } from '../ui/context'
 import { requestDeadline } from './request-deadline';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
-export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): { login: string | null; deletion: string | null } {
+export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): { login: string | null; deletion: string | null } {
   const url = new URL(page.href), hash = new URLSearchParams(url.hash.slice(1));
   const login = hash.get('account-token') || null, deletion = hash.get('account-delete-token') || null;
   if (hash.has('account-token') || hash.has('account-delete-token')) {
     hash.delete('account-token'); hash.delete('account-delete-token'); url.hash = hash.toString();
-    history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    history.replaceState(history.state ?? null, '', `${url.pathname}${url.search}${url.hash}`);
   }
   return { login, deletion };
 }
-export function takeAccountToken(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'>): string | null {
+export function takeAccountToken(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): string | null {
   return takeAccountLinks(page, history).login;
 }
 

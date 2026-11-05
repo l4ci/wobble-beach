@@ -49,7 +49,7 @@ test.beforeEach(async () => {
         res.writeHead(reply.statusCode, reply.headers); res.end(reply.rawPayload); return;
       }
       const pathname = new URL(req.url ?? '/', origin).pathname;
-      const file = resolve(root, '.' + (pathname === '/' ? '/index.html' : pathname));
+      const file = resolve(root, '.' + (pathname.endsWith('/') ? pathname + 'index.html' : pathname));
       if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
       const content = await readFile(file);
       const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -145,6 +145,7 @@ async function profile(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
 }
 async function account(page: Page): Promise<void> {
+  if (await page.locator('#m-account').isVisible()) return;
   await page.locator('#m-account1').click();
 }
 
@@ -462,4 +463,32 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await Promise.all([second.waitForEvent('load'), winnerBackup.locator('[data-restore-id]').click()]);
     await expect.poll(durableStats).toMatchObject({ wins: 1, losses: 0, xp: won.xp, gold: won.gold });
   } finally { await context.close(); }
+});
+
+
+test('URL navigation consumes same-tab account fragments and retains a room through Account and onboarding', async ({ page }) => {
+  await page.goto('/en/?room=K7QD#account-token=unused-login&account-delete-token=unused-deletion');
+  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  await expect(page).not.toHaveURL(/account-token|account-delete-token|unused-/);
+  expect(requests.filter(r => r.path === '/api/account/confirm' || r.path === '/api/account/delete')).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/unused-/);
+  await page.click('#account-back');
+  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await page.fill('#ob-name', 'Invitation Player');
+  await page.click('#ob-go');
+  await expect(page.locator('#m-online-status')).toHaveJSProperty('hidden', false);
+  // Wait for the asynchronous profile write before reloading this origin.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain('Invitation Player');
+  // No signal server is needed: the failed attempt still proves the continuation was used once.
+  await page.goto('/en/#/settings');
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  for (const key of ['account-token', 'account-delete-token']) {
+    await page.evaluate(key => { location.hash = `${key}=same-tab-secret`; }, key);
+    await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+    await expect(page).not.toHaveURL(/same-tab-secret/);
+    expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('same-tab-secret');
+    await page.click('#account-back');
+    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  }
+  expect(requests.filter(r => r.path === '/api/account/confirm' || r.path === '/api/account/delete')).toEqual([]);
 });

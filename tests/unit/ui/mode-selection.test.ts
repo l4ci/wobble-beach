@@ -24,7 +24,7 @@ function setup() {
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
   const session = { mode: 'bot', profile: null, tour: { players: [] as unknown[] } };
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();
-  const addPlayer = vi.fn(() => { session.tour.players.push({ name: 'guest' }); });
+  const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
   const ctx = { session, actions: { applyModeDefaults, saveSettings }, router: { show }, deviceEnv: () => env,
     screens: { matchSetup: { render }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },

@@ -85,7 +85,7 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ModeSelectHa
     if (mode === 'tournament') {
       const ts = ctx.screens.tournamentSetup;
       ctx.router.show('m-tour');
-      if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(); if (s.tour.players.length < 2) ts.addPlayer(); } else { ts.syncProfiles(); ts.render(); }
+      if (s.tour.players.length === 0) { if (s.profile) s.tour.players.push(ts.profilePlayer()); ts.addPlayer(persist); if (s.tour.players.length < 2) ts.addPlayer(persist); } else { ts.syncProfiles(); ts.render(); }
       replay($('m-tour'));
       preparedMode = mode;
       return true;

@@ -7,7 +7,7 @@ export const SIGNAL_PATH = '/api/signal';
 /** The characters of a room code (no 0, 1, I, O) and its length: the server hands them out, the lobby checks what was typed. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 4;
-/** A quick-match search that found nobody this long after the first click offers a shared link and a bot match. */
+/** A quick-match search that found nobody this long after the first click offers a bot match. */
 export const QUICK_ALTERNATIVES_MS = 20_000;
 /** A match found while the player plays the bot waits this long for "SPIELEN"; without an answer the search queues again. */
 export const QUICK_ACCEPT_MS = 15_000;

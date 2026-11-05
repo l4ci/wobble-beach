@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
-import { finishAnimations } from './scenarios';
+import { finishAnimations, SCENARIOS } from './scenarios';
 
 async function boot(page: Page, hash = '', lang = 'de') {
   await page.addInitScript(preset => {
@@ -84,4 +84,86 @@ test('URL navigation stateful replay viewer falls back to the library on fresh l
   await boot(page, '#/replays/view');
   await expect(page.locator('#m-replays')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/replays$/);
+});
+
+test('URL navigation live match: Back pauses, Stay cancels and Leave returns to setup @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('[data-quick="bot"]');
+  await page.click('#m-play');
+  await expect(page).toHaveURL(/#\/match\/bot$/);
+  await page.goBack();
+  await expect(page.locator('#navigation-leave')).toBeVisible();
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await page.click('#navigation-stay');
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  await expect(page).toHaveURL(/#\/match\/bot\/pause$/);
+  await page.goBack();
+  await page.click('#navigation-confirm-leave');
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play\/bot$/);
+  await page.goForward();
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play\/bot$/);
+});
+
+test('URL navigation settings Back restores a paused match and tournament without Leave/Stay @desktop', async ({ page }) => {
+  await boot(page);
+  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await page.click('#menubtn');
+  await expect(page).toHaveURL(/#\/match\/bot\/pause$/);
+  await page.click('#settings-button');
+  await expect(page).toHaveURL(/#\/settings$/);
+  await page.goBack();
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  await page.click('#p-main');
+  await page.goto('/dist/de/#/play/tournament');
+  await page.click('#t-players .add');
+  await page.click('#t-start');
+  await expect(page.locator('#tour')).not.toHaveClass(/hidden/);
+  await expect(page).toHaveURL(/#\/tournament$/);
+  await page.click('#settings-button');
+  await page.goBack();
+  await expect(page.locator('#tour')).not.toHaveClass(/hidden/);
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  await expect(page).toHaveURL(/#\/tournament$/);
+});
+
+test('URL navigation retains a setup destination through onboarding @desktop', async ({ page }) => {
+  await page.goto('/dist/en/#/play/local');
+  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await page.fill('#ob-name', 'Route Player');
+  await page.click('#ob-go');
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play\/local$/);
+});
+
+
+test('URL navigation settings Back restores the result without leaving or resetting it @desktop', async ({ page }) => {
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.twoPlayers);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.evaluate(() => window.__tick(5));
+  await SCENARIOS.find(s => s.name === 'game-over-mobile')!.run(page);
+  const before = await page.evaluate(() => window.__wbDebug!.online.world().score);
+  await page.click('#settings-button');
+  await expect(page).toHaveURL(/#\/settings$/);
+  await page.goBack();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#gameover')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().score)).toEqual(before);
+});
+
+test('URL navigation Leave and Stay accept native touch @mobile', async ({ page }) => {
+  await boot(page);
+  await page.locator('[data-quick="bot"]').tap(); await page.locator('#m-play').tap();
+  await expect(page).toHaveURL(/#\/match\/bot$/);
+  await page.goBack();
+  await expect(page.locator('#navigation-leave')).toBeVisible();
+  await page.locator('#navigation-stay').tap();
+  await expect(page).toHaveURL(/#\/match\/bot\/pause$/);
+  await page.goBack();
+  await page.locator('#navigation-confirm-leave').tap();
+  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
 });

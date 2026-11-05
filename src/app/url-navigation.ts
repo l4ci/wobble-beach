@@ -6,12 +6,21 @@ export type NavigationSource = 'initial' | 'history';
 interface NavigationDeps {
   location: Pick<Location, 'href'>;
   history: Pick<History, 'state' | 'pushState' | 'replaceState' | 'go'>;
+  /** Runs under history-write suppression; false means an account link handled this intake. */
+  beforeIntake?(url: URL, source: NavigationSource): boolean;
   /** The screen adapter owns guards and calls existing screen actions. */
   apply(url: URL, source: NavigationSource): void;
   route(): string;
   language(lang: Lang): void;
+  identity?(): number | string | null;
+  requiresLeave?(url: URL): boolean;
+  pause?(): void;
+  confirmLeave?(resolve: (leave: boolean) => void): void;
+  leave?(): void;
 }
-interface Entry { v: 1; index: number }
+interface Entry { v: 1; index: number; identity?: number | string | null }
+interface Destination { url: URL; index: number | null }
+interface Departure { id: number; target: Destination; accepted: boolean }
 const entry = (state: unknown): Entry | null => {
   if (!state || typeof state !== 'object' || !('wbNav' in state)) return null;
   const value = state.wbNav;
@@ -20,11 +29,21 @@ const entry = (state: unknown): Entry | null => {
 
 /** History ownership stays here; screen rendering never writes history during intake. */
 export function createUrlNavigation(d: NavigationDeps) {
+  const origin = new URL(d.location.href).origin;
   let active = false, applying = false, index = 0, last = '';
-  let scheduled = false;
+  let scheduled = false, restoring = false, transaction = 0;
+  let currentState: unknown = null;
+  let pending: Departure | null = null;
+  let authorized: Destination | null = null;
   const address = (u: URL) => `${u.pathname}${u.search}${u.hash}`;
+  const same = (a: Destination, b: Destination) => a.index === b.index && address(a.url) === address(b.url);
+  function suppressed(action: () => void): void {
+    const previous = applying;
+    applying = true;
+    try { action(); } finally { applying = previous; }
+  }
   function write(replace: boolean): void {
-    if (!active || applying) return;
+    if (!active || applying || pending || restoring || authorized) return;
     const u = new URL(d.location.href);
     u.pathname = languagePath(u.pathname, getLang());
     u.hash = d.route();
@@ -32,29 +51,99 @@ export function createUrlNavigation(d: NavigationDeps) {
     if (!replace && next === last) return;
     if (!replace) index++;
     const previous = d.history.state;
-    const state = { ...(previous && typeof previous === 'object' ? previous : {}), wbNav: { v: 1, index } };
+    const state = { ...(previous && typeof previous === 'object' ? previous : {}), wbNav: { v: 1, index, ...(d.identity ? { identity: d.identity() } : {}) } };
     d.history[replace ? 'replaceState' : 'pushState'](state, '', next);
     last = next;
+    currentState = state;
   }
-  function apply(source: NavigationSource): void {
-    const u = new URL(d.location.href);
-    if (source === 'history' && address(u) === last) return;
-    applying = true;
-    try {
-      const lang = languageFromPath(u.pathname);
+  function applyDestination(url: URL, source: NavigationSource): void {
+    suppressed(() => {
+      const lang = languageFromPath(url.pathname);
       if (lang) d.language(lang);
-      d.apply(u, source);
-    } finally { applying = false; }
+      d.apply(url, source);
+    });
     index = entry(d.history.state)?.index ?? index;
     write(true);
   }
+  function completeDeparture(): void {
+    if (!pending?.accepted || restoring) return;
+    const target = pending.target;
+    pending = null;
+    if (target.index !== null && target.index !== index) {
+      authorized = target;
+      d.history.go(target.index - index);
+    } else {
+      // Hash edits have no owned traversal target. Replace the restored paused route.
+      d.history.replaceState(currentState, '', address(target.url));
+      applyDestination(target.url, 'history');
+    }
+  }
+  function restore(target: Destination): void {
+    if (target.index !== null && target.index !== index) {
+      if (!restoring) {
+        restoring = true;
+        d.history.go(index - target.index);
+      }
+    } else {
+      // A hash edit can supersede a queued traversal; the owned snapshot wins.
+      d.history.replaceState(currentState, '', last);
+      restoring = false;
+    }
+    completeDeparture();
+  }
+  function requestDeparture(target: Destination): void {
+    if (pending) { pending.target = target; restore(target); return; }
+    const id = ++transaction;
+    pending = { id, target, accepted: false };
+    suppressed(() => d.pause?.());
+    restore(target);
+    d.confirmLeave?.(leave => {
+      if (pending?.id !== id || pending.accepted) return;
+      if (!leave) { pending = null; write(true); return; }
+      pending.accepted = true;
+      suppressed(() => d.leave?.());
+      completeDeparture();
+    });
+  }
+  function intake(source: NavigationSource): void {
+    let url = new URL(d.location.href);
+    // Cross-document exits belong to the browser and its existing connection-loss behavior.
+    if (url.origin !== origin) return;
+    let handled = false;
+    suppressed(() => { handled = d.beforeIntake?.(url, source) === false; });
+    // Account consumption may have scrubbed query/hash and replaced history state.
+    url = new URL(d.location.href);
+    if (handled) {
+      pending = null; authorized = null; restoring = false;
+      index = entry(d.history.state)?.index ?? index;
+      write(true);
+      return;
+    }
+    const target: Destination = { url, index: entry(d.history.state)?.index ?? null };
+    if (source === 'history') {
+      if (address(url) === last && target.index === index) {
+        if (restoring) {
+          restoring = false;
+          if (pending) completeDeparture();
+          else write(true); // Stay may have resolved while restoration was still queued.
+        }
+        return;
+      }
+      const permitted = authorized !== null && same(target, authorized);
+      authorized = null;
+      if (!permitted && (pending || d.requiresLeave?.(url))) { requestDeparture(target); return; }
+    }
+    applyDestination(url, source);
+  }
   return {
-    start(): void { if (active) return; active = true; index = entry(d.history.state)?.index ?? 0; apply('initial'); },
-    intake(): void { if (active) apply('history'); },
+    start(): void { if (active) return; active = true; index = entry(d.history.state)?.index ?? 0; intake('initial'); },
+    intake(): void { if (active) intake('history'); },
+    /** Prerequisites changed after Account/onboarding, even if its URL equals the current entry. */
+    resume(): void { if (active) intake('initial'); },
     changed(replace = false): void { write(replace); },
     /** Show/tab callbacks can precede their render; publish the completed synchronous action once. */
     schedule(): void {
-      if (!active || applying || scheduled) return;
+      if (!active || applying || pending || restoring || authorized || scheduled) return;
       scheduled = true;
       queueMicrotask(() => { scheduled = false; write(false); });
     },
@@ -62,7 +151,7 @@ export function createUrlNavigation(d: NavigationDeps) {
     /** Direct-entry Back keeps the screen's own parent action and replaces its entry. */
     back(fallback: () => void): void {
       if (index > 0) d.history.go(-1);
-      else { applying = true; try { fallback(); } finally { applying = false; } write(true); }
+      else { suppressed(fallback); write(true); }
     },
     get applying() { return applying; },
   };

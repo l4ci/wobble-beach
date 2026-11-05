@@ -263,3 +263,11 @@ describe('223 stale account discovery revocation', () => {
     expect(service.view.status).toBe('error');
   });
 });
+
+it('URL navigation scrubs both account secrets without erasing owned history state', () => {
+  const state = { wbNav: { v: 1, index: 7, identity: 12 } }, replaceState = vi.fn();
+  const history = { state, replaceState };
+  expect(takeAccountLinks({ href: 'https://game.test/en/?room=K7QD#account-token=login&account-delete-token=delete' }, history)).toEqual({ login: 'login', deletion: 'delete' });
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/en/?room=K7QD');
+  expect(JSON.stringify(replaceState.mock.calls)).not.toMatch(/login|delete/);
+});

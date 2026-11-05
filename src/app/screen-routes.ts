@@ -22,7 +22,7 @@ interface RouteDeps {
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
   profile: ProfileHandle;
   settings: Pick<SettingsHandle, 'target'>;
-  settingsUi: { showSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
+  settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
   render(id: string): void;
   openInventory(): void;
@@ -32,6 +32,7 @@ interface RouteDeps {
   accountEnabled(): boolean;
   adminAllowed(): boolean;
   closeReplay(): void;
+  closeSettings(): void;
   clearInventory(): void;
   notice(text: string): void;
   pause(): void;
@@ -66,7 +67,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if ((previous === 'm-settings' || previous === 'm-account') && path !== '/settings' && path !== '/account') {
       const target = d.settings.target();
       if (target) {
-        d.settingsUi.returnFromSettings(target);
+        d.closeSettings();
         // Pause, result and tournament return through their established transaction.
         if (route() === path || (hasMatch() && path === matchRoute())) return;
       }
@@ -75,7 +76,11 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!path) { show('m-step1'); return; }
     if (path === '/onboarding') { show('m-step1'); return; }
     if (path === '/settings') {
-      if (previous !== 'm-settings') d.settingsUi.showSettings();
+      if (previous === 'm-account') d.settingsUi.backToSettings();
+      else if (previous !== 'm-settings') {
+        if (!['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'].includes(previous ?? '') && !hasMatch()) show('m-step1');
+        d.settingsUi.showSettings();
+      }
       return;
     }
     if (path === '/play') { show('m-sub'); return; }
@@ -131,7 +136,9 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
     if (path === '/settings' || (path === '/account' && d.settings.target())) return false;
-    return path !== matchRoute() && path !== `${matchRoute()}/pause`;
+    const identity = d.entryIdentity();
+    const current = identity === undefined || identity === null || identity === s.matchIdentity;
+    return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);
   }
   return { route, apply, requiresLeave };
 }

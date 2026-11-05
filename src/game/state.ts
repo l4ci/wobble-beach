@@ -52,7 +52,7 @@ export interface OnlineConn {
   rematch: { mine: boolean };
   /** Quick match: the opponent is found by the server, not by a code; `waiting` then means searching. */
   quick: boolean;
-  /** Quick match, 20 s after the first click and until it ends: the search offers a shared link and a bot match. */
+  /** Quick match, 20 s after the first click and until it ends: the search offers a bot match. */
   alternatives: boolean;
   /** Quick match: the player plays the bot while the search goes on; a match found shows a bar instead of starting. */
   background: boolean;

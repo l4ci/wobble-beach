@@ -27,7 +27,7 @@ export const enOnline = {
   'online.status.reload': 'RELOAD',
   'online.link.lan': 'Direct on the LAN',
   'online.link.net': 'Over the internet',
-  'online.status.altHint': 'Nobody yet. Share the link or play the bot meanwhile.',
+  'online.status.altHint': 'Nobody yet. Play the bot meanwhile.',
   'online.status.share': 'SHARE LINK',
   'online.status.bot': 'PLAY THE BOT',
   'online.status.copied': 'Link copied',
