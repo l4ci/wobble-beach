@@ -39,7 +39,7 @@ describe('replay codec', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());
     expect(codec.validateReplayDoc!(doc)).toBe(true);
     for (const bad of [null, { ...doc, version: 2 }, { ...doc, seed: undefined }, { ...doc, names: ['A'] },
-      { ...doc, rules: { ...doc.rules, custom: {} } }, { ...doc, length: 4 }, { ...doc, length: 2 }, { ...doc, body: '=*99' }, { ...doc, seed: undefined },
+      { ...doc, rules: { ...doc.rules, custom: {} } }, { ...doc, length: 4 }, { ...doc, length: 2 }, { ...doc, body: '=*99' },
       { ...doc, body: '=*100' }, { ...doc, body: '=*0,=*3' }, { ...doc, body: '=*2,Z9' }, { ...doc, body: '=*2,A1A1' },
       { ...doc, body: '=*2,F2g' }, { ...doc, body: '=*3,,' }, { ...doc, body: 'D99999999999*3' }, { ...doc, body: '=*2,=/=/=' }, { ...doc, length: 2e6 }]) {
       expect(codec.validateReplayDoc!(bad)).toBe(false);

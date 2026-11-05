@@ -1,10 +1,11 @@
-import type { ReplayDoc } from '../../storage/replay-codec';
+import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { $, esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
+import { toast } from '../components/toast';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
@@ -15,7 +16,7 @@ const HTML = `<div id="m-replays" class="cv" hidden>
 export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary: 'm-replays-back' };
 export interface ReplaysHandle extends ScreenHandle { open(): void }
 
-export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
+const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort((a, b) => b.createdAt - a.createdAt);
 const delId = (i: number): string => `rp-del-${i}`;
 
 /** Summaries with a Delete per entry; copying before sorting keeps the store's order untouched. */
@@ -25,7 +26,7 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
     bot: 'menu.mode.bot', '2p': 'menu.mode.2p', bots: 'menu.mode.bots',
     tournament: 'menu.main.quickTour', online: 'menu.main.online',
   };
-  return [...docs].sort((a, b) => b.createdAt - a.createdAt).map((doc, i) => {
+  return newestFirst(docs).map((doc, i) => {
     const date = new Date(doc.createdAt);
     const unplayable = verdict(doc) !== 'ok';
     const id = delId(i);
@@ -42,15 +43,23 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
 export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
   let shown: string[] = [];
+  // Re-simulation is costly: a verdict stays valid while id and final checksum are unchanged.
+  const verdicts = new Map<string, ReplayVerdict>();
+  const verdictOf = (d: ReplayDoc): ReplayVerdict => {
+    const key = `${d.id}:${d.finalChecksum}`;
+    let v = verdicts.get(key);
+    if (!v) { v = ctx.replays.verify(d); verdicts.set(key, v); }
+    return v;
+  };
   function render(): void {
     applyI18n(el);
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
     $('replays-notice').hidden = !ctx.replays.refused?.();
-    const docs = [...ctx.replays.list()].sort((a, b) => b.createdAt - a.createdAt);
-    $('replays-list').innerHTML = replayList(docs, d => ctx.replays.verify(d));
+    const docs = newestFirst(ctx.replays.list());
+    $('replays-list').innerHTML = replayList(docs, verdictOf);
     shown = docs.map(d => d.id);
-    shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => { ctx.replays.remove(id); render(); }));
+    shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => { if (!ctx.replays.remove(id)) toast(t('screens.replays.deleteFailed')); render(); }));
   }
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);

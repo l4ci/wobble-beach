@@ -24,6 +24,7 @@ export const enScreens = {
   'screens.replays.unplayable': 'Cannot play: this replay no longer matches the game.',
   'screens.replays.delete': 'Delete',
   'screens.replays.deleteGo': 'Really delete',
+  'screens.replays.deleteFailed': 'Could not delete the replay.',
   'screens.replays.sets': 'Sets: {score}',
   'screens.title.credits': 'Credits',
   'screens.title.profile': 'Profile',

@@ -22,6 +22,7 @@ export const deScreens = {
   'screens.replays.unplayable': 'Nicht abspielbar: Dieses Replay passt nicht mehr zum Spiel.',
   'screens.replays.delete': 'Löschen',
   'screens.replays.deleteGo': 'Wirklich löschen',
+  'screens.replays.deleteFailed': 'Das Replay konnte nicht gelöscht werden.',
   'screens.replays.sets': 'Sätze: {score}',
   'screens.title.credits': 'Credits',
   'screens.title.profile': 'Profil',

@@ -127,6 +127,20 @@ describe('delete and unplayable entries (#381)', () => {
       expect(d.get('replays-list').innerHTML).toContain('Beta');
     } finally { vi.useRealTimers(); }
   });
+  it('does not re-simulate unchanged docs on a second render or after a delete', () => {
+    vi.useFakeTimers();
+    try {
+      const d = dom(), c = context();
+      let docs: ReplayDoc[] = [doc('a', 2, 'Alpha'), doc('b', 1, 'Beta')];
+      const verify = vi.fn(() => 'ok' as const);
+      c.ctx.replays = { list: () => docs, verify, remove: id => { docs = docs.filter(x => x.id !== id); return true; } };
+      const screen = mountReplays(d.root, c.ctx);
+      screen.open(); screen.render();
+      expect(verify).toHaveBeenCalledTimes(2);
+      d.get('rp-del-0').fire('click'); vi.advanceTimersByTime(5000); d.get('rp-del-0-go').fire('click');
+      expect(verify).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
   it('opens a list holding an unplayable entry without throwing', () => {
     const d = dom(), c = context();
     c.ctx.replays = { list: () => [doc('bad', 1, 'Bad')], verify: () => 'checksum', remove: () => true };

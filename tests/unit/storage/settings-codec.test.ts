@@ -147,3 +147,13 @@ describe('device-wide tilt sensitivity', () => {
     }
   });
 });
+
+describe('account nudge timestamp', () => {
+  it('migrates missing/invalid timestamps to zero and round-trips a shown time', () => {
+    for (const value of [undefined, null, '', '123', true, -1, 1.5, Infinity]) {
+      expect(dec({ accountNudgeLastShown: value })).toHaveProperty('accountNudgeLastShown', 0);
+    }
+    const settings = { ...D, accountNudgeLastShown: 1793880000000 };
+    expect(decodeSettings(encodeSettings(settings), D)).toHaveProperty('accountNudgeLastShown', 1793880000000);
+  });
+});

@@ -1,9 +1,7 @@
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
-import { decodeReplay, validateReplayDoc, type ReplayDoc } from '../storage/replay-codec';
+import { decodeReplay, validateReplayDoc, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
 import type { ReplayStore } from '../storage/replay-store';
-
-export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
 export class ReplayService {

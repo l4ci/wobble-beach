@@ -26,6 +26,8 @@ export interface ReplayDoc {
   score: [number, number];
   sets: [number, number];
 }
+/** Outcome of re-simulating a doc: `checksum` = sim changed since recording, `invalid` = fails validation. */
+export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
 export type ReplayMeta = Omit<ReplayDoc, 'version' | 'seed' | 'rules' | 'length' | 'body'>;
 
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
