@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
+import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS } from './presets';
 
 declare global {
@@ -89,11 +90,11 @@ const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'des
 });
 
 // Spielende ohne langes Match: Punktestand knapp vor dem Ziel, dann laufen lassen bis das Overlay erscheint
-const reachGameOver = async (page: Page) => {
+const reachGameOver = async (page: Page, step = 100) => {
   await startMatch(page, '2p');
   await tick(page, 100);
   await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
-  for (let i = 0; i < 40 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); i++) await tick(page, 100);
+  for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += step) await tick(page, step);
   await expectShown(page, '#gameover');
 };
 const expectShown = async (page: Page, sel: string) => {
@@ -345,7 +346,10 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'pause-over', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
-      await reachGameOver(page);
+      // Stop at the winning tick, so settling the pulse cannot overshoot into achievement toasts.
+      await reachGameOver(page, 1);
+      // The final point still shakes via the independent cosmetic RNG. Capture its settled frame.
+      await tick(page, SCORE_FX_FRAMES);
       await page.locator('#menubtn').click();
       await tick(page, 2);
       await page.locator('#p-main').waitFor();

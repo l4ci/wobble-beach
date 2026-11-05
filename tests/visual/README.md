@@ -59,6 +59,12 @@ programmatically so the retained Shop still has visual coverage (#243).
 Not covered: animation parity. Finite CSS animations are jumped to their end state and infinite ones
 frozen at t=0 before each click and screenshot, so only end states are compared, not keyframes or timing.
 
+`pause-over` lets the final point's score pulse finish before pausing. Its clock is frozen, but
+the pulse draws fresh cosmetic randomness on each paint; a frozen clock alone cannot freeze it.
+`pause-over.spec.ts` repaints the scenario three times without advancing time and checks identical
+Canvas pixels. To check the reference repeatedly, run
+`PW_WORKERS=1 pnpm exec playwright test tests/visual/compare.spec.ts -g pause-over --project desktop --repeat-each 10`.
+
 The targeted Canvas check `ROTA_PORT_BASE=<allocated-port> node tests/assets/wrap-edges.mjs` verifies
 belt and tutu contact with the actual silhouette through deformation, tilt and shrink. It also checks
 that the two per-height edge anchors straddle the body path and that overalls/cape game and thumbnail
