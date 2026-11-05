@@ -22,13 +22,13 @@
   @keyframes logo-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
   @keyframes logo-spin{to{transform:rotate(360deg)}}
   .stack{position:absolute;right:5vw;top:50%;transform:translateY(-52%) rotate(-4deg);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-  .play{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(54px,11vw,124px);line-height:.85;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);cursor:pointer;background:none;border:0;padding:0;letter-spacing:2px;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
+  .play{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(54px,11vw,124px);line-height:.85;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);cursor:pointer;background:none;border:0;padding:0;letter-spacing:2px;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
   @media (hover:hover){.play:hover{transform:scale(1.04) rotate(1deg)}}
   .play:active{transform:scale(.96) translateY(6px);text-shadow:0 2px 0 var(--ink)}
   .sub{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
   .sub button{font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:8px 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
   .sub button span{display:inline-block;transform:skewX(8deg)}
-  @media (hover:hover){.sub button:hover{background:var(--p);transform:skewX(-8deg) translateY(-2px)}}
+  @media (hover:hover){.sub button:hover{background:#fff;color:var(--ink);transform:skewX(-8deg) translateY(-2px)}}
   .sub button.dim,.sub button.locked{opacity:.55;cursor:default}
   .dock{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
   .dock button{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-size:22px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;display:grid;place-items:center;font-family:inherit}

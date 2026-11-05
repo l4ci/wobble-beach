@@ -23,7 +23,7 @@
     #m-pause .pause-participant strong{font-size:30px}
   }
   .plist button{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,5vw,54px);letter-spacing:1px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);background:none;border:0;cursor:pointer;transform:rotate(-4deg);transition:transform .12s,color .12s;padding:4px 0}
-  @media (hover:hover){.plist button:hover{color:var(--p);transform:rotate(-4deg) translateX(-10px) scale(1.05)}}
+  @media (hover:hover){.plist button:hover{color:#fff;transform:rotate(-4deg) translateX(-10px) scale(1.05)}}
   .plist button.dim{font-size:clamp(18px,3vw,32px);opacity:.9}
   .phint{position:absolute;left:5vw;bottom:5vh;font-weight:700;color:var(--ink);background:rgba(255,255,255,.85);padding:8px 14px;border-radius:999px;font-size:13px}
   @media (pointer:coarse){.phint{display:none}}
@@ -37,7 +37,7 @@
   :is(#gameover,#online-end).hasawards{padding-bottom:5vh}
   .award{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 16px;box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:5px}
   .award .row{display:flex;justify-content:space-between;align-items:center;font-size:15px}
-  .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;color:var(--p);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;color:#fff;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .plus.gold{color:#f2a900}
   .award .seriesbonus{font-size:13px;font-weight:600;color:#6b7390;text-align:right}
   /* Schmales Viewport: kompakte Karte, Block tiefer, damit die Canvas-Statistik (zwei Zeilen über den Buttons) frei bleibt */
