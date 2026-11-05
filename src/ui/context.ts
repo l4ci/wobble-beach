@@ -14,7 +14,7 @@ import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
-import type { ReplayDoc } from '../storage/replay-codec';
+import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { RuleInputs } from '../config/rules';
 
 /**
