@@ -20,6 +20,12 @@ Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückli
 
 Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über eine neue E-Mail-Anmeldung, **Cloud ausdrücklich erneut verbinden** und die anschließende Spielstandauswahl. Auch bei gleicher E-Mail-Adresse entsteht eine neue Konto-ID. Ein anonymer Cloud-Neustart nach Kontolöschung wird derzeit nicht angeboten; lokales Gastspiel und die Sicherung zuvor nie verknüpfter Gastgeräte bleiben verfügbar.
 
+## Spielstand-Upgrade für Ball-Skins
+
+Aktuelle Builds sichern Profile und Käufe über `/api/v2/sync` und `/api/v2/account/saves` samt Auswahl und Wiederherstellung. Die bisherigen Spielstandrouten antworten für alte Clients mit `426 save-upgrade-required`. Ein alter Client kann seine aufbewahrte Offline-Kopie weiter nutzen, aber nicht mehr in die aktuelle Cloud schreiben. Ein neuer Client versucht bei einem älteren Server keine alte Ersatzroute; lokale Änderungen bleiben ausstehend.
+
+Nach dem Upgrade alle offenen Spieltabs neu laden. Ein veralteter Tab auf derselben Origin kann weiterhin in den gemeinsamen Browserspeicher schreiben; die Cloud-Sperre schützt diesen lokalen Speicher nicht. Der unterstützte Betrieb verwendet nach dem Neuladen den aktuellen Build. Spielstände eines alten Builds auf einem anderen Gerät bleiben getrennt, bis beim späteren Upgrade ausdrücklich eine Sammlung gewählt wird. Die Auswahl **Konto** erhält die aktuellen Käufe. Eine bewusste Auswahl einer historischen lokalen Sammlung oder Wiederherstellung ersetzt den gesamten Stand einschließlich Gold und Inventar; sie addiert keine Ballrechte aus mehreren Ständen.
+
 ## Replay-API
 
 Replays liegen getrennt von der synchronisierten Profilsammlung und ihren Wiederherstellungssicherungen. Die API speichert den JSON-Inhalt ohne Prüfung des Replay-Formats; die Wiedergabe muss der Client prüfen. Diese Server-Routen ergänzen noch keine Schaltflächen oder Wiedergabe im Client.
