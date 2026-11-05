@@ -15,7 +15,6 @@ import { ballOptions } from '../components/ball-options';
 import { renderSlot } from '../components/slot';
 import { DEV_LABEL } from '../labels';
 import { devListTour } from '../tournament-devices';
-import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
@@ -30,7 +29,6 @@ const HTML = `<div id="m-tour" hidden>
       <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.setup.ball"></span><span class="chips sw balls" id="t-ball"></span></div>
       <div class="slots" id="t-players"></div>
-      <div id="t-setup-tilt"></div>
     </div>
     <button class="go fly d2" id="t-start"></button>
   </div>`;
@@ -47,7 +45,6 @@ export interface TournamentSetupHandle extends ScreenHandle {
 export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): TournamentSetupHandle {
   const el = insertScreen(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
-  const sensitivity = mountTiltSensitivity($('t-setup-tilt'), ctx);
 
   function tourProfilePlayer(p?: Profile): TourPlayer {
     const q = p || s.profile!;
@@ -72,7 +69,6 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     ctx.actions.saveSettings(); renderTourSetup();
   }
   function renderTourSetup(): void {
-    sensitivity.render();
     const n = tour.players.length;
     $('t-head').innerHTML = `${t('menu.tsetup.title')}<small>${t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' })}</small>`;
     chips($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v);
