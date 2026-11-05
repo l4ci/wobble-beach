@@ -188,8 +188,6 @@ export interface ProfileActions {
   setCountry(country: string): void;
   setDevice(device: Profile['device']): void;
   setInputs(selection: InputSelection, id?: string | null): void;
-  /** Setzt Statistik und Erfolge des aktiven Profils zurück und speichert sie. */
-  resetStats(): void;
   /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
   create(): Profile;
   switchTo(id: string): void;

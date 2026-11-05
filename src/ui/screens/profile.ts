@@ -38,7 +38,6 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       </div>
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
-        <span class="left" id="pf-resetgrp"><button id="pf-reset" class="danger" data-i18n="screens.profile.reset"></button><button id="pf-reset-cancel" hidden data-i18n="screens.common.cancel"></button><button id="pf-reset-go" class="danger" hidden disabled data-i18n="screens.profile.resetGo"></button></span>
         <span class="left" id="pf-delgrp"><button id="pf-del" class="danger" data-i18n="screens.profile.delete"></button><button id="pf-del-cancel" hidden data-i18n="screens.common.cancel"></button><button id="pf-del-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>
         <button id="pf-back" class="primary" data-i18n="screens.profile.save"></button>
       </div>
@@ -103,7 +102,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
           const np = ctx.profileActions.create();
           toast(t('screens.profile.toastNew', { name: np.name }));
         } else ctx.profileActions.switchTo(v);
-        resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+        resetConfirmIdle('pf-del');
       });
     }
     $('pf-delgrp').style.display = (canSwitch && s.profiles.length > 1 && pfTab === 'settings') ? '' : 'none';
@@ -143,10 +142,9 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('pf-statsgrp').style.display = t === 'settings' ? '' : 'none';
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
-    $('pf-resetgrp').style.display = t === 'settings' ? 'none' : '';
     $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
     renderTabTexts();
-    resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+    resetConfirmIdle('pf-del');
     placeHead();
   }
   /** Das Widget ist in Stats/Erfolge `position:fixed` (die scrollende Karte würde es abschneiden) und wird mittig auf die Oberkante der Karte gesetzt. */
@@ -170,7 +168,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab!)));
   $('pf-stats-open').addEventListener('click', () => { statsFromProfile = true; setProfileTab('stats'); });
   $('pf-back').addEventListener('click', () => {
-    resetConfirmIdle('pf-reset'); resetConfirmIdle('pf-del');
+    resetConfirmIdle('pf-del');
     if (pfTab !== 'settings' && statsFromProfile) { statsFromProfile = false; setProfileTab('settings'); return; }
     if (pfTab === 'settings' && pfDirty) toast(t('screens.profile.toastSaved'));
     $('m-title').textContent = 'Wobble Beach';   // die Kopfzeile ersetzte den Titel; auf jedem Rückweg wieder setzen
@@ -182,7 +180,6 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
-  setupConfirm('pf-reset', 'screens.profile.resetGo', () => { ctx.profileActions.resetStats(); renderProfile(); toast(t(ctx.query.features.achievements ? 'screens.profile.toastResetAch' : 'screens.profile.toastReset')); });
   setupConfirm('pf-del', 'screens.profile.deleteGo', () => {
     if (s.profiles.length < 2) return;
     const gone = ctx.profileActions.deleteActive();

@@ -120,12 +120,6 @@ export function setProfileCountry(country: string): void { editProfile(p => { p.
 export function setProfileDevice(device: Profile['device']): void {
   setInputs(legacyInputs(device, inputCaps) ?? defaultInputs(inputCaps));
 }
-/** Statistik und Erfolge des aktiven Profils zurücksetzen. */
-export function resetActiveStats(): void {
-  const p = S.profile; if (!p) return;
-  S.stats[p.id] = newProfileStats(); saveStatsOf(p.id);
-}
-
 /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
 export function equipItem(id: string): void {
   if (!S.profile) return;
@@ -275,6 +269,6 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
 /** Die Profil-Operationen, die die UI über den Kontext erreicht (UiContext.profileActions). */
 export const profileActions: ProfileActions = {
   setInputs, setName: setProfileName, setColor: setProfileColor, setCountry: setProfileCountry, setDevice: setProfileDevice,
-  resetStats: resetActiveStats, create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
+  create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
   equip: equipItem, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
 };

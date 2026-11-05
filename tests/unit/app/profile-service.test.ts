@@ -31,7 +31,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -467,13 +467,9 @@ describe('profile write protocol (save count and order via the service interface
     try { setProfileDevice('tilt'); expect(S.devs[0]).toBe('touch'); } finally { app.ui.tiltDenied = false; }
   });
 
-  it('reset stats writes only the stats document, once', async () => {
-    const p = mk('Fay', 'Blau'); S.stats[p.id].games = 5;
-    const saveP = vi.spyOn(repo, 'saveProfiles'), saveS = vi.spyOn(repo, 'saveStats');
-    resetActiveStats();
-    expect(S.stats[p.id].games).toBe(0);
-    expect(saveS).toHaveBeenCalledTimes(1); expect(saveS).toHaveBeenCalledWith(p.id, S.stats[p.id]);
-    expect(saveP).not.toHaveBeenCalled();
+  it('offers no action to reset stats or achievements in place', () => {
+    expect(profileActions).not.toHaveProperty('resetStats');
+    expect(profileService).not.toHaveProperty('resetActiveStats');
   });
 
   it('recordProfileGame saves each participating profile exactly once and never the profile list', async () => {
