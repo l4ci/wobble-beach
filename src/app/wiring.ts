@@ -1,4 +1,5 @@
 import { createSettingsUi } from './settings-ui';
+import { readCompactDesktop } from './hud-presentation';
 import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
 import { mountMatchStatus } from '../ui/components/match-status';
@@ -67,7 +68,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng } from './fx-rng';
@@ -190,8 +191,9 @@ export function wire(): Wired {
       download: saveFile,
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
       notify: text => toast(text),
+      invite: { token: inviteToken, guestId: () => S.profile?.id ?? null, record: recordLinkJoin },
     });
-    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: c => svc().join(c), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
+    return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => svc().join(c, v), quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
   let updateSettingsUi = (): void => {};
@@ -297,6 +299,7 @@ export function wire(): Wired {
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
+    else if (S.match.phase === 'menu') { mainMenu.render(); router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; }
     else settingsUi.backToSettings();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
@@ -354,7 +357,7 @@ export function wire(): Wired {
   updateSettingsUi = settingsUi.update;
   updateSettingsUi();
   const frame = createFrame({
-    hudObstruction: appControls.bounds,
+    hudObstruction: appControls.bounds, compactDesktop: readCompactDesktop,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     onboardingColor: () => onboarding.previewColor,
@@ -373,7 +376,7 @@ export function wire(): Wired {
     const q = new URLSearchParams(location.search);
     q.delete('room');
     history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
-    router.show('m-online-status'); uiCtx.actions.online.join(code); onlineStatus.render(); replay($('m-online-status'));
+    router.show('m-online-status'); uiCtx.actions.online.join(code, true); onlineStatus.render(); replay($('m-online-status'));
   }
   $('ob-go').addEventListener('click', () => { if (pendingRoom && S.profile) { const code = pendingRoom; pendingRoom = null; joinRoom(code); } });
   // Following an email link in this tab can be a fragment-only navigation: wire() does not run again.

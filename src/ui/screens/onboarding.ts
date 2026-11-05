@@ -1,4 +1,3 @@
-import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { ColorName } from '../../data/colors';
@@ -19,7 +18,6 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
       <div class="row prow"><input id="ob-name" maxlength="18" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
       <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
       <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
-      <div id="onboard-tilt"></div>
       <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select></div>
       <div class="row"><label class="rl" for="ob-lang" data-i18n="screens.settings.language"></label><select id="ob-lang"></select></div>
       <p style="font-size:12px;opacity:.6;margin:8px 0 0" data-i18n="screens.onboard.note"></p>
@@ -41,13 +39,11 @@ export interface OnboardingHandle extends ScreenHandle {
 export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHandle {
   const el = insertCard(root, ONBOARDING_DEF.id, HTML);
   let draft: OnboardDraft | null = null;
-  const sensitivity = mountTiltSensitivity($('onboard-tilt'), ctx);
   const language = $('ob-lang') as HTMLSelectElement;
   for (const lang of LANGS) language.add(new Option(langName(lang), lang));
   language.addEventListener('change', () => { if (isLang(language.value)) ctx.actions.setLanguage(language.value); });
 
   function renderOnboard(): void {
-    sensitivity.render();
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: 'DE' });
     ($('ob-name') as HTMLInputElement).value = d.name;
     chips($('ob-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), d.color, v => d.color = v);

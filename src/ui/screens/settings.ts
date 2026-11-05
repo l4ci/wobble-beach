@@ -1,3 +1,4 @@
+import { effectiveInputs } from '../../profile/input-selection';
 import { inputSelectionChips } from '../components/input-selection';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
@@ -17,6 +18,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect" id="s-input">
         <div class="label" data-i18n="screens.common.input"></div>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
+        <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div id="settings-tilt"></div>
         <div id="settings-tilt-calibration" hidden>
           <div class="row"><button id="settings-tilt-calibrate" type="button" class="btn" aria-describedby="settings-tilt-help" data-i18n="screens.settings.tiltRecalibrate"></button></div>
@@ -35,7 +37,6 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="label" data-i18n="screens.settings.sound"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.sound"></span><span class="chips" id="c-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" data-i18n="screens.settings.haptics"></span><span class="chips" id="c-vib"></span></div>
-        <div class="row" id="r-tj"><span class="rl" data-i18n="screens.settings.touchJump"></span><span class="chips" id="c-tj"></span></div>
         <div class="row" id="r-tf"><span class="rl" data-i18n="screens.settings.touchFixed"></span><span class="chips" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
       </div>
@@ -56,10 +57,6 @@ export interface SettingsHandle extends ScreenHandle {
 export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  if (ctx.account?.view.enabled) {
-    el.querySelector('.actions')!.insertAdjacentHTML('afterbegin', '<button id="m-settings-account" data-i18n="account.title"></button>');
-    $('m-settings-account').addEventListener('click', () => ctx.account?.open());
-  }
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
@@ -78,8 +75,11 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     // Eingabegerät des Spielers (Profil): nur wo es eine Wahl gibt – im Lokal-Coop wird es pro Spieler im Match-Setup gesetzt
     $('s-input').style.display = '';
     $('r-settings-device').hidden = false;
-    sensitivity.render();
-    $('settings-tilt-calibration').hidden = !ctx.hasTilt;
+    // Tilt and touch options only show while that device is actually selected for this profile
+    const inputs = effectiveInputs(ctx.query.inputSelection(), ctx, ctx.query.tiltDenied);
+    const tiltSelected = inputs.includes('tilt');
+    sensitivity.render(tiltSelected);
+    $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
     $('settings-tilt-permission').hidden = ctx.query.tiltReady;
     $('settings-tilt-status').textContent = '';
@@ -89,7 +89,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     chips($('c-sound'), [{ value: false, label: t('screens.settings.sound.on') }, { value: true, label: t('screens.settings.sound.off') }], audio.muted, v => audio.muted = v);
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
     chips($('c-vib'), [{ value: true, label: t('screens.settings.vib.on') }, { value: false, label: t('screens.common.off') }], s.vibration, v => s.vibration = v);
-    $('r-tj').style.display = ctx.hasCoarse ? '' : 'none';   // nur auf Geräten mit Touch
+    $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // nur auf Geräten mit Touch und nur bei gewähltem Touch
     chips<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); });
     for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // wie r-tj: nur auf Geräten mit Touch
     chips<boolean>($('c-tf'), [{ value: true, label: t('screens.settings.touch.on') }, { value: false, label: t('screens.common.off') }], s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); });

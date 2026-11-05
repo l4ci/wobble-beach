@@ -31,7 +31,7 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
   e.refreshHelp();
 }
 
-export interface HelpEnv { mode: string; two: boolean; touchJump: TouchJump | string; device0: string; tiltDenied: boolean }
+export interface HelpEnv { mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean; device0: string; tiltDenied: boolean }
 
 /** Steuerungshinweise nach Modus und tatsächlich gewähltem Gerät (nach verweigerter Neigung steht dort wieder Touch). */
 export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
@@ -40,7 +40,7 @@ export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   const touch = t(bots2 ? 'menu.help.touch.bots'
     : e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two')
     : e.device0 === 'tilt' && !e.tiltDenied ? 'menu.help.touch.tilt'
-    : e.touchJump === 'stick' ? 'menu.help.touch.soloStick'
+    : e.touchJump === 'stick' ? (e.touchFixed ? 'menu.help.touch.soloStick' : 'menu.help.touch.soloStickFloat')
     : 'menu.help.touch.solo');
   return { kb, touch };
 }
