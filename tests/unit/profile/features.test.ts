@@ -8,10 +8,10 @@ describe('visibleFeatures', () => {
     expect(visibleFeatures({ purist: false })).toMatchObject({ daytimeVariation: true });
   });
   it('Modus aus: alles sichtbar', () => {
-    expect(visibleFeatures({ purist: false })).toEqual({ skins: true, shop: true, inventory: true, achievements: true, progression: true, daytimeVariation: true });
+    expect(visibleFeatures({ purist: false })).toEqual({ skins: true, shop: true, inventory: true, achievements: true, replays: true, progression: true, daytimeVariation: true });
   });
   it('Puristen-Modus: nichts vom Meta-Spiel sichtbar', () => {
-    expect(visibleFeatures({ purist: true })).toEqual({ skins: false, shop: false, inventory: false, achievements: false, progression: false, daytimeVariation: false });
+    expect(visibleFeatures({ purist: true })).toEqual({ skins: false, shop: false, inventory: false, achievements: false, replays: false, progression: false, daytimeVariation: false });
   });
 });
 

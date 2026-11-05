@@ -1,0 +1,26 @@
+import { expect, it } from 'vitest';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+
+const servicePath = '../../../src/app/replay-service';
+const serviceModule = await import(servicePath).catch(() => ({})) as Partial<typeof import('../../../src/app/replay-service')>;
+const codecPath = '../../../src/storage/replay-codec';
+const codec = await import(codecPath).catch(() => ({})) as Partial<typeof import('../../../src/storage/replay-codec')>;
+const storePath = '../../../src/storage/replay-store';
+const storeModule = await import(storePath).catch(() => ({})) as Partial<typeof import('../../../src/storage/replay-store')>;
+
+it('exposes a replay service', () => { expect(serviceModule.ReplayService).toBeTypeOf('function'); });
+it('keeps the newest five matches across service recreation and removes the old body', () => {
+  const values = new Map<string, string>();
+  const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
+  const store = new storeModule.ReplayStore!(kv);
+  const service = new serviceModule.ReplayService!(store);
+  for (let i = 1; i <= 6; i++) {
+    const doc = codec.encodeReplay!({ seed: i, rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] },
+      { id: String(i), createdAt: i, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+        faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']],
+        ballStyle: 0, build: 'test', marks: [], finalChecksum: i, score: [15, 8], sets: [1, 0] });
+    expect(service.onMatchEnd(doc)).toBe(true);
+  }
+  expect(new serviceModule.ReplayService!(new storeModule.ReplayStore!(kv)).list().map(d => d.id)).toEqual(['6', '5', '4', '3', '2']);
+  expect(values.has('bv.replay:1')).toBe(false);
+});

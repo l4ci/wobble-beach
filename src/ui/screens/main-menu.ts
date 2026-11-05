@@ -35,6 +35,7 @@ const HTML = `<div id="m-step1" hidden>
       <button id="m-admin1" hidden data-i18n-title="admin.title" data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
       <button id="m-inv1" data-i18n-aria-label="menu.main.inventory"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/></svg></button>
       <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
+      <button id="m-replays1" data-i18n-title="menu.main.replays" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
     </div>
   </div>`;
@@ -54,6 +55,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
+  $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
   $('m-ach1').addEventListener('click', () => ctx.actions.showProfile('step1', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
   $('m-admin1').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin?.open(); });
@@ -67,9 +69,9 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
     q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
     if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
-    const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar und Erfolge
+    const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Replays und Erfolge
     // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
-    for (const [id, on] of [['m-inv1', f.inventory], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }
   $('m-inv1').addEventListener('click', () => {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }

@@ -1,0 +1,98 @@
+import type { SkinRef } from '../config/types';
+import type { InputLog, ReplayRules } from '../sim/replay';
+import type { InputFrame, Side } from '../sim/types';
+
+export interface ReplayFace { kind: 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer'; framesLeft: number }
+export interface ReplayMark { tick: number; side: Side; score: [number, number] }
+export interface ReplayRun { count: number; frames: readonly [InputFrame, InputFrame] }
+export interface ReplayDoc {
+  version: 1;
+  id: string;
+  createdAt: number;
+  seed: number;
+  initialFrame?: number;
+  rules: ReplayRules;
+  names: [string, string];
+  skins: [SkinRef, SkinRef];
+  faces: [ReplayFace, ReplayFace];
+  colors: [[string, string], [string, string]];
+  ballStyle: number;
+  build: string;
+  length: number;
+  runs: ReplayRun[];
+  marks: ReplayMark[];
+  finalChecksum: number;
+  score: [number, number];
+  sets: [number, number];
+}
+export type ReplayMeta = Omit<ReplayDoc, 'version' | 'seed' | 'rules' | 'length' | 'runs'>;
+
+const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const natural = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
+const string = (v: unknown): v is string => typeof v === 'string';
+const pair = (v: unknown, test: (x: unknown) => boolean): boolean => Array.isArray(v) && v.length === 2 && v.every(test);
+const scores = (v: unknown): boolean => pair(v, natural);
+function frame(v: unknown): boolean {
+  return object(v) && typeof v.left === 'boolean' && typeof v.right === 'boolean' && finite(v.axis)
+    && typeof v.jump === 'boolean' && typeof v.jumpPressed === 'boolean' && (v.dragX === null || finite(v.dragX));
+}
+function rules(v: unknown): boolean {
+  if (!object(v) || !['bot', '2p', 'bots', 'tournament', 'online'].includes(String(v.mode))
+    || typeof v.turbo !== 'boolean' || ![1, 3, 5].includes(Number(v.setsMode)) || typeof v.setsMode !== 'number') return false;
+  const c = v.custom;
+  if (!object(c) || typeof c.on !== 'boolean' || typeof c.deuce !== 'boolean') return false;
+  for (const k of ['speed', 'sets', 'points', 'gravity', 'ball', 'touches']) if (!finite(c[k]) || c[k] <= 0) return false;
+  return (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
+    && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0));
+}
+
+/** Strict shape validation before expanding frame runs from persisted or remote input. */
+export function validateReplayDoc(v: unknown): v is ReplayDoc {
+  if (!object(v) || v.version !== 1 || !string(v.id) || !v.id || !natural(v.createdAt) || !natural(v.seed) || v.seed > 0xffffffff
+    || !rules(v.rules) || !natural(v.length) || !natural(v.finalChecksum) || v.finalChecksum > 0xffffffff
+    || !natural(v.ballStyle) || !string(v.build) || !pair(v.names, string) || !scores(v.score) || !scores(v.sets)
+    || !pair(v.colors, c => pair(c, string))
+    || !pair(v.skins, s => object(s) && string(s.id) && Array.isArray(s.parts) && s.parts.every(string))
+    || !pair(v.faces, f => object(f) && ['neutral', 'jump', 'smash', 'lost', 'cheer'].includes(String(f.kind))
+      && finite(f.framesLeft) && Number.isSafeInteger(f.framesLeft) && f.framesLeft >= -1)
+    || !Array.isArray(v.runs) || !Array.isArray(v.marks)) return false;
+  let ticks = 0;
+  for (const r of v.runs) {
+    if (!object(r) || !natural(r.count) || r.count === 0 || !pair(r.frames, frame)) return false;
+    ticks += r.count;
+    if (!Number.isSafeInteger(ticks) || ticks > v.length) return false;
+  }
+  if (ticks !== v.length || (v.initialFrame !== undefined && !natural(v.initialFrame))) return false;
+  let previousTick = 0;
+  for (const m of v.marks) {
+    if (!object(m) || !natural(m.tick) || m.tick < previousTick || m.tick > v.length
+      || (m.side !== 0 && m.side !== 1) || !scores(m.score)) return false;
+    previousTick = m.tick;
+  }
+  return true;
+}
+
+const sameFrame = (a: InputFrame, b: InputFrame): boolean => a.left === b.left && a.right === b.right
+  && Object.is(a.axis, b.axis) && a.jump === b.jump && a.jumpPressed === b.jumpPressed && Object.is(a.dragX, b.dragX);
+
+/** No quantization: touch positions and analog axes remain exact simulation inputs. */
+export function encodeReplay(log: InputLog, meta: ReplayMeta): ReplayDoc {
+  const runs: ReplayRun[] = [];
+  for (const frames of log.frames) {
+    const last = runs[runs.length - 1];
+    if (last && sameFrame(last.frames[0], frames[0]) && sameFrame(last.frames[1], frames[1])) last.count++;
+    else runs.push({ count: 1, frames: [{ ...frames[0] }, { ...frames[1] }] });
+  }
+  const doc: ReplayDoc = { ...structuredClone(meta), version: 1, seed: log.seed,
+    ...(log.initialFrame === undefined ? {} : { initialFrame: log.initialFrame }), rules: structuredClone(log.rules), length: log.frames.length, runs };
+  if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
+  return doc;
+}
+
+export function decodeReplay(doc: ReplayDoc): InputLog {
+  if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
+  const frames: [InputFrame, InputFrame][] = [];
+  for (const run of doc.runs) for (let i = 0; i < run.count; i++) frames.push([{ ...run.frames[0] }, { ...run.frames[1] }]);
+  return { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: structuredClone(doc.rules), frames };
+}
