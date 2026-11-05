@@ -15,3 +15,5 @@ Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwisc
 ## Einstellungen
 
 Das Zahnrad oben rechts öffnet die Einstellungen aus Hauptmenü, Spielauswahl, Match- und Turniervorbereitung, Spielplan und Online-Raum. Zurück oder Escape stellt dieselbe Ansicht wieder her; Entwürfe, Raum und Turnier bleiben erhalten. Während eines Matches öffnet es zuerst die normale Pause. Zurück führt in das Pausenmenü; erst „Fortsetzen“ setzt das Spiel fort. Online laufen Pausenfristen und das Pausenkonto während der Einstellungen weiter. Startet der Raum währenddessen, bleibt der Editor geöffnet und das neue Match wird regulär pausiert.
+
+Im pausierten lokalen Zweispieler- oder Turniermatch lässt sich das Eingabegerät für jeden Teilnehmer einzeln wählen. Bereits exklusiv belegte Geräte sind gesperrt. Die Wahl eines profilgebundenen Teilnehmers wird für dessen Profil gespeichert; Gäste ändern keine Profilpräferenzen.
