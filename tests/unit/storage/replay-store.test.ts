@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { KEYS } from '../../../src/storage/keys';
 import { KvRepository, type KeyValueStore } from '../../../src/storage/kv-repository';
-import { encodeReplay } from '../../../src/storage/replay-codec';
+import { decodeReplay, encodeReplay, type ReplayDoc } from '../../../src/storage/replay-codec';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { replayMatch, type InputLog } from '../../../src/sim/replay';
+import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
+import { configFromRules } from '../../../src/sim/replay';
+import { seededRng } from '../../../src/sim/rng';
+import type { InputFrame } from '../../../src/sim/types';
 import { ReplayStore } from '../../../src/storage/replay-store';
 
-const DOC_BYTES = 512 * 1024, STORE_BYTES = 2 * 1024 * 1024, RESERVE_BYTES = 512 * 1024;
+const DOC_BYTES = 1024 * 1024, STORE_BYTES = 2 * 1024 * 1024, RESERVE_BYTES = 512 * 1024;
 const size = (values: Map<string, string>) => [...values].reduce((n, [k, v]) => n + 2 * (k.length + v.length), 0);
 function fixture(id: string, padding = 0) {
   return encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] }, {
@@ -29,15 +35,51 @@ function storage(quota = Infinity) {
   return { kv, values, writes };
 }
 
+/** A 10-minute match at 60 Hz where both sides change dragX and axis on every tick (random walk on the sampling grid). */
+function touchMatch(ticks = 36_000): InputLog {
+  const rng = seededRng(5);
+  let dx = 200, ax = 0, dy = 600, ay = 0;
+  const walk = (v: number, step: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v + Math.round((rng.next() - 0.5) * 2 * step)));
+  const frames = Array.from({ length: ticks }, (): [InputFrame, InputFrame] => {
+    dx = walk(dx, 15, 0, 800); ax = walk(ax, 40, -1024, 1024); dy = walk(dy, 15, 0, 800); ay = walk(ay, 40, -1024, 1024);
+    const f = (dragX: number, axis: number, n: number): InputFrame => ({ left: false, right: false, axis: axis / 1024, jump: n % 7 === 0, jumpPressed: n % 97 === 0, dragX });
+    return [f(dx, ax, ticks), f(dy, ay, ticks + 1)];
+  });
+  return { seed: 9, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames };
+}
+const metaOf = (id: string, finalChecksum: number): Parameters<typeof encodeReplay>[1] => ({
+  id, createdAt: 1, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+  faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']],
+  ballStyle: 0, build: 'x', marks: [], finalChecksum, score: [15, 8], sets: [1, 0] });
+
 describe('bounded replay persistence', () => {
-  it('refuses an oversize exact analog recording without consuming storage', () => {
-    const { kv, values } = storage(), store = new ReplayStore(kv), doc = fixture('1');
-    const idle = { left: false, right: false, jump: false, jumpPressed: false, axis: 0, dragX: null };
-    doc.runs = Array.from({ length: 3000 }, (_, i) => ({ count: 1, frames: [{ ...idle, axis: i / 3000, dragX: i / 17 }, idle] }));
-    doc.length = doc.runs.length;
+  it('lists a 10-minute match whose dragX and axis change every tick, bit-exact', () => {
+    const { kv } = storage(), store = new ReplayStore(kv), log = touchMatch();
+    const cfg = configFromRules(log.rules), rng = seededRng(log.seed), m = newMatchState([['a', 'b'], ['c', 'd']], ['A', 'B']);
+    restartMatch(m, cfg, rng);
+    for (const frame of log.frames) stepMatch(m, cfg, frame, rng);
+    const doc: ReplayDoc = encodeReplay({ ...log, initialFrame: 0 }, metaOf('1', checksumMatch(m)));
+    const stored = JSON.stringify(doc).length * 2;
+    expect(stored).toBeLessThanOrEqual(DOC_BYTES);
+    expect(store.save(doc)).toBe(true);
+    const back = store.load('1')!;
+    expect(decodeReplay(back)).toEqual({ ...log, initialFrame: 0 });
+    expect(checksumMatch(replayMatch(decodeReplay(back)))).toBe(checksumMatch(m));
+  });
+
+  it('refuses a recording beyond the per-document cap without consuming storage', () => {
+    const { kv, values } = storage(), store = new ReplayStore(kv);
+    const doc = encodeReplay({ ...touchMatch(100_000), initialFrame: 0 }, metaOf('1', 0));
     expect(JSON.stringify(doc).length * 2).toBeGreaterThan(DOC_BYTES);
     expect(store.save(doc)).toBe(false);
     expect(values.size).toBe(0);
+  });
+
+  it('clears a stale reserve filler left by a crash', () => {
+    const { kv, values } = storage();
+    values.set(KEYS.replaysReserve, ' '.repeat(1000));
+    new ReplayStore(kv);
+    expect(values.has(KEYS.replaysReserve)).toBe(false);
   });
 
   it('bounds all serialized bodies, keys and index even when five docs exceed the budget', () => {

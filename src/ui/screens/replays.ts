@@ -7,6 +7,7 @@ import { getLang, t, type TextKey } from '../../i18n';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
+  <p id="replays-notice" role="status" hidden data-i18n="screens.replays.refused"></p>
   <div id="replays-list" aria-live="polite"></div>
   <div class="actions"><button id="m-replays-back" class="primary" data-i18n="screens.common.back"></button></div>
 </div>`;
@@ -35,6 +36,7 @@ export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
   function render(): void {
     applyI18n(el);
     if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
+    $('replays-notice').hidden = !ctx.replays.refused?.();
     $('replays-list').innerHTML = replayList(ctx.replays.list());
   }
   function open(): void {

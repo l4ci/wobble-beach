@@ -17,6 +17,7 @@ export const deScreens = {
   'screens.title.wardrobe': 'Umkleide',
   'screens.title.replays': 'Replays',
   'screens.replays.empty': 'Noch keine Replays. Beende ein lokales Spiel, um es hier zu sehen.',
+  'screens.replays.refused': 'Das letzte Match konnte nicht gespeichert werden: Es war zu groß oder der Gerätespeicher ist voll. Es fehlt in dieser Liste.',
   'screens.replays.points': 'Punkte: {score}',
   'screens.replays.sets': 'Sätze: {score}',
   'screens.title.credits': 'Credits',

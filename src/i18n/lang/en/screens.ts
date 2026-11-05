@@ -19,6 +19,7 @@ export const enScreens = {
   'screens.title.wardrobe': 'Wardrobe',
   'screens.title.replays': 'Replays',
   'screens.replays.empty': 'No replays yet. Finish a local match to see it here.',
+  'screens.replays.refused': 'The last match could not be saved: it was too large or device storage is full. It is not in this list.',
   'screens.replays.points': 'Points: {score}',
   'screens.replays.sets': 'Sets: {score}',
   'screens.title.credits': 'Credits',

@@ -250,7 +250,7 @@ export interface AdminView { readonly allowed: boolean; readonly status: 'idle' 
 export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
 
 export interface UiContext {
-  replays: { list(): readonly ReplayDoc[] };
+  replays: { list(): readonly ReplayDoc[]; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
   router: ScreenRouter;

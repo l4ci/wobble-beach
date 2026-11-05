@@ -3,17 +3,22 @@ import { KEYS } from './keys';
 import { validateReplayDoc, type ReplayDoc } from './replay-codec';
 
 // UTF-16 bytes, including keys/index: keep replay storage well below the origin quota.
-const MAX_DOC_BYTES = 512 * 1024;
+// Measured: a 10-minute (36,000 tick) match where both sides change dragX and axis every tick
+// (random walk, the densest input) is about 859 KB; one moving side or a calmer hand is about half.
+const MAX_DOC_BYTES = 1024 * 1024;
 const MAX_STORE_BYTES = 2 * 1024 * 1024;
 const MAX_ENTRIES = 5;
-const RESERVE_KEY = 'bv.replays.reserve';
+const RESERVE_KEY = KEYS.replaysReserve;
 // Hold this while writing, then release it for subsequent profile/settings saves.
 const PROFILE_RESERVE = ' '.repeat(512 * 1024 / 2);
 const bytes = (key: string, value: string): number => 2 * (key.length + value.length);
 
 /** Device-local replay bodies and a small id index, independent of profile sync. */
 export class ReplayStore {
-  constructor(private readonly kv: KeyValueStore) {}
+  constructor(private readonly kv: KeyValueStore) {
+    // A crash between the reserve write and its release would leave a stale filler.
+    try { kv.remove(RESERVE_KEY); } catch { /* storage may be disabled */ }
+  }
 
   private ids(): string[] {
     try {

@@ -5,6 +5,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { gameOver, newGame, onMatchRestarted, pauseGame, resumeGame, tickGame, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { ReplayRecorder } from '../../../src/game/replay-recorder';
+import { quantDrag } from '../../../src/sim/input-grid';
 import { mathRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { configFromRules, replayMatch } from '../../../src/sim/replay';
@@ -48,10 +49,9 @@ function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
     onGameOver: winner => gameOver(app, winner, s.match.stats, deps), onNextSet: noop,
     onMatchRestarted: () => onMatchRestarted(app, deps), onTournamentDue: noop,
   };
-  // A held touch position changes only every 30 ticks, keeping this checksum fixture below the storage cap.
-  let dragX = 200;
+  // dragX follows the ball every tick, as a moving mouse does; sampling quantizes it to whole px.
   const controls = vi.fn(() => {
-    if (s.match.frame % 30 === 0) dragX = s.match.ball.x - 35;
+    const dragX = quantDrag(s.match.ball.x - 35);
     return [mode === 'tournament' ? { ...idle, dragX, jump: true } : idle, idle] as const;
   });
   const tick = () => tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks });

@@ -41,3 +41,19 @@ it('dates completion at save time so the just-finished match sorts first', () =>
   service.onMatchEnd(make('long', 10));
   expect(service.list().map(d => [d.id, d.createdAt])).toEqual([['long', 200], ['short', 100]]);
 });
+
+it('flags a refused save until the next save succeeds', () => {
+  const values = new Map<string, string>();
+  const store = new storeModule.ReplayStore!({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
+  const service = new serviceModule.ReplayService!(store);
+  const make = (id: string, build = 'test') => codec.encodeReplay!({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] }, {
+    id, createdAt: 1, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']],
+    ballStyle: 0, build, marks: [], finalChecksum: 0, score: [15, 8], sets: [1, 0],
+  });
+  expect(service.refused).toBe(false);
+  expect(service.onMatchEnd(make('big', 'x'.repeat(600_000)))).toBe(false);
+  expect(service.refused).toBe(true);
+  expect(service.onMatchEnd(make('ok'))).toBe(true);
+  expect(service.refused).toBe(false);
+});

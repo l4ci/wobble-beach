@@ -85,3 +85,14 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
 it('routes Escape from the replay list to its Back button', () => {
   expect(backStep('m-replays', false)).toEqual({ click: 'm-replays-back' });
 });
+it.each(['de', 'en'] as const)('shows a notice on the list only while the latest save was refused (%s)', lang => {
+  setLang(lang);
+  const d = dom(), c = context();
+  let refused = true;
+  c.ctx.replays = { list: () => [], refused: () => refused };
+  const screen = mountReplays(d.root, c.ctx);
+  expect(d.markup()).toContain('data-i18n="screens.replays.refused"');
+  expect(d.get('replays-notice').hidden).toBe(false);
+  refused = false; screen.open();
+  expect(d.get('replays-notice').hidden).toBe(true);
+});

@@ -16,7 +16,7 @@ export function replayMeta(id = 'r1', createdAt = 1): ReplayMeta {
 }
 export function replayLog(): InputLog {
   const a = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
-  const b = { ...a, axis: 0.123456789, dragX: 123.456789 };
+  const b = { ...a, axis: 126 / 1024, dragX: 123 };
   return { seed: 7, rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
     frames: [[a, a], [{ ...a }, { ...a }], [b, a]] };
 }
@@ -30,7 +30,7 @@ describe('replay codec', () => {
     const log = replayLog();
     const doc = codec.encodeReplay!(log, replayMeta());
     expect(doc.length).toBe(3);
-    expect(doc.runs.map(r => r.count)).toEqual([2, 1]);
+    expect(doc.body.split(',')[0]).toBe('=*2');
     expect(codec.decodeReplay!(JSON.parse(JSON.stringify(doc)))).toEqual(log);
     doc.rules.custom.points = 25;
     expect(log.rules.custom.points).toBe(15);
@@ -40,11 +40,26 @@ describe('replay codec', () => {
     expect(codec.validateReplayDoc!(doc)).toBe(true);
     for (const bad of [null, { ...doc, version: 2 }, { ...doc, seed: undefined }, { ...doc, names: ['A'] },
       { ...doc, rules: { ...doc.rules, custom: {} } }, { ...doc, length: 4 },
-      { ...doc, runs: [{ ...doc.runs[0], count: 100 }] },
-      { ...doc, runs: [{ ...doc.runs[0], count: 0 }] }]) {
+      { ...doc, body: '=*100' }, { ...doc, body: '=*0,=*3' }, { ...doc, body: '=*2,Z9' }, { ...doc, body: '=*2,A1A1' },
+      { ...doc, body: '=*2,F2g' }, { ...doc, body: '=*3,,' }, { ...doc, body: 'D99999999999*3' }, { ...doc, body: '=*2,=/=/=' }, { ...doc, length: 2e6 }]) {
       expect(codec.validateReplayDoc!(bad)).toBe(false);
       expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow();
     }
+  });
+  it('refuses analog values off the sampling grid instead of rounding them', () => {
+    const log = replayLog(), [a, b] = log.frames[2];
+    expect(() => codec.encodeReplay!({ ...log, frames: [[{ ...a, axis: 0.123456789 }, b]] }, replayMeta())).toThrow();
+    expect(() => codec.encodeReplay!({ ...log, frames: [[{ ...a, axis: 0, dragX: 12.5 }, b]] }, replayMeta())).toThrow();
+  });
+  it('round-trips flags, releases, ramps and both sides', () => {
+    const f = (o: Partial<import('../../../src/sim/types').InputFrame>) => ({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null, ...o });
+    const log = replayLog();
+    log.frames = [[f({ dragX: 0 }), f({ left: true })], [f({ dragX: 3, axis: -1 }), f({ left: true })], [f({ dragX: 6, axis: -1 }), f({ jump: true, jumpPressed: true, axis: 0.5 })],
+      [f({ dragX: 9, jump: true }), f({ right: true, axis: 1 })], [f({ dragX: -4 }), f({})], [f({}), f({ dragX: 800 })], [f({}), f({})]];
+    const doc = codec.encodeReplay!(log, replayMeta());
+    expect(codec.decodeReplay!(JSON.parse(JSON.stringify(doc)))).toEqual(log);
+    const ramp = codec.encodeReplay!({ ...log, frames: [0, 1, 2, 3, 4].map(i => [f({ dragX: 2 + 3 * i }), f({})] as [never, never]) }, replayMeta());
+    expect(ramp.body).toBe('D2,D3*4'); // a steady ramp is one run
   });
   it('stores detached documents, lists newest first and survives corrupt data', () => {
     const values = new Map<string, string>();
