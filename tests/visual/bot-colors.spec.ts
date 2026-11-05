@@ -23,8 +23,7 @@ test('both bots roll their color at match start @desktop @mobile', async ({ page
   await page.evaluate(() => { Math.random = () => 0.999; });
   await page.locator('#m-play').click();
   await page.locator('#menubtn').click();
-  await page.locator('#p-setup').click();
-  const colors = await page.locator('#m-vs i, #m-vs em').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).color));
+  const colors = await page.locator('#p-overview strong').evaluateAll(nodes => nodes.map(node => getComputedStyle(node, '::before').backgroundColor));
   expect(new Set(colors)).toEqual(new Set(['rgb(42, 45, 58)', 'rgb(142, 154, 168)']));
 });
 

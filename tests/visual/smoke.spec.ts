@@ -561,8 +561,8 @@ for (const available of [true, false]) {
     await page.click('#t-go');
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
-    await page.click('#p-setup');
-    await shown(page, '#m-step2');
+    await page.click('#settings-button');
+    await shown(page, '#m-settings');
     await check('9');
     expect(errors).toEqual([]);
   });

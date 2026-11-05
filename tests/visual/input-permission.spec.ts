@@ -196,15 +196,15 @@ test.describe('tournament permission', () => {
     });
   }
 
-  test('solo paused setup ignores a grant after resuming @mobile', async ({ page }) => {
+  test('solo paused Settings ignores a grant after resuming @mobile', async ({ page }) => {
     await boot(page);
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
     await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
-    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-setup');
-    await tilt(page, 'c-dev1').click();
-    await expect(touch(page, 'c-dev1')).toHaveAttribute('aria-pressed', 'true');
-    await page.click('#m-play'); await answer(page, 'granted');
+    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#settings-button');
+    await tilt(page, 'c-devs').click();
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await page.click('#m-settings-back'); await page.click('#p-resume'); await answer(page, 'granted');
     await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
     await expect.poll(() => saved(page)).toEqual(['touch']);
   });

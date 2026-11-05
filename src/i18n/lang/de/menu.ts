@@ -145,6 +145,7 @@ export const deMenu = {
   'menu.tour.next': 'Nächstes Spiel · {label}',
 
   // Pause
+  'menu.pause.bestOf': 'Best of {n}',
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
   'menu.pause.setup': 'Match-Setup',
