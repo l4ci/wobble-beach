@@ -1,7 +1,7 @@
 import { KEYS } from '../storage/keys';
 import type { TabCoordinator } from './cloud';
 
-const LOCK = 'wobble-beach-cloud-sync';
+const LOCK = 'wobble-beach-cloud-sync-v2';
 const STORE_LOCK = 'wobble-beach-storage';
 
 /** Web Locks decide the one syncing tab; `null` where they do not exist (the game then stays local-only). */

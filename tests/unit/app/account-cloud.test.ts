@@ -71,7 +71,7 @@ describe('223 account collection controller', () => {
     expect(c.pause).toHaveBeenCalled(); expect(c.cloud.view.status).toBe('choose');
     expect(c.cloud.view.candidates.map(x => x.source)).toEqual(['local', 'device', 'account']);
     await c.cloud.select('account');
-    expect(s.log.at(-1)).toMatchObject({ path: '/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
+    expect(s.log.at(-1)).toMatchObject({ path: '/v2/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
     for (const [key, value] of guestBefore) expect(c.data.get(key)).toBe(value);
     expect(c.cloud.view.scope).toBe('a'); expect(s.snapshots.map(x => x.name)).toEqual(['local', 'device', 'account']);
     expect(c.onCollectionChanged).toHaveBeenCalledWith('explicit');

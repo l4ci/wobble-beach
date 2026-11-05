@@ -11,8 +11,8 @@ import { repositoryContract } from './repository-contract';
 
 const gid = () => 'id1';
 const profile = (id: string, name = id): Profile => ({
-  id, name, color: 'Orange', device: 'auto', ball: 0, country: 'DE',
-  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+  id, name, color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
+  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
 });
 const mapKv = (m = new Map<string, string>()): KeyValueStore & { m: Map<string, string> } =>
   ({ m, get: k => m.get(k) ?? null, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
@@ -630,8 +630,8 @@ describe('SyncingRepository profiles and stats', () => {
     await repo.loadProfiles();
     transport.server.set('profile:a', { key: 'profile:a', body: profile('a', 'cloud'), updatedAt: 5000 });
     env.now = 9000;
-    const { inventory, skin, country, ball, device, color, name, id } = profile('a', 'local');
-    const reordered = { inventory, skin, country, ball, device, color, name, id, extra: 'dropped on load' } as Profile; // not the codec's shape
+    const { inventory, skin, country, ball, ballEquipmentVersion, device, color, name, id } = profile('a', 'local');
+    const reordered = { inventory, skin, country, ball, ballEquipmentVersion, device, color, name, id, extra: 'dropped on load' } as Profile; // not the codec's shape
     let reads = 0;
     fail.get = k => k === 'bv.identities' && ++reads === 2; // the save's own snapshot reads fine; the proof read of the stored body fails
     expect(await repo.saveProfiles([reordered], 'a')).toEqual({ ok: true });
@@ -758,8 +758,8 @@ describe('SyncingRepository profiles and stats', () => {
     fail.get = k => k === 'bv.identities';
     await repo.flush();
     expect(transport.server.get('profile:a')!.body).toEqual({
-      id: 'a', name: 'a', color: 'Orange', ball: 0, country: 'DE',
-      skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+      id: 'a', name: 'a', color: 'Orange', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
+      skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
     });
     expect(dirty()).toEqual(['profile:a']);
   });

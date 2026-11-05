@@ -1,5 +1,5 @@
 import { inputKey, legacyInputs, normalizeInputs, type InputCapabilities, type InputSelection } from '../profile/input-selection';
-import { decodeProfiles, encodeProfiles, splitNestedProfiles } from './profile-codec';
+import { decodeProfiles, encodeProfiles, splitNestedProfiles, unsupportedProfileSchema } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
@@ -137,6 +137,7 @@ export class KvRepository implements SaveRepository {
       const rawNested = this.kv.get(KEYS.nestedProfiles), rawLegacy = this.kv.get(KEYS.legacyProfile);
       if (rawNested === null && rawLegacy === null) return { profiles: [], activeId: null };
       if (this.pending) { const { profiles } = this.pending; this.commitPending(); return decodeProfiles(encodeProfiles(profiles), rawActive, this.genId); }
+      if (unsupportedProfileSchema(rawNested) || unsupportedProfileSchema(rawLegacy)) return { profiles: [], activeId: null };
       const { profiles, stats } = splitNestedProfiles(rawNested, rawLegacy, this.genId);
       this.pending = { profiles, stats };
       this.commitPending();
@@ -159,6 +160,11 @@ export class KvRepository implements SaveRepository {
   saveProfiles(profiles: Profile[], activeId: string | null, previousIds?: readonly string[]): Promise<SaveResult> {
     return this.exclusive(async () => {
     try {
+      // A supplied previousIds comes from the sync repository's validated read under this same storage lock.
+      if (previousIds === undefined) {
+        const raw = this.kv.get(KEYS.identities);
+        if (unsupportedProfileSchema(raw) || (raw === null && (unsupportedProfileSchema(this.kv.get(KEYS.nestedProfiles)) || unsupportedProfileSchema(this.kv.get(KEYS.legacyProfile))))) return LOCAL;
+      }
       if (!this.commitPending()) return LOCAL; // marker belongs to the migration: never commit identities over unwritten stats
       const prior = previousIds ?? decodeProfiles(this.kv.get(KEYS.identities), null, this.genId).profiles.map(p => p.id);
       this.invalidateInputs(prior.filter(id => !profiles.some(q => q.id === id)));

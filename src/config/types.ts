@@ -1,3 +1,4 @@
+import type { BallId } from '../data/balls';
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from './rules';
 import type { Lang } from '../i18n';
@@ -74,7 +75,8 @@ export interface Profile {
   name: string;
   color: ColorName;
   device: Device;
-  ball: number | 'random';
+  ball: BallId;
+  ballEquipmentVersion: 1;
   country: string;
   skin: SkinRef;
   /** Besessene Item-IDs (Katalog folgt mit dem Shop); unbekannte IDs filtert erst der Katalog. */

@@ -101,7 +101,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await first.locator('#account-delete-confirm').click();
     expect((await deleted).status()).toBe(204);
     await expect(first.locator('#account-delete-status')).toContainText(/deleted|disabled/i);
-    expect((await a.request.get(origin + '/api/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
+    expect((await a.request.get(origin + '/api/v2/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
 
     await first.reload();
     await expect(first.locator('#m-profile1')).toContainText('Keep after delete');
@@ -114,7 +114,7 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     await expect(second.locator('#account-save-status')).toContainText(/deleted|disabled/i);
     expect(requests.filter(r => r.method === 'POST' && r.path === '/api/devices')).toHaveLength(registrations);
     const afterDeletion = requests.map(r => r.method === 'POST' && r.path === '/api/account/delete').lastIndexOf(true);
-    expect(requests.slice(afterDeletion + 1).filter(r => (r.method === 'POST' && r.path === '/api/sync') || (r.method === 'PUT' && r.path === '/api/account/saves'))).toEqual([]);
+    expect(requests.slice(afterDeletion + 1).filter(r => (r.method === 'POST' && r.path === '/api/v2/sync') || (r.method === 'PUT' && r.path === '/api/v2/account/saves'))).toEqual([]);
 
     // Reactivation is a new identity and a visible upload decision, never an automatic retry.
     await confirmLink(second, await requestLink(second, 'delete@example.test'));
@@ -357,7 +357,7 @@ test('400 a rename before polling an unchanged account selection syncs without a
     await first.locator('#account-use-local').click();
     await expect(first.locator('#m-profile1')).toContainText('Account A');
     // Hold A's next account read until its rename is durable, regardless of the idle timer.
-    await first.route('**/api/account/saves', async route => {
+    await first.route('**/api/v2/account/saves', async route => {
       if (route.request().method() === 'GET') await readsHeld;
       await route.continue();
     });
@@ -462,4 +462,68 @@ test('223 same-origin completed matches and awards survive hydration and reload 
     await Promise.all([second.waitForEvent('load'), winnerBackup.locator('[data-restore-id]').click()]);
     await expect.poll(durableStats).toMatchObject({ wins: 1, losses: 0, xp: won.xp, gold: won.gold });
   } finally { await context.close(); }
+});
+
+// The older writer uses a separate browser/device, never migrated same-origin storage.
+test('273 save upgrade preserves bought equipment across old clients and a second device', async ({ browser }) => {
+  const { oldProfile, oldSavePaths } = await import('./legacy-ball-client');
+  const a = await browser.newContext({ locale: 'en-US' }), b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const first = await a.newPage(), second = await b.newPage();
+    await first.addInitScript(({ profile }) => {
+      if (!localStorage.getItem('bv.identities')) {
+        localStorage.setItem('bv.identities', JSON.stringify([profile]));
+        localStorage.setItem('bv.activeProfile', profile.id);
+        localStorage.setItem('bv.stats.' + profile.id, JSON.stringify({ gold: 350 }));
+      }
+    }, { profile: oldProfile() });
+    await first.goto('/');
+    await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
+    await account(first); await confirmLink(first, await requestLink(first, 'ball-upgrade@example.test'));
+    await first.locator('#account-use-local').click();
+    await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
+    const session = await (await a.request.get(origin + '/api/account')).json();
+    const token = await first.evaluate(() => {
+      const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].deviceToken as string;
+    });
+    const headers = { Origin: origin, Authorization: `Bearer ${token}`, 'X-CSRF-Token': session.csrfToken };
+    const saved = await (await a.request.get(origin + '/api/v2/account/saves', { headers })).json();
+    const collection = saved.account.collection as { key: string; body: Record<string, unknown> }[];
+    const profileDoc = collection.find(d => d.key === 'profile:upgrade-p')!;
+    expect(profileDoc.body).toMatchObject({ ball: 'ball:white', ballEquipmentVersion: 1 });
+    expect(profileDoc.body.inventory).toEqual(['bumps', 'ball:logo', 'ball:white']);
+    // T1 tracer's current-schema write. The inventory UI purchase is covered by the feature test below.
+    profileDoc.body.ball = 'ball:swirl';
+    profileDoc.body.inventory = ['bumps', 'ball:logo', 'ball:white', 'ball:swirl'];
+    collection.find(d => d.key === 'stats:upgrade-p')!.body.gold = 250;
+    const put = await a.request.put(origin + '/api/v2/account/saves', { headers, data: { collection, revision: saved.account.revision } });
+    expect(put.status()).toBe(200);
+    const bought = await put.json();
+    const oldDevice = await b.request.post(origin + '/api/devices');
+    const oldSecret = (await oldDevice.json()).secret as string;
+    const old = [{ key: 'profile:upgrade-p', body: oldProfile(2), updatedAt: 99999 }, { key: 'stats:upgrade-p', body: { gold: 350 }, updatedAt: 99999 }];
+    for (let cycle = 0; cycle < 2; cycle++) {
+      for (const [method, path] of oldSavePaths) {
+        const reply = await b.request.fetch(origin + '/api' + path, { method,
+          headers: { Origin: origin, Authorization: `Bearer ${oldSecret}` },
+          ...(method === 'GET' ? {} : { data: { docs: old, collection: old, revision: bought.revision, choice: 'local', local: old } }),
+        });
+        expect(reply.status(), method + ' ' + path).toBe(426);
+      }
+      const after = await (await a.request.get(origin + '/api/v2/account/saves', { headers })).json();
+      expect(after.account).toEqual(bought);
+      await first.reload(); await account(first);
+      await expect(first.locator('#account-save-status')).toContainText(/saved|synchron/i);
+    }
+    await profile(second, 'Second device'); await account(second);
+    await confirmLink(second, await requestLink(second, 'ball-upgrade@example.test'));
+    await second.locator('#account-use-account').click();
+    await expect(second.locator('#m-profile1')).toContainText('Upgrade player');
+    await second.reload();
+    const retained = await second.evaluate(() => {
+      const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].collection;
+    });
+    expect(retained.find((d: { key: string }) => d.key === 'profile:upgrade-p').body).toMatchObject({ ball: 'ball:swirl', inventory: ['bumps', 'ball:logo', 'ball:white', 'ball:swirl'] });
+    expect(retained.find((d: { key: string }) => d.key === 'stats:upgrade-p').body.gold).toBe(250);
+  } finally { await a.close(); await b.close(); }
 });

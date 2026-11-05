@@ -62,30 +62,30 @@ async function assertPurged(db:pg.Pool,id:string):Promise<void>{
 describe('223 PostgreSQL deletion and replicas',()=>{
  it('purges every account/cloud/auth scope and returns410 to both old clients while unrelated guests survive',async()=>{
   const f=await fresh();expect((await f.remove()).statusCode).toBe(204);await assertPurged(pool,f.proof.accountId);
-  for(const token of ['device-one','device-two'])for(const [method,url,payload]of [['GET','/sync',undefined],['POST','/sync',{docs:collection(5)}],['GET','/account/saves',undefined],['POST','/account/delete',{token:'delete-token',confirm:true}]] as const){const r=await f.app.inject({method,url,headers:{...f.headers,authorization:'Bearer '+token},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});}
+  for(const token of ['device-one','device-two'])for(const [method,url,payload]of [['GET','/v2/sync',undefined],['POST','/v2/sync',{docs:collection(5)}],['GET','/v2/account/saves',undefined],['POST','/account/delete',{token:'delete-token',confirm:true}]] as const){const r=await f.app.inject({method,url,headers:{...f.headers,authorization:'Bearer '+token},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});}
   expect(await f.auth.redeem(hash('precreation-unused'),{hash:hash('stolen-session'),csrfHash:'c',now:1000,idleMs:1000,absoluteMs:2000})).toBeNull();expect(await f.auth.redeem(hash('bound-unused'),{hash:hash('stolen-session'),csrfHash:'c',now:1000,idleMs:1000,absoluteMs:2000})).toBeNull();
   expect((await f.store.since(f.unrelated,0,500)).docs).toEqual(collection(9));expect(await readDeletionJournal(f.path)).toEqual([{accountId:f.proof.accountId,deviceHashes:[hash('device-one'),hash('device-two')].sort()}]);
  });
  it('fences a second live replica while blocked after fsync and after failure, denying reads/writes/grants until replay',async()=>{
   const entered=deferred(),release=deferred();const f=await fresh({hooks:{beforePurge:async()=>{entered.resolve();await release.promise;throw new Error('crash before purge');}}});
   const pending=f.remove();await entered.promise;const replica=await f.makeApp();
-  for(const [method,url,payload]of [['GET','/account',undefined],['GET','/account/saves',undefined],['PUT','/account/saves',{collection:collection(8),revision:3}]] as const)expect((await replica.inject({method,url,headers:f.headers,...(payload?{payload}:{})})).statusCode).toBe(503);
-  expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);expect((await replica.inject({method:'POST',url:'/devices'})).statusCode).toBe(201);
+  for(const [method,url,payload]of [['GET','/account',undefined],['GET','/v2/account/saves',undefined],['PUT','/v2/account/saves',{collection:collection(8),revision:3}]] as const)expect((await replica.inject({method,url,headers:f.headers,...(payload?{payload}:{})})).statusCode).toBe(503);
+  expect((await replica.inject({url:'/v2/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);expect((await replica.inject({method:'POST',url:'/devices'})).statusCode).toBe(201);
   let issued=false;const login=replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}}).then(r=>{issued=true;return r;});
   await new Promise(r=>setTimeout(r,30));expect(issued).toBe(false);expect(f.mails).toHaveLength(0);release.resolve();expect((await pending).statusCode).toBe(503);expect((await login).statusCode).toBe(503);expect(f.mails).toHaveLength(0);
-  expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);expect((await pool.query('SELECT * FROM pending_account_deletions')).rowCount).toBe(1);
-  expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
+  expect((await replica.inject({url:'/v2/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);expect((await pool.query('SELECT * FROM pending_account_deletions')).rowCount).toBe(1);
+  expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);expect((await replica.inject({url:'/v2/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
  });
  it('retains a committed cross-replica fence when the purge transaction rolls back after data deletion',async()=>{
   const f=await fresh({hooks:{beforePurgeCommit:async()=>{throw new Error('rollback after SQL deletes');}}});const before=(await pool.query('SELECT * FROM docs ORDER BY device_id,key')).rows;
   expect((await f.remove()).statusCode).toBe(503);expect((await pool.query('SELECT * FROM docs ORDER BY device_id,key')).rows).toEqual(before);expect((await pool.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);
-  const replica=await f.makeApp();expect((await replica.inject({method:'PUT',url:'/account/saves',headers:f.headers,payload:{collection:collection(5),revision:3}})).statusCode).toBe(503);expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
+  const replica=await f.makeApp();expect((await replica.inject({method:'PUT',url:'/v2/account/saves',headers:f.headers,payload:{collection:collection(5),revision:3}})).statusCode).toBe(503);expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
   expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);
  });
  it('replays safely after commit-before-response failure and keeps latest journal data outside DB state',async()=>{
   const f=await fresh({hooks:{afterCommit:async()=>{throw new Error('lost reply');}}});expect((await f.remove()).statusCode).toBe(503);await assertPurged(pool,f.proof.accountId);
   expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);
-  const replica=await f.makeApp();expect((await replica.inject({url:'/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
+  const replica=await f.makeApp();expect((await replica.inject({url:'/v2/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
  });
  it('serializes deletion with held account pushes and restore transactions',async()=>{
   for(const operation of ['write','restore']){
@@ -121,7 +121,7 @@ describe('223 PostgreSQL deletion and replicas',()=>{
  it('keeps production cloud/auth closed for missing or corrupt journals without creating a replacement',async()=>{
   const f=await fresh();expect(await prepareCloud(pgStore(pool),join(f.dir,'missing'))).toBe(false);
   const ready=false;const app=await buildApp({store:pgStore(pool),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),cloudReady:()=>ready});apps.push(app);
-  for(const [method,url]of [['POST','/devices'],['GET','/sync'],['GET','/account']]as const)expect((await app.inject({method,url})).statusCode).toBe(503);expect((await app.inject({url:'/unknown'})).statusCode).toBe(404);
+  for(const [method,url]of [['POST','/devices'],['GET','/v2/sync'],['GET','/account']]as const)expect((await app.inject({method,url})).statusCode).toBe(503);expect((await app.inject({url:'/unknown'})).statusCode).toBe(404);
  });
 });
 
@@ -170,7 +170,7 @@ describe('223 real PostgreSQL snapshot restore with external journal',()=>{
    const recoveredStore=pgStore(restored);expect(await prepareCloud(recoveredStore,join(f.dir,'missing-latest-journal'))).toBe(false);
    expect(await prepareCloud(recoveredStore,f.path)).toBe(true);await assertPurged(restored,f.proof.accountId);
    const app=await f.makeApp(restored);
-   for(const token of ['device-one','device-two'])expect((await app.inject({url:'/sync',headers:{authorization:'Bearer '+token}})).statusCode).toBe(410);
+   for(const token of ['device-one','device-two'])expect((await app.inject({url:'/v2/sync',headers:{authorization:'Bearer '+token}})).statusCode).toBe(410);
    expect((await app.inject({url:'/account',headers:{cookie:f.headers.cookie}})).statusCode).toBe(401);
    for(const token of ['precreation-unused','bound-unused','legacy-null-unused'])expect((await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}})).statusCode).toBe(401);
    expect((await recoveredStore.since((await recoveredStore.deviceBySecretHash(hash('unrelated')))!,0,500)).docs).toEqual(collection(9));

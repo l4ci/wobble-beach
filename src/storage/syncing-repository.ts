@@ -1,6 +1,6 @@
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
-import { decodeProfiles } from './profile-codec';
+import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
 import type { KeyValueStore } from './kv-repository';
@@ -121,6 +121,16 @@ export class SyncingRepository implements SaveRepository {
   loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }> {
     return this.serial(async () => {
       const r = await this.inner.loadProfiles();
+      // A schema upgrade is an ordinary marked write, retaining queued keys, proofs and cursor.
+      // Only recognized persisted legacy profiles are upgrade sources; never rewrite a future document.
+      const raw = this.rawProfiles();
+      if (raw instanceof Map) {
+        const upgrades = r.profiles.filter(p => { const old = raw.get(p.id); return isRecord(old) && old.ballEquipmentVersion === undefined; });
+        if (upgrades.length) {
+          const changed = upgrades.map(p => ({ key: `profile:${p.id}` as DocKey, h: docHash(`profile:${p.id}`, p) }));
+          await this.guarded(changed, () => this.inner.saveProfiles(r.profiles, r.activeId));
+        }
+      }
       this.known = snapshot(r.profiles);
       return r;
     });
@@ -589,6 +599,7 @@ export class SyncingRepository implements SaveRepository {
     try {
       if (raw === null) return this.meta.get(KEYS.nestedProfiles) !== null || this.meta.get(KEYS.legacyProfile) !== null ? 'error' : new Map();
     } catch { return 'error'; }
+    if (unsupportedProfileSchema(raw)) return 'error';
     return parseProfileList(raw);
   }
 

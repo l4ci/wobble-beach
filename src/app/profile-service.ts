@@ -1,4 +1,4 @@
-import { LOGO_BALL_STYLE } from '../config/constants';
+import { DEFAULT_BALL, ballStyleIndex, equippedBall } from '../data/balls';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -49,7 +49,7 @@ export function profileById(id: ProfileRef | undefined): Profile | null { return
 function setActiveProfile(p: Profile | null): void {
   // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
   S.profile = p as Profile; saveProfile();
-  if (p) { applyBallChoice(p.ball); void saveSettings(); }   // persist explicit activation, including random, for reload
+  if (p) { applyBallChoice(ballStyleIndex(equippedBall(p))); void saveSettings(); }   // persist explicit activation, including random, for reload
   applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
@@ -57,7 +57,7 @@ export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: LOGO_BALL_STYLE, country: (S.profile as Profile).country });
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: (S.profile as Profile).country });
   S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -72,10 +72,10 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: LOGO_BALL_STYLE, country: d.country });
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: d.country });
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
-  applyBallChoice(S.profile.ball); void saveSettings(); applyProfileToPlayer1(); applyColors(true);
+  applyBallChoice(ballStyleIndex(equippedBall(S.profile))); void saveSettings(); applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
 export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);
@@ -102,7 +102,7 @@ export function applyProfileToPlayer1(): void {
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
   if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
-  if (S.ballChoice === 'random' && S.profile.ball !== 'random') applyBallChoice(S.profile.ball);
+  if (S.ballChoice === 'random') applyBallChoice(ballStyleIndex(equippedBall(S.profile)));
 }
 
 // ---------- Profil-Felder: mutieren, speichern, Folgen anwenden (eine Stelle) ----------
@@ -118,7 +118,7 @@ export function setProfileColor(color: Profile['color']): void {
   editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); });
 }
 export function setProfileBall(ball: Profile['ball']): void {
-  editProfile(p => { p.ball = ball; }, () => applyBallChoice(ball));
+  editProfile(p => { p.ball = ball; }, () => applyBallChoice(ballStyleIndex(ball)));
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
