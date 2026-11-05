@@ -40,4 +40,16 @@ describe('stats codec', () => {
     expect(st.linkJoins![15]).toBe('h29');
     expect(st.inviteToken).toBe('tok');
   });
+  it('rewardStreak stays absent until used so old bodies re-encode byte for byte (297)', () => {
+    const old = JSON.stringify({ ...newProfileStats(), games: 3 });
+    expect('rewardStreak' in decodeStats(old)).toBe(false);
+    expect(encodeStats(decodeStats(old))).toBe(old);
+  });
+  it('rewardStreak floors fractions, saturates at the safe bound and drops invalid values (297)', () => {
+    expect(decodeStats('{"rewardStreak":3.7}')).toMatchObject({ rewardStreak: 3 });
+    expect(decodeStats('{"rewardStreak":0}')).toMatchObject({ rewardStreak: 0 });
+    expect(decodeStats('{"rewardStreak":1e300}')).toMatchObject({ rewardStreak: Number.MAX_SAFE_INTEGER });
+    expect(decodeStats(encodeStats({ ...newProfileStats(), rewardStreak: Number.MAX_SAFE_INTEGER }))).toMatchObject({ rewardStreak: Number.MAX_SAFE_INTEGER });
+    for (const v of [-1, 'x', null, true, [], {}, 1e999]) expect('rewardStreak' in decodeStats(JSON.stringify({ rewardStreak: v })), String(v)).toBe(false);
+  });
 });

@@ -72,7 +72,11 @@ export function levelFor(xp: number): number {
 }
 
 /** Anzeigewerte eines Spiels für das Game-Over-Overlay (Profilseite mit Award). */
-export interface GameAwardView { name: string; xp: number; gold: number; seriesBonus?: number; xpBefore: number; xpAfter: number }
+export interface GameAwardView {
+  name: string; xp: number; gold: number; seriesBonus?: number; xpBefore: number; xpAfter: number;
+  /** Set only for a won streak-eligible match: win count, multiplier in tenths (10 = 1.0x) and the extras already inside `xp`/`gold`. */
+  streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
+}
 
 export interface LevelProgress { level: number; into: number; span: number; left: number }
 export interface LevelSegment { level: number; from: number; to: number }
