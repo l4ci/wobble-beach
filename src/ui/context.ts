@@ -118,7 +118,8 @@ export type ProfileFrom = 'step1' | 'step2' | 'tour';
 export interface OnlineActions {
   /** Opens a room with these rules; the code arrives in `query.online.conn.code`. */
   host(rules: RuleInputs): void;
-  join(code: string): void;
+  /** `viaLink`: the code came from a room link (`?room=CODE`), which the host's invite achievement counts; typing a code does not. */
+  join(code: string, viaLink?: boolean): void;
   /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
   quick(): void;
   /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */

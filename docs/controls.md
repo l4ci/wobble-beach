@@ -12,6 +12,6 @@ Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen
 
 ## Neigungssteuerung
 
-Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität bei der Eingabeauswahl von 1 bis 10 einstellen. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung während einer Matchpause.
+Auf Geräten mit Neigungssteuerung lässt sich die Neigungssensibilität ausschließlich in den Einstellungen von 1 bis 10 einstellen. In der Begrüßung, im Match-Setup, im Turnier-Setup und in der Turnierübersicht bleibt Neigung als Eingabe wählbar; dort erscheint kein Sensibilitätsregler. Höhere Werte reagieren auf weniger Kippen; Standard 5 erhält das bisherige Spielgefühl. Die Wahl gilt für alle lokalen Profile auf diesem Gerät, bleibt nach dem Neuladen erhalten und wirkt auch nach einer Änderung während einer Matchpause.
 
 „Neigung neu ausrichten“ steht ausschließlich in den Einstellungen, auch während eines Matches über das Zahnrad oben rechts: Der aktuelle Haltewinkel wird zur neutralen Mitte. Beschriftung, Erklärung und Bestätigung folgen der gewählten Sprache; ohne Sensorfreigabe ist die Aktion deaktiviert.

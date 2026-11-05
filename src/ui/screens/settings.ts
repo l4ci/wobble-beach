@@ -63,10 +63,6 @@ export interface SettingsHandle extends ScreenHandle {
 export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  if (ctx.account?.view.enabled) {
-    el.querySelector('.actions')!.insertAdjacentHTML('afterbegin', '<button id="m-settings-account" data-i18n="account.title"></button>');
-    $('m-settings-account').addEventListener('click', () => ctx.account?.open());
-  }
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);

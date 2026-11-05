@@ -37,12 +37,24 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await active(draft, 1);
     await expect(touch(draft)).toHaveAttribute('aria-pressed', 'true');
     await expect(draft.getByRole('button', { name: /Neigung|Tilt/ })).toHaveCount(hasTilt ? 1 : 0);
-    if (hasTilt) await page.locator('#onboard-tilt input[type=number]').fill('8');
+    await expect(page.locator('#m-onboard .tilt-sensitivity')).toHaveCount(0);
+    if (hasTilt) {
+      const tilt = draft.getByRole('button', { name: /Neigung|Tilt/ });
+      await tilt.tap(); await expect(tilt).toHaveAttribute('aria-pressed', 'true');
+      await touch(draft).tap();
+    }
     await gamepad(draft).click(); await active(draft, 2);
     await page.fill('#ob-name', 'Flow profile'); await page.click('#ob-go');
     await page.click('#settings-button');
     const settings = page.locator('#c-devs');
     await active(settings, 2); await sensitivity(page, 'settings-tilt', false);
+    if (hasTilt) {
+      await settings.getByRole('button', { name: /Neigung|Tilt/ }).tap();
+      await page.locator('#settings-tilt input[type=number]').fill('8');
+      await expect(page.locator('#settings-tilt input[type=range]')).toHaveValue('8');
+      await expect(page.locator('#settings-tilt')).toBeVisible();
+      await touch(settings).tap();
+    }
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await shown(page, '#m-profile');
     await expect(page.locator('#m-profile').getByRole('button', { name: /Gamepad/ })).toHaveCount(0);
@@ -57,7 +69,14 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');
     const solo = page.locator('#c-dev1');
-    await active(solo, 2); await sensitivity(page, 'match-tilt', hasTilt);
+    await active(solo, 2);
+    await expect(page.locator('#m-step2 .tilt-sensitivity')).toHaveCount(0);
+    if (hasTilt) {
+      const tilt = solo.getByRole('button', { name: /Neigung|Tilt/ });
+      await tilt.tap(); await expect(tilt).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#m-step2 .tilt-sensitivity')).toHaveCount(0);
+      await touch(solo).tap();
+    }
     await page.click('#pf-edit1'); await shown(page, '#m-profile'); await page.click('#pf-back');
     await shown(page, '#m-step2'); await active(solo, 2);
     await gamepad(solo).click(); await active(solo, 1);
@@ -66,13 +85,19 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-back');
     await page.locator('.modebtn[data-mode="tournament"]').click(); await shown(page, '#m-tour');
-    await sensitivity(page, 't-setup-tilt', hasTilt);
+    await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
     const slots = page.locator('#t-players > .slot:not(.add)');
     await expect(slots).toHaveCount(2);
     for (let side = 0; side < 2; side++) {
       const picker = slots.nth(side).locator(':scope > .chips').last();
       await active(picker, 1); await expect(touch(picker)).toHaveClass(/\bon\b/);
       await expect(gamepad(picker)).toHaveCount(1);
+      if (hasTilt) {
+        const tilt = picker.getByRole('button', { name: /Neigung|Tilt/ });
+        await tilt.tap(); await expect(tilt).toHaveClass(/\bon\b/);
+        await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
+        await touch(picker).tap();
+      }
     }
     await slots.first().getByRole('button', { name: /Bearbeiten|Edit/, exact: true }).click();
     await shown(page, '#m-profile'); await page.click('#pf-back'); await shown(page, '#m-tour');
@@ -80,7 +105,13 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     const left = page.locator('#t-dev-0'), right = page.locator('#t-dev-1');
     await active(left, 1); await active(right, 1);
     await expect(touch(left)).toHaveClass(/\bon\b/); await expect(touch(right)).toHaveClass(/\bon\b/);
-    await sensitivity(page, 't-tilt', hasTilt);
+    await expect(page.locator('#tour .tilt-sensitivity')).toHaveCount(0);
+    if (hasTilt) {
+      const tilt = left.getByRole('button', { name: /Neigung|Tilt/ });
+      await tilt.tap(); await expect(tilt).toHaveClass(/\bon\b/);
+      await expect(page.locator('#tour .tilt-sensitivity')).toHaveCount(0);
+      await touch(left).tap();
+    }
     await expect(page.locator('#t-go')).toBeEnabled();
     await gamepad(left).click();
     await expect(page.locator('#t-go')).toBeDisabled();
@@ -92,6 +123,8 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await expect(touch(right)).toHaveClass(/\bon\b/);
     await expect(page.locator('#tour').getByRole('status')).toBeEmpty();
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').tiltSensitivity)).toBe(hasTilt ? 8 : 5);
+    await expect(page.locator('.tilt-sensitivity')).toHaveCount(1);
+    await expect(page.locator('.tilt-sensitivity')).toHaveAttribute('id', 'settings-tilt');
   });
 });
 

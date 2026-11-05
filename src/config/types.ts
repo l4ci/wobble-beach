@@ -59,6 +59,10 @@ export interface ProfileStats {
   secret: Record<string, number>;
   /** Economy: ganze Zahlen >= 0. Level wird aus `xp` abgeleitet (profile/economy), nie gespeichert. */
   gold: number; xp: number;
+  /** Host side of the invite achievement: random token sent in `hello` (absent until the first online host), never the profile id. */
+  inviteToken?: string;
+  /** Hashes of guests that joined through this profile's room link, oldest first, capped (profile/stats `LINK_JOIN_CAP`). */
+  linkJoins?: string[];
 }
 
 export interface Profile {

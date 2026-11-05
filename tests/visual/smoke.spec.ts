@@ -114,8 +114,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  // Keep the three dock icons (including the hidden shop) independent of admin access.
-  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(3);
+  // Keep the three dock icons (including the hidden shop) independent of admin and account access.
+  await expect(dock.locator('button:not(#m-admin1):not(#m-account1) > svg')).toHaveCount(3);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
@@ -503,7 +503,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
 });
 
 for (const available of [true, false]) {
-  test(`tilt sensitivity follows capability at all input choices (${available}) @mobile`, async ({ page }) => {
+  test(`tilt sensitivity is editable only in Settings (${available}) @mobile`, async ({ page }) => {
     const errors = collectErrors(page);
     await tiltCapability(page, available);
     await page.goto(BUILD);
@@ -512,6 +512,17 @@ for (const available of [true, false]) {
       await expect(tiltSlider(page)).toHaveCount(available ? 1 : 0);
       if (available) { await expect(tiltSlider(page)).toBeVisible(); await expect(tiltSlider(page)).toHaveValue(value); }
     };
+    await expect(tiltSlider(page)).toHaveCount(0);
+    await page.fill('#ob-name', 'Tilt');
+    await page.click('#ob-go');
+    await page.click('#settings-button');
+    // Settings shows the tilt row only while tilt is the selected input.
+    const tiltChip = page.locator('#c-devs').getByRole('button', { name: /Neigung/ });
+    if (available) {
+      await expect(tiltSlider(page)).toHaveCount(0);
+      await tiltChip.click();
+      await expect(tiltChip).toHaveAttribute('aria-pressed', 'true');
+    }
     await check();
     if (available) {
       for (const [raw, value] of [['3.6', '4'], ['0', '1'], ['12', '10'], ['', '5']]) {
@@ -522,16 +533,6 @@ for (const available of [true, false]) {
       await tiltSlider(page).focus();
       await page.keyboard.press('ArrowRight');
       await expect(tiltNumber(page)).toHaveValue('6');
-    }
-    await page.fill('#ob-name', 'Tilt');
-    await page.click('#ob-go');
-    await page.click('#settings-button');
-    // Settings shows the tilt row only while tilt is the selected input.
-    const tiltChip = page.locator('#c-devs').getByRole('button', { name: /Neigung/ });
-    if (available) {
-      await expect(tiltSlider(page)).toHaveCount(0);
-      await tiltChip.click();
-      await expect(tiltChip).toHaveAttribute('aria-pressed', 'true');
     }
     await check('6');
     if (available) {
@@ -553,17 +554,17 @@ for (const available of [true, false]) {
     await page.click('#m-settings-back');
     await page.click('#m-playbig');
     await page.click('.modebtn[data-mode="tournament"]');
-    await check('8'); // The tournament picker now offers Tilt too.
+    await expect(tiltSlider(page)).toHaveCount(0); // Tilt remains an input option here.
     await page.click('#t-players > .slot.add');
     await page.click('#t-start');
-    await check('8');
-    if (available) await tiltNumber(page).fill('9');
+    await expect(tiltSlider(page)).toHaveCount(0);
     await page.click('#t-go');
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
+    await expect(tiltSlider(page)).toHaveCount(0);
     await page.click('#settings-button');
     await shown(page, '#m-settings');
-    await check('9');
+    await check('8');
     expect(errors).toEqual([]);
   });
 }
