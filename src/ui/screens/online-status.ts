@@ -1,7 +1,7 @@
 import type { OnlineFailure, OnlineView, UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { matchRewardsAllowed } from '../../profile/economy';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
 import { effDeuce, effSets, effTarget, customOn, type RuleInputs } from '../../config/rules';
@@ -35,7 +35,14 @@ export function linkLabel(pairType: string | null): string | null {
 }
 
 /** The address that opens the waiting room `code` for a friend. */
-export const roomLink = (loc: Pick<Location, 'origin' | 'pathname'>, code: string): string => `${loc.origin}${loc.pathname}?room=${code}`;
+export function roomLink(loc: Pick<Location, 'origin' | 'pathname'>, rawCode: string): string | null {
+  const code = rawCode.toUpperCase();
+  if (!isCompleteCode(code)) return null;
+  // Preserve custom index.html mounts used by embedded hosts and built-app harnesses.
+  const path = loc.pathname === '/' || /^\/(de|en)\/index\.html$/.test(loc.pathname)
+    ? `/${getLang()}/` : loc.pathname.replace(/\/(de|en)\/$/, `/${getLang()}/`);
+  return `${loc.origin}${path}?room=${code}#/play/online`;
+}
 
 /** The room code in an address like `?room=abcd`, upper-cased; null when it is missing or no complete code. */
 export function roomFromSearch(search: string): string | null {
@@ -145,6 +152,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
   /** `navigator.share`, else the clipboard with a toast, else the address as text under the code. */
   async function share(): Promise<void> {
     const url = roomLink(location, ctx.query.online.conn.code);
+    if (!url) return;
     const showText = (): void => set('os-url', url);
     if (navigator.share) {
       try { await navigator.share({ title: t('online.status.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }

@@ -68,12 +68,18 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
 export interface ProfileHandle extends ScreenHandle {
   show(from: ProfileFrom, tab?: string): void;
   setTab(t: string): void;
+  tab(): string;
+  /** In-screen Back from statistics opened through the profile returns to its editor. */
+  backTab(): 'settings' | null;
+  onTabChange?: (tab: string) => void;
+  /** Run close cleanup without navigating or rendering the originating setup. */
+  leave(): void;
 }
 
 export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let pfTab = 'settings', pfDirty = false;
+  let pfTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
   let statsFromProfile = false;   // Statistik-Ansicht aus dem Profil geöffnet: Zurück führt ins Profil statt ins Menü
 
@@ -136,6 +142,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   }
   function setProfileTab(t: string): void {
     if (t === 'ach' && !ctx.query.features.achievements) t = 'stats';   // Puristen-Modus: kein Erfolge-Tab
+    const changed = pfTab !== t;
     pfTab = t;
     $('m-profile').classList.toggle('pfx', t !== 'settings');   // Kopf-Widget liegt in Stats/Erfolge über dem Kartenrand
     $('pf-tabs').hidden = t === 'settings';   // Profil und Statistik/Erfolge sind getrennte Ansichten (#138)
@@ -146,6 +153,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     renderTabTexts();
     resetConfirmIdle('pf-del');
     placeHead();
+    if (changed) handle.onTabChange?.(pfTab);
   }
   /** Das Widget ist in Stats/Erfolge `position:fixed` (die scrollende Karte würde es abschneiden) und wird mittig auf die Oberkante der Karte gesetzt. */
   function placeHead(): void {
@@ -162,7 +170,9 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   }
   window.addEventListener('resize', placeHead);
   function showProfile(from: ProfileFrom, tab?: string): void {
-    profileFrom = from; pfDirty = false; statsFromProfile = false; ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
+    profileFrom = from; pfDirty = false; statsFromProfile = false; active = true;
+    ($('pf-name') as HTMLInputElement).value = s.profile!.name;
+    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
   }
 
   document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab!)));
@@ -170,13 +180,22 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   $('pf-back').addEventListener('click', () => {
     resetConfirmIdle('pf-del');
     if (pfTab !== 'settings' && statsFromProfile) { statsFromProfile = false; setProfileTab('settings'); return; }
-    if (pfTab === 'settings' && pfDirty) toast(t('screens.profile.toastSaved'));
-    $('m-title').textContent = 'Wobble Beach';   // die Kopfzeile ersetzte den Titel; auf jedem Rückweg wieder setzen
-    if (profileFrom === 'step2') { ctx.router.show('m-step2'); if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
-    else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.syncProfiles(); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
-    else { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); }
-    ctx.profileActions.refreshButton();
+    leaveProfile();
+    if (profileFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
+    else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
+    else { ctx.router.show('m-step1'); replay($('m-step1'), true); }
   });
+  function leaveProfile(): void {
+    if (!active) return;
+    active = false;
+    resetConfirmIdle('pf-del');
+    if (pfDirty) toast(t('screens.profile.toastSaved'));
+    pfDirty = false; statsFromProfile = false;
+    $('m-title').textContent = 'Wobble Beach';
+    if (profileFrom === 'step2') { if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); }
+    else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
+    ctx.profileActions.refreshButton();
+  }
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
@@ -191,5 +210,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     renderProfile(); toast(t('screens.profile.toastDeleted', { name: gone.name }));
   });
   applyI18n(el);
-  return { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab };
+  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab, tab: () => pfTab,
+    backTab: () => pfTab !== 'settings' && statsFromProfile ? 'settings' : null, leave: leaveProfile };
+  return handle;
 }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
+import { languageEntry } from './build/language-entries';
 import { defineConfig } from 'vitest/config';
 
 /** Every file under `dir`, sorted by path, so the hash does not depend on directory order. */
@@ -28,10 +29,26 @@ function versionPlugin(): Plugin {
   };
 }
 
+/** Emit real nested documents after Vite has resolved the root's relative asset URLs. */
+function languageEntriesPlugin(): Plugin {
+  return {
+    name: 'wobble-language-entries',
+    enforce: 'post',
+    transformIndexHtml: { order: 'post', handler: html => languageEntry(html, 'de', false) },
+    generateBundle(_options, bundle) {
+      const entry = bundle['index.html'];
+      if (entry?.type !== 'asset' || typeof entry.source !== 'string') return;
+      for (const lang of ['de', 'en'] as const) {
+        this.emitFile({ type: 'asset', fileName: `${lang}/index.html`, source: languageEntry(entry.source, lang, true) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
   define: { __WB_BUILD__: JSON.stringify(buildId()) },
-  plugins: [versionPlugin()],
+  plugins: [versionPlugin(), languageEntriesPlugin()],
   build: { target: 'es2022', outDir: 'dist' },
   server: {
     // The signaling server (pnpm -F @wobble/server dev); Caddy does the same in production.

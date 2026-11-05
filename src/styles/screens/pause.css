@@ -60,3 +60,19 @@
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid;color:var(--ink)}
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}
+
+#navigation-leave {
+  max-width: min(440px, calc(100vw - 32px));
+  box-sizing: border-box;
+  border: 1px solid #ffffff30;
+  border-radius: 18px;
+  padding: 28px;
+  background: #102f43;
+  color: #fff;
+  box-shadow: 0 16px 64px #0006;
+}
+#navigation-leave::backdrop { background: #071d2bbd; }
+#navigation-leave h2 { margin: 0 0 12px; font-size: 24px; }
+#navigation-leave p { margin: 0 0 24px; line-height: 1.5; }
+.navigation-leave-actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.navigation-leave-actions button { min-height: 44px; }

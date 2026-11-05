@@ -34,7 +34,7 @@ const HTML = `<div id="m-tour" hidden>
 export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };
 
 export interface TournamentSetupHandle extends ScreenHandle {
-  addPlayer(): void;
+  addPlayer(persist?: boolean): void;
   /** Syncs profile slots with the current profile data; deleted profiles are detached. */
   syncProfiles(): void;
   profilePlayer(p?: Profile): TourPlayer;
@@ -58,13 +58,14 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     }
     dedupeTourColors(tour.players);
   }
-  function addTourPlayer(): void {
+  function addTourPlayer(persist = true): void {
     const keys = COLOR_NAMES;
     const used = new Set(tour.players.map(p => p.color));
     const color = keys.find(k => !used.has(k)) || keys[Math.floor(Math.random() * keys.length)];
     const device = effectiveDevice(ctx.query.inputSelection(null)[0], ctx.query.tiltDenied);
     tour.players.push({ name: randomName(Math.random), color, device, stats: newPlayerStats(), profileId: null });
-    ctx.actions.saveSettings(); renderTourSetup();
+    if (persist) ctx.actions.saveSettings();
+    renderTourSetup();
   }
   function renderTourSetup(): void {
     const n = tour.players.length;
@@ -97,7 +98,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
         onRemove: n > 2 ? () => { tour.players.splice(i, 1); dedupeTourColors(tour.players); ctx.actions.saveSettings(); renderTourSetup(); } : null
       }));
     });
-    const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', addTourPlayer); box.appendChild(add);
+    const add = document.createElement('button'); add.className = 'slot add'; add.textContent = t('menu.tsetup.addPlayer'); add.addEventListener('click', () => addTourPlayer()); box.appendChild(add);
     ($('t-start') as HTMLButtonElement).disabled = n < 3;
     $('t-start').textContent = t(n < 3 ? 'menu.tsetup.minPlayers' : 'menu.tsetup.start');
   }

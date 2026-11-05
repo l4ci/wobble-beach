@@ -307,6 +307,8 @@ test.describe('online duel in the app', () => {
 
   test('272 eligible remote end dismisses email-linked Account without extra awards', async ({ browser }) => {
     const [a, b] = await pauseMatch(browser, 'code', 'dist-cloud');
+    const room = new URL(b.page.url()).searchParams.get('room');
+    expect(room).not.toBeNull();
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([1, 0]));
     const before = await Promise.all([a.page, b.page].map(storedResult));
     await b.page.click('#settings-button');
@@ -315,6 +317,8 @@ test.describe('online duel in the app', () => {
     await b.page.evaluate(() => { location.hash = 'account-token=pending-link'; });
     await shown(b.page, '#m-account');
     await b.page.click('#account-back');
+    await expect(b.page).toHaveURL(/#\/settings$/);
+    expect(new URL(b.page.url()).searchParams.get('room')).toBe(room);
     await shown(b.page, '#m-settings');
     await b.page.evaluate(() => { location.hash = 'account-token=another-link'; });
     await shown(b.page, '#m-account');
@@ -934,15 +938,31 @@ test.describe('online duel in the app', () => {
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
 
-    test('after 20 s: share and bot; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
+    test('after 20 s: share and bot without an address-bar room code; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
       test.setTimeout(150_000);
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await quick(a.page);
+      expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
+      // Retrying the search must also keep the quick-room code out of the address bar.
+      await a.page.click('#os-back');
+      await quick(a.page);
+      expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       await expect(a.page.locator('#os-share')).toBeHidden();
       await expect(a.page.locator('#os-bot')).toBeHidden();
-      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
-      await expect(a.page.locator('#os-bot')).toBeVisible();
+      await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
+      await expect(a.page.locator('#os-share')).toBeVisible();
       await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+      await expect(a.page.locator('#os-url')).toBeHidden();
+      const sharedCode = (await a.page.locator('#os-code').textContent())!;
+      await a.page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (url: string) => {
+          (window as unknown as { __quickSharedLink: string }).__quickSharedLink = url;
+        } } });
+      });
+      await a.page.click('#os-share');
+      await expect.poll(() => a.page.evaluate(() => (window as unknown as { __quickSharedLink?: string }).__quickSharedLink)).toContain(`?room=${sharedCode}`);
+      expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
 
       await a.page.click('#os-bot');
       await expect(a.page.locator('#menu')).toHaveClass(/hidden/);
@@ -960,6 +980,7 @@ test.describe('online duel in the app', () => {
       await a.page.click('#oq-play');
       for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
       await expect(a.page.locator('#online-quick-bar')).toBeHidden();
+      for (const p of [a.page, b.page]) expect(new URL(p.url()).searchParams.has('room')).toBe(false);
       for (const p of [a.page, b.page]) await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum()), { timeout: 30_000 }).not.toBeNull();
       const [sa, sb] = await Promise.all([a, b].map(s => s.page.evaluate(() => window.__wbDebug!.online.checksum())));
       expect(sa).toBe(sb);
@@ -967,7 +988,7 @@ test.describe('online duel in the app', () => {
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
 
-    test('a friend opens ?room=CODE without a profile, finishes the onboarding and is paired; the address loses room', async ({ browser }) => {
+    test('a friend opens ?room=CODE without a profile, finishes the onboarding and is paired; the address keeps room until leaving', async ({ browser }) => {
       test.setTimeout(150_000);
       const a = await openApp(browser, 'Anna', 0);
       await quick(a.page);
@@ -986,7 +1007,8 @@ test.describe('online duel in the app', () => {
       await page.fill('#ob-name', 'Ben');
       await page.click('#ob-go');
       for (const p of [a.page, page]) await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
-      expect(page.url()).not.toContain('room=');
+      expect(page.url()).toContain(`room=${code}`);
+      expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       expect(page.url()).toContain('wbdebug=1');
       expect([...a.errors, ...errors]).toEqual([]);
     });
@@ -1188,6 +1210,61 @@ test('set break remains visible on both real peers through pause and delayed inp
     await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum(359))).not.toBeNull();
   }
   expect(await a.page.evaluate(() => window.__wbDebug!.online.checksum(359))).toBe(await b.page.evaluate(() => window.__wbDebug!.online.checksum(359)));
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('URL navigation keeps code rooms through kickoff and pause, then clears them on confirmed departure', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const a = await openApp(browser, 'Route Host', 0), b = await openApp(browser, 'Route Guest', 3);
+  const code = await pair(a, b, async () => {});
+  for (const p of [a.page, b.page]) expect(new URL(p.url()).searchParams.get('room')).toBe(code);
+  await a.page.click('#os-start');
+  for (const p of [a.page, b.page]) {
+    await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
+    await expect(p).toHaveURL(/#\/match\/online$/);
+    expect(new URL(p.url()).searchParams.get('room')).toBe(code);
+  }
+  await a.page.goBack();
+  await expect(a.page.locator('#navigation-leave')).toBeVisible();
+  await a.page.click('#navigation-stay');
+  await expect(a.page).toHaveURL(/#\/match\/online\/pause$/);
+  await expect.poll(() => phase(a.page)).toBe('paused-local');
+  await a.page.click('#settings-button');
+  await a.page.goBack();
+  await shown(a.page, '#m-pause');
+  await expect(a.page.locator('#navigation-leave')).not.toBeVisible();
+  await a.page.evaluate(() => { location.hash = '/credits'; });
+  await expect(a.page.locator('#navigation-leave')).toBeVisible();
+  await a.page.click('#navigation-confirm-leave');
+  await shown(a.page, '#m-credits');
+  expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
+  await expect.poll(() => phase(b.page), { timeout: 30_000 }).toBe('ended');
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+test('URL navigation history offers an inactive code without joining; deliberate Join retains invite credit', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const a = await openApp(browser, 'Invite Host', 0), b = await openApp(browser, 'History Guest', 3);
+  await openLobby(a.page); await a.page.click('#ol-create');
+  await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+  const code = (await a.page.locator('#os-code').textContent())!;
+  await b.page.evaluate(code => {
+    const u = new URL(location.href); u.searchParams.set('room', code); u.hash = '/play/online';
+    history.pushState(history.state, '', u);
+    dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+  }, code);
+  await shown(b.page, '#m-online');
+  await expect(b.page.locator('#ol-code')).toHaveValue(code);
+  await expect(a.page.locator('#os-title')).toHaveText('Warte auf Gegner');
+  await b.page.click('#ol-join');
+  for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden');
+  await expect.poll(() => a.page.evaluate(() => {
+    const id = JSON.parse(localStorage.getItem('bv.identities')!)[0].id;
+    return JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}').linkJoins?.length ?? 0;
+  })).toBe(1);
+  await b.page.click('#os-back');
+  await shown(b.page, '#m-online');
+  expect(new URL(b.page.url()).searchParams.has('room')).toBe(false);
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
 

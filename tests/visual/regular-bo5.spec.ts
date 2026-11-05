@@ -47,7 +47,12 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   await expect(page.locator('#ol-custom .row').nth(1).locator('.on')).toHaveText(lang === 'de' ? '1 Satz' : '1 set');
   await page.locator('#ol-rules button').first().click();
   await expect(page.locator('#ol-sets .on')).toHaveText('Best of 5');
-  await page.reload(); await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]');
+  await page.reload();
+  await expect(page.locator('#m-online')).toBeVisible();
+  await expect(page).toHaveURL(/#\/play\/online$/);
+  await page.click('#ol-back');
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await page.click('.modebtn[data-mode="bot"]');
   await expect(page.locator('#c-sets .on')).toHaveText('Best of 5');
 });
 
