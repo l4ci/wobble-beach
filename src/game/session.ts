@@ -163,11 +163,12 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.lastAwards = [null, null];
   newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
-  if (recorder && deps.replay) {
+  s.replayRecorder = null;
+  if (recorder && deps.replay) try {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], skins: s.skins, faces: s.faces,
       colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: s.ballStyle }, s.localRng);
-  }
-  s.replayRecorder = recorder;
+    s.replayRecorder = recorder;
+  } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);
   return true;
 }
@@ -186,7 +187,11 @@ export function onMatchRestarted(app: AppState, deps: Pick<SessionDeps, 'rng' | 
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<SessionDeps, 'burstConfetti' | 'buzz' | 'tourRecord' | 'recordProfileGame' | 'saveStreak' | 'replay'>): void {
   const s = app.session, blobs = s.match.blobs, hud = s.hud;
   if (s.mode === 'online') s.replayRecorder = null;
-  if (s.replayRecorder) { const doc = s.replayRecorder.finish(s.match); s.replayRecorder = null; deps.replay?.save(doc); }
+  if (s.replayRecorder) {
+    const recorder = s.replayRecorder; s.replayRecorder = null;
+    try { deps.replay?.save(recorder.finish(s.match)); }
+    catch (error) { replayFailed(s, error); }
+  }
   const who = nameOf(app, idx).toUpperCase();
   const txt = t('hud.gameWin', { name: who });
   showZoom(hud, txt, blobs[idx].color, true, who);
@@ -200,6 +205,12 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: Pick<Se
     if (idx === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
     deps.saveStreak(s.level, st);
   }
+}
+
+/** Recording is optional: a failed replay must never interrupt the match or its awards. */
+function replayFailed(session: Session, error: unknown): void {
+  session.replayRecorder = null;
+  console.warn('Replay recording failed', error);
 }
 
 export interface TickDeps {
@@ -220,7 +231,8 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
-    app.session.replayRecorder?.record(inputs, events, match);
+    try { app.session.replayRecorder?.record(inputs, events, match); }
+    catch (error) { replayFailed(app.session, error); }
     handleSimEvents(events, deps.sinks);
   }
   syncSetAnnouncement(hud, R.setBreakTicks(rules(app.session)), match.timer);

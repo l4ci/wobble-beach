@@ -48,7 +48,12 @@ function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
     onGameOver: winner => gameOver(app, winner, s.match.stats, deps), onNextSet: noop,
     onMatchRestarted: () => onMatchRestarted(app, deps), onTournamentDue: noop,
   };
-  const controls = vi.fn(() => [mode === 'tournament' ? { ...idle, dragX: s.match.ball.x - 35, jump: true } : idle, idle] as const);
+  // A held touch position changes only every 30 ticks, keeping this checksum fixture below the storage cap.
+  let dragX = 200;
+  const controls = vi.fn(() => {
+    if (s.match.frame % 30 === 0) dragX = s.match.ball.x - 35;
+    return [mode === 'tournament' ? { ...idle, dragX, jump: true } : idle, idle] as const;
+  });
   const tick = () => tickGame(app, { rng: mathRng, controls, updateDecor: noop, sinks });
   return { app, deps, docs, service, tick, controls };
 }
@@ -118,4 +123,66 @@ it('does not save an unfinished local recording when switching to an online resu
   gameOver(app, 0, app.session.match.stats, deps);
   expect(docs).toHaveLength(0);
   expect(app.session.replayRecorder).toBeNull();
+});
+
+describe('replay failures preserve the match lifecycle', () => {
+  for (const mode of ['bot', 'tournament'] as const) {
+    for (const failure of ['finish', 'save'] as const) it(`keeps ${mode} awards and result effects when ${failure} throws`, () => {
+      const { app, deps, tick } = setup(mode);
+      const error = new Error('Invalid replay data');
+      const warning = vi.spyOn(console, 'warn').mockImplementation(noop);
+      const result = vi.fn(), tournament = vi.fn(), streak = vi.fn(), confetti = vi.fn(), buzz = vi.fn();
+      deps.recordProfileGame = result; deps.tourRecord = tournament; deps.saveStreak = streak;
+      deps.burstConfetti = confetti; deps.buzz = buzz;
+      try {
+        newGame(app, deps);
+        if (failure === 'finish') vi.spyOn(app.session.replayRecorder!, 'finish').mockImplementation(() => { throw error; });
+        else deps.replay!.save = () => { throw error; };
+        expect(() => {
+          for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
+        }).not.toThrow();
+        expect(app.session.match.phase).toBe('over');
+        expect(result).toHaveBeenCalledExactlyOnceWith(expect.any(Number), app.session.match.stats);
+        expect(confetti).toHaveBeenCalledOnce(); expect(buzz).toHaveBeenCalledOnce();
+        expect(app.session.hud.zoomFx).not.toBeNull();
+        if (mode === 'tournament') expect(tournament).toHaveBeenCalledExactlyOnceWith(expect.any(Number), app.session.match.stats);
+        else expect(streak).toHaveBeenCalledExactlyOnceWith(app.session.level, app.session.streaks[app.session.level]);
+        expect(app.session.replayRecorder).toBeNull();
+        expect(warning).toHaveBeenCalledWith(expect.stringContaining('Replay'), error);
+      } finally { vi.restoreAllMocks(); }
+    });
+  }
+
+  it('disables a throwing per-tick recorder and still dispatches the final game events', () => {
+    const { app, deps, tick } = setup('bot'), error = new Error('record failed');
+    const warning = vi.spyOn(console, 'warn').mockImplementation(noop), result = vi.fn();
+    deps.recordProfileGame = result;
+    try {
+      newGame(app, deps);
+      vi.spyOn(app.session.replayRecorder!, 'record').mockImplementation(() => { throw error; });
+      const rng = app.session.localRng;
+      expect(() => tick()).not.toThrow();
+      expect(app.session.replayRecorder).toBeNull();
+      expect(app.session.localRng).toBe(rng);
+      for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
+      expect(result).toHaveBeenCalledOnce();
+      expect(warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Replay'), error);
+    } finally { vi.restoreAllMocks(); }
+  });
+
+  it.each(['start', 'metadata'])('starts a playable seeded match when replay %s throws', failure => {
+    const { app, deps, tick } = setup('bot'), error = new Error('start failed');
+    const warning = vi.spyOn(console, 'warn').mockImplementation(noop);
+    try {
+      if (failure === 'start') vi.spyOn(ReplayRecorder.prototype, 'start').mockImplementation(() => { throw error; });
+      else deps.replay!.meta = () => { throw error; };
+      expect(() => expect(newGame(app, deps)).toBe(true)).not.toThrow();
+      expect(app.session.match.phase).toBe('countdown');
+      expect(app.session.replayRecorder).toBeNull();
+      expect(app.session.localRng).not.toBeNull();
+      expect(warning).toHaveBeenCalledWith(expect.stringContaining('Replay'), error);
+      for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
+      expect(app.session.match.phase).toBe('over');
+    } finally { vi.restoreAllMocks(); }
+  });
 });
