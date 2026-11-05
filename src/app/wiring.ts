@@ -259,7 +259,7 @@ export function wire(): Wired {
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   let replayLoading = false;
   const uiCtx: UiContext = {
-    router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), refused: () => replayService.refused, open: doc => { void openReplay(doc); } },
+    router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
     replayViewer: {
       get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
       toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },

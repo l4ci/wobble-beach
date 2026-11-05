@@ -14,7 +14,7 @@ import type { ItemSlot } from '../data/items';
 import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
-import type { ReplayDoc } from '../storage/replay-codec';
+import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { RuleInputs } from '../config/rules';
 
 /**
@@ -272,7 +272,7 @@ export interface ReplayViewerUi {
 }
 export interface UiContext {
   replayViewer?: ReplayViewerUi;
-  replays: { list(): readonly ReplayDoc[]; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
+  replays: { list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };
   admin?: AdminUi;
   account?: AccountUi;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */
