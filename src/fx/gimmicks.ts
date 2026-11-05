@@ -1,4 +1,5 @@
 import { W } from '../config/constants';
+import type { SeasonId } from '../data/seasons';
 import type { Rng } from '../sim/rng';
 import type { Curve, Point } from './gimmick-geometry';
 import type { FxFlags } from '../config/types';
@@ -32,7 +33,16 @@ interface GimmickFields {
   dolphin: { v: number; jumps: number };
   whale: Record<never, never>;
   castle: { fall: number };
+  pumpkins: Record<never, never>;
   seal: { snort: number };
+  fireworks: Record<never, never>;
+  heartBirds: { v: number };
+  rainbow: Record<never, never>;
+  fireflies: Record<never, never>;
+  santa: { v: number };
+  partyCrab: { v: number };
+  bunny: { v: number };
+  snowman: Record<never, never>;
 }
 export type GimmickType = keyof GimmickFields;
 export type Gimmick = { [K in GimmickType]: GimmickBase & { type: K } & GimmickFields[K] }[GimmickType];
@@ -43,6 +53,8 @@ export interface GimmickEnv {
   view: { x0: number; x1: number; y0: number };
   /** Nachts ersetzt die Zufallsauswahl Möwen/Schwalben/Reiher durch Fledermäuse und die Schildkröte durch einen Igel. */
   night?: boolean;
+  seasons?: readonly SeasonId[];
+  reducedMotion?: boolean;
 }
 
 export const SAIL_COLORS = ['#ffffff', '#ff5a5a', '#ffd21f', '#2f8cff', '#2ecc71', '#ff8c42'];
@@ -76,9 +88,24 @@ const TRAITS = {
   // Nur nachts (NIGHT_SWAP); nicht im Tag-Pool, sonst änderte sich die Legacy-Auswahl.
   bats: { weight: 0, moving: true, layer: 'sky' },
   hedgehog: { weight: 0, moving: true, layer: 'sand' },
+  pumpkins: { weight: 0, moving: false, layer: 'sand' },
+  fireworks: { weight: 0, moving: false, layer: 'sky' },
+  heartBirds: { weight: 0, moving: true, layer: 'sky' },
+  rainbow: { weight: 0, moving: false, layer: 'sky' },
+  fireflies: { weight: 0, moving: false, layer: 'sky' },
+  santa: { weight: 0, moving: true, layer: 'sky' },
+  partyCrab: { weight: 0, moving: true, layer: 'sand' },
+  bunny: { weight: 0, moving: true, layer: 'sand' },
+  snowman: { weight: 0, moving: false, layer: 'sand' },
 } as const satisfies Record<GimmickType, { weight: number; moving: boolean; layer: GimmickLayer }>;
 /** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */
 const NIGHT_SWAP: Partial<Record<GimmickType, GimmickType>> = { gulls: 'bats', swallows: 'bats', heron: 'bats', turtle: 'hedgehog' };
+/** Applied after the night swap without drawing another random value. Forced spawns bypass both tables. */
+export const SEASON_SWAP: Record<SeasonId, Partial<Record<GimmickType, GimmickType>>> = {
+  newYear: { rocket: 'fireworks', crab: 'partyCrab' }, valentine: { gulls: 'heartBirds' },
+  stPatrick: { kite: 'rainbow' }, easter: { turtle: 'bunny' }, midsummer: { bats: 'fireflies' },
+  halloween: { castle: 'pumpkins', heron: 'bats' }, christmas: { plane: 'santa' }, winter: { seal: 'snowman' },
+};
 type LayerType<L extends GimmickLayer> = { [K in GimmickType]: (typeof TRAITS)[K]['layer'] extends L ? K : never }[GimmickType];
 const SPAWN_POOL = (Object.keys(TRAITS) as GimmickType[]).flatMap(t => Array<GimmickType>(TRAITS[t].weight).fill(t));
 function isMoving(g: Gimmick): g is MovingGimmick { return TRAITS[g.type].moving; }
@@ -89,13 +116,29 @@ export const KITE_COLORS = [['#ff5a5a', '#ffd21f'], ['#2f8cff', '#ffffff'], ['#2
 
 export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: GimmickType): void {
   const drawn = force || SPAWN_POOL[Math.floor(rng.next() * SPAWN_POOL.length)];
-  const t = !force && env.night ? NIGHT_SWAP[drawn] ?? drawn : drawn;
+  const nightType = !force && env.night ? NIGHT_SWAP[drawn] ?? drawn : drawn;
+  let t = nightType;
+  if (!force) {
+    for (const season of env.seasons ?? []) {
+      const swapped = SEASON_SWAP[season][nightType];
+      if (swapped) { t = env.reducedMotion && (swapped === 'fireworks' || swapped === 'fireflies') ? nightType : swapped; break; }
+    }
+  }
   if (st.gimmicks.some(g => g.type === t)) return;    // nicht zweimal dasselbe
   if (!env.fx.sea && needsSea(t)) return;   // ohne Meer keine Wasser-Gimmicks
   const dir = rng.next() < 0.5 ? 1 : -1;
   const base = { type: t, dir, t: 0, x: dir > 0 ? env.view.x0 - 120 : env.view.x1 + 120, done: false };
   let g: Gimmick;
   switch (t) {
+    case 'fireworks':
+    case 'rainbow':
+    case 'fireflies': {
+      const margin = Math.min(60, (env.view.x1 - env.view.x0) / 2);
+      g = { ...base, type: t, x: rnd(rng, env.view.x0 + margin, env.view.x1 - margin), y: rnd(rng, 175, 205) };
+      break;
+    }
+    case 'heartBirds': g = { ...base, type: t, y: rnd(rng, 165, 215), v: rnd(rng, 1, 1.6) }; break;
+    case 'santa': g = { ...base, type: t, y: rnd(rng, 195, 215), v: rnd(rng, 1.1, 1.6) }; break;
     case 'gulls': g = { ...base, type: t, y: rnd(rng, 60, 200), v: rnd(rng, 1.0, 1.6), n: 2 + Math.floor(rng.next() * 3) }; break;
     case 'swallows': g = { ...base, type: t, y: rnd(rng, 90, 260), v: rnd(rng, 2.6, 3.4), n: 4 + Math.floor(rng.next() * 4) }; break;
     case 'heron': g = { ...base, type: t, y: rnd(rng, 110, 230), v: rnd(rng, 0.8, 1.1) }; break;
@@ -108,6 +151,8 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
     case 'row': g = { ...base, type: t, y: 456, v: rnd(rng, 0.25, 0.4), hull: HULL_COLORS[Math.floor(rng.next() * HULL_COLORS.length)] }; break;
     case 'cruise': g = { ...base, type: t, y: 446, v: rnd(rng, 0.18, 0.28), x: dir > 0 ? env.view.x0 - 200 : env.view.x1 + 200 }; break;
     case 'fish': g = { ...base, type: t, x: rnd(rng, 60, W - 60), y: 462 }; break;
+    case 'partyCrab': g = { ...base, type: t, y: rnd(rng, 550, 580), v: rnd(rng, 1.2, 1.8) }; break;
+    case 'bunny': g = { ...base, type: t, y: rnd(rng, 560, 585), v: rnd(rng, 0.7, 1) }; break;
     case 'crab': g = { ...base, type: t, y: rnd(rng, 535, 585), v: rnd(rng, 1.2, 1.8) }; break;
     case 'turtle': g = { ...base, type: t, y: rnd(rng, 530, 580), v: rnd(rng, 0.22, 0.32) }; break;
     case 'bats': g = { ...base, type: t, y: rnd(rng, 80, 230), v: rnd(rng, 1.5, 2.1), n: 3 + Math.floor(rng.next() * 3) }; break;
@@ -117,6 +162,19 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
     case 'dolphin': g = { ...base, type: t, x: dir > 0 ? rnd(rng, 40, 200) : rnd(rng, W - 200, W - 40), y: 458, v: 1.6, jumps: 2 + Math.floor(rng.next() * 2) }; break;
     case 'whale': g = { ...base, type: t, x: rnd(rng, 120, W - 120), y: 444 }; break;
     case 'castle': g = { ...base, type: t, x: rng.next() < 0.5 ? rnd(rng, 70, 300) : rnd(rng, 500, 730), y: rnd(rng, 560, 590), fall: 0 }; break;
+    case 'pumpkins': {
+      // Keep castle's side/position draws and bands; clamp only seasonal decor to the visible sand.
+      const x = rng.next() < 0.5 ? rnd(rng, 70, 300) : rnd(rng, 500, 730);
+      const margin = Math.min(40, Math.max(0, (env.view.x1 - env.view.x0) / 2));
+      g = { ...base, type: t, x: Math.max(env.view.x0 + margin, Math.min(env.view.x1 - margin, x)), y: rnd(rng, 560, 590) };
+      break;
+    }
+    case 'snowman': {
+      const x = rng.next() < 0.5 ? rnd(rng, 80, 300) : rnd(rng, 500, 720);
+      const margin = Math.min(35, Math.max(0, (env.view.x1 - env.view.x0) / 2));
+      g = { ...base, type: t, x: Math.max(env.view.x0 + margin, Math.min(env.view.x1 - margin, x)), y: rnd(rng, 580, 590) };
+      break;
+    }
     case 'seal': g = { ...base, type: t, x: rng.next() < 0.5 ? rnd(rng, 80, 300) : rnd(rng, 500, 720), y: rnd(rng, 565, 590), snort: 0 }; g.dir = g.x < W / 2 ? 1 : -1; break;
   }
   st.gimmicks.push(g);
@@ -176,6 +234,7 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
       if (g.type === 'rocket' && g.y < view.y0 - 80) g.done = true;
       if (g.x < view.x0 - 220 || g.x > view.x1 + 220) g.done = true;
     }
+    if ((g.type === 'fireworks' || g.type === 'rainbow' || g.type === 'fireflies') && g.t > 60 * 20) g.done = true;
     if (g.type === 'fish') { if (g.t > 70) g.done = true; if (g.t === 2 || g.t === 62) spawnSplash(st, rng, fx.particles, g.x, 462); }
     if (g.type === 'worm') { if (g.t > 240) g.done = true; }
     if (g.type === 'whale') { if (g.t > 60 && g.t < 110 && g.t % 2 === 0 && fx.particles) whaleBlowParticle(st, rng, g.x, g.y); if (g.t > 260) g.done = true; }
@@ -183,6 +242,7 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
       if (g.fall > 0 && g.fall < 40) g.fall++;
       if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
     }
+    if ((g.type === 'pumpkins' || g.type === 'snowman') && g.t > 60 * 50) g.done = true;
     if (g.type === 'seal') {
       if (g.snort > 0) g.snort--;
       // Schnauf-Partikel im Tick (60 Hz), nicht beim Zeichnen: unabhängig von der Bildrate.

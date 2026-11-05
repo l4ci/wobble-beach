@@ -8,6 +8,7 @@ import { resetCamera, stepCamera } from '../game/camera';
 import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import { COLORS, type ColorName } from '../data/colors';
 import { visibleFeatures, shownDaytime } from '../profile/features';
 import { mathRng, type Rng } from '../sim/rng';
@@ -31,6 +32,9 @@ export interface FrameDeps {
   rng?: Rng;
   /** Shared runtime cosmetic source, independent of simulation and initialization fixtures. */
   fxRng?: Rng;
+  /** Device-local cosmetic calendar, supplied only by the app boundary. */
+  seasons?(): readonly SeasonId[];
+  reducedMotion?(): boolean;
   /** Sichtbarer Screen (oder undefined im Match). */
   visibleScreen(): string | null;
   /** Local onboarding draft, read only while its screen is visible. */
@@ -85,7 +89,7 @@ export function createFrame(d: FrameDeps) {
       rng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
         updateClouds(CLOUDS, fxRng, view);
-        updateGimmicks(fxState, fxRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))) });
+        updateGimmicks(fxState, fxRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false });
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces });
       },

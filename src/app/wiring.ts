@@ -81,6 +81,7 @@ import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
+import { activeSeasons, type SeasonId } from '../data/seasons';
 import { createFxRng } from './fx-rng';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
 import { createScreenNav, createSetPurist, createTiltDenied, createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from './screen-actions';
@@ -100,6 +101,16 @@ export interface Wired {
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
 export function wire(): Wired {
   const fxRng = createFxRng();
+  let calendarSeasons: readonly SeasonId[] = [];
+  let seasonPin: readonly SeasonId[] | undefined;
+  const seasons = () => seasonPin ?? calendarSeasons;
+  const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = () => reducedMotionQuery.matches;
+  function refreshSeasons(): void {
+    const date = new Date();
+    calendarSeasons = activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  }
+  refreshSeasons();
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
   let accountReady = false;
@@ -173,7 +184,7 @@ export function wire(): Wired {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
-    onNextSet: () => { G.pickSetDaytime(app, mathRng); },
+    onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
   };
@@ -184,9 +195,9 @@ export function wire(): Wired {
   let netProfile: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
   installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
-    spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))) }, type);
+    spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: seasons(), reducedMotion: reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, id => { seasonPin = id === null ? [] : [id]; }), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
@@ -405,6 +416,7 @@ export function wire(): Wired {
   updateSettingsUi = settingsUi.update;
   updateSettingsUi();
   const frame = createFrame({
+    seasons, reducedMotion,
     hudObstruction: appControls.bounds, compactDesktop: readCompactDesktop,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
