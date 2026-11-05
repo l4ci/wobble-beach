@@ -124,7 +124,7 @@ it('draws the online preview world and the confirmed score through the real rend
   const channel = handChannel();
   startOnline(app, { side: 0, channel, build: 'test', result: {
     seed: 42, maxPredictionTicks: 8, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
-    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] } }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] } }],
+    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null }],
   } });
   const match = app.session.match;
   match.phase = 'play'; Object.assign(match.ball, { x: 400, y: 100, vx: 2, vy: -2 });
@@ -226,6 +226,46 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
   expect(run(3, true), 'render frequency must not change simulation or rewards').toEqual(ordinary);
 });
 
+function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void): string[] {
+  vi.stubGlobal('Path2D', class { ellipse() {} });
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
+  configure(app);
+  app.session.match.phase = 'play';
+  const texts: string[] = [];
+  const ctx = new Proxy({ canvas: { width: 1000, height: 600 } }, {
+    get(target, key) {
+      if (key in target) return Reflect.get(target, key);
+      if (key === 'fillText') return (t: string) => texts.push(t);
+      if (key === 'measureText') return (text: string) => ({ width: text.length });
+      if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
+      return () => {};
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  const frame = createFrame({ app, ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
+  frame.draw();
+  return texts;
+}
+const onlineWithMeta = (app: ReturnType<typeof createAppState>) => startOnline(app, { side: 0, channel: handChannel(), build: 'test', result: {
+  seed: 42, maxPredictionTicks: 8, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+  cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'FR', level: 9 }],
+} });
+
+it('HUD draws flag, name and level for both humans; Purist drops only the level', () => {
+  expect(labelTexts(onlineWithMeta)).toEqual(expect.arrayContaining(['🇩🇪 A (Lv 4)', '🇫🇷 B (Lv 9)']));
+  const purist = labelTexts(app => { onlineWithMeta(app); app.session.purist = true; });
+  expect(purist).toEqual(expect.arrayContaining(['🇩🇪 A', '🇫🇷 B']));
+  expect(purist.some(t => t.includes('Lv'))).toBe(false);
+});
+
+it('HUD draws the robot and difficulty for a bot, with Purist on or off', () => {
+  for (const purist of [false, true]) {
+    const texts = labelTexts(app => { app.session.mode = 'bot'; app.session.level = 2; app.session.purist = purist; app.session.playerLevels = [5, null]; app.session.playerCountries = ['AT', null]; });
+    expect(texts).toContain('🤖 B (Schwer)');
+    expect(texts).toContain(purist ? '🇦🇹 A' : '🇦🇹 A (Lv 5)');
+  }
+});
+
 it('presents the isolated replay with recorded names, skins, faces, ball and HUD; no live progression or input', async () => {
   const { ReplayPlayer } = await import('../../../src/game/replay-player');
   const { replayFixture } = await import('../../support/replay-fixture');
@@ -256,7 +296,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
   expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
   expect(forbidden).not.toHaveBeenCalled(); expect(sample).not.toHaveBeenCalled(); expect(sound).toHaveBeenCalled();
-  expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('SUNNY'))).toBe(true);
+  expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('Sunny'))).toBe(true);
   expect(calls.some(c => c.method === 'translate' && c.args[0] === player.match.ball.x && c.args[1] === player.match.ball.y)).toBe(true);
   expect({ match: app.session.match, stats: app.session.stats, profile: app.session.profile, streaks: app.session.streaks }).toEqual(before);
 });

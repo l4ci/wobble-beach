@@ -163,7 +163,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.matchIdentity++;
   s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
-  for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; }
+  for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null];
   newGameFx(app, deps);
   pickSetDaytime(app, deps.rng);
