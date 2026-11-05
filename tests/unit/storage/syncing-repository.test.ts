@@ -2126,7 +2126,32 @@ describe('SyncingRepository link-join union', () => {
     expect(merged.games).toBe(9);
     expect(merged.linkJoins).toEqual(['x', 'y', 'z']);
     expect((transport.server.get('stats:p1')!.body as { linkJoins: string[] }).linkJoins).toEqual(['x', 'y', 'z']);
-    expect(env.now).toBeGreaterThan(0);
+    expect(transport.server.get('stats:p1')!.updatedAt).toBeGreaterThan(500); // the union push with its proof was accepted
+  });
+
+  it('the same joins in another order are plain last write wins: no union write, no push', async () => {
+    const { repo, inner, transport, env, dirty } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', withJoins(1, ['x', 'y']));
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: withJoins(7, ['y', 'x']), updatedAt: env.now + 5000 });
+    await repo.start();
+    const stat = await repo.loadStats('p1');
+    expect(stat.games).toBe(7);
+    expect(stat.linkJoins).toEqual(['y', 'x']); // the winner's order, not rewritten
+    expect(transport.server.get('stats:p1')!.updatedAt).toBe(env.now + 5000);
+    expect(dirty()).toEqual([]);
+  });
+
+  it('disjoint join sets union, older first', async () => {
+    const { repo, inner, transport, env } = setup();
+    await inner.saveProfiles([profile('p1')], 'p1');
+    await repo.saveStats('p1', withJoins(1, ['a', 'b']));
+    await repo.flush();
+    transport.put({ key: 'stats:p1', body: withJoins(2, ['c', 'd']), updatedAt: env.now + 5000 });
+    await repo.start();
+    expect((await repo.loadStats('p1')).linkJoins).toEqual(['a', 'b', 'c', 'd']);
+    expect((transport.server.get('stats:p1')!.body as { linkJoins: string[] }).linkJoins).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('caps the union at 16 and drops the oldest', async () => {

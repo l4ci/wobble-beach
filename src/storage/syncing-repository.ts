@@ -650,14 +650,15 @@ export class SyncingRepository implements SaveRepository {
 
   /**
    * Stats documents merge last-write-wins except `linkJoins`, a set the invite achievement counts: both devices' hashes
-   * survive. Returns the winner's body with the unioned set when that adds to the winner's set, else null (plain LWW).
+   * survive. Returns the winner's body with the unioned set when the loser holds a hash the winner lacks, else null (plain LWW; order alone never writes).
    */
   private unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
     if (!server.key.startsWith('stats:') || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
     const theirs = normStats(server.body), mine = normStats(local.body);
     const [winner, loser] = serverWins ? [theirs, mine] : [mine, theirs];
     const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
-    if (merged.length === (winner.linkJoins?.length ?? 0) && merged.every((h, i) => h === winner.linkJoins![i])) return null;
+    const known = new Set(winner.linkJoins);
+    if (!merged.some(h => !known.has(h))) return null; // same set in any order, or a subset: plain last write wins, no write
     return { ...winner, linkJoins: merged };
   }
 

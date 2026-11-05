@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACH } from '../../../src/data/achievements';
 import { achTier } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
-import { LINK_JOIN_CAP, recordLinkJoin } from '../../../src/profile/stats';
+import { LINK_JOIN_CAP, mergeLinkJoins, recordLinkJoin } from '../../../src/profile/stats';
 
 const invites = ACH.find(a => a.id === 'invites')!;
 
@@ -26,5 +26,25 @@ describe('recordLinkJoin', () => {
     expect(achTier(invites, st)).toBe(0);
     recordLinkJoin(st, 'h4');
     expect(achTier(invites, st)).toBe(1);
+  });
+});
+
+describe('mergeLinkJoins', () => {
+  const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `h${from + i}`);
+
+  it('puts the older set first and keeps a repeat at its first position', () => {
+    expect(mergeLinkJoins(['a', 'b'], ['b', 'c'])).toEqual(['a', 'b', 'c']);
+    expect(mergeLinkJoins(['b', 'a'], ['a', 'b'])).toEqual(['b', 'a']);
+  });
+
+  it('treats undefined sets as empty', () => {
+    expect(mergeLinkJoins(undefined, undefined)).toEqual([]);
+    expect(mergeLinkJoins(undefined, ['a'])).toEqual(['a']);
+    expect(mergeLinkJoins(['a'], undefined)).toEqual(['a']);
+  });
+
+  it('keeps exactly 16 and drops the oldest at 17', () => {
+    expect(mergeLinkJoins(ids(10), ids(6, 10))).toEqual(ids(16));
+    expect(mergeLinkJoins(ids(10), ids(7, 10))).toEqual(ids(17).slice(1));
   });
 });
