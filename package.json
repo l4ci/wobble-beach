@@ -14,6 +14,7 @@
     "build:cloud": "VITE_API_ORIGIN=/api vite build --outDir dist-cloud",
     "test:visual": "pnpm build && pnpm build:cloud && playwright test",
     "test:visual:refs": "pnpm build && pnpm build:cloud && UPDATE_REFS=1 playwright test",
+    "test:accounts": "VITE_API_ORIGIN=/api vite build --config tests/accounts/vite.config.ts && ACCOUNT_TEST_BUILD=tests/visual/__out__/accounts playwright test -c tests/accounts/playwright.config.ts",
     "test:engines": "vite build --config tests/engines/vite.config.ts && playwright test -c tests/engines/playwright.config.ts",
     "gen:docs": "node scripts/gen-docs.mjs",
     "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",

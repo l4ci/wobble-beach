@@ -1,18 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountModel, mountAccount, snapshotTitle } from '../../../src/ui/screens/account';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang } from '../../../src/i18n';
 import type { AccountView, UiContext } from '../../../src/ui/context';
-
-describe('223 optional account entry', () => {
-  it('settings offers the configured account action', () => {
-    const settings = readFileSync('src/ui/screens/settings.ts', 'utf8');
-    expect(settings).toContain('m-settings-account');
-    expect(settings).toContain('ctx.account');
-  });
-});
 
 // Screen behavior uses the same small DOM seam as other screen unit tests.
 
@@ -46,12 +37,11 @@ function context(view: AccountView = guest) {
 }
 
 describe('223 account card', () => {
-  it('opens from settings only when the API is configured, preserving absent-API markup', () => {
+  it('does not inject an account entry into settings, with or without the API', () => {
     for (const enabled of [false, true]) {
       const d = dom(); const c = context({ ...guest, enabled });
       mountSettings(d.root, c.ctx);
-      expect(d.nodes.has('m-settings-account')).toBe(enabled);
-      if (enabled) { d.get('m-settings-account').fire('click'); expect(c.open).toHaveBeenCalledOnce(); }
+      expect(d.nodes.has('m-settings-account')).toBe(false);
     }
   });
   it('reads the session when shown, and confirms only after the user presses the confirm button', () => {
