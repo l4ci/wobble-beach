@@ -1,6 +1,7 @@
 import { openReplayFixture } from './replay-viewer-helpers';
 import type { Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
+import type { SeasonId } from '../../src/data/seasons';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS } from './presets';
 
@@ -20,6 +21,8 @@ export interface Scenario {
   query?: string;
   /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
   daytime?: Daytime;
+  /** Explicitly pinned calendar; omitted seasons disable seasonal selection. */
+  season?: SeasonId;
   /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch). */
   locale?: string;
   run(page: Page): Promise<void>;
@@ -284,6 +287,18 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 1);
     },
   })),
+  {
+    name: 'canvas-play-season-pumpkins', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', season: 'halloween',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => {
+        window.__wbDebug!.spawnGimmick('pumpkins', 570);
+        document.getElementById('ctrlhint')?.remove();
+      });
+      await tick(page, 20);
+    },
+  },
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',

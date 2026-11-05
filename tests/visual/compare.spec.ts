@@ -43,6 +43,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     // Async storage boot must finish before the frozen clock advances.
     await waitForBuildBoot(page, info.timeout);
     await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
+    await page.evaluate((season) => window.__wbDebug!.pinSeason(season), s.season ?? null);
     await page.evaluate(() => window.__tick(5));
     await s.run(page);
     // CSS animations (.fly etc.) must not depend on wall-clock time
