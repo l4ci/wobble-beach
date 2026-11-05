@@ -132,7 +132,7 @@ export function wire(): Wired {
   const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
   const deps: SessionDeps = {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
-    replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { replayService.onMatchEnd(doc); } },
+    replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
