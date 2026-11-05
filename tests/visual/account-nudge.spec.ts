@@ -33,7 +33,6 @@ for (const locale of ['de-DE', 'en-US']) {
     test('eligible guest nudge is polite, unfocused, clickable and persisted @desktop @mobile', async ({ page }, info) => {
       await boot(page);
       const bubble = page.locator('#m-account-nudge');
-      console.log(`nudge measurement: eligible guest bubbles=${await bubble.count()}`);
       await expect(bubble).toBeVisible();
       await expect(page.locator('.account-nudge-live')).toHaveAttribute('aria-live', 'polite');
       await expect(bubble).toHaveRole('button');
