@@ -21,7 +21,6 @@ const CHANGED: Settings = {
   mode: 'tournament',
   playerNames: ['Anna', 'Bob'],
   tourFormat: 'double',
-  ballChoice: 4,
   coopProf: ['p1', 'p2'],
   custom: { ...CUSTOM_DEFAULT, on: true, points: 7 },
 };
@@ -57,7 +56,7 @@ describe('Settings: eine Quelle, Round-Trip collect → encode → decode → ap
     const dst = newApp(); const dstAudio: MuteFlag = { muted: false };
     applySettings(dst, loaded!, dstAudio);
     expect(collectSettings(dst, dstAudio)).toEqual(CHANGED);
-    expect(dst.session.ballStyle).toBe(4);   // applyBallChoice-Seiteneffekt bleibt
+    expect(dst.session.ballBySide).toEqual(['ball:logo', 'ball:logo']); // device settings cannot override equipment
   });
 
   it('apply mutiert devs/fx/playerNames in place (Screens halten die Objekte)', () => {

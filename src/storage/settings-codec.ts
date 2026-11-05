@@ -1,6 +1,6 @@
 import { decodeInputPreferences, emptyInputPreferences } from '../profile/input-selection';
 import { DIFF } from '../config/difficulty';
-import { BALL_STYLE_COUNT, DEFAULT_TILT_SENSITIVITY } from '../config/constants';
+import { DEFAULT_TILT_SENSITIVITY } from '../config/constants';
 import { CUSTOM_DEFAULT, type CustomRules, type GameMode } from '../config/rules';
 import { isLang } from '../i18n';
 import { COLORS } from '../data/colors';
@@ -21,7 +21,6 @@ export function defaultSettings(): Settings {
     mode: 'bot',
     playerNames: ['', ''],
     tourFormat: 'single',
-    ballChoice: 'random',
     coopProf: ['__active', null],
     custom: { ...CUSTOM_DEFAULT },
     accountNudgeLastShown: 0,
@@ -64,7 +63,6 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (Array.isArray(st.coopProf)) out.coopProf = [st.coopProf[0] || null, st.coopProf[1] || null];
   else if (st.coopUseProfile !== false) out.coopProf = ['__active', null];   // migration: old flag -> active profile
   // legacy 2552: coopUseProfile === false assigns nothing, so coopProf keeps its default
-  if (st.ballChoice === 'random' || (Number.isInteger(st.ballChoice) && st.ballChoice >= 0 && st.ballChoice < BALL_STYLE_COUNT)) out.ballChoice = st.ballChoice;
   if (Array.isArray(st.playerNames)) st.playerNames.forEach((n: unknown, i: number) => { if (i < 2 && n) out.playerNames[i] = String(n).slice(0, 18); });
   return out;
 }

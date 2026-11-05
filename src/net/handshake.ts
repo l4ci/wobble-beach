@@ -1,13 +1,13 @@
-import { BALL_STYLE_COUNT } from '../config/constants';
+import { isBallId } from '../config/balls';
 import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
 import type { Channel } from './channel';
 import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 
 /** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
-export interface HandshakeResult { rules: RuleInputs; seed: number; ballStyle: number; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics] }
+export interface HandshakeResult { rules: RuleInputs; seed: number; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics] }
 /** What the guest may look at before the host starts the match. */
-export interface HandshakePreview { rules: RuleInputs; seed: number; ballStyle: number; host: Cosmetics; invite?: string }
+export interface HandshakePreview { rules: RuleInputs; seed: number; host: Cosmetics; invite?: string }
 
 export class HandshakeError extends Error {
   constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
@@ -36,13 +36,13 @@ function parseRules(v: unknown): RuleInputs | null {
   };
 }
 
-/** Shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */
+/** Ball IDs must exist; skin shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */
 export function parseCosmetics(v: unknown): Cosmetics | null {
-  if (!isObj(v) || typeof v.name !== 'string' || typeof v.color !== 'string' || !isObj(v.skin)) return null;
+  if (!isObj(v) || !isBallId(v.ball) || typeof v.name !== 'string' || typeof v.color !== 'string' || !isObj(v.skin)) return null;
   const { id, parts } = v.skin;
   if (v.name.length < 1 || v.name.length > MAX_NAME || v.color.length > MAX_COLOR) return null;
   if (typeof id !== 'string' || id.length > MAX_SKIN_ID || !Array.isArray(parts) || parts.length > MAX_PARTS || !parts.every(p => typeof p === 'string')) return null;
-  return { name: v.name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level) };
+  return { ball: v.ball, name: v.name, color: v.color, skin: { id, parts: [...parts as string[]] }, country: parseCountry(v.country), level: parseLevel(v.level) };
 }
 
 /** Optional display metadata degrades to neutral (`XX`/null) instead of rejecting an otherwise valid handshake. Whether the code is in the catalogue is the display layer's call. */
@@ -50,20 +50,19 @@ export const parseCountry = (v: unknown): string => typeof v === 'string' && /^[
 export const parseLevel = (v: unknown): number | null => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
-const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level) });
-const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, ballStyle: p.ballStyle, host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}) });
+const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level) });
+const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}) });
 
 const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;
-const isBallStyle = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < BALL_STYLE_COUNT;
 
 /** The guest's check of a `hello`: version first, then every field. Never throws, whatever arrives. */
 export function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: HandshakePreview } | { ok: false; reason: RejectReason } {
   if (!isObj(msg) || typeof msg.build !== 'string') return { ok: false, reason: 'invalid' };
   if (msg.build !== ownBuild) return { ok: false, reason: 'version' };
   const rules = parseRules(msg.rules), host = parseCosmetics(msg.cosmetics);
-  if (!rules || !host || !isSeed(msg.seed) || !isBallStyle(msg.ballStyle)) return { ok: false, reason: 'invalid' };
+  if (!rules || !host || !isSeed(msg.seed)) return { ok: false, reason: 'invalid' };
   const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
-  return { ok: true, preview: { rules, seed: msg.seed, ballStyle: msg.ballStyle, host, ...(invite !== undefined ? { invite } : {}) } };
+  return { ok: true, preview: { rules, seed: msg.seed, host, ...(invite !== undefined ? { invite } : {}) } };
 }
 
 /** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
@@ -79,8 +78,6 @@ export interface HostOptions {
   build: string;
   rules: RuleInputs;
   seed: number;
-  /** A concrete ball style: the host resolves 'random' before the handshake. */
-  ballStyle: number;
   cosmetics: Cosmetics;
   /** Monotonic milliseconds; injected because `net` owns no clock. */
   now: () => number;
@@ -103,7 +100,7 @@ export interface HandshakeHost {
 export function hostHandshake(o: HostOptions): HandshakeHost {
   const tickMs = o.tickMs ?? 1000 / (60 * speedFactor(o.rules));
   // Everything negotiated is captured once, before `hello` goes out; later changes to `o` cannot split the two sides.
-  const rules = cloneRules(o.rules), seed = o.seed, ballStyle = o.ballStyle, own = cloneCosmetics(o.cosmetics);
+  const rules = cloneRules(o.rules), seed = o.seed, own = cloneCosmetics(o.cosmetics);
   const result = deferred<HandshakeResult>();
   const sentAt = new Map<number, number>();
   const rtts: number[] = [];
@@ -124,12 +121,12 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
       rtts.push(o.now() - sentAt.get(msg.n)!);
       if (rtts.length < PING_COUNT) { ping(); return; }
       const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;
-      ready = { rules: cloneRules(rules), seed, ballStyle, delay: delayFor(median, tickMs), maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest] };
+      ready = { rules: cloneRules(rules), seed, delay: delayFor(median, tickMs), maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest] };
       result.resolve(ready);
     }
   });
 
-  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, ballStyle, cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}) });
+  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}) });
   return {
     result: result.promise,
     linkJoin: () => (ready ? guestLink : null),
@@ -176,7 +173,7 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
     } else if (msg.t === 'start' && accepted) {
       if (!Number.isInteger(msg.delay) || msg.delay < DELAY_MIN || msg.delay > DELAY_MAX || msg.maxPredictionTicks !== 8) { fail('invalid'); return; }
       done = true;
-      started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, ballStyle: accepted.ballStyle, delay: msg.delay, maxPredictionTicks: msg.maxPredictionTicks, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
+      started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, delay: msg.delay, maxPredictionTicks: msg.maxPredictionTicks, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
     } else if (msg.t === 'reject') {
       fail(msg.reason);
     }

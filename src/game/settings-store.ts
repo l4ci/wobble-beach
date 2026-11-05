@@ -1,6 +1,5 @@
 import { defaultSettings } from '../storage/settings-codec';
 import type { Settings } from '../config/types';
-import { applyBallChoice } from './session';
 import type { AppState } from './state';
 
 /** The audio module's mutable flag (audio/context `audio`); passed in to keep game/ free of audio imports. */
@@ -8,7 +7,7 @@ export interface MuteFlag { muted: boolean }
 
 /**
  * Collect/apply walk the field list of `defaultSettings()`. A field lives on the session under its own name;
- * only `muted` (audio module), `tourFormat` (on `tour`) and `ballChoice` (also moves `ballStyle`) are placed elsewhere.
+ * only `muted` (audio module), `tourFormat` (on `tour`) are placed elsewhere.
  */
 const fields = (): (keyof Settings)[] => Object.keys(defaultSettings()) as (keyof Settings)[];
 
@@ -26,7 +25,6 @@ export function applySettings(app: AppState, st: Settings, audio: MuteFlag): voi
     if (k === 'inputPreferences') s[k] = structuredClone(v);
     else if (k === 'muted') audio.muted = st.muted;
     else if (k === 'tourFormat') app.session.tour.format = st.tourFormat;
-    else if (k === 'ballChoice') applyBallChoice(app, st.ballChoice);   // 'random' lässt ballStyle unberührt
     else if (Array.isArray(v)) (s[k] as unknown[]).splice(0, v.length, ...v);   // devs, playerNames, coopProf: Objekte bleiben erhalten
     else if (typeof v === 'object' && v !== null) Object.assign(s[k] as object, v);   // fx, custom
     else s[k] = v;

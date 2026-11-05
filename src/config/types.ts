@@ -1,4 +1,4 @@
-import type { BallId } from '../data/balls';
+import type { BallId } from './balls';
 import type { ColorName } from '../data/colors';
 import type { CustomRules, GameMode } from './rules';
 import type { Lang } from '../i18n';
@@ -43,7 +43,6 @@ export interface Settings {
   mode: GameMode;
   playerNames: [string, string];
   tourFormat: 'single' | 'double';
-  ballChoice: number | 'random';
   coopProf: [ProfileRef, ProfileRef];
   custom: CustomRules;
 }

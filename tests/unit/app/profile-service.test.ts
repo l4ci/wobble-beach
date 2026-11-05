@@ -648,3 +648,40 @@ describe('273 ball equipment authority', () => {
     expect(S.profile).toMatchObject({ id: old.id, ball: 'ball:donut' });
   });
 });
+
+it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reversed participant profiles, independent of the active profile', mode => {
+  S.profiles = []; S.profile = null; S.stats = {};
+  S.mode = 'bot'; S.match.phase = 'menu';
+  const create = (name: string, color: 'Blau' | 'Pink') => createProfile({ name, color, inputs: ['wasd'], explicitInputs: false, country: 'DE' });
+  const white = create('White', 'Blau');
+  S.stats[white.id].gold = 100;
+  buyItem('ball:white'); profileActions.equip('ball:white');
+  const swirl = create('Swirl', 'Pink');
+  S.stats[swirl.id].gold = 100;
+  buyItem('ball:swirl'); profileActions.equip('ball:swirl');
+  const unrelated = create('Active', 'Blau');
+  expect(unrelated.ball).toBe('ball:logo');
+
+  S.mode = mode; S.devs = ['wasd', 'arrows'];
+  if (mode === 'tournament') {
+    tour.players = [
+      { name: white.name, color: white.color, device: 'wasd', profileId: white.id, stats: newPlayerStats() },
+      { name: swirl.name, color: swirl.color, device: 'arrows', profileId: swirl.id, stats: newPlayerStats() },
+    ];
+    startRun(tour, seededRng(273));
+    nextMatch(tour);
+  }
+  const deps = { rng: seededRng(273), ballStyleCount: 15, profileOf: profileService.profileAt };
+  for (const participants of [[white, swirl], [swirl, white]] as const) {
+    if (mode === '2p') S.coopProf = [participants[0].id, participants[1].id];
+    else {
+      tour.cur!.a = tour.players.find(p => p.profileId === participants[0].id)!;
+      tour.cur!.b = tour.players.find(p => p.profileId === participants[1].id)!;
+    }
+    expect(profileService.profileAt(0)).toBe(participants[0]);
+    expect(profileService.profileAt(1)).toBe(participants[1]);
+    expect(newGame(app, deps)).toBe(true);
+    expect(S.ballBySide).toEqual(participants.map(p => p.ball));
+    expect(S.profile).toBe(unrelated);
+  }
+});
