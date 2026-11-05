@@ -1,8 +1,10 @@
+import { ballById } from '../../data/balls';
+import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { $, esc, replay } from '../dom';
 import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
-import { itemById } from '../../data/items';
+import { cosmeticById } from '../../data/items';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -59,6 +61,8 @@ export const variantName = (v: string): string => known(`screens.variant.${v}`, 
 
 /** Anzeigename eines Items ("Kappe", "Kappe (Rot)"). */
 export function itemLabel(id: string): string {
+  const ball = ballById(id);
+  if (ball) return t(`ball.${ball.style}` as TextKey);
   const [part, variant] = id.split(':');
   const base = partName(part), v = variant ? variantName(variant) : null;
   return v ? `${base} (${v})` : base;
@@ -84,15 +88,17 @@ export function mountShop(root: HTMLElement, ctx: UiContext): ShopHandle {
     $('shop-gold').textContent = String(st.gold);
     $('shop-grid').innerHTML = shopItems().map(item => {
       const status = buyStatus(p, st, item.id), b = shopButton(status);
-      const ic = PART_ICON[item.part] ?? '❓';
-      const tint = item.tint ? ` style="background:${item.tint.fill};border-color:${item.tint.edge}"` : '';
+      const ball = ballById(item.id);
+      const body = 'slot' in item ? item : null;
+      const ic = ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : PART_ICON[body!.part] ?? '❓';
+      const tint = body?.tint ? ` style="background:${body.tint.fill};border-color:${body.tint.edge}"` : '';
       return `<div class="shopitem${status.kind === 'owned' ? ' owned' : ''}"><span class="ic"${tint}>${ic}</span><b>${esc(itemLabel(item.id))}</b><small>${t('screens.common.gold', { n: item.price })}</small>` +
         `<button data-buy="${esc(item.id)}"${b.disabled ? ' disabled' : ''}>${esc(b.label)}</button></div>`;
     }).join('');
   }
   $('shop-grid').addEventListener('click', e => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('button[data-buy]')?.dataset.buy;
-    if (!id || !itemById(id)) return;
+    if (!id || !cosmeticById(id)) return;
     ctx.actions.buyItem(id); render();
   });
   $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
