@@ -191,3 +191,46 @@ test('stick jump with floating controls starts the stick on the right half (#345
   expect(Math.abs(box.x + box.width / 2 - w * 0.75)).toBeLessThan(5);
   await pointer(page, 'pointerup', w * 0.75, h / 2);
 });
+
+for (const touchFixed of [true, false]) test(`solo stick jump ignores taps and extra fingers (fixed=${touchFixed}) (#429) @mobile`, async ({ page }) => {
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await startMatch(page, 'stick', { touchFixed, touchAutoHide: true });
+  await page.evaluate(() => window.__tick(200));
+  await expect(page.locator('#help .touch')).toContainText('Unten überall');
+  await expect(page.locator('#help .touch')).toContainText('Nur Stick nach oben');
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const x = w * 0.75, y = h * 0.8;
+  const ground = await page.evaluate(() => window.__wbDebug!.online.blobY(0));
+
+  // A native right-side tap must neither jump nor leave a held input behind.
+  await page.touchscreen.tap(x, y);
+  await page.evaluate(() => window.__tick(5));
+  expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBe(ground);
+  await expect(page.locator('.jumpfx')).toHaveCount(0);
+
+  const stick = page.locator('#stick');
+  await pointer(page, 'pointerdown', x, y);
+  await expect(stick).toHaveClass(/active/);
+  const beforeBox = await stick.boundingBox();
+  const beforeX = await page.evaluate(() => window.__wbDebug!.online.blobX(0));
+  await pointer(page, 'pointermove', x + 35, y);
+  await page.evaluate(() => window.__tick(5));
+  expect(await page.evaluate(() => window.__wbDebug!.online.blobX(0))).toBeGreaterThan(beforeX);
+  expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBe(ground);
+  expect(await stick.boundingBox()).toEqual(beforeBox);
+
+  // The extra finger cannot jump or steal control, even when dragged up.
+  for (const [type, cy] of [['pointerdown', y], ['pointermove', y - 51], ['pointerup', y - 51]] as const) {
+    await page.locator('canvas').first().dispatchEvent(type, {
+      pointerId: 2, pointerType: 'touch', isPrimary: false, clientX: w * 0.25, clientY: cy, bubbles: true,
+    });
+    await page.evaluate(() => window.__tick(1));
+    expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBe(ground);
+  }
+  await expect(page.locator('.jumpfx')).toHaveCount(0);
+  await pointer(page, 'pointermove', x + 35, y - 51);
+  await page.evaluate(() => window.__tick(2));
+  expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBeLessThan(ground);
+  await pointer(page, 'pointerup', x + 35, y - 51);
+  await expect(stick).toBeHidden();
+});
