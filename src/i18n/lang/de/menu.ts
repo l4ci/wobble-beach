@@ -147,7 +147,6 @@ export const deMenu = {
   // Pause
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
-  'menu.pause.setup': 'Match-Setup',
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.giveUp': 'Aufgeben',
   'menu.pause.endGame': 'Spiel beenden',

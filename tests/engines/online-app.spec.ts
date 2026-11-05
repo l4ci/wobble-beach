@@ -721,7 +721,9 @@ test.describe('online duel in the app', () => {
     const [a, b] = await runningMatch(browser);
     await b.page.keyboard.press('Escape');
     await expect(b.page.locator('#m-pause')).toHaveJSProperty('hidden', false);
-    await expect(b.page.locator('#p-setup')).toBeHidden();
+    await expect(b.page.locator('#p-setup')).toHaveCount(0);
+    await expect(b.page.locator('#p-overview')).toContainText('Best of 3');
+    await expect(b.page.locator('#p-overview')).toContainText('Turbo · 1.25×');
     await expect(b.page.locator('#p-main')).toHaveText('Aufgeben');
     await expect(a.page.locator('#online-pause')).toContainText('Gegner pausiert (Menü)');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');

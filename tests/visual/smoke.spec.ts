@@ -558,12 +558,16 @@ for (const available of [true, false]) {
     await page.click('#t-players > .slot.add');
     await page.click('#t-start');
     await expect(tiltSlider(page)).toHaveCount(0);
+    for (const side of [0, 1]) await page.locator(`#t-dev-${side}`).getByRole('button', { name: /Touch/ }).click();
     await page.click('#t-go');
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
-    await page.click('#p-setup');
-    await shown(page, '#m-step2');
     await expect(tiltSlider(page)).toHaveCount(0);
+    await page.click('#settings-button');
+    await shown(page, '#m-settings');
+    await expect(tiltSlider(page)).toHaveCount(0);
+    if (available) await page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ }).click();
+    await check('8');
     expect(errors).toEqual([]);
   });
 }
