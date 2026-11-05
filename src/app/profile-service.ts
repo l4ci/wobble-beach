@@ -198,6 +198,11 @@ export function recordProfileForfeit(winIdx: number): void {
 }
 
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
+  if (S.mode === 'bots') {
+    if (S.profile) mutateStats(S.profile, false, st => { st.botWatchSeconds += match.playSeconds; });
+    S.lastAwards = [null, null];
+    return;
+  }
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]) : [null, null];

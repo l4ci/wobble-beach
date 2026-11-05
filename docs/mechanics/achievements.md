@@ -2,7 +2,7 @@
 
 # Erfolge
 
-24 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
+25 Erfolge mit Stufen. Jede Stufe hat eine Schwelle und einen Titel. Versteckte Erfolge erscheinen erst nach dem Freischalten.
 
 | Erfolg | Versteckt | Stufe | Schwelle | Titel |
 | --- | --- | --- | --- | --- |
@@ -68,3 +68,6 @@
 | ⏱ Spielzeit | nein | 1 | 1 h 0 min | Eine Stunde Sand |
 |  |  | 2 | 5 h 0 min | Strandurlaub |
 |  |  | 3 | 24 h 0 min | Ein ganzer Tag |
+| 📺 Screensaver | nein | 1 | 10 min | Zuschauerplatz |
+|  |  | 2 | 30 min | Stammzuschauer |
+|  |  | 3 | 1 h 0 min | Bildschirmschoner |

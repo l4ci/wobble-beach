@@ -3,6 +3,14 @@ import { decodeStats, encodeStats } from '../../../src/storage/stats-codec';
 import { newProfileStats } from '../../../src/profile/model';
 
 describe('stats codec', () => {
+  it('defaults old saves to zero watched seconds and preserves fractional watching time', () => {
+    expect(decodeStats('{"games":4}')).toMatchObject({ botWatchSeconds: 0 });
+    const st = Object.assign(newProfileStats(), { botWatchSeconds: 599.75 });
+    expect(decodeStats(encodeStats(st))).toEqual(st);
+    for (const botWatchSeconds of [-1, null, '600', Number.MAX_VALUE * 2]) {
+      expect(decodeStats(JSON.stringify({ botWatchSeconds }))).toMatchObject({ botWatchSeconds: 0 });
+    }
+  });
   it('absent, corrupt and non-object input yield defaults', () => {
     for (const raw of [null, '', '{bad', 'null', '5', '"x"', '[1]']) expect(decodeStats(raw), String(raw)).toEqual(newProfileStats());
   });

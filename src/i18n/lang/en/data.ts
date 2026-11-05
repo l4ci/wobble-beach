@@ -71,6 +71,7 @@ export const enData = {
   'ach.zero.name': 'Lost a game to zero', 'ach.zero.t0': 'Character Building',
   'ach.credits.name': 'Read the credits', 'ach.credits.t0': 'Credits Watcher',
   'ach.time.name': 'Play time', 'ach.time.t0': 'One Hour of Sand', 'ach.time.t1': 'Beach Holiday', 'ach.time.t2': 'A Whole Day',
+  'ach.screensaver.name': 'Screensaver', 'ach.screensaver.t0': 'Spectator Seat', 'ach.screensaver.t1': 'Regular Viewer', 'ach.screensaver.t2': 'Screensaver',
   'color.Orange': 'Orange', 'color.Blau': 'Blue', 'color.Grün': 'Green', 'color.Pink': 'Pink', 'color.Gelb': 'Yellow', 'color.Lila': 'Purple', 'color.Rot': 'Red', 'color.Türkis': 'Turquoise', 'color.Weiß': 'White',
   'color.Hellblau': 'Light blue', 'color.Mint': 'Mint', 'color.Rosa': 'Rose', 'color.Koralle': 'Coral', 'color.Gold': 'Gold', 'color.Dunkelgrün': 'Dark green', 'color.Oliv': 'Olive', 'color.Navy': 'Navy', 'color.Beere': 'Berry', 'color.Braun': 'Brown', 'color.Grau': 'Gray', 'color.Schwarz': 'Black',
 } as const satisfies Record<keyof typeof deData, Msg>;

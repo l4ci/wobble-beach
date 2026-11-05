@@ -6,6 +6,19 @@ import { newProfileStats } from '../../../src/profile/model';
 const def = (id: string) => ACH.find(a => a.id === id)!;
 
 describe('achTier', () => {
+  it('Screensaver reaches exactly three tiers at 10, 30 and 60 watched minutes', () => {
+    const a = ACH.find(a => a.id === 'screensaver');
+    expect(a).toBeDefined();
+    if (!a) return;
+    expect(a.tiers.map(([seconds]) => seconds / 60)).toEqual([10, 30, 60]);
+    for (const [botWatchSeconds, tier] of [[0, 0], [599.9, 0], [600, 1], [1799.9, 1], [1800, 2], [3599.9, 2], [3600, 3], [7200, 3]]) {
+      expect(achTier(a, Object.assign(newProfileStats(), { botWatchSeconds }))).toBe(tier);
+    }
+    const before = achTiers(newProfileStats());
+    const unlocked = unlocksBetween(before, Object.assign(newProfileStats(), { botWatchSeconds: 3600 }), 'Ann', false);
+    expect(unlocked.map(u => u.sub)).toEqual(['Screensaver · 10 min', 'Screensaver · 30 min', 'Screensaver · 1 h 0 min']);
+  });
+
   it('returns highest reached tier', () => {
     const st = newProfileStats();
     expect(achTier(def('games'), st)).toBe(0);

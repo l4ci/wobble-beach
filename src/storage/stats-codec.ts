@@ -8,6 +8,7 @@ function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Numbe
 export function normStats(raw: unknown): ProfileStats {
   const st = raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.assign(newProfileStats(), raw) : newProfileStats();
   st.gold = wholeNonNeg(st.gold); st.xp = wholeNonNeg(st.xp);
+  if (typeof st.botWatchSeconds !== 'number' || !Number.isFinite(st.botWatchSeconds) || st.botWatchSeconds < 0) st.botWatchSeconds = 0;
   return st;
 }
 

@@ -41,12 +41,75 @@ import { encodeStats } from '../../../src/storage/stats-codec';
 import { defaultSettings } from '../../../src/storage/settings-codec';
 import { applySettings } from '../../../src/game/settings-store';
 import type { MatchStats } from '../../../src/sim/types';
+import { achTiers } from '../../../src/profile/achievements';
+import { matchConfig, gameOver } from '../../../src/game/session';
+import { stepMatch } from '../../../src/sim/match';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
 /** Lets the 600 ms toast timers run. */
 const afterToasts = () => vi.advanceTimersByTimeAsync(700);
 
 afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('Screensaver watching through the host path', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
+  const viewer = (name: string) => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+  const watchedMatch = (seconds: number) => {
+    S.match.playSeconds = seconds;
+    gameOver(app, 0, ST, { burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, saveStreak() {} });
+  };
+
+  it('accumulates finished bot matches for the active viewer only and survives a reload', async () => {
+    const other = viewer('Other'), p = viewer('Viewer');
+    S.mode = 'bots';
+    const before = structuredClone(S.stats[p.id]), otherBefore = structuredClone(S.stats[other.id]);
+    watchedMatch(599.75);
+    expect(S.stats[p.id]).toEqual({ ...before, botWatchSeconds: 599.75 });
+    expect(achTiers(S.stats[p.id]).screensaver).toBe(0);
+    S.stats[p.id] = await repo.loadStats(p.id);
+    watchedMatch(0.25);
+    expect(S.stats[p.id]).toEqual({ ...before, botWatchSeconds: 600 });
+    expect(await repo.loadStats(p.id)).toEqual(S.stats[p.id]);
+    expect(achTiers(S.stats[p.id]).screensaver).toBe(1);
+    expect(S.stats[other.id]).toEqual(otherBefore);
+    expect(S.lastAwards).toEqual([null, null]);
+    await afterToasts();
+    expect(vi.mocked(toast).mock.calls.map(([c]) => c)).toContainEqual(expect.objectContaining({ sub: 'Screensaver · 10 min' }));
+    S.profile = other;
+    watchedMatch(12);
+    expect(await repo.loadStats(other.id)).toMatchObject({ botWatchSeconds: 12, games: 0 });
+    expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: 600 });
+  });
+
+  it('records no watching without a profile or for a human match', async () => {
+    const p = viewer('Player');
+    S.streaks[S.level] = { cur: 0, best: 0 };
+    S.mode = 'bot'; watchedMatch(600);
+    expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: 0, games: 1 });
+    S.mode = 'bots'; S.profile = null;
+    const before = structuredClone(S.stats), save = vi.spyOn(repo, 'saveStats');
+    watchedMatch(600);
+    expect(S.stats).toEqual(before);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('records simulation play time while paused ticks add nothing', async () => {
+    const p = viewer('Paused viewer');
+    S.mode = 'bots'; S.match.playSeconds = 599.75; S.match.phase = 'play'; S.match.hitStop = 0;
+    S.match.ball.x = 400; S.match.ball.y = 100; S.match.ball.vx = 0; S.match.ball.vy = 0;
+    const idle = { axis: 0, left: false, right: false, jump: false, jumpPressed: false, dragX: null };
+    const cfg = matchConfig(app), rng = seededRng(15);
+    stepMatch(S.match, cfg, [idle, idle], rng);
+    const played = S.match.playSeconds;
+    expect(played).toBeCloseTo(599.75 + 1 / 60, 9);
+    S.match.phase = 'paused';
+    for (let n = 0; n < 600; n++) stepMatch(S.match, cfg, [idle, idle], rng);
+    expect(S.match.playSeconds).toBe(played);
+    watchedMatch(played);
+    expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: played });
+    expect(achTiers(S.stats[p.id]).screensaver).toBe(0);
+  });
+});
 
 describe('match end through the host path (profile-service + MemoryRepository)', () => {
   beforeEach(() => {
