@@ -5,12 +5,12 @@ import type { Profile } from '../../../src/config/types';
 import type { DocKey, SyncDoc } from '../../../src/storage/sync-protocol';
 
 const profile: Profile = {
-  id: 'p', name: 'Player', color: 'Orange', device: 'auto', ball: 0, country: 'DE',
-  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+  id: 'p', name: 'Player', color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
+  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
 };
 const identity = {
-  id: 'p', name: 'Player', color: 'Orange', ball: 0, country: 'DE',
-  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'plain', 'cap'],
+  id: 'p', name: 'Player', color: 'Orange', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
+  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
 };
 const doc = (body: unknown, key: DocKey = 'profile:p', updatedAt = 10): SyncDoc => ({ key, body, updatedAt });
 
@@ -118,8 +118,8 @@ describe('sync documents', () => {
   it('normalizes profile and stats bodies through the existing codecs', () => {
     const normalized = validateDoc(doc({ id: 'p', name: 'A'.repeat(30), color: 'nope', junk: 1 }));
     expect(normalized).toEqual(doc({
-      id: 'p', name: 'A'.repeat(18), color: 'Orange', ball: 'random', country: 'DE',
-      skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
+      id: 'p', name: 'A'.repeat(18), color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+      skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
     }));
     expect(validateDoc(normalized!)).toEqual(normalized);
     expect(validateDoc(doc({ games: 3, gold: -2, xp: 4.9, futureCounter: 7 }, 'stats:p'))).toEqual(doc({

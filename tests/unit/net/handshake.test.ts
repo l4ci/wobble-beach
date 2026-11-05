@@ -6,17 +6,17 @@ import { inviteHash } from '../../../src/net/invite';
 import { fakeLink, type FakeLink } from './fake-channel';
 
 const TICK = 1000 / 60;
-const HOST_COS: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, country: 'XX', level: null };
-const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] }, country: 'XX', level: null };
+const HOST_COS: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, ball: 'ball:logo', country: 'XX', level: null };
+const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] }, ball: 'ball:logo', country: 'XX', level: null };
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT, on: true, points: 10, touches: 2 }, turbo: false, setsMode: 3 };
 
 /** One link tick is 50 ms of fake time, so latency 1 means 50 ms each way. */
-function setup(opts: { rules?: RuleInputs; ballStyle?: number; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string } = {}) {
+function setup(opts: { rules?: RuleInputs; ball?: Cosmetics['ball']; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string } = {}) {
   const link: FakeLink = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: opts.duplicate ?? 0, tamper: opts.tamper ? (m, from) => (from === 0 ? opts.tamper!(m) : m) : undefined });
   let clock = 0;
   const sent: NetMsg[] = [];
   const spy = (c: typeof link.ends[0]) => ({ ...c, send: (m: NetMsg) => { sent.push(m); c.send(m); } });
-  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, ballStyle: opts.ballStyle ?? 3, cosmetics: HOST_COS, now: () => clock, tickMs: TICK, invite: opts.invite });
+  const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, cosmetics: { ...HOST_COS, ball: opts.ball ?? HOST_COS.ball }, now: () => clock, tickMs: TICK, invite: opts.invite });
   const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS, linkJoin: opts.guestProfileId ? { profileId: opts.guestProfileId } : undefined });
   const outcome = <T>(p: Promise<T>) => {
     const o: { value?: T; error?: unknown; done: boolean } = { done: false };
@@ -47,20 +47,20 @@ describe('handshake', () => {
     expect(s.started.value).toEqual(s.host_.value);
     expect(s.started.value?.rules).toEqual(rules);
   });
-  it('300 negotiates the logo ball unchanged on both peers', async () => {
-    const s = setup({ ballStyle: 14 });
+  it('273 negotiates distinct balls unchanged in canonical host/guest order', async () => {
+    const s = setup({ ball: 'ball:earth' });
     await s.pump();
-    expect(s.preview.value?.ballStyle).toBe(14);
-    expect(s.host_.value?.ballStyle).toBe(14);
+    expect(s.preview.value?.host.ball).toBe('ball:earth');
+    expect(s.host_.value?.cosmetics.map(c => c.ball)).toEqual(['ball:earth', 'ball:logo']);
     s.host.start(); await s.pump(5);
     expect(s.started.value).toEqual(s.host_.value);
-    expect(s.started.value?.ballStyle).toBe(14);
+    expect(s.started.value?.cosmetics.map(c => c.ball)).toEqual(['ball:earth', 'ball:logo']);
   });
 
   it('AC-1: guest previews host rules before start; both sides end with the same result', async () => {
     const s = setup();
     await s.pump();
-    expect(s.preview.value).toEqual({ rules: RULES, seed: 12345, ballStyle: 3, host: HOST_COS });
+    expect(s.preview.value).toEqual({ rules: RULES, seed: 12345, host: HOST_COS });
     expect(s.started.done).toBe(false);
     expect(s.host_.done).toBe(true);
     s.host.start();
@@ -89,9 +89,8 @@ describe('handshake', () => {
     ['points 1000', m => ({ ...m, rules: { ...m.rules, custom: { ...m.rules.custom, points: 1000 } } })],
     ['40-char name', m => ({ ...m, cosmetics: { ...m.cosmetics, name: 'x'.repeat(40) } })],
     ['parts as number', m => ({ ...m, cosmetics: { ...m.cosmetics, skin: { id: 'bumps', parts: 5 } } })],
-    ['ballStyle 15 (one past the last)', m => ({ ...m, ballStyle: 15 })],
-    ['ballStyle 20', m => ({ ...m, ballStyle: 20 })],
-    ['ballStyle -1', m => ({ ...m, ballStyle: -1 })],
+    ['unknown ball', m => ({ ...m, cosmetics: { ...m.cosmetics, ball: 'ball:unknown' } })],
+    ['missing ball', m => ({ ...m, cosmetics: { ...m.cosmetics, ball: undefined } })],
     ['mode bot', m => ({ ...m, rules: { ...m.rules, mode: 'bot' } })],
   ];
   for (const [label, mutate] of bad) {
@@ -128,7 +127,7 @@ describe('handshake', () => {
 
   it('close() before hello rejects both sides with closed and blocks start', async () => {
     const link = fakeLink({ seed: 1, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
-    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, ballStyle: 0, cosmetics: HOST_COS, now: () => 0, tickMs: TICK });
+    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, cosmetics: HOST_COS, now: () => 0, tickMs: TICK });
     const guest = guestHandshake({ channel: link.ends[1], build: 'aaa', cosmetics: GUEST_COS });
     host.close(); guest.close(); host.close(); guest.close();
     await expect(host.result).rejects.toMatchObject({ reason: 'closed' });
@@ -166,9 +165,9 @@ describe('handshake', () => {
 
   it('results come from the transmitted snapshot, not live inputs or the returned preview', async () => {
     const rules: RuleInputs = { ...RULES, custom: { ...RULES.custom } };
-    const hostCos: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, country: 'XX', level: null };
-    const guestCos: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] }, country: 'XX', level: null };
-    const opts = { channel: undefined as never, build: 'aaa', rules, seed: 12345, ballStyle: 3, cosmetics: hostCos, now: () => clock, tickMs: TICK };
+    const hostCos: Cosmetics = { name: 'Hosti', color: '#ff7a1a', skin: { id: 'bumps', parts: ['hat'] }, ball: 'ball:logo', country: 'XX', level: null };
+    const guestCos: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'stripes', parts: [] }, ball: 'ball:logo', country: 'XX', level: null };
+    const opts = { channel: undefined as never, build: 'aaa', rules, seed: 12345, cosmetics: hostCos, now: () => clock, tickMs: TICK };
     const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
     let clock = 0;
     const host = hostHandshake({ ...opts, channel: link.ends[0] });
@@ -178,9 +177,9 @@ describe('handshake', () => {
     await pump(2);
     const preview = await guest.preview;
     // mutate everything between phases
-    rules.turbo = true; rules.custom.points = 20; opts.seed = 1; opts.ballStyle = 9; hostCos.name = 'Mutant'; hostCos.skin.parts.push('evil');
+    rules.turbo = true; rules.custom.points = 20; opts.seed = 1; hostCos.ball = 'ball:swirl'; hostCos.name = 'Mutant'; hostCos.skin.parts.push('evil');
     guestCos.name = 'Mutant2'; guestCos.skin.parts.push('evil');
-    preview.rules.turbo = true; preview.rules.custom.points = 99; preview.host.skin.parts.push('evil');
+    preview.rules.turbo = true; preview.rules.custom.points = 99; preview.host.skin.parts.push('evil'); preview.host.ball = 'ball:earth'; guestCos.ball = 'ball:panels';
     await pump(40);
     host.start();
     await pump(5);
@@ -188,7 +187,7 @@ describe('handshake', () => {
     expect(g).toEqual(h);
     expect(h.rules).toEqual(RULES);
     expect(h.seed).toBe(12345);
-    expect(h.ballStyle).toBe(3);
+    expect(h.cosmetics[0].ball).toBe('ball:logo');
     expect(h.cosmetics).toEqual([HOST_COS, GUEST_COS]);
   });
 });
@@ -197,7 +196,7 @@ describe('260 negotiated timing budgets', () => {
   it.each([[.75, 2], [1, 3], [1.25, 3], [1.5, 4]])('uses speed %s and caps delay at four ticks', async (speed, expectedDelay) => {
     const link = fakeLink({ seed: 1, minLatency: 1, maxLatency: 1, jitter: 0 }); let now = 0;
     const rules = { ...RULES, custom: { ...RULES.custom, on: true, speed } };
-    const host = hostHandshake({ channel: link.ends[0], build: 'b', rules, seed: 42, ballStyle: 0, cosmetics: HOST_COS, now: () => now });
+    const host = hostHandshake({ channel: link.ends[0], build: 'b', rules, seed: 42, cosmetics: HOST_COS, now: () => now });
     const guest = guestHandshake({ channel: link.ends[1], build: 'b', cosmetics: GUEST_COS });
     for (let n = 0; n < 25; n++) { now += 30; link.advance(); await Promise.resolve(); }
     const result = await host.result;
@@ -229,14 +228,14 @@ describe('display metadata (country, level)', () => {
     const strip = (c: Cosmetics) => { const { country: _c, level: _l, ...rest } = c; return rest; };
     const s = setup({ tamper: m => (m.t === 'hello' ? { ...m, cosmetics: strip(m.cosmetics) as Cosmetics } : m) });
     await s.pump(); s.host.start(); await s.pump(5);
-    expect(s.started.value!.cosmetics[0]).toMatchObject({ country: 'XX', level: null });
+    expect(s.started.value!.cosmetics[0]).toMatchObject({ ball: 'ball:logo', country: 'XX', level: null });
   });
   it('metadata is a snapshot: later mutation of the source does not reach the result', async () => {
-    const hostCos: Cosmetics = { ...HOST_COS, country: 'DE', level: 4 };
+    const hostCos: Cosmetics = { ...HOST_COS, ball: 'ball:earth', country: 'DE', level: 4 };
     const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: 0 });
     let clock = 0;
-    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, ballStyle: 1, cosmetics: hostCos, now: () => clock, tickMs: TICK });
-    const guest = guestHandshake({ channel: link.ends[1], build: 'aaa', cosmetics: { ...GUEST_COS, country: 'FR', level: 9 } });
+    const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: RULES, seed: 1, cosmetics: hostCos, now: () => clock, tickMs: TICK });
+    const guest = guestHandshake({ channel: link.ends[1], build: 'aaa', cosmetics: { ...GUEST_COS, ball: 'ball:swirl', country: 'FR', level: 9 } });
     const pump = async (n: number) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
     await pump(2); hostCos.country = 'US'; hostCos.level = 99;
     await pump(40); host.start(); await pump(5);

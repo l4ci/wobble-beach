@@ -1,3 +1,4 @@
+import { DEFAULT_BALL, equippedBall, ballStyleIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
 import { inputConflict, type InputEnvironment } from '../profile/player-slots';
 import { DIFF } from '../config/difficulty';
@@ -112,14 +113,6 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
   for (let i = 0; i < 2; i++) { const c = COLORS[resolvedColor[i] as ColorName]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
 }
 
-export function applyBallChoice(app: AppState, v: number | 'random'): void { const s = app.session; s.ballChoice = v; if (v !== 'random') s.ballStyle = v; }
-export function pickBallStyle(app: AppState, rng: Rng, count: number): void {
-  const s = app.session;
-  if (s.mode === 'online') return;   // the handshake fixed it: both sides show the same ball
-  if (s.ballChoice !== 'random') { s.ballStyle = s.ballChoice; return; }
-  let n: number; do { n = Math.floor(rng.next() * count); } while (n === s.ballStyle && count > 1); s.ballStyle = n;
-}
-
 /** Gemeinsamer Match-Reset (newGame, onMatchRestarted): Regeln, Nachricht, Konfetti. */
 export function resetMatchHud(app: AppState): void {
   const s = app.session;
@@ -163,6 +156,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.matchIdentity++;
   s.botWatchRecordedSeconds = 0;
   assignSkins(app, deps.profileOf);
+  for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(s.stats[p.id]?.xp ?? 0) : null; s.playerCountries[i] = p ? p.country : null; }
   s.lastAwards = [null, null];
   newGameFx(app, deps);
@@ -171,15 +165,14 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   if (recorder && deps.replay) try {
     recorder.start(seed, replayRules, { ...deps.replay.meta(), initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], skins: s.skins, faces: s.faces,
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
-      colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: s.ballStyle }, s.localRng);
+      colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: ballStyleIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);
   return true;
 }
-/** Countdown zoom text; the ball style is picked by `pickBallStyle` (a no-op online). */
+/** Countdown zoom text; equipment is snapshotted by the match start. */
 export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
-  pickBallStyle(app, deps.rng, deps.ballStyleCount);
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */

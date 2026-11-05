@@ -2,7 +2,7 @@
 
 # Items
 
-Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (bumps).
+Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (bumps, ball:logo).
 
 Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick nach rechts. Neu erzeugen: `pnpm asset:item` für den ganzen Katalog oder `pnpm asset:item <teil-id>` für ein Teil samt Varianten. Danach `pnpm gen:docs`; `pnpm gen:docs --check` prüft auch, ob alle Bilddateien vorhanden sind.
 
@@ -42,3 +42,25 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | overalls | body | 100 | ![overalls](../item-images/overalls.png) | grün ![overalls:grün](../item-images/overalls%253Agr%25C3%25BCn.png), braun ![overalls:braun](../item-images/overalls%253Abraun.png) | 60 |
 | vampirecape | body | 100 | ![vampirecape](../item-images/vampirecape.png) | rot ![vampirecape:rot](../item-images/vampirecape%253Arot.png), lila ![vampirecape:lila](../item-images/vampirecape%253Alila.png) | 60 |
 | leatherbelt | body | 100 | ![leatherbelt](../item-images/leatherbelt.png) | schwarz ![leatherbelt:schwarz](../item-images/leatherbelt%253Aschwarz.png), braun ![leatherbelt:braun](../item-images/leatherbelt%253Abraun.png) | 60 |
+
+## Bälle
+
+Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.
+
+| ID | Renderer-Index | Preis |
+| --- | --- | --- |
+| ball:white | 0 | 100 |
+| ball:swirl | 1 | 100 |
+| ball:beach | 2 | 100 |
+| ball:panels | 3 | 100 |
+| ball:leather | 4 | 100 |
+| ball:sunset | 5 | 100 |
+| ball:football | 6 | 100 |
+| ball:basketball | 7 | 100 |
+| ball:tennis | 8 | 100 |
+| ball:watermelon | 9 | 100 |
+| ball:rainbow | 10 | 100 |
+| ball:earth | 11 | 100 |
+| ball:smiley | 12 | 100 |
+| ball:donut | 13 | 100 |
+| ball:logo | 14 | 0 |

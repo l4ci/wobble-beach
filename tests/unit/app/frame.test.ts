@@ -1,3 +1,8 @@
+import { blobBallCollision } from '../../../src/sim/collision';
+import { matchConfig } from '../../../src/game/session';
+import { pointFor } from '../../../src/sim/rules';
+import { BALL_STYLES } from '../../../src/render/ball-styles';
+import { snapshotMatch } from '../../../src/sim/snapshot';
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../../src/app/host', () => ({ CLOUDS: [], GLITTER: [], sandTex: {}, nameOf: (i: number) => ['A', 'B'][i] }));
 import { createFrame } from '../../../src/app/frame';
@@ -168,8 +173,8 @@ it('draws the online preview world and the confirmed score through the real rend
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
   const channel = handChannel();
   startOnline(app, { side: 0, channel, build: 'test', result: {
-    seed: 42, maxPredictionTicks: 8, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
-    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null }],
+    seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+    cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null }],
   } });
   const match = app.session.match;
   match.phase = 'play'; Object.assign(match.ball, { x: 400, y: 100, vx: 2, vy: -2 });
@@ -292,8 +297,8 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
   return texts;
 }
 const onlineWithMeta = (app: ReturnType<typeof createAppState>) => startOnline(app, { side: 0, channel: handChannel(), build: 'test', result: {
-  seed: 42, maxPredictionTicks: 8, delay: 2, ballStyle: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'FR', level: 9 }],
+  seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
+  cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:earth', country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:swirl', country: 'FR', level: 9 }],
 } });
 
 it('HUD draws flag, name and level for both humans; Purist drops only the level', () => {
@@ -340,8 +345,52 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   expect(scene.match).toBe(player.match); expect(scene.names).toEqual(doc.names);
   expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
   expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
+  player.doc!.ballBySide = ['ball:earth', 'ball:swirl'];
+  for (const server of [0, 1] as const) { player.match.server = server; expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[server === 0 ? 11 : 1]); }
   expect(forbidden).not.toHaveBeenCalled(); expect(sample).not.toHaveBeenCalled(); expect(sound).toHaveBeenCalled();
   expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('Sunny'))).toBe(true);
   expect(calls.some(c => c.method === 'translate' && c.args[0] === player.match.ball.x && c.args[1] === player.match.ball.y)).toBe(true);
   expect({ match: app.session.match, stats: app.session.stats, profile: app.session.profile, streaks: app.session.streaks }).toEqual(before);
+});
+
+
+it('273 ball uses the displayed rollback server, while contacts and confirmed state cannot override it', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
+  const s = app.session;
+  s.mode = 'online'; s.online.phase = 'playing'; s.ballBySide = ['ball:earth', 'ball:swirl'];
+  const preview = snapshotMatch(s.match);
+  s.online.runner = { preview } as typeof s.online.runner;
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  s.match.server = 0; preview.server = 1;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  preview.touches = [5, 0]; preview.ball.lastHitBy = 0;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  preview.phase = 'point'; preview.server = 0;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  preview.phase = 'setend'; preview.server = 1;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  s.online.phase = 'ended';
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+});
+
+
+it('273 an actual opponent collision preserves serving equipment until the simulation awards the point', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
+  const s = app.session, m = s.match;
+  s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play';
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  Object.assign(m.ball, { x: m.blobs[1].x, y: m.blobs[1].y - 60 });
+  const cfg = matchConfig(app);
+  blobBallCollision(m, 1, cfg, seededRng(1), []);
+  expect(m.ball.lastHitBy).toBe(1); expect(m.stats.touches[1]).toBe(1);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  pointFor(m, 1, cfg, [], 'ground');
+  expect(m.phase).toBe('point'); expect(m.server).toBe(1);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
 });

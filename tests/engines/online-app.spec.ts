@@ -49,6 +49,22 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
   return { page, errors };
 }
+/** Current-schema persisted equipment fixture, then a real app reload. */
+async function equipBallFixture(page: Page, ball: 'ball:earth' | 'ball:swirl') {
+  await page.evaluate(ball => {
+    const profiles = JSON.parse(localStorage.getItem('bv.identities')!);
+    profiles[0].ball = ball; profiles[0].ballEquipmentVersion = 1;
+    profiles[0].inventory = [...new Set([...profiles[0].inventory, 'ball:logo', ball])];
+    localStorage.setItem('bv.identities', JSON.stringify(profiles));
+  }, ball);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__wbDebug);
+}
+const expectServingBall = async (page: Page) => {
+  const w = await page.evaluate(() => window.__wbDebug!.online.world());
+  expect(w.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
+  expect(w.renderedBallStyle).toBe(w.server === 0 ? 11 : 1);
+};
 const openLobby = async (page: Page) => {
   if (await page.locator('#m-online').evaluate(e => !(e as HTMLElement).hidden)) return;
   await page.click('#m-playbig'); await page.click('.modebtn[data-mode="online"]'); await shown(page, '#m-online');
@@ -1114,6 +1130,7 @@ test('260 rendered free flight and local input stay responsive through short ord
 test('set break remains visible on both real peers through pause and delayed input', async ({ browser }) => {
   test.setTimeout(60_000);
   const a = await openApp(browser, 'Anna Set', 0), b = await openApp(browser, 'Ben Set', 3);
+  await equipBallFixture(a.page, 'ball:earth'); await equipBallFixture(b.page, 'ball:swirl');
   for (const p of [a.page, b.page]) await p.evaluate(() => {
     window.__wbDebug!.online.setFixture('set-break');
     window.__wbDebug!.online.setProfile({ delayMs: 40, stallMs: 60, every: 12 });
@@ -1136,6 +1153,7 @@ test('set break remains visible on both real peers through pause and delayed inp
   const announcement = 'Spieler 1, Anna Set, gewinnt Satz 1, 10:0.';
   const assertHistory = async (page: Page) => {
     const status = await semantic(page);
+    await expectServingBall(page);
     expect(status.description).toContain('Best of 3.');
     expect(status.description).toContain('Sätze: Spieler 1, Anna Set, 1; Spieler 2, Ben Set, 0.');
     expect(status.description).toContain('Satz 1: Spieler 1, Anna Set, 10:0.');
@@ -1170,5 +1188,56 @@ test('set break remains visible on both real peers through pause and delayed inp
     await expect.poll(() => p.evaluate(() => window.__wbDebug!.online.checksum(359))).not.toBeNull();
   }
   expect(await a.page.evaluate(() => window.__wbDebug!.online.checksum(359))).toBe(await b.page.evaluate(() => window.__wbDebug!.online.checksum(359)));
+  expect([...a.errors, ...b.errors]).toEqual([]);
+});
+
+// Inspect the actual scene builder, including rollback presentation, on both built apps.
+test('273 serving equipment agrees on both apps through points, reconnect and rematch', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const a = await openApp(browser, 'Ball Host', 0), b = await openApp(browser, 'Ball Guest', 3);
+  for (const [side, ball] of [[a, 'ball:earth'], [b, 'ball:swirl']] as const) {
+    await equipBallFixture(side.page, ball);
+    await side.page.evaluate(() => {
+      window.__wbDebug!.online.setProfile({ delayMs: 30, stallMs: 60, every: 12 });
+      const samples: ReturnType<import('../../src/app/debug-hook').OnlineDebugApi['world']>[] = [];
+      Object.assign(window, { __ballSamples: samples });
+      setInterval(() => {
+        const api = window.__wbDebug!.online;
+        if (api.phase === 'playing' || api.phase === 'ended') samples.push(api.world());
+      }, 20);
+    });
+  }
+  await pair(a, b, async page => {
+    await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+    await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
+    await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+  });
+  await a.page.click('#os-start');
+  for (const p of [a.page, b.page]) { await expect.poll(() => phase(p)).toBe('playing'); await expectServingBall(p); }
+  await a.page.evaluate(() => window.__wbDebug!.online.dropLink());
+  await expect.poll(() => phase(a.page)).toBe('reconnecting');
+  for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
+  for (const p of [a.page, b.page]) { await p.keyboard.down('d'); await p.keyboard.down('ArrowRight'); }
+  for (const p of [a.page, b.page]) {
+    await expectServingBall(p);
+    await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
+    const samples = await p.evaluate(() => (window as unknown as { __ballSamples: { server: number; renderedBallStyle: number; ballBySide: string[]; phase: string }[] }).__ballSamples);
+    expect(new Set(samples.map(s => s.server))).toEqual(new Set([0, 1]));
+    expect(samples.some(s => s.phase === 'point')).toBe(true);
+    for (const s of samples) {
+      expect(s.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
+      expect(s.renderedBallStyle).toBe(s.server === 0 ? 11 : 1);
+    }
+  }
+  // The bounded checkpoint map evicts the first second during a complete match.
+  const verified = await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.online.netStats()!.verifiedThrough)));
+  const checkpoint = Math.floor((Math.min(...verified) + 1) / 30) * 30 - 1;
+  expect(checkpoint).toBeGreaterThanOrEqual(0);
+  const sums = await Promise.all([a.page, b.page].map(p => p.evaluate(tick => window.__wbDebug!.online.checksum(tick), checkpoint)));
+  for (const sum of sums) expect(sum).not.toBeNull();
+  expect(sums[0]).toBe(sums[1]);
+  for (const p of [a.page, b.page]) { await p.keyboard.up('d'); await p.keyboard.up('ArrowRight'); }
+  await a.page.click('#oe-rematch'); await b.page.click('#oe-rematch');
+  for (const p of [a.page, b.page]) { await expect.poll(() => phase(p)).toBe('playing'); await expectServingBall(p); }
   expect([...a.errors, ...b.errors]).toEqual([]);
 });

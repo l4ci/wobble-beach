@@ -199,7 +199,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
   o.now = now;
-  o.delay = result.delay; o.seed = result.seed; o.ballStyle = result.ballStyle; o.build = build;
+  o.delay = result.delay; o.seed = result.seed; o.build = build;
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
@@ -239,7 +239,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   s.playerLevels = [o.cosmetics[0].level, o.cosmetics[1].level];
   s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
   s.lastAwards = [null, null];
-  s.ballStyle = result.ballStyle;
+  s.ballBySide = [o.cosmetics[0].ball, o.cosmetics[1].ball];
   showZoom(s.hud, '3', '#ffffff');
 
   o.runner = createRunner({

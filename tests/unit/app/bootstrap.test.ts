@@ -61,7 +61,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 describe('boot error boundary (#13 AC-3)', () => {
   it('223 hydrates incoming account collections without saving stale session data back', async () => {
     const w = wired(); await boot(() => w);
-    const incoming: Profile = { id: 'remote', name: 'Other device', color: 'Orange', ball: 0, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['plain'] };
+    const incoming: Profile = { id: 'remote', name: 'Other device', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] };
     await repo.saveProfiles([incoming], incoming.id);
     await repo.saveStats(incoming.id, { ...newProfileStats(), games: 7 });
     await repo.setInputSelection!(incoming.id, ['wasd']);

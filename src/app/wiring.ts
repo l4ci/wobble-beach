@@ -70,7 +70,7 @@ import { mountTiltHud } from '../ui/screens/tilt-hud';
 import {
   app, S, canvas, ctx, devs, fx, streaks, match, fxState, hud, blobs, ball,
   gimmicks, repo, buzz, twoHumans, isBot, nameOf,
-  applyColors, applyBallChoice, CLOUDS, accountCloud, onAccountCloudChange,
+  applyColors, CLOUDS, accountCloud, onAccountCloudChange,
   replayService,
 } from './host';
 import { createSetLanguage, installLanguageEffects } from './language';
@@ -184,7 +184,7 @@ export function wire(): Wired {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
-    onNextSet: () => { refreshSeasons(); G.pickBallStyle(app, mathRng, BALL_STYLES.length); G.pickSetDaytime(app, mathRng); },
+    onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
   };
@@ -197,7 +197,7 @@ export function wire(): Wired {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: seasons(), reducedMotion: reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }, { view, paint: () => frame.draw() }, id => { seasonPin = id === null ? [] : [id]; }), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, id => { seasonPin = id === null ? [] : [id]; }), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
@@ -314,7 +314,7 @@ export function wire(): Wired {
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
-    actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyBallChoice, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
+    actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage: createSetLanguage({ session: S, saveSettings }), buyItem, resumeGame, startMatch, toMainMenu, showTournament,

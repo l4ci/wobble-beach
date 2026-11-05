@@ -11,7 +11,7 @@ it('223 missing deletion journal keeps cloud and auth closed while the process r
   };
   const app = await buildApp(deps); apps.push(app);
   expect((await app.inject({ method: 'POST', url: '/devices' })).statusCode).toBe(503);
-  expect((await app.inject({ method: 'GET', url: '/sync' })).statusCode).toBe(503);
+  expect((await app.inject({ method: 'GET', url: '/v2/sync' })).statusCode).toBe(503);
   expect((await app.inject({ method: 'GET', url: '/account' })).statusCode).toBe(503);
   expect((await app.inject({ method: 'GET', url: '/nope' })).statusCode).toBe(404);
 });

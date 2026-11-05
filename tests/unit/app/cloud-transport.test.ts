@@ -90,7 +90,7 @@ describe('fetchTransport', () => {
     const res = await fetchTransport('/api', token(), f as unknown as typeof fetch).push([doc]);
     expect(res).toEqual({ accepted: ['streak:2'], rejected: [] });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/sync');
+    expect(url).toBe('/api/v2/sync');
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok');
     expect(JSON.parse(init.body as string)).toEqual({ docs: [doc] });
@@ -99,7 +99,7 @@ describe('fetchTransport', () => {
     const f = vi.fn(async () => json(200, { docs: [doc], cursor: 7 }));
     const res = await fetchTransport('/api', token(), f as unknown as typeof fetch).pull(3);
     expect(res).toEqual({ docs: [doc], cursor: 7 });
-    expect((f.mock.calls[0] as unknown as [string])[0]).toBe('/api/sync?since=3');
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe('/api/v2/sync?since=3');
   });
   it('maps 401 to TransportError(401) and drops the token once', async () => {
     const drop = vi.fn();

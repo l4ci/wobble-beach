@@ -207,11 +207,11 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    name: 'setup-ball-thumbs',
+    name: 'inventory-balls',
     preset: 'playerDonut',
     viewport: 'desktop',
     compare: 'ref',
-    run: (page) => openSetup(page, 'bot'),
+    run: async (page) => { await click(page, '#m-inv1'); await tick(page, 25); await click(page, '[data-cat="ball"]'); await tick(page, 2); },
   },
   {
     name: 'play-ball-donut',

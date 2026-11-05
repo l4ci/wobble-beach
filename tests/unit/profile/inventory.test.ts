@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { equip, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
+import { equip, equipBall, equippedIn, unequip, withItem } from '../../../src/profile/inventory';
 
 const p = (skin: { id: string; parts: string[] }, inventory: string[]) => ({ skin, inventory });
 const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'lei'];
@@ -79,5 +79,17 @@ describe('withItem', () => {
   it('wirft bei unbekannter ID; equip prüft weiter den Besitz', () => {
     expect(() => withItem({ id: 'bumps', parts: [] }, 'hat-of-doom')).toThrow('unknown item');
     expect(() => equip(p({ id: 'bumps', parts: [] }, ['bumps']), 'cap')).toThrow('not owned');
+  });
+});
+
+
+describe('equipBall', () => {
+  it('requires owned catalogue equipment and never mutates the inventory or player skin', () => {
+    const profile = { ...p({ id: 'bumps', parts: ['cap'] }, ['bumps', 'cap', 'ball:logo', 'ball:white']), ball: 'ball:logo' };
+    const before = structuredClone(profile);
+    expect(equipBall(profile, 'ball:white')).toBe('ball:white');
+    expect(profile).toEqual(before);
+    for (const id of ['ball:donut', 'random', 'cap', 'ball:unknown']) expect(() => equipBall(profile, id)).toThrow('not owned');
+    expect(() => withItem(profile.skin, 'ball:white')).toThrow('unknown item');
   });
 });

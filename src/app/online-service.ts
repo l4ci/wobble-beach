@@ -1,3 +1,4 @@
+import { equippedBall } from '../data/balls';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH } from '../config/net';
@@ -268,14 +269,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const color = choice === 'random' ? COLOR_NAMES[Math.floor(d.rng.next() * COLOR_NAMES.length)] : choice;
     const skin = p?.skin ?? defaultSkinRef();
     const level = p ? levelFor(S.stats[p.id]?.xp ?? 0) : null;
-    return { name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level };
+    return { ball: equippedBall(p), name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level };
   }
   const inviteOffer = (): string | undefined => d.invite?.token() ?? undefined;
   /** The guest's side of the invite: only a guest that came through the room link, and has a profile, answers. */
   const linkJoinOf = (): { profileId: string } | undefined => { const id = viaLink ? d.invite?.guestId() : null; return id ? { profileId: id } : undefined; };
   const countLinkJoin = (host: HandshakeHost): void => { const h = host.linkJoin(); if (h) d.invite?.record(h); };
   const newSeed = (): number => Math.floor(d.rng.next() * 0x100000000);
-  const newBall = (): number => (S.ballChoice === 'random' ? Math.floor(d.rng.next() * d.ballStyleCount) : S.ballChoice);
 
   function watch(g: number, l: PeerLink): void {
     linkAlive = true; o.connectionAlive = true; heardReady = undefined;
@@ -396,7 +396,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     link = l; watch(g, l);
     if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
     c.phase = 'connecting'; d.changed();
-    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now, invite: inviteOffer() });
+    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), cosmetics: own(), now: d.now, invite: inviteOffer() });
     hs = host;
     const result = await host.result;
     if (g !== gen) return;
@@ -551,7 +551,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The rematch handshake on a link that is up. */
   function askRematch(g: number, l: PeerLink): void {
     if (c.role === 'host') {
-      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), ballStyle: newBall(), cosmetics: own(), now: d.now, invite: inviteOffer() });
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), cosmetics: own(), now: d.now, invite: inviteOffer() });
       hs = host;
       // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
       void host.result.then(result => {

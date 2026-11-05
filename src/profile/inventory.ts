@@ -1,3 +1,4 @@
+import { ballById, type BallId } from '../data/balls';
 import { itemById, type ItemSlot } from '../data/items';
 import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
@@ -28,4 +29,11 @@ export function equip(p: Pick<Profile, 'skin' | 'inventory'>, itemId: string): S
 export function unequip(p: Pick<Profile, 'skin'>, slot: ItemSlot): SkinRef {
   if (slot === 'headShape') return { id: defaultSkinRef().id, parts: [...p.skin.parts] };
   return { id: p.skin.id, parts: p.skin.parts.filter((id) => slotOf(id) !== slot) };
+}
+
+/** Resolve owned ball equipment without mutating the profile or player skin. */
+export function equipBall(p: Pick<Profile, 'inventory'>, id: string): BallId {
+  const ball = ballById(id);
+  if (!ball || !p.inventory.includes(id)) throw new Error(`not owned: ${id}`);
+  return ball.id;
 }
