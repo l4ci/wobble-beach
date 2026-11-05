@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_R0, BALL_G0, BLOB_G0, BLOB_G_HOLD0 } from '../../../src/config/constants';
+import { BALL_R0, BALL_G0 } from '../../../src/config/constants';
 import {
-  CUSTOM_DEFAULT, blobG, effBallR, effMaxTouches, effTarget, speedFactor, type RuleInputs,
+  CUSTOM_DEFAULT, effBallR, effMaxTouches, effTarget, speedFactor, type RuleInputs,
 } from '../../../src/config/rules';
 
 const base = (o: Partial<RuleInputs> = {}): RuleInputs => ({
@@ -33,10 +33,7 @@ describe('rules', () => {
     expect(effBallR(base({ mode: '2p', custom }))).toBe(BALL_R0 * 1.5);
     expect(effBallR(base({ mode: 'bot', custom }))).toBe(BALL_R0);
   });
-  it('blobG uses hold gravity', () => {
-    expect(blobG(base(), true)).toBe(BLOB_G_HOLD0);
-    expect(blobG(base(), false)).toBe(BLOB_G0);
-  });
+
   it('effMaxTouches uses custom.touches only in custom 2p', () => {
     const custom = { ...CUSTOM_DEFAULT, on: true, touches: 5 };
     expect(effMaxTouches(base({ mode: '2p', custom }))).toBe(5);

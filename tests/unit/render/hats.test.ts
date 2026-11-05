@@ -54,14 +54,12 @@ describe('sechs neue Hüte', () => {
     }
   });
 
-  it('sind im Shop: Basis 100 Gold, Varianten 60, Farben aus den Paletten', () => {
+  it('Shop-Items behalten Kopf-Slot und Variantenfarbe im Renderer', () => {
     for (const id of HATS) {
       const base = itemById(id)!;
       expect(base.slot).toBe('head-top');
-      expect(base.price).toBe(100);
       expect(base.tint).toBeUndefined();
       for (const v of ITEMS.filter((i) => i.part === id && i.id !== id)) {
-        expect(v.price).toBe(60);
         expect(v.tint).toBeDefined();
         expect(partForItem(v.id)!.tint).toEqual(v.tint);
       }

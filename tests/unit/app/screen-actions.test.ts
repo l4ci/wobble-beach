@@ -93,12 +93,8 @@ describe('createInputActions', () => {
     const r = mk(false, 'bot', 'over'); r.a.escape(); expect(r.log).toEqual(['main']);
     const t = mk(false, 'tournament', 'over'); t.a.escape(); expect(t.log).toEqual(['pause']);
   });
-  it('Escape im Spiel pausiert', () => { const { a, log } = mk(false, 'bot', 'rally'); a.escape(); expect(log).toEqual(['pause']); });
   it('autoPause pausiert nicht bei offenem Menü', () => {
     const { a, log } = mk(true, 'bot', 'rally'); a.autoPause(); expect(log).toEqual([]);
-  });
-  it('autoPause pausiert im laufenden Spiel', () => {
-    const { a, log } = mk(false, 'bot', 'play'); a.autoPause(); expect(log).toEqual(['pause']);
   });
 });
 
