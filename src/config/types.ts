@@ -56,6 +56,8 @@ export interface ProfileStats {
   touches: number; smashes: number; faults: number; longestRally: number;
   botWins: [number, number, number];
   tournaments: number; tournamentWins: number; seconds: number; bestStreak: number; streak: number;
+  /** Cumulative active simulation seconds watched in completed bot-vs-bot matches. */
+  botWatchSeconds: number;
   shutouts: number; comebacks: number; turboWins: number; bo3Wins: number; cleanWins: number; maxSmashGame: number;
   /** Geheimerfolg-Zähler, Schlüssel = Erfolgs-ID (sun, turtle, fish, ...). */
   secret: Record<string, number>;

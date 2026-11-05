@@ -1,4 +1,6 @@
-import type { ReplayDoc } from '../storage/replay-codec';
+import { checksumMatch } from '../sim/checksum';
+import { replayMatch } from '../sim/replay';
+import { decodeReplay, validateReplayDoc, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
 import type { ReplayStore } from '../storage/replay-store';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
@@ -14,4 +16,17 @@ export class ReplayService {
   }
 
   list(): ReplayDoc[] { return this.store.list(); }
+
+  remove(id: string): boolean { return this.store.remove(id); }
+
+  /**
+   * Full re-simulation. Only the final checksum decides: the build stamp is informational, so a doc
+   * from an older build still plays while the sim is unchanged. Never throws.
+   */
+  verify(doc: ReplayDoc): ReplayVerdict {
+    try {
+      if (!validateReplayDoc(doc)) return 'invalid';
+      return checksumMatch(replayMatch(decodeReplay(doc))) === doc.finalChecksum ? 'ok' : 'checksum';
+    } catch { return 'invalid'; }
+  }
 }

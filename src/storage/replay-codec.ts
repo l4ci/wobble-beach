@@ -25,7 +25,11 @@ export interface ReplayDoc {
   finalChecksum: number;
   score: [number, number];
   sets: [number, number];
+  /** Bracket label at match start and zero-based position in the tournament order. */
+  tournament?: { round: string; matchIndex: number };
 }
+/** Outcome of re-simulating a doc: `checksum` = sim changed since recording, `invalid` = fails validation. */
+export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
 export type ReplayMeta = Omit<ReplayDoc, 'version' | 'seed' | 'rules' | 'length' | 'body'>;
 
 const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -54,6 +58,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
     || !pair(v.faces, f => object(f) && ['neutral', 'jump', 'smash', 'lost', 'cheer'].includes(String(f.kind))
       && finite(f.framesLeft) && Number.isSafeInteger(f.framesLeft) && f.framesLeft >= -1)
     || !string(v.body) || !Array.isArray(v.marks) || v.length > MAX_TICKS) return false;
+  if (v.tournament !== undefined && (!object(v.tournament) || !string(v.tournament.round) || !v.tournament.round || !natural(v.tournament.matchIndex))) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
   if (!scanBody(v.body as string, v.length as number)) return false;
   let previousTick = 0;

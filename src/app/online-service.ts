@@ -5,7 +5,8 @@ import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
-import { onlineMatchLog } from '../game/online-log';
+import type { SessionDeps } from '../game/session';
+import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
 import { checkDeadlines, endForPause, isLive, leaveOnline, linkLost, linkRestored, reconnectDeadline, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
@@ -16,6 +17,8 @@ import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { defaultSkinRef } from '../config/skin';
+import { countryCode } from '../data/countries';
+import { levelFor } from '../profile/economy';
 import { requestDeadline } from './request-deadline';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. */
@@ -58,6 +61,8 @@ export interface OnlineDeps {
   /** The one non-simulation random source: seeds, a random ball. */
   rng: Rng;
   ballStyleCount: number;
+  /** Same optional device recorder destination as local matches. */
+  replay?: SessionDeps['replay'];
   /** The match begins: close the menu, hide the screens. */
   openMatch(): void;
   /** Something the screens show changed behind their back. */
@@ -90,6 +95,8 @@ const QUICK_HANDSHAKE_MS = 15_000;
 const QUICK_WAIT_PEER_MS = QUICK_ACCEPT_MS + QUICK_HANDSHAKE_MS;
 
 export interface OnlineService extends OnlineActions {
+  /** Called at the confirmed game-over boundary, once per runner. */
+  recordReplay(): void;
   /** Test hook (`__wbDebug.online.exportLog`): after a match, saves its input log as a file; does nothing while there is none. */
   exportLog(): void;
   /** Test hook (`__wbDebug.online.dropLink`): closes the link as if the network dropped; the reconnect takes over. */
@@ -109,6 +116,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   });
   const d = { ...deps, net: { ...source, connectPeer: connectProfiled } };
   const { app } = d, S = app.session, o = S.online, c = o.conn;
+  let recordedRunner: typeof o.runner = null;
   let link: PeerLink | null = null;
   /** The link is open; false from its close until a reconnect found a new one. */
   let linkAlive = false;
@@ -259,7 +267,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const choice = p?.color ?? S.playerColor;
     const color = choice === 'random' ? COLOR_NAMES[Math.floor(d.rng.next() * COLOR_NAMES.length)] : choice;
     const skin = p?.skin ?? defaultSkinRef();
-    return { name, color, skin: { id: skin.id, parts: [...skin.parts] } };
+    const level = p ? levelFor(S.stats[p.id]?.xp ?? 0) : null;
+    return { name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level };
   }
   const inviteOffer = (): string | undefined => d.invite?.token() ?? undefined;
   /** The guest's side of the invite: only a guest that came through the room link, and has a profile, answers. */
@@ -515,6 +524,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
       profiles.get(link)?.reset();
       askRematch(g, link);
+    },
+    recordReplay() {
+      if (!d.replay || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
+      recordedRunner = o.runner;
+      try {
+        const log = onlineMatchLog(app);
+        const doc = log && replayFromOnlineLog(log, d.replay.meta());
+        if (doc) d.replay.save(doc);
+      } catch (error) { console.warn('Replay recording failed', error); }
     },
     exportLog() {
       const log = onlineMatchLog(app);

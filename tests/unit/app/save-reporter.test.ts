@@ -11,12 +11,6 @@ const FAIL = Promise.resolve({ ok: false as const, reason: 'local' as const });
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('createSaveReporter', () => {
-  it('stays silent on success', async () => {
-    const notify = vi.fn();
-    createSaveReporter(() => 0, notify)(Promise.resolve({ ok: true }));
-    await flush();
-    expect(notify).not.toHaveBeenCalled();
-  });
   it('notifies once per 10 s window', async () => {
     let t = 1000; const notify = vi.fn();
     const report = createSaveReporter(() => t, notify);

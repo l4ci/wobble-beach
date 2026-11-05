@@ -16,7 +16,7 @@
   .match .p.tbd{opacity:.4;font-style:italic}
   .podium{display:flex;gap:12px;justify-content:center;align-items:flex-end;margin:8px 0 6px}
   .pod{background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:18px;padding:10px 16px;text-align:center;min-width:120px;font-weight:700;box-shadow:0 5px 0 var(--ink)}
-  .pod .place{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .pod .place{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .pod.p1{padding-bottom:30px;background:#fff4cc}.pod.p3{opacity:.92}
   #t-statsbox{max-width:100%;min-width:0}
   .statscroll{max-width:100%;overflow-x:auto}

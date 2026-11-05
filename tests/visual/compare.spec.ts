@@ -5,10 +5,9 @@ import { diffPng } from './compare';
 import { collectErrors } from './errors';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';
-import { waitForBuildBoot, waitForPageState } from './wait-for-state';
+import { waitForBuildBoot } from './wait-for-state';
 
 const THRESHOLD = 0.001; // measured noise floor is <= 3e-4
-const LEGACY = '/legacy/Wobble%20Beach.html';
 const BUILD = '/dist/index.html';
 const FONTS = ['64px "Luckiest Guy"', '500 16px Fredoka', '600 16px Fredoka', '700 16px Fredoka'];
 const FONT_DIR = join(import.meta.dirname, 'fonts');
@@ -41,13 +40,9 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
     await page.addInitScript({ path: DETERMINISM });
     await page.goto(url);
-    if (url.startsWith(BUILD)) {   // Async storage boot must finish before the frozen clock advances.
-      await waitForBuildBoot(page, info.timeout);
-      await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
-    } else {
-      // The frozen legacy initializes synchronously before queuing its loop.
-      await waitForPageState(page, () => (window as unknown as { __clock: { rafQueued: number } }).__clock.rafQueued > 0, info.timeout);
-    }
+    // Async storage boot must finish before the frozen clock advances.
+    await waitForBuildBoot(page, info.timeout);
+    await page.evaluate((d) => window.__wbDebug!.pinDaytime(d), s.daytime ?? 'noon');
     await page.evaluate(() => window.__tick(5));
     await s.run(page);
     // CSS animations (.fly etc.) must not depend on wall-clock time
@@ -73,28 +68,21 @@ for (const s of SCENARIOS) {
   test(`${s.name} @${s.viewport}`, async ({ browser }, info) => {
     const dir = info.outputPath('pixels');
     await mkdir(dir, { recursive: true });
-    let expected: Buffer;
-    let build: Buffer;
-    if (s.compare === 'legacy') {
-      expected = await capture(browser, info, s, LEGACY);
-      build = await capture(browser, info, s, buildUrl(s));
-      await writeFile(join(dir, 'legacy.png'), expected);
-    } else {
-      build = await capture(browser, info, s, buildUrl(s));
-      const refPath = join(REFS, `${s.name}-${info.project.name}.png`);
-      if (process.env.UPDATE_REFS) {
-        await mkdir(REFS, { recursive: true });
-        await writeFile(refPath, build);
-        console.log(`updated ref ${refPath}`);
-        return;
-      }
-      try {
-        expected = await readFile(refPath);
-      } catch {
-        throw new Error(`missing ref ${refPath}; run pnpm test:visual:refs`);
-      }
-      await writeFile(join(dir, 'ref.png'), expected);
+    const build = await capture(browser, info, s, buildUrl(s));
+    const refPath = join(REFS, `${s.name}-${info.project.name}.png`);
+    if (process.env.UPDATE_REFS) {
+      await mkdir(REFS, { recursive: true });
+      await writeFile(refPath, build);
+      console.log(`updated ref ${refPath}`);
+      return;
     }
+    let expected: Buffer;
+    try {
+      expected = await readFile(refPath);
+    } catch {
+      throw new Error(`missing ref ${refPath}; run pnpm test:visual:refs`);
+    }
+    await writeFile(join(dir, 'ref.png'), expected);
     await writeFile(join(dir, 'build.png'), build);
     const { ratio, diff } = await diffPng(expected, build);
     await writeFile(join(dir, 'diff.png'), diff);

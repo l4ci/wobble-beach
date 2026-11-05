@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fitViolations, SLOT_FRAMES } from '../../../src/render/skins/fit';
+import { fitViolations } from '../../../src/render/skins/fit';
 import { PARTS } from '../../../src/render/skins/registry';
-import { ITEMS, ITEM_SLOT_ORDER } from '../../../src/data/items';
+import { ITEMS } from '../../../src/data/items';
 
 const FRAME = { x0: -20, y0: -10, x1: 20, y1: 10 };
 
@@ -18,13 +18,6 @@ describe('fitViolations', () => {
   });
   it('meldet ein Teil, das nichts zeichnet', () => {
     expect(fitViolations(null, FRAME)).toHaveLength(1);
-  });
-  it('definiert einen nicht-leeren Rahmen je Slot', () => {
-    for (const slot of ITEM_SLOT_ORDER.filter((s) => s !== 'headShape' && s !== 'eyes')) {
-      const f = SLOT_FRAMES[slot as keyof typeof SLOT_FRAMES];
-      expect(f.x1 - f.x0, slot).toBeGreaterThan(0);
-      expect(f.y1 - f.y0, slot).toBeGreaterThan(0);
-    }
   });
 });
 

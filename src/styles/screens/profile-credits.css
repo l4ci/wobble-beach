@@ -1,6 +1,6 @@
   .credits{font-size:16px;line-height:1.55;color:var(--ink)}
   .credits h3{margin:12px 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
-  .credits .big{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .credits .big{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .ptitle:has(> #m-title:empty){display:none}
   .pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:12px 16px;box-shadow:0 4px 0 var(--ink);width:100%;box-sizing:border-box;margin:16px 0 12px;position:sticky;top:0;z-index:1}   /* bleibt beim Scrollen stehen wie vorher der Titel (#55) */
   /* Stats/Erfolge: Widget außerhalb der scrollenden Karte, mittig auf der Oberkante (Position setzt placeHead() in profile.ts) */
@@ -14,7 +14,7 @@
   .xpline b{color:var(--ink)}
   .statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .stat{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink)}
-  .stat b{display:block;font-size:34px;font-family:"Luckiest Guy",Impact,sans-serif;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .stat b{display:block;font-size:34px;font-family:"Luckiest Guy",Impact,sans-serif;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .stat span{font-size:12px;color:#6b7390;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
   .achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
   .ach{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 4px 0 var(--ink)}
@@ -22,9 +22,9 @@
   .ach b{display:block;font-size:16px}.ach small{color:#6b7390;font-size:13px;font-weight:600;display:block;margin-top:2px}
   .ach.locked{opacity:.5;filter:grayscale(.8)}
   .ach .bar{height:8px;border-radius:4px;background:#dfe3ec;margin-top:5px;overflow:hidden;border:1px solid var(--ink)}
-  .ach .bar i{display:block;height:100%;background:var(--p)}
+  .ach .bar i{display:block;height:100%;background:var(--sun)}
   .shopgold{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:700;color:#6b7390;text-transform:uppercase;letter-spacing:.08em;font-size:12px}
-  .shopgold b{font-family:"Luckiest Guy",Impact,sans-serif;font-size:30px;letter-spacing:0;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .shopgold b{font-family:"Luckiest Guy",Impact,sans-serif;font-size:30px;letter-spacing:0;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .shopitem{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
   .shopitem .ic{font-size:30px;line-height:1;padding:4px 8px;border-radius:12px;border:2px solid transparent}
@@ -90,7 +90,7 @@
     #menu:has(#m-inventory:not([hidden])) .cardwrap{overflow:visible;min-height:0}
     #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{display:none}
     #m-inventory:not([hidden]){height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) auto auto;min-height:0}
-    .inv-title{display:block;position:fixed;top:16px;left:0;width:56%;margin:0;pointer-events:none;font-family:"Luckiest Guy",Impact,sans-serif;font-size:30px;line-height:1.2;letter-spacing:1px;text-align:center;color:var(--p);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+    .inv-title{display:block;position:fixed;top:16px;left:0;width:56%;margin:0;pointer-events:none;font-family:"Luckiest Guy",Impact,sans-serif;font-size:30px;line-height:1.2;letter-spacing:1px;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
     .inv-body{grid-column:1/-1;grid-row:1;display:flex;flex-direction:column;gap:10px;min-height:0;margin:16px 0 0}
     .inv-cats{flex-direction:row;flex-wrap:nowrap;width:100%;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;padding:3px 0 7px;scroll-padding-inline:3px}
     .inv-cat{flex:0 0 auto;flex-direction:row;white-space:nowrap;gap:6px;min-width:0;min-height:44px;box-sizing:border-box;padding:8px 10px}

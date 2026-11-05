@@ -2,6 +2,14 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const enScreens = {
+  'screens.replayViewer.failed': 'Could not open this replay.',
+  'screens.replayViewer.title': 'Replay',
+  'screens.replayViewer.play': 'Play',
+  'screens.replayViewer.pause': 'Pause',
+  'screens.replayViewer.backward': '−5 s',
+  'screens.replayViewer.forward': '+5 s',
+  'screens.replayViewer.timeline': 'Match timeline',
+  'screens.replayViewer.loading': 'Loading replay …',
   // ----- shared -----
   'screens.common.back': 'Back',
   'screens.common.yourGold': 'Your gold',
@@ -18,9 +26,14 @@ export const enScreens = {
   'screens.title.shop': 'Shop',
   'screens.title.wardrobe': 'Wardrobe',
   'screens.title.replays': 'Replays',
-  'screens.replays.empty': 'No replays yet. Finish a local match to see it here.',
+  'screens.replays.empty': 'No replays yet. Finish a match to see it here.',
   'screens.replays.refused': 'The last match could not be saved: it was too large or device storage is full. It is not in this list.',
+  'screens.replays.round': '{round} · Match {n}',
   'screens.replays.points': 'Points: {score}',
+  'screens.replays.unplayable': 'Cannot play: this replay no longer matches the game.',
+  'screens.replays.delete': 'Delete',
+  'screens.replays.deleteGo': 'Really delete',
+  'screens.replays.deleteFailed': 'Could not delete the replay.',
   'screens.replays.sets': 'Sets: {score}',
   'screens.title.credits': 'Credits',
   'screens.title.profile': 'Profile',

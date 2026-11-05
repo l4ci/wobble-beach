@@ -27,17 +27,7 @@ test('260 rollback profiles and contact/RNG corrections agree with Node', async 
     if (c.kind === 'net' || c.kind === 'wall') expect(c.events).toContain(c.kind);
     if (c.kind === 'rng-transition') expect(c.rng).not.toBe(c.initialRng);
   }
-  const baseline: unknown[] = [];
-  if (process.env.ROLLBACK_BASELINE === '1') {
-    await page.goto('/tests/visual/__out__/rollback-baseline/index.html');
-    for (const speed of [.75, 1, 1.25, 1.5]) for (const profile of ['P0', 'P1', 'P2', 'P3', 'P4'] as Profile[]) {
-      const r = await page.evaluate(({ profile, speed }) => window.__wbRollback(profile, speed), { profile, speed });
-      expect(r.sums).toEqual(r.replaySums);
-      const sorted = r.durations.sort((a, b) => a - b), percentile = (q: number) => sorted[Math.floor((sorted.length - 1) * q)]!;
-      baseline.push({ profile, speed, delay: r.delay, stalls: r.stalls, reactionMs: r.reactionMs, maxLead: r.maxLead, p50: percentile(.5), p95: percentile(.95), p99: percentile(.99) });
-    }
-  }
-  const report = { baseline, browser: browserName, machine: { cpu: cpus()[0]?.model, platform: platform(), release: release() }, metrics };
+  const report = { browser: browserName, machine: { cpu: cpus()[0]?.model, platform: platform(), release: release() }, metrics };
   writeFileSync(info.outputPath('rollback-performance.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report));
 });

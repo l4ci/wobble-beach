@@ -12,7 +12,7 @@
   .helppanel.up{top:auto;bottom:calc(100% + 6px)}
   .chip{padding:9px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;line-height:1.2}
   .chip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-  .chip.on{background:var(--p);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+  .chip.on{background:var(--o);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .input-keyboard-icon{display:inline-block;width:24px;height:20px;vertical-align:-4px;margin-right:6px}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}
@@ -20,7 +20,7 @@
   .sw .chip.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}
   .balls .chip{background-size:cover;background-position:center;width:46px;height:46px}
   .sw .chip.rnd{width:auto;padding:0 10px;border-radius:999px;background:#fff}
-  .sw .chip.rnd.on{background:var(--p)}
+  .sw .chip.rnd.on{background:var(--o)}
   .chip.off{opacity:.3;pointer-events:none;position:relative;box-shadow:none}
   .sw .chip.off::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;background:var(--ink);transform:rotate(-45deg)}
   .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}

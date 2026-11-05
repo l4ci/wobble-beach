@@ -1,5 +1,8 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { checksumMatch } from '../../../src/sim/checksum';
+import { replayMatch } from '../../../src/sim/replay';
+import type { ReplayDoc } from '../../../src/storage/replay-codec';
 
 const servicePath = '../../../src/app/replay-service';
 const serviceModule = await import(servicePath).catch(() => ({})) as Partial<typeof import('../../../src/app/replay-service')>;
@@ -56,4 +59,42 @@ it('flags a refused save until the next save succeeds', () => {
   expect(service.refused).toBe(true);
   expect(service.onMatchEnd(make('ok'))).toBe(true);
   expect(service.refused).toBe(false);
+});
+
+describe('verify and remove (#381)', () => {
+  const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+  const rules = { mode: '2p' as const, custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 as const };
+  function setup() {
+    const values = new Map<string, string>();
+    const store = new storeModule.ReplayStore!({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
+    const service = new serviceModule.ReplayService!(store);
+    const frames = Array.from({ length: 30 }, () => [idle, idle] as [typeof idle, typeof idle]);
+    const make = (id: string, over: { build?: string; finalChecksum?: number } = {}) => {
+      const log = { seed: 5, rules, frames };
+      return codec.encodeReplay!(log, { id, createdAt: 1, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+        faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']],
+        ballStyle: 0, build: over.build ?? 'test', marks: [], score: [0, 0], sets: [0, 0],
+        finalChecksum: over.finalChecksum ?? checksumMatch(replayMatch(log)) });
+    };
+    return { service, store, make };
+  }
+  it('accepts a doc whose re-simulation reaches its checksum, whatever the build stamp', () => {
+    const { service, make } = setup();
+    expect(service.verify!(make('a'))).toBe('ok');
+    expect(service.verify!(make('b', { build: 'older-build' }))).toBe('ok');
+  });
+  it('reports a checksum mismatch and an invalid doc without throwing', () => {
+    const { service, make } = setup();
+    expect(service.verify!(make('a', { finalChecksum: 1 }))).toBe('checksum');
+    expect(service.verify!({ ...make('a'), seed: undefined } as unknown as ReplayDoc)).toBe('invalid');
+    expect(service.verify!({ ...make('a'), body: '=*99' })).toBe('invalid');
+    expect(service.verify!(null as unknown as ReplayDoc)).toBe('invalid');
+  });
+  it('removes an entry from the list and the store', () => {
+    const { service, store, make } = setup();
+    service.onMatchEnd(make('a')); service.onMatchEnd(make('b'));
+    expect(service.remove!('a')).toBe(true);
+    expect(service.list().map(d => d.id)).toEqual(['b']);
+    expect(store.load('a')).toBeNull();
+  });
 });

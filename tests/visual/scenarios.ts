@@ -1,5 +1,7 @@
+import { openReplayFixture } from './replay-viewer-helpers';
 import type { Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
+import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
 import { PRESETS } from './presets';
 
 declare global {
@@ -12,13 +14,13 @@ export interface Scenario {
   name: string;
   preset: keyof typeof PRESETS;
   viewport: 'desktop' | 'mobile';
-  /** 'legacy': pixel-compare against legacy HTML; 'ref': compare against stored PNG in __refs__/. */
-  compare: 'legacy' | 'ref';
+  /** Pixel-compare against the stored PNG in __refs__/. */
+  compare: 'ref';
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
-  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon' = Legacy-Stand, damit die Szenarien nicht vom Zufall abhängen. */
+  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
   daytime?: Daytime;
-  /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch, Legacy ist deutsch). */
+  /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch). */
   locale?: string;
   run(page: Page): Promise<void>;
 }
@@ -84,16 +86,16 @@ const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'des
   name,
   preset: mode === '2p' ? 'twoPlayers' : mode === 'tournament' ? 'tournament' : 'player',
   viewport,
-  compare: 'legacy',
+  compare: 'ref',
   run: (page) => openSetup(page, mode),
 });
 
 // Spielende ohne langes Match: Punktestand knapp vor dem Ziel, dann laufen lassen bis das Overlay erscheint
-const reachGameOver = async (page: Page) => {
+const reachGameOver = async (page: Page, step = 100) => {
   await startMatch(page, '2p');
   await tick(page, 100);
   await page.evaluate(() => window.__wbDebug!.setScore([14, 0]));
-  for (let i = 0; i < 40 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); i++) await tick(page, 100);
+  for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += step) await tick(page, step);
   await expectShown(page, '#gameover');
 };
 const expectShown = async (page: Page, sel: string) => {
@@ -135,6 +137,16 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 ];
 
 export const SCENARIOS: Scenario[] = [
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: viewport === 'desktop' ? 'replay-viewer' : 'replay-viewer-mobile', preset: 'player', viewport, compare: 'ref',
+    async run(page) {
+      await openReplayFixture(page);
+      await page.locator('#replay-toggle').click();
+      await page.keyboard.press('Home');
+      await page.keyboard.press('ArrowRight');
+      await tick(page, 1);
+    },
+  })),
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: async () => {} },
@@ -164,7 +176,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'settings',
     preset: 'player',
     viewport: 'desktop',
-    // neue Zeile „Puristen-Modus“ (#81): weicht bewusst vom Legacy ab
+    // neue Zeile „Puristen-Modus“ (#81)
     compare: 'ref',
     run: async (page) => {
       await click(page, '#settings-button');
@@ -176,7 +188,7 @@ export const SCENARIOS: Scenario[] = [
       name: `profile-${tab}`,
       preset: 'player',
       viewport: 'desktop',
-      // 'ach' overflowed 800px and was clipped; now fits (#55), so it no longer matches legacy
+      // 'ach' overflowed 800px and was clipped; now fits (#55)
       compare: 'ref',
       run: (page) => openProfileTab(page, tab),
     }),
@@ -345,7 +357,10 @@ export const SCENARIOS: Scenario[] = [
   {
     name: 'pause-over', preset: 'twoPlayers', viewport: 'desktop', compare: 'ref', query: '?wbdebug=1',
     run: async (page) => {
-      await reachGameOver(page);
+      // Stop at the winning tick, so settling the pulse cannot overshoot into achievement toasts.
+      await reachGameOver(page, 1);
+      // The final point still shakes via the independent cosmetic RNG. Capture its settled frame.
+      await tick(page, SCORE_FX_FRAMES);
       await page.locator('#menubtn').click();
       await tick(page, 2);
       await page.locator('#p-main').waitFor();

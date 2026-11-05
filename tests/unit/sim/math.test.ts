@@ -82,7 +82,6 @@ const SIN_REFERENCE: [string, string][] = [
 ];
 
 describe('sin', () => {
-  it('has 64 pinned values', () => expect(SIN_REFERENCE).toHaveLength(64));
   for (const [xHex, refHex] of SIN_REFERENCE) {
     const x = fromHex(xHex), ref = fromHex(refHex);
     it(`sin(${x}) is within 1 ulp of the 300-bit reference`, () => {

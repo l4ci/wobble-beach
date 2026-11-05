@@ -13,6 +13,12 @@ export const deMenu = {
   'menu.diff.1': 'Mittel',
   'menu.diff.2': 'Schwer',
   'menu.diff.unavailable': 'Schwierigkeit nicht verfügbar',
+  'participant.level': 'Lv {n}',
+  'participant.level.unknown': 'Lv —',
+  'participant.level.say': 'Stufe {n}',
+  'participant.level.say.unknown': 'Stufe nicht verfügbar',
+  'participant.country.say': 'Land: {country}',
+  'participant.country.say.unknown': 'Land unbekannt',
 
   // Hauptmenü
   'menu.main.tagline.lan': 'nur für erfahrene LAN-Gamer',

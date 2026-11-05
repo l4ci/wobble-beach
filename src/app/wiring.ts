@@ -1,3 +1,6 @@
+import { t } from '../i18n';
+import { ReplayPlayer } from '../game/replay-player';
+import { mountReplayViewer } from '../ui/screens/replay-viewer';
 import { newId } from '../profile/model';
 import { mountReplays } from '../ui/screens/replays';
 import { createSettingsUi } from './settings-ui';
@@ -73,7 +76,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng } from './fx-rng';
@@ -142,7 +145,10 @@ export function wire(): Wired {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
-    buzz, tourRecord, recordProfileGame,
+    buzz, tourRecord, recordProfileGame: (winner, stats) => {
+      if (S.mode === 'online') onlineService?.recordReplay();
+      recordProfileGame(winner, stats);
+    }, recordBotWatchTime,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
@@ -189,7 +195,7 @@ export function wire(): Wired {
       app, iceServers: ICE_SERVERS, rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
       // Tests start their own signaling server on another port; a page link must never redirect the signaling.
       signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
-      build: () => buildOverride ?? BUILD_ID,
+      build: () => buildOverride ?? BUILD_ID, replay: deps.replay,
       openMatch: () => {
         if (netFixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
         if (netFixture === 'set-break') {
@@ -210,6 +216,7 @@ export function wire(): Wired {
   let updateSettingsUi = (): void => {};
   const router = new ScreenRouter();
   router.onShow = id => {
+    if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
@@ -237,6 +244,7 @@ export function wire(): Wired {
       { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
+      { get el() { return replayViewer.el; }, render: () => replayViewer.render() },
       { get el() { return replays.el; }, render: () => replays.render() }, { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
     tourHidden, renderTournament: () => tournamentOverlay.render(),
@@ -249,8 +257,15 @@ export function wire(): Wired {
   });
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
+  let replayLoading = false;
   const uiCtx: UiContext = {
-    router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), refused: () => replayService.refused },
+    router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
+    replayViewer: {
+      get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
+      toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
+      pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
+      close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; replayLoading = false; },
+    },
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
@@ -309,6 +324,23 @@ export function wire(): Wired {
   const credits = mountCredits(cardwrap, uiCtx);
   const inventory = mountInventory(cardwrap, uiCtx);
   const replays = mountReplays(cardwrap, uiCtx);
+  const replayViewer = mountReplayViewer(menuEl, uiCtx);
+  async function openReplay(doc: import('../storage/replay-codec').ReplayDoc): Promise<void> {
+    const player = new ReplayPlayer(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+    S.replayPlayer = player; replayLoading = true;
+    router.show('m-replay-viewer');
+    // load() decodes and initializes before its first yield; draw never sees an empty match.
+    const loading = player.load(doc);
+    replayViewer.render();
+    try {
+      await loading;
+      if (S.replayPlayer === player) player.play();
+    } catch {
+      if (S.replayPlayer === player) { S.replayPlayer = null; replays.open(); toast(t('screens.replayViewer.failed')); }
+    } finally {
+      if (S.replayPlayer === player) { replayLoading = false; replayViewer.render(); }
+    }
+  }
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
@@ -331,7 +363,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -372,6 +404,7 @@ export function wire(): Wired {
     hudObstruction: appControls.bounds, compactDesktop: readCompactDesktop,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
+    renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },
     onboardingColor: () => onboarding.previewColor,
     app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)

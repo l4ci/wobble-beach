@@ -1,10 +1,13 @@
 # Visual regression harness
 
-33 pixel scenarios (desktop and mobile variants) plus the smoke spec, in four Playwright projects (see Projects).
+75 pixel scenarios (desktop and mobile variants), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 150 comparisons. `__refs__/` contains 310 PNGs across the scenario and focused-spec references (155 for WebKit projects).
+Inventory: 2026-11-05; count scenario runs with `pnpm exec playwright test tests/visual/compare.spec.ts --list`.
 
-Loads the built app (`dist/index.html`) and, depending on the compare mode, `legacy/Wobble Beach.html` in the project's browser with identical
-deterministic stubs (fake clock, constant `Math.random`, preset localStorage) and pixel-compares
-screenshots per scenario (pixelmatch threshold 0.1, max differing ratio 0.001).
+Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
+(fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot
+against its stored reference (pixelmatch threshold 0.1, max differing ratio 0.001).
+The frozen `legacy/` source is used by the golden-fixture generator, not by visual comparisons.
 
 ## Projects
 
@@ -18,11 +21,10 @@ screenshots per scenario (pixelmatch threshold 0.1, max differing ratio 0.001).
 `pnpm test:visual` runs all four. One project: `pnpm test:visual --project=webkit` (also `desktop`, `mobile`, `webkit-mobile`).
 Install the WebKit browser once: `pnpm exec playwright install webkit`.
 The Chromium projects (D06) stay the primary ones; their ref names (`-desktop`, `-mobile`) did not change.
-`legacy` scenarios compare build and legacy in the same browser, so under WebKit they still prove parity.
 Note: WebKit has no CDP, so the touch-drag smoke test sends synthetic touch pointer events there instead of CDP touch input.
 
 Run: `pnpm test:visual` (rebuilds first). Inspect `test-results/<test>/pixels/`
-(`build.png`, `diff.png`, plus `legacy.png` or `ref.png` depending on the mode; written on every run, git-ignored).
+(`build.png`, `ref.png`, `diff.png`; written on every comparison, git-ignored).
 Playwright gives each project, repeat and retry its own diagnostic directory.
 
 ## Parallel runs
@@ -61,6 +63,12 @@ freeze at t=0. `ui-polish.spec.ts` separately checks mode-card transition interr
 overlay entrance, toast exits and reduced-motion jump feedback. It also measures touch targets and
 concentric radii, and selects inventory swatches with real taps near their edges.
 
+`pause-over` lets the final point's score pulse finish before pausing. Its clock is frozen, but
+the pulse draws fresh cosmetic randomness on each paint; a frozen clock alone cannot freeze it.
+`pause-over.spec.ts` repaints the scenario three times without advancing time and checks identical
+Canvas pixels. To check the reference repeatedly, run
+`PW_WORKERS=1 pnpm exec playwright test tests/visual/compare.spec.ts -g pause-over --project desktop --repeat-each 10`.
+
 The targeted Canvas check `ROTA_PORT_BASE=<allocated-port> node tests/assets/wrap-edges.mjs` verifies
 belt and tutu contact with the actual silhouette through deformation, tilt and shrink. It also checks
 that the two per-height edge anchors straddle the body path and that overalls/cape game and thumbnail
@@ -68,38 +76,33 @@ pixels match their pre-change controls.
 For render optimizations, add `--hash-wrap-pixels --report=<file>` before the change,
 then use `--match-wrap-pixels=<file>` to check exact RGBA equality across the tested wrap drawings.
 
-## Compare modes
+## Stored references
 
-Each scenario sets `compare`:
-
-- `'legacy'`: build vs. legacy HTML, as described above.
-- `'ref'`: build vs. stored PNG `tests/visual/__refs__/<scenario>-<project>.png` (project = `desktop`/`mobile`/`webkit`/`webkit-mobile`).
-  Writes `build.png`, `ref.png`, `diff.png` to `test-results/<test>/pixels/`. A missing ref fails with
-  `missing ref <path>; run pnpm test:visual:refs`.
+Every scenario sets `compare: 'ref'` and compares the build against
+`tests/visual/__refs__/<scenario>-<project>.png` (project = `desktop`/`mobile`/`webkit`/`webkit-mobile`).
+A missing ref fails with `missing ref <path>; run pnpm test:visual:refs`.
 
 Regenerate refs with `pnpm test:visual:refs` (builds, then runs Playwright with `UPDATE_REFS=1`).
 Per project: `pnpm test:visual:refs --project=webkit` (or `webkit-mobile`, `desktop`, `mobile`).
-With `UPDATE_REFS` set, `'ref'` scenarios write their ref and pass without comparing; `'legacy'`
-scenarios are unaffected. Review the PNG diff before committing refs.
+With `UPDATE_REFS` set, scenarios write their ref and pass without comparing.
+Review the PNG diff before committing refs.
 
 Deviation from the spec: it names a `--update-refs` flag. Playwright rejects unknown CLI flags,
 so an env var plus its own script is used instead.
 
-Since the comic renderer (Wobbles im Comicstil), every scenario with a visible Wobble compares against
-a stored ref. That includes the menu scenes, because the menu Wobble stands behind each menu. The
-spec expected pure menu scenes to stay on `'legacy'` (see D29 in `DECISION-LOG.md`).
+All scenarios now use stored refs, including onboarding, settings, profile and match setup.
+The spec originally expected pure menu scenes to stay on legacy comparisons (see D29 in `DECISION-LOG.md`).
 
 ## Scenario options
 
 - `query`: optional URL query for the build page, e.g. `?wbdebug=1`.
 - The `wobble-faces` and `wobble-skins` scenarios load with `?wbdebug=1` and call `window.__wbDebug.setFaces([...])` / `setSkins([...])`
   to force face states and skins (see `src/app/debug-hook.ts`). The hook is inert without the query.
-- Still on `'legacy'`: onboarding, settings, profile-*, setup-2p, setup-tournament. All other scenarios (25, including the 8 `wobble-*` ones) are `'ref'`.
 
 ## Daytime (#166)
 
-Every set draws a random daytime in the app. The harness pins every build page to `noon` (the legacy look) through
-`__wbDebug.pinDaytime`, so all scenarios are deterministic and the `'legacy'` ones still match. `compare.spec.ts` therefore
+Every set draws a random daytime in the app. The harness pins every build page to `noon` through
+`__wbDebug.pinDaytime`, so all scenarios are deterministic. `compare.spec.ts` therefore
 always loads the build with `?wbdebug=1`. A scenario sets `daytime` to pin another one. `canvas-play-dawn|dusk|night|deepnight`
 use the preset `twoPlayersScenery` (sky, sea, clouds, sun and shadows on; gimmicks and particles off).
 
@@ -114,13 +117,13 @@ Google Fonts answers the same CSS request with different Fredoka builds (a diffe
 woff2 file, roughly 1 in 10 requests). The glyph advances differ slightly, so text-heavy screens such as `credits`
 drifted by a ratio of 0.005889 against the stored refs. The font-loading wait was not at fault: the harness
 already handled late and failed fonts. `compare.spec.ts` therefore serves the pinned copies in `fonts/` for the
-Google Fonts CSS and font requests, in legacy and build alike. To refresh them, fetch the CSS with the
+Google Fonts CSS and font requests made by the build. These routes remain required by `index.html`. To refresh them, fetch the CSS with the
 Playwright Chromium user agent, keep the build the refs were made with, and regenerate all refs.
 
 ## WebKit determinism
 
-Refs were generated twice in a row for `webkit` and `webkit-mobile`: all 26 PNGs byte-identical. Font pinning and the
-determinism script work unchanged under WebKit. No scenario is excluded for WebKit. If one turns flaky, add a per-scenario
+Font pinning and the determinism script run under WebKit as well as Chromium. The 155 WebKit PNG refs
+cover both desktop and mobile projects. No scenario is excluded for WebKit. If one turns flaky, add a per-scenario
 skip with a written reason; never raise the tolerance.
 
 ## Interactive gimmick reactions (#288)

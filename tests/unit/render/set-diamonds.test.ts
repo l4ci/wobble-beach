@@ -15,8 +15,8 @@ function paint(history: [number, number][], maxSets = 3, predicted = false, disp
   const s: HudScene = {
     match: predicted ? preview : result, resultMatch: result,
     view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
-    rules: { mode: 'online', ballR: 14, sets: maxSets, twoHumans: true, levelName: '' },
-    hud: createHud(), names: displayNames, levels: [null, null], streak: undefined, rng: seededRng(1),
+    rules: { mode: 'online', ballR: 14, sets: maxSets, twoHumans: true, levelName: '', level: 1 },
+    hud: createHud(), names: displayNames, levels: [null, null], countries: [null, null], showLevel: true, streak: undefined, rng: seededRng(1),
   };
   const fills: string[] = [], texts: string[] = [], outlines: string[] = [];
   const ink: { text: string; x: number; y: number; font: string }[] = [];
