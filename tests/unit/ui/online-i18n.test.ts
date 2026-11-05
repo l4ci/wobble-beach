@@ -26,7 +26,7 @@ describe('Online-Texte folgen der Sprache', () => {
   it('en: Fehlertext, Status-Titel, Regeln, Pause-Text', () => {
     setLang('en');
     expect(onlineErrorText('not-found')).toBe('Room not found');
-    expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' })).title).toBe('Waiting for opponent');
+    expect(statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD' }), true).title).toBe('Waiting for opponent');
     expect(ruleLabels({ ...rules, setsMode: 1 })).toEqual(['Turbo', '1 set']);
     expect(pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 7 }))).toBe('Connection lost – 7 s left');
     expect(pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'focus' }))).toBe('Opponent paused (switched away) · Match ends automatically in 60 s · Your pause budget: 30 s');
@@ -41,7 +41,7 @@ describe('Online-Texte folgen der Sprache', () => {
       pauseNote('online', view({}, { phase: 'paused-remote', pauseRemote: 'menu' })),
       pauseNote('online', view({}, { phase: 'reconnecting', reconnectLeft: 3 })),
       ...(['waiting', 'connecting', 'found'] as const).flatMap(phase => {
-        const m = statusModel(view({ phase, role: 'guest', code: 'K7QD', pairType: 'host' }));
+        const m = statusModel(view({ phase, role: 'guest', code: 'K7QD', pairType: 'host' }), true);
         return [m.title, m.detail, ...m.rules];
       }),
       endModel('online', view({ rematch: { mine: true } }, { phase: 'ended' })).rematchLabel,

@@ -48,6 +48,38 @@ function play(link: FakeLink, peers: [Peer, Peer], until: (p: Peer[]) => boolean
 }
 const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
 
+describe('display metadata after startOnline (#283)', () => {
+  const meta = (c: Cosmetics, country: string, level: number | null): Cosmetics => ({ ...c, country, level });
+  const hs = (): HandshakeResult => result({ cosmetics: [meta(cos('Hanna', 'Orange'), 'DE', 4), meta(cos('Gus', 'Blau'), 'FR', 9)] });
+  it('host and guest both hold [host, guest] metadata, never their own data on both sides', () => {
+    const link = fakeLink({ seed: 3 });
+    const [host, guest] = [peer(0, link, hs()), peer(1, link, hs())];
+    for (const p of [host, guest]) {
+      expect(p.app.session.playerLevels).toEqual([4, 9]);
+      expect(p.app.session.playerCountries).toEqual(['DE', 'FR']);
+    }
+  });
+  it('local profile data never overwrites the remote claim', () => {
+    const link = fakeLink({ seed: 3 });
+    const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'random', country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
+    app.session.stats = { me: { ...app.session.stats['me'], xp: 99999 } as never };
+    startOnline(app, { result: hs(), side: 1, channel: link.ends[1], build: 'b' });
+    expect(app.session.playerLevels).toEqual([4, 9]);
+    expect(app.session.playerCountries).toEqual(['DE', 'FR']);
+  });
+  it('a new match with swapped roles follows the new host/guest order', () => {
+    const link = fakeLink({ seed: 3 });
+    const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    startOnline(app, { result: hs(), side: 0, channel: link.ends[0], build: 'b' });
+    expect([app.session.playerLevels, app.session.playerCountries]).toEqual([[4, 9], ['DE', 'FR']]);
+    const swapped = result({ cosmetics: [meta(cos('Gus', 'Blau'), 'FR', 9), meta(cos('Hanna', 'Orange'), 'DE', 4)] });
+    const link2 = fakeLink({ seed: 4 });
+    startOnline(app, { result: swapped, side: 1, channel: link2.ends[1], build: 'b' });
+    expect([app.session.playerLevels, app.session.playerCountries]).toEqual([[9, 4], ['FR', 'DE']]);
+  });
+});
+
 describe('online match from a handshake (AC-1, AC-2)', () => {
   it('starts and rematches advance match identity on both sides, while pause and reconnect holds preserve it', () => {
     const link = fakeLink({ seed: 16 });

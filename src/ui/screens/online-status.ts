@@ -64,7 +64,7 @@ export interface StatusModel {
   canBot: boolean;
 }
 
-export function statusModel(v: OnlineView, showLevel = true): StatusModel {
+export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
   const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], rewardsNotice: null, link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false };
   switch (conn.phase) {

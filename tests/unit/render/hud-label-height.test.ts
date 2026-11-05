@@ -17,10 +17,10 @@ describe('drawFittedLabel: belegte Höhe', () => {
     expect(drawFittedLabel(fakeCtx(), 'VOLKER', 0, 54, 104)).toBe(LABEL_LINE_H);
   });
   it('geschrumpfter, aber einzeiliger Name bleibt bei einer Zeile', () => {
-    expect(drawFittedLabel(fakeCtx(), 'VOLKER OTTO', 0, 54, 104)).toBe(LABEL_LINE_H);
+    expect(drawFittedLabel(fakeCtx(), '🇩🇪 Al (Lv 7)', 0, 54, 104)).toBe(LABEL_LINE_H);
   });
   it('langer Name mit Level-Suffix: zwei Zeilen, höher als eine', () => {
-    const h = drawFittedLabel(fakeCtx(), 'MAXIMILIAN MUSTERMANN · LV 7', 0, 54, 104);
+    const h = drawFittedLabel(fakeCtx(), '🇩🇪 Maximilian Mustermann (Lv 7)', 0, 54, 104);
     expect(h).toBeGreaterThan(LABEL_LINE_H);
   });
   it('langer Bot-Name ohne Lücke: hart geteilt, zwei Zeilen', () => {
@@ -33,7 +33,7 @@ describe('reasonY', () => {
     expect(reasonY(LABEL_LINE_H)).toBe(80);
   });
   it('zweizeilig: gleicher Abstand unter dem Fuß der zweiten Zeile', () => {
-    const h = drawFittedLabel(fakeCtx(), 'MAXIMILIAN MUSTERMANN · LV 7', 0, 54, 104);
+    const h = drawFittedLabel(fakeCtx(), '🇩🇪 Maximilian Mustermann (Lv 7)', 0, 54, 104);
     expect(reasonY(h) - (54 + h)).toBe(reasonY(LABEL_LINE_H) - (54 + LABEL_LINE_H));
     expect(reasonY(h)).toBeGreaterThan(80);
   });
