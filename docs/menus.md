@@ -2,6 +2,12 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
+## Replays
+
+Im Hauptmenü öffnet das Film-Symbol zwischen Inventar und Erfolgen die Replays. Die Liste zeigt abgeschlossene lokale Matches mit Datum, Modus, Namen und Endstand, neueste zuerst. Auf dem Gerät bleiben die letzten fünf Matches erhalten; das sechste ersetzt den ältesten Eintrag. Auch Turnierpartien und Bot gegen Bot werden einzeln aufgezeichnet.
+
+Der Puristen-Modus blendet den Button aus; die Aufzeichnung läuft weiter. Zurück oder Escape führt ins Hauptmenü.
+
 ## Pausemenü
 
 Bei Bot gegen Bot bietet das Pausemenü „Spiel beenden“ (Englisch: „End game“). In laufenden Matches mit menschlichen Spielern heißt die Aktion „Aufgeben“ beziehungsweise „Give up“.
