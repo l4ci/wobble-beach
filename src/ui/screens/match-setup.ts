@@ -177,9 +177,9 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       inputSelectionChips($('c-dev1'), ctx, ctx.query.inputSelection(), v => { ctx.profileActions.setInputs(v); renderStep2(); }, () => !el.hidden && s.profile === profile && !ctx.query.twoHumans());
     } else concretePicker(0);
     concretePicker(1);
-    // Farben: Profilfarbe kommt aus dem Profil, Bots sind immer zufällig
-    if (s.mode === 'bot' || botsM) s.botColorChoice = 'random';
-    if (botsM) s.playerColor = 'random';
+    // Farben: Profilfarbe kommt aus dem Profil, der Solo-Bot ist immer zufällig.
+    // Bot vs Bot würfelt beim Spielstart (applyColors) und lässt die gespeicherte Wahl unberührt.
+    if (s.mode === 'bot') s.botColorChoice = 'random';
     $('c-col1').parentElement!.style.display = (tn || useProf || botsM) ? 'none' : '';          // Zeile Spieler 1
     $('c-col2').parentElement!.style.display = (tn || s.mode === 'bot' || botsM || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
     $('c-col1').parentElement!.parentElement!.style.display = (tn || s.mode === 'bot' || botsM || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)

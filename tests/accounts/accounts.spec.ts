@@ -18,11 +18,13 @@ let server: Server;
 let guestStore: ReturnType<typeof memoryStore>;
 let api: Awaited<ReturnType<typeof buildApp>>;
 let journalDirectory: string;
+let authOffset: number;
 const requests: { method: string; path: string }[] = [];
 
 test.beforeEach(async () => {
   mail.length = 0;
   requests.length = 0;
+  authOffset = 0;
   journalDirectory = await mkdtemp(join(tmpdir(), 'wobble-browser-journal-w2-'));
   const journalPath = join(journalDirectory, 'journal.jsonl');
   await initializeDeletionJournal(journalPath);
@@ -32,7 +34,7 @@ test.beforeEach(async () => {
     ...deletion,
     store: guestStore, hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => randomBytes(32).toString('base64url'),
-    auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 },
+    auth: { store: memoryAuthStore(), policy: { ...loadAuthPolicy({}), origin, requestsPerAddress: 10 }, now: () => Date.now() + authOffset,
       mailer: { async sendLogin(_email, link) { mail.push(link); } } },
   });
   server = createServer(async (req, res) => {
@@ -209,6 +211,54 @@ async function requestLink(page: Page, email: string): Promise<string> {
   await page.locator('#account-send').click();
   await expect.poll(() => mail.length).toBe(count + 1);
   return mail[count]!;
+}
+
+for (const signedIn of [false, true]) {
+  for (const reason of ['used', 'expired'] as const) {
+    test(`333 ${reason} link reports rejection with live session ${signedIn}`, async ({ browser }) => {
+      const context = await browser.newContext({ locale: 'en-US' });
+      try {
+        const page = await context.newPage();
+        await profile(page, 'Link recovery');
+        await account(page);
+        const original = await requestLink(page, 'rejection@example.test');
+        await confirmLink(page, original);
+        const identity = await page.locator('#account-identity').textContent();
+        // Issuance does not require the UI's signed-out-only form.
+        let link = original;
+        if (reason === 'expired') {
+          const issued = await context.request.post(origin + '/api/account/login', {
+            headers: { Origin: origin }, data: { email: 'rejection@example.test' },
+          });
+          expect(issued.status()).toBe(202);
+          link = mail.at(-1)!;
+          expect(loadAuthPolicy({}).loginTtlMs).toBe(900000);
+          authOffset += 900000;
+        }
+        if (!signedIn) await context.clearCookies();
+        await page.goto('about:blank');
+        await page.goto(link);
+        await expect(page).not.toHaveURL(/account-token/);
+        await expect(page.locator('#account-confirm')).toBeVisible();
+        const rejected = page.waitForResponse(response => response.url().endsWith('/account/confirm'));
+        await page.locator('#account-confirm').click();
+        const response = await rejected;
+        expect(response.status()).toBe(401);
+        const message = 'This sign-in link has expired or was already used. Request a new link.';
+        await expect(page.locator('#account-status')).toHaveText(message);
+        await expect(page.locator('#account-confirm')).toBeHidden();
+        await expect(page.locator('#account-send')).toBeVisible();
+        await expect(page.locator('#account-identity')).toHaveText(signedIn ? identity! : 'You are playing as a guest.');
+        // A cookie refresh on reopening the screen must not erase the link error.
+        await page.locator('#account-back').click();
+        await page.locator('#m-settings-account').click();
+        await expect(page.locator('#account-status')).toHaveText(message);
+        expect((await context.request.get(origin + '/api/account')).status()).toBe(signedIn ? 200 : 401);
+        await confirmLink(page, await requestLink(page, 'rejection@example.test'));
+        await expect(page.locator('#account-status')).toHaveText('');
+      } finally { await context.close(); }
+    });
+  }
 }
 async function confirmLink(page: Page, link: string): Promise<void> {
   await page.goto(link);

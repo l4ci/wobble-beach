@@ -205,6 +205,49 @@ test.describe('online duel in the app', () => {
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 
+  /** 346: the note sits clear of the pause title and every pause action, and stays readable. */
+  const noteClearOfPauseMenu = (page: Page) => page.evaluate(() => {
+    const note = document.getElementById('online-pause')!;
+    const n = note.getBoundingClientRect();
+    const menu = [...document.querySelectorAll('#m-pause .pausehead, #m-pause .plist button')]
+      .map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
+    return {
+      menu: menu.length,
+      clear: menu.every(r => r.right <= n.left || r.left >= n.right || r.bottom <= n.top || r.top >= n.bottom),
+      font: parseFloat(getComputedStyle(note).fontSize),
+      inside: n.left >= 0 && n.right <= innerWidth && n.bottom <= innerHeight,
+    };
+  });
+  for (const [label, w, h] of [['desktop', 1280, 720], ['phone portrait', 390, 844], ['phone landscape', 667, 375]] as const) {
+    test(`346 pause note clears the pause menu, one or both paused (${label})`, async ({ browser }) => {
+      const [a, b] = await pauseMatch(browser, 'code');
+      for (const p of [a.page, b.page]) await p.setViewportSize({ width: w, height: h });
+      await a.page.click('#settings-button');
+      await shown(a.page, '#m-settings');
+      await a.page.click('#m-settings-back');
+      await shown(a.page, '#m-pause');
+      await expect.poll(() => phase(b.page)).toBe('paused-remote');
+      await expect.poll(async () => (await noteClearOfPauseMenu(a.page)).menu, { message: 'the pausing side shows the menu' }).toBeGreaterThan(0);
+      for (const p of [a.page, b.page]) {
+        await expect.poll(async () => (await noteClearOfPauseMenu(p)).clear, { message: 'one paused' }).toBe(true);
+      }
+      await b.page.click('#settings-button');
+      await shown(b.page, '#m-settings');
+      await b.page.click('#m-settings-back');
+      await shown(b.page, '#m-pause');
+      for (const p of [a.page, b.page]) {
+        await expect.poll(() => phase(p)).toBe('paused-local');
+        await expect.poll(async () => (await noteClearOfPauseMenu(p)).clear, { message: 'both paused' }).toBe(true);
+        const m = await noteClearOfPauseMenu(p);
+        expect(m.menu).toBeGreaterThan(0);
+        expect(m.font).toBeLessThan(26);
+        expect(m.font).toBeGreaterThanOrEqual(13);
+        expect(m.inside).toBe(true);
+      }
+      expect([...a.errors, ...b.errors]).toEqual([]);
+    });
+  }
+
   const endIsHitTarget = async (page: Page) => {
     await expect(page.locator('#oe-rematch')).toBeVisible();
     expect(await page.locator('#oe-rematch').evaluate(button => {

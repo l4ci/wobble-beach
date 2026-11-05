@@ -63,6 +63,39 @@ describe('223 account identity service', () => {
     await service.refresh(); await service.refresh();
     expect(service.view).toMatchObject({ session: null, status: 'idle' });
   });
+  it.each([false, true])('reports a rejected link independently of a live session (%s), including after refresh', async signedIn => {
+    const { service, fetch } = setup([
+      reply(signedIn ? identity : {}, signedIn ? 200 : 401),
+      reply({ error: 'invalid-link' }, 401),
+      reply(signedIn ? identity : {}, signedIn ? 200 : 401),
+      reply({ status: 'sent' }, 202),
+    ], 'used-or-expired');
+    await service.refresh();
+    await service.confirm();
+    expect(service.view).toMatchObject({ status: 'invalid-link', session: signedIn ? identity : null, pendingConfirmation: false });
+    await service.confirm();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // Reopening the account screen reads the cookie; that must not hide the rejected link.
+    await service.refresh();
+    expect(service.view).toMatchObject({ status: 'invalid-link', session: signedIn ? identity : null });
+    await service.requestLink('a@example.com');
+    expect(service.view.status).toBe('sent');
+    service.receiveToken('fresh');
+    expect(service.view).toMatchObject({ status: 'idle', pendingConfirmation: true });
+  });
+  it('does not discard a newer link delivered while an older confirmation is in flight', async () => {
+    let resolve!: (response: Response) => void;
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementationOnce(() => new Promise(done => { resolve = done; })).mockResolvedValueOnce(reply(identity));
+    const service = createAccountService({ origin: '/api', token: 'old', fetch, changed() {} });
+    const pending = service.confirm();
+    service.receiveToken('new');
+    resolve(reply({ error: 'invalid-link' }, 401));
+    await pending;
+    expect(service.view).toMatchObject({ status: 'idle', pendingConfirmation: true });
+    await service.confirm();
+    expect(fetch.mock.calls[1][1]?.body).toBe('{"token":"new"}');
+    expect(service.view.session).toEqual(identity);
+  });
   it('rejects malformed and non-JSON login/session responses', async () => {
     const { service } = setup([reply({}), new Response('no'), reply({ ...identity, csrfToken: '' })]);
     await service.requestLink('a@example.com'); expect(service.view.status).toBe('error');

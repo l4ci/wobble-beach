@@ -139,6 +139,7 @@ describe('input runtime', () => {
 
   it('passes mouse/touch precision to scenery without consuming jump and cancel input', () => {
     const t = setup(['mouse', 'touch']);
+    t.cfg.jump = 'button';   // right-half tap jumps only with a jump button (#345)
     t.pointer('pointerdown', 1, 600, 400);
     expect(t.sceneFxAt).toHaveBeenLastCalledWith(600, 400, false, 'touch');
     expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
@@ -179,6 +180,26 @@ describe('input runtime', () => {
     t.pointer('pointerdown', 1, 450, 470); // left of canvas midpoint 500, right of layout midpoint 400
     t.pointer('pointermove', 1, 399, 470);
     expect(t.sample()).toMatchObject({ axis: -1, jump: false });
+  });
+
+  it('stick jump with floating controls starts the stick on the right half too (#345)', () => {
+    const t = setup(['touch']);
+    t.pointer('pointerdown', 1, 600, 400);
+    t.pointer('pointermove', 1, 649, 400);
+    expect(t.sample()).toMatchObject({ axis: 1, jump: false });
+    t.pointer('pointerup', 1, 649, 400);
+    expect(t.sample()).toMatchObject({ axis: 0 });
+  });
+
+  it.each([
+    ['button jump', { jump: 'button' as const }],
+    ['fixed controls', { fixed: true }],
+  ])('keeps the half split for %s (#345)', (_name, cfg) => {
+    const t = setup(['touch']);
+    Object.assign(t.cfg, cfg);
+    t.pointer('pointerdown', 1, 600, 400);
+    t.pointer('pointermove', 1, 649, 400);
+    expect(t.sample()).toMatchObject({ axis: 0, jump: true, jumpPressed: true });
   });
 
   it('keeps keyboard sets and held jump keys independent through release and idle gamepad polling', () => {

@@ -19,6 +19,8 @@ export interface PauseControl {
   readonly point: boolean;
   readonly locked: boolean;
   readonly left: number;
+  /** Both sides are paused: `left` is frozen and no automatic end can fire. */
+  readonly held: boolean;
 }
 export function createPauseControl(d: {
   side: Side; match: number; now(): number; hasPoint(): boolean;
@@ -36,16 +38,23 @@ export function createPauseControl(d: {
   let connected = true, restoring = false, resumePending = false;
   let snapshotAt = d.now();
   let accounts: PauseSnapshot['accounts'] = [
-    { reason: null, used: 0, elapsed: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, seq: 0 },
+    { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 },
   ];
   const waiting = new Map<number, Extract<PauseWire, { t: 'pause-intent' }>>();
   const unconfirmed = new Map<number, Extract<PauseWire, { t: 'pause-intent' }>>();
   const advertise = (): void => {
     if (d.side === 1 && connected && !terminal) for (const intent of unconfirmed.values()) d.send(intent);
   };
-  const current = (): PauseSnapshot['accounts'] => accounts.map(a => ({ ...a,
-    elapsed: a.elapsed + (connected && a.reason ? Math.max(0, d.now() - snapshotAt) : 0),
-  })) as PauseSnapshot['accounts'];
+  const bothPaused = (): boolean => accounts.every(a => a.reason);
+  const current = (): PauseSnapshot['accounts'] => {
+    const dt = Math.max(0, d.now() - snapshotAt), hold = bothPaused();
+    return accounts.map(a => ({ ...a,
+      elapsed: a.elapsed + (connected && a.reason ? dt : 0),
+      held: a.held + (connected && hold ? dt : 0),
+    })) as PauseSnapshot['accounts'];
+  };
+  /** Time on the auto-end clock: the pause so far minus the stretches both sides were paused. */
+  const running = (a: PauseSnapshot['accounts'][number]): number => a.elapsed - a.held;
   const remember = (): void => { accounts = current(); snapshotAt = d.now(); };
   const snapshot = (): void => {
     d.send({ t: 'pause-state', match: d.match, serial: ++serial, rev, accounts: current(), point });
@@ -68,11 +77,11 @@ export function createPauseControl(d: {
   };
   const automatic = (): PauseTerminal | null => {
     const a = current(), limit = point ? PAUSE_ABANDON_MS : SCORELESS_ABANDON_MS;
-    const due = a.map(p => !!p.reason && p.elapsed >= limit);
+    if (a.every(p => p.reason)) return null;   // both paused: nobody waits, the clock holds
+    const due = a.map(p => !!p.reason && running(p) >= limit);
     if (!due.some(Boolean)) return null;
     if (!point) return { id: rev, winner: null, reason: 'scoreless' };
-    if (due[0] && due[1] && Math.abs(a[0].elapsed - a[1].elapsed) < 0.001) return { id: rev, winner: null, reason: 'simultaneous' };
-    const loser = due[0] && (!due[1] || a[0].elapsed > a[1].elapsed) ? 0 : 1;
+    const loser = due[0] ? 0 : 1;
     return { id: rev, winner: loser === 0 ? 1 : 0, reason: 'forfeit' };
   };
   const propose = (requester: Side): void => {
@@ -95,7 +104,7 @@ export function createPauseControl(d: {
     const a = accounts[side];
     if (a.reason !== reason) {
       if (a.reason) a.used += a.elapsed;
-      a.elapsed = 0; a.reason = reason;
+      a.elapsed = 0; a.held = 0; a.reason = reason;
     }
     a.seq = version; resumePending = accounts.every(p => !p.reason); rev++; pending = null; agreed = -1;
     notify(); snapshot();
@@ -110,7 +119,7 @@ export function createPauseControl(d: {
     disconnect() {
       if (!connected) { restoring = false; return; }
       remember(); connected = false; restoring = false; pending = null; agreed = -1;
-      for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; }
+      for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; a.held = 0; }
     },
     reconnect() {
       recoveryIntent = { seq, reason: desired };
@@ -119,9 +128,10 @@ export function createPauseControl(d: {
       sync();
     },
     get left() {
-      const ages = current().filter(a => a.reason).map(a => a.elapsed);
+      const ages = current().filter(a => a.reason).map(running);
       return Math.max(0, Math.ceil(((point ? PAUSE_ABANDON_MS : SCORELESS_ABANDON_MS) - Math.max(0, ...ages)) / 1000));
     },
+    get held() { return connected && !terminal && bothPaused(); },
     get locked() { return pending !== null || terminal !== null; },
     change(reason) {
       if (terminal || pending || desired === reason) return;
