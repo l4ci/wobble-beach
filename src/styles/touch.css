@@ -2,15 +2,17 @@
   button:active{background:rgba(255,255,255,.25)}
   *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   [hidden]{display:none !important}
+  /* Echte Touch-Steuerung und Starthinweis teilen sich dieselben sicheren Anker. */
+  .stickbox,.jumpbtn,#ctrlhint{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
   /* Schwebende Steuerung: erscheint dort, wo man tippt */
   .stickbox{position:fixed;left:0;top:0;width:170px;height:84px;margin:-42px 0 0 -85px;border-radius:42px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
   .stickbox.active,.stickbox.idle{display:block}
   /* Sprungknopf (#344): rein visuell, nur im festen Modus ohne Auto-Ausblenden; Tippen gilt weiter der rechten Feldhälfte */
-  .jumpbtn{position:fixed;right:max(24px, calc(env(safe-area-inset-right) + 24px));bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px));width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .jumpbtn{position:fixed;right:var(--touch-right);bottom:var(--touch-bottom);width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
   .jumpbtn.idle{display:block}
   .jumpbtn.pressed{background:rgba(255,255,255,.45);transform:scale(.96)}
   /* Fester Modus (#344): Anker unten links statt Touchpunkt; inline left/top werden nicht gesetzt */
-  .stickbox.fixed,.stickbox.fixed.tj-stick{margin:0;top:auto;left:max(24px, calc(env(safe-area-inset-left) + 24px));bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
+  .stickbox.fixed,.stickbox.fixed.tj-stick{margin:0;top:auto;left:var(--touch-left);bottom:var(--touch-bottom)}
   .stickbox::before,.stickbox::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.5}
   .stickbox::after{content:"▶";left:auto;right:14px}
   .knob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
@@ -37,7 +39,15 @@
   .touchonly,.padonly{display:none}
   .tjs{display:none!important}
   @media (pointer:coarse){#ctrlhint.tj-stick .tjs{display:block!important}}
-  #ctrlhint.fixedctl .ghoststick,#ctrlhint.fixedctl .ghostjump{display:none}
+  @media (pointer:coarse){
+    /* Beschriftungen stehen über den Grafiken, damit deren Unterkante am echten Anker bleibt. */
+    #ctrlhint.fixedctl:not(.pad):not(.tilt) .hintbox{bottom:var(--touch-bottom);flex-direction:column-reverse}
+    #ctrlhint.fixedctl:not(.pad):not(.tilt) #hintL{left:var(--touch-left)}
+    #ctrlhint.fixedctl:not(.pad):not(.tilt) #hintR{right:var(--touch-right)}
+    #ctrlhint.fixedctl.tj-stick:not(.pad):not(.tilt) #hintR{display:none}
+    #ctrlhint.fixedctl.tj-stick .ghostknob{animation-name:knob-up}
+  }
+  @keyframes knob-up{0%,50%,100%{left:50%;top:50%}25%{left:calc(50% - 40px);top:50%}75%{left:50%;top:calc(50% - 40px)}}
   #ctrlhint.pad .tjs{display:none!important}
   @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
   #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}
