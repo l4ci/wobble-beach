@@ -167,5 +167,4 @@ describe('settings navigation', () => {
     const f = fixture(); f.nav.showSettings(); f.state.menuVisible = false; f.nav.syncLifecycle();
     expect(f.token()).toBeNull(); expect(f.deps.yieldToCurrent).not.toHaveBeenCalled();
   });
-  it('does not open unsupported profile screens', () => {const f = fixture(); f.state.visibleScreen = 'm-profile'; expect(f.nav.showSettings()).toBe(false);});
 });

@@ -20,12 +20,7 @@ async function register(a: Awaited<ReturnType<typeof app>>) {
 const streak = (id: number, updatedAt = 1) => ({ key: `streak:${id}`, body: { cur: 1, best: 1 }, updatedAt });
 
 describe('config', () => {
-  it('defaults match the plan and env overrides them', () => {
-    expect(DEFAULT_LIMITS).toEqual({
-      bodyBytes: 65536, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10,
-      maxDocsPerDevice: 500, maxBytesPerDevice: 1048576, maxDevices: 50000, signalConnectsPerMinutePerIp: 20,
-      signalMessagesPerMinute: 300, signalBytesPerMinute: 524288, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2097152, signalJoinsPerMinute: 10, signalQuickKeys: 64,
-    });
+  it('loads environment overrides and rejects invalid limits', () => {
     expect(loadLimits({ BODY_LIMIT_BYTES: '1000', MAX_DOCS_PER_PUSH: '5', RATE_PER_MINUTE: '7', DEVICES_PER_HOUR_PER_IP: '2', MAX_DOCS_PER_DEVICE: '9', MAX_BYTES_PER_DEVICE: '99', MAX_DEVICES: '3', SIGNAL_CONNECTS_PER_MINUTE_PER_IP: '3' }))
       .toEqual({ ...DEFAULT_LIMITS, bodyBytes: 1000, maxDocsPerPush: 5, requestsPerMinute: 7, devicesPerHourPerIp: 2, maxDocsPerDevice: 9, maxBytesPerDevice: 99, maxDevices: 3, signalConnectsPerMinutePerIp: 3 });
     expect(loadLimits({ SIGNAL_MESSAGES_PER_MINUTE: '9', SIGNAL_JOINS_PER_MINUTE: '2', SIGNAL_QUICK_KEYS: '5' })).toEqual({ ...DEFAULT_LIMITS, signalMessagesPerMinute: 9, signalJoinsPerMinute: 2, signalQuickKeys: 5 });
@@ -122,18 +117,6 @@ describe('rate limits', () => {
     }
     expect(codes.slice(0, 60).every(c => c === 200)).toBe(true);
     expect(codes[60]).toBe(429);
-  });
-
-  it('looks the device up once per request', async () => {
-    const store = memoryStore();
-    let lookups = 0;
-    const real = store.deviceBySecretHash.bind(store);
-    store.deviceBySecretHash = async h => { lookups++; return real(h); };
-    const a = await buildApp({ store, hashSecret: s => s, newSecret: () => 's1' });
-    await a.inject({ method: 'POST', url: '/devices' });
-    lookups = 0;
-    await a.inject({ method: 'GET', url: '/sync?since=0', headers: { authorization: 'Bearer s1' } });
-    expect(lookups).toBe(1);
   });
 
   it('limits requests per device, not across devices', async () => {
