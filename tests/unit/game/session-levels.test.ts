@@ -15,6 +15,18 @@ function setup(mode: 'bot' | '2p' | 'bots', profiles: [Profile | null, Profile |
   newGame(app, { rng: seededRng(1), ballStyleCount: 3, profileOf: (i) => profiles[i] });
   return app.session.playerLevels;
 }
+function countries(mode: 'bot' | '2p', profiles: [Profile | null, Profile | null]) {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });
+  app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];
+  newGame(app, { rng: seededRng(1), ballStyleCount: 3, profileOf: (i) => profiles[i] });
+  return app.session.playerCountries;
+}
+describe('newGame setzt playerCountries aus dem Profil der Seite', () => {
+  it('jede Seite zeigt ihr eigenes Land; Gast bleibt null', () => {
+    expect(countries('2p', [{ ...profile('a'), country: 'AT' }, { ...profile('b'), country: 'FR' }])).toEqual(['AT', 'FR']);
+    expect(countries('bot', [profile('a'), null])).toEqual(['DE', null]);
+  });
+});
 
 describe('newGame setzt playerLevels aus dem Profil der Seite', () => {
   it('Coop mit zwei Profilen: Level aus den jeweiligen XP', () => {

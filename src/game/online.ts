@@ -1,5 +1,4 @@
 import { COLOR_NAMES, COLORS, type ColorName } from '../data/colors';
-import { levelFor } from '../profile/economy';
 import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
@@ -236,9 +235,9 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   restartMatch(s.match, cfg, o.rng);
   s.matchIdentity++;
   assignOnlineSkins(app);
-  const mine = s.profile;
-  s.playerLevels = [null, null];
-  if (mine) s.playerLevels[side] = levelFor(s.stats[mine.id]?.xp ?? 0);
+  // Both sides come from the handshake snapshot in canonical [host, guest] order; the remote claim is never replaced by local data.
+  s.playerLevels = [o.cosmetics[0].level, o.cosmetics[1].level];
+  s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
   s.lastAwards = [null, null];
   s.ballStyle = result.ballStyle;
   showZoom(s.hud, '3', '#ffffff');

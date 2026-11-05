@@ -103,7 +103,7 @@ describe('anonymous failure reporting', () => {
     await flush();
     channel.deliver({ t: 'hello', build: '012345abcdef', seed: 5, ballStyle: 0,
       rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
-      cosmetics: { name: 'Private name', color: 'Blau', skin: { id: 'bumps', parts: [] } } });
+      cosmetics: { name: 'Private name', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'XX', level: null } });
     await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
     expect(t.app.session.online.phase).toBe('playing'); expect(fetch).not.toHaveBeenCalled();
     drop(); t.reject(new ConnectError('ice-failed')); await flush();

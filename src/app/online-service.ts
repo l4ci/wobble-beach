@@ -16,6 +16,8 @@ import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { defaultSkinRef } from '../config/skin';
+import { countryCode } from '../data/countries';
+import { levelFor } from '../profile/economy';
 import { requestDeadline } from './request-deadline';
 
 /** A host may wait this long for a friend to type the code; a guest gives up sooner, it knows the room exists. */
@@ -259,7 +261,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const choice = p?.color ?? S.playerColor;
     const color = choice === 'random' ? COLOR_NAMES[Math.floor(d.rng.next() * COLOR_NAMES.length)] : choice;
     const skin = p?.skin ?? defaultSkinRef();
-    return { name, color, skin: { id: skin.id, parts: [...skin.parts] } };
+    const level = p ? levelFor(S.stats[p.id]?.xp ?? 0) : null;
+    return { name, color, skin: { id: skin.id, parts: [...skin.parts] }, country: p ? countryCode(p.country, 'XX') : 'XX', level };
   }
   const inviteOffer = (): string | undefined => d.invite?.token() ?? undefined;
   /** The guest's side of the invite: only a guest that came through the room link, and has a profile, answers. */

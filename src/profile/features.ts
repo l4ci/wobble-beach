@@ -22,11 +22,6 @@ export function visibleFeatures(s: Pick<Settings, 'purist'>): VisibleFeatures {
   return { skins: on, shop: on, inventory: on, achievements: on, replays: on, progression: on, daytimeVariation: on, accountNudges: on };
 }
 
-/** HUD-Level je Seite; ohne sichtbaren Fortschritt `[null, null]`, damit `hudLabels` nur den Namen zeigt. */
-export function shownLevels(levels: [number | null, number | null], f: Pick<VisibleFeatures, 'progression'>): [number | null, number | null] {
-  return f.progression ? levels : [null, null];
-}
-
 /** Lokale Beleuchtung; die Tageszeit und ihr Pin laufen in der Session unverändert weiter. */
 export function shownDaytime(daytime: Daytime, f: Pick<VisibleFeatures, 'daytimeVariation'>): Daytime {
   return f.daytimeVariation ? daytime : 'noon';
