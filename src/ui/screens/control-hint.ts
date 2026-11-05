@@ -30,7 +30,7 @@ export interface ControlHintHandle {
   setTilt(active: boolean): void;
   /** Touch-Variante des Sprungs (#131): bei „stick“ nennt der Hinweis zusätzlich Stick nach oben. */
   setTouchJump(mode: TouchJump): void;
-  /** Feste, stets sichtbare Touch-Steuerung (#344): die echten Bedienelemente ersetzen die Geister-Grafiken. */
+  /** Feste Touch-Steuerung: Geister-Grafiken sitzen auch mit Auto-Ausblenden an den echten Ankern. */
   setTouchLayout(fixed: boolean): void;
 }
 
