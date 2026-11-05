@@ -346,6 +346,45 @@ test('223 shared collection preserves three candidates, observes remote saves an
   } finally { await a.close(); await b.close(); }
 });
 
+test('400 a rename before polling an unchanged account selection syncs without a conflict', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US' });
+  const b = await browser.newContext({ locale: 'en-US' });
+  let releaseReads = () => {};
+  const readsHeld = new Promise<void>(resolve => { releaseReads = resolve; });
+  try {
+    const first = await a.newPage(), second = await b.newPage();
+    await profile(first, 'Account A');
+    await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(first);
+    await confirmLink(first, await requestLink(first, 'before-poll@example.test'));
+    await first.locator('#account-use-local').click();
+    await expect(first.locator('#m-profile1')).toContainText('Account A');
+    // Hold A's next account read until its rename is durable, regardless of the idle timer.
+    await first.route('**/api/account/saves', async route => {
+      if (route.request().method() === 'GET') await readsHeld;
+      await route.continue();
+    });
+
+    await profile(second, 'Device B');
+    await expect.poll(() => second.evaluate(() => localStorage.getItem('bv.sync.token'))).not.toBeNull();
+    await account(second);
+    await confirmLink(second, await requestLink(second, 'before-poll@example.test'));
+    await second.locator('#account-use-account').click();
+    await expect(second.locator('#m-profile1')).toContainText('Account A');
+    await renameFromMenu(first, 'Before poll A');
+    await expect.poll(() => first.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      return { revision: root.accounts[root.scope].revision, dirty: root.accounts[root.scope].dirty };
+    })).toEqual({ revision: 1, dirty: true });
+
+    releaseReads();
+    await account(first);
+    await expect(first.locator('#account-save-status')).toHaveText('Account save synchronized.', { timeout: 15_000 });
+    await expect(first.locator('[data-candidate]')).toHaveCount(0);
+    await expect(second.locator('#m-profile1')).toContainText('Before poll A', { timeout: 20_000 });
+  } finally { releaseReads(); await a.close(); await b.close(); }
+});
+
 test('223 a lost deletion response cannot resume uploads after browser restart', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-US' });
   try {
