@@ -161,3 +161,12 @@ describe('223 localized snapshot labels', () => {
     expect(snapshotTitle({ name: '<custom>', revision: 7 })).toBe('<custom> · revision 7');
   });
 });
+
+it.each(['en', 'de'] as const)('shows the signed-out notice with the re-login form in %s', lang => {
+  setLang(lang);
+  const d = dom(); const c = context({ ...guest, status: 'signed-out' });
+  mountAccount(d.root, c.ctx, () => {}).render();
+  expect(d.get('account-status').textContent).toBe(lang === 'en' ? 'You were signed out. Sign in again.' : 'Du wurdest abgemeldet. Melde dich erneut an.');
+  expect(d.get('account-form').hidden).toBe(false);
+  expect(d.get('account-logout').hidden).toBe(true);
+});

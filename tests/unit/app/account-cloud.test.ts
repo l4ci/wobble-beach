@@ -134,15 +134,26 @@ describe('223 account collection controller', () => {
     expect(s.log.at(-1)?.body.local).toBeDefined();
     expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Device cloud');
   });
-  it('logout pauses account sync and persists its local copy without uploading it to the guest namespace', async () => {
-    const s = server(); const c = await linked(s); await c.cloud.connect(null);
-    const count = s.log.length;
-    await c.cloud.repo.saveStats('p', { ...newProfileStats(), games: 8 });
-    await c.cloud.refresh(); await c.cloud.start();
-    expect(s.log.length).toBe(count); expect(c.start).not.toHaveBeenCalled();
-    expect(c.cloud.view.scope).toBe('a'); expect(c.cloud.repo.state()?.dirty).toBe(true);
-    await c.cloud.playAsGuest(); expect(c.cloud.view.scope).toBeNull();
-    expect((await c.cloud.repo.loadStats('p')).games).toBe(1);
+  it('sign out removes the local account collection, preserves guest data and restores cloud directly after login', async () => {
+    const s = server(); const c = await linked(s);
+    const guestBefore = [...c.data].filter(([key]) => key !== 'bv.accounts.v1');
+    const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Stale offline copy';
+    await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
+    const staleWriter = c.cloud; c.reboot();
+    await c.cloud.connect(identity);
+    // Server account data differs from the stale device copy.
+    s.setAccount('Latest cloud');
+    await c.cloud.connect(null);
+    expect(c.cloud.view.scope).toBeNull();
+    expect(c.cloud.repo.root().accounts).toEqual({});
+    expect([...c.data].filter(([key]) => key !== 'bv.accounts.v1')).toEqual(guestBefore);
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
+    expect((await staleWriter.repo.saveStats('p', { ...newProfileStats(), games: 99 })).ok).toBe(false);
+    c.reboot(); await c.cloud.connect(identity);
+    expect(c.cloud.view.status).toBe('ready');
+    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Latest cloud');
+    expect(s.log.filter(x => x.path.endsWith('/select'))).toHaveLength(1);
+    expect(c.start).not.toHaveBeenCalled();
   });
   it('requires an explicit fresh-device action before another account can link; never overwrites the original guest token', async () => {
     const s = server(); const c = await linked(s); await c.cloud.connect({ accountId: 'b', csrfToken: 'other' });
@@ -369,4 +380,24 @@ describe('request deadline state boundary', () => {
       expect(c.cloud.deviceSecret()).toBe('device');
     } finally { vi.useRealTimers(); }
   });
+});
+
+it('preserves disabled local copies on sign-out and leaves guest writes available on a fresh device', async () => {
+  const s = server(); const c = await linked(s); await c.cloud.prepareDeletion();
+  await c.cloud.connect(null);
+  expect(c.cloud.view.status).toBe('disabled');
+  expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Local');
+  const fresh = await client(server()); await fresh.cloud.connect(null);
+  expect(fresh.pause).not.toHaveBeenCalled();
+  expect((await fresh.cloud.repo.saveStats('p', { ...newProfileStats(), games: 7 })).ok).toBe(true);
+});
+it('fences writes when the atomic sign-out commit fails and allows a later retry', async () => {
+  const c = await linked(server()); const before = c.kv.get('bv.accounts.v1');
+  const set = c.kv.set; c.kv.set = () => { throw new Error('quota'); };
+  await c.cloud.connect(null);
+  expect(c.cloud.view.status).toBe('local-error');
+  expect(c.kv.get('bv.accounts.v1')).toBe(before);
+  expect((await c.cloud.repo.saveStats('p', newProfileStats())).ok).toBe(false);
+  c.kv.set = set; await c.cloud.connect(null);
+  expect(c.cloud.view.scope).toBeNull(); expect(c.cloud.repo.root().accounts).toEqual({});
 });

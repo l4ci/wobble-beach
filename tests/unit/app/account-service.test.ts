@@ -58,10 +58,12 @@ describe('223 account identity service', () => {
     await service.confirm();
     expect(service.view).toMatchObject({ status, pendingConfirmation: true, session: null, busy: false });
   });
-  it('clears an expired session on 401', async () => {
-    const { service } = setup([reply(identity), reply({}, 401)]);
+  it('shows a persistent signed-out notice after an expired session on 401', async () => {
+    const { service } = setup([reply(identity), reply({}, 401), reply({}, 401)]);
     await service.refresh(); await service.refresh();
-    expect(service.view).toMatchObject({ session: null, status: 'idle' });
+    expect(service.view).toMatchObject({ session: null, status: 'signed-out' });
+    await service.refresh();
+    expect(service.view.status).toBe('signed-out');
   });
   it.each([false, true])('reports a rejected link independently of a live session (%s), including after refresh', async signedIn => {
     const { service, fetch } = setup([
@@ -275,4 +277,25 @@ it('consumes only the replay token and preserves account links, query and path',
   replaceState.mockClear();
   expect(takeReplayLink({ href: 'https://wobble-beach.gg/#account-token=login' }, { replaceState })).toBeNull();
   expect(replaceState).not.toHaveBeenCalled();
+});
+
+ it('keeps an active session on network failure and distinguishes a fresh guest from a returning signed-out device', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockRejectedValueOnce(new Error('offline'));
+  const service = createAccountService({ origin: '/api', fetch, changed() {} });
+  await service.refresh(); await service.refresh();
+  expect(service.view).toMatchObject({ session: identity, status: 'error' });
+  const guest = setup([reply({}, 401)]).service;
+  await guest.refresh(); expect(guest.view.status).toBe('idle');
+ });
+
+it('retains the signed-out notice across reload and awaits confirmed sign-out cleanup, including explicit logout', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply(null, 204));
+  const onSignedOut = vi.fn(async () => {});
+  const service = createAccountService({ origin: '/api', fetch, wasSignedOut: () => true, onSignedOut, changed() {} });
+  expect(service.view.status).toBe('signed-out');
+  await service.refresh(); expect(service.view.status).toBe('signed-out');
+  expect(onSignedOut).toHaveBeenCalledOnce();
+  await service.refresh(); expect(service.view.status).toBe('idle');
+  await service.logout(); expect(service.view).toMatchObject({ session: null, status: 'signed-out' });
+  expect(onSignedOut).toHaveBeenCalledTimes(2);
 });

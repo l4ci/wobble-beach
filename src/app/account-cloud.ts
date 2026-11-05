@@ -108,14 +108,21 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (reason === 'incoming' && acknowledged === true) repo.acknowledgeHydration(scope, epoch, generation);
   }
   async function connect(next: Identity | null): Promise<void> {
-    if (session?.accountId === next?.accountId && session?.csrfToken === next?.csrfToken) return;
+    if (next && session?.accountId === next.accountId && session?.csrfToken === next.csrfToken) return;
     connection++; session = next; token = null; reactivating = false; prepared = null; candidates = []; snapshots = [];
-    if (!next) { status = repo.root().disabled ? 'disabled' : 'signed-out'; if (repo.scope !== null || repo.root().holdGuest) await hold(); changed(); return; }
+    if (!next) {
+      if (repo.scope !== null || repo.root().holdGuest) await d.guest.pause();
+      const previousScope = repo.scope;
+      if (!(await repo.signOut())) { status = 'local-error'; changed(); return; }
+      status = repo.root().disabled ? 'disabled' : 'signed-out'; changed();
+      if (previousScope !== repo.scope) await notify('scope');
+      return;
+    }
     await hold();
     if (holdFailed) return;
     if (repo.root().disabled) { status = 'disabled'; changed(); return; }
     const root = repo.root();
-    token = Object.prototype.hasOwnProperty.call(root.accounts, next.accountId) ? root.accounts[next.accountId].deviceToken : root.guestLinked ? null : d.kv.get(KEYS.syncToken);
+    token = Object.prototype.hasOwnProperty.call(root.accounts, next.accountId) ? root.accounts[next.accountId].deviceToken : root.accountDevices?.[next.accountId] ?? (root.guestLinked ? null : d.kv.get(KEYS.syncToken));
     if (!token) { status = 'device-bound'; changed(); return; }
     if (busy) { rerun = true; return; }
     await refresh();
@@ -140,6 +147,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
       showCandidates(remote, local);
       const state = repo.state();
       if (state?.conflicts.length) { status = 'conflict'; return; }
+      if (scope === null && Object.prototype.hasOwnProperty.call(repo.root().accountDevices ?? {}, session.accountId) && remote.device.linked && remote.account) {
+        if (!(await repo.activate({ accountId: session.accountId, collection: remote.account.collection, revision: remote.account.revision, deviceToken: token, capture: local, transferPreferences: false }))) throw new LocalCommitError();
+        prepared = null; candidates = []; status = 'ready'; await notify('scope'); return;
+      }
       if (scope !== session.accountId || !state || !remote.device.linked || !remote.account) { status = 'choose'; return; }
       // Selecting an unchanged account on another device advances only its revision.
       // The stored base still permits our pending collection to use that newer CAS revision.

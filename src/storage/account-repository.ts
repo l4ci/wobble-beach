@@ -16,7 +16,7 @@ export interface AccountEnvelope {
   preferences: InputPreferences; activeId: string | null; deviceToken: string;
   conflicts: { id: string; collection: AccountCollection }[];
 }
-export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope> }
+export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope>; signedOut?: boolean; accountDevices?: Record<string, string> }
 export interface LocalCapture { collection: AccountCollection; preferences: InputPreferences; activeId: string | null; scope: string | null; epoch: number; generation: number }
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
 const freshPreferences = (): InputPreferences => ({ version: 1, choices: {}, recovery: {}, deleted: [] });
@@ -31,6 +31,8 @@ export function readAccountRoot(kv: KeyValueStore): AccountRoot {
   if (!r || typeof r.holdGuest !== 'boolean' || typeof r.guestLinked !== 'boolean' || Array.isArray(r.accounts) || r.version !== 1 || (r.scope !== null && typeof r.scope !== 'string') || !Number.isSafeInteger(r.epoch) || r.epoch < 0 || !r.accounts || typeof r.accounts !== 'object') throw new Error('account state invalid');
   if (r.disabled === undefined) r.disabled = false;
   if (typeof r.disabled !== 'boolean') throw new Error('cloud disable state invalid');
+  if (r.signedOut !== undefined && typeof r.signedOut !== 'boolean') throw new Error('account sign-out state invalid');
+  if (r.accountDevices !== undefined && (!r.accountDevices || Array.isArray(r.accountDevices) || typeof r.accountDevices !== 'object' || Object.values(r.accountDevices).some(token => typeof token !== 'string' || !token))) throw new Error('account device state invalid');
   for (const env of Object.values(r.accounts)) {
     const collection = normalizeCollection(env.collection), base = normalizeCollection(env.base);
     if (!env || typeof env.dirty !== 'boolean' || (env.activeId !== null && typeof env.activeId !== 'string') || !collection || !base || !Number.isSafeInteger(env.revision) || env.revision < 1 || !Number.isSafeInteger(env.generation) || env.generation < 0 || typeof env.deviceToken !== 'string' || !env.deviceToken) throw new Error('account state invalid');
@@ -130,8 +132,25 @@ export class AccountRepository implements SaveRepository {
       const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
       Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === this.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
       if (a.reactivate) r.disabled = false;
+      if (r.accountDevices) delete r.accountDevices[a.accountId];
+      r.signedOut = false;
       r.scope = a.accountId; r.epoch++; r.holdGuest = true; r.guestLinked = r.guestLinked || a.deviceToken === this.d.kv.get(KEYS.syncToken);
       this.persist(r); this.pinnedScope = r.scope; this.pinnedEpoch = r.epoch; this.writable = false; this.pendingId = null; return true;
+    }); } catch { return false; }
+  }
+  /** Forget gameplay data atomically, retaining only the device binding needed to fetch the account again. */
+  async signOut(): Promise<boolean> {
+    try { return await this.d.exclusive(async () => {
+      const r = this.root(); if (!this.matches(r)) return false;
+      // Deletion/revocation keeps its separate durable fence and local-copy behavior.
+      if (r.disabled || r.scope === null) return true;
+      this.fenceWrites();
+      r.accountDevices ??= {};
+      Object.defineProperty(r.accountDevices, r.scope, { value: r.accounts[r.scope].deviceToken, enumerable: true, configurable: true, writable: true });
+      delete r.accounts[r.scope]; r.scope = null; r.epoch++; r.signedOut = true;
+      r.holdGuest = r.guestLinked;
+      this.persist(r); this.pinnedScope = null; this.pinnedEpoch = r.epoch; this.pendingId = null; this.baseline = [];
+      return true;
     }); } catch { return false; }
   }
   async playAsGuest(): Promise<boolean> {

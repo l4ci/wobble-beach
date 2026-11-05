@@ -42,6 +42,8 @@ interface AccountDeps {
   deviceToken?(): string | null;
   beforeDelete?(): Promise<boolean>;
   onCloudDeleted?(deviceToken: string | null): Promise<boolean | void>;
+  wasSignedOut?(): boolean;
+  onSignedOut?(): Promise<void>;
   changed(): void;
   timeoutMs?: number;
 }
@@ -67,7 +69,7 @@ export function createAccountService(d: AccountDeps): AccountService {
   let token = d.deletionToken ? null : d.token ?? null, deletionToken = d.deletionToken ?? null;
   let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
   let session: AccountSession | null = null;
-  let status: AccountView['status'] = d.origin === null ? 'unavailable' : 'idle';
+  let status: AccountView['status'] = d.origin === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
   let busy = false;
   let active: Promise<void> | null = null;
   const view: AccountView = {
@@ -79,8 +81,9 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (busy || d.origin === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
     if (kind === 'login') { deletionToken = null; deletionStatus = 'idle'; }
     const confirmingToken = token, deletingToken = deletionToken;
+    const wasSignedIn = !!session || status === 'signed-out' || !!d.wasSignedOut?.();
     const deleting = kind === 'delete-link' || kind === 'delete';
-    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || status !== 'invalid-link') status = 'idle'; d.changed();
+    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
@@ -107,16 +110,21 @@ export function createAccountService(d: AccountDeps): AccountService {
         // The grant was rejected, not the existing cookie. A newer link may have arrived meanwhile.
         if (token === confirmingToken) { token = null; status = 'invalid-link'; }
       }
-      else if (res.status === 401) { session = null; if (deleting) deletionStatus = 'error'; else if (status !== 'invalid-link') status = kind === 'refresh' ? 'idle' : 'error'; }
+      else if (res.status === 401) {
+        session = null;
+        if (kind === 'refresh') await d.onSignedOut?.();
+        if (deleting) deletionStatus = 'error';
+        else if (status !== 'invalid-link') status = kind === 'refresh' ? (wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
+      }
       else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
       else if (!res.ok) throw new Error('request failed');
       else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; }
-      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; }
+      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; await d.onSignedOut?.(); }
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || (data as { status?: unknown })?.status !== 'sent') throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
-      } else { session = sessionOf(data); if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
+      } else { session = sessionOf(data); if (status !== 'invalid-link' || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
     finally { busy = false; d.changed(); }
   }
