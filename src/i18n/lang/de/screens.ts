@@ -1,5 +1,13 @@
 /** Profil-, Shop-, Einstellungs- und Spielende-Screens samt gemeinsamer Bausteine (Eingabe-Chips, Slots, Toasts). */
 export const deScreens = {
+  'screens.replayViewer.failed': 'Replay konnte nicht geöffnet werden.',
+  'screens.replayViewer.title': 'Replay',
+  'screens.replayViewer.play': 'Abspielen',
+  'screens.replayViewer.pause': 'Pause',
+  'screens.replayViewer.backward': '−5 s',
+  'screens.replayViewer.forward': '+5 s',
+  'screens.replayViewer.timeline': 'Spielzeit',
+  'screens.replayViewer.loading': 'Replay wird geladen …',
   // ----- gemeinsam -----
   'screens.common.back': 'Zurück',
   'screens.common.yourGold': 'Dein Gold',
