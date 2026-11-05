@@ -108,7 +108,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
 test('repeat overlays settle within 150ms without overshoot; hero remains staged @desktop @mobile', async ({ page }) => {
   // Reveal the actual mounted overlays to inspect their native animation before app rendering hides them again.
   const animations = await page.evaluate(() => {
-    const results: { id: string; duration: number; delay: number; easing: string; frames: (string | number | undefined)[] }[] = [];
+    const results: { id: string; duration: number; delay: number; easing: string; frames: (string | number | null | undefined)[] }[] = [];
     for (const id of ['m-pause', 'gameover', 'online-end', 'm-step1']) {
       const root = document.getElementById(id)!;
       root.hidden = false;
@@ -141,7 +141,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
     const ball = document.querySelector('.logo-ball')!;
     const shadow = getComputedStyle(ball, '::before');
     const icon = document.querySelector('.dock-icon')!;
-    return { smoothing: getComputedStyle(document.documentElement).webkitFontSmoothing,
+    return { smoothing: getComputedStyle(document.documentElement).getPropertyValue('-webkit-font-smoothing'),
       dock: [getComputedStyle(icon).width, getComputedStyle(icon).height],
       ballFilter: getComputedStyle(ball).filter, shadowFilter: shadow.filter,
       shadowAnimation: shadow.animationName };
