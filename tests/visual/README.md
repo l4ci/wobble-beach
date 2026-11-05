@@ -1,7 +1,7 @@
 # Visual regression harness
 
-75 pixel scenarios (desktop and mobile variants), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 150 comparisons. `__refs__/` contains 310 PNGs across the scenario and focused-spec references (155 for WebKit projects).
+85 pixel scenarios (desktop and mobile variants), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+The scenario matrix runs 170 comparisons. `__refs__/` contains 330 PNGs across the scenario and focused-spec references (165 for WebKit projects).
 Inventory: 2026-11-05; count scenario runs with `pnpm exec playwright test tests/visual/compare.spec.ts --list`.
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
