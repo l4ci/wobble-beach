@@ -21,6 +21,7 @@ export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:Fas
     }
   }
   app.get('/account/replays',options,(req,reply)=>run(req,reply,async(proof,device)=>({replays:await store.listAccount(proof,device)})));
+  app.get<{Params:{id:string}}>('/account/replays/:id',options,(req,reply)=>run(req,reply,async(proof,device)=>{const row=await store.readAccount(proof,device,req.params.id);return row?reply.send(row.body):reply.code(404).send({error:'not-found'});}));
   app.put<{Params:{id:string}}>('/account/replays/:id',options,(req,reply)=>run(req,reply,async(proof,device)=>{await store.putAccount(proof,device,req.params.id,req.body);return reply.code(204).send();}));
   app.delete<{Params:{id:string}}>('/account/replays/:id',options,(req,reply)=>run(req,reply,async(proof,device)=>{await store.deleteAccount(proof,device,req.params.id);return reply.code(204).send();}));
   app.post('/replays/share',{

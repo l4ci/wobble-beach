@@ -168,3 +168,31 @@ it.each(['de', 'en'] as const)('shows an escaped tournament round and match numb
   expect(html).toContain('&lt;Semifinal&gt;');
   expect(html).toContain('Match 2');
 });
+
+it.each(['de', 'en'] as const)('refreshes the account list on open and shows the local fallback hint only while signed in (%s)', async lang => {
+  setLang(lang);
+  const d = dom(), c = context(); let source: 'local' | 'account' = 'local', signedIn = true;
+  const refresh = vi.fn(async () => { source = 'account'; });
+  c.ctx.replays = { list: () => [], verify: () => 'ok', remove: () => true, refresh, source: () => source, signedIn: () => signedIn };
+  const screen = mountReplays(d.root, c.ctx);
+  expect(d.get('replays-offline').hidden).toBe(false);
+  screen.open(); await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(d.get('replays-offline').hidden).toBe(true));
+  source = 'local'; screen.render(); expect(d.get('replays-offline').hidden).toBe(false);
+  signedIn = false; screen.render(); expect(d.get('replays-offline').hidden).toBe(true);
+});
+
+it('waits for a confirmed account deletion before rendering the updated list', async () => {
+  vi.useFakeTimers();
+  try {
+    const d = dom(), c = context(); let docs = [doc('a', 1, 'Account replay')];
+    let finish!: (removed: boolean) => void;
+    const remove = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+    c.ctx.replays = { list: () => docs, verify: () => 'ok', remove };
+    const screen = mountReplays(d.root, c.ctx); screen.open();
+    d.get('rp-del-0').fire('click'); vi.advanceTimersByTime(5000); d.get('rp-del-0-go').fire('click');
+    expect(remove).toHaveBeenCalledWith('a'); expect(d.get('replays-list').innerHTML).toContain('Account replay');
+    docs = []; finish(true); await Promise.resolve();
+    expect(d.get('replays-list').innerHTML).not.toContain('Account replay');
+  } finally { vi.useRealTimers(); }
+});

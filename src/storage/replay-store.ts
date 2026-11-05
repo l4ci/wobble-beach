@@ -11,6 +11,10 @@ const MAX_ENTRIES = 5;
 const RESERVE_KEY = KEYS.replaysReserve;
 // Hold this while writing, then release it for subsequent profile/settings saves.
 const PROFILE_RESERVE = ' '.repeat(512 * 1024 / 2);
+const lastEvictable = (ids: string[], owners: Record<string, string>): number => {
+  for (let i = ids.length - 1; i >= 0; i--) if (!Object.prototype.hasOwnProperty.call(owners, ids[i])) return i;
+  return -1;
+};
 const bytes = (key: string, value: string): number => 2 * (key.length + value.length);
 
 /** Device-local replay bodies and a small id index, independent of profile sync. */
@@ -25,6 +29,40 @@ export class ReplayStore {
       const ids: unknown = JSON.parse(this.kv.get(KEYS.replays) ?? '[]');
       return Array.isArray(ids) ? [...new Set(ids.filter((id): id is string => typeof id === 'string'))] : [];
     } catch { return []; }
+  }
+
+  private pendingOwners(): Record<string, string> {
+    try {
+      const value: unknown = JSON.parse(this.kv.get(KEYS.replaysPending) ?? '{}');
+      return value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).filter(([, owner]) => typeof owner === 'string')) : {};
+    } catch { return {}; }
+  }
+
+  pending(accountId: string): string[] {
+    return Object.entries(this.pendingOwners()).filter(([, owner]) => owner === accountId).map(([id]) => id);
+  }
+
+  private writePending(owners: Record<string, string>): void {
+    if (Object.keys(owners).length) this.kv.set(KEYS.replaysPending, JSON.stringify(owners));
+    else this.kv.remove(KEYS.replaysPending);
+  }
+
+  clearPending(id: string): void {
+    const owners = this.pendingOwners(); delete owners[id]; this.writePending(owners);
+  }
+
+  /** After successful uploads, return to the normal five-entry device cache. */
+  trim(): void {
+    const owners = this.pendingOwners(), ids = this.ids();
+    const total = (): number => bytes(KEYS.replays, JSON.stringify(ids))
+      + ids.reduce((sum, id) => sum + bytes(KEYS.replay(id), this.kv.get(KEYS.replay(id)) ?? ''), 0);
+    while (ids.length > MAX_ENTRIES || total() > MAX_STORE_BYTES) {
+      const index = lastEvictable(ids, owners);
+      if (index < 0) break;
+      this.kv.remove(KEYS.replay(ids.splice(index, 1)[0]));
+    }
+    this.writeIds(ids);
   }
 
   list(): ReplayDoc[] {
@@ -44,12 +82,18 @@ export class ReplayStore {
     else this.kv.remove(KEYS.replays);
   }
 
-  save(doc: ReplayDoc): boolean {
+  save(doc: ReplayDoc, accountId?: string): boolean {
     let ids: string[] = [];
     try {
       if (!validateReplayDoc(doc)) return false;
       const body = JSON.stringify(doc), key = KEYS.replay(doc.id);
       if (bytes(key, body) > MAX_DOC_BYTES) return false;
+      const owners = this.pendingOwners();
+      // Protect the new upload before a seventh match can evict an earlier pending body.
+      if (accountId) {
+        Object.defineProperty(owners, doc.id, { value: accountId, enumerable: true, configurable: true });
+        try { this.writePending(owners); } catch { return false; }
+      }
       const sizes = new Map<string, number>();
       for (const id of this.ids()) {
         const raw = this.kv.get(KEYS.replay(id));
@@ -57,11 +101,21 @@ export class ReplayStore {
           ids.push(id); sizes.set(id, bytes(KEYS.replay(id), raw));
         } else this.kv.remove(KEYS.replay(id));
       }
-      const evictOldest = (): void => { this.kv.remove(KEYS.replay(ids.pop()!)); };
+      const evictOldest = (): boolean => {
+        const index = lastEvictable(ids, owners);
+        if (index < 0) return false;
+        this.kv.remove(KEYS.replay(ids.splice(index, 1)[0])); return true;
+      };
       const total = (): number => bytes(key, body) + bytes(KEYS.replays, JSON.stringify([doc.id, ...ids]))
         + ids.reduce((n, id) => n + sizes.get(id)!, 0);
       // Remove bodies and shrink the index before attempting the new write.
-      while (ids.length >= MAX_ENTRIES || total() > MAX_STORE_BYTES) evictOldest();
+      while (ids.length >= MAX_ENTRIES || total() > MAX_STORE_BYTES) {
+        if (!evictOldest()) {
+          // Pending bodies can exceed the normal replay budget, subject to browser quota.
+          if (!accountId) { this.writeIds(ids); return false; }
+          break;
+        }
+      }
       this.writeIds(ids);
       for (;;) {
         try {
@@ -72,8 +126,7 @@ export class ReplayStore {
         } catch {
           this.kv.remove(key); // also removes a replacement whose body write failed
           this.writeIds(ids);
-          if (!ids.length) return false;
-          evictOldest();
+          if (!evictOldest()) { this.clearPending(doc.id); return false; }
           this.writeIds(ids);
         } finally {
           this.kv.remove(RESERVE_KEY);
@@ -84,6 +137,7 @@ export class ReplayStore {
       // or an index pointing at a failed replacement; profile persistence is separate.
       try {
         this.kv.remove(KEYS.replay(doc.id));
+        this.clearPending(doc.id);
         this.writeIds(ids);
       } catch {
         try {
@@ -101,6 +155,7 @@ export class ReplayStore {
     try {
       this.kv.set(KEYS.replays, JSON.stringify(this.ids().filter(stored => stored !== id)));
       this.kv.remove(KEYS.replay(id));
+      this.clearPending(id);
       return true;
     } catch { return false; }
   }

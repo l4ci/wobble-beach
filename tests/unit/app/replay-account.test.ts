@@ -1,0 +1,94 @@
+import { expect, it, vi } from 'vitest';
+import { ReplayService } from '../../../src/app/replay-service';
+import { ReplayStore } from '../../../src/storage/replay-store';
+import { encodeReplay } from '../../../src/storage/replay-codec';
+import { ReplayCloud } from '../../../src/app/replay-cloud';
+import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+const identity = { accountId: 'account-a', csrfToken: 'csrf' };
+const make = (id: string, createdAt = Number(id)) => encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] }, {
+  id, createdAt, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }], faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']], ballStyle: 0, build: 'test', marks: [], finalChecksum: 0, score: [0, 0], sets: [0, 0],
+});
+function setup() {
+  const values = new Map<string, string>();
+  const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
+  const store = new ReplayStore(kv), remote = new Map<string, ReturnType<typeof make>>();
+  const cloud = { connect: vi.fn(), list: vi.fn(async () => [...remote.values()].map(d => ({ id: d.id, createdAt: d.createdAt, summary: {} }))), load: vi.fn(async (id: string) => remote.get(id)!), upload: vi.fn(async (doc: ReturnType<typeof make>) => { remote.set(doc.id, doc); }), remove: vi.fn(async (id: string) => { remote.delete(id); }) };
+  let now = 0;
+  const service = new ReplayService(store, () => ++now, cloud);
+  service.connect?.(identity);
+  return { values, kv, store, remote, cloud, service };
+}
+it('uploads once on match end and clears the durable pending mark', async () => {
+  const f = setup(); f.service.onMatchEnd(make('1')); await f.service.refresh?.();
+  console.log('MEASURE match-end PUT count:', f.cloud.upload.mock.calls.length);
+  expect(f.cloud.upload).toHaveBeenCalledTimes(1);
+  expect(f.store.pending(identity.accountId)).toEqual([]);
+});
+it('keeps seven pending bodies across recreation and retries on list open', async () => {
+  const f = setup(); f.cloud.upload.mockRejectedValue(new Error('offline'));
+  for (let i = 1; i <= 7; i++) { f.service.onMatchEnd(make(String(i))); await f.service.refresh?.(); }
+  console.log('MEASURE retained after seven pending matches:', f.store.list().length);
+  expect(f.store.list()).toHaveLength(7);
+  expect(new ReplayStore(f.kv).pending(identity.accountId)).toHaveLength(7);
+  f.cloud.upload.mockImplementation(async d => { f.remote.set(d.id, d); });
+  await f.service.refresh();
+  expect(f.store.pending(identity.accountId)).toEqual([]);
+  expect(f.store.list()).toHaveLength(5);
+});
+it('shows twenty account entries on another device, local five offline and on logout', async () => {
+  const f = setup();
+  for (let i = 1; i <= 6; i++) f.store.save(make(String(i)));
+  for (let i = 21; i <= 40; i++) f.remote.set(String(i), make(String(i)));
+  await f.service.refresh?.();
+  console.log('MEASURE account list:', f.service.list().length, 'source:', f.service.source?.());
+  expect(f.service.list().map(d => d.id)).toEqual(Array.from({ length: 20 }, (_, i) => String(40 - i)));
+  expect(f.service.source()).toBe('account');
+  f.cloud.list.mockRejectedValue(new Error('offline')); await f.service.refresh();
+  expect(f.service.source()).toBe('local'); expect(f.service.list()).toHaveLength(5);
+  f.service.connect(null); expect(f.service.list()).toHaveLength(5);
+});
+it('removes an account entry remotely, keeps it visible after a failed delete', async () => {
+  const f = setup(); f.remote.set('a', make('a', 1)); await f.service.refresh?.();
+  f.cloud.remove.mockRejectedValueOnce(new Error('offline'));
+  expect(await f.service.remove('a')).toBe(false); expect(f.service.list()).toHaveLength(1);
+  expect(await f.service.remove('a')).toBe(true); expect(f.cloud.remove).toHaveBeenCalledWith('a'); expect(f.service.list()).toEqual([]);
+});
+it('does not upload another account pending entries or publish a late list after logout', async () => {
+  const f = setup(); f.cloud.upload.mockRejectedValue(new Error('offline'));
+  f.service.onMatchEnd(make('1')); await f.service.refresh?.();
+  f.service.connect?.({ accountId: 'other', csrfToken: 'other' }); f.cloud.upload.mockClear(); await f.service.refresh?.();
+  expect(f.cloud.upload).not.toHaveBeenCalled();
+  let finish!: (rows: {id:string;createdAt:number;summary:Record<string,unknown>}[]) => void;
+  f.cloud.list.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const request = f.service.refresh?.();
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  f.service.connect(null); finish([{id:'remote',createdAt:100,summary:{}}]); await request;
+  expect(f.service.source()).toBe('local'); expect(f.service.list().map(d => d.id)).toEqual(['1']);
+});
+
+it.each(['5xx', 'network'] as const)('retains the finished match after a %s upload failure, retries on open and clears on 200', async failure => {
+  const f = setup(); let offline = true;
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      if (offline) { if (failure === 'network') throw new Error('offline'); return new Response(null, { status: 503 }); }
+      return new Response('{}', { status: 200 });
+    }
+    return new Response(JSON.stringify({ replays: [] }), { status: 200 });
+  });
+  f.service.setCloud(new ReplayCloud({ origin: '/api', fetch: fetch as typeof globalThis.fetch, deviceToken: () => 'device' }));
+  expect(f.service.onMatchEnd(make('1'))).toBe(true);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  expect(f.store.pending(identity.accountId)).toEqual(['1']); expect(f.store.load('1')).not.toBeNull();
+  expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', headers: { 'X-CSRF-Token': 'csrf' } });
+  offline = false; await f.service.refresh();
+  expect(f.store.pending(identity.accountId)).toEqual([]); expect(f.store.load('1')).not.toBeNull();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(2);
+});
+
+it('keeps corrupt remote documents listed as unplayable and deletable', async () => {
+  const f = setup(); f.remote.set('a', { ...make('a', 1), body: '!' });
+  await f.service.refresh();
+  expect(f.service.source()).toBe('account'); expect(f.service.list()).toHaveLength(1);
+  expect(f.service.verify(f.service.list()[0])).toBe('invalid');
+  expect(await f.service.remove('a')).toBe(true); expect(f.service.list()).toEqual([]);
+});

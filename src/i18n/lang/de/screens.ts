@@ -24,6 +24,7 @@ export const deScreens = {
   'screens.title.shop': 'Shop',
   'screens.title.wardrobe': 'Umkleide',
   'screens.title.replays': 'Replays',
+  'screens.replays.offline': 'Offline: Die fünf neuesten Replays auf diesem Gerät werden angezeigt.',
   'screens.replays.empty': 'Noch keine Replays. Beende ein Spiel, um es hier zu sehen.',
   'screens.replays.refused': 'Das letzte Match konnte nicht gespeichert werden: Es war zu groß oder der Gerätespeicher ist voll. Es fehlt in dieser Liste.',
   'screens.replays.round': '{round} · Match {n}',
