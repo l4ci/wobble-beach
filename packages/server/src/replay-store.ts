@@ -1,0 +1,55 @@
+import { randomUUID } from 'node:crypto';
+import { ACCOUNT_REPLAY_MAX, REPLAY_BODY_BYTES, SHARE_TTL_MS, type ReplaySummary } from '@wobble/shared';
+import type { AccountProof } from './account-save-store';
+import { QuotaError } from './store';
+
+export interface ReplayStore {
+  listAccount(proof:AccountProof, device:string):Promise<ReplaySummary[]>;
+  putAccount(proof:AccountProof, device:string, id:string, body:unknown):Promise<void>;
+  deleteAccount(proof:AccountProof, device:string, id:string):Promise<void>;
+  /** Called inside the account-deletion transaction/fence. */
+  deleteAllForAccount(accountId:string):Promise<void>;
+  share(body:unknown, now:number):Promise<string>;
+  readShare(id:string, now:number):Promise<{body:unknown}|null>;
+  purgeExpired(now:number):Promise<void>;
+}
+export function checkReplaySize(body:unknown):void {
+  if(Buffer.byteLength(JSON.stringify(body))>REPLAY_BODY_BYTES)throw new QuotaError('replay too large');
+}
+/** Project only list metadata, without validating or rewriting the stored document. */
+export function replaySummary(body:unknown):Record<string,unknown> {
+  if(body===null||typeof body!=='object')return {};
+  const doc=body as Record<string,unknown>;const summary:Record<string,unknown>={};
+  const rules=doc.rules;
+  if(rules!==null&&typeof rules==='object'&&'mode' in rules)summary.mode=rules.mode;
+  for(const key of ['names','score','sets','length','tournament'])if(key in doc)summary[key]=doc[key];
+  return summary;
+}
+export function memoryReplayStore(authorize:(proof:AccountProof,device:string)=>void, wait:()=>Promise<void>|undefined=()=>undefined):ReplayStore {
+  const accounts=new Map<string,ReplaySummary[]>();
+  const bodies=new Map<string,Map<string,unknown>>();
+  const shares=new Map<string,{body:unknown;expiresAt:number}>();
+  const clone=<T>(v:T):T=>structuredClone(v);
+  return {
+    async listAccount(proof,device){const pending=wait();if(pending)await pending;authorize(proof,device);return clone(accounts.get(proof.accountId)??[]);},
+    async putAccount(proof,device,id,body){
+      const pending=wait();if(pending)await pending;authorize(proof,device);checkReplaySize(body);
+      const rows=accounts.get(proof.accountId)??[];const prior=rows.find(r=>r.id===id);
+      const next=[...rows.filter(r=>r.id!==id),{id,createdAt:prior?.createdAt??proof.now(),summary:replaySummary(body)}]
+        .sort((a,b)=>b.createdAt-a.createdAt||(a.id<b.id?1:a.id>b.id?-1:0)).slice(0,ACCOUNT_REPLAY_MAX);
+      const docs=bodies.get(proof.accountId)??new Map<string,unknown>();docs.set(id,clone(body));
+      for(const key of docs.keys())if(!next.some(r=>r.id===key))docs.delete(key);
+      bodies.set(proof.accountId,docs);accounts.set(proof.accountId,clone(next));
+    },
+    async deleteAccount(proof,device,id){const pending=wait();if(pending)await pending;authorize(proof,device);accounts.set(proof.accountId,(accounts.get(proof.accountId)??[]).filter(r=>r.id!==id));bodies.get(proof.accountId)?.delete(id);},
+    async deleteAllForAccount(id){accounts.delete(id);bodies.delete(id);},
+    async share(body,now){checkReplaySize(body);const id=randomUUID();shares.set(id,{body:clone(body),expiresAt:now+SHARE_TTL_MS});return id;},
+    async readShare(id,now){const row=shares.get(id);if(!row)return null;if(row.expiresAt<=now){shares.delete(id);return null;}return {body:clone(row.body)};},
+    async purgeExpired(now){for(const [id,row]of shares)if(row.expiresAt<=now)shares.delete(id);},
+  };
+}
+export const REPLAY_PURGE_INTERVAL_MS=60*60*1000;
+export function startReplayPurge(store:ReplayStore, now:()=>number=Date.now, onError:(error:unknown)=>void=console.error):()=>void {
+  const timer=setInterval(()=>{void store.purgeExpired(now()).catch(onError);},REPLAY_PURGE_INTERVAL_MS);
+  timer.unref();return ()=>clearInterval(timer);
+}

@@ -31,6 +31,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  const account=(await auth.redeem(hash('first-link'),{hash:hash(secret),csrfHash:hash(csrf),now,idleMs:100000,absoluteMs:200000}))!;
  const proof:AccountProof={accountId:account.accountId,sessionHash:hash(secret),now:()=>now};
  const first=await store.createDevice(hash('device-one'));await store.upsert(first,collection(1));await store.accounts.select(proof,first,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits);
+ await store.replays.putAccount(proof,first,'replay',{names:['A','B']});
  const second=await store.createDevice(hash('device-two'));await store.upsert(second,collection(3));await store.accounts.select(proof,second,{local:collection(3),accountRevision:1,deviceRevision:1,choice:'account'},limits);await store.accounts.write(proof,first,collection(4),2,limits);
  const unrelated=await store.createDevice(hash('unrelated'));await store.upsert(unrelated,collection(9));
  await auth.issue({hash:hash('bound-unused'),email:'p@example.com',accountId:account.accountId,expiresAt:1000000},now);
@@ -50,7 +51,7 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  return {app,makeApp,store,auth,path,dir,proof,first,second,unrelated,headers,mails,remove,advance:(n:number)=>{now+=n;}};
 }
 async function assertPurged(db:pg.Pool,id:string):Promise<void>{
- for(const table of ['accounts','account_collections','account_snapshots','account_sessions','account_deletion_grants','pending_account_deletions']){
+ for(const table of ['account_replays','accounts','account_collections','account_snapshots','account_sessions','account_deletion_grants','pending_account_deletions']){
   const key=table==='accounts'?'id':'account_id';expect((await db.query(`SELECT count(*)::int AS n FROM ${table} WHERE ${key}=$1`,[id])).rows[0].n,table).toBe(0);
  }
  expect((await db.query("SELECT count(*)::int AS n FROM account_login_grants WHERE email='p@example.com'")).rows[0].n).toBe(0);

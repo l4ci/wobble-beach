@@ -12,6 +12,7 @@ import { accountSavesRoutes } from './routes/account-saves';
 import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/account-deletion';
 import { CloudDeletedError, CloudUnavailableError } from './store';
 import type { AccountSaveLimits } from './account-save-store';
+import { replaysRoutes } from './routes/replays';
 import { adminRoutes } from './routes/admin';
 import { createRoomMetrics } from './room-metrics';
 import { memoryRoomMetricsStore, type RoomMetricsStore } from './room-metrics-store';
@@ -75,7 +76,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
     }
-    const cloud=path==='/devices'||path==='/sync'||path==='/account'||path.startsWith('/account/')||path==='/admin/stats';
+    const cloud=path==='/devices'||path==='/sync'||path==='/account'||path.startsWith('/account/')||path==='/admin/stats'||path==='/replays/share';
     if((!runtimeReady||deps.cloudReady?.()===false) && cloud) {
       return reply.code(503).send({error:'cloud-unavailable'});
     }
@@ -109,6 +110,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS }, metrics.observe);
+  replaysRoutes(app, deps, deviceOf);
   previewRoutes(app, rooms);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });
   app.addHook('onClose', async () => { await metrics.close(); });
