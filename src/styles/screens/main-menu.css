@@ -17,8 +17,9 @@
     animation:logo-bob 2.8s ease-in-out infinite}
   .logo-ball .spin,.logo-ball svg{display:block;width:100%;height:100%;overflow:visible}
   .logo-ball .core{animation:logo-spin 15s linear infinite}
-  /* The static outline carries the silhouette shadow; its parent only bobs via transform. */
-  .logo-ball .top{position:absolute;inset:0;filter:drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3))}
+  /* A static silhouette behind the opaque panels avoids casting shadow over their colors. */
+  .logo-ball::before{content:"";position:absolute;inset:2.5%;z-index:-1;border-radius:50%;background:var(--ink);filter:drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .06em 0 var(--ink)) drop-shadow(0 .12em .1em rgba(0,0,0,.3))}
+  .logo-ball .top{position:absolute;inset:0}
   @keyframes logo-wob{0%,100%{transform:rotate(var(--r)) translateY(0)}50%{transform:rotate(calc(var(--r) * -1)) translateY(-4%)}}
   @keyframes logo-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8%)}}
   @keyframes logo-spin{to{transform:rotate(360deg)}}

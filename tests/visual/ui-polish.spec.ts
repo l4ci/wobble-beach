@@ -1,12 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';
 
 async function boot(page: Page) {
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => route.abort());
   await page.addInitScript(preset => {
     for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
   }, PRESETS.playerInventory);
   await page.goto('/dist/index.html');
+  await page.locator('#m-playbig').waitFor({ state: 'visible' });
   await finishAnimations(page);
 }
 
@@ -135,12 +138,13 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
 
 test('DOM type, icons and looping logo use the intended rendering @desktop @mobile', async ({ page }, info) => {
   const metrics = await page.evaluate(() => {
-    const ball = document.querySelector('.logo-ball')!, spin = ball.querySelector('.top')!;
+    const ball = document.querySelector('.logo-ball')!;
+    const shadow = getComputedStyle(ball, '::before');
     const icon = document.querySelector('.dock-icon')!;
     return { smoothing: getComputedStyle(document.documentElement).webkitFontSmoothing,
       dock: [getComputedStyle(icon).width, getComputedStyle(icon).height],
-      ballFilter: getComputedStyle(ball).filter, shadowFilter: getComputedStyle(spin).filter,
-      shadowAnimation: getComputedStyle(spin).animationName };
+      ballFilter: getComputedStyle(ball).filter, shadowFilter: shadow.filter,
+      shadowAnimation: shadow.animationName };
   });
   console.log('AC-4/9/12', metrics);
   expect.soft(metrics.smoothing).toBe('antialiased');
@@ -180,4 +184,12 @@ test('toast exit and touch feedback remain subtle and reduced motion hides the r
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.jumpfx')).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.jumpfx')).toHaveCSS('display', 'none');
+});
+
+test('logo shadow stays behind the opaque ball panels @desktop @mobile', async ({ page }) => {
+  const clip = await page.locator('.logo-ball').boundingBox();
+  const png = PNG.sync.read(await page.screenshot({ clip: clip! }));
+  // A white panel away from seams stays white when the static silhouette casts its shadow.
+  const i = (Math.floor(png.height * .65) * png.width + Math.floor(png.width * .45)) * 4;
+  for (const channel of png.data.subarray(i, i + 3)) expect(channel).toBeGreaterThanOrEqual(245);
 });
