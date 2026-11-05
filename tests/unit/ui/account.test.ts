@@ -91,8 +91,18 @@ describe('223 account card', () => {
     expect(d.get('account-logout').hidden).toBe(false);
     d.get('account-logout').fire('click'); expect(c.actions.logout).toHaveBeenCalledOnce();
   });
-  it('keeps requesting a fresh link available after an expired confirmation', () => {
-    expect(accountModel({ ...guest, pendingConfirmation: true, status: 'error' })).toMatchObject({ showForm: true, showConfirm: true });
+  it.each(['de', 'en'] as const)('shows rejected-link feedback and fresh-link recovery even with a live session in %s', lang => {
+    setLang(lang);
+    for (const session of [null, { accountId: 'a1', isAdmin: false, csrfToken: 'c' }]) {
+      const d = dom(); const c = context({ ...guest, session, status: 'invalid-link' });
+      mountAccount(d.root, c.ctx, () => {}).render();
+      expect(d.get('account-status').textContent).toBe(lang === 'en'
+        ? 'This sign-in link has expired or was already used. Request a new link.'
+        : 'Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet. Fordere einen neuen Link an.');
+      expect(d.get('account-form').hidden).toBe(false);
+      expect(d.get('account-confirmation').hidden).toBe(true);
+      expect(d.get('account-identity').textContent).toContain(session ? 'a1' : lang === 'en' ? 'guest' : 'Gast');
+    }
   });
   it.each(['de', 'en'] as const)('translates status and server role in %s', lang => {
     setLang(lang);

@@ -13,6 +13,7 @@ export const deAccount = {
   "account.busy": "Bitte warten …",
   "account.sent": "Link angefordert. Schau in dein E-Mail-Postfach.",
   "account.error": "Das hat nicht geklappt. Versuche es erneut oder fordere einen neuen Link an.",
+  "account.invalid-link": "Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet. Fordere einen neuen Link an.",
   "account.unavailable": "Der Kontodienst ist gerade nicht verfügbar. Du kannst als Gast weiterspielen.",
   "account.rate-limited": "Zu viele Versuche. Bitte warte etwas und versuche es erneut.",
   "account.save.title": "Gemeinsamer Spielstand",

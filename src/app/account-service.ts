@@ -71,7 +71,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (kind === 'login') { deletionToken = null; deletionStatus = 'idle'; }
     const confirmingToken = token, deletingToken = deletionToken;
     const deleting = kind === 'delete-link' || kind === 'delete';
-    busy = true; if (deleting) deletionStatus = 'idle'; else status = 'idle'; d.changed();
+    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || status !== 'invalid-link') status = 'idle'; d.changed();
     try {
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
@@ -94,7 +94,11 @@ export function createAccountService(d: AccountDeps): AccountService {
         if (applied !== false) { session = null; status = 'cloud-deleted'; } else status = 'error';
         if (deleting) deletionStatus = 'error';
       }
-      else if (res.status === 401) { session = null; if (deleting) deletionStatus = 'error'; else status = kind === 'refresh' ? 'idle' : 'error'; }
+      else if (res.status === 401 && kind === 'confirm') {
+        // The grant was rejected, not the existing cookie. A newer link may have arrived meanwhile.
+        if (token === confirmingToken) { token = null; status = 'invalid-link'; }
+      }
+      else if (res.status === 401) { session = null; if (deleting) deletionStatus = 'error'; else if (status !== 'invalid-link') status = kind === 'refresh' ? 'idle' : 'error'; }
       else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
       else if (!res.ok) throw new Error('request failed');
