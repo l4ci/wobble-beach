@@ -1,0 +1,102 @@
+import { createHmac } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+import { loadTurnConfig } from '../src/config';
+
+const now = 1_800_000_000_999;
+const turn = { urls: ['turn:relay.example:3478?transport=udp', 'turn:relay.example:3478?transport=tcp'], secret: 'test-only-turn-secret' };
+const makeApp = (config = turn) => buildApp({
+  store: memoryStore(), hashSecret: s => s, newSecret: () => 'device-secret', turn: config, signal: { now: () => now },
+});
+
+describe('GET /ice', () => {
+  it('mints non-cacheable TURN REST credentials, expiring in exactly 7200 seconds', async () => {
+    const app = await makeApp();
+    try {
+      const response = await app.inject({ method: 'GET', url: '/ice' });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['access-control-allow-origin']).toBeUndefined();
+      const body = response.json();
+      expect(body.ttlSeconds).toBe(7200);
+      expect(body.iceServers[0]).toEqual({ urls: 'stun:stun.l.google.com:19302' });
+      expect(body.iceServers).toHaveLength(2);
+      const relay = body.iceServers[1];
+      expect(relay.urls).toEqual(turn.urls);
+      expect(relay.username).toMatch(/^1800007200:[a-f0-9]{32}$/);
+      expect(relay.credential).toBe(createHmac('sha1', turn.secret).update(relay.username).digest('base64'));
+      expect(response.body).not.toContain(turn.secret);
+      expect(Buffer.byteLength(response.body)).toBeLessThan(1024);
+      const next = (await app.inject({ method: 'GET', url: '/ice' })).json();
+      expect(next.iceServers[1].username).not.toBe(relay.username);
+    } finally { await app.close(); }
+  });
+
+  it.each([
+    { urls: [], secret: '' },
+    { urls: turn.urls, secret: '' },
+    { urls: [], secret: turn.secret },
+  ])('returns STUN only without both URLs and a secret (%j)', async config => {
+    const app = await makeApp(config);
+    try {
+      const response = await app.inject({ method: 'GET', url: '/ice' });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], ttlSeconds: 7200 });
+      expect(response.headers['cache-control']).toBe('no-store');
+    } finally { await app.close(); }
+  });
+
+  it('limits each IP to 20 requests per minute without looking up anonymous device secrets', async () => {
+    const store = memoryStore();
+    const lookup = vi.spyOn(store, 'deviceBySecretHash');
+    const app = await buildApp({ store, hashSecret: s => s, newSecret: () => 'device-secret', turn });
+    try {
+      const codes: number[] = [];
+      for (let i = 0; i < 21; i++) codes.push((await app.inject({ method: 'GET', url: '/ice', headers: { authorization: 'Bearer unused-device-secret' } })).statusCode);
+      expect(codes.slice(0, 20)).toEqual(Array(20).fill(200));
+      expect(codes[20]).toBe(429);
+      expect((await app.inject({ method: 'GET', url: '/ice', remoteAddress: '192.0.2.2' })).statusCode).toBe(200);
+      expect(lookup).not.toHaveBeenCalled();
+    } finally { await app.close(); }
+  });
+
+  it('is available while cloud recovery is unavailable', async () => {
+    const app = await buildApp({ store: memoryStore(), hashSecret: s => s, newSecret: () => 'device-secret', turn, cloudReady: () => false });
+    try { expect((await app.inject({ method: 'GET', url: '/ice' })).statusCode).toBe(200); }
+    finally { await app.close(); }
+  });
+});
+
+
+describe('TURN configuration', () => {
+  it('keeps the shared secret server-side and treats incomplete configuration as STUN only', () => {
+    expect(loadTurnConfig({})).toEqual({ urls: [], secret: '' });
+    expect(loadTurnConfig({ TURN_URLS: turn.urls.join(',') })).toEqual({ urls: [], secret: '' });
+    expect(loadTurnConfig({ TURN_SECRET: turn.secret })).toEqual({ urls: [], secret: '' });
+    expect(loadTurnConfig({ TURN_SECRET: turn.secret, TURN_URLS: ` ${turn.urls.join(', ')} ` })).toEqual(turn);
+    expect(loadTurnConfig({ TURN_SECRET: turn.secret, TURN_URLS: 'turns:relay.example:5349?transport=tcp' }).urls)
+      .toEqual(['turns:relay.example:5349?transport=tcp']);
+  });
+
+  it('rejects malformed or unbounded enabled URLs without putting their contents in errors', () => {
+    const bad = ['stun:relay.example', 'https://relay.example', 'turn:relay.example:65536', 'turn:relay.example:0',
+      'turn:user:password@relay.example', 'turn:relay.example?secret=credential', 'turn:relay.example/path',
+      'turn:relay.example,', Array(5).fill(turn.urls[0]).join(','), `turn:${'a'.repeat(129)}.example`];
+    for (const urls of bad) {
+      expect(() => loadTurnConfig({ TURN_SECRET: turn.secret, TURN_URLS: urls })).toThrow(/^TURN_URLS must contain/);
+    }
+  });
+
+  it('bounds the complete response below 1 KiB at the largest supported URL list', async () => {
+    const url = `turn:${'relay123.'.repeat(10)}relay1.example:3478?transport=tcp`;
+    expect(url.length).toBe(128);
+    const config = loadTurnConfig({ TURN_SECRET: turn.secret, TURN_URLS: Array(4).fill(url).join(',') });
+    const app = await makeApp({ ...config, urls: [...config.urls] });
+    try {
+      const response = await app.inject({ method: 'GET', url: '/ice' });
+      expect(response.statusCode).toBe(200);
+      expect(Buffer.byteLength(response.body)).toBeLessThan(1024);
+    } finally { await app.close(); }
+  });
+});

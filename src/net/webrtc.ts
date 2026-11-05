@@ -1,3 +1,4 @@
+import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
 import type { NetMsg } from './protocol';
 import type { Signaling } from './signaling';
@@ -41,7 +42,8 @@ export interface ConnectOptions {
   /** The host's room code as soon as the server made the room: show it to the guest. */
   onRoom?: (code: string) => void;
   signaling: Signaling;
-  iceServers: readonly { urls: string }[];
+  iceServers: readonly IceServer[];
+  iceServerSource?: 'api' | 'fallback';
   /** From the call, not from the first message. */
   timeoutMs: number;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
@@ -140,7 +142,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback' }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -152,7 +154,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     let settled = false;
     const offs: Array<() => void> = [];
     const startedAt = Date.now();
-    const diag = newDiagnostics();
+    const diag = newDiagnostics(iceServers, iceServerSource);
 
     const finish = () => { settled = true; if (timer !== undefined) clearTimeout(timer); for (const off of offs) off(); };
     const fail = (reason: ConnectErrorReason) => {

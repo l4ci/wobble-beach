@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { startReplayPurge } from './replay-store';
 import { buildApp } from './app';
-import { loadLimits, loadPort } from './config';
+import { loadLimits, loadPort, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate } from './db';
 import { pgStore } from './pg-store';
@@ -14,6 +14,7 @@ import { pgRoomMetricsStore } from './pg-room-metrics-store';
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const port = loadPort(process.env);
+const turn = loadTurnConfig(process.env);
 
 const pool = createPool(url);
 const applied = await migrate(pool);
@@ -34,6 +35,7 @@ const app = await buildApp({
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits: loadLimits(process.env),
+  turn,
   accountLimits: loadAccountSaveLimits(process.env),
   trustProxy: process.env.TRUST_PROXY === '1',
 });

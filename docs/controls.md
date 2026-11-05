@@ -10,6 +10,12 @@ Im lokalen Zweispielermodus verwendet jede Person genau eine Eingabe. Eine gült
 
 Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen benötigen zwei angeschlossene Controller. Ein verbundener Controller bleibt seiner Person zugeordnet, wenn der andere ausfällt. Fehlt eine gewählte Eingabe, bleibt der Start gesperrt, bis das Gerät wieder verfügbar ist oder eine passende Alternative gewählt wird. Der Hinweis steht direkt bei den Eingabefeldern. Im Turnier werden Kollisionen weiterhin vor dem jeweiligen Match manuell aufgelöst.
 
+## Touch-Steuerung
+
+Im Einzelspiel mit „Stick nach oben“ startet der Stick unten über die ganze Bildschirmbreite, auch bei festen Bedienelementen. Nur das Hochziehen des Sticks löst einen Sprung aus; Tippen und weitere Finger springen nicht. Die feste Anzeige bleibt an ihrem Anker, die schwebende erscheint am Berührpunkt. Loslassen und erneutes Hochziehen funktionieren wie bisher.
+
+Mit „Sprungknopf“ bleibt links der Stick und rechts die Tippfläche zum Springen. Im lokalen Zweispielermodus bleibt die linke Hälfte P1 und die rechte Hälfte P2 zugeordnet.
+
 Beim Spielstart zeigt ein dreisekündiger Hinweis die Steuerung. Mit fester Touchsteuerung liegen die animierten Grafiken genau auf den Positionen und in der Größe des Sticks und Sprungknopfs, auch bei aktiviertem Auto-Ausblenden. Bei „Stick nach oben“ erscheint dort nur der Stick mit einer Bewegung nach oben. Der Hinweis lässt Berührungen durch; schwebende Steuerung und lokale Touch-Hälften behalten ihre bisherige Hinweisplatzierung.
 
 ## Neigungssteuerung

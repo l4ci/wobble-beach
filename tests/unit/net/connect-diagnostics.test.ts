@@ -27,15 +27,33 @@ describe('summarizeConnectFailure', () => {
       'ice gathering: gathering @5ms -> complete @900ms',
       'local candidates: mdns x1, srflx x2',
       'remote candidates: none',
+      'ice servers: stun x0, turn unavailable (fallback); relay candidates: local 0, remote 0',
     ]);
   });
 
   it('shows none for an attempt that saw nothing', () => {
     const s = summarizeConnectFailure({ ...newDiagnostics(), reason: 'signaling-closed', role: 'guest', elapsedMs: 40 });
-    expect(s.lines.every(l => l.endsWith('none'))).toBe(true);
+    expect(s.lines.slice(0, 4).every(l => l.endsWith('none'))).toBe(true);
   });
 });
 
 it('summarizeConnectSuccess is one short line', () => {
   expect(summarizeConnectSuccess('guest', 'srflx')).toBe('[net] connected (guest), candidate pair: srflx');
+});
+
+it.each(['api', 'fallback'] as const)('reports offered servers and gathered relays separately (%s), without identifiers', source => {
+  const d = newDiagnostics([{ urls: 'stun:example.test' }, { urls: ['turn:relay.example:3478?transport=udp', 'turn:relay.example:3478?transport=tcp'], username: 'ephemeral-user', credential: 'derived-password' }], source);
+  const before = summarizeConnectFailure({ ...d, reason: 'timeout', role: 'quick', elapsedMs: 15000 });
+  expect(before.lines).toHaveLength(5);
+  expect(before.lines[4]).toBe(`ice servers: stun x1, turn x1 (${source}); relay candidates: local 0, remote 0`);
+  d.local.push('relay'); d.remote.push('relay', 'relay');
+  const after = summarizeConnectFailure({ ...d, reason: 'timeout', role: 'quick', elapsedMs: 15000 });
+  expect(after.lines[4]).toContain('relay candidates: local 1, remote 2');
+  expect(after.lines.join('\n')).not.toMatch(/turn:|credential|username|relay\.example/);
+});
+
+it('makes an unavailable relay explicit even when no candidates were gathered', () => {
+  const d = newDiagnostics();
+  const s = summarizeConnectFailure({ ...d, reason: 'timeout', role: 'quick', elapsedMs: 15000 });
+  expect(s.lines[4]).toBe('ice servers: stun x0, turn unavailable (fallback); relay candidates: local 0, remote 0');
 });

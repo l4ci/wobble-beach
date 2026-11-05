@@ -1,3 +1,4 @@
+import type { IceServer } from '../config/net';
 /** What a connect attempt saw, for the console only. Never holds addresses or candidate strings, just their types. */
 
 export type SeenCandidateType = 'host' | 'srflx' | 'prflx' | 'relay' | 'mdns' | 'unknown';
@@ -6,6 +7,7 @@ export interface StateStep { state: string; atMs: number }
 
 export interface ConnectDiagnostics {
   /** ICE connection and gathering state changes, each with the ms since the attempt started. */
+  servers: { stun: number; turn: number; source: 'api' | 'fallback' };
   ice: StateStep[];
   gathering: StateStep[];
   local: SeenCandidateType[];
@@ -18,7 +20,17 @@ export interface ConnectSummaryInput extends ConnectDiagnostics {
   elapsedMs: number;
 }
 
-export const newDiagnostics = (): ConnectDiagnostics => ({ ice: [], gathering: [], local: [], remote: [] });
+export function newDiagnostics(servers: readonly IceServer[] = [], source: 'api' | 'fallback' = 'fallback'): ConnectDiagnostics {
+  const offered = (scheme: RegExp) => servers.filter(s => (Array.isArray(s.urls) ? s.urls : [s.urls]).some(url => scheme.test(url))).length;
+  return { servers: { stun: offered(/^stuns?:/i), turn: offered(/^turns?:/i), source }, ice: [], gathering: [], local: [], remote: [] };
+}
+
+/** Compact allowlisted report, at most 64 characters; never includes URLs, credentials or usernames. */
+export function iceServersReport(i: ConnectDiagnostics): string {
+  const count = (n: number) => Math.min(99, n);
+  const { stun, turn, source } = i.servers;
+  return `stun x${count(stun)}, ${turn ? `turn x${count(turn)}` : 'turn unavailable'} (${source}); relay local ${count(i.local.filter(t => t === 'relay').length)}, remote ${count(i.remote.filter(t => t === 'relay').length)}`;
+}
 
 /**
  * Type of an ICE candidate line (`candidate:… <addr> <port> typ srflx …`). A host candidate whose address ends in `.local`
@@ -51,6 +63,7 @@ export function summarizeConnectFailure(i: ConnectSummaryInput): { title: string
       `ice gathering: ${steps(i.gathering)}`,
       `local candidates: ${tally(i.local)}`,
       `remote candidates: ${tally(i.remote)}`,
+      `ice servers: ${iceServersReport(i).replace('; relay local ', '; relay candidates: local ')}`,
     ],
   };
 }
