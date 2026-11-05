@@ -186,3 +186,10 @@ test('URL navigation replay viewer Back disposes playback and Forward falls back
   await expect(page.locator('#m-replay-viewer')).not.toBeVisible();
   await expect(page).toHaveURL(/#\/replays$/);
 });
+
+test('URL navigation local setup on a phone keeps the device explanation and opens mode selection @mobile', async ({ page }) => {
+  await boot(page, '#/play/local', 'en');
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play$/);
+  await expect(page.locator('#toast')).toContainText(/gamepad|keyboard/i);
+});

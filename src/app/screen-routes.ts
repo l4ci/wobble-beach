@@ -91,7 +91,8 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path.startsWith('/play/')) {
       const mode = routeMode(path.slice(6));
-      if (!mode || !d.selectMode(mode)) unavailable();
+      if (!mode) unavailable();
+      else if (!d.selectMode(mode)) show('m-sub');
       return;
     }
     if (path === '/profile' || path === '/profile/stats' || path === '/profile/achievements') {
