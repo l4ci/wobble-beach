@@ -116,7 +116,7 @@ Verhaltensweisen des Originals, keine Refactor-Fehler. Änderung nur auf ausdrü
 
 ## Visueller Test (`tests/visual`)
 
-- Vergleicht `dist/index.html` am selben Origin (Port 4173) im selben Chromium entweder mit `legacy/Wobble Beach.html` (`compare: 'legacy'`: Onboarding, Einstellungen, Profil-Szenarien, `setup-2p`, `setup-tournament`) oder mit gespeicherten Bildern in `tests/visual/__refs__` (`compare: 'ref'`, alle übrigen, 16 inkl. der vier `wobble-*`, D29). 23 Pixel-Szenarien, Desktop und Mobile. Refs neu erzeugen: `pnpm test:visual:refs` (setzt `UPDATE_REFS=1`, D30), nur nach gewollter Optik-Änderung und in einem eigenen Commit.
+- Vergleicht `dist/index.html` am selben Origin (Port 4173) mit gespeicherten Bildern in `tests/visual/__refs__` (`compare: 'ref'`, jedes Szenario, D29); der Legacy-Vergleich ist entfernt (#365). Inventar (75 Szenarien, Desktop und Mobile) steht in `tests/visual/README.md`. Refs neu erzeugen: `pnpm test:visual:refs` (setzt `UPDATE_REFS=1`, D30), nur nach gewollter Optik-Änderung und in einem eigenen Commit.
 - Gleiche Stubs auf beiden Seiten: konstantes `Math.random` (0.5), gefälschte Uhr, vorbelegtes localStorage, `timezoneId: UTC`.
 - CSS-Animationen und Transitions sind eingefroren (D26). Der Test prüft Endzustände, keine Keyframes.
 - Schriften müssen geladen sein (`document.fonts.check`), sonst bricht das Szenario ab.

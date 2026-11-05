@@ -17,7 +17,7 @@ export interface Scenario {
   compare: 'ref';
   /** Appended to the page URL (e.g. '?wbdebug=1' enables the debug hook). */
   query?: string;
-  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon' = Legacy-Stand, damit die Szenarien nicht vom Zufall abhängen. */
+  /** Tageszeit der Build-Seite (per `__wbDebug.pinDaytime`); Standard 'noon', damit die Szenarien nicht vom Zufall abhängen. */
   daytime?: Daytime;
   /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch). */
   locale?: string;
@@ -175,7 +175,7 @@ export const SCENARIOS: Scenario[] = [
     name: 'settings',
     preset: 'player',
     viewport: 'desktop',
-    // neue Zeile „Puristen-Modus“ (#81): weicht bewusst vom Legacy ab
+    // neue Zeile „Puristen-Modus“ (#81)
     compare: 'ref',
     run: async (page) => {
       await click(page, '#settings-button');
@@ -187,7 +187,7 @@ export const SCENARIOS: Scenario[] = [
       name: `profile-${tab}`,
       preset: 'player',
       viewport: 'desktop',
-      // 'ach' overflowed 800px and was clipped; now fits (#55), so it no longer matches legacy
+      // 'ach' overflowed 800px and was clipped; now fits (#55)
       compare: 'ref',
       run: (page) => openProfileTab(page, tab),
     }),

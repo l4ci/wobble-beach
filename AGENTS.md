@@ -1,6 +1,6 @@
 # Wobble Beach
 
-Beach-Volleyball im Browser. TypeScript + Vite, pnpm 11. Refactor aus `legacy/Wobble Beach.html` ist abgeschlossen; `legacy/` ist eingefroren (nie ändern) und dient als Referenz des visuellen Tests.
+Beach-Volleyball im Browser. TypeScript + Vite, pnpm 11. Refactor aus `legacy/Wobble Beach.html` ist abgeschlossen; `legacy/` ist eingefroren (nie ändern) und dient nur noch als Quelle der Golden-Fixtures (`pnpm gen:golden`).
 
 ## Befehle
 
@@ -9,7 +9,7 @@ pnpm dev          # Vite Dev-Server
 pnpm build        # Produktions-Build nach dist/
 pnpm typecheck    # tsc --noEmit
 pnpm test         # Vitest (Unit-Tests, inkl. Architektur-Test)
-pnpm test:visual  # build + Playwright: 33 Pixel-Szenarien (je Szenario gegen Legacy oder gespeicherte Referenzbilder) + Smoke-Spec
+pnpm test:visual  # build + Playwright: 75 Pixel-Szenarien gegen gespeicherte Referenzbilder + Verhaltens-Specs
 pnpm test:visual:refs  # Referenzbilder neu erzeugen (nur nach gewollter Optik-Änderung, eigener Commit)
 pnpm test:engines # Sim-Harness: Prüfsummen in chromium, webkit und Node vergleichen
 pnpm check        # typecheck + test + build

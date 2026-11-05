@@ -119,8 +119,6 @@ describe('rate limits', () => {
     expect(codes[60]).toBe(429);
   });
 
-
-
   it('limits requests per device, not across devices', async () => {
     const a = await app({ requestsPerMinute: 3 });
     const one = await register(a);
