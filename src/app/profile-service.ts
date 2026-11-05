@@ -48,8 +48,7 @@ export function setInputs(selection: InputSelection, id: string | null = S.profi
 }
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
-  // legacy: callers pass a profile that exists (switchProfile of a known id, new/first remaining profile)
-  S.profile = p as Profile; saveProfile();
+  S.profile = p; saveProfile();
   applyProfileToPlayer1(); applyColors(false); refreshProfileButton();
 }
 /** Profil-Button neu zeichnen; ohne sichtbaren Fortschritt (Puristen-Modus) ohne Level. */
@@ -68,7 +67,7 @@ export function deleteActiveProfile(): Profile {
   reportSave(repo.deleteInputSelection!(gone.id));
   delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
   S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
-  setActiveProfile(S.profiles[0]); return gone;
+  setActiveProfile(S.profiles[0] ?? null); return gone;
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {

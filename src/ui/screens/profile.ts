@@ -105,7 +105,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
         resetConfirmIdle('pf-del');
       });
     }
-    $('pf-delgrp').style.display = (canSwitch && s.profiles.length > 1 && pfTab === 'settings') ? '' : 'none';
+    $('pf-delgrp').style.display = (canSwitch && pfTab === 'settings') ? '' : 'none';
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
     chips($('pf-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), profile.color, ctx.profileActions.setColor);
@@ -142,7 +142,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('pf-statsgrp').style.display = t === 'settings' ? '' : 'none';
     document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
-    $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused' && s.profiles.length > 1) ? '' : 'none';
+    $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused') ? '' : 'none';
     renderTabTexts();
     resetConfirmIdle('pf-del');
     placeHead();
@@ -181,8 +181,13 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
   setupConfirm('pf-del', 'screens.profile.deleteGo', () => {
-    if (s.profiles.length < 2) return;
+    if (ctx.query.phase === 'paused' || !s.profile) return;
     const gone = ctx.profileActions.deleteActive();
+    if (!s.profile) {
+      $('m-title').textContent = 'Wobble Beach';
+      ctx.router.show('m-onboard'); ctx.screens.onboarding.render();
+      return;
+    }
     renderProfile(); toast(t('screens.profile.toastDeleted', { name: gone.name }));
   });
   applyI18n(el);

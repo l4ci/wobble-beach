@@ -499,6 +499,37 @@ describe('profile write protocol (save count and order via the service interface
   });
 });
 
+describe('last profile deletion', () => {
+  it('removes the last profile, stats and local input choices and leaves a null active profile after reload', async () => {
+    S.profiles = []; S.profile = null; S.stats = {};
+    S.inputPreferences = defaultSettings().inputPreferences;
+    S.match.phase = 'menu'; S.mode = 'bot';
+    const p = createProfile({ name: 'Last', color: 'Blau', country: 'DE', inputs: ['arrows'], explicitInputs: true });
+    S.stats[p.id].games = 8;
+    await repo.saveStats(p.id, S.stats[p.id]);
+    S.inputPreferences.recovery['profile:' + p.id] = ['tilt'];
+    S.coopProf = [p.id, p.id];
+
+    expect(profileActions.deleteActive()).toBe(p);
+    expect(S.profiles).toEqual([]);
+    expect(S.profile).toBeNull();
+    expect(S.stats).not.toHaveProperty(p.id);
+    expect(S.coopProf).toEqual([null, null]);
+    expect(S.inputPreferences.choices).not.toHaveProperty('profile:' + p.id);
+    expect(S.inputPreferences.recovery).not.toHaveProperty('profile:' + p.id);
+    expect(S.inputPreferences.deleted).toContain('profile:' + p.id);
+    expect(await repo.loadProfiles()).toEqual({ profiles: [], activeId: null });
+    expect((await repo.loadStats(p.id)).games).toBe(0);
+    expect((await repo.loadSettings())!.inputPreferences.choices).not.toHaveProperty('profile:' + p.id);
+
+    const fresh = createProfile({ name: 'Fresh', color: 'Pink', country: 'FR', inputs: ['wasd'], explicitInputs: true });
+    expect(S.profiles).toEqual([fresh]);
+    expect(S.profile).toBe(fresh);
+    expect((await repo.loadProfiles()).activeId).toBe(fresh.id);
+    expect((await repo.loadStats(fresh.id)).games).toBe(0);
+  });
+});
+
 describe('Inventar: Vorschau und Direktkauf (#96)', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   const setup = () => {

@@ -191,7 +191,7 @@ export interface ProfileActions {
   /** Creates and activates a new profile ("+ Neu" in the profile switcher). */
   create(): Profile;
   switchTo(id: string): void;
-  /** Removes the active profile (callers check there is more than one), activates the first remaining one. */
+  /** Removes the active profile; activates the first remaining one, or leaves no active profile. */
   deleteActive(): Profile;
   /** Onboarding finished: creates and activates the profile (the screen switches the view). */
   createFromDraft(draft: OnboardDraft): Profile;
@@ -209,6 +209,7 @@ export interface ProfileActions {
 
 /** Lazy handles of mounted screens; callbacks access them after all screens have mounted. */
 export interface ScreenRegistry {
+  readonly onboarding: ScreenHandle;
   readonly mainMenu: ScreenHandle;
   readonly matchSetup: ScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
