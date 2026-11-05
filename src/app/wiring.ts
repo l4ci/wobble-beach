@@ -508,7 +508,7 @@ export function wire(): Wired {
     return true;
   }
   function applyDestination(url: URL, intakeSource: NavigationSource): void {
-    replayLinks?.cancel();
+    replayLinks?.cancel(true);
     if (pendingSharedReplay && url.hash === '#/replays/view') {
       const doc = pendingSharedReplay; pendingSharedReplay = null;
       offeredRoom = null; pendingDestination = null; onlineService?.leave();

@@ -54,6 +54,6 @@ export function bindReplayLinks(d: Deps) {
       return true;
     },
     // Keep a captured boot token available while an account link takes precedence.
-    cancel(): void { generation++; },
+    cancel(discardInitial = false): void { generation++; if (discardInitial) initial = null; },
   });
 }

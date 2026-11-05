@@ -127,3 +127,13 @@ it('URL navigation captures a combined account replay without fetching until the
   expect(f.openShared).toHaveBeenLastCalledWith('retained');
   expect(f.open).toHaveBeenCalledExactlyOnceWith({ id: 'shared' });
 });
+
+it('discards a captured token when an accepted screen destination supersedes it', () => {
+  const page = { href: 'https://game.test/en/#replay=old-destination' };
+  const openShared = vi.fn();
+  const links = bindReplayLinks({ page, history: { replaceState: vi.fn() }, openShared,
+    open: vi.fn(), prepare: vi.fn(), router: { show: vi.fn() }, notify: vi.fn() });
+  links.cancel(true);
+  expect(links()).toBe(false);
+  expect(openShared).not.toHaveBeenCalled();
+});
