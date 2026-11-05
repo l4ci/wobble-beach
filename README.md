@@ -34,3 +34,15 @@ pnpm asset:sheet <teil-id>  # Kompakter Kontaktbogen mit Qualitätsprüfung
 - [Kontobetrieb, Mailversand und Wiederherstellung](docs/account-operations.md)
 - [Admin-Kennzahlen](docs/admin.md)
 - [Entwicklung und Ordnerstruktur](docs/development.md)
+
+## Deploy
+
+Die [Deploy-Anleitung](docs/deploy.md) beschreibt Aufbau und Updates auf Eve. Fehlgeschlagene Online-Verbindungsversuche erscheinen als einzelne JSON-Zeilen mit `event: "connect-failure"` im API-Log:
+
+```sh
+docker compose -f deploy/docker-compose.yml logs --since 1h api | rg '"event":"connect-failure"'
+```
+
+Die Berichte enthalten Fehlergrund, Rolle (`host`, `guest`, `quick`), Dauer in Millisekunden, erreichte ICE-/Gathering-Zustände, lokale und entfernte Kandidatentypen, Build-Hash und grobe Browserfamilie. Sie enthalten keine Adressen, Raumcodes, Konten- oder Gerätekennungen und keinen vollständigen User-Agent. Bei Fehlern im Handshake sind die ICE-Felder leer, weil der bereits geöffnete Link diese Historie nicht bereitstellt.
+
+`POST /api/connect-failures` akzeptiert höchstens 1024 Byte und zehn Berichte pro Minute je API-Instanz. Die globale Quote speichert keine IP- oder Geräte-Schlüssel. Die Route beantwortet den CORS-Preflight und erlaubt jede Herkunft ohne Anmeldedaten, damit Berichte auch von einer anderen Origin ankommen. Ungültige Berichte werden verworfen; ein fehlgeschlagener Versand verändert die Anzeige für den Spieler nicht. Erfolgreiche Verbindungen, Spielstatistiken, Abbrüche durch den Spieler und Wiederverbindungen im laufenden Match werden nicht gemeldet. Jeder fehlgeschlagene automatische Quick-Pairing-Versuch kann einen eigenen Bericht erzeugen.

@@ -2,7 +2,9 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
-Im Cloud-Build erscheint unter **Einstellungen → Konto** die Anmeldung per E-Mail-Link. Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
+Im Cloud-Build öffnet der **Konto**-Knopf im Hauptmenü neben den Erfolgen die Anmeldung per E-Mail-Link. Zurück führt ins Hauptmenü. Ein gelber Punkt zeigt eine fehlende Anmeldung, ein grünes Häkchen eine aktive Sitzung; beide Zustände werden auch vorgelesen. Im Puristenmodus entfällt nur der gelbe Hinweis. Ohne konfigurierten Kontodienst bleibt der Knopf verborgen.
+
+Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
 
 Anmeldelinks gelten standardmäßig 15 Minuten und können nur einmal bestätigt werden. Ist ein Link abgelaufen oder bereits verwendet, zeigt die Kontoansicht nach dem Bestätigungsversuch eine entsprechende Meldung und bietet einen neuen Link an. Eine bereits bestehende Sitzung bleibt dabei angemeldet. Auch das erneute Öffnen der Kontoansicht blendet die Meldung nicht aus.
 

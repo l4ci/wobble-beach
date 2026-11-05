@@ -304,6 +304,7 @@ export function wire(): Wired {
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
+    else if (S.match.phase === 'menu') { mainMenu.render(); router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; }
     else settingsUi.backToSettings();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
