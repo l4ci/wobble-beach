@@ -17,11 +17,10 @@ test('logo panels and seams match the menu SVG at game, thumbnail and logo sizes
   const renders = await page.evaluate(async () => {
     const { BALL_STYLES, ballThumb } = await import('/src/render/ball-styles.ts');
     const { BALL_PANELS, BALL_DEFS } = await import('/src/ui/components/logo.ts');
-    const { ballOptions } = await import('/src/ui/components/ball-options.ts');
+    const { ballById } = await import('/src/data/balls.ts');
     const load = async src => { const image = new Image(); image.src = src; await image.decode(); return image; };
-    const options = ballOptions();
-    const logo = options.find(o => o.value === 14);
-    if (!logo || logo.disabled || logo.title !== 'Wobble Beach' || logo.img !== ballThumb(BALL_STYLES[14])) throw new Error('Logo must be a free, named selector thumbnail');
+    const logo = ballById('ball:logo');
+    if (!logo || logo.price !== 0 || logo.style !== 14 || !ballThumb(BALL_STYLES[logo.style]).startsWith('data:image/png')) throw new Error('Logo must be free with the preserved renderer thumbnail');
     const result = [];
     for (const radius of [18, 28, 44]) {
       const size = radius * 2 + 8;

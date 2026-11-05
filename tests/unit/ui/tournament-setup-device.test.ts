@@ -22,8 +22,8 @@ function setup(tiltDenied: boolean, preferences: InputPreferences) {
 
 const prefs = (choices: InputPreferences['choices']): InputPreferences => ({ version: 1, choices, recovery: {}, deleted: [] });
 const player: Profile = {
-  id: 'p1', name: 'Anna', color: 'Orange', device: 'arrows', ball: 0, country: 'DE',
-  skin: { id: 'bumps', parts: [] }, inventory: ['bumps'],
+  id: 'p1', name: 'Anna', color: 'Orange', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+  skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
 };
 afterEach(() => vi.unstubAllGlobals());
 

@@ -34,9 +34,10 @@ describe('decodeSettings', () => {
     expect(dec({ purist: 'ja' }).purist).toBe(false);
     expect(decodeSettings(encodeSettings({ ...D, purist: true }), D).purist).toBe(true);
   });
-  it('decodes current settings unchanged (round-trip equals input)', () => {
+  it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
-    expect(encodeSettings(decodeSettings(raw, D))).toBe(raw);
+    const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
+    expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual(retained);
   });
   it('coopUseProfile:false without coopProf keeps the default (legacy 2552)', () => {
     expect(decodeSettings(fixture('settings-v1-coopUseProfile-false.json'), D).coopProf).toEqual(D.coopProf);
@@ -65,12 +66,9 @@ describe('decodeSettings', () => {
     expect(decodeTourPlayers(JSON.stringify([{ name: 'A', color: 'Navy' }, { name: 'B', color: 'Magenta' }]))!.map(p => p.color)).toEqual(['Navy', 'Orange']);
   });
   it('validates ballChoice, colors, mode, fx', () => {
-    expect(dec({ ballChoice: 14 }).ballChoice).toBe(14);
-    expect(dec({ ballChoice: 15 }).ballChoice).toBe('random');
-    expect(dec({ ballChoice: 1.5 }).ballChoice).toBe('random');
-    for (const i of [6, 13]) expect(dec({ ballChoice: i }).ballChoice).toBe(i);
-    expect(dec({ ballChoice: -1 }).ballChoice).toBe('random');
-    expect(dec({ ballChoice: 5 }).ballChoice).toBe(5);
+    for (const ballChoice of [0, 5, 13, 14, 15, -1, 1.5, 'random']) {
+      expect(dec({ ballChoice })).not.toHaveProperty('ballChoice');
+    }
     expect(dec({ playerColor: 'Nope' }).playerColor).toBe('Orange');
     expect(dec({ mode: 'x' }).mode).toBe('bot');
     expect(dec({ fx: { sun: false, sea: 'no' } }).fx).toEqual({ ...D.fx, sun: false });

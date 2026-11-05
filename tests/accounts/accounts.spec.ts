@@ -492,13 +492,31 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     const profileDoc = collection.find(d => d.key === 'profile:upgrade-p')!;
     expect(profileDoc.body).toMatchObject({ ball: 'ball:white', ballEquipmentVersion: 1 });
     expect(profileDoc.body.inventory).toEqual(['bumps', 'ball:logo', 'ball:white']);
-    // T1 tracer's current-schema write. The inventory UI purchase is covered by the feature test below.
-    profileDoc.body.ball = 'ball:swirl';
-    profileDoc.body.inventory = ['bumps', 'ball:logo', 'ball:white', 'ball:swirl'];
-    collection.find(d => d.key === 'stats:upgrade-p')!.body.gold = 250;
-    const put = await a.request.put(origin + '/api/v2/account/saves', { headers, data: { collection, revision: saved.account.revision } });
-    expect(put.status()).toBe(200);
-    const bought = await put.json();
+    await first.locator('#m-inv1').click();
+    await first.locator('[data-cat="ball"]').click();
+    await expect(first.locator('#inv-gold')).toHaveText('350');
+    await first.locator('.inv-main[data-part="ball:swirl"]').click();
+    await expect(first.locator('#inv-buy-price')).toContainText('100');
+    const preview = await first.evaluate(() => {
+      const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].collection;
+    });
+    expect(preview.find((d: { key: string }) => d.key === 'profile:upgrade-p').body.ball).toBe('ball:white');
+    await first.locator('#inv-buy').click();
+    await expect(first.locator('#inv-gold')).toHaveText('250');
+    await expect(first.locator('.inv-main[data-part="ball:swirl"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(first.locator('#toast')).toContainText(/bought|purchased/i);
+    // Selecting an already equipped ball and cancelling another preview spend nothing.
+    await first.locator('.inv-main[data-part="ball:swirl"]').click();
+    await first.locator('.inv-main[data-part="ball:beach"]').click();
+    await first.locator('#inv-no').click();
+    await expect(first.locator('#inv-gold')).toHaveText('250');
+    await first.locator('#inv-back').click();
+    await expect.poll(async () => {
+      const reply = await (await a.request.get(origin + '/api/v2/account/saves', { headers })).json();
+      const docs = reply.account.collection as { key: string; body: Record<string, unknown> }[];
+      return [docs.find(d => d.key === 'profile:upgrade-p')?.body.ball, docs.find(d => d.key === 'stats:upgrade-p')?.body.gold];
+    }).toEqual(['ball:swirl', 250]);
+    const bought = (await (await a.request.get(origin + '/api/v2/account/saves', { headers })).json()).account;
     const oldDevice = await b.request.post(origin + '/api/devices');
     const oldSecret = (await oldDevice.json()).secret as string;
     const old = [{ key: 'profile:upgrade-p', body: oldProfile(2), updatedAt: 99999 }, { key: 'stats:upgrade-p', body: { gold: 350 }, updatedAt: 99999 }];

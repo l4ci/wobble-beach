@@ -34,7 +34,7 @@ function setup(playerCount: number) {
   const ctx = {
     session, ...capabilities,
     query: { tiltDenied: false, profileById: () => null, inputSelection: (id: string | null) => preferredInputs(prefs as never, id, capabilities) },
-    actions: { saveSettings() {}, applyModeDefaults() {}, showTournament, applyBallChoice() {} },
+    actions: { saveSettings() {}, applyModeDefaults() {}, showTournament },
     router: { show() {}, hide() {} },
   } as unknown as UiContext;
   const handle = mountTournamentSetup(root, ctx);
@@ -42,7 +42,6 @@ function setup(playerCount: number) {
   return { start: cache.get('t-start')!, session, showTournament };
 }
 
-vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
 vi.mock('../../../src/ui/components/slot', () => ({ renderSlot: () => ({}) }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
 afterEach(() => vi.unstubAllGlobals());

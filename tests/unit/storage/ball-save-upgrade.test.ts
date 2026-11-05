@@ -20,6 +20,15 @@ describe('273 ball save upgrade', () => {
     expect(splitNestedProfiles(JSON.stringify([legacy]), null, () => 'new').profiles).toEqual([p]);
     expect(splitNestedProfiles(null, JSON.stringify(legacy), () => 'new').profiles).toEqual([p]);
   });
+  it.each([
+    [0, 'ball:white'], [1, 'ball:swirl'], [2, 'ball:beach'], [3, 'ball:panels'], [4, 'ball:leather'],
+    [5, 'ball:sunset'], [6, 'ball:football'], [7, 'ball:basketball'], [8, 'ball:tennis'], [9, 'ball:watermelon'],
+    [10, 'ball:rainbow'], [11, 'ball:earth'], [12, 'ball:smiley'], [13, 'ball:donut'], [14, 'ball:logo'],
+  ])('keeps historical renderer index %i as stable ID %s', (ball, expected) => {
+    const p = normProfile({ ...legacy, ball }, () => 'new')!;
+    expect(p.ball).toBe(expected);
+    expect(p.inventory.filter(id => id.startsWith('ball:'))).toEqual(expected === 'ball:logo' ? ['ball:logo'] : ['ball:logo', expected]);
+  });
   it.each(['random', undefined, null, -1, 15, 0.5, '0', {}, false])('does not grant malformed/Random historical selection %j', ball => {
     const p = normProfile({ ...legacy, ball }, () => 'new')!;
     expect(p.ball).toBe('ball:logo');

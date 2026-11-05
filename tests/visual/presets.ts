@@ -1,7 +1,5 @@
-// localStorage presets, written exactly as the legacy game writes them
-// (saveSettings / saveProfile). Every preset that can start a match pins
-// `ballChoice` to an integer: with a constant Math.random, 'random' makes
-// pickBallStyle loop forever.
+// Historical localStorage presets exercise the supported profile migration.
+// Legacy global ballChoice values are retained as input and ignored by current equipment.
 
 const profile = {
   id: 'prof0001',
@@ -65,7 +63,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** 130 Gold, Sonnenbrille besessen: Shop mit kaufbaren, zu teuren und besessenen Items. */
   playerGold: withProfile('bot', { ...profile, stats: { gold: 130 } }),
   /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
-  playerDonut: withProfile('bot', profile, 13),
+  playerDonut: withProfile('bot', { ...profile, ball: 13 }, 13),
   /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
