@@ -5,7 +5,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 
-const profile = (id: string): Profile => ({ id, name: id, color: 'Orange', device: 'auto', ball: 'random', country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] });
+const profile = (id: string): Profile => ({ id, name: id, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] });
 
 function setup(mode: 'bot' | '2p' | 'bots', profiles: [Profile | null, Profile | null]) {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 3 });

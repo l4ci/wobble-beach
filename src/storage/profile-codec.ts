@@ -1,4 +1,4 @@
-import { BALL_STYLE_COUNT } from '../config/constants';
+import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, equippedBall, legacyBall } from '../data/balls';
 import { COLORS } from '../data/colors';
 import { countryCode } from '../data/countries';
 import { normInventory, normSkinRef, ownedFromSkin } from '../data/items';
@@ -23,19 +23,23 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   // legacy: stored profiles are untyped JSON; every field is validated below
   const o = p as Record<string, any> | null;
   if (!o || !o.name) return null;
+  // Only unversioned persisted profiles are upgrade sources. Future formats must remain unreadable.
+  if (o.ballEquipmentVersion !== undefined && o.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION) return null;
   const skin = normSkin(o.skin);
   // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen; freie Items sind immer dabei
   const owned: string[] = Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(skin);
+  const historicalBall = o.ballEquipmentVersion === undefined ? legacyBall(o.ball) : undefined;
+  const inventory = normInventory([...owned, ...(historicalBall ? [historicalBall] : [])]);
   return {
     id: o.id || newId(),
     name: String(o.name).slice(0, 18),
     color: Object.prototype.hasOwnProperty.call(COLORS, o.color) ? o.color : 'Orange',
     device: (o.device || 'auto') as Device,
-    // Historical absence and malformed choices keep the legacy random fallback.
-    ball: typeof o.ball === 'number' && Number.isInteger(o.ball) && o.ball >= 0 && o.ball < BALL_STYLE_COUNT ? o.ball : 'random',
+    ball: historicalBall ?? equippedBall({ ball: o.ballEquipmentVersion === BALL_EQUIPMENT_VERSION ? o.ball : DEFAULT_BALL, inventory }),
+    ballEquipmentVersion: BALL_EQUIPMENT_VERSION,
     country: countryCode(o.country),
     skin,
-    inventory: normInventory(owned),
+    inventory,
   };
 }
 
@@ -74,3 +78,13 @@ export function splitNestedProfiles(rawNested: string | null, rawLegacyProfile: 
 }
 
 export function encodeProfiles(p: Profile[]): string { return JSON.stringify(p); }
+
+/** Protect unknown persisted equipment formats from whole-list replacement by this build. */
+export function unsupportedProfileSchema(raw: string | null): boolean {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? 'null');
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    return list.some(p => p !== null && typeof p === 'object' && 'ballEquipmentVersion' in p
+      && p.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION);
+  } catch { return false; }
+}

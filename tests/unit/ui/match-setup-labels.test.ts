@@ -8,8 +8,6 @@ import { configureChips } from '../../../src/ui/components/chips';
 import type { UiContext } from '../../../src/ui/context';
 import { mountMatchSetup } from '../../../src/ui/screens/match-setup';
 
-// Ball thumbnails need canvas; leave the setup, slot and color-picker code real.
-vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
 
 /** Minimal event/element tree for the setup screen, without a browser or canvas. */
 class ElementFake {
@@ -60,7 +58,7 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
   const header = (purist: boolean): string => {
     const dom = setupDom();
     const app = createAppState({ rng: seededRng(7), ballStyleCount: 3 }), s = app.session;
-    const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 0, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
+    const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
     s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist;
     s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
     const ctx = {

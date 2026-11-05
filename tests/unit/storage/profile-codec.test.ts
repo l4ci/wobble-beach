@@ -1,3 +1,4 @@
+import { DEFAULT_BALL, legacyBall } from '../../../src/data/balls';
 import { describe, expect, it } from 'vitest';
 import { decodeProfiles, encodeProfiles, normProfile, newProfileStats, splitNestedProfiles } from '../../../src/storage/profile-codec';
 import { fixture } from './fixtures';
@@ -12,7 +13,7 @@ describe('profile codec', () => {
     const original = JSON.parse(raw)[0];
     const loaded = decodeProfiles(raw, original.id, id).profiles[0];
     expect(loaded.skin).toEqual(original.skin);
-    expect(loaded.inventory).toEqual(original.inventory);
+    expect(loaded.inventory).toEqual(['bumps', DEFAULT_BALL, ...original.inventory.filter((id: string) => id !== 'bumps'), legacyBall(original.ball)]);
     const roundtrip = decodeProfiles(encodeProfiles([loaded]), original.id, id).profiles[0];
     expect(roundtrip).toEqual(loaded);
     expect(roundtrip.skin.parts).not.toContain('roundeyes');
@@ -48,14 +49,14 @@ describe('profile codec', () => {
     const p = normProfile({ name: 'X'.repeat(30), color: 'Nope', stats: { games: 4 }, ach: { games: 2 }, junk: 1 }, id)!;
     expect(p.color).toBe('Orange');
     expect(p.name).toHaveLength(18);
-    expect(Object.keys(p).sort()).toEqual(['ball', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']);
-    expect(p).toMatchObject({ device: 'auto', ball: 'random', country: 'DE' });
+    expect(Object.keys(p).sort()).toEqual(['ball', 'ballEquipmentVersion', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']);
+    expect(p).toMatchObject({ device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: 'DE' });
     expect(p.id).toMatch(/^gen/);
   });
   it('normProfile rejects nameless entries; ball 0 is kept', () => {
     expect(normProfile({ id: 'a' }, id)).toBeNull();
     expect(normProfile(null, id)).toBeNull();
-    expect(normProfile({ name: 'A', ball: 0 }, id)!.ball).toBe(0);
+    expect(normProfile({ name: 'A', ball: 0 }, id)!.ball).toBe('ball:white');
   });
   it('encode round-trips normalized profiles', () => {
     const { profiles } = splitNestedProfiles(fixture('profiles-two.json'), null, id);
@@ -73,23 +74,23 @@ describe('profile codec', () => {
     expect(r.profiles[0].skin).toEqual({ id: 'plain', parts: ['cap'] });
   });
   it('normProfile: inventory keeps only known item ids and always holds the free items', () => {
-    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual(['bumps']);
-    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['bumps', 'cap', 'lei']);
-    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual(['bumps']);
+    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL]);
+    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL, 'cap', 'lei']);
+    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL]);
   });
   it('migration: missing inventory = equipped items + bumps', () => {
     const p = normProfile({ name: 'X', skin: { id: 'bumps', parts: ['cap'] } }, id)!;
-    expect(p.inventory).toEqual(['bumps', 'cap']);
+    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'cap']);
     expect(p.skin).toEqual({ id: 'bumps', parts: ['cap'] });
   });
   it('migration: equipped plain stays owned and equipped', () => {
     const p = normProfile({ name: 'X', skin: { id: 'plain', parts: [] } }, id)!;
-    expect(p.inventory).toEqual(['bumps', 'plain']);
+    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'plain']);
     expect(p.skin.id).toBe('plain');
   });
   it('unknown item ids are removed from inventory and skin', () => {
     const p = normProfile({ name: 'X', skin: { id: 'nope', parts: ['hat-of-doom', 'cap:rot'] }, inventory: ['hat-of-doom', 'cap:rot'] }, id)!;
-    expect(p.inventory).toEqual(['bumps', 'cap:rot']);
+    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'cap:rot']);
     expect(p.skin).toEqual({ id: 'bumps', parts: ['cap:rot'] });
   });
   it('loading twice is idempotent', () => {
@@ -109,15 +110,16 @@ describe('profile codec: country migration', () => {
 });
 
 
-describe('300 saved ball compatibility', () => {
-  it.each([...Array.from({ length: 15 }, (_, i) => i), 'random'])('round-trips valid choice %s unchanged', ball => {
+describe('273 saved ball migration', () => {
+  it.each([...Array.from({ length: 15 }, (_, i) => i), 'random'])('migrates valid legacy choice %s once', ball => {
     const raw = JSON.stringify([{ id: 'old', name: 'Old', ball }]);
     const decoded = decodeProfiles(raw, 'old', id);
-    expect(decoded.profiles[0].ball).toBe(ball);
-    expect(decodeProfiles(encodeProfiles(decoded.profiles), 'old', id).profiles[0].ball).toBe(ball);
-    expect(splitNestedProfiles(raw, null, id).profiles[0].ball).toBe(ball);
+    const equipped = legacyBall(ball) ?? DEFAULT_BALL;
+    expect(decoded.profiles[0].ball).toBe(equipped);
+    expect(decodeProfiles(encodeProfiles(decoded.profiles), 'old', id).profiles[0].ball).toBe(equipped);
+    expect(splitNestedProfiles(raw, null, id).profiles[0].ball).toBe(equipped);
   });
-  it.each([undefined, null, -1, 15, 1.5, '2', {}, false])('falls back to random for missing/malformed choice %s', ball => {
-    expect(normProfile({ name: 'Old', ball }, id)!.ball).toBe('random');
+  it.each([undefined, null, -1, 15, 1.5, '2', {}, false])('falls back to logo for missing/malformed choice %s', ball => {
+    expect(normProfile({ name: 'Old', ball }, id)!.ball).toBe(DEFAULT_BALL);
   });
 });

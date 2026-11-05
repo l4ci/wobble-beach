@@ -1,9 +1,10 @@
+import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
 import type { InputFrame } from '../sim/types';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
 /** `country` (`XX` = unknown) and `level` (null = unknown) are display-only peer claims: never part of the checksum, rules, rewards or accounts. */
-export interface Cosmetics { name: string; color: string; skin: { id: string; parts: string[] }; country: string; level: number | null }
+export interface Cosmetics { ball: BallId; name: string; color: string; skin: { id: string; parts: string[] }; country: string; level: number | null }
 export type RejectReason = 'version' | 'invalid';
 /** Why a side stopped sampling: it opened the pause menu, or the window lost focus. */
 export type PauseReason = 'menu' | 'focus';
@@ -32,7 +33,7 @@ export type NetMsg =
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }
   /** Host to guest, first message: everything the match is built from. */
-  | { t: 'hello'; build: string; rules: RuleInputs; seed: number; ballStyle: number; cosmetics: Cosmetics;
+  | { t: 'hello'; build: string; rules: RuleInputs; seed: number; cosmetics: Cosmetics;
       /** The host's invite token; a guest that came through the room link answers with a hash of it (`welcome.linkJoin`). */
       invite?: string }
   /** `linkJoin.id`: `inviteHash(guest profile id, hello.invite)`; only a guest that joined through `?room=CODE` sends it. */

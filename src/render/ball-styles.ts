@@ -1,7 +1,7 @@
 import { t, type TextKey } from '../i18n';
 export interface BallStyle { /** Anzeigename in der aktiven Sprache (Getter: wechselt mit der Sprache). */ readonly name: string; draw(ctx: CanvasRenderingContext2D, R: number): void }
 
-// ---------- Ballmuster (werden pro Satz zufällig gewählt) ----------
+// ---------- Ballmuster (Index wird aus der Ball-Ausrüstung abgeleitet) ----------
 const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
   { draw: (ctx, R) => {            // weiß, 6 Gruppen à 3 parallele Streifen
       ctx.fillStyle = '#f6f2e8'; ctx.fillRect(-R, -R, 2 * R, 2 * R);

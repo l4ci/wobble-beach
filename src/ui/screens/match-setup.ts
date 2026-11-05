@@ -14,7 +14,6 @@ import { visibleFeatures } from '../../profile/features';
 import type { Profile } from '../../config/types';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
-import { ballOptions } from '../components/ball-options';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
@@ -45,7 +44,6 @@ const HTML = `<div id="m-step2" hidden>
         <div class="row cu" id="r-cu-grav"><span class="rl" data-i18n="menu.setup.gravity"></span><span class="chips" id="cu-grav"></span></div>
         <div class="row cu" id="r-cu-ball"><span class="rl" data-i18n="menu.setup.ballSize"></span><span class="chips" id="cu-ball"></span></div>
         <div class="row cu" id="r-cu-touch"><span class="rl" data-i18n="menu.setup.touches"></span><span class="chips" id="cu-touch"></span></div>
-        <div class="row"><span class="rl" data-i18n="menu.setup.ball"></span><span class="chips sw balls" id="c-ball"></span></div>
         <div class="row" id="r-diff"><span class="rl" data-i18n="menu.setup.bot"></span><span class="chips" id="c-diff"></span></div>
       </div>
       <div class="sect" id="m-names">
@@ -122,7 +120,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     }
     chips($('c-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v, locked);
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
-    chips($('c-ball'), ballOptions(ctx), s.ballChoice, a.applyBallChoice);   // auch im laufenden Spiel änderbar
     $('r-diff').style.display = two ? 'none' : '';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(`menu.diff.${i}` as TextKey) })), s.level, v => s.level = v, locked);
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)

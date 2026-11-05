@@ -7,7 +7,7 @@ import type { Profile, ProfileStats } from '../config/types';
 /** Input preferences belong to this device's settings, never to a synced identity. */
 export function projectProfile(profile: Profile): Omit<Profile, 'device'> {
   return {
-    id: profile.id, name: profile.name, color: profile.color, ball: profile.ball,
+    id: profile.id, name: profile.name, color: profile.color, ball: profile.ball, ballEquipmentVersion: profile.ballEquipmentVersion,
     country: profile.country, skin: profile.skin, inventory: profile.inventory,
   };
 }
@@ -94,4 +94,10 @@ export function validateDoc(d: SyncDoc): SyncDoc | null {
     }
     return { key: d.key, body: normalized, updatedAt: d.updatedAt };
   } catch { return null; }
+}
+
+/** Current wire writes cannot act as historical entitlement grants. Tombstones and non-profile docs retain their rules. */
+export function validateCurrentDoc(d: SyncDoc): SyncDoc | null {
+  if (d?.key?.startsWith('profile:') && d.body !== null && (!isRecord(d.body) || d.body.ballEquipmentVersion !== 1)) return null;
+  return validateDoc(d);
 }

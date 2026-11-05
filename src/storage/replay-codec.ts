@@ -1,3 +1,4 @@
+import { isBallId, type BallId } from '../data/balls';
 import { axisUnits, dragUnits, AXIS_STEPS, DRAG_STEP } from '../sim/input-grid';
 import type { SkinRef } from '../config/types';
 import type { InputLog, ReplayRules } from '../sim/replay';
@@ -16,7 +17,9 @@ export interface ReplayDoc {
   skins: [SkinRef, SkinRef];
   faces: [ReplayFace, ReplayFace];
   colors: [[string, string], [string, string]];
+  /** Legacy singleton remains readable; current recordings resolve by displayed server. */
   ballStyle: number;
+  ballBySide?: [BallId, BallId];
   build: string;
   length: number;
   /** Delta/run-length text, see `encodeBody`. */
@@ -59,6 +62,7 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
       && finite(f.framesLeft) && Number.isSafeInteger(f.framesLeft) && f.framesLeft >= -1)
     || !string(v.body) || !Array.isArray(v.marks) || v.length > MAX_TICKS) return false;
   if (v.tournament !== undefined && (!object(v.tournament) || !string(v.tournament.round) || !v.tournament.round || !natural(v.tournament.matchIndex))) return false;
+  if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
   if (!scanBody(v.body as string, v.length as number)) return false;
   let previousTick = 0;

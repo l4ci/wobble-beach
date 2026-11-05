@@ -65,7 +65,6 @@ export const twoHumans = () => G.twoHumans(app);
 export const isBot = (idx: number) => G.isBot(app, idx);
 export const nameOf = (i: number) => G.nameOf(app, i);
 export const applyColors = (reroll: boolean) => G.applyColors(app, reroll, mathRng);
-export const applyBallChoice = (v: number | 'random') => G.applyBallChoice(app, v);
 export const resetPositions = () => G.resetPositions(app, mathRng);
 
 // Rendering lebt in src/render; hier nur Modul-Init der Zufallsobjekte (Reihenfolge wie im Original)

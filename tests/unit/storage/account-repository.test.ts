@@ -7,7 +7,7 @@ import { newProfileStats } from '../../../src/profile/model';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import type { Profile } from '../../../src/config/types';
 
-const profile = (id = 'p', name = 'Guest'): Profile => ({ id, name, color: 'Orange', ball: 0, country: 'DE', device: 'wasd', skin: { id: 'plain', parts: [] }, inventory: ['plain'] });
+const profile = (id = 'p', name = 'Guest'): Profile => ({ id, name, color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE', device: 'wasd', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] });
 function fixture() {
   const data = new Map<string, string>(); let fail = false; let tail = Promise.resolve();
   const kv: KeyValueStore = { get: k => data.get(k) ?? null, set(k, v) { if (fail && k === ACCOUNT_STORE_KEY) throw new Error('quota'); data.set(k, v); }, remove: k => { data.delete(k); } };

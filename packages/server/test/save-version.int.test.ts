@@ -1,0 +1,11 @@
+import type pg from 'pg';
+import { beforeAll, afterAll } from 'vitest';
+import { createPool, migrate } from '../src/db';
+import { pgStore } from '../src/pg-store';
+import { pgAuthStore } from '../src/pg-auth-store';
+import { accountHarness } from './account-saves-contract';
+import { saveVersionContract } from './save-version-contract';
+let pool:pg.Pool;
+beforeAll(async()=>{if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');pool=createPool(process.env.DATABASE_URL);await migrate(pool);});
+afterAll(async()=>{await pool?.end();});
+saveVersionContract('PostgreSQL',async()=>{await pool.query('TRUNCATE accounts,devices,account_login_grants CASCADE');const fixture=await accountHarness(pgStore(pool),pgAuthStore(pool));return {...fixture,storedState:async()=>({docs:(await pool.query('SELECT * FROM docs ORDER BY key')).rows,devices:(await pool.query('SELECT * FROM devices ORDER BY id')).rows,accounts:(await pool.query('SELECT * FROM account_collections ORDER BY account_id')).rows,snapshots:(await pool.query('SELECT * FROM account_snapshots ORDER BY id')).rows})};});

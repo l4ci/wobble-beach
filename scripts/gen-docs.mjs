@@ -16,8 +16,8 @@ let files;
 let items;
 try {
   const load = (p) => server.ssrLoadModule(`/src/${p}`);
-  const [C, D, R, E, A, I, X] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts'].map(load));
-  files = build({ C, D, R, E, A, I, X });
+  const [C, D, R, E, A, I, X, B] = await Promise.all(['config/constants.ts', 'config/difficulty.ts', 'config/rules.ts', 'data/economy.ts', 'data/achievements.ts', 'data/items.ts', 'profile/economy.ts', 'data/balls.ts'].map(load));
+  files = build({ C, D, R, E, A, I, X, B });
   items = I.ITEMS;
 } finally {
   await server.close();
@@ -61,7 +61,7 @@ function page(title, intro, ...parts) {
   return `<!-- Generiert von scripts/gen-docs.mjs (pnpm gen:docs). Nicht von Hand ändern. -->\n\n# ${title}\n\n${intro}\n\n${parts.join('\n\n')}\n`;
 }
 
-function build({ C, D, R, E, A, I, X }) {
+function build({ C, D, R, E, A, I, X, B }) {
   const out = {};
 
   // --- Wirtschaft
@@ -122,6 +122,9 @@ function build({ C, D, R, E, A, I, X }) {
     `Katalog des Shops. Kategorie ist der Slot am Blob; Varianten sind Farbvarianten desselben Teils. Preis 0 heißt: immer besessen, nie im Shop (${I.FREE_ITEMS.join(', ')}).`,
     'Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick nach rechts. Neu erzeugen: `pnpm asset:item` für den ganzen Katalog oder `pnpm asset:item <teil-id>` für ein Teil samt Varianten. Danach `pnpm gen:docs`; `pnpm gen:docs --check` prüft auch, ob alle Bilddateien vorhanden sind.',
     table(['Teil', 'Kategorie', 'Preis', 'Bild', 'Varianten', 'Preis je Variante'], itemRows),
+    '## Bälle',
+    'Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für historische Spielstände und Replays erhalten. Käufe verwenden dieselben Gold- und Besitzregeln wie die Figuren-Items.',
+    table(['ID', 'Renderer-Index', 'Preis'], B.BALL_ITEMS.map(ball => [ball.id, ball.style, ball.price])),
   );
 
   // --- Bewegung

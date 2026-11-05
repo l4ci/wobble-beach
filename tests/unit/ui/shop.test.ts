@@ -1,4 +1,4 @@
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
 import { describe, expect, it } from 'vitest';
 import { shopButton, itemLabel } from '../../../src/ui/screens/shop';
 
@@ -26,4 +26,14 @@ it('names spiky in both shop languages', () => {
   expect(itemLabel('spiky')).toBe('Stachelig');
   setLang('en');
   try { expect(itemLabel('spiky')).toBe('Spiky'); } finally { setLang('de'); }
+});
+
+
+it('names ball cosmetics using their translated renderer names', () => {
+  for (const lang of ['de', 'en'] as const) {
+    setLang(lang);
+    expect(itemLabel('ball:white')).toBe(t('ball.0'));
+    expect(itemLabel('ball:logo')).toBe(t('ball.14'));
+  }
+  setLang('de');
 });

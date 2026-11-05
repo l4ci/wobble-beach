@@ -1,3 +1,4 @@
+import * as features from '../../../src/profile/features';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { setLang } from '../../../src/i18n';
 import { cardHtml } from '../../../src/ui/screens/game-over';
@@ -14,12 +15,11 @@ vi.mock('../../../src/app/host', async () => {
   const rng = seededRng(1);
   const app = createAppState({ rng, ballStyleCount: 4 });
   const S = app.session;
-  const { applyBallChoice } = await import('../../../src/game/session');
   return {
     repo: new MemoryRepository(() => 'id' + Math.random().toString(36).slice(2, 8)),
     app, S,
     devs: S.devs, playerNames: S.playerNames, tour: S.tour, match: S.match,
-    applyColors: vi.fn(), applyBallChoice: vi.fn(v => applyBallChoice(app, v)),
+    applyColors: vi.fn(),
     twoHumans: () => S.mode === '2p' || S.mode === 'tournament',
   };
 });
@@ -29,9 +29,9 @@ vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }
 vi.mock('../../../src/ui/context', () => ({ hasFine: true, hasCoarse: true, hasTilt: true }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
-import { app, repo, S, tour, applyColors, applyBallChoice } from '../../../src/app/host';
+import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileBall, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice, resetActiveStats } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -40,7 +40,6 @@ import { newPlayerStats } from '../../../src/tournament/model';
 import { seededRng } from '../../../src/sim/rng';
 import { encodeStats } from '../../../src/storage/stats-codec';
 import { defaultSettings } from '../../../src/storage/settings-codec';
-import { applySettings } from '../../../src/game/settings-store';
 import type { MatchStats } from '../../../src/sim/types';
 import { achTiers } from '../../../src/profile/achievements';
 import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../src/game/session';
@@ -436,7 +435,7 @@ describe('profile write protocol (save count and order via the service interface
   const mk = (name: string, color: string) => createProfile({ name, color, inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
   const order = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder[0];
 
-  beforeEach(() => { vi.useFakeTimers(); vi.mocked(applyColors).mockClear(); vi.mocked(applyBallChoice).mockClear(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(applyColors).mockClear(); });
 
   it('a field mutation saves the profile list once, then applies its consequences', async () => {
     const p = mk('Dee', 'Blau'); S.mode = 'bot';
@@ -453,13 +452,12 @@ describe('profile write protocol (save count and order via the service interface
   it('identity fields persist in profiles, input changes persist only locally', async () => {
     mk('Eli', 'Blau'); S.mode = 'bot';
     const saveP = vi.spyOn(repo, 'saveProfiles');
-    setProfileName('Neu'); setProfileBall(2); setProfileCountry('AT'); setProfileDevice('arrows');
-    expect(saveP).toHaveBeenCalledTimes(3);
-    expect(S.profile).toMatchObject({ name: 'Neu', ball: 2, country: 'AT' });
-    expect(applyBallChoice).toHaveBeenCalledWith(2);
+    setProfileName('Neu'); setProfileCountry('AT'); setProfileDevice('arrows');
+    expect(saveP).toHaveBeenCalledTimes(2);
+    expect(S.profile).toMatchObject({ name: 'Neu', ball: 'ball:logo', country: 'AT' });
     expect(S.playerNames[0]).toBe('Neu');
     const stored = (await repo.loadProfiles()).profiles.find(q => q.id === S.profile!.id)!;
-    expect(stored).toMatchObject({ name: 'Neu', ball: 2, country: 'AT' });
+    expect(stored).toMatchObject({ name: 'Neu', ball: 'ball:logo', country: 'AT' });
     expect((await repo.loadSettings())!.inputPreferences.choices['profile:' + stored.id]).toEqual(['arrows']);
   });
 
@@ -572,84 +570,126 @@ describe('regular series reward credit and presentation (#298)', () => {
   });
 });
 
-describe('300 new profile logo-ball defaults', () => {
-  it.each(['onboarding', 'profile menu'])('%s saves and activates the logo ball over an old session override', async route => {
-    S.mode = 'bot'; S.match.phase = 'menu'; S.ballChoice = 3; S.ballStyle = 3;
-    // The menu route starts from an existing player whose choice must survive.
-    const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
-    setProfileBall('random');
-    S.ballChoice = 3; S.ballStyle = 3;
-    const created = route === 'onboarding'
-      ? createProfile({ name: 'New', color: 'Pink', inputs: ['wasd'], explicitInputs: false, country: 'DE' })
-      : profileService.newProfile();
-    expect(created.ball).toBe(14);
-    expect([S.ballChoice, S.ballStyle]).toEqual([14, 14]);
-    expect((await repo.loadSettings())?.ballChoice).toBe(14);
-    const saved = (await repo.loadProfiles()).profiles;
-    expect(saved.find(p => p.id === created.id)!.ball).toBe(14);
-    expect(saved.find(p => p.id === old.id)!.ball).toBe('random');
-  });
-});
 
-it.each([0, 13, 'random'] as const)('300 explicit profile activation restores existing choice %s after creating a logo profile', ball => {
-  const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
-  setProfileBall(ball);
-  profileService.newProfile();
-  profileService.switchProfile(old.id);
-  expect(S.ballChoice).toBe(ball);
-  expect(old.ball).toBe(ball);
-  setProfileBall(14);
-  expect([old.ball, S.ballChoice, S.ballStyle]).toEqual([14, 14, 14]);
-});
-
-describe('300 profile ball persistence', () => {
+describe('273 ball equipment authority', () => {
   beforeEach(() => {
     S.profiles = []; S.profile = null; S.stats = {};
-    S.mode = 'bot'; S.match.phase = 'menu';
+    S.mode = 'bot'; S.match.phase = 'menu'; S.purist = false;
   });
-
+  const create = (name = 'New') => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
   const reload = async () => {
-    const settings = (await repo.loadSettings(defaultSettings()))!;
     const saved = await repo.loadProfiles();
-    // Match bootstrap ordering: fresh session, saved settings, then active profile.
-    S.profile = null; S.profiles = []; S.ballChoice = 'random'; S.ballStyle = 0;
-    applySettings(app, settings, { muted: false });
     S.profiles = saved.profiles;
     S.profile = profileService.profileById(saved.activeId);
     profileService.applyProfileToPlayer1();
-    return settings;
   };
 
-  it.each([0, 13, 'random'] as const)('switching to existing choice %s survives reload', async ball => {
-    const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
-    setProfileBall(ball);
-    profileService.newProfile();
-
-    profileService.switchProfile(old.id);
-    expect(S.ballChoice).toBe(ball);
-    const settings = await reload();
-
-    expect(S.ballChoice).toBe(ball);
-    expect(settings.ballChoice).toBe(ball);
-    expect(S.profile).toMatchObject({ id: old.id, ball });
-    if (ball !== 'random') expect(S.ballStyle).toBe(ball);
+  it.each(['onboarding', 'profile menu'])('%s creates current-schema logo equipment without granting other balls', async route => {
+    const old = create('Old');
+    const created = route === 'onboarding' ? create() : profileService.newProfile();
+    expect(created).toMatchObject({ ball: 'ball:logo', ballEquipmentVersion: 1 });
+    expect(created.inventory.filter(id => id.startsWith('ball:'))).toEqual(['ball:logo']);
+    expect((await repo.loadProfiles()).profiles.find(p => p.id === created.id)).toEqual(created);
+    expect(old.ball).toBe('ball:logo');
   });
 
-  it.each([0, 13, 'random'] as const)('deleting a logo profile preserves remaining choice %s after reload', async ball => {
-    const old = createProfile({ name: 'Old', color: 'Blau', inputs: ['wasd'], explicitInputs: false, country: 'DE' });
-    setProfileBall(ball);
+  it('refuses unowned or unknown equipment, and offers no unrestricted setBall action', () => {
+    const p = create(), before = structuredClone(p);
+    expect(profileActions).not.toHaveProperty('setBall');
+    expect(() => profileActions.equip('ball:white')).toThrow('not owned');
+    expect(() => profileActions.equip('ball:unknown')).toThrow();
+    expect(p).toEqual(before);
+  });
+
+  it('buys once, equips and reloads with exactly 100 gold spent; failures preserve equipment', async () => {
+    const p = create(); S.stats[p.id].gold = 350;
+    expect(buyItem('ball:white')).toBe(true);
+    expect(p.ball).toBe('ball:logo');
+    profileActions.equip('ball:white');
+    const bought = structuredClone(p);
+    expect(S.stats[p.id].gold).toBe(250);
+    expect(buyItem('ball:white')).toBe(false);
+    expect(p).toEqual(bought);
+    S.stats[p.id].gold = 99;
+    expect(buyItem('ball:donut')).toBe(false);
+    expect(p).toEqual(bought);
+    expect(S.stats[p.id].gold).toBe(99);
+    expect((await repo.loadStats(p.id)).gold).toBe(250);
+    await reload();
+    expect(S.profile).toEqual(bought);
+    expect((await repo.loadStats(p.id)).gold).toBe(250);
+  });
+
+  it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
+    const p = create(); S.stats[p.id].gold = 100;
+    vi.mocked(toast).mockClear();
+    vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), shop: false, inventory: true });
+    expect(buyItem('ball:white')).toBe(true);
+    expect(buyItem('ball:white')).toBe(false);
+    expect(buyItem('ball:donut')).toBe(false);
+    const feedback = vi.mocked(toast).mock.calls.map(([msg]) => msg);
+    expect(feedback).toHaveLength(3);
+    for (const msg of feedback) expect(typeof msg === 'object' && msg.show?.()).toBe(true);
+  });
+
+  it('previews and clears unowned balls without saving or changing equipped equipment', () => {
+    const p = create(), before = structuredClone(p), save = vi.spyOn(repo, 'saveProfiles');
+    profileActions.preview('ball:donut');
+    profileActions.clearPreview();
+    expect(p).toEqual(before);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('switching and deleting profiles preserves each owned equipped ball across reload', async () => {
+    const old = create('Old'); S.stats[old.id].gold = 100;
+    buyItem('ball:donut'); profileActions.equip('ball:donut');
     const logo = profileService.newProfile();
-
-    expect(profileService.deleteActiveProfile().id).toBe(logo.id);
-    expect(S.ballChoice).toBe(ball);
-    const settings = await reload();
-
-    expect(S.ballChoice).toBe(ball);
-    expect(settings.ballChoice).toBe(ball);
+    profileService.switchProfile(old.id);
+    await reload();
+    expect(S.profile).toMatchObject({ id: old.id, ball: 'ball:donut' });
+    profileService.switchProfile(logo.id);
+    profileService.deleteActiveProfile();
+    await reload();
     expect(S.profiles.map(p => p.id)).toEqual([old.id]);
-    expect(S.profile).toMatchObject({ id: old.id, ball });
-    if (ball !== 'random') expect(S.ballStyle).toBe(ball);
+    expect(S.profile).toMatchObject({ id: old.id, ball: 'ball:donut' });
   });
+});
+
+it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reversed participant profiles, independent of the active profile', mode => {
+  S.profiles = []; S.profile = null; S.stats = {};
+  S.mode = 'bot'; S.match.phase = 'menu';
+  const create = (name: string, color: 'Blau' | 'Pink') => createProfile({ name, color, inputs: ['wasd'], explicitInputs: false, country: 'DE' });
+  const white = create('White', 'Blau');
+  S.stats[white.id].gold = 100;
+  buyItem('ball:white'); profileActions.equip('ball:white');
+  const swirl = create('Swirl', 'Pink');
+  S.stats[swirl.id].gold = 100;
+  buyItem('ball:swirl'); profileActions.equip('ball:swirl');
+  const unrelated = create('Active', 'Blau');
+  expect(unrelated.ball).toBe('ball:logo');
+
+  S.mode = mode; S.devs = ['wasd', 'arrows'];
+  if (mode === 'tournament') {
+    tour.players = [
+      { name: white.name, color: white.color, device: 'wasd', profileId: white.id, stats: newPlayerStats() },
+      { name: swirl.name, color: swirl.color, device: 'arrows', profileId: swirl.id, stats: newPlayerStats() },
+    ];
+    startRun(tour, seededRng(273));
+    nextMatch(tour);
+  }
+  const deps = { rng: seededRng(273), ballStyleCount: 15, profileOf: profileService.profileAt };
+  for (const participants of [[white, swirl], [swirl, white]] as const) {
+    if (mode === '2p') S.coopProf = [participants[0].id, participants[1].id];
+    else {
+      tour.cur!.a = tour.players.find(p => p.profileId === participants[0].id)!;
+      tour.cur!.b = tour.players.find(p => p.profileId === participants[1].id)!;
+    }
+    expect(profileService.profileAt(0)).toBe(participants[0]);
+    expect(profileService.profileAt(1)).toBe(participants[1]);
+    expect(newGame(app, deps)).toBe(true);
+    expect(S.ballBySide).toEqual(participants.map(p => p.ball));
+    expect(S.profile).toBe(unrelated);
+  }
 });
 
 describe('297 win-streak reward multiplier', () => {

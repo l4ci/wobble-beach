@@ -1,6 +1,8 @@
+import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
+import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import { ITEMS, itemById, type ItemSlot, type Tint } from '../../data/items';
+import { ITEMS, itemById, cosmeticById, type ItemSlot, type Tint } from '../../data/items';
 import { HAIR_BASE, paletteFor } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
@@ -27,7 +29,8 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
-const SLOTS: readonly { slot: ItemSlot; ic: string }[] = [
+export type InventoryCategory = ItemSlot | 'ball';
+const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'headShape', ic: '🥚' },
   { slot: 'hair', ic: '💇' },
   { slot: 'head-top', ic: '🧢' },
@@ -36,6 +39,7 @@ const SLOTS: readonly { slot: ItemSlot; ic: string }[] = [
   { slot: 'mouth', ic: '👄' },
   { slot: 'neck', ic: '🌺' },
   { slot: 'body', ic: '🥋' },
+  { slot: 'ball', ic: '🏐' },
 ];
 
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
@@ -50,12 +54,16 @@ const BASE_DOT: Record<string, string> = { roundeyes: '#d9a400', cateyes: '#d9a4
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
-export interface Tile { part: string; slot: ItemSlot; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
+export interface Tile { part: string; slot: InventoryCategory; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
 /** `clear`: Tipp auf das, was gerade nur probeweise getragen wird (nicht besessen, aber „an“). */
 export type TapTarget = { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number } | { kind: 'clear' };
 
 /** Kacheln eines Slots in `ITEMS`-Reihenfolge. Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
-export function tilesFor(slot: ItemSlot, p: { skin: SkinRef; inventory: readonly string[] }): Tile[] {
+export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId }): Tile[] {
+  if (slot === 'ball') return BALL_ITEMS.map(ball => ({
+    part: ball.id, slot, id: ball.id, name: itemLabel(ball.id), price: ball.price, swatches: [],
+    owned: p.inventory.includes(ball.id), worn: ball.id === (p.ball ?? DEFAULT_BALL),
+  }));
   const worn = equippedIn(p.skin, slot);
   const parts = [...new Set(ITEMS.filter(i => i.slot === slot).map(i => i.part))];
   return parts.map(part => {
@@ -74,7 +82,7 @@ export function tilesFor(slot: ItemSlot, p: { skin: SkinRef; inventory: readonly
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price };
   if (!t.owned) return t.worn ? { kind: 'clear' } : { kind: 'locked', id: t.id, price: t.price };
-  if (t.worn) return t.slot === 'headShape' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
+  if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
   return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
 }
 
@@ -84,7 +92,7 @@ export interface InventoryHandle extends ScreenHandle { show(): void }
 export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let cat: ItemSlot = 'head-top';   // Screen-lokaler Zustand (D28)
+  let cat: InventoryCategory = 'head-top';   // Screen-lokaler Zustand (D28)
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
@@ -95,30 +103,32 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       return `<button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}"></button>`;
     }).join('');
     const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
+    const ball = ballById(tile.id);
+    const thumbHtml = ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`;
     return `<div class="inv-tile${tile.worn ? ' on' : ''}${tile.owned ? '' : ' locked'}">` +
-      `<button class="inv-main" data-part="${esc(tile.part)}"><canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>` +
+      `<button class="inv-main" data-part="${esc(tile.part)}"${ball ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
       `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
       (dots ? `<div class="inv-dots">${dots}</div>` : '') + `</div>`;
   }
   function render(): void {
     title();
     const p = s.profile; if (!p) return;
-    const st = s.stats[p.id], skin = preview ? withItem(p.skin, preview) : p.skin;
+    const st = s.stats[p.id], skin = preview && !ballById(preview) ? withItem(p.skin, preview) : p.skin;
     $('inv-gold').textContent = String(st?.gold ?? 0);
     const bar = $('inv-buybar'); bar.hidden = !preview;
     if (preview && st) {
       const b = shopButton(buyStatus(p, st, preview));
-      $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: itemById(preview)!.price });
+      $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(preview)!.price });
       const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled;
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
-    cats.innerHTML = SLOTS.filter(c => ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    cats.innerHTML = SLOTS.filter(c => c.slot === 'ball' || ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
-    const none = cat === 'headShape' ? '' :
+    const none = cat === 'headShape' || cat === 'ball' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
-    $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory }).map(tileHtml).join('');
+    $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball }).map(tileHtml).join('');
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
     for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
       cv.width = cv.height = Math.round(64 * dpr); cv.style.width = cv.style.height = '64px';
@@ -135,7 +145,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   }
   $('inv-cats').addEventListener('click', e => {
     const c = (e.target as HTMLElement).closest<HTMLElement>('button[data-cat]'); if (!c) return;
-    dropPreview(); cat = c.dataset.cat as ItemSlot; render();
+    dropPreview(); cat = c.dataset.cat as InventoryCategory; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
@@ -143,11 +153,11 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
     if (b.dataset.none) { dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
     else {
-      const skin = preview ? withItem(p.skin, preview) : p.skin;
-      const tile = tilesFor(cat, { skin, inventory: p.inventory }).find(t => t.part === b.dataset.part); if (!tile) return;
+      const skin = preview && !ballById(preview) ? withItem(p.skin, preview) : p.skin;
+      const tile = tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball }).find(t => t.part === b.dataset.part); if (!tile) return;
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
-      const t: TapTarget = preview && !swatch && itemById(preview)?.part === tile.part ? { kind: 'clear' } : tapTarget(tile, swatch);
+      const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
       if (t.kind === 'locked') { preview = t.id; ctx.profileActions.preview(t.id); }
       else {
         dropPreview();

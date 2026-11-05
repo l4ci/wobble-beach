@@ -11,7 +11,6 @@ import { COLORS, COLOR_NAMES, colorLabel } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
-import { ballOptions } from '../components/ball-options';
 import { renderSlot } from '../components/slot';
 import { DEV_LABEL } from '../labels';
 import { devListTour } from '../tournament-devices';
@@ -27,7 +26,6 @@ const HTML = `<div id="m-tour" hidden>
       <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="t-sets"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
-      <div class="row"><span class="rl" data-i18n="menu.setup.ball"></span><span class="chips sw balls" id="t-ball"></span></div>
       <div class="slots" id="t-players"></div>
     </div>
     <button class="go fly d2" id="t-start"></button>
@@ -75,7 +73,6 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
     chips($('t-sets'), [{ value: 1, label: t('menu.setup.oneSet') }, { value: 3, label: t('menu.setup.bo3') }, { value: 5, label: t('menu.setup.bo5') }], s.setsMode, v => s.setsMode = v);
     chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v);
     chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => tour.format = v);
-    chips($('t-ball'), ballOptions(ctx), s.ballChoice, ctx.actions.applyBallChoice);
     const box = $('t-players'); box.innerHTML = '';
     const rnd = tourRandomColors(tour.players);
     tour.players.forEach((pl, i) => {
