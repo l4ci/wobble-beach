@@ -480,7 +480,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     await first.goto('/');
     await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
     await account(first); await confirmLink(first, await requestLink(first, 'ball-upgrade@example.test'));
-    await first.locator('#account-use-local').click();
+    await Promise.all([first.waitForNavigation({ waitUntil: 'load' }), first.locator('#account-use-local').click()]);
     await expect(first.locator('#m-profile1')).toContainText('Upgrade player');
     const session = await (await a.request.get(origin + '/api/account')).json();
     const token = await first.evaluate(() => {
@@ -535,7 +535,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     }
     await profile(second, 'Second device'); await account(second);
     await confirmLink(second, await requestLink(second, 'ball-upgrade@example.test'));
-    await second.locator('#account-use-account').click();
+    await Promise.all([second.waitForNavigation({ waitUntil: 'load' }), second.locator('#account-use-account').click()]);
     await expect(second.locator('#m-profile1')).toContainText('Upgrade player');
     await second.reload();
     const retained = await second.evaluate(() => {
