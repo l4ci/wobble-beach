@@ -74,5 +74,11 @@ Account confirmation remains explicit, and a sanitized pending room/destination
 continues after Account Back and onboarding. Neither credentials nor consumed
 link tokens enter history state or generated invitations.
 
+Public `#replay=TOKEN` links use the same consumed-link dispatcher before screen
+routing. A verified shared replay can be watched before onboarding; its payload
+stays in memory. Opening one over a live match pauses and uses the existing
+Leave/Stay transaction. New navigation cancels a pending share response. See
+[Replays](replays.md) for public link lifetime and sharing behavior.
+
 Build/deployment checks, language document caching and crawler preview routing
 are described in [deploy.md](deploy.md).

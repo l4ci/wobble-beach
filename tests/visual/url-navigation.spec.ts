@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { openReplayFixture } from './replay-viewer-helpers';
+import { replayFixture } from '../support/replay-fixture';
 import { finishAnimations, SCENARIOS } from './scenarios';
 
 async function boot(page: Page, hash = '', lang = 'de') {
@@ -192,4 +193,93 @@ test('URL navigation local setup on a phone keeps the device explanation and ope
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/play$/);
   await expect(page.locator('#toast')).toContainText(/gamepad|keyboard/i);
+});
+
+
+for (const initial of [true, false]) {
+  test(`URL navigation consumes a public replay token ${initial ? 'before onboarding' : 'on same-tab hashchange'} @desktop`, async ({ page }) => {
+    const token = 'route_public_replay_token_0123456789abcdefghi';
+    const { doc } = replayFixture(180);
+    let loads = 0;
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === `/api/replays/${token}`) { loads++; return route.fulfill({ status: 200, json: doc }); }
+      return route.fulfill({ status: path === '/api/account' ? 401 : 503, json: {} });
+    });
+    if (!initial) await page.addInitScript(preset => {
+      for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
+    }, PRESETS.player);
+    await page.goto(`/dist-cloud/en/${initial ? `#replay=${token}` : '#/credits'}`);
+    if (!initial) {
+      await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+      await page.evaluate(token => { location.hash = `replay=${token}`; }, token);
+    }
+    await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', false);
+    await expect(page).toHaveURL(/#\/replays\/view$/);
+    expect(page.url()).not.toContain(token);
+    expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain(token);
+    expect(loads).toBe(1);
+    if (initial) {
+      await page.click('#replay-close');
+      await expect(page.locator('#m-replays')).toHaveJSProperty('hidden', false);
+      await page.click('#m-replays-back');
+      await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+    } else {
+      await page.goBack();
+      await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+    }
+  });
+}
+
+test('URL navigation replay token over a live match uses the existing Leave/Stay transaction @desktop', async ({ page }) => {
+  const { doc } = replayFixture(180);
+  await page.route('**/api/**', route => route.fulfill({
+    status: new URL(route.request().url()).pathname === '/api/replays/route-live' ? 200 : 401,
+    json: new URL(route.request().url()).pathname === '/api/replays/route-live' ? doc : {},
+  }));
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.goto('/dist-cloud/en/');
+  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await page.evaluate(() => { location.hash = 'replay=route-live'; });
+  await expect(page.locator('#navigation-leave')).toBeVisible();
+  expect(page.url()).not.toContain('route-live');
+  await page.click('#navigation-stay');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', true);
+  await page.evaluate(() => { location.hash = 'replay=route-live'; });
+  await expect(page.locator('#navigation-leave')).toBeVisible();
+  await page.click('#navigation-confirm-leave');
+  await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/replays\/view$/);
+});
+
+test('URL navigation account token supersedes a pending Leave/Stay choice @desktop', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({ status: 401, json: {} }));
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.goto('/dist-cloud/en/');
+  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await page.goBack();
+  await expect(page.locator('#navigation-leave')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'account-token=new-account-link'; });
+  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#navigation-leave')).not.toBeVisible();
+  expect(page.url()).not.toContain('new-account-link');
+});
+
+test('URL navigation combined account and replay tokens keep Account precedence and resume the public viewer @desktop', async ({ page }) => {
+  const { doc } = replayFixture(180);
+  let loads = 0;
+  await page.route('**/api/**', route => {
+    const shared = new URL(route.request().url()).pathname === '/api/replays/combined-replay';
+    if (shared) loads++;
+    return route.fulfill({ status: shared ? 200 : 401, json: shared ? doc : {} });
+  });
+  await page.goto('/dist-cloud/en/#account-token=combined-account&replay=combined-replay');
+  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  expect(page.url()).not.toMatch(/combined-account|combined-replay/);
+  expect(loads).toBe(0);
+  await page.click('#account-back');
+  await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', false);
+  expect(loads).toBe(1);
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/combined-account|combined-replay/);
 });

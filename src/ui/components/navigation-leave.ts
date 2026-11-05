@@ -21,7 +21,7 @@ export function mountNavigationLeave(root: HTMLElement) {
   dialog.addEventListener('cancel', event => { event.preventDefault(); settle(false); });
   // Global game controls must not receive keys pressed inside this modal.
   dialog.addEventListener('keydown', event => event.stopPropagation());
-  return (resolve: (leave: boolean) => void): void => {
+  const ask = (resolve: (leave: boolean) => void): void => {
     answer = resolve;
     dialog.querySelector('#navigation-leave-title')!.textContent = t('screens.navigation.leaveTitle');
     dialog.querySelector('#navigation-leave-body')!.textContent = t('screens.navigation.leaveBody');
@@ -30,4 +30,5 @@ export function mountNavigationLeave(root: HTMLElement) {
     if (!dialog.open) { origin = document.activeElement as HTMLElement | null; dialog.showModal(); }
     (dialog.querySelector('#navigation-stay') as HTMLElement).focus();
   };
+  return Object.assign(ask, { cancel(): void { if (answer) settle(false); } });
 }

@@ -229,8 +229,11 @@ export function wire(): Wired {
 
   let updateSettingsUi = (): void => {};
   let navigation: ReturnType<typeof createUrlNavigation> | undefined;
+  let replayLinks: ReturnType<typeof bindReplayLinks> | undefined;
   const router = new ScreenRouter();
   router.onShow = id => {
+    if (navigation && id === 'm-step1' && !S.profile) { menu.openMenu('start'); return; }
+    if (!navigation?.applying) replayLinks?.cancel();
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
@@ -454,6 +457,7 @@ export function wire(): Wired {
   let offeredRoom: string | null = null;
   let pendingAdmin: string | null = null;
   let discardRoomOnBack = false;
+  let pendingSharedReplay: import('../storage/replay-codec').ReplayDoc | null = null;
   let resumedSource: NavigationSource | null = null;
   let initialLinks = accountLinks;
   const confirmLeave = mountNavigationLeave(document.body);
@@ -463,7 +467,10 @@ export function wire(): Wired {
   }
   function resumeDestination(): boolean {
     if (!pendingDestination) return false;
-    if (!S.profile) { menu.openMenu('start'); navigation?.changed(true); return true; }
+    if (!S.profile) {
+      if (replayLinks?.()) { pendingDestination = null; return true; }
+      menu.openMenu('start'); navigation?.changed(true); return true;
+    }
     const pending = pendingDestination;
     pendingDestination = null; resumedSource = pending.source;
     history.replaceState(history.state, '', pending.url);
@@ -477,6 +484,8 @@ export function wire(): Wired {
     initialLinks = { login: null, deletion: null };
     url.href = location.href;
     if ((links.login || links.deletion) && accountService.view.enabled) {
+      confirmLeave.cancel(); pendingSharedReplay = null;
+      replayLinks?.cancel(); replayLinks?.capture(); url.href = location.href;
       // Retain only the sanitized destination; credentials remain inside AccountService.
       const next = new URL(url);
       if (!next.hash.startsWith('#/')) next.hash = roomFromSearch(next.search) ? '/play/online' : source === 'initial' ? '' : routes.route();
@@ -488,6 +497,8 @@ export function wire(): Wired {
       menu.showContainer(); accountScreen.show();
       return false;
     }
+    if ((source === 'initial' && replayLinks?.()) || replayLinks?.intake()) { confirmLeave.cancel(); return false; }
+    if (pendingSharedReplay && url.hash === '#/replays/view') return true;
     if (url.hash === '#/admin' && !roomFromSearch(url.search) && !accountReady && accountService.view.enabled) {
       pendingAdmin = url.href; return false;
     }
@@ -497,6 +508,13 @@ export function wire(): Wired {
     return true;
   }
   function applyDestination(url: URL, intakeSource: NavigationSource): void {
+    replayLinks?.cancel();
+    if (pendingSharedReplay && url.hash === '#/replays/view') {
+      const doc = pendingSharedReplay; pendingSharedReplay = null;
+      offeredRoom = null; pendingDestination = null; onlineService?.leave();
+      updateRoomAddress(location, history, null); toMainMenu(); void openReplay(doc); return;
+    }
+    pendingSharedReplay = null;
     const source = resumedSource ?? intakeSource;
     resumedSource = null;
     if (!S.profile) { routes.apply(url, source); return; }
@@ -534,7 +552,8 @@ export function wire(): Wired {
   navigation = createUrlNavigation({
     location, history, language: lang => setLanguage.applyFromUrl(lang),
     route: () => pendingAdmin ? '/admin' : routes.route(), apply: applyDestination, beforeIntake, identity: () => S.matchIdentity,
-    requiresLeave: routes.requiresLeave, pause: () => pauseGame('menu'), confirmLeave,
+    requiresLeave: routes.requiresLeave, pause: () => pauseGame('menu'),
+    confirmLeave: resolve => confirmLeave(leave => { if (!leave) pendingSharedReplay = null; resolve(leave); }),
     leave: () => { pendingDestination = null; offeredRoom = null; uiCtx.actions.online.leave(); toMainMenu(); },
   });
   profileScreen.onTabChange = () => navigation?.schedule();
@@ -555,12 +574,24 @@ export function wire(): Wired {
   $('ol-code').addEventListener('input', () => { offeredRoom = null; });
   $('ob-go').addEventListener('click', () => { if (S.profile) resumeDestination(); });
 
-  const openInitialReplay = bindReplayLinks({
-    page: location, history, events: window, openShared: token => replayService.openShared(token), open: openReplay,
-    prepare: () => { onlineService?.leave(); toMainMenu(); }, router, notify: key => toast(t(key)),
+  replayLinks = bindReplayLinks({
+    page: location, history, openShared: token => replayService.openShared(token),
+    prepare: () => { const destination = new URL(location.href); destination.hash = '/replays/view'; if (routes.requiresLeave(destination)) pauseGame('menu'); },
+    open: doc => {
+      // The verified payload stays in memory; the usual history transaction guards a live departure.
+      pendingSharedReplay = doc;
+      const destination = new URL(location.href); destination.hash = '/replays/view';
+      history.replaceState(history.state, '', destination); navigation?.intake();
+    },
+    router: { show: () => {
+      const destination = new URL(location.href); destination.hash = '/replays/view';
+      if (routes.requiresLeave(destination)) menu.openMenu('pause');
+      else if (S.online.conn.phase !== 'idle' && !S.online.runner) { menu.showContainer(); router.show('m-online-status'); onlineStatus.render(); }
+      else menu.openMenu('start');
+    } },
+    notify: key => toast(t(key)),
   });
-  const openRoomLink = (): void => { navigation?.start(); openInitialReplay(); };
-
+  const openRoomLink = (): void => { navigation?.start(); };
   const startAccount = async (): Promise<void> => {
     if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
     await accountService.refresh();

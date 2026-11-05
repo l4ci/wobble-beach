@@ -284,3 +284,11 @@ it('consumes only the replay token and preserves account links, query and path',
   expect(takeReplayLink({ href: 'https://wobble-beach.gg/#account-token=login' }, { replaceState })).toBeNull();
   expect(replaceState).not.toHaveBeenCalled();
 });
+
+it('URL navigation replay consumption preserves owned history state and unrelated fragment fields', () => {
+  const state = { wbNav: { v: 1, index: 8, identity: 12 }, marker: 'retained' }, replaceState = vi.fn();
+  const history = { state, replaceState };
+  expect(takeReplayLink({ href: 'https://game.test/en/?room=K7QD#replay=shared&account-token=login' }, history)).toBe('shared');
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/en/?room=K7QD#account-token=login');
+  expect(state).toEqual({ wbNav: { v: 1, index: 8, identity: 12 }, marker: 'retained' });
+});
