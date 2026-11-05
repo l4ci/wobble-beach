@@ -53,6 +53,6 @@
     :is(#gameover,#online-end).twoawards .award .plus{font-size:14px}
     :is(#gameover,#online-end).twoawards .award .xpline>span:last-child{display:none}
   }
-  .award .lvnum{display:inline-grid;color:var(--ink)}
+  .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid;color:var(--ink)}
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}
