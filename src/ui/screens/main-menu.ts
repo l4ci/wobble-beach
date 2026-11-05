@@ -37,6 +37,7 @@ const HTML = `<div id="m-step1" hidden>
       <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
       <button id="m-account1" hidden data-i18n-title="account.title" data-i18n-aria-label="account.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button>
+      <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
     </div>
   </div>`;
 
@@ -46,6 +47,34 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   bindLogoSpin(el);
+  const nudge = $('m-account-nudge'), accountButton = $('m-account1');
+  let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+  function dismissNudge(): void {
+    if (nudge.hidden) return;
+    nudge.hidden = true;
+    clearTimeout(nudgeTimer); nudgeTimer = undefined;
+    document.removeEventListener('pointerdown', onPointer, true);
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', onKey, true);
+    if (document.activeElement === nudge) accountButton.focus();
+  }
+  function onPointer(e: PointerEvent): void { if (!nudge.contains(e.target as Node)) dismissNudge(); }
+  function onClick(e: MouseEvent): void { if (!nudge.contains(e.target as Node)) dismissNudge(); }
+  function onKey(e: KeyboardEvent): void {
+    // Keep native Tab traversal and activation reachable; all other keyboard interaction dismisses.
+    if (['Tab', 'Shift', 'Alt', 'Control', 'Meta'].includes(e.key)) return;
+    if (e.target === nudge && (e.key === 'Enter' || e.key === ' ')) return;
+    dismissNudge();
+  }
+  nudge.addEventListener('click', () => {
+    dismissNudge();
+    if (ctx.account?.view.enabled && !ctx.account.view.session) ctx.account.open();
+  });
+  // The router also hides panels without rendering them (hide/hideAll); closing the menu hides its container.
+  const visibility = new MutationObserver(() => render());
+  visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
+
   // Keep the message identity for this mounted page, including language/settings rerenders.
   const taglines = ['menu.main.tagline.lan', 'menu.main.tagline.free', 'menu.main.tagline.again', 'menu.main.tagline.gg'] as const;
   $('m-main-tagline').dataset.i18n = taglines[Math.floor(Math.random() * taglines.length)];
@@ -78,6 +107,17 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     account.dataset.i18nAriaLabel = accountLabel;
     account.setAttribute('aria-label', t(accountLabel));
     account.title = t('account.title');
+    const mayNudge = enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    if (!mayNudge) dismissNudge();
+    else if (nudge.hidden && ctx.accountNudge?.due) {
+      nudge.hidden = false;
+      nudge.textContent = t('menu.main.accountNudge.saveProgress');
+      ctx.accountNudge.shown();
+      nudgeTimer = setTimeout(dismissNudge, 6000);
+      document.addEventListener('pointerdown', onPointer, true);
+      document.addEventListener('click', onClick, true);
+      document.addEventListener('keydown', onKey, true);
+    } else if (!nudge.hidden) nudge.textContent = t('menu.main.accountNudge.saveProgress');
     // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
     for (const [id, on] of [['m-inv1', f.inventory], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }

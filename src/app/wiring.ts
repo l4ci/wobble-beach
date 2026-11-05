@@ -1,4 +1,5 @@
 import { createSettingsUi } from './settings-ui';
+import { createAccountNudge } from './account-nudge';
 import { readCompactDesktop } from './hud-presentation';
 import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
@@ -92,6 +93,7 @@ export function wire(): Wired {
   const fxRng = createFxRng();
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
+  let accountReady = false;
   let identityKey: string | undefined;
   let accountConnection = Promise.resolve();
   const accountService = createAccountService({
@@ -111,6 +113,10 @@ export function wire(): Wired {
       const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
       if (key !== identityKey) { identityKey = key; accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
     },
+  });
+  const accountNudge = createAccountNudge({
+    settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
+    account: () => accountService.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
   });
   const adminService = createAdminService({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args),
@@ -239,7 +245,7 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   const uiCtx: UiContext = {
-    router, deviceEnv,
+    router, deviceEnv, accountNudge,
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
@@ -394,6 +400,7 @@ export function wire(): Wired {
     await accountService.refresh();
     if (accountService.view.status === 'error' || accountService.view.status === 'unavailable' || accountService.view.status === 'rate-limited' || accountService.view.status === 'cloud-deleted') await accountCloud?.hold();
     await accountConnection;
+    accountReady = true; mainMenu.render();
   };
   const refreshAccountViews = (): void => { rerenderMenuCards(); rerenderAllVisible(); };
   return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews };

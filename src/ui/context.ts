@@ -253,6 +253,8 @@ export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; o
 export interface UiContext {
   admin?: AdminUi;
   account?: AccountUi;
+  /** App-owned cadence; screens only consume it when the reminder becomes visible. */
+  accountNudge?: { readonly due: boolean; shown(): void };
   router: ScreenRouter;
   session: SessionView;
   query: SessionQuery;
