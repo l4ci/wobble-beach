@@ -34,10 +34,18 @@ function setup() {
 }
 
 describe('mode selection navigation', () => {
-  it('keeps the prepared setup when opening the same mode again', () => {
+  it('refreshes mode defaults on every explicit click', () => {
     const s = setup();
     s.cards[0].click(); s.cards[0].click();
+    expect(s.applyModeDefaults).toHaveBeenCalledTimes(2);
+    expect(s.saveSettings).toHaveBeenCalledTimes(2);
+  });
+  it('reuses the prepared setup during memory-only traversal after a click', () => {
+    const s = setup();
+    s.cards[0].click();
+    expect(s.screen.select('bot', false)).toBe(true);
     expect(s.applyModeDefaults).toHaveBeenCalledTimes(1);
+    expect(s.saveSettings).toHaveBeenCalledTimes(1);
   });
   it('exposes memory-only selection, initializes once and saves only explicit clicks', () => {
     const s = setup();

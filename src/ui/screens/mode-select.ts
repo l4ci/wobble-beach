@@ -90,7 +90,7 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ModeSelectHa
       preparedMode = mode;
       return true;
     }
-    if (changed) ctx.actions.applyModeDefaults();
+    if (persist || changed) ctx.actions.applyModeDefaults();
     preparedMode = mode;
     ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'));
     return true;

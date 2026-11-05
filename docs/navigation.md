@@ -48,7 +48,9 @@ guard fallbacks, language choices and automatic room/session changes replace it.
 Duplicate `popstate`/`hashchange` events do not perform a second action. In-app Back
 uses a prior owned entry, or the screen's existing parent action for a direct
 entry. Profile edits keep their existing immediate-save behavior and close
-cleanup. History applies setup mode in memory without saving settings.
+cleanup. History applies setup mode in memory without saving settings and reuses the
+prepared setup when the mode is unchanged. An explicit mode click refreshes
+device and profile defaults every time.
 
 Back/Forward or a hash edit that would leave a live match pauses through the
 existing game action and asks Leave or Stay. Stay retains the paused match. Leave
