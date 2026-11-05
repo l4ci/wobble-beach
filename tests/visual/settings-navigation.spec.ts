@@ -78,3 +78,21 @@ test('settings return remains usable after a direct Account link @desktop', asyn
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await settingsRoundTrip(page, '#m-step1');
 });
+
+test('account link arriving while Settings is open from the main menu returns to Settings @desktop', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({
+    status: new URL(route.request().url()).pathname === '/api/account' ? 401 : 200, json: {},
+  }));
+  await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist-cloud/index.html?wbdebug=1');
+  await page.evaluate(() => window.__tick(5));
+  await page.locator('#settings-button').click();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'account-token=pending-link'; });
+  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  await page.click('#account-back');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await page.click('#m-settings-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+});
