@@ -503,7 +503,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
 });
 
 for (const available of [true, false]) {
-  test(`tilt sensitivity follows capability at all input choices (${available}) @mobile`, async ({ page }) => {
+  test(`tilt sensitivity is editable only in Settings (${available}) @mobile`, async ({ page }) => {
     const errors = collectErrors(page);
     await tiltCapability(page, available);
     await page.goto(BUILD);
@@ -512,6 +512,11 @@ for (const available of [true, false]) {
       await expect(tiltSlider(page)).toHaveCount(available ? 1 : 0);
       if (available) { await expect(tiltSlider(page)).toBeVisible(); await expect(tiltSlider(page)).toHaveValue(value); }
     };
+    await expect(tiltSlider(page)).toHaveCount(0);
+    await page.fill('#ob-name', 'Tilt');
+    await page.click('#ob-go');
+    await page.click('#settings-button');
+    if (available) await page.locator('#c-devs').getByRole('button', { name: /Neigung/ }).click();
     await check();
     if (available) {
       for (const [raw, value] of [['3.6', '4'], ['0', '1'], ['12', '10'], ['', '5']]) {
@@ -523,9 +528,6 @@ for (const available of [true, false]) {
       await page.keyboard.press('ArrowRight');
       await expect(tiltNumber(page)).toHaveValue('6');
     }
-    await page.fill('#ob-name', 'Tilt');
-    await page.click('#ob-go');
-    await page.click('#settings-button');
     await check('6');
     if (available) {
       await tiltNumber(page).fill('8');
@@ -546,17 +548,16 @@ for (const available of [true, false]) {
     await page.click('#m-settings-back');
     await page.click('#m-playbig');
     await page.click('.modebtn[data-mode="tournament"]');
-    await check('8'); // The tournament picker now offers Tilt too.
+    await expect(tiltSlider(page)).toHaveCount(0); // Tilt remains an input option here.
     await page.click('#t-players > .slot.add');
     await page.click('#t-start');
-    await check('8');
-    if (available) await tiltNumber(page).fill('9');
+    await expect(tiltSlider(page)).toHaveCount(0);
     await page.click('#t-go');
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
     await page.click('#p-setup');
     await shown(page, '#m-step2');
-    await check('9');
+    await expect(tiltSlider(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

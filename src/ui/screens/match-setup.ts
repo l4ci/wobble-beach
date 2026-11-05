@@ -1,5 +1,4 @@
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
-import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { DIFF } from '../../config/difficulty';
@@ -58,7 +57,6 @@ const HTML = `<div id="m-step2" hidden>
         <div class="row"><span class="rl" id="l-dev1"></span><span class="chips" id="c-dev1"></span></div>
         <div class="row" id="r-dev2"><span class="rl">P2</span><span class="chips" id="c-dev2"></span></div>
       </div>
-      <div id="match-tilt"></div>
       <div class="sect">
         <div class="label" data-i18n="menu.setup.colors"></div>
         <div class="row"><span class="rl" id="l-col1"></span><span class="chips sw" id="c-col1"></span></div>
@@ -80,7 +78,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
   const s = ctx.session, a = ctx.actions, hasFine = ctx.hasFine;
   const input = (id: string) => $(id) as HTMLInputElement;
 
-  const sensitivity = mountTiltSensitivity($('match-tilt'), ctx);
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: s.mode === '2p' });
 
   function renderStep2(): void {
@@ -124,7 +121,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
     const inputChoice = !botsM && (!two || !!(s.mode === 'tournament' && s.tour.cur));
     $('m-input').style.display = inputChoice ? '' : 'none';
-    sensitivity.render(inputChoice);
     const tn = s.mode === 'tournament' && s.tour.cur;
     $('m-names').style.display = (botsM || tn || two) ? 'none' : '';
     const coop = two && !tn;
