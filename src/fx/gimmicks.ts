@@ -40,6 +40,9 @@ interface GimmickFields {
   rainbow: Record<never, never>;
   fireflies: Record<never, never>;
   santa: { v: number };
+  partyCrab: { v: number };
+  bunny: { v: number };
+  snowman: Record<never, never>;
 }
 export type GimmickType = keyof GimmickFields;
 export type Gimmick = { [K in GimmickType]: GimmickBase & { type: K } & GimmickFields[K] }[GimmickType];
@@ -91,14 +94,17 @@ const TRAITS = {
   rainbow: { weight: 0, moving: false, layer: 'sky' },
   fireflies: { weight: 0, moving: false, layer: 'sky' },
   santa: { weight: 0, moving: true, layer: 'sky' },
+  partyCrab: { weight: 0, moving: true, layer: 'sand' },
+  bunny: { weight: 0, moving: true, layer: 'sand' },
+  snowman: { weight: 0, moving: false, layer: 'sand' },
 } as const satisfies Record<GimmickType, { weight: number; moving: boolean; layer: GimmickLayer }>;
 /** Nacht-Ersatz, nach dem unveränderten Tag-Zug angewendet: der `rng.next()`-Verbrauch bleibt wie bei Tag. */
 const NIGHT_SWAP: Partial<Record<GimmickType, GimmickType>> = { gulls: 'bats', swallows: 'bats', heron: 'bats', turtle: 'hedgehog' };
 /** Applied after the night swap without drawing another random value. Forced spawns bypass both tables. */
 export const SEASON_SWAP: Record<SeasonId, Partial<Record<GimmickType, GimmickType>>> = {
-  newYear: { rocket: 'fireworks' }, valentine: { gulls: 'heartBirds' },
-  stPatrick: { kite: 'rainbow' }, easter: {}, midsummer: { bats: 'fireflies' },
-  halloween: { castle: 'pumpkins' }, christmas: { plane: 'santa' }, winter: {},
+  newYear: { rocket: 'fireworks', crab: 'partyCrab' }, valentine: { gulls: 'heartBirds' },
+  stPatrick: { kite: 'rainbow' }, easter: { turtle: 'bunny' }, midsummer: { bats: 'fireflies' },
+  halloween: { castle: 'pumpkins', heron: 'bats' }, christmas: { plane: 'santa' }, winter: { seal: 'snowman' },
 };
 type LayerType<L extends GimmickLayer> = { [K in GimmickType]: (typeof TRAITS)[K]['layer'] extends L ? K : never }[GimmickType];
 const SPAWN_POOL = (Object.keys(TRAITS) as GimmickType[]).flatMap(t => Array<GimmickType>(TRAITS[t].weight).fill(t));
@@ -145,6 +151,8 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
     case 'row': g = { ...base, type: t, y: 456, v: rnd(rng, 0.25, 0.4), hull: HULL_COLORS[Math.floor(rng.next() * HULL_COLORS.length)] }; break;
     case 'cruise': g = { ...base, type: t, y: 446, v: rnd(rng, 0.18, 0.28), x: dir > 0 ? env.view.x0 - 200 : env.view.x1 + 200 }; break;
     case 'fish': g = { ...base, type: t, x: rnd(rng, 60, W - 60), y: 462 }; break;
+    case 'partyCrab': g = { ...base, type: t, y: rnd(rng, 550, 580), v: rnd(rng, 1.2, 1.8) }; break;
+    case 'bunny': g = { ...base, type: t, y: rnd(rng, 560, 585), v: rnd(rng, 0.7, 1) }; break;
     case 'crab': g = { ...base, type: t, y: rnd(rng, 535, 585), v: rnd(rng, 1.2, 1.8) }; break;
     case 'turtle': g = { ...base, type: t, y: rnd(rng, 530, 580), v: rnd(rng, 0.22, 0.32) }; break;
     case 'bats': g = { ...base, type: t, y: rnd(rng, 80, 230), v: rnd(rng, 1.5, 2.1), n: 3 + Math.floor(rng.next() * 3) }; break;
@@ -159,6 +167,12 @@ export function spawnGimmick(st: FxState, rng: Rng, env: GimmickEnv, force?: Gim
       const x = rng.next() < 0.5 ? rnd(rng, 70, 300) : rnd(rng, 500, 730);
       const margin = Math.min(40, Math.max(0, (env.view.x1 - env.view.x0) / 2));
       g = { ...base, type: t, x: Math.max(env.view.x0 + margin, Math.min(env.view.x1 - margin, x)), y: rnd(rng, 560, 590) };
+      break;
+    }
+    case 'snowman': {
+      const x = rng.next() < 0.5 ? rnd(rng, 80, 300) : rnd(rng, 500, 720);
+      const margin = Math.min(35, Math.max(0, (env.view.x1 - env.view.x0) / 2));
+      g = { ...base, type: t, x: Math.max(env.view.x0 + margin, Math.min(env.view.x1 - margin, x)), y: rnd(rng, 580, 590) };
       break;
     }
     case 'seal': g = { ...base, type: t, x: rng.next() < 0.5 ? rnd(rng, 80, 300) : rnd(rng, 500, 720), y: rnd(rng, 565, 590), snort: 0 }; g.dir = g.x < W / 2 ? 1 : -1; break;
@@ -228,7 +242,7 @@ export function updateGimmicks(st: FxState, rng: Rng, env: GimmickEnv): void {
       if (g.fall > 0 && g.fall < 40) g.fall++;
       if (g.t > 60 * 50 || (g.fall >= 40 && g.t > 0)) { if (g.fall >= 40) g.done = true; else if (g.t > 60 * 50) g.done = true; }
     }
-    if (g.type === 'pumpkins' && g.t > 60 * 50) g.done = true;
+    if ((g.type === 'pumpkins' || g.type === 'snowman') && g.t > 60 * 50) g.done = true;
     if (g.type === 'seal') {
       if (g.snort > 0) g.snort--;
       // Schnauf-Partikel im Tick (60 Hz), nicht beim Zeichnen: unabhängig von der Bildrate.

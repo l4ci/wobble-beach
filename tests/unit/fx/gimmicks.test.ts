@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Gimmick, type GimmickEnv, SEASON_SWAP, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
-import { sequenceRng } from '../../../src/sim/rng';
+import { seededRng, sequenceRng } from '../../../src/sim/rng';
 
 const flags = { gimmicks: true, sea: true, particles: true };
 const view = { x0: 0, x1: 800, y0: 0 };
@@ -162,12 +162,12 @@ describe('seasonal spawn invariants', () => {
     }
     expect(spawn(19, seasonal).count).toBe(spawn(19, { fx: flags, view }).count);
   });
-  it('swaps only Halloween castle, after the night substitution', () => {
+  it('swaps Halloween scenery after the night substitution', () => {
     expect(spawn(19, { ...seasonal, seasons: ['winter'] }).gimmicks[0]!.type).toBe('castle');
     expect(spawn(19, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('pumpkins');
     expect(spawn(15, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('hedgehog');
     expect(spawn(2, { ...seasonal, night: true }).gimmicks[0]!.type).toBe('bats');
-    expect(SEASON_SWAP.halloween).toEqual({ castle: 'pumpkins' });
+    expect(SEASON_SWAP.halloween).toEqual({ castle: 'pumpkins', heron: 'bats' });
     expect(SEASON_SWAP.christmas).toEqual({ plane: 'santa' });
   });
   it('forced types bypass seasonal and night swaps', () => {
@@ -286,6 +286,99 @@ describe('sky vignette placement and lifetime', () => {
       }
       updateGimmicks(st, sequenceRng([]), { fx: { ...flags, gimmicks: false }, view });
       expect(st.gimmicks).toHaveLength(0);
+    }
+  });
+});
+
+describe('seasonal sand swaps', () => {
+  it('replaces crab, turtle and seal and reuses bats for the Halloween heron', () => {
+    for (const [index, season, expected] of [[14, 'newYear', 'partyCrab'], [15, 'easter', 'bunny'], [20, 'winter', 'snowman'], [2, 'halloween', 'bats']] as const) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([(index + 0.5) / 21, 0.2, 0.3, 0.4, 0.5, 0.6]), { fx: flags, view, seasons: [season] });
+      expect(st.gimmicks[0]!.type).toBe(expected);
+    }
+  });
+});
+
+
+describe('complete festive calendar spawn bounds', () => {
+  const seasons = Object.keys(SEASON_SWAP) as (keyof typeof SEASON_SWAP)[];
+  const env: GimmickEnv = { fx: flags, view, seasons };
+  it('uses distinct base types for overlapping events and selection consumes no extra rng', () => {
+    const bases = Object.values(SEASON_SWAP).flatMap(row => Object.keys(row));
+    expect(new Set(bases).size).toBe(bases.length);
+    expect(bases).toHaveLength(10);
+    for (const [index, night] of [[5, false], [14, false], [0, false], [16, false], [15, false], [0, true], [19, false], [2, false], [3, false], [20, false]] as const) {
+      const st = createFxState(), forced = createFxState();
+      const naturalRng = sequenceRng([(index + 0.5) / 21, ...new Array(10).fill(0.4)]);
+      const forcedRng = sequenceRng(new Array(10).fill(0.4));
+      spawnGimmick(st, naturalRng, { ...env, night });
+      spawnGimmick(forced, forcedRng, env, st.gimmicks[0]!.type);
+      expect(naturalRng.count).toBe(forcedRng.count + 1);
+      expect(st.gimmicks).toEqual(forced.gimmicks);
+    }
+  });
+  it('honors night swaps before Easter and Halloween season swaps', () => {
+    const st = createFxState();
+    spawnGimmick(st, sequenceRng([15.5 / 21, 0.2, 0.3, 0.4]), { ...env, night: true });
+    expect(st.gimmicks[0]!.type).toBe('hedgehog');
+  });
+  it('maintains cap, uniqueness and 14–28 second cadence through all-event overlap', () => {
+    for (const night of [false, true]) {
+      const st = createFxState();
+      st.nextGimmick = 1;
+      const rng = seededRng(night ? 123 : 456);
+      let attempts = 0;
+      for (let frame = 0; frame < 60000; frame++) {
+        const attemptsSpawn = st.nextGimmick <= 1;
+        updateGimmicks(st, rng, { ...env, night });
+        expect(st.gimmicks.length).toBeLessThanOrEqual(2);
+        expect(new Set(st.gimmicks.map(g => g.type)).size).toBe(st.gimmicks.length);
+        if (attemptsSpawn) {
+          attempts++;
+          expect(st.nextGimmick).toBeGreaterThanOrEqual(60 * 14);
+          expect(st.nextGimmick).toBeLessThanOrEqual(60 * 28);
+        }
+      }
+      expect(attempts).toBeGreaterThan(30);
+    }
+  });
+  it('keeps sand vignettes passive on landings and clears each with the toggle', () => {
+    for (const type of ['partyCrab', 'bunny', 'snowman', 'pumpkins'] as const) {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), env, type);
+      const g = st.gimmicks[0]!;
+      reactToLanding(st, sequenceRng([]), true, g.x);
+      updateGimmicks(st, sequenceRng([]), env);
+      expect(st.particles).toHaveLength(0);
+      expect(g.scare).toBeUndefined();
+      expect(g.y).toBeGreaterThanOrEqual(530);
+      expect(g.y).toBeLessThanOrEqual(590);
+      if (type === 'partyCrab' || type === 'bunny') expect(g.x).toBeGreaterThan(-120);
+      updateGimmicks(st, sequenceRng([]), { ...env, fx: { ...flags, gimmicks: false } });
+      expect(st.gimmicks).toHaveLength(0);
+    }
+  });
+  it('places snowmen within seal bands and the mobile view; lifetime is bounded', () => {
+    for (const edge of [0, 0.99999]) {
+      const st = createFxState();
+      st.nextGimmick = 1e9;
+      spawnGimmick(st, sequenceRng([edge, edge, edge, edge]), { ...env, view: { x0: 240, x1: 560, y0: 0 } }, 'snowman');
+      const g = st.gimmicks[0]!;
+      expect(g.x).toBeGreaterThanOrEqual(275);
+      expect(g.x).toBeLessThanOrEqual(525);
+      expect(g.y).toBeGreaterThanOrEqual(580);
+      expect(g.y).toBeLessThanOrEqual(590);
+      g.t = 60 * 50;
+      updateGimmicks(st, sequenceRng([]), env);
+      expect(st.gimmicks).toHaveLength(0);
+    }
+    for (const side of [0, 0.99999]) {
+      const st = createFxState();
+      spawnGimmick(st, sequenceRng([0.2, side, 0.5, 0.5]), env, 'snowman');
+      expect(st.gimmicks[0]!.x).toBeGreaterThanOrEqual(side === 0 ? 80 : 500);
+      expect(st.gimmicks[0]!.x).toBeLessThanOrEqual(side === 0 ? 300 : 720);
     }
   });
 });

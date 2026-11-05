@@ -373,8 +373,9 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
   for (const g of gimmicks) {
     if (!inLayer(g, 'sand')) continue;
     switch (g.type) {
+    case 'partyCrab':
     case 'crab': {
-      const moving = Math.sin(g.t * 0.05) > -0.2;
+      const moving = g.type === 'partyCrab' || Math.sin(g.t * 0.05) > -0.2;
       ctx.save(); ctx.translate(g.x, g.y);
       ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.beginPath(); ctx.ellipse(0, 6, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
@@ -393,6 +394,11 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       }
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-4, -8, 2.5, 0, Math.PI * 2); ctx.arc(4, -8, 2.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-4, -8, 1.2, 0, Math.PI * 2); ctx.arc(4, -8, 1.2, 0, Math.PI * 2); ctx.fill();
+      if (g.type === 'partyCrab') {
+        ctx.fillStyle = '#b282ce'; ctx.beginPath(); ctx.moveTo(-8, -12); ctx.lineTo(0, -33); ctx.lineTo(8, -12); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#f3d46d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-5, -20); ctx.lineTo(4, -23); ctx.moveTo(-3, -27); ctx.lineTo(1, -29); ctx.stroke();
+        ctx.fillStyle = '#f3d46d'; ctx.beginPath(); ctx.arc(0, -34, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore(); continue;
     }
     case 'turtle': {
@@ -422,6 +428,39 @@ export function drawSandGimmicks(ctx: CanvasRenderingContext2D, gimmicks: Gimmic
       ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
       for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.11); ctx.beginPath(); ctx.moveTo(Math.cos(a) * 12, -1 + Math.sin(a) * 8); ctx.lineTo(Math.cos(a) * 19, -1 + Math.sin(a) * 14); ctx.stroke(); }
       ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(22, -1, 1.2, 0, Math.PI * 2); ctx.arc(24.5, 2, 1.6, 0, Math.PI * 2); ctx.fill();   // Auge, Nase
+      ctx.restore(); continue;
+    }
+    case 'bunny': {
+      const walk = Math.sin(g.t * 0.12);
+      ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.dir, 1);
+      ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.beginPath(); ctx.ellipse(0, 5, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2d9cb';
+      for (const x of [-9, 10]) { ctx.beginPath(); ctx.ellipse(x + walk * (x < 0 ? 2 : -2), 3, 7, 3, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#f4eee4'; ctx.beginPath(); ctx.ellipse(-3, -7, 16, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-19, -8, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(13, -15, 9, 8, 0, 0, Math.PI * 2); ctx.fill();
+      for (const [x, angle] of [[8, -0.2], [15, 0.15]]) {
+        ctx.fillStyle = '#f4eee4'; ctx.beginPath(); ctx.ellipse(x, -28, 3.6, 11, angle, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e7b7b1'; ctx.beginPath(); ctx.ellipse(x, -29, 1.6, 7, angle, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#514944'; ctx.beginPath(); ctx.arc(16, -17, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ca9993'; ctx.beginPath(); ctx.arc(22, -13, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.restore(); continue;
+    }
+    case 'snowman': {
+      ctx.save(); ctx.translate(g.x, g.y);
+      ctx.globalAlpha = Math.max(0, Math.min(1, (3000 - g.t) / 60));
+      ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.beginPath(); ctx.ellipse(0, 4, 23, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#806149'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      for (const side of [-1, 1]) { ctx.beginPath(); ctx.moveTo(side * 8, -24); ctx.lineTo(side * 29, -29); ctx.lineTo(side * 31, -34); ctx.moveTo(side * 24, -28); ctx.lineTo(side * 30, -24); ctx.stroke(); }
+      ctx.fillStyle = '#f2f5f0'; ctx.strokeStyle = '#d0dfdf'; ctx.lineWidth = 1;
+      for (const [y, rx, ry] of [[-7, 17, 14], [-22, 12, 11], [-36, 9, 8]]) { ctx.beginPath(); ctx.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      ctx.fillStyle = '#b94648'; ctx.fillRect(-10, -31, 20, 4); ctx.fillRect(5, -28, 4, 12);
+      ctx.fillStyle = '#424b50'; ctx.fillRect(-9, -54, 18, 11); ctx.fillRect(-13, -44, 26, 3);
+      ctx.fillStyle = '#bc5552'; ctx.fillRect(-9, -47, 18, 3);
+      ctx.fillStyle = '#34464d';
+      for (const [x, y] of [[-3, -37], [3, -37], [0, -22], [0, -16], [0, -6]]) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#dd943e'; ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(12, -33); ctx.lineTo(0, -32); ctx.closePath(); ctx.fill();
       ctx.restore(); continue;
     }
     case 'pumpkins': {
