@@ -1,4 +1,5 @@
 import { createSettingsUi } from './settings-ui';
+import { readCompactDesktop } from './hud-presentation';
 import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
 import { mountMatchStatus } from '../ui/components/match-status';
@@ -356,7 +357,7 @@ export function wire(): Wired {
   updateSettingsUi = settingsUi.update;
   updateSettingsUi();
   const frame = createFrame({
-    hudObstruction: appControls.bounds,
+    hudObstruction: appControls.bounds, compactDesktop: readCompactDesktop,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     onboardingColor: () => onboarding.previewColor,

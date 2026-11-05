@@ -1,11 +1,18 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import type { GameMode } from '../../config/rules';
+import { PALETTES, paletteFor, type Palette } from '../../data/colors';
+import { mkBlob } from '../../sim/blob';
+import { drawBlob } from '../../render/blob';
+import { resolveSkin } from '../../render/skins/registry';
 import { $, replay } from '../dom';
 import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import { insertScreen, type ScreenHandle } from './types';
+
+/** Decorative art: button names remain the translated title and subtitle. */
+const picture = (emoji: string) => `<div class="pic" aria-hidden="true"><canvas width="384" height="296"></canvas><span class="mode-emoji">${emoji}</span></div>`;
 
 const HTML = `<div id="m-sub" hidden>
     <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
@@ -15,18 +22,41 @@ const HTML = `<div id="m-sub" hidden>
     </div>
     <div class="cards">
       <div class="group"><div class="label" data-i18n="menu.mode.single"></div><div class="gcards">
-        <button class="modebtn" data-mode="bot"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:#8e9aa8"></div></div><div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>
-        <button class="modebtn" data-mode="bots"><div class="pic"><div class="blob" style="left:18%;background:#8e9aa8"></div><div class="blob" style="right:18%;background:#c9ced4"></div></div><div class="txt"><b data-i18n="menu.mode.bots"></b><small data-i18n="menu.mode.botsSub"></small></div></button>
+        <button class="modebtn" data-mode="bot">${picture('🤖')}<div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>
+        <button class="modebtn" data-mode="bots">${picture('🤖')}<div class="txt"><b data-i18n="menu.mode.bots"></b><small data-i18n="menu.mode.botsSub"></small></div></button>
       </div></div>
       <div class="group"><div class="label" data-i18n="menu.mode.local"></div><div class="gcards">
-        <button class="modebtn" data-mode="2p"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b data-i18n="menu.mode.2p"></b><small data-i18n="menu.mode.2pSub"></small></div></button>
-        <button class="modebtn" data-mode="tournament"><div class="pic"><div class="blob" style="left:8%;background:var(--p);width:18%"></div><div class="blob" style="left:34%;background:#2ecc71;width:18%"></div><div class="blob" style="left:60%;background:#ff4fa3;width:18%"></div><div class="blob" style="left:82%;background:#ffd21f;width:18%"></div></div><div class="txt"><b data-i18n="menu.mode.tour"></b><small data-i18n="menu.mode.tourSub"></small></div></button>
+        <button class="modebtn" data-mode="2p">${picture('👥')}<div class="txt"><b data-i18n="menu.mode.2p"></b><small data-i18n="menu.mode.2pSub"></small></div></button>
+        <button class="modebtn" data-mode="tournament">${picture('🏆')}<div class="txt"><b data-i18n="menu.mode.tour"></b><small data-i18n="menu.mode.tourSub"></small></div></button>
       </div></div>
       <div class="group"><div class="label" data-i18n="menu.mode.online"></div><div class="gcards">
-        <button class="modebtn" data-mode="online"><div class="pic"><div class="blob" style="left:18%;background:var(--p)"></div><div class="blob" style="right:18%;background:var(--o)"></div></div><div class="txt"><b data-i18n="menu.mode.onlineMatch"></b><small data-i18n="menu.mode.onlineSub"></small></div></button>
+        <button class="modebtn" data-mode="online">${picture('🌐')}<div class="txt"><b data-i18n="menu.mode.onlineMatch"></b><small data-i18n="menu.mode.onlineSub"></small></div></button>
       </div></div>
     </div>
   </div>`;
+
+/** Same body, shading and face as the game, in a fixed scene scaled by CSS with the card. */
+function paintPlayers(canvas: HTMLCanvasElement, palettes: readonly Palette[]): void {
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const scale = palettes.length === 4 ? .48 : .78;
+  const skin = resolveSkin({ id: 'bumps', parts: [] });
+  palettes.forEach((palette, i) => {
+    const side = i < palettes.length / 2 ? 0 : 1;
+    const blob = mkBlob(0, palette.base, palette.patch, '');
+    blob.y = 0;
+    ctx.save();
+    ctx.scale(2, 2);
+    ctx.translate(192 * (i + .5) / palettes.length, 132);
+    ctx.scale(scale, scale);
+    drawBlob(ctx, blob, side, {
+      shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, skin,
+      look: { x: side === 0 ? 100 : -100, y: -70 },
+      ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
+    });
+    ctx.restore();
+  });
+}
 
 export const MODE_SELECT_DEF: ScreenDef = {
   id: 'm-sub', group: 'menu',
@@ -58,6 +88,18 @@ export function mountModeSelect(root: HTMLElement, ctx: UiContext): ScreenHandle
   $('m-sub-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   /** Sperrzustand des 2-Spieler-Buttons bei jedem Öffnen neu auswerten (Tastatur, Rotation, Gamepad). */
   function render(): void {
+    const { Grün: green, Weiß: white } = PALETTES;
+    // Preserve the old cards' profile accent and opponent color, read again on every opening.
+    const style = getComputedStyle(document.documentElement);
+    const player = paletteFor(style.getPropertyValue('--p').trim());
+    const opponent = paletteFor(style.getPropertyValue('--o').trim());
+    el.querySelectorAll<HTMLButtonElement>('.modebtn').forEach(card => {
+      const mode = card.dataset.mode;
+      const palettes = mode === 'tournament' ? [player, green, PALETTES.Pink, PALETTES.Gelb]
+        : mode === 'bots' ? [PALETTES.Grau, white]
+        : [player, mode === 'bot' ? PALETTES.Grau : opponent];
+      paintPlayers(card.querySelector<HTMLCanvasElement>('canvas')!, palettes);
+    });
     const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
     if (reason) b.title = reason; else b.removeAttribute('title');

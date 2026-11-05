@@ -146,7 +146,12 @@ export const SCENARIOS: Scenario[] = [
   { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
   { name: 'profile-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openProfileTab(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
-  { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: openModes },
+  { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {
+    await openModes(page);
+    await page.mouse.move(0, 0);
+    // capture() disables animations; retain cardIn's final state rather than the initial opacity:0.
+    await page.addStyleTag({ content: '#m-sub .modebtn { opacity: 1; transform: none; }' });
+  } },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-2p', '2p'), compare: 'ref' },
   { ...setup('setup-2p-inputs', '2p'), compare: 'ref', run: async page => {
