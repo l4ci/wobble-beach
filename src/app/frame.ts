@@ -105,9 +105,10 @@ export function createFrame(d: FrameDeps) {
         view, match: player.match, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)),
         ballStyle: BALL_STYLES[doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
-        rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(`menu.diff.${cfg.level}` as TextKey) },
+        rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(`menu.diff.${cfg.level}` as TextKey), level: cfg.level },
         hud: player.hud, compactDesktop: d.compactDesktop?.() ?? false,
-        names: doc.names, levels: [null, null], streak: { cur: 0, best: 0 },
+        // Aufzeichnungen tragen weder Level noch Land: neutrale Flagge, kein Level-Suffix (#283).
+        names: doc.names, levels: [null, null], countries: [null, null], showLevel: false, streak: { cur: 0, best: 0 },
         decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
       };
     }

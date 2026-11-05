@@ -296,7 +296,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
   expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
   expect(forbidden).not.toHaveBeenCalled(); expect(sample).not.toHaveBeenCalled(); expect(sound).toHaveBeenCalled();
-  expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('SUNNY'))).toBe(true);
+  expect(calls.some(c => c.method === 'fillText' && String(c.args[0]).includes('Sunny'))).toBe(true);
   expect(calls.some(c => c.method === 'translate' && c.args[0] === player.match.ball.x && c.args[1] === player.match.ball.y)).toBe(true);
   expect({ match: app.session.match, stats: app.session.stats, profile: app.session.profile, streaks: app.session.streaks }).toEqual(before);
 });
