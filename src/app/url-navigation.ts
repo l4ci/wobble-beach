@@ -109,13 +109,14 @@ export function createUrlNavigation(d: NavigationDeps) {
     let url = new URL(d.location.href);
     // Cross-document exits belong to the browser and its existing connection-loss behavior.
     if (url.origin !== origin) return;
+    const unowned = source === 'history' && entry(d.history.state) === null;
     let handled = false;
     suppressed(() => { handled = d.beforeIntake?.(url, source) === false; });
     // Account consumption may have scrubbed query/hash and replaced history state.
     url = new URL(d.location.href);
     if (handled) {
       pending = null; authorized = null; restoring = false;
-      index = entry(d.history.state)?.index ?? index;
+      index = entry(d.history.state)?.index ?? (unowned ? index + 1 : index);
       write(true);
       return;
     }
@@ -133,6 +134,9 @@ export function createUrlNavigation(d: NavigationDeps) {
       authorized = null;
       if (!permitted && (pending || d.requiresLeave?.(url))) { requestDeparture(target); return; }
     }
+    // A native hash edit added a physical entry without our ownership state.
+    // Adopt it only after any live-match departure has been accepted.
+    if (unowned) index++;
     applyDestination(url, source);
   }
   return {

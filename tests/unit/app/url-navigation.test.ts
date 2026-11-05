@@ -194,7 +194,7 @@ describe('route parsing and history transactions', () => {
     });
     nav.start(); b.hash('#token=secret'); nav.intake();
     expect(b.location.href).toBe('https://wobble.test/de/?room=K7QD#/account');
-    expect(b.history.state).toMatchObject({ wbNav: { v: 1, index: 0 } });
+    expect(b.history.state).toMatchObject({ wbNav: { v: 1, index: 1 } });
     expect(b.history.pushState).not.toHaveBeenCalled();
     expect(apply).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(b.history.state)).not.toContain('secret');

@@ -176,7 +176,7 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
     .toMatchObject({ touchFixed: false, touchAutoHide: true });
 
   await page.reload();
-  await page.click('#settings-button');
+  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
   await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
 });

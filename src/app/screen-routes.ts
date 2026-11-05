@@ -25,6 +25,7 @@ interface RouteDeps {
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
   render(id: string): void;
+  replayScreen(id: string, returning: boolean): void;
   openInventory(): void;
   openReplays(): void;
   openAccount(): void;
@@ -56,9 +57,11 @@ export function createScreenRoutes(d: RouteDeps) {
     if (hasMatch()) return `${matchRoute()}${paused() ? '/pause' : ''}`;
     return s.match.phase === 'tourney' ? '/tournament' : !s.profile ? '/onboarding' : '';
   }
-  function show(id: string): void { d.menu.showContainer(); d.router.show(id); d.render(id); }
+  let returning = false;
+  function show(id: string): void { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, returning); }
   function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
-  function apply(url: URL, _source: NavigationSource): void {
+  function apply(url: URL, source: NavigationSource): void {
+    returning = source === 'history';
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
     const previous = d.router.visible();
     if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();

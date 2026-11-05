@@ -456,6 +456,7 @@ export function wire(): Wired {
       screens.find(screen => screen.def.id === id)?.render();
       if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
     },
+    replayScreen: (id, returning) => replay($(id), returning),
     openInventory: nav.openInventory, openReplays: nav.openReplays,
     openAccount: () => accountScreen.show(), openAdmin: () => adminScreen.show(),
     accountEnabled: () => accountService.view.enabled, adminAllowed: () => adminService.view.allowed,
@@ -464,7 +465,7 @@ export function wire(): Wired {
     notice: text => toast(text), pause: () => pauseGame('menu'),
     entryIdentity: () => history.state?.wbNav?.identity,
   });
-  type PendingDestination = { url: string; source: NavigationSource };
+  type PendingDestination = { url: string; source: NavigationSource; returnToOrigin?: boolean };
   let pendingDestination: PendingDestination | null = null;
   let offeredRoom: string | null = null;
   let pendingAdmin: string | null = null;
@@ -500,8 +501,9 @@ export function wire(): Wired {
       replayLinks?.cancel(); replayLinks?.capture(); url.href = location.href;
       // Retain only the sanitized destination; credentials remain inside AccountService.
       const next = new URL(url);
+      const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !roomFromSearch(next.search);
       if (!next.hash.startsWith('#/')) next.hash = roomFromSearch(next.search) ? '/play/online' : source === 'initial' ? '' : routes.route();
-      pendingDestination ??= { url: next.href, source };
+      pendingDestination ??= { url: next.href, source, returnToOrigin };
       void accountCloud?.hold();
       if (incoming.login) accountService.receiveToken(incoming.login);
       if (incoming.deletion) accountService.receiveDeletionToken(incoming.deletion);
@@ -576,7 +578,13 @@ export function wire(): Wired {
     const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
     if (!button || navigation?.applying) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    if (button.id === 'account-back' && pendingDestination) { resumeDestination(); return; }
+    if (button.id === 'account-back' && pendingDestination) {
+      // A consumed same-tab token added an entry over the existing origin.
+      // Return through that entry instead of replacing Account with a duplicate Settings URL.
+      if (pendingDestination.returnToOrigin) { pendingDestination = null; navigation?.back(() => settingsUi.backFromAccount()); }
+      else resumeDestination();
+      return;
+    }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
     navigation?.back(() => { discardRoomOnBack = false; button.click(); });
   }, true);

@@ -49,8 +49,8 @@ Duplicate `popstate`/`hashchange` events do not perform a second action. In-app 
 uses a prior owned entry, or the screen's existing parent action for a direct
 entry. Profile edits keep their existing immediate-save behavior and close
 cleanup. History applies setup mode in memory without saving settings and reuses the
-prepared setup when the mode is unchanged. An explicit mode click refreshes
-device and profile defaults every time.
+prepared setup when the mode is unchanged. An explicit click on a match-setup mode
+refreshes device and profile defaults every time. History returns use the existing short menu animation.
 
 Back/Forward or a hash edit that would leave a live match pauses through the
 existing game action and asks Leave or Stay. Stay retains the paused match. Leave
@@ -74,8 +74,9 @@ inactive room offers its code in the lobby and requires a deliberate Join; that
 action retains invitation credit. Account sign-in and deletion fragments are
 consumed before route intake and scrubbed without erasing history ownership.
 Account confirmation remains explicit, and a sanitized pending room/destination
-continues after Account Back and onboarding. Neither credentials nor consumed
-link tokens enter history state or generated invitations.
+continues after Account Back and onboarding. A same-tab token returns through
+the existing origin entry, keeping Settings Back usable. Neither credentials nor
+consumed link tokens enter history state or generated invitations.
 
 Public `#replay=TOKEN` links use the same consumed-link dispatcher before screen
 routing. A verified shared replay can be watched before onboarding; its payload
