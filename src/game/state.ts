@@ -141,6 +141,8 @@ export function createOnlineState(): OnlineState {
 export interface Session extends Omit<Settings, 'muted' | 'tourFormat'> {
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
+  /** Active rally seconds already credited to the bot-match viewer. */
+  botWatchRecordedSeconds: number;
   localRng: SeededRng | null;
   replayRecorder: ReplayRecorder | null;
   // Die gespeicherten Felder kommen aus `Settings`; `muted` lebt im Audio-Modul, `tourFormat` auf `tour` (D28).
@@ -194,7 +196,7 @@ export function createAppState({ rng, ballStyleCount }: AppInit): AppState {
   const { muted: _muted, tourFormat, ...saved } = defaultSettings();   // einzige Quelle der Defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchIdentity: 0, localRng: null, replayRecorder: null,
+    matchIdentity: 0, botWatchRecordedSeconds: 0, localRng: null, replayRecorder: null,
     playerNames: [randomName(rand), randomName(rand)],   // Zufällige, nerdige Spielernamen statt ''
     playerLevels: [null, null],
     botIdentities: [null, null], botsPrepared: false,

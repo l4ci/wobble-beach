@@ -7,9 +7,7 @@ const def = (id: string) => ACH.find(a => a.id === id)!;
 
 describe('achTier', () => {
   it('Screensaver reaches exactly three tiers at 10, 30 and 60 watched minutes', () => {
-    const a = ACH.find(a => a.id === 'screensaver');
-    expect(a).toBeDefined();
-    if (!a) return;
+    const a = def('screensaver');
     expect(a.tiers.map(([seconds]) => seconds / 60)).toEqual([10, 30, 60]);
     for (const [botWatchSeconds, tier] of [[0, 0], [599.9, 0], [600, 1], [1799.9, 1], [1800, 2], [3599.9, 2], [3600, 3], [7200, 3]]) {
       expect(achTier(a, Object.assign(newProfileStats(), { botWatchSeconds }))).toBe(tier);

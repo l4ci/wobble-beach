@@ -211,9 +211,18 @@ export function recordProfileForfeit(winIdx: number): void {
   saveStatsOf(p.id);
 }
 
+/** Credit only the unrecorded part: game over followed by End game must not count twice. */
+export function recordBotWatchTime(): void {
+  if (S.mode !== 'bots' || !S.profile || match.phase === 'menu' || match.phase === 'tourney') return;
+  const seconds = match.playSeconds - S.botWatchRecordedSeconds;
+  if (seconds <= 0) return;
+  mutateStats(S.profile, false, st => { st.botWatchSeconds += seconds; });
+  S.botWatchRecordedSeconds = match.playSeconds;
+}
+
 export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   if (S.mode === 'bots') {
-    if (S.profile) mutateStats(S.profile, false, st => { st.botWatchSeconds += match.playSeconds; });
+    recordBotWatchTime();
     S.lastAwards = [null, null];
     return;
   }

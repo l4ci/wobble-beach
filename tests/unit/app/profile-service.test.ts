@@ -42,7 +42,7 @@ import { defaultSettings } from '../../../src/storage/settings-codec';
 import { applySettings } from '../../../src/game/settings-store';
 import type { MatchStats } from '../../../src/sim/types';
 import { achTiers } from '../../../src/profile/achievements';
-import { matchConfig, gameOver } from '../../../src/game/session';
+import { matchConfig, gameOver, newGame, pauseGame, toMainMenu } from '../../../src/game/session';
 import { stepMatch } from '../../../src/sim/match';
 
 const ST: MatchStats = { longest: 4, rally: 4, smashes: [2, 1], faults: [0, 1], touches: [9, 7] };
@@ -55,7 +55,7 @@ describe('Screensaver watching through the host path', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(toast).mockClear(); });
   const viewer = (name: string) => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
   const watchedMatch = (seconds: number) => {
-    S.match.playSeconds = seconds;
+    S.botWatchRecordedSeconds = 0; S.match.phase = 'over'; S.match.playSeconds = seconds;
     gameOver(app, 0, ST, { burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, saveStreak() {} });
   };
 
@@ -81,6 +81,35 @@ describe('Screensaver watching through the host path', () => {
     expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: 600 });
   });
 
+  it('keeps early-ended watching time and never credits a completed match twice', async () => {
+    const p = viewer('Leaving viewer');
+    S.mode = 'bots';
+    const deps = {
+      rng: seededRng(319), ballStyleCount: 4, profileOf: () => null, openMenu() {},
+      recordBotWatchTime: () => profileService.recordBotWatchTime(),
+    };
+    newGame(app, deps);
+    S.match.phase = 'play'; S.match.playSeconds = 150.25;
+    pauseGame(app, deps);
+    toMainMenu(app, deps);
+    expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: 150.25, games: 0, xp: 0, gold: 0 });
+    toMainMenu(app, deps);
+    expect((await repo.loadStats(p.id)).botWatchSeconds).toBe(150.25);
+
+    newGame(app, deps);
+    S.match.phase = 'over'; S.match.playSeconds = 449.75;
+    gameOver(app, 0, ST, { burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, saveStreak() {} });
+    pauseGame(app, deps);
+    toMainMenu(app, deps);
+    expect((await repo.loadStats(p.id)).botWatchSeconds).toBe(600);
+    expect(achTiers(S.stats[p.id]).screensaver).toBe(1);
+
+    newGame(app, deps);
+    S.match.phase = 'play'; S.match.playSeconds = 1.5;
+    toMainMenu(app, deps);
+    expect((await repo.loadStats(p.id)).botWatchSeconds).toBe(601.5);
+  });
+
   it('records no watching without a profile or for a human match', async () => {
     const p = viewer('Player');
     S.streaks[S.level] = { cur: 0, best: 0 };
@@ -102,10 +131,10 @@ describe('Screensaver watching through the host path', () => {
     stepMatch(S.match, cfg, [idle, idle], rng);
     const played = S.match.playSeconds;
     expect(played).toBeCloseTo(599.75 + 1 / 60, 9);
-    S.match.phase = 'paused';
+    pauseGame(app, { openMenu() {} });
     for (let n = 0; n < 600; n++) stepMatch(S.match, cfg, [idle, idle], rng);
     expect(S.match.playSeconds).toBe(played);
-    watchedMatch(played);
+    toMainMenu(app, { rng, openMenu() {}, recordBotWatchTime: profileService.recordBotWatchTime });
     expect(await repo.loadStats(p.id)).toMatchObject({ botWatchSeconds: played });
     expect(achTiers(S.stats[p.id]).screensaver).toBe(0);
   });
