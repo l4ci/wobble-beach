@@ -27,3 +27,12 @@ git pull && docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
+
+## Link previews for room links
+
+Social networks that scrape `https://wobble-beach.gg/?room=CODE` get a playful challenge that names the host. The web container's Caddy (`deploy/Caddyfile`, matcher `@preview`) sends requests to `/` with a `room` query and a known crawler User-Agent to the API route `GET /preview?room=CODE`. Everyone else gets the normal SPA. The edge Caddy needs no change.
+
+- The host's name and UI language travel in the signaling `create` message and live only as long as the room. Unknown, expired, quick-match and nameless rooms get the generic challenge in English.
+- Add a crawler to the User-Agent list in `@preview` when a network does not show the preview.
+- Check locally: `curl -A facebookexternalhit/1.1 'http://127.0.0.1:8092/?room=CODE'` returns the preview HTML. The same URL with a browser User-Agent returns `index.html`.
+- Roll out by recreating the `web` and `api` containers. Chat apps cache previews, so test with a fresh code or a debugger such as opengraph.xyz.

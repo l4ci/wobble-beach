@@ -83,7 +83,7 @@ test('224 loading response cannot restore aggregates after logout @desktop @mobi
   await page.route('**/api/admin/stats', async route => { entered(); await released; await route.fulfill({ status: 200, json: stats }); });
   await page.click('#m-admin1'); await started;
   await expect(page.locator('#admin-status')).toContainText('Loading'); await expect(page.locator('#admin-refresh')).toBeDisabled();
-  await page.click('#admin-back'); await page.click('#settings-button'); await page.click('#m-settings-account');
+  await page.click('#admin-back'); await page.click('#m-account1');
   await expect(page.locator('#account-logout')).toBeEnabled(); await page.click('#account-logout');
   await expect(page.locator('#account-logout')).toHaveJSProperty('hidden', true);
   const response = page.waitForResponse('**/api/admin/stats'); release(); await response;

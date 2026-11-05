@@ -7,7 +7,7 @@ import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
-import { bumpSecret, recordForfeitSide, recordProfileSide, recordTournament } from '../profile/stats';
+import { bumpSecret, recordForfeitSide, recordLinkJoin as addLinkJoin, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { applyAward, gameAwards, matchRewardsAllowed, tournamentAwards, type GameAwardView } from '../profile/economy';
@@ -179,6 +179,20 @@ export function xpOf(p: Profile): number { return statsOf(p).xp; }
 export function secret(key: string, n = 1): void {
   if (!S.profile) return;
   mutateStats(S.profile, false, st => bumpSecret(st, key, n));
+}
+
+/** The active profile's invite token for `hello`, made on first use; null without a profile. Never the profile id. */
+export function inviteToken(): string | null {
+  const p = S.profile; if (!p) return null;
+  const st = statsOf(p);
+  if (!st.inviteToken) { st.inviteToken = newId(mathRng) + newId(mathRng); saveStatsOf(p.id); }
+  return st.inviteToken;
+}
+
+/** A guest that came through this profile's room link finished the handshake: counts once per guest hash. */
+export function recordLinkJoin(hash: string): void {
+  if (!S.profile) return;
+  mutateStats(S.profile, false, st => addLinkJoin(st, hash));
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */

@@ -289,18 +289,18 @@ test.describe('online duel in the app', () => {
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
 
-  test('272 eligible remote end dismisses nested Account without extra awards', async ({ browser }) => {
+  test('272 eligible remote end dismisses email-linked Account without extra awards', async ({ browser }) => {
     const [a, b] = await pauseMatch(browser, 'code', 'dist-cloud');
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([1, 0]));
     const before = await Promise.all([a.page, b.page].map(storedResult));
     await b.page.click('#settings-button');
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
-    await b.page.click('#m-settings-account');
+    await b.page.evaluate(() => { location.hash = 'account-token=pending-link'; });
     await shown(b.page, '#m-account');
     await b.page.click('#account-back');
     await shown(b.page, '#m-settings');
-    await b.page.click('#m-settings-account');
+    await b.page.evaluate(() => { location.hash = 'account-token=another-link'; });
     await shown(b.page, '#m-account');
     await advanceBoth([a.page, b.page], 30_100);
     await expect(a.page.locator('#op-end')).toBeVisible();

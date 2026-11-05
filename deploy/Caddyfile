@@ -8,6 +8,18 @@
 		reverse_proxy api:3000
 	}
 
+	# Link-Preview-Crawler auf `/?room=CODE` bekommen die OG-Tags des Raums von der API (/preview).
+	# Browser laden unverändert die SPA. Neue Crawler gehören in diese Liste.
+	@preview {
+		path /
+		query room=*
+		header_regexp ua User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|Discordbot|Slackbot|LinkedInBot|Applebot|SkypeUriPreview|redditbot|Mastodon|Signal)
+	}
+	handle @preview {
+		rewrite * /preview?room={query.room}
+		reverse_proxy api:3000
+	}
+
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 

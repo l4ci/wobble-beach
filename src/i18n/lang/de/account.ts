@@ -1,5 +1,7 @@
 export const deAccount = {
   "account.title": "Konto",
+  "account.dock.signedIn": "Konto · angemeldet",
+  "account.dock.signedOut": "Konto · nicht angemeldet",
   "account.guest": "Ein Konto ist freiwillig. Du kannst jederzeit als Gast weiterspielen.",
   "account.anonymous": "Du spielst als Gast.",
   "account.player": "Angemeldet · Konto {id} · Spieler",
