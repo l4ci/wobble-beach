@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { startReplayPurge } from './replay-store';
 import { buildApp } from './app';
 import { loadLimits, loadPort } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
@@ -37,7 +38,9 @@ const app = await buildApp({
   trustProxy: process.env.TRUST_PROXY === '1',
 });
 
-app.addHook('onClose', async () => { mailer?.close(); await pool.end(); }); // the pool lives exactly as long as the app
+await store.replays.purgeExpired(Date.now());
+const stopReplayPurge=startReplayPurge(store.replays);
+app.addHook('onClose', async () => { stopReplayPurge(); mailer?.close(); await pool.end(); }); // the pool lives exactly as long as the app
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => {

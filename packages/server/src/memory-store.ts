@@ -1,3 +1,4 @@
+import { memoryReplayStore } from './replay-store';
 import { inWindow } from './admin-store';
 import { randomUUID } from 'node:crypto';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSnapshot } from '@wobble/shared';
@@ -44,7 +45,9 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     }
     checkSnapshotQuota(next,limits);return next;
   }
-  function purgeOwned(intent:DeletionIntent):void {
+  const replays=memoryReplayStore((proof,device)=>authorize(proof,device),()=>deletionAuth?.wait());
+  async function purgeOwned(intent:DeletionIntent):Promise<void> {
+    await replays.deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
       revokedHashes.add(hash);revokedDevices.add(id);devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);memberships.delete(id);revisions.delete(id);
     }
@@ -52,6 +55,7 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
     collections.delete(intent.accountId);archives.delete(intent.accountId);pendingDeletions.delete(intent.accountId);
   }
   return {
+    replays,
     admin: {
       async stats(at){
         const active=[...rows].filter(([id])=>!pendingDeletions.has(memberships.get(id)??''));
@@ -73,14 +77,14 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
         try{await deletionAuth.run(proof,grantHash,async()=>{
           const intent={accountId:proof.accountId,deviceHashes:[...devices].filter(([,id])=>memberships.get(id)===proof.accountId).map(([hash])=>hash).sort()};
           pendingDeletions.set(proof.accountId,intent);authorized=true;
-          await journal.append(intent);await hooks.beforePurge?.();await hooks.beforePurgeCommit?.();purgeOwned(intent);
+          await journal.append(intent);await hooks.beforePurge?.();await hooks.beforePurgeCommit?.();await purgeOwned(intent);
         });await hooks.afterCommit?.();}
         catch(error){if(authorized)throw new DeletionPendingError();throw error;}
       },
       async reconcile(journal){
         const wait=deletionAuth?.wait();if(wait)await wait;
         const intents=await journal.read();for(const intent of pendingDeletions.values()){await journal.append(intent);intents.push(intent);}
-        for(const intent of intents){purgeOwned(intent);deletionAuth?.purge(intent.accountId);}
+        for(const intent of intents){await purgeOwned(intent);deletionAuth?.purge(intent.accountId);}
       },
     },
     accounts: {
