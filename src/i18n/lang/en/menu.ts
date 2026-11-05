@@ -53,6 +53,8 @@ export const enMenu = {
   'menu.mode.onlineMatch': 'Online Match',
   'menu.mode.onlineSub': 'By code · LAN and internet',
 
+  'menu.pause.bestOf': 'Best of {n}',
+
   // match setup
   'menu.setup.settings': 'Settings',
   'menu.setup.game': 'Game',
