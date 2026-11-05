@@ -82,7 +82,7 @@ describe('paused participant input rows', () => {
     return { d, ctx, setInputs, saveSettings, screen, button };
   }
 
-  it.each(['2p', 'tournament'] as const)('%s targets the actual participant and rejects exclusive duplicates', mode => {
+  it.each(['2p', 'tournament'] as const)('%s changes only match devices, preserves profile preferences and rejects exclusive duplicates', mode => {
     const f = paused(mode);
     expect(f.d.get('r-settings-device').hidden).toBe(true);
     expect(f.d.get('settings-player-inputs').hidden).toBe(false);
@@ -92,11 +92,12 @@ describe('paused participant input rows', () => {
     expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
     f.button(1, 'Maus').click();
     expect(f.ctx.session.devs).toEqual(['wasd', 'mouse']);
-    expect(f.setInputs).toHaveBeenCalledExactlyOnceWith(['mouse'], 'p2');
+    expect(f.setInputs).not.toHaveBeenCalled();
     if (mode === 'tournament') expect(f.ctx.session.tour.cur!.b.device).toBe('mouse');
     f.button(0, 'Touch').click();
     expect(f.ctx.session.devs).toEqual(['touch', 'mouse']);
-    expect(f.setInputs).toHaveBeenCalledTimes(1); // Guest stays session-only.
+    expect(f.setInputs).not.toHaveBeenCalled();
+    expect(f.saveSettings).toHaveBeenCalledTimes(2);
   });
 
   it('keeps the normal profile chooser outside a paused match', () => {

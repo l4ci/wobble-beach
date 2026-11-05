@@ -105,7 +105,6 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
           if (v === 'auto' || !canAssignInput(v, s.devs[1 - side], env())) return;
           s.devs[side] = v;
           if (mode === 'tournament' && match) (side === 0 ? match.a : match.b).device = v;
-          if (profile) ctx.profileActions.setInputs([v], profile.id);
           a.saveSettings(); renderSettings();
         }, () => !el.hidden && settingsFrom === target && s.mode === mode && ctx.query.profileAt(side) === profile
           && (mode !== 'tournament' || s.tour.cur === match));
