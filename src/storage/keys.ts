@@ -1,5 +1,6 @@
 export const KEYS = {
   replays: 'bv.replays',
+  replaysPending: 'bv.replays.pending',
   replay: (id: string) => `bv.replay:${id}`,
   /** Temporary filler held while a replay is written, so profile saves keep headroom; never meaningful data. */
   replaysReserve: 'bv.replays.reserve',

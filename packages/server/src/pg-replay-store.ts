@@ -28,6 +28,10 @@ export function pgReplayStore(pool:pg.Pool):ReplayStore {
       const rows=await client.query<{id:string;created_at:string;summary:Record<string,unknown>}>('SELECT id,created_at,summary FROM account_replays WHERE account_id=$1 ORDER BY created_at DESC,id COLLATE "C" DESC',[proof.accountId]);
       return rows.rows.map(r=>({id:r.id,createdAt:Number(r.created_at),summary:r.summary}) satisfies ReplaySummary);
     });},
+    readAccount(proof,device,id){return account(proof,device,async client=>{
+      const rows=await client.query<{body:unknown}>('SELECT body FROM account_replays WHERE account_id=$1 AND id=$2',[proof.accountId,id]);
+      return rows.rows[0]??null;
+    });},
     putAccount(proof,device,id,body){return account(proof,device,async client=>{
       checkReplaySize(body);
       await client.query('INSERT INTO account_replays(id,account_id,created_at,summary,body) VALUES($1,$2,$3,$4,$5) ON CONFLICT(account_id,id) DO UPDATE SET summary=excluded.summary,body=excluded.body',[id,proof.accountId,proof.now(),JSON.stringify(replaySummary(body)),JSON.stringify(body)]);
