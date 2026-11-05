@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountApiOrigin, createAccountService, takeAccountToken, takeAccountLinks } from '../../../src/app/account-service';
+import { accountApiOrigin, createAccountService, takeAccountToken, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
 
 const identity = { accountId: 'server-account', isAdmin: false, csrfToken: 'server-csrf' };
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -270,4 +270,17 @@ it('URL navigation scrubs both account secrets without erasing owned history sta
   expect(takeAccountLinks({ href: 'https://game.test/en/?room=K7QD#account-token=login&account-delete-token=delete' }, history)).toEqual({ login: 'login', deletion: 'delete' });
   expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/en/?room=K7QD');
   expect(JSON.stringify(replaceState.mock.calls)).not.toMatch(/login|delete/);
+});
+
+it('consumes only the replay token and preserves account links, query and path', async () => {
+  const replaceState = vi.fn();
+  expect(takeReplayLink({ href: 'https://wobble-beach.gg/en/?x=1#replay=a%2Fb&account-token=login' }, { replaceState })).toBe('a/b');
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/en/?x=1#account-token=login');
+  expect(takeAccountLinks({ href: 'https://wobble-beach.gg/#account-token=login' }, { replaceState }).login).toBe('login');
+  replaceState.mockClear();
+  expect(takeReplayLink({ href: 'https://wobble-beach.gg/#replay=' }, { replaceState })).toBe('');
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/');
+  replaceState.mockClear();
+  expect(takeReplayLink({ href: 'https://wobble-beach.gg/#account-token=login' }, { replaceState })).toBeNull();
+  expect(replaceState).not.toHaveBeenCalled();
 });
