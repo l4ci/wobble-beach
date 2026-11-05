@@ -69,6 +69,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   app.addHook('onRequest', async (req,reply) => {
     const path=req.url.split('?')[0];
+    if(path==='/connect-failures'){
+      // Anonymous reports may come from another origin than the page (dev, tests): open this one route, no credentials.
+      reply.header('access-control-allow-origin','*');
+      if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
+    }
     const cloud=path==='/devices'||path==='/sync'||path==='/account'||path.startsWith('/account/')||path==='/admin/stats';
     if((!runtimeReady||deps.cloudReady?.()===false) && cloud) {
       return reply.code(503).send({error:'cloud-unavailable'});

@@ -69,4 +69,24 @@ describe('anonymous connect-failure reports', () => {
       expect(log).toHaveBeenCalledTimes(1);
     } finally { await a.close(); }
   });
+
+  it('answers the cross-origin preflight and marks the POST reply for any origin', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const a = await makeApp();
+    try {
+      const pre = await a.inject({ method: 'OPTIONS', url: '/connect-failures', headers: {
+        origin: 'http://localhost:4175', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } });
+      expect(pre.statusCode).toBe(204);
+      expect(pre.headers['access-control-allow-origin']).toBe('*');
+      expect(pre.headers['access-control-allow-methods']).toBe('POST');
+      expect(pre.headers['access-control-allow-headers']).toBe('content-type');
+      expect(pre.headers['access-control-allow-credentials']).toBeUndefined();
+      const r = await a.inject({ method: 'POST', url: '/connect-failures', payload: report, headers: { origin: 'http://localhost:4175' } });
+      expect(r.statusCode).toBe(204);
+      expect(r.headers['access-control-allow-origin']).toBe('*');
+      const bad = await a.inject({ method: 'POST', url: '/connect-failures', payload: '{}', headers: { origin: 'http://localhost:4175', 'content-type': 'application/json' } });
+      expect(bad.statusCode).toBe(400);
+      expect(bad.headers['access-control-allow-origin']).toBe('*');
+    } finally { await a.close(); }
+  });
 });
