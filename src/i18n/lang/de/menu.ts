@@ -25,6 +25,7 @@ export const deMenu = {
   'menu.main.tagline.free': 'wie Crack, nur gratis',
   'menu.main.tagline.again': 'kann nicht aufhören, will nicht aufhören',
   'menu.main.tagline.gg': 'gg wp ez',
+  'menu.main.accountNudge.saveProgress': 'Bewahre deinen Fortschritt: Erstelle ein Konto!',
   'menu.main.profile': 'Profil',
   'menu.main.play': 'SPIELEN',
   'menu.main.quickBot': '🤖 Gegen Bot',

@@ -1,6 +1,10 @@
+import { t } from '../i18n';
+import { ReplayPlayer } from '../game/replay-player';
+import { mountReplayViewer } from '../ui/screens/replay-viewer';
 import { newId } from '../profile/model';
 import { mountReplays } from '../ui/screens/replays';
 import { createSettingsUi } from './settings-ui';
+import { createAccountNudge } from './account-nudge';
 import { readCompactDesktop } from './hud-presentation';
 import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
@@ -96,6 +100,7 @@ export function wire(): Wired {
   const fxRng = createFxRng();
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
+  let accountReady = false;
   let identityKey: string | undefined;
   let accountConnection = Promise.resolve();
   const accountService = createAccountService({
@@ -115,6 +120,10 @@ export function wire(): Wired {
       const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
       if (key !== identityKey) { identityKey = key; accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
     },
+  });
+  const accountNudge = createAccountNudge({
+    settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
+    account: () => accountService.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
   });
   const adminService = createAdminService({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args),
@@ -204,6 +213,7 @@ export function wire(): Wired {
   let updateSettingsUi = (): void => {};
   const router = new ScreenRouter();
   router.onShow = id => {
+    if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
@@ -231,6 +241,7 @@ export function wire(): Wired {
       { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
+      { get el() { return replayViewer.el; }, render: () => replayViewer.render() },
       { get el() { return replays.el; }, render: () => replays.render() }, { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
     tourHidden, renderTournament: () => tournamentOverlay.render(),
@@ -243,8 +254,15 @@ export function wire(): Wired {
   });
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
+  let replayLoading = false;
   const uiCtx: UiContext = {
-    router, deviceEnv, replays: { list: () => replayService.list(), refused: () => replayService.refused },
+    router, deviceEnv, accountNudge, replays: { list: () => replayService.list(), refused: () => replayService.refused, open: doc => { void openReplay(doc); } },
+    replayViewer: {
+      get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
+      toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
+      pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
+      close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; replayLoading = false; },
+    },
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
@@ -303,11 +321,27 @@ export function wire(): Wired {
   const credits = mountCredits(cardwrap, uiCtx);
   const inventory = mountInventory(cardwrap, uiCtx);
   const replays = mountReplays(cardwrap, uiCtx);
+  const replayViewer = mountReplayViewer(menuEl, uiCtx);
+  async function openReplay(doc: import('../storage/replay-codec').ReplayDoc): Promise<void> {
+    const player = new ReplayPlayer(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+    S.replayPlayer = player; replayLoading = true;
+    router.show('m-replay-viewer');
+    // load() decodes and initializes before its first yield; draw never sees an empty match.
+    const loading = player.load(doc);
+    replayViewer.render();
+    try {
+      await loading;
+      if (S.replayPlayer === player) player.play();
+    } catch {
+      if (S.replayPlayer === player) { S.replayPlayer = null; replays.open(); toast(t('screens.replayViewer.failed')); }
+    } finally {
+      if (S.replayPlayer === player) { replayLoading = false; replayViewer.render(); }
+    }
+  }
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const accountScreen = mountAccount(cardwrap, uiCtx, () => {
     if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
-    else if (S.match.phase === 'menu') { mainMenu.render(); router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; }
-    else settingsUi.backToSettings();
+    else settingsUi.backFromAccount();
   });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => { if (!accountScreen.el.hidden) accountScreen.render(); });
@@ -326,7 +360,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -367,6 +401,7 @@ export function wire(): Wired {
     hudObstruction: appControls.bounds, compactDesktop: readCompactDesktop,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
+    renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },
     onboardingColor: () => onboarding.previewColor,
     app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
@@ -401,6 +436,7 @@ export function wire(): Wired {
     await accountService.refresh();
     if (accountService.view.status === 'error' || accountService.view.status === 'unavailable' || accountService.view.status === 'rate-limited' || accountService.view.status === 'cloud-deleted') await accountCloud?.hold();
     await accountConnection;
+    accountReady = true; mainMenu.render();
   };
   const refreshAccountViews = (): void => { rerenderMenuCards(); rerenderAllVisible(); };
   return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews };

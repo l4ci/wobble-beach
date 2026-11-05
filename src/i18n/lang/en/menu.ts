@@ -27,6 +27,7 @@ export const enMenu = {
   'menu.main.tagline.free': 'like crack, but free',
   'menu.main.tagline.again': 'can’t stop won’t stop',
   'menu.main.tagline.gg': 'gg wp ez',
+  'menu.main.accountNudge.saveProgress': 'Keep your progress: create an account!',
   'menu.main.profile': 'Profile',
   'menu.main.play': 'PLAY',
   'menu.main.quickBot': '🤖 Vs Bot',

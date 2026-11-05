@@ -1,0 +1,103 @@
+import type { UiContext } from '../context';
+import type { ScreenDef } from '../router';
+import { $ } from '../dom';
+import { applyI18n } from '../i18n-dom';
+import { t } from '../../i18n';
+import { insertScreen, type ScreenHandle } from './types';
+
+export const REPLAY_VIEWER_DEF: ScreenDef = { id: 'm-replay-viewer', group: 'menu', primary: 'replay-toggle' };
+const HTML = `<section id="m-replay-viewer" hidden aria-label="Replay">
+  <div class="replay-controls">
+    <div class="replay-heading"><strong data-i18n="screens.replayViewer.title"></strong><output id="replay-time"></output></div>
+    <div id="replay-timeline" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-i18n-aria-label="screens.replayViewer.timeline">
+      <div id="replay-progress"></div><div id="replay-marks"></div><span id="replay-thumb"></span>
+    </div>
+    <div class="replay-buttons">
+      <button id="replay-backward" class="btn" data-i18n="screens.replayViewer.backward"></button>
+      <button id="replay-toggle" class="btn primary"></button>
+      <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>
+      <button id="replay-close" class="btn" data-i18n="screens.common.back"></button>
+    </div>
+    <p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>
+  </div>
+</section>`;
+export function replayTime(tick: number): string {
+  const seconds = Math.floor(tick / 60);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+export function mountReplayViewer(root: HTMLElement, ctx: UiContext): ScreenHandle {
+  const el = insertScreen(root, REPLAY_VIEWER_DEF.id, HTML);
+  const playback = ctx.replayViewer!, timeline = $('replay-timeline');
+  let hold: ReturnType<typeof setInterval> | undefined;
+  let delay: ReturnType<typeof setTimeout> | undefined;
+  let heldButton: HTMLElement | null = null;
+  let repeated = false, dragging = false;
+  let marksDoc: unknown;
+  function cancelHold(): void { clearTimeout(delay); clearInterval(hold); delay = undefined; hold = undefined; }
+  function jump(direction: number): void { if (el.hidden) { cancelHold(); return; } playback.step(direction * 300); render(); }
+  function toggle(): void { playback.toggle(); render(); }
+  function render(): void {
+    const p = playback.view;
+    applyI18n(el);
+    $('replay-toggle').textContent = t(p.playing ? 'screens.replayViewer.pause' : 'screens.replayViewer.play');
+    $('replay-toggle').setAttribute('aria-pressed', String(p.playing));
+    $('replay-time').textContent = `${replayTime(p.tick)} / ${replayTime(p.length)}`;
+    timeline.setAttribute('aria-valuemax', String(p.length)); timeline.setAttribute('aria-valuenow', String(p.tick));
+    timeline.setAttribute('aria-valuetext', `${replayTime(p.tick)} / ${replayTime(p.length)}`);
+    const percent = p.length ? p.tick / p.length * 100 : 0;
+    $('replay-progress').style.width = `${percent}%`; $('replay-thumb').style.left = `${percent}%`;
+    $('replay-loading').hidden = !p.loading;
+    for (const id of ['replay-toggle', 'replay-backward', 'replay-forward']) ($(id) as HTMLButtonElement).disabled = p.loading;
+    if (marksDoc !== p.doc) {
+      marksDoc = p.doc;
+      const marks = $('replay-marks'); marks.replaceChildren();
+      for (const mark of p.doc?.marks ?? []) {
+        const icon = document.createElement('span'); icon.className = 'replay-mark'; icon.textContent = '●';
+        icon.style.left = `${p.length ? mark.tick / p.length * 100 : 0}%`;
+        icon.style.color = p.doc!.colors[mark.side][0];
+        icon.setAttribute('data-side', String(mark.side));
+        const label = `${p.doc!.names[mark.side]} · ${replayTime(mark.tick)} · ${mark.score.join(' : ')}`;
+        icon.title = label; icon.setAttribute('aria-label', label); marks.append(icon);
+      }
+    }
+  }
+  $('replay-toggle').addEventListener('click', toggle);
+  for (const [id, direction] of [['replay-backward', -1], ['replay-forward', 1]] as const) {
+    const button = $(id);
+    button.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || playback.view.loading) return;
+      cancelHold(); heldButton = button; repeated = false;
+      button.setPointerCapture(e.pointerId);
+      delay = setTimeout(() => { repeated = true; jump(direction); hold = setInterval(() => jump(direction), 100); }, 350);
+    });
+    button.addEventListener('pointerup', cancelHold);
+    button.addEventListener('pointercancel', () => { cancelHold(); heldButton = null; });
+    button.addEventListener('lostpointercapture', cancelHold);
+    button.addEventListener('click', () => { if (heldButton !== button || !repeated) jump(direction); heldButton = null; repeated = false; });
+  }
+  function scrub(e: PointerEvent): void {
+    if (playback.view.loading) return;
+    const rect = timeline.getBoundingClientRect();
+    if (rect.width) playback.seek(Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * playback.view.length));
+    render();
+  }
+  timeline.addEventListener('pointerdown', e => { if (e.button !== 0) return; dragging = true; timeline.setPointerCapture(e.pointerId); scrub(e); });
+  timeline.addEventListener('pointermove', e => { if (dragging) scrub(e); });
+  timeline.addEventListener('pointerup', e => { if (dragging) scrub(e); dragging = false; });
+  timeline.addEventListener('pointercancel', () => { dragging = false; });
+  timeline.addEventListener('lostpointercapture', () => { dragging = false; });
+  $('replay-close').addEventListener('click', () => { cancelHold(); playback.close(); ctx.actions.openReplays(); });
+  // Capture before the global game/menu keyboard adapter; prevent native Space from double-clicking a focused button.
+  window.addEventListener('keydown', e => {
+    if (el.hidden || !['Space', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.code)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (playback.view.loading) return;
+    if (e.code === 'Space') { if (!e.repeat) toggle(); }
+    else if (e.code === 'Home') { playback.seek(0); render(); }
+    else if (e.code === 'End') { playback.seek(playback.view.length); render(); }
+    else jump(e.code === 'ArrowLeft' ? -1 : 1);
+  }, true);
+  window.addEventListener('blur', () => { cancelHold(); heldButton = null; dragging = false; playback.pause(); render(); });
+  render();
+  return { el, def: REPLAY_VIEWER_DEF, render };
+}
