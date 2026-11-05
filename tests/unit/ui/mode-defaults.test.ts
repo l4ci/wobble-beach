@@ -54,5 +54,8 @@ describe('controlHelpText', () => {
   it('zwei Menschen und Stick-Sprung', () => {
     expect(controlHelpText({ ...base, two: true }).kb).toContain('P1');
     expect(controlHelpText({ ...base, two: true, touchJump: 'stick' }).touch).toContain('nach oben ziehen');
+    expect(controlHelpText({ ...base, touchJump: 'stick', touchFixed: true }).touch).toContain('Rechte Hälfte');
+    expect(controlHelpText({ ...base, touchJump: 'stick', touchFixed: false }).touch).toContain('Zweiter Finger');
+    expect(controlHelpText({ ...base, touchJump: 'tap', touchFixed: false }).touch).toContain('Rechte Hälfte');
   });
 });

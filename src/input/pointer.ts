@@ -60,7 +60,13 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     if (e.pointerType !== 'mouse' && tiltSide >= 0) { tiltSides[tiltSide].extra.add(e.pointerId); if (!tiltInputs[tiltSide].jump) tiltInputs[tiltSide].jumpPressed = true; tiltInputs[tiltSide].jump = true; jumpFx(e.clientX, e.clientY); return; }
     if (e.pointerType !== 'mouse' && !usesTouch(host.env, twoHumans() ? (leftHalf ? 0 : 1) : 0)) return;
     if (!twoHumans()) {
-      if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
+      // Stick-Sprung + schwebend (#345): kein Sprungknopf, der Stick startet überall; weitere Finger springen.
+      const wholeScreen = host.touchJump() === 'stick' && !host.touchLayout().fixed;
+      if (wholeScreen) {
+        if (sides[0].stickId === null) beginStick(0, e);
+        else { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); }
+      }
+      else if (leftHalf) { if (sides[0].stickId !== null) return; beginStick(0, e); }
       else { sides[0].extra.add(e.pointerId); pressJump(0, e.clientX, e.clientY); }
     } else {
       const si = leftHalf ? 0 : 1;
