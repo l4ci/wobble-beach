@@ -934,21 +934,30 @@ test.describe('online duel in the app', () => {
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
 
-    test('after 20 s: bot without quick-room sharing; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
+    test('after 20 s: share and bot without an address-bar room code; the bot match runs, the bar finds the opponent, PLAY starts the online match', async ({ browser }) => {
       test.setTimeout(150_000);
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
       await quick(a.page);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
-      // Retrying the search must also keep quick-room identity private.
+      // Retrying the search must also keep the quick-room code out of the address bar.
       await a.page.click('#os-back');
       await quick(a.page);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       await expect(a.page.locator('#os-share')).toBeHidden();
       await expect(a.page.locator('#os-bot')).toBeHidden();
       await expect(a.page.locator('#os-bot')).toBeVisible({ timeout: 25_000 });
-      await expect(a.page.locator('#os-share')).toBeHidden();
-      await expect(a.page.locator('#os-code')).toBeHidden();
+      await expect(a.page.locator('#os-share')).toBeVisible();
+      await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
       await expect(a.page.locator('#os-url')).toBeHidden();
+      const sharedCode = (await a.page.locator('#os-code').textContent())!;
+      await a.page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (url: string) => {
+          (window as unknown as { __quickSharedLink: string }).__quickSharedLink = url;
+        } } });
+      });
+      await a.page.click('#os-share');
+      await expect.poll(() => a.page.evaluate(() => (window as unknown as { __quickSharedLink?: string }).__quickSharedLink)).toContain(`?room=${sharedCode}`);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
 
       await a.page.click('#os-bot');
@@ -978,9 +987,8 @@ test.describe('online duel in the app', () => {
     test('a friend opens ?room=CODE without a profile, finishes the onboarding and is paired; the address keeps room until leaving', async ({ browser }) => {
       test.setTimeout(150_000);
       const a = await openApp(browser, 'Anna', 0);
-      await openLobby(a.page);
-      await a.page.click('#ol-create');
-      await expect(a.page.locator('#os-share')).toBeVisible();
+      await quick(a.page);
+      await expect(a.page.locator('#os-share')).toBeVisible({ timeout: 25_000 });
       const code = (await a.page.locator('#os-code').textContent())!;
 
       const context = await browser.newContext({ locale: 'de-DE' });
@@ -994,12 +1002,9 @@ test.describe('online duel in the app', () => {
       expect(page.url()).toContain(`room=${code}`);
       await page.fill('#ob-name', 'Ben');
       await page.click('#ob-go');
-      await expect(page.locator('#m-online-status'), `guest invitation destination: ${page.url()}`).toHaveJSProperty('hidden', false);
-      await expect(page.locator('#os-title')).toHaveText('Match gefunden', { timeout: 30_000 });
-      await expect(a.page.locator('#os-start')).toBeVisible({ timeout: 30_000 });
-      await a.page.click('#os-start');
       for (const p of [a.page, page]) await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
       expect(page.url()).toContain(`room=${code}`);
+      expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
       expect(page.url()).toContain('wbdebug=1');
       expect([...a.errors, ...errors]).toEqual([]);
     });

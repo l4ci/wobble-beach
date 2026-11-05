@@ -25,7 +25,7 @@ export const deOnline = {
   'online.status.reload': 'NEU LADEN',
   'online.link.lan': 'Direkt im LAN',
   'online.link.net': 'Über das Netz',
-  'online.status.altHint': 'Noch niemand da. Spiel so lange gegen den Bot.',
+  'online.status.altHint': 'Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.',
   'online.status.share': 'LINK TEILEN',
   'online.status.bot': 'GEGEN BOT SPIELEN',
   'online.status.copied': 'Link kopiert',

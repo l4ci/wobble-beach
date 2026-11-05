@@ -64,7 +64,8 @@ Code rooms keep `?room=CODE` in both host and guest addresses until departure or
 failure, including through kickoff and rematch. A copied invitation contains only
 the selected language entry, validated code and `#/play/online`; credentials,
 debug queries and match fragments are excluded. Quick-match search, retry and
-pairing expose no room URL. A room link is an invitation while joinable, not a
+pairing keep the room code out of the address bar. After the waiting alternative
+appears, the player can still copy a room invitation with the Share button. A room link is an invitation while joinable, not a
 reconnect or saved-match capability. An occupied/expired room shows the existing
 connection failure and clears the stale code.
 

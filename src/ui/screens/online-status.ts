@@ -63,7 +63,7 @@ export interface StatusModel {
   link: string | null;
   canStart: boolean;
   canReload: boolean;
-  /** A code room can be handed on; quick matchmaking never exposes an invitation. */
+  /** Quick match, 20 s without an opponent: the room link can be handed on. */
   canShare: boolean;
   /** Room opened by code: the room link is shown right away (and can be shared). */
   showLink: boolean;
@@ -82,7 +82,7 @@ export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
     case 'waiting':
       if (conn.quick) {
         const alt = conn.alternatives;
-        return { ...base, title: t('online.status.searching'), detail: alt ? t('online.status.altHint') : '', canBot: alt };
+        return { ...base, title: t('online.status.searching'), detail: alt ? t('online.status.altHint') : '', code: alt && conn.code ? conn.code : null, canShare: alt && !!conn.code, canBot: alt };
       }
       return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
     case 'connecting':
@@ -151,7 +151,6 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
   }
   /** `navigator.share`, else the clipboard with a toast, else the address as text under the code. */
   async function share(): Promise<void> {
-    if (!statusModel(ctx.query.online, visibleFeatures(ctx.session).progression).canShare) return;
     const url = roomLink(location, ctx.query.online.conn.code);
     if (!url) return;
     const showText = (): void => set('os-url', url);

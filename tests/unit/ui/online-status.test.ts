@@ -180,11 +180,12 @@ describe('pauseNote', () => {
 });
 
 describe('the alternatives of a quick-match search (issue 205)', () => {
-  it('offers bot alternatives without exposing quick codes or sharing', () => {
+  it('offers the room code, sharing and a bot after the quick-search timeout', () => {
     const early = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: false }), true);
     expect([early.title, early.code, early.canShare, early.canBot]).toEqual(['Suche Gegner …', null, false, false]);
     const late = statusModel(view({ phase: 'waiting', role: 'host', code: 'K7QD', quick: true, alternatives: true }), true);
-    expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', null, false, true]);
+    expect([late.title, late.code, late.canShare, late.canBot]).toEqual(['Suche Gegner …', 'K7QD', true, true]);
+    expect(late.detail).toBe('Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.');
   });
   it('offers nothing before the server named the room', () => {
     const m = statusModel(view({ phase: 'waiting', quick: true, alternatives: true }), true);

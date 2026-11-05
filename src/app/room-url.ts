@@ -7,7 +7,7 @@ const validCode = (raw: string | null): string | null => {
   return CODE.test(code) ? code : null;
 };
 
-/** A live code-room stays visible through the match/rematch; quick seats are never invitations. */
+/** A live code-room stays visible through the match/rematch; quick seats never appear in the address bar. */
 export function roomCodeForAddress(conn: Pick<OnlineView['conn'], 'phase' | 'quick' | 'code'>): string | null {
   return conn.quick || conn.phase === 'failed' || conn.phase === 'idle' ? null : validCode(conn.code);
 }
