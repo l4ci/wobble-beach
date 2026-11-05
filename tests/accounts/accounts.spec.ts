@@ -249,7 +249,7 @@ for (const signedIn of [false, true]) {
         await expect(page.locator('#account-identity')).toHaveText(signedIn ? identity! : 'You are playing as a guest.');
         // A cookie refresh on reopening the screen must not erase the link error.
         await page.locator('#account-back').click();
-        await page.locator('#m-settings-account').click();
+        await account(page);
         await expect(page.locator('#account-status')).toHaveText(message);
         expect((await context.request.get(origin + '/api/account')).status()).toBe(signedIn ? 200 : 401);
         await confirmLink(page, await requestLink(page, 'rejection@example.test'));
