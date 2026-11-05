@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
+import { openReplayFixture } from './replay-viewer-helpers';
 import { finishAnimations, SCENARIOS } from './scenarios';
 
 async function boot(page: Page, hash = '', lang = 'de') {
@@ -166,4 +167,22 @@ test('URL navigation Leave and Stay accept native touch @mobile', async ({ page 
   await page.goBack();
   await page.locator('#navigation-confirm-leave').tap();
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+});
+
+
+test('URL navigation replay viewer Back disposes playback and Forward falls back to the library @desktop', async ({ page }) => {
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.evaluate(() => window.__tick(5));
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await openReplayFixture(page);
+  await expect(page).toHaveURL(/#\/replays\/view$/);
+  await page.goBack();
+  await expect(page.locator('#m-replays')).toBeVisible();
+  await expect(page).toHaveURL(/#\/replays$/);
+  await page.goForward();
+  await expect(page.locator('#m-replays')).toBeVisible();
+  await expect(page.locator('#m-replay-viewer')).not.toBeVisible();
+  await expect(page).toHaveURL(/#\/replays$/);
 });
