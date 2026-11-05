@@ -970,7 +970,7 @@ test('260 bounded rollback is visible through a profiled real WebRTC channel', a
 
 test('260 rendered free flight and local input stay responsive through short ordered bursts', async ({ browser }) => {
   test.setTimeout(90_000);
-  type FlightWindow = Window & { __flight: {
+  type FlightWindow = typeof window & { __flight: {
     sentNext: number;
     sentStart: boolean;
     rendered: { frame: number; x: number; y: number; at: number; blobX: number; predicted: number }[];
