@@ -27,7 +27,6 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
     return { radius: s.borderRadius, opacity: s.opacity, transition: s.transitionDuration, easing: s.transitionTimingFunction,
       fill: s.animationFillMode };
   });
-  console.log('AC-1/3', focused);
   expect.soft(focused.radius).toBe('20px');
   expect.soft(focused.opacity).toBe('1');
   expect.soft(focused.fill).toBe('backwards');
@@ -58,7 +57,6 @@ test('inventory swatches have separate 44px targets and taps reach their edges @
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   }));
-  console.log('AC-2', boxes);
   expect(boxes.length).toBeGreaterThan(1);
   for (const [i, box] of boxes.entries()) {
     expect.soft(box.width).toBeGreaterThanOrEqual(44); expect.soft(box.height).toBeGreaterThanOrEqual(44);
@@ -83,13 +81,11 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
     return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), inner: ring.getBoundingClientRect().height / 2 };
   });
   const chips = await page.locator('#pf-color .chip').evaluateAll(els => els.map(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height })));
-  console.log('AC-6/7 profile', profile, chips);
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
   expect(chips.length).toBeGreaterThan(0);
   for (const chip of chips) { expect.soft(chip.width).toBeGreaterThanOrEqual(44); expect.soft(chip.height).toBeGreaterThanOrEqual(44); }
   await page.click('#pf-back');
   const quick = await page.locator('.sub button').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
-  console.log('AC-7 quick', quick);
   for (const height of quick) expect.soft(height).toBeGreaterThanOrEqual(44);
   await page.click('#m-inv1');
   await page.click('[data-cat="body"]');
@@ -99,7 +95,6 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
     const s = getComputedStyle(el), buttons = [...el.querySelectorAll('button')].filter(b => !b.hidden);
     return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), heights: buttons.map(b => b.getBoundingClientRect().height) };
   });
-  console.log('AC-6/7 buybar', buybar);
   expect(buybar.heights.length).toBeGreaterThan(0);
   for (const height of buybar.heights) expect.soft(height).toBeGreaterThanOrEqual(44);
   expect.soft(buybar.radius).toBe(Math.max(...buybar.heights) / 2 + buybar.padding);
@@ -123,7 +118,6 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
     }
     return results;
   });
-  console.log('AC-8', animations);
   for (const id of ['m-pause', 'gameover', 'online-end']) {
     const buttons = animations.filter(a => a.id === id);
     expect(buttons.length).toBeGreaterThan(0);
@@ -146,7 +140,6 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
       ballFilter: getComputedStyle(ball).filter, shadowFilter: shadow.filter,
       shadowAnimation: shadow.animationName };
   });
-  console.log('AC-4/9/12', metrics);
   expect.soft(metrics.smoothing).toBe('antialiased');
   expect.soft(metrics.dock).toEqual(['24px', '24px']);
   expect.soft(metrics.ballFilter).toBe('none');
@@ -161,7 +154,6 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   if (!info.project.use.hasTouch) {
     await page.click('#settings-button');
     const stroke = await page.locator('.input-keyboard-icon').first().evaluate(el => getComputedStyle(el).strokeWidth);
-    console.log('AC-11', stroke);
     expect.soft(stroke).toBe('2px');
   }
 });
@@ -177,7 +169,6 @@ test('toast exit and touch feedback remain subtle and reduced motion hides the r
     return { toastY: new DOMMatrixReadOnly(s.transform).m42, duration: s.transitionDuration,
       scale: new DOMMatrixReadOnly(getComputedStyle(jump).transform).a };
   });
-  console.log('AC-14/15', metrics);
   expect.soft(metrics.toastY).toBe(-12);
   expect.soft(metrics.duration).toBe('0.15s, 0.15s');
   expect.soft(metrics.scale).toBeCloseTo(.96, 2);
