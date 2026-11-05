@@ -78,6 +78,8 @@ export interface OnlineView {
   readonly reconnectLeft: number;
   /** Whole seconds until the current pause automatically ends the match. */
   readonly pauseLeft: number;
+  /** Both sides are paused: the auto-end countdown is frozen at `pauseLeft`. */
+  readonly pauseHeld: boolean;
   /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
   readonly pauseBudgetLeft: readonly [number, number];
   readonly canEndPause: boolean;
@@ -213,7 +215,7 @@ export interface AccountView {
   readonly session: AccountSession | null;
   readonly pendingConfirmation: boolean;
   readonly busy: boolean;
-  readonly status: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
+  readonly status: 'idle' | 'sent' | 'error' | 'invalid-link' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
   readonly pendingDeletion?: boolean;
   readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
 }

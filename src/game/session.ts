@@ -93,7 +93,8 @@ export function resetPositions(app: AppState, rng: Rng): void { simResetPosition
 // Aufgelöste Farben (bei "Zufall" wird nur bei Spielstart neu gewürfelt, nie dieselbe Farbe für beide)
 export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
   const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
-  const choice = [s.playerColor, s.botColorChoice];
+  // Bot vs Bot: both bots roll at match start; the saved picks stay untouched (their pickers are hidden)
+  const choice = s.mode === 'bots' ? ['random', 'random'] : [s.playerColor, s.botColorChoice];
   const keys = Object.keys(COLORS) as ColorName[];
   for (let i = 0; i < 2; i++) {
     if (choice[i] !== 'random') { resolvedColor[i] = choice[i] as ColorName; continue; }

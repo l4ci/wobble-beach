@@ -7,7 +7,8 @@ export type RejectReason = 'version' | 'invalid';
 /** Why a side stopped sampling: it opened the pause menu, or the window lost focus. */
 export type PauseReason = 'menu' | 'focus';
 
-export interface PauseAccount { reason: PauseReason | null; used: number; elapsed: number; seq: number }
+/** `held` is the part of `elapsed` spent while both sides were paused: the auto-end countdown does not run then, the pause budget does. */
+export interface PauseAccount { reason: PauseReason | null; used: number; elapsed: number; held: number; seq: number }
 export interface PauseSnapshot { serial: number; rev: number; accounts: [PauseAccount, PauseAccount]; point: boolean }
 export interface PauseTerminal { id: number; winner: 0 | 1 | null; reason: 'forfeit' | 'scoreless' | 'simultaneous' }
 export type PauseWire = { match: number } & (

@@ -44,7 +44,7 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
         const a = tr.transformPoint({ x: x - m.actualBoundingBoxLeft, y: y - m.actualBoundingBoxAscent });
         const b = tr.transformPoint({ x: x + m.actualBoundingBoxRight, y: y + m.actualBoundingBoxDescent });
         const edge = this.lineWidth * Math.abs(tr.a) / 2;
-        window.__progress.ink.push({ text, score: this.font.startsWith('50px '), name: this.textBaseline === 'top' && y >= 53 && y <= 80, x: a.x - edge, y: a.y - edge, right: b.x + edge, bottom: b.y + edge });
+        window.__progress.ink.push({ text, score: /^(50|44)px /.test(this.font), name: this.textBaseline === 'top' && y >= 47 && y <= 80, x: a.x - edge, y: a.y - edge, right: b.x + edge, bottom: b.y + edge });
         fillText.call(this, text, x, y, ...rest);
       };
     }, { preset });
@@ -93,7 +93,9 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
         }
       }
       const glyphs = paints.ink.filter(p => p.text === '1' || p.text === '2');
-      for (let i = 0; i < history.length; i++) {
+      // #339: 1/2 digits (diamonds and name badges) only when both players share a color.
+      if (label !== 'equal-colors') expect(glyphs).toEqual([]);
+      for (let i = 0; i < (label === 'equal-colors' ? history.length : 0); i++) {
         const d = paints.diamonds[i], winner = history[i][0] > history[i][1] ? '1' : '2';
         expect(glyphs.some(p => p.text === winner && p.x > d.x && p.right < d.right && p.y > d.y && p.bottom < d.bottom)).toBe(true);
         // Painted white glyph and dark keyline remain distinguishable over either/equal player colors.

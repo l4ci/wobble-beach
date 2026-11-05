@@ -8,8 +8,8 @@ export function setDiamondLayout(count: number, cssScale: number, headroomCss = 
   return { radius: size / 2, pitch: size * 23 / 16, y: -size / 2 - 12 / cssScale, width: Math.max(0, count - 1) * size * 23 / 16 + size };
 }
 
-/** Canonical 1/2 glyphs and matching name badges make equal player colors unambiguous. */
-export function drawSetDiamonds(ctx: CanvasRenderingContext2D, slots: readonly (Side | null)[], colors: readonly [string, string], cssScale: number, headroomCss = Infinity): void {
+/** Digits (and the matching name badges) only disambiguate when both players share a color; otherwise the winner's fill is enough. */
+export function drawSetDiamonds(ctx: CanvasRenderingContext2D, slots: readonly (Side | null)[], colors: readonly [string, string], cssScale: number, headroomCss = Infinity, showDigits = true): void {
   const { radius, pitch, y } = setDiamondLayout(slots.length, cssScale, headroomCss);
   ctx.save();
   ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -20,7 +20,7 @@ export function drawSetDiamonds(ctx: CanvasRenderingContext2D, slots: readonly (
     if (winner !== null) { ctx.fillStyle = colors[winner]; ctx.fill(); }
     ctx.lineWidth = 2 / cssScale; ctx.strokeStyle = winner === null ? '#fff' : '#172e38'; ctx.stroke();
     // Unplayed sets remain empty; only confirmed winners carry a participant glyph.
-    if (winner !== null) {
+    if (winner !== null && showDigits) {
       ctx.lineWidth = 2 / cssScale; ctx.strokeStyle = '#172e38'; ctx.fillStyle = '#fff';
       ctx.strokeText(String(winner + 1), x, y); ctx.fillText(String(winner + 1), x, y);
     }

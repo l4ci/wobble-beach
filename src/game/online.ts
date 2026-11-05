@@ -165,6 +165,7 @@ export function checkDeadlines(app: AppState): void {
   if (o.control) {
     o.canEndPause = o.control.canEnd;
     o.pauseLeft = o.control.left;
+    o.pauseHeld = o.control.held;
     o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number];
   }
   if (o.reconnectSince !== null) {

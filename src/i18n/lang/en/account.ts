@@ -13,6 +13,7 @@ export const enAccount = {
   "account.busy": "Please wait …",
   "account.sent": "Link requested. Check your email inbox.",
   "account.error": "That did not work. Try again or request a new link.",
+  "account.invalid-link": "This sign-in link has expired or was already used. Request a new link.",
   "account.unavailable": "The account service is currently unavailable. You can keep playing as a guest.",
   "account.rate-limited": "Too many attempts. Please wait a little and try again.",
   "account.save.title": "Shared save",
