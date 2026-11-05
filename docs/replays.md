@@ -13,3 +13,23 @@ Der Puristen-Modus blendet den Button aus; die Aufzeichnung läuft weiter. Zurü
 ## Online-Duelle
 
 Ein regulär beendetes Online-Duell wird auf beiden Geräten gespeichert, sobald die letzten Prüfsummen übereinstimmen. Beide Aufzeichnungen enthalten dieselben bestätigten Eingaben, Namen, Outfits und Ballauswahl. Aufgabe, Verbindungsabbruch, Verlassen oder eine abweichende Prüfsumme erzeugen kein Replay.
+
+## Ansehen und löschen
+
+**Abspielen** öffnet das Match mit Spielfeld, Figuren und Ergebnisanzeige. Die Zeitleiste springt zur gewählten Stelle und markiert erzielte Punkte. Die Tasten für Rückwärts und Vorwärts springen jeweils fünf Sekunden; gedrückt halten spult fortlaufend. Leertaste pausiert oder startet, Pfeiltasten springen, Pos1 und Ende wechseln zum Anfang oder Ende. Replays verändern keine Statistiken, Serien, XP oder Erfolge.
+
+Vor der Wiedergabe simuliert der Client das Match erneut und vergleicht die abschließende Prüfsumme. Ein abweichendes oder beschädigtes Replay erscheint als **Nicht abspielbar** und bleibt löschbar. Eine andere Build-Version allein verhindert die Wiedergabe nicht.
+
+**Löschen** verlangt eine Bestätigung. Bei Kontoreplays wird die Serverkopie entfernt; scheitert das, bleibt der Eintrag sichtbar.
+
+## Kontoreplays
+
+Ein angemeldetes Konto hält bis zu 20 Replays. Fehlgeschlagene Konto-Uploads bleiben lokal erhalten und werden beim nächsten Matchende oder Listenaufruf erneut versucht; bis dahin können sie das normale Geräte-Limit überschreiten. Ohne erreichbaren Kontodienst zeigt die Liste die lokalen Einträge mit einem Offline-Hinweis. Nach dem Abmelden erscheint wieder die lokale Liste. Siehe auch [Konto und Replay-API](accounts.md#replay-api).
+
+## Teilen
+
+**Teilen** an einem abspielbaren Listeneintrag erstellt eine eigene öffentliche Kopie und legt `https://wobble-beach.gg/#replay=<shareId>` in die Zwischenablage. Dafür muss der Cloud-Dienst eingerichtet und ein Geräteschlüssel vorhanden sein. Die Meldung bestätigt das Kopieren. Größere Dokumente als 512 KiB JSON werden mit **Zu groß zum Teilen** abgelehnt. Nach zehn Share-Requests pro Gerät und Stunde folgt **Bitte versuche es später erneut**. Bei einem Netzwerk- oder Zwischenablagefehler erscheint eine Fehlermeldung.
+
+Jeder mit dem Link kann die Kopie ohne Anmeldung ansehen. Der Browser entfernt das Token aus der Adresszeile, lädt und prüft das Replay und startet den Viewer. Das funktioniert auch beim Öffnen eines Links im bereits laufenden Spiel. Unbekannte, abgelaufene oder nicht mehr verifizierbare Links melden **Replay nicht mehr verfügbar** und führen ins Hauptmenü.
+
+Eine Freigabe läuft 30 Tage nach ihrer Erstellung ab. Das Löschen des Geräte- oder Kontoreplays und eine Kontolöschung entfernen die geteilte Kopie nicht vorzeitig. Namen und Aussehen des aufgezeichneten Matches sind Teil der öffentlichen Kopie.

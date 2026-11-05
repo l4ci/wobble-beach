@@ -3,7 +3,7 @@ import { CUSTOM_DEFAULT } from '../config/rules';
 import { checksumMatch } from '../sim/checksum';
 import { replayMatch } from '../sim/replay';
 import { decodeReplay, validateReplayDoc, type ReplayDoc, type ReplayVerdict } from '../storage/replay-codec';
-import type { ReplayCloudPort, ReplayIdentity } from './replay-cloud';
+import { ReplayRequestError, type ReplayCloudPort, type ReplayIdentity } from './replay-cloud';
 import type { ReplayStore } from '../storage/replay-store';
 
 /** Match completion is the only recording entry point; listing never mutates match or profile state. */
@@ -83,6 +83,24 @@ export class ReplayService {
         return this.store.remove(id);
       } catch { return false; }
     });
+  }
+
+  async share(id: string): Promise<string> {
+    const doc = this.list().find(doc => doc.id === id);
+    if (!doc || !this.cloud || this.verify(doc) !== 'ok') throw new Error('replay unavailable');
+    const shareId = await this.cloud.share(doc);
+    return `https://wobble-beach.gg/#replay=${encodeURIComponent(shareId)}`;
+  }
+
+  async openShared(shareId: string): Promise<ReplayDoc | 'gone'> {
+    if (!shareId || !this.cloud) return 'gone';
+    try {
+      const doc = await this.cloud.loadShared(shareId);
+      return validateReplayDoc(doc) && this.verify(doc) === 'ok' ? doc : 'gone';
+    } catch (error) {
+      if (error instanceof ReplayRequestError && error.status === 404) return 'gone';
+      throw error;
+    }
   }
 
   /**
