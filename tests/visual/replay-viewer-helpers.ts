@@ -1,0 +1,15 @@
+import type { Page } from '@playwright/test';
+import { replayFixture } from '../support/replay-fixture';
+import { ReplayStore } from '../../src/storage/replay-store';
+
+export async function openReplayFixture(page: Page): Promise<void> {
+  const { doc } = replayFixture();
+  const values = new Map<string, string>();
+  const store = new ReplayStore({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
+  if (!store.save(doc)) throw new Error('fixture refused');
+  await page.evaluate(entries => { for (const [key, value] of entries) localStorage.setItem(key, value); }, [...values]);
+  await page.locator('#m-replays1').click();
+  await page.locator('[data-replay-open]').click();
+  // Each chunk yields to a browser frame; advance one frame per microtask turn in the frozen clock.
+  await page.evaluate(async () => { for (let n = 0; n < 30; n++) { window.__tick(1); await Promise.resolve(); } });
+}

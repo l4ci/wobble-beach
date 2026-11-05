@@ -2,6 +2,14 @@ import type { deScreens } from '../de/screens';
 import type { Msg } from '../../types';
 
 export const enScreens = {
+  'screens.replayViewer.failed': 'Could not open this replay.',
+  'screens.replayViewer.title': 'Replay',
+  'screens.replayViewer.play': 'Play',
+  'screens.replayViewer.pause': 'Pause',
+  'screens.replayViewer.backward': '−5 s',
+  'screens.replayViewer.forward': '+5 s',
+  'screens.replayViewer.timeline': 'Match timeline',
+  'screens.replayViewer.loading': 'Loading replay …',
   // ----- shared -----
   'screens.common.back': 'Back',
   'screens.common.yourGold': 'Your gold',
