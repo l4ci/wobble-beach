@@ -7,6 +7,8 @@ import { fakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
+import { isConnectFailureReport } from '../../../packages/shared';
+import type { ConnectDiagnostics } from '../../../src/net/connect-diagnostics';
 
 const diagnostics = { servers: { stun: 1, turn: 1, source: 'api' as const }, ice: [{ state: 'checking', atMs: 2 }, { state: 'failed', atMs: 10 }],
   gathering: [{ state: 'complete', atMs: 3 }], local: ['mdns', 'srflx', 'mdns'] as const, remote: ['host'] as const };
@@ -24,8 +26,77 @@ beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('fetch', vi.fn().mockResolv
   vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 Firefox/130.0 identifying-device-details' }); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const flush = () => vi.advanceTimersByTimeAsync(0);
+/** This is the production validator used by the HTTP endpoint, applied to actual public-workflow output. */
+function emittedReport(index = 0) {
+  const body: unknown = JSON.parse(vi.mocked(fetch).mock.calls[index][1]!.body as string);
+  expect(isConnectFailureReport(body)).toBe(true);
+  if (!isConnectFailureReport(body)) throw new Error('Client emitted an invalid report');
+  return body;
+}
 
 describe('anonymous failure reporting', () => {
+  it.each(['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full'] as const)(
+    'emits an accepted transport %s report without optional diagnostics', async reason => {
+      const t = setup(); t.svc.join('ABCD'); t.reject(new ConnectError(reason)); await flush();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(emittedReport().reason).toBe(reason);
+      expect(emittedReport()).not.toHaveProperty('iceServers');
+      t.svc.leave();
+    });
+
+  it.each([new Error('192.0.2.1 credential=secret'),
+    Object.assign(new ConnectError('timeout'), { reason: '192.0.2.1 credential=secret' })])(
+    'bounds unclassified transport errors at runtime (%s)', async error => {
+      const t = setup(); t.svc.join('ABCD'); t.reject(error); await flush();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(emittedReport().reason).toBe('transport-error');
+      expect(vi.mocked(fetch).mock.calls[0][1]!.body).not.toContain('192.0.2.1');
+      t.svc.leave();
+    });
+
+  it('emits the maximal ICE summary and clamps elapsed time through the shared seam', async () => {
+    const d: ConnectDiagnostics = { servers: { stun: 1000, turn: 0, source: 'fallback' },
+      ice: ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed'].map(state => ({ state, atMs: 0 })),
+      gathering: ['new', 'gathering', 'complete'].map(state => ({ state, atMs: 0 })),
+      local: [...Array(100).fill('relay'), 'host', 'srflx', 'prflx', 'mdns', 'unknown'],
+      remote: [...Array(100).fill('relay'), 'host', 'srflx', 'prflx', 'mdns', 'unknown'] };
+    const t = setup(); t.svc.join('ABCD'); vi.setSystemTime(Date.now() + 100_000_000);
+    t.reject(new ConnectError('ice-failed', d)); await flush();
+    const report = emittedReport();
+    expect(report.elapsedMs).toBe(86_400_000);
+    expect(report.iceServers).toBe('stun x99, turn unavailable (fallback); relay local 99, remote 99');
+    expect(report.iceServers).toHaveLength(64);
+    expect(new TextEncoder().encode(vi.mocked(fetch).mock.calls[0][1]!.body as string).length).toBeLessThanOrEqual(1024);
+    t.svc.leave();
+  });
+
+  it.each(['closed', 'timeout'] as const)('emits an accepted handshake %s report', async reason => {
+    const t = setup(); t.svc.quick(); t.attempts[0].opts.quick!.onSeat('host', 'ABCD');
+    let drop = () => {};
+    t.attempts[0].resolve({ channel: handChannel(), pairType: async () => 'host',
+      onClose: cb => { drop = cb; return () => {}; }, close() {} });
+    await flush();
+    if (reason === 'closed') drop(); else await vi.advanceTimersByTimeAsync(15_000);
+    await flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(emittedReport().reason).toBe(`handshake-${reason}`);
+    t.svc.leave();
+  });
+
+  it('projects hostile runtime diagnostics without addresses, credentials or identifiers', async () => {
+    const secret = '192.0.2.1 credential=secret room=ABCD profile=device-id';
+    const hostile = { servers: { stun: Number.NaN, turn: -5, source: secret },
+      ice: [{ state: secret, atMs: 0 }, { state: 'failed', atMs: 1 }], gathering: [{ state: secret, atMs: 0 }],
+      local: [secret, 'relay', 'relay'], remote: [secret, 'host'], credential: secret } as unknown as ConnectDiagnostics;
+    const t = setup(); t.svc.join('ABCD'); t.reject(new ConnectError('ice-failed', hostile)); await flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const body = vi.mocked(fetch).mock.calls[0][1]!.body as string;
+    expect(body).not.toContain(secret);
+    expect(emittedReport()).toMatchObject({ ice: ['failed'], gathering: [], local: ['relay'], remote: ['host'],
+      iceServers: 'stun x0, turn unavailable (fallback); relay local 2, remote 0' });
+    t.svc.leave();
+  });
+
   it('sends one bounded credential-free report with coarse diagnostics and preserves the failure UI', async () => {
     const t = setup(); t.svc.join('ABCD'); await vi.advanceTimersByTimeAsync(15_000);
     t.reject(new ConnectError('ice-failed', { ...diagnostics, local: [...diagnostics.local], remote: [...diagnostics.remote] }));
@@ -33,9 +104,9 @@ describe('anonymous failure reporting', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = vi.mocked(fetch).mock.calls[0];
     expect(url).toBe('https://beach.test/api/connect-failures');
-    expect(init).toMatchObject({ method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' } });
-    expect(JSON.parse(init!.body as string)).toEqual({ reason: 'ice-failed', role: 'guest', elapsedMs: 15000,
-      ice: ['checking', 'failed'], gathering: ['complete'], local: ['mdns', 'srflx'], remote: ['host'], build: '012345abcdef', browser: 'firefox', iceServers: 'stun x1, turn x1 (api); relay local 0, remote 0' });
+    expect(init).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' } });
+    expect(emittedReport()).toMatchObject({ elapsedMs: 15000,
+      ice: ['checking', 'failed'], gathering: ['complete'], local: ['mdns', 'srflx'], remote: ['host'], iceServers: 'stun x1, turn x1 (api); relay local 0, remote 0' });
     expect(new TextEncoder().encode(init!.body as string).length).toBeLessThanOrEqual(1024);
     expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
     t.svc.leave(); await flush(); expect(fetch).toHaveBeenCalledTimes(1);
@@ -64,12 +135,22 @@ describe('anonymous failure reporting', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('reports only the current attempt when a replaced connection rejects late', async () => {
+    const t = setup(); t.svc.join('ABCD'); t.svc.join('EFGH');
+    t.attempts[0].reject(new ConnectError('ice-failed')); await flush();
+    expect(fetch).not.toHaveBeenCalled();
+    t.reject(new ConnectError('timeout')); await flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(emittedReport().reason).toBe('timeout');
+    t.svc.leave();
+  });
+
   it('reports each failed quick pairing once and excludes an empty queue', async () => {
     const t = setup(); t.svc.quick();
     t.attempts[0].opts.quick!.onSeat('host', 'ABCD');
     t.reject(new ConnectError('ice-failed')); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string).role).toBe('quick');
+    expect(emittedReport().role).toBe('quick');
     expect(t.attempts).toHaveLength(2);
     t.reject(new ConnectError('signaling-closed')); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -80,19 +161,19 @@ describe('anonymous failure reporting', () => {
     const t = setup(); t.svc.host({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } });
     t.reject(new ConnectError('timeout')); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string).role).toBe('host');
+    expect(emittedReport().role).toBe('host');
     t.svc.leave();
   });
 
-  it('reports handshake rejection once even when resource teardown closes the channel', async () => {
+  it.each(['version', 'invalid'] as const)('reports handshake %s rejection once even when resource teardown closes the channel', async reason => {
     const t = setup(); t.svc.join('ABCD');
     const channel = handChannel();
     let closeListener = () => {};
     t.attempts[0].resolve({ channel, pairType: async () => 'host', onClose: cb => { closeListener = cb; return () => {}; }, close: () => closeListener() });
-    await flush(); channel.deliver({ t: 'reject', reason: 'version' }); await flush();
+    await flush(); channel.deliver({ t: 'reject', reason }); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)).toMatchObject({ reason: 'handshake-version', ice: [], gathering: [], local: [], remote: [] });
-    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'version' });
+    expect(emittedReport()).toMatchObject({ reason: `handshake-${reason}`, ice: [], gathering: [], local: [], remote: [] });
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: reason === 'version' ? 'version' : 'other' });
     t.svc.leave();
   });
 
@@ -118,7 +199,7 @@ describe('anonymous failure reporting', () => {
     vi.stubGlobal('navigator', { userAgent });
     const t = setup('private-device-id'); t.svc.join('ABCD'); t.reject(new ConnectError('timeout')); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)).toMatchObject({ browser, build: 'unknown' });
+    expect(emittedReport()).toMatchObject({ browser, build: 'unknown' });
     t.svc.leave();
   });
 
@@ -126,7 +207,7 @@ describe('anonymous failure reporting', () => {
     const t = setup(); t.svc.join('ABCD');
     t.reject(Object.assign(new HandshakeError('invalid'), { reason: '192.0.2.1 private-room-and-device' })); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string).reason).toBe('handshake-error');
+    expect(emittedReport().reason).toBe('handshake-error');
     expect(vi.mocked(fetch).mock.calls[0][1]!.body).not.toContain('192.0.2.1');
     t.svc.leave();
   });

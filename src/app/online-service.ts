@@ -13,6 +13,9 @@ import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
 import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
+import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
+  CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
+  isConnectFailureReport, type ConnectFailureReport } from '../net/connect-failure-protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
@@ -140,7 +143,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const closeSignaling = (): void => { sig?.close(); sig = null; sigState = 'dead'; };
   /** Bumped by every reset: a late promise of an earlier attempt sees it is not current and does nothing. */
   let gen = 0;
-  let attempt: { gen: number; started: number; role: 'host' | 'guest' | 'quick'; stage: 'transport' | 'handshake'; finished: boolean } | null = null;
+  let attempt: { gen: number; started: number; role: ConnectFailureReport['role']; stage: 'transport' | 'handshake'; finished: boolean } | null = null;
 
   /** Best effort only: never serialize an exception, candidate string, room, profile or full user agent. */
   function reportFailure(e: unknown): void {
@@ -150,22 +153,22 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (e instanceof QuickUnanswered || (searching && e instanceof ConnectError && e.reason === 'signaling-closed' && !paired)) return;
     try {
       const diag = e instanceof ConnectError ? e.diagnostics : undefined;
-      const names = (seen: readonly string[], allowed: readonly string[]) => [...new Set(seen.filter(s => allowed.includes(s)))];
-      const types = ['host', 'srflx', 'prflx', 'relay', 'mdns', 'unknown'];
-      const transportReasons = ['timeout', 'ice-failed', 'not-found', 'full', 'signaling-closed', 'peer-left', 'queue-full'];
-      const reason = e instanceof HandshakeError ? `handshake-${['version', 'invalid', 'closed'].includes(e.reason) ? e.reason : 'error'}`
-        : e instanceof ConnectError && transportReasons.includes(e.reason) ? (a.stage === 'handshake' && e.reason === 'timeout' ? 'handshake-timeout' : e.reason)
+      const names = <T extends string>(seen: readonly string[], allowed: readonly T[]) => [...new Set(seen.filter(s => isConnectReportValue(s, allowed)))];
+      const reason: ConnectFailureReport['reason'] = e instanceof HandshakeError ? `handshake-${isConnectReportValue(e.reason, CONNECT_HANDSHAKE_REASONS) ? e.reason : 'error'}`
+        : e instanceof ConnectError && isConnectReportValue(e.reason, CONNECT_TRANSPORT_REASONS) ? (a.stage === 'handshake' && e.reason === 'timeout' ? 'handshake-timeout' : e.reason)
         : `${a.stage}-error`;
       const ua = globalThis.navigator?.userAgent ?? '';
       const browser = /Firefox|FxiOS/i.test(ua) ? 'firefox' : /Chrome|Chromium|CriOS|Edg|OPR/i.test(ua) ? 'chromium' : /Safari/i.test(ua) ? 'safari' : 'other';
       const build = d.build(), elapsed = d.now() - a.started;
-      const body = JSON.stringify({ reason, role: a.role,
-        elapsedMs: Number.isFinite(elapsed) ? Math.max(0, Math.min(86_400_000, Math.round(elapsed))) : 0,
-        ice: names(diag?.ice.map(s => s.state) ?? [], ['new', 'checking', 'connected', 'completed', 'disconnected', 'failed', 'closed']),
-        gathering: names(diag?.gathering.map(s => s.state) ?? [], ['new', 'gathering', 'complete']),
-        local: names(diag?.local ?? [], types), remote: names(diag?.remote ?? [], types),
-        build: /^[a-f0-9]{12}$/.test(build) ? build : 'unknown', browser,
-        ...(diag ? { iceServers: iceServersReport(diag) } : {}) });
+      const report: ConnectFailureReport = { reason, role: a.role,
+        elapsedMs: Number.isFinite(elapsed) ? Math.max(0, Math.min(CONNECT_FAILURE_MAX_MS, Math.round(elapsed))) : 0,
+        ice: names(diag?.ice.map(s => s.state) ?? [], CONNECT_ICE_STATES),
+        gathering: names(diag?.gathering.map(s => s.state) ?? [], CONNECT_GATHERING_STATES),
+        local: names(diag?.local ?? [], CONNECT_CANDIDATE_TYPES), remote: names(diag?.remote ?? [], CONNECT_CANDIDATE_TYPES),
+        build: isConnectReportBuild(build) ? build : 'unknown', browser,
+        ...(diag ? { iceServers: iceServersReport(diag) } : {}) };
+      if (!isConnectFailureReport(report)) return;
+      const body = JSON.stringify(report);
       const url = new URL('connect-failures', d.signalUrl);
       if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
