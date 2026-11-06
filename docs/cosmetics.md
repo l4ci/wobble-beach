@@ -6,6 +6,8 @@
 
 Die Umkleide enthält die Kategorie **Bälle**. Der Wobble-Beach-Logo-Ball ist kostenlos und bei neuen Profilen ausgerüstet. Alle anderen vorhandenen Bälle kosten jeweils 100 Gold, auch der weiße Ball. Es gibt keine Levelanforderung. Eine gesperrte Kachel öffnet die Kaufleiste; erst ein erfolgreicher Kauf erlaubt das Ausrüsten. Die markierte Kachel zeigt die gespeicherte Auswahl. Die Vorschau verändert weder Besitz noch Ausrüstung.
 
+Im Hauptmenü liegt der ausgerüstete Ball auf dem Sand. In der Umkleide liegt er links neben der Figur; alle Kategorien zeigen dieselbe vollständige Szene. Auch noch nicht gekaufte Bälle lassen sich dort ansehen. „Nein“, ein Kategoriewechsel oder Zurück verwirft die Vorschau. Kaufen und Nein stehen am unteren Bildschirmrand, Zurück oben links.
+
 Jedes Profil hat genau einen ausgerüsteten Ball. Die früheren Ballwähler im Profil und in der Matchvorbereitung sowie die Zufallsauswahl entfallen. Die Ballgröße in benutzerdefinierten Spielregeln bleibt eine separate Einstellung.
 
 Beim Start eines Matches werden die Bälle beider Teilnehmer übernommen. Angezeigt wird der Ball des aufschlagenden Spielers; er wechselt mit dem Aufschlagrecht nach der Punktvergabe. Berührungen des Gegners ändern ihn nicht. Gäste und Bots ohne Profil verwenden den Logo-Ball. Online sehen beide Seiten dieselbe Zuordnung. Ball-Skins verändern weder Flugbahn noch Kollisionsgröße oder Spielregeln.

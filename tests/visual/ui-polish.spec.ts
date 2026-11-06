@@ -91,13 +91,18 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
   await page.click('[data-cat="body"]');
   await page.click('.inv-main[data-part="vampirecape"]');
   await expect(page.locator('.inv-buybar')).toBeVisible();
-  const buybar = await page.locator('.inv-buybar').evaluate(el => {
-    const s = getComputedStyle(el), buttons = [...el.querySelectorAll('button')].filter(b => !b.hidden);
-    return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), heights: buttons.map(b => b.getBoundingClientRect().height) };
-  });
-  expect(buybar.heights.length).toBeGreaterThan(0);
-  for (const height of buybar.heights) expect.soft(height).toBeGreaterThanOrEqual(44);
-  expect.soft(buybar.radius).toBe(Math.max(...buybar.heights) / 2 + buybar.padding);
+  const buyButtons = await page.locator('.inv-buybar').evaluate(el =>
+    [...el.querySelectorAll('button')].filter(b => !b.hidden).map(b => ({
+      height: b.getBoundingClientRect().height,
+      radius: parseFloat(getComputedStyle(b).borderRadius),
+    })),
+  );
+  expect(buyButtons.length).toBeGreaterThan(0);
+  // The purchase row is a docked footer; its controls retain pill shapes.
+  for (const button of buyButtons) {
+    expect.soft(button.height).toBeGreaterThanOrEqual(44);
+    expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2);
+  }
 });
 
 test('repeat overlays settle within 150ms without overshoot; hero remains staged @desktop @mobile', async ({ page }) => {

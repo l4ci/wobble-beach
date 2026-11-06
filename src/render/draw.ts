@@ -7,6 +7,7 @@ import type { Daytime } from '../data/daytime';
 import { drawBackground } from './background';
 import type { BallStyle } from './ball-styles';
 import { drawBall } from './ball';
+import type { MenuBall } from './menu-ball';
 import { drawBlob } from './blob';
 import { daytimeLook } from './daytime';
 import { drawSandGimmicks } from './gimmicks';
@@ -26,6 +27,7 @@ export interface Scene extends HudScene {
   faces: [FaceKind, FaceKind]; skins: [Skin, Skin];
   /** Tageszeit des Satzes (Mittag im Menü). */
   daytime: Daytime;
+  menuBall?: MenuBall;
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
@@ -69,6 +71,16 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     ctx.globalAlpha = 1;
   }
   if (!menuScene) drawBall(ctx, ball, rules.ballR, shadow, scene.ballStyle);
+  else if (scene.menuBall) {
+    const prop = scene.menuBall;
+    ctx.save();
+    if (prop.transform) {
+      const { s, ox, oy } = prop.transform;
+      ctx.setTransform(view.dpr * s, 0, 0, view.dpr * s, ox * view.dpr, oy * view.dpr);
+    }
+    drawBall(ctx, prop.ball, prop.radius, shadow, prop.style, prop.ground);
+    ctx.restore();
+  }
   if (ballBehind) drawNet(ctx, shadow, true);
   for (const c of confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);

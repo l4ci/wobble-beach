@@ -10,7 +10,7 @@ import type { Gimmick } from '../fx/gimmicks';
 import type { FxState } from '../fx/state';
 import type { Rng } from '../sim/rng';
 import { naturalAnchor } from '../render/view';
-import { setCameraTarget, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type WardrobeFocus } from '../game/camera';
+import { setCameraTarget, retargetWardrobe, wardrobeTarget, WARDROBE_HEAD_ABOVE_GROUND, WARDROBE_TWEEN_MS, type Camera, type CameraState, type WardrobeFocus, type WardrobeViewport } from '../game/camera';
 
 /** Was Klicks in die Szene brauchen. Alles Lesende ist ein Live-Objekt oder Thunk; die Sim bleibt unberührt. */
 export interface SceneInteractionDeps {
@@ -65,10 +65,11 @@ export interface WardrobeCameraDeps {
   isPortrait(): boolean;
   isCompact(): boolean;
   reducedMotion(): boolean;
+  layout?(): WardrobeViewport;
 }
 
 export interface WardrobeCamera {
-  /** Umkleide-Kamera ein/aus: Fokus auf Kopf oder Körper von Blob 0. Aus = zurück zum natürlichen Bild (Tween). */
+  /** Umkleide-Kamera ein/aus: vollständige Figur und Ball. Aus = zurück zum natürlichen Bild (Tween). */
   focus(on: boolean, focus?: WardrobeFocus): void;
   /** Rotation bei offener Umkleide: Ziel aus der neuen Ausrichtung ableiten statt das alte zu behalten. */
   reorient(): void;
@@ -82,10 +83,10 @@ export function createWardrobeCamera(d: WardrobeCameraDeps): WardrobeCamera {
       focus = nextFocus;
       const cam = d.camera, x = d.blobX();
       const natural: Camera = { x, y: headY, zoom: 1, ...naturalAnchor(x, headY) };
-      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact()) : natural;
+      const to = on ? wardrobeTarget(d.isPortrait(), x, headY, focus, d.isCompact(), d.layout?.()) : natural;
       if (Object.keys(to).every(key => to[key as keyof Camera] === cam.to[key as keyof Camera])) return;
       setCameraTarget(cam, to, d.reducedMotion() ? 0 : WARDROBE_TWEEN_MS, cam.cur.zoom === 1 ? natural : cam.cur);
     },
-    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus, d.isCompact()); },
+    reorient() { retargetWardrobe(d.camera, d.isPortrait(), d.blobX(), headY, focus, d.isCompact(), d.layout?.()); },
   };
 }

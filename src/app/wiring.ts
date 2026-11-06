@@ -1,3 +1,4 @@
+import { createMenuSceneLayout } from './menu-scene-layout';
 import { fetchIceServers } from './ice-config';
 import { bindReplayLinks } from './replay-links';
 import { ReplayCloud } from './replay-cloud';
@@ -260,7 +261,8 @@ export function wire(): Wired {
     navigation?.schedule();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
-  const wardrobe = createWardrobeCamera({ camera: S.camera, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
+  const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
   const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
   const setPurist = createSetPurist({
@@ -451,6 +453,7 @@ export function wire(): Wired {
     renderMatchStatus: () => matchStatus.render(),
     renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },
     onboardingColor: () => onboarding.previewColor,
+    menuBallPreview: () => inventory.previewBall, menuBallPlacement: menuSceneLayout.ball,
     app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
@@ -459,7 +462,7 @@ export function wire(): Wired {
       tiltHud.update(wanted && !menu.menuOpen(), inputApi.tilt.permission() === 'needed');
     },
   });
-  attachViewport(createResizeHandler({ resizeCanvas: () => resize(canvas()), visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
+  attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); menuSceneLayout.invalidate(); }, visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
   const routes = createScreenRoutes({
     session: S, router, menu, profile: profileScreen, settings: settingsScreen, settingsUi,
     selectMode: mode => modeSelect.select(mode, false),

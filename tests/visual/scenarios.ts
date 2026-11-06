@@ -84,6 +84,12 @@ const click = async (page: Page, sel: string) => {
   await page.locator(sel).click();
 };
 
+const settleMenuScene = async (page: Page) => {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await finishAnimations(page);
+  await tick(page, 25);
+};
+
 const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
@@ -189,13 +195,13 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
-  { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
-  { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: async () => {} },
+  { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'profile-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
-  { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: async () => {} },
+  { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'profile-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
   // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
-  { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async () => {} },
+  { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
   { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
   { name: 'profile-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openProfileTab(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
@@ -249,7 +255,7 @@ export const SCENARIOS: Scenario[] = [
     preset: 'playerDonut',
     viewport: 'desktop',
     compare: 'ref',
-    run: async (page) => { await click(page, '#m-inv1'); await tick(page, 25); await click(page, '[data-cat="ball"]'); await tick(page, 2); },
+    run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-cat="ball"]'); await tick(page, 2); },
   },
   {
     name: 'play-ball-donut',
@@ -600,29 +606,54 @@ export const SCENARIOS: Scenario[] = [
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 25);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
+      await settleMenuScene(page);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'mobile' ? 'inventory-hats-mobile' : 'inventory-hats', preset: 'playerHats', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 25);
+      await settleMenuScene(page);
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: `inventory-body-${viewport}`, preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 25);
+      await settleMenuScene(page);
       await click(page, '[data-cat="body"]');
-      await tick(page, 25);
+      await settleMenuScene(page);
       await click(page, '.inv-main[data-part="vampirecape"]');
       await tick(page, 2);
     },
   })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `inventory-ball-preview-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    run: async page => {
+      await click(page, '#m-inv1'); await settleMenuScene(page);
+      await click(page, '[data-cat="ball"]');
+      await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
+    },
+  })),
+  { name: 'inventory-compact-landscape', preset: 'playerHats', viewport: 'desktop', compare: 'ref', run: async page => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await click(page, '#m-inv1'); await settleMenuScene(page);
+    await click(page, '[data-cat="ball"]');
+    await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
+  } },
+  { name: 'main-menu-small-portrait', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
+  } },
+  { name: 'main-menu-compact-landscape', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
+  } },
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
   { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
-  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
+  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];
