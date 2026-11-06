@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
-type ClockWindow = Window & { __peerWire: { sent: number; received: number; open(): boolean } };
+declare global {
+  interface Window { __peerWire: { sent: number; received: number; open(): boolean } }
+}
 
 /** Install before navigation; observe native RTC delivery without replacing the transport. */
 export async function installPeerClock(page: Page): Promise<void> {
@@ -8,7 +10,7 @@ export async function installPeerClock(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const channels = new Set<RTCDataChannel>();
     const wire = { sent: 0, received: 0, open: () => [...channels].some(c => c.readyState === 'open') };
-    (window as ClockWindow).__peerWire = wire;
+    window.__peerWire = wire;
     const send = RTCDataChannel.prototype.send;
     RTCDataChannel.prototype.send = function(data) {
       Reflect.apply(send, this, [data]);
@@ -34,7 +36,7 @@ export const freezePeers = (pages: Page[]) => Promise.all(pages.map(async p =>
 export async function settlePeerDelivery(pages: Page[]): Promise<void> {
   await expect.poll(async () => {
     const wire = await Promise.all(pages.map(p => p.evaluate(() => {
-      const w = (window as ClockWindow).__peerWire;
+      const w = window.__peerWire;
       return { sent: w.sent, received: w.received, open: w.open() };
     })));
     // Pairing and intentional disconnected-end checks can have no live channel.
