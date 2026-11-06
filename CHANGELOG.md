@@ -1,5 +1,57 @@
 # Changelog
 
+## v0.7.0 — 2026-11-06
+
+Replays mit Wiedergabe, Teilen und Konto-Speicher, Ballskins im Shop, Siegesserie-Bonus und Saison-Kulisse am Strand.
+
+### Neu
+
+- Replays: Beendete Bot-, Zweispieler-, Turnier- und Online-Matches werden aufgezeichnet. Das Replay-Menü zeigt die letzten 5 lokalen Aufzeichnungen, bei Turnieren mit Runde und Spielnummer. Die Wiedergabe läuft im echten Spielfeld mit Play/Pause, 5-Sekunden-Sprüngen, Vorspulen und einer Zeitleiste mit farbigen Punktmarken. Ein Replay lässt sich löschen. Lässt es sich nicht mehr abspielen, steht ein Hinweis da.
+- Replays im Konto und per Link: Wer angemeldet ist, behält bis zu 20 Replays im Konto und sieht sie auf jedem Gerät. Fehlgeschlagene Uploads werden später wiederholt. „Teilen“ erzeugt einen öffentlichen Link, der nach 30 Tagen abläuft und ohne Anmeldung abspielbar ist.
+- Ballskins kosten jetzt Gold: Das Logo ist kostenlos und Standard, jeder andere Ball kostet 100 Gold und liegt danach im Inventar. Im Spiel erscheint bei jedem Aufschlag der Ball des aufschlagenden Spielers, auch online. Bisher gewählte Bälle bleiben erhalten; die frühere Zufallswahl wird zum Logo-Ball.
+- Siegesserie: Bot- und Online-Siege zählen als Serie. Ab dem zweiten Sieg in Folge steigen XP und Gold von 1,2-fach bis 2,0-fach ab Sieg 10. Eine Niederlage setzt die Serie zurück. Die Endkarten zeigen Serie und Bonus.
+- Saison-Kulisse am Strand: Kürbisse zu Halloween, Weihnachtsmann mit Rentieren, Osterhase, Schneemann, Feuerwerk und weitere Gäste, nach dem Datum des Geräts. Sie sind reine Deko und ändern nichts am Spiel.
+- Spielerbeschriftung: Menschen erscheinen mit Landesflagge und Level, z. B. „🇩🇪 Name (Lv 4)“, Bots mit Roboter und Schwierigkeit, z. B. „🤖 Name (Schwer)“. Das gilt im HUD, im Match-Setup und in der Online-Lobby.
+- Neue Erfolge: „Screensaver“ für Bot-gegen-Bot-Zuschauen (10, 30 und 60 Minuten) und „5 Freunde über deinen Link beigetreten“.
+- Das Konto sitzt im Hauptmenü-Dock neben den Erfolgen. Gäste ab Level 2 oder mit einem beendeten Match erhalten einmal am Tag einen kurzen Hinweis, ihren Fortschritt mit einem Konto zu sichern.
+- Sprach-URLs und echte Adressen: Die Seite hat eigene Startseiten unter `/de/` und `/en/`. Bildschirme, Sprachwechsel und Raumcodes stehen in der Adresszeile, Zurück und Vor funktionieren. In einem laufenden Match pausiert Zurück zuerst und fragt nach.
+- Raumlinks zeigen in Chat-Apps eine Vorschau mit dem Namen des Gastgebers.
+- Online-Verbindungen, die direkt scheitern, fallen auf ein TURN-Relay zurück.
+
+### Verbessert
+
+- Die Pause zeigt eine reine Übersicht des laufenden Matches mit beiden Spielern, Satzformat, Tempo und Bot-Schwierigkeit. Die Eingabezuordnung für pausierte Teilnehmer bleibt erreichbar. Sind online beide pausiert, läuft der Auto-Ende-Zähler nicht weiter.
+- Das letzte Profil lässt sich löschen, danach startet die Einführung. „Zurücksetzen“ in Statistik und Erfolgen entfällt.
+- Verliert die Sitzung ihr Konto, steht „Du wurdest abgemeldet“ da, und das Spiel kehrt zum unveränderten Gastspeicher zurück. Abgelaufene oder bereits benutzte Anmeldelinks zeigen eine klare Fehlermeldung mit der Möglichkeit, einen neuen Link anzufordern. Ein unveränderter Konto-Wechsel auf einem Gerät löst auf dem anderen keinen Konflikt mehr aus.
+- Touch: Bei „Stick hoch“ startet der Joystick überall im unteren Bereich, zusätzliche Finger springen nicht mehr. Die Start-Hinweise liegen über dem festen Stick und Sprungknopf. Bei „Stick hoch“ mit festen Steuerelementen zeigen sie eine Wischbewegung nach oben.
+- Neigungsempfindlichkeit und Neustart der Kalibrierung stehen nur noch in den Einstellungen und nur, wenn Neigung gewählt ist. Die Wahl „Sprung per Knopf oder Stick“ steht direkt unter dem Eingabegerät.
+- Der HUD am Desktop ist kompakter. Die Ziffern 1/2 an den Namen erscheinen nur bei gleichen Farben.
+- Die Spielauswahl zeigt echte Wobbles statt Silhouetten. Menü-Akzente nutzen die Farben des Logos: Überschriften gelb, Auswahl blau, Zahlen weiß.
+- Feinschliff: sichtbarer Fokus, 44-px-Touch-Ziele, kürzere Einblendungen, Tabellenziffern und sanftere Toast-Ausblendungen.
+- „Bot gegen Bot“ behält die gespeicherte Spielerfarbe.
+- Nach einer gescheiterten Online-Verbindung wird ein anonymer Bericht ohne IP-Adressen gesendet.
+
+### Betrieb und Kompatibilität
+
+- TURN-Relay (optional): In `deploy/.env` `TURN_SECRET`, `TURN_URLS` und `TURN_EXTERNAL_IP` setzen, coturn mit dem Compose-Profil `turn` starten, in der Firewall 3478/UDP, 3478/TCP und 49160–49200/UDP öffnen und `api` neu erstellen. Ohne diese Schlüssel läuft alles wie bisher mit STUN. Schritte stehen in `docs/deploy.md`, Abschnitt „TURN relay“.
+- Datenbank: Migration 008 legt die Replay-Tabellen an. Sie läuft beim Start der API. Öffentliche Replay-Links laufen nach 30 Tagen ab, Kontolöschung entfernt die Replays des Kontos.
+- Ballskins: Der Cloud-Speicher nutzt neue v2-Routen. Ältere Clients erhalten 426 und müssen die Seite neu laden. Offene Tabs mit altem Stand ebenfalls. Gewählte Bälle werden einmalig in Besitz und Auswahl umgewandelt.
+- Frontend und API gemeinsam aktualisieren, die API zuerst: Sie muss mit den v2-Spielstandrouten laufen, bevor der neue Client ausgeliefert wird. Nach dem ersten Speichern von Ball-Ausrüstung darf die API nicht mehr auf einen alten Spielstanddecoder zurückgerollt werden. Das Online-Protokoll hat sich geändert (Ball, Land, Level, Pause-Status); beide Seiten brauchen denselben Build, nach dem Update beide Browser neu laden. Für Raumvorschauen die Container `web` und `api` neu erstellen, am Edge-Caddy ist nichts zu ändern.
+- Neue Endpunkte: `GET /api/ice`, `GET /api/preview`, Replay-Routen unter `/api/account/replays` sowie öffentliche Share-Links, außerdem ein anonymer Verbindungsbericht.
+- Replays: Aufzeichnungen sind neu in diesem Release, ältere Versionen haben keine. Ein Replay gilt als abspielbar, wenn die erneute Simulation die gespeicherte Prüfsumme trifft. Das Build-Kennzeichen spielt dabei keine Rolle.
+
+### Entwicklung
+
+- Die Engine-Tests starten Chromium ohne mDNS-Kandidaten und akzeptieren srflx-Paare. Das schließt die zwei bekannten Ausfälle (#329, #348).
+- Die Account-Suite läuft als eigener Befehl `pnpm test:accounts`. Test-Sequenzierung für geteilte Sammlungen, Turnier-Auslosung und Pause-Aufnahmen ist deterministisch.
+- Die Pixeltests sind auf das gemessene Inventar korrigiert, veraltete Legacy- und Rollback-Pfade sind entfernt. Neue Referenzbilder liegen jeweils in eigenen Commits.
+
+## Stats
+
+273 Commits, 679 Dateien, +12.834 / −1.439 Zeilen.
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.6.0...v0.7.0
+
 ## v0.6.0 — 2026-11-05
 
 Einstellungen immer oben rechts, Touch-Steuerung mit festem Joystick und Sprungknopf, Raumlink sofort nach dem Erstellen und viele Feinschliffe.
