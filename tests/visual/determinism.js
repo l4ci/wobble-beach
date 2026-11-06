@@ -24,6 +24,13 @@
   }
   window.Date = FakeDate;
 
+  // The footer shows the VERSION file (index.html %VERSION%). A release bump must not
+  // move the pixel references, so every captured page shows the same placeholder.
+  document.addEventListener('DOMContentLoaded', () => {
+    const v = document.getElementById('version');
+    if (v) v.textContent = 'v0.0.0';
+  });
+
   let rafId = 0;
   let rafQueue = [];
   window.requestAnimationFrame = (cb) => {
