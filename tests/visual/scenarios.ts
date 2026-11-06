@@ -579,15 +579,20 @@ export const SCENARIOS: Scenario[] = [
   })),
   { name: 'inventory-compact-landscape', preset: 'playerHats', viewport: 'desktop', compare: 'ref', run: async page => {
     await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await click(page, '#m-inv1'); await settleMenuScene(page);
     await click(page, '[data-cat="ball"]');
     await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
   } },
   { name: 'main-menu-small-portrait', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
-    await page.setViewportSize({ width: 320, height: 568 }); await settleMenuScene(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
   } },
   { name: 'main-menu-compact-landscape', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
-    await page.setViewportSize({ width: 844, height: 390 }); await settleMenuScene(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
   } },
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
   { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
