@@ -51,11 +51,13 @@ export async function advancePeers(pages: Page[], milliseconds: number, slice = 
   }
 }
 
-/** State polls cannot produce rAFs or expire handshake timers on a frozen page. */
+/** State polls cannot produce rAFs or expire handshake timers on a frozen page.
+ * A 64 ms batch runs at most five Turbo ticks (below the eight-tick prediction limit),
+ * then delivers their inputs before either peer advances again. */
 export async function drivePeersUntil(pages: Page[], ready: () => Promise<boolean>, timeout?: number): Promise<void> {
   await expect.poll(async () => {
     if (await ready()) return true;
-    await advancePeers(pages, 16, 16);
+    await advancePeers(pages, 64, 64);
     return ready();
   }, { intervals: [1], ...(timeout === undefined ? {} : { timeout }) }).toBe(true);
 }
