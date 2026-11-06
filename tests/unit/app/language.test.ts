@@ -84,7 +84,7 @@ describe('language change', () => {
     expect(getLang()).toBe('en');
   });
 
-  it('a URL traversal invalidates a queued selector save without saving the visit language', async () => {
+  it('explicit document URL intake invalidates a queued selector save without saving the visit language', async () => {
     setLang('en');
     const session = { lang: null as 'de' | 'en' | null };
     let finish!: () => void;

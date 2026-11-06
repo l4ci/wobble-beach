@@ -63,9 +63,11 @@ export function createUrlNavigation(d: NavigationDeps) {
     currentState = state;
     routes.set(index, d.route().replace(/^#/, ''));
   }
-  function applyDestination(url: URL, source: NavigationSource): void {
+  function applyDestination(url: URL, source: NavigationSource, applyLanguage = false): void {
     suppressed(() => {
-      const lang = languageFromPath(url.pathname);
+      // Only document entry chooses a visit language. History and deferred route
+      // continuation may carry paths from before the user's latest selection.
+      const lang = applyLanguage ? languageFromPath(url.pathname) : null;
       if (lang) d.language(lang);
       d.apply(url, source);
     });
@@ -112,7 +114,7 @@ export function createUrlNavigation(d: NavigationDeps) {
       completeDeparture();
     });
   }
-  function intake(source: NavigationSource): void {
+  function intake(source: NavigationSource, applyLanguage = false): void {
     let url = new URL(d.location.href);
     // Cross-document exits belong to the browser and its existing connection-loss behavior.
     if (url.origin !== origin) return;
@@ -144,10 +146,10 @@ export function createUrlNavigation(d: NavigationDeps) {
     // A native hash edit added a physical entry without our ownership state.
     // Adopt it only after any live-match departure has been accepted.
     if (unowned) index++;
-    applyDestination(url, source);
+    applyDestination(url, source, applyLanguage);
   }
   return {
-    start(): void { if (active) return; active = true; index = entry(d.history.state)?.index ?? 0; intake('initial'); },
+    start(): void { if (active) return; active = true; index = entry(d.history.state)?.index ?? 0; intake('initial', true); },
     intake(): void { if (active) intake('history'); },
     /** Prerequisites changed after Account/onboarding, even if its URL equals the current entry. */
     resume(): void { if (active) intake('initial'); },

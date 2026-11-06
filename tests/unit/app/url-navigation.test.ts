@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUrlNavigation } from '../../../src/app/url-navigation';
-import { setLang } from '../../../src/i18n';
+import { createSetLanguage } from '../../../src/app/language';
+import { getLang, setLang } from '../../../src/i18n';
 
 afterEach(() => setLang('de'));
 
 /** Traversals are queued; each event sees the destination's actual URL and state. */
-function browser() {
-  const stack = [{ href: 'https://wobble.test/de/#/home', state: { preserved: 'yes' } as unknown }];
+function browser(href = 'https://wobble.test/de/#/home') {
+  const stack = [{ href, state: { preserved: 'yes' } as unknown }];
   let position = 0;
   const events: number[] = [];
   const location = { get href() { return stack[position]!.href; } };
@@ -29,8 +30,8 @@ function browser() {
     get position() { return position; },
   };
 }
-function fixture(retainLiveGuard = false, pauseHash?: string) {
-  const b = browser();
+function fixture(retainLiveGuard = false, pauseHash?: string, href?: string) {
+  const b = browser(href);
   let route = '#/home', live = false;
   const decisions: ((leave: boolean) => void)[] = [];
   const apply = vi.fn((url: URL) => { route = url.hash; });
@@ -50,6 +51,16 @@ function fixture(retainLiveGuard = false, pauseHash?: string) {
 }
 
 describe('route parsing and history transactions', () => {
+  it.each(['de', 'en'] as const)('applies a fresh %s entry language while retaining query and route', lang => {
+    setLang(lang === 'de' ? 'en' : 'de');
+    const href = `https://wobble.test/${lang}/?room=K7QD#/settings`;
+    const f = fixture(false, undefined, href);
+    expect(getLang()).toBe(lang);
+    expect(f.location.href).toBe(href);
+    expect(f.language).toHaveBeenCalledExactlyOnceWith(lang);
+    f.nav.start();
+    expect(f.language).toHaveBeenCalledOnce();
+  });
   it('reapplies a deferred destination once prerequisites change even at the same URL', () => {
     const f = fixture();
     f.nav.resume();
@@ -219,10 +230,63 @@ describe('route parsing and history transactions', () => {
     expect(apply).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(b.history.state)).not.toContain('secret');
   });
-  it('publishes language for same-hash traversal and permits intake interception before guards', () => {
+  it('keeps the selected language for same-hash traversal and rewrites the old path', () => {
     const f = fixture(); setLang('en'); f.nav.changed(); f.history.go(-1); f.flush(f.nav);
-    expect(f.language).toHaveBeenLastCalledWith('de');
+    expect(getLang()).toBe('en');
+    expect(f.location.href).toBe('https://wobble.test/en/#/home');
+    expect(f.language).toHaveBeenCalledExactlyOnceWith('de');
+    expect(f.history.pushState).toHaveBeenCalledOnce();
+  });
+  it('permits intake interception before live-match guards', () => {
+    const f = fixture();
     f.beforeIntake.mockReturnValue(false); f.match(); f.hash('#/setup'); f.nav.intake();
     expect(f.pause).not.toHaveBeenCalled();
+  });
+  it.each(['de', 'en'] as const)('retains a selection from %s through Back, Forward and screen Back', initial => {
+    const selected = initial === 'de' ? 'en' : 'de';
+    const f = fixture(false, undefined, `https://wobble.test/${initial}/?room=K7QD#/home`);
+    f.visit('#/profile'); f.visit('#/settings');
+    setLang(selected); f.nav.replaceLanguage();
+    const count = f.stack.length;
+    for (const [delta, route, index] of [[-1, 'profile', 1], [-1, 'home', 0], [1, 'profile', 1], [1, 'settings', 2]] as const) {
+      f.history.go(delta); f.flush(f.nav);
+      expect(getLang()).toBe(selected);
+      expect(f.location.href).toBe(`https://wobble.test/${selected}/?room=K7QD#/${route}`);
+      expect(f.history.state).toMatchObject({ preserved: 'yes', wbNav: { index } });
+    }
+    f.nav.back(vi.fn()); f.flush(f.nav);
+    expect(f.location.href).toBe(`https://wobble.test/${selected}/?room=K7QD#/profile`);
+    expect(getLang()).toBe(selected);
+    expect(f.stack).toHaveLength(count);
+    expect(f.history.pushState).toHaveBeenCalledTimes(2);
+    expect(f.language).toHaveBeenCalledExactlyOnceWith(initial);
+  });
+  it('does not revive the deferred path language when prerequisites resume', () => {
+    const f = fixture(); f.visit('#/settings');
+    setLang('en'); f.nav.replaceLanguage();
+    f.history.replaceState(f.history.state, '', '/de/?room=K7QD#/play/local');
+    f.nav.resume();
+    expect(getLang()).toBe('en');
+    expect(f.language).toHaveBeenCalledExactlyOnceWith('de');
+    expect(f.apply).toHaveBeenLastCalledWith(new URL('https://wobble.test/de/?room=K7QD#/play/local'), 'initial');
+    expect(f.location.href).toBe('https://wobble.test/en/?room=K7QD#/play/local');
+    expect(f.history.pushState).toHaveBeenCalledOnce();
+  });
+  it('does not invalidate a queued selector save when history traverses before it settles', async () => {
+    const b = browser(); let route = '#/home', finish!: () => void;
+    const session = { lang: null as 'de' | 'en' | null };
+    const save = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    const change = createSetLanguage({ session, saveSettings: save, onAccepted: () => nav.replaceLanguage() });
+    const language = vi.fn(change.applyFromUrl);
+    const nav = createUrlNavigation({ ...b, route: () => route, language, apply: url => { route = url.hash; } });
+    nav.start(); route = '#/settings'; nav.changed();
+    const pending = change('en');
+    b.history.go(-1); b.flush(nav);
+    finish(); await pending;
+    expect(getLang()).toBe('en');
+    expect(session.lang).toBe('en');
+    expect(b.location.href).toBe('https://wobble.test/en/#/home');
+    expect(language).toHaveBeenCalledExactlyOnceWith('de');
+    expect(save).toHaveBeenCalledOnce();
   });
 });
