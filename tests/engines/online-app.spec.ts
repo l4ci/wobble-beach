@@ -260,7 +260,14 @@ test.describe('online duel in the app', () => {
     test(`346 pause note clears the pause menu, one or both paused (${label})`, async ({ browser }) => {
       const [a, b] = await pauseMatch(browser, 'code');
       for (const p of [a.page, b.page]) await p.setViewportSize({ width: w, height: h });
-      await advanceBoth([a.page, b.page], 32, 16); // apply the viewport rAF before targeting its controls
+      // Native resize delivery can follow a fixed fake-clock advance. Wait for
+      // the app's actual viewport before targeting its fixed-position controls.
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(p =>
+        p.evaluate(({ width, height }) => {
+          const body = document.body.getBoundingClientRect();
+          const canvas = document.querySelector<HTMLCanvasElement>('#c')!.getBoundingClientRect();
+          return [body, canvas].every(r => Math.abs(r.width - width) < 1 && Math.abs(r.height - height) < 1);
+        }, { width: w, height: h })))).every(Boolean));
       await a.page.click('#settings-button');
       await shown(a.page, '#m-settings');
       await a.page.click('#m-settings-back');
