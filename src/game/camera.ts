@@ -1,4 +1,4 @@
-import { H, W } from '../config/constants';
+import { GROUND, H, W } from '../config/constants';
 
 /**
  * Kamera als reine Daten: Weltpunkt (x, y) liegt bei Zoom `zoom` auf dem Bildschirm-Anker (ax, ay) (Anteil 0..1 von
@@ -31,27 +31,29 @@ export function stepCamera(st: CameraState, dtMs: number): void {
   st.cur = { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), zoom: mix(a.zoom, b.zoom, k), ax: mix(a.ax, b.ax, k), ay: mix(a.ay, b.ay, k) };
 }
 
-/** Umkleide-Kamera: Zoom, Dauer des Tweens, Abstand des Fokus (Kopf) über dem Boden und Bildschirm-Anker je Ausrichtung. */
+/** One stable cosmetic envelope: resting ball, cape hem and tallest headwear. */
 export type WardrobeFocus = 'head' | 'body';
-export const WARDROBE_ZOOM = 5.5;
-const WARDROBE_BODY_ZOOM = 3.3;
-const WARDROBE_BODY_BELOW_HEAD = 45;
+export const WARDROBE_ZOOM = 3.3;
 export const WARDROBE_TWEEN_MS = 350;
 export const WARDROBE_HEAD_ABOVE_GROUND = 93;
-export const WARDROBE_ANCHOR = { landscape: { ax: 0.28, ay: 0.36 }, portrait: { ax: 0.5, ay: 0.25 } } as const;
+export interface WardrobeViewport {
+  width: number; height: number;
+  scene: { left: number; top: number; right: number; bottom: number };
+}
 
-/** Ziel der Umkleide-Kamera für die aktuelle Ausrichtung: Figur links vom Panel (Querformat) bzw. oben über dem Sheet (Hochformat). */
-export function wardrobeTarget(portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait): Camera {
-  // Center the lower silhouette and fit the full body-item envelope above the portrait sheet.
-  if (focus === 'body') return { x, y: y + WARDROBE_BODY_BELOW_HEAD, zoom: WARDROBE_BODY_ZOOM, ax: portrait ? 0.5 : 0.28, ay: portrait ? 0.29 : 0.52 };
-  // Only compact landscape needs extra sky space for its headline; desktop keeps its head framing.
-  const anchor = portrait ? WARDROBE_ANCHOR.portrait : { ...WARDROBE_ANCHOR.landscape, ay: compact ? 0.48 : WARDROBE_ANCHOR.landscape.ay };
-  return { x, y, zoom: WARDROBE_ZOOM, ...anchor };
+/** Fit the complete scene into measured free space; categories never change this target. */
+export function wardrobeTarget(portrait: boolean, x: number, _y: number, _focus: WardrobeFocus = 'head', compact = portrait, layout?: WardrobeViewport): Camera {
+  const width = layout?.width ?? (portrait ? 393 : compact ? 844 : 1280);
+  const height = layout?.height ?? (portrait ? 851 : compact ? 390 : 800);
+  const rect = layout?.scene ?? { left: 8, top: 84, right: portrait ? width - 8 : width * 0.57 - 12, bottom: portrait ? height * 0.48 : height - 8 };
+  const fit = Math.min(width / W, height / H);
+  const zoom = Math.min(WARDROBE_ZOOM, (rect.right - rect.left - 16) / (182 * fit), (rect.bottom - rect.top - 16) / (170 * fit));
+  return { x: x - 35, y: GROUND - 73, zoom, ax: (rect.left + rect.right) / (2 * width), ay: (rect.top + rect.bottom) / (2 * height) };
 }
 
 /** Ausrichtung hat sich geändert (Resize/Rotation) bei offener Umkleide: ohne Tween auf das Ziel der neuen Ausrichtung. */
-export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait): void {
-  const to = wardrobeTarget(portrait, x, y, focus, compact);
+export function retargetWardrobe(st: CameraState, portrait: boolean, x: number, y: number, focus: WardrobeFocus = 'head', compact = portrait, layout?: WardrobeViewport): void {
+  const to = wardrobeTarget(portrait, x, y, focus, compact, layout);
   if (st.t < st.dur) st.to = to;   // laufender Tween (Öffnen/Zurück): nur das Ziel tauschen, Fortschritt bleibt
   else setCameraTarget(st, to, 0);
 }

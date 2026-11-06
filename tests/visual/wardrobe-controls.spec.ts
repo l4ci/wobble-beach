@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test';
+import { PRESETS } from './presets';
+
+for (const locale of ['de-DE', 'en-US']) {
+  test.describe(locale, () => {
+    test.use({ locale });
+    for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [393, 851], [320, 568], [844, 390]]) {
+      test(`wardrobe controls ${width}x${height} @desktop`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.addInitScript(preset => {
+          for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+          const profiles = JSON.parse(localStorage.getItem('bv.profiles')!);
+          profiles[0].stats.gold = 1000;
+          localStorage.setItem('bv.profiles', JSON.stringify(profiles));
+        }, PRESETS.playerGold);
+        await page.goto('/dist/index.html');
+        await page.click('#m-inv1');
+        const back = page.locator('#inv-back');
+        await expect.poll(async () => Math.round((await back.boundingBox())!.x)).toBe(16);
+        expect(Math.round((await back.boundingBox())!.y)).toBe(16);
+        expect(await back.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+        expect(await page.locator('#m-inventory button').first().getAttribute('id')).toBe('inv-back');
+        await page.locator('[data-cat="ball"]').click();
+        const tile = page.locator('.inv-tile.locked .inv-main').last();
+        const part = await tile.getAttribute('data-part');
+        await tile.focus();
+        await tile.press('Enter');
+        const initiator = page.locator(`.inv-main[data-part="${part}"]`);
+        await expect(initiator).toBeFocused();
+        await expect(page.locator('#inv-buybar')).toBeVisible();
+        const bounds = await page.evaluate(() => {
+          const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
+          return { bar: rect('#inv-buybar'), grid: rect('#inv-grid'), cats: rect('#inv-cats'), panel: rect('#cardwrap') };
+        });
+        expect(Math.abs(bounds.bar.bottom - height)).toBeLessThanOrEqual(4);
+        expect(bounds.bar.left).toBeGreaterThanOrEqual(bounds.panel.left);
+        expect(bounds.bar.right).toBeLessThanOrEqual(bounds.panel.right);
+        expect(bounds.grid.bottom).toBeLessThanOrEqual(bounds.bar.top);
+        expect(bounds.cats.bottom).toBeLessThanOrEqual(bounds.bar.top);
+        await initiator.scrollIntoViewIfNeeded();
+        await expect(initiator).toBeInViewport({ ratio: 0.99 });
+        const tileBounds = (await initiator.boundingBox())!;
+        expect(tileBounds.y).toBeGreaterThanOrEqual(bounds.grid.top - 1);
+        expect(tileBounds.y + tileBounds.height).toBeLessThanOrEqual(bounds.grid.bottom + 1);
+        const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(Boolean));
+        expect(order).toEqual(['inv-back', 'inv-buy', 'inv-no']);
+        await page.locator('#inv-no').focus();
+        await page.locator('#inv-no').press('Enter');
+        await expect(page.locator('#inv-buybar')).toBeHidden();
+        await expect(initiator).toBeFocused();
+        await initiator.press('Enter');
+        await page.locator('#inv-buy').focus();
+        await page.locator('#inv-buy').press('Enter');
+        await expect(page.locator('#inv-buybar')).toBeHidden();
+        await expect(initiator).toBeFocused();
+        await back.focus();
+        await back.press('Enter');
+        await expect(page.locator('#m-playbig')).toBeVisible();
+      });
+    }
+  });
+}
+
+for (const [width, height] of [[393, 851], [844, 390]]) {
+  test(`touch wardrobe controls ${width}x${height} @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(preset => {
+      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+    }, PRESETS.playerGold);
+    await page.goto('/dist/index.html');
+    await page.locator('#m-inv1').tap();
+    const category = page.locator('[data-cat="ball"]');
+    await category.scrollIntoViewIfNeeded();
+    await category.tap();
+    await expect(category).toHaveAttribute('aria-pressed', 'true');
+    const tile = page.locator('.inv-tile.locked .inv-main').last();
+    const part = await tile.getAttribute('data-part');
+    await tile.tap();
+    const origin = page.locator(`.inv-main[data-part="${part}"]`);
+    await expect(origin).toBeFocused();
+    await expect(page.locator('#inv-buybar')).toBeVisible();
+    await expect(page.locator('#inv-buy')).toBeEnabled();
+    await page.locator('#inv-no').tap();
+    await expect(page.locator('#inv-buybar')).toBeHidden();
+    await expect(origin).toBeFocused();
+    await expect(origin.locator('..')).toHaveClass(/locked/);
+    await page.locator('#inv-back').tap();
+    await expect(page.locator('#m-inventory')).toBeHidden();
+    await expect(page.locator('#m-playbig')).toBeVisible();
+  });
+}
+
+test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(preset => {
+    for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+  }, PRESETS.playerGold);
+  await page.goto('/dist/index.html');
+  await page.locator('#m-inv1').click();
+  await page.locator('[data-cat="ball"]').click();
+  const part = await page.locator('.inv-tile.locked .inv-main').first().getAttribute('data-part');
+  const tile = page.locator(`.inv-main[data-part="${part}"]`);
+  await tile.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#menu')).toHaveClass(/kb/);
+  await tile.focus();
+  await tile.press('Enter');
+  await expect(page.locator('#inv-buybar')).toBeVisible();
+  // The menu refocus callback runs 30ms after Enter; check the settled focus.
+  await page.waitForTimeout(80);
+  await expect(tile).toBeFocused();
+  await page.locator('#inv-no').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#inv-buybar')).toBeHidden();
+  await page.waitForTimeout(80);
+  await expect(tile).toBeFocused();
+});

@@ -16,13 +16,13 @@ import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
+      <button id="inv-back" class="back btn" data-i18n="screens.inv.back"></button>
       <h1 class="inv-title" id="inv-title" data-i18n="screens.title.wardrobe"></h1>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
       <div class="inv-body">
         <div class="inv-cats" id="inv-cats"></div>
         <div class="inv-grid" id="inv-grid"></div>
       </div>
-      <div class="actions"><button id="inv-back" class="primary" data-i18n="screens.inv.back"></button></div>
       <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
     </div>`;
 
@@ -86,7 +86,7 @@ export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
 }
 
-export interface InventoryHandle extends ScreenHandle { show(): void }
+export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null }
 
 /** Umkleide: Kategorien und Kachel-Raster; Anziehen wirkt sofort an der Menü-Figur und wird sofort gespeichert. */
 export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHandle {
@@ -110,7 +110,19 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
       (dots ? `<div class="inv-dots">${dots}</div>` : '') + `</div>`;
   }
+  let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
+  const tileFocus = (button: HTMLElement) => ({ part: button.dataset.part, id: button.dataset.id, none: button.dataset.none });
+  function focusTile(target: typeof previewOrigin): void {
+    if (!target) return;
+    const button = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button')].find(button =>
+      button.dataset.part === target.part && button.dataset.id === target.id && button.dataset.none === target.none);
+    button?.focus({ preventScroll: true });
+  }
   function render(): void {
+    const active = document.activeElement;
+    const focusedTile = active instanceof HTMLElement && $('inv-grid').contains(active) ? tileFocus(active) : null;
+    const restoreOrigin = active === $('inv-buy') || active === $('inv-no');
+    const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
     const st = s.stats[p.id], skin = preview && !ballById(preview) ? withItem(p.skin, preview) : p.skin;
@@ -129,6 +141,8 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     const none = cat === 'headShape' || cat === 'ball' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
     $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball }).map(tileHtml).join('');
+    $('inv-grid').scrollTop = gridScroll;
+    focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
     for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
       cv.width = cv.height = Math.round(64 * dpr); cv.style.width = cv.style.height = '64px';
@@ -138,7 +152,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; render(); ctx.router.show('m-inventory'); title();
+    cat = 'head-top'; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
@@ -158,7 +172,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
       const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
-      if (t.kind === 'locked') { preview = t.id; ctx.profileActions.preview(t.id); }
+      if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; ctx.profileActions.preview(t.id); }
       else {
         dropPreview();
         if (t.kind === 'equip') ctx.profileActions.equip(t.id);
@@ -166,6 +180,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
       }
     }
     render();
+    focusTile(tileFocus(b));
   });
   $('inv-buy').addEventListener('click', () => {
     const id = preview; if (!id) return;
@@ -173,9 +188,10 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     if (bought) ctx.profileActions.equip(id);   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
     else ctx.profileActions.clearPreview();
     render();
+    focusTile(previewOrigin);
   });
-  $('inv-no').addEventListener('click', () => { dropPreview(); render(); });
+  $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
   $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
   applyI18n(el);
-  return { el, def: INVENTORY_DEF, render, show };
+  return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; } };
 }

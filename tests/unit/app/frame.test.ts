@@ -342,6 +342,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
   const scene = frame.buildScene();
   const { BALL_STYLES } = await import('../../../src/render/ball-styles');
   const { resolveSkin } = await import('../../../src/render/skins/registry');
+  expect(scene.menuBall).toBeUndefined();
   expect(scene.match).toBe(player.match); expect(scene.names).toEqual(doc.names);
   expect(scene.faces).toEqual(player.faces.map(f => f.kind)); expect(scene.ballStyle).toBe(BALL_STYLES[doc.ballStyle]);
   expect(scene.skins).toEqual(doc.skins.map(resolveSkin)); expect(scene.hud).toBe(player.hud);
@@ -393,4 +394,47 @@ it('273 an actual opponent collision preserves serving equipment until the simul
   pointFor(m, 1, cfg, [], 'ground');
   expect(m.phase).toBe('point'); expect(m.server).toBe(1);
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+});
+
+it('450 home shows live equipped menu ball independently of server, purist and gimmicks', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
+  const s = app.session;
+  s.match.phase = 'menu'; s.match.server = 1; s.ballBySide = ['ball:swirl', 'ball:earth'];
+  s.profile = normProfile({ id: 'menu', name: 'Menu', ball: 'ball:donut', inventory: ['ball:donut', 'ball:earth'], ballEquipmentVersion: 1 }, () => 'menu')!;
+  let screen = 'm-step1';
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  const before = snapshotMatch(s.match), checksum = checksumMatch(s.match);
+  for (const purist of [true, false]) for (const gimmicks of [true, false]) {
+    s.purist = purist; s.fx.gimmicks = gimmicks;
+    expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES[13], radius: 28, ball: { vx: 0, vy: 0, ang: 0, grounded: true } } });
+  }
+  s.profile.ball = 'ball:earth';
+  expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES[11] } });
+  for (screen of ['m-step2', 'm-profile', 'm-shop', 'm-onboard']) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
+  screen = 'm-step1'; s.match.phase = 'play';
+  expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
+  s.match.phase = 'menu';
+  expect(s.match).toEqual(before); expect(checksumMatch(s.match)).toBe(checksum);
+});
+
+it('451 locked ball previews are live and local to the wardrobe', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 }), s = app.session;
+  s.match.phase = 'menu';
+  s.profile = normProfile({ name: 'Menu', ball: 11 }, () => 'menu')!;
+  let screen = 'm-inventory', preview: import('../../../src/data/balls').BallId | null = 'ball:donut';
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, menuBallPreview: () => preview,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  const before = structuredClone(s.profile);
+  expect(frame.buildScene().menuBall).toMatchObject({ style: BALL_STYLES[13], ground: 500, ball: { x: s.match.blobs[0].x - 94, y: 472, vx: 0, vy: 0, ang: 0 } });
+  expect(s.profile.inventory).not.toContain('ball:donut');
+  screen = 'm-step1';
+  expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES[11]);
+  screen = 'm-inventory'; preview = null;
+  expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES[11]);
+  expect(s.profile).toEqual(before);
 });

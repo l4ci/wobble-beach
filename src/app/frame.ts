@@ -1,4 +1,6 @@
-import { ballStyleIndex } from '../data/balls';
+import { BALL_R0 } from '../config/constants';
+import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
+import { ballStyleIndex, equippedBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
 import { t } from '../i18n';
 import type { TextKey } from '../i18n';
@@ -39,6 +41,8 @@ export interface FrameDeps {
   visibleScreen(): string | null;
   /** Local onboarding draft, read only while its screen is visible. */
   onboardingColor?(): ColorName | null;
+  menuBallPreview?(): BallId | null;
+  menuBallPlacement?(screen: string, blobX: number): MenuBallPlacement;
   input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
   sinks: EffectSinks;
   /** Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen. */
@@ -117,8 +121,13 @@ export function createFrame(d: FrameDeps) {
         decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
       };
     }
+    const screen = d.visibleScreen();
+    const menuBall = match.phase === 'menu' && (screen === 'm-step1' || screen === 'm-inventory')
+      ? { ...(d.menuBallPlacement?.(screen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
+        radius: BALL_R0, style: BALL_STYLES[ballStyleIndex(screen === 'm-inventory' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile))] }
+      : undefined;
     return {
-      view, match: shownMatch,
+      view, match: shownMatch, menuBall,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[shownMatch.server])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey), level: S.level },
