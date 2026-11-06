@@ -386,6 +386,26 @@ export const SCENARIOS: Scenario[] = [
       }
     },
   },
+  {
+    name: 'canvas-play-seal-awake-walk', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => {
+        window.__wbDebug!.setGimmicks([
+          { type: 'seal', dir: 1, t: 2400, x: 200, y: 580, snort: 0, done: false },
+          { type: 'seal', dir: -1, t: 2400, x: 600, y: 580, snort: 0, done: false },
+        ]);
+        document.getElementById('ctrlhint')?.remove();
+      });
+      await tick(page, 20);
+      const seals = await page.evaluate(() => window.__wbDebug!.gimmicks());
+      expect(seals).toHaveLength(2);
+      expect(seals[0]!.t).toBeGreaterThan(2400);
+      expect(seals[0]!.x).toBeGreaterThan(200);
+      expect(seals[1]!.x).toBeLessThan(600);
+    },
+  },
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
   {
     name: 'canvas-play-night-gimmicks', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref', daytime: 'night',

@@ -324,23 +324,36 @@ describe('complete festive calendar spawn bounds', () => {
     expect(st.gimmicks[0]!.type).toBe('hedgehog');
   });
   it('maintains cap, uniqueness and 14–28 second cadence through all-event overlap', () => {
+    // Stop after six attempts and an actual two-gimmick overlap. These seeds first
+    // overlap at frames 17198 (day) and 3721 (night); keep a bounded failure horizon.
+    const maxFrames = 1 + 12 * 60 * 28;
     for (const night of [false, true]) {
       const st = createFxState();
       st.nextGimmick = 1;
       const rng = seededRng(night ? 123 : 456);
-      let attempts = 0;
-      for (let frame = 0; frame < 60000; frame++) {
+      let attempts = 0, lastAttempt = 0, peak = 0;
+      const spawned = new Set<Gimmick>();
+      for (let frame = 0; frame < maxFrames && (attempts < 6 || peak < 2); frame++) {
         const attemptsSpawn = st.nextGimmick <= 1;
         updateGimmicks(st, rng, { ...env, night });
         expect(st.gimmicks.length).toBeLessThanOrEqual(2);
         expect(new Set(st.gimmicks.map(g => g.type)).size).toBe(st.gimmicks.length);
+        peak = Math.max(peak, st.gimmicks.length);
+        for (const g of st.gimmicks) spawned.add(g);
         if (attemptsSpawn) {
+          if (attempts) {
+            expect(frame - lastAttempt).toBeGreaterThanOrEqual(60 * 14);
+            expect(frame - lastAttempt).toBeLessThanOrEqual(60 * 28);
+          }
+          lastAttempt = frame;
           attempts++;
           expect(st.nextGimmick).toBeGreaterThanOrEqual(60 * 14);
           expect(st.nextGimmick).toBeLessThanOrEqual(60 * 28);
         }
       }
-      expect(attempts).toBeGreaterThan(30);
+      expect(attempts).toBeGreaterThanOrEqual(6);
+      expect(spawned.size).toBeGreaterThanOrEqual(2);
+      expect(peak).toBe(2);
     }
   });
   it('keeps sand vignettes passive on landings and clears each with the toggle', () => {
