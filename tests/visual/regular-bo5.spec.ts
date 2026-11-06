@@ -105,18 +105,18 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   })).toEqual({ mode: 'bot', setsMode: format, custom: false });
 }
 
-async function winSet(page: Page, winner: 0 | 1): Promise<{ phase: string; sets: number[]; rows: number; gold: number; games: number; wins: number; streak: number }> {
-  return page.evaluate(async winner => {
+async function winSet(page: Page, winner: 0 | 1, loserPoints = 0): Promise<{ phase: string; sets: number[]; rows: number; gold: number; games: number; wins: number; streak: number }> {
+  return page.evaluate(async ({ winner, loserPoints }) => {
     const hostPath = '/src/app/host.ts';
     const { S } = await import(hostPath);
     const m = S.match;
     // One deterministic ground contact enters the real frame/effect/profile path.
-    m.phase = 'play'; m.score = winner === 0 ? [14, 0] : [0, 14];
+    m.phase = 'play'; m.score = winner === 0 ? [14, loserPoints] : [loserPoints, 14];
     Object.assign(m.ball, { x: winner === 0 ? 760 : 40, y: 480, vx: 0, vy: 5, grounded: false });
     window.__bo5Text = []; window.__tick(2);
     const st = S.stats[S.profile.id];
     return { phase: m.phase, sets: [...m.sets], rows: m.setScores.length, gold: st.gold, games: st.games, wins: st.wins, streak: st.streak };
-  }, winner);
+  }, { winner, loserPoints });
 }
 
 async function paintedFits(page: Page, expected: string): Promise<PaintedText> {
@@ -206,4 +206,35 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
     expect(onlineButtons!.y + onlineButtons!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     console.log(`MEASURE ${lang} online Bo${format}: credited/displayed gold=${credited}, award/button gap=${onlineButtons!.y - onlineCard!.y - onlineCard!.height}`);
   }
+});
+
+for (const lang of ['de', 'en'] as const) test(`close loss credits and persists points gold (${lang}) @desktop @mobile`, async ({ page }, info) => {
+  if (info.project.use.hasTouch) await page.setViewportSize({ width: 320, height: 568 });
+  await openLiveMatch(page, lang, 3);
+  await winSet(page, 1, 10);
+  await page.evaluate(() => window.__tick(270));
+  const loss = await winSet(page, 1, 10);
+  console.log(`MEASURE ${lang} close Bo3 loss: credited gold=${loss.gold}`);
+  expect(loss).toMatchObject({ phase: 'over', gold: 20, wins: 0, games: 1 });
+  await expect(page.locator('#gameover .award .gold')).toHaveText(`+20 ${lang === 'de' ? 'Gold' : 'gold'}`);
+  await expect(page.locator('#gameover .award .goldparts')).toHaveText(`20 ${lang === 'de' ? 'Punkte' : 'points'}`);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').gold)).toBe(20);
+  await finishAnimations(page);
+  await fits(page.locator('#gameover .award'));
+  const onlineGold = await page.evaluate(async () => {
+    const hostPath = '/src/app/host.ts', profilePath = '/src/app/profile-service.ts';
+    const { S } = await import(hostPath), { recordProfileGame } = await import(profilePath);
+    S.mode = 'online'; S.online.side = 0; S.online.phase = 'ended'; S.online.endReason = 'over';
+    S.online.rules = { mode: 'online', setsMode: 3, turbo: false, custom: { ...S.custom, on: false } };
+    S.matchIdentity++;
+    const before = S.stats[S.profile.id].gold;
+    recordProfileGame(1, S.match.stats); window.__tick(2);
+    return S.stats[S.profile.id].gold - before;
+  });
+  expect(onlineGold).toBe(20);
+  await expect(page.locator('#online-end .award .goldparts')).toHaveText(`20 ${lang === 'de' ? 'Punkte' : 'points'}`);
+  await expect(page.locator('#online-end .award .gold')).toHaveText(`+20 ${lang === 'de' ? 'Gold' : 'gold'}`);
+  await expect(page.locator('#online-end .award .streak')).toHaveCount(0);
+  await finishAnimations(page);
+  await fits(page.locator('#online-end .award'));
 });

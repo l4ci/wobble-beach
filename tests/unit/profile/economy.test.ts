@@ -7,25 +7,25 @@ import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
 const noSmash: [number, number] = [0, 0];
 
 describe('awardFor', () => {
-  it('bot Mittel win 15:9 pays 20 gold and 110 xp', () => {
-    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: noSmash, mode: 'bot', botLevel: 1 })).toEqual({ gold: 20, xp: 110 });
+  it('bot Mittel win 15:9 pays 30 gold and 110 xp', () => {
+    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: noSmash, mode: 'bot', target: 15, botLevel: 1 })).toMatchObject({ gold: 30, xp: 110 });
   });
-  it('bot Leicht loss 9:15 with 2 smashes pays no gold and 31 xp', () => {
-    expect(awardFor({ winner: 1, side: 0, sets: [0, 1], setScores: [[9, 15]], smashes: [2, 0], mode: 'bot', botLevel: 0 })).toEqual({ gold: 0, xp: 31 });
+  it('bot Leicht loss 9:15 with 2 smashes pays 5 gold and 31 xp', () => {
+    expect(awardFor({ winner: 1, side: 0, sets: [0, 1], setScores: [[9, 15]], smashes: [2, 0], mode: 'bot', target: 15, botLevel: 0 })).toMatchObject({ gold: 5, xp: 31 });
   });
   it('bot Schwer scales by 1.5', () => {
-    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 0]], smashes: noSmash, mode: 'bot', botLevel: 2 })).toEqual({ gold: 30, xp: 165 });
+    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 0]], smashes: noSmash, mode: 'bot', target: 15, botLevel: 2 })).toMatchObject({ gold: 45, xp: 165 });
   });
-  it('2p pays factor 1 to both sides, gold only to the winner', () => {
-    const r = { winner: 1 as const, sets: [0, 1] as [number, number], setScores: [[10, 15]] as [number, number][], smashes: noSmash, mode: '2p' as const, botLevel: 2 };
-    expect(awardFor({ ...r, side: 0 })).toEqual({ gold: 0, xp: 60 });
-    expect(awardFor({ ...r, side: 1 })).toEqual({ gold: 20, xp: 110 });
+  it('2p pays factor 1 to both sides, gold to both sides', () => {
+    const r = { winner: 1 as const, sets: [0, 1] as [number, number], setScores: [[10, 15]] as [number, number][], smashes: noSmash, mode: '2p' as const, target: 15, botLevel: 2 };
+    expect(awardFor({ ...r, side: 0 })).toMatchObject({ gold: 10, xp: 60 });
+    expect(awardFor({ ...r, side: 1 })).toMatchObject({ gold: 30, xp: 110 });
   });
   it('bot vs bot pays nothing', () => {
-    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 3]], smashes: [4, 0], mode: 'bots', botLevel: 1 })).toEqual({ gold: 0, xp: 0 });
+    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 3]], smashes: [4, 0], mode: 'bots', target: 15, botLevel: 1 })).toEqual({ gold: 0, xp: 0 });
   });
   it('rounds to whole numbers', () => {
-    const a = awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[11, 0]], smashes: [1, 0], mode: 'bot', botLevel: 0 });
+    const a = awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[11, 0]], smashes: [1, 0], mode: 'bot', target: 15, botLevel: 0 });
     expect(Number.isInteger(a.gold) && Number.isInteger(a.xp)).toBe(true);
   });
 });
@@ -50,12 +50,12 @@ describe('levelFor', () => {
 });
 
 describe('gameAwards', () => {
-  const r = { winner: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 9]] as [number, number][], smashes: [0, 0] as [number, number], mode: '2p' as const, botLevel: 1 };
-  it('coop with two profiles: both get xp, only the winner gold', () => {
-    expect(gameAwards(r, [true, true])).toEqual([{ gold: 20, xp: 110 }, { gold: 0, xp: 58 }]);
+  const r = { winner: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 9]] as [number, number][], smashes: [0, 0] as [number, number], mode: '2p' as const, target: 15, botLevel: 1 };
+  it('coop with two profiles: both get xp, both get gold', () => {
+    expect(gameAwards(r, [true, true])).toMatchObject([{ gold: 30, xp: 110 }, { gold: 9, xp: 58 }]);
   });
   it('sides without a profile get null', () => {
-    expect(gameAwards(r, [true, false])).toEqual([{ gold: 20, xp: 110 }, null]);
+    expect(gameAwards(r, [true, false])).toMatchObject([{ gold: 30, xp: 110 }, null]);
     expect(gameAwards({ ...r, mode: 'bots' }, [false, false])).toEqual([null, null]);
   });
   it('bot vs bot pays nothing even with profiles', () => {
@@ -106,9 +106,9 @@ describe('levelSegments (#73 AC-4: ein Eintrag je durchlaufenem Level)', () => {
   });
 });
 
-// Neue Kurve (#107) und Serien (#114)
+// XP-Kurve (#107) und Punktegold (#432)
 type G = Parameters<typeof awardFor>[0];
-const g = (o: Partial<G>): G => ({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: [0, 0], mode: 'bot', botLevel: 1, ...o });
+const g = (o: Partial<G>): G => ({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: [0, 0], mode: 'bot', target: 15, botLevel: 1, ...o });
 
 describe('erstes Match eines frischen Profils (#107)', () => {
   const xp = (o: Partial<G>) => awardFor(g(o)).xp;
@@ -144,35 +144,35 @@ describe('erstes Match eines frischen Profils (#107)', () => {
   });
 });
 
-describe('Serien (#114)', () => {
-  const bo3 = (o: Partial<G>) => awardFor(g({ setScores: [[15, 9], [15, 11]], sets: [2, 0], ...o }));
-  it('2:0 gewonnen: Satzgold plus 50 % Serienbonus je Stufe', () => {
-    expect(bo3({ botLevel: 2 })).toMatchObject({ gold: 75, seriesBonus: 15 });
-    expect(bo3({ botLevel: 1 }).gold).toBe(50);
-    expect(bo3({ botLevel: 0 }).gold).toBe(25);
-    expect(bo3({ mode: '2p' }).gold).toBe(50);
+describe('points gold (#432)', () => {
+  const cases: { name: string; result: Partial<G>; expected: [number, number] }[] = [
+    { name: 'Bo1 medium', result: { setScores: [[15, 10]] }, expected: [30, 10] },
+    { name: 'Bo1 blowout', result: { setScores: [[15, 3]] }, expected: [30, 3] },
+    { name: 'Bo3 sweep', result: { sets: [2, 0], setScores: [[15, 8], [15, 11]] }, expected: [50, 19] },
+    { name: 'Bo3 close', result: { sets: [2, 1], setScores: [[15, 10], [10, 15], [15, 12]] }, expected: [60, 42] },
+    { name: 'Bo5 close', result: { sets: [3, 2], setScores: [[15, 10], [10, 15], [15, 12], [10, 15], [15, 13]] }, expected: [90, 75] },
+    { name: 'Turbo', result: { target: 10, setScores: [[10, 7]] }, expected: [25, 7] },
+    { name: 'easy', result: { botLevel: 0, setScores: [[15, 10]] }, expected: [15, 5] },
+    { name: 'hard', result: { botLevel: 2, setScores: [[15, 10]] }, expected: [45, 15] },
+    { name: 'round after factor', result: { botLevel: 0, setScores: [[15, 9]] }, expected: [15, 5] },
+    { name: 'Custom capped at standard target', result: { mode: '2p', setScores: [[50, 40]] }, expected: [30, 15] },
+    { name: 'deuce capped per side', result: { setScores: [[17, 15]] }, expected: [30, 15] },
+    { name: 'zero point loss', result: { setScores: [[15, 0]] }, expected: [30, 0] },
+    { name: 'tournament factor 1', result: { mode: 'tournament', botLevel: 2, setScores: [[15, 10]] }, expected: [30, 10] },
+    { name: 'bots', result: { mode: 'bots', setScores: [[15, 10]] }, expected: [0, 0] },
+  ];
+  it.each(cases)('$name pays both sides', ({ name, result, expected }) => {
+    const actual = ([0, 1] as const).map(side => awardFor(g({ ...result, side })).gold);
+    console.log(`MEASURE ${name}: gold=${actual.join('/')}`);
+    expect(actual).toEqual(expected);
   });
-  it('2:1 gewonnen zahlt wie 2:0', () => {
-    expect(bo3({ botLevel: 2, sets: [2, 1], setScores: [[15, 9], [12, 15], [15, 10]] }).gold).toBe(75);
+  it('carries the pre-factor parts for both sides', () => {
+    const result = { botLevel: 2, sets: [2, 1] as [number, number], setScores: [[15, 10], [10, 15], [15, 12]] as [number, number][] };
+    expect(awardFor(g(result))).toMatchObject({ gold: 90, goldPoints: 40, goldSets: 10, goldGame: 10 });
+    expect(awardFor(g({ ...result, side: 1 }))).toMatchObject({ gold: 63, goldPoints: 37, goldSets: 5, goldGame: 0 });
   });
-  it('1:2 verloren: Gold für den einen Satz, kein Bonus', () => {
-    const a = bo3({ botLevel: 2, winner: 1, sets: [1, 2], setScores: [[15, 9], [12, 15], [10, 15]] });
-    expect(a.gold).toBe(30);
-    expect(a.seriesBonus).toBeUndefined();
-  });
-  it('0:2 verloren: kein Gold', () => {
-    expect(bo3({ botLevel: 2, winner: 1, sets: [0, 2] }).gold).toBe(0);
-  });
-  it('Einzelsatz zahlt unverändert, ohne Serienbonus', () => {
-    const a = awardFor(g({ botLevel: 2 }));
-    expect(a.gold).toBe(30);
-    expect(a.seriesBonus).toBeUndefined();
-  });
-  it('XP summiert Punkte und Schmetterbälle aller Sätze, Spiel- und Siegbonus einmal', () => {
-    // Mittel: (15+12+15)·2 + 3·2 + 40 + 40 = 170
+  it('XP still counts uncapped points, smashes and bonuses once', () => {
+    expect(awardFor(g({ setScores: [[50, 40]], smashes: [3, 1] })).xp).toBe(186);
     expect(awardFor(g({ sets: [2, 1], setScores: [[15, 10], [12, 15], [15, 8]], smashes: [3, 1] })).xp).toBe(170);
-  });
-  it('Custom-Regeln mit mehr als einem Satz verhalten sich wie Bo3 (3:1 in Bo5)', () => {
-    expect(awardFor(g({ botLevel: 2, sets: [3, 1], setScores: [[15, 9], [15, 9], [9, 15], [15, 9]] })).gold).toBe(3 * 30 + 15);
   });
 });

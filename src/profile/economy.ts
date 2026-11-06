@@ -1,5 +1,5 @@
 import type { GameMode, RuleInputs } from '../config/rules';
-import { BOT_FACTOR, GOLD_PER_WIN, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SERIES_BONUS, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
@@ -11,8 +11,8 @@ export function matchRewardsAllowed(r: Pick<RuleInputs, 'mode' | 'custom'>): boo
 
 export interface Award {
   gold: number; xp: number;
-  /** Anteil von `gold`, der der Serienbonus ist; nur gesetzt, wenn eine Serie gewonnen wurde. */
-  seriesBonus?: number;
+  /** Goldanteile eines beendeten Matches, vor Bot-Faktor und Siegesserie. */
+  goldPoints?: number; goldSets?: number; goldGame?: number;
 }
 
 export interface GameResult {
@@ -25,6 +25,8 @@ export interface GameResult {
   setScores: readonly (readonly [number, number])[];
   /** Schmetterbälle des ganzen Matches. */
   smashes: [number, number];
+  /** Standard-Punktziel als Gold-Cap je Seite und Satz (15, Turbo 10). */
+  target: number;
   mode: GameMode;
   /** Index in `DIFF`; zählt nur im Bot-Modus. */
   botLevel: number;
@@ -38,12 +40,10 @@ export function awardFor(r: GameResult): Award {
   const f = r.mode === 'bot' ? (BOT_FACTOR[r.botLevel] ?? 1) : 1, won = r.winner === r.side;
   const points = r.setScores.reduce((n, s) => n + s[r.side], 0);
   const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + XP_PER_GAME + (won ? XP_WIN_BONUS : 0);
-  // Jeder gewonnene Satz zahlt ein Einzelsiegsgold; der Sieger einer Serie (mehr als ein Satz gewonnen) bekommt SERIES_BONUS obendrauf
-  const bonus = won && r.sets[r.side] > 1 ? SERIES_BONUS : 0;
-  const gold = Math.round(GOLD_PER_WIN * f * (r.sets[r.side] + bonus));
-  const a: Award = { gold, xp: Math.round(xp * f) };
-  if (bonus) a.seriesBonus = Math.round(GOLD_PER_WIN * f * bonus);
-  return a;
+  const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
+  const goldSets = r.sets[r.side] * SET_EXTRA, goldGame = won ? GAME_EXTRA : 0;
+  const gold = Math.round((goldPoints + goldSets + goldGame) * f);
+  return { gold, xp: Math.round(xp * f), goldPoints, goldSets, goldGame };
 }
 
 /** Gutschriften beider Seiten; `null` für eine Seite ohne Profil. */
@@ -73,7 +73,7 @@ export function levelFor(xp: number): number {
 
 /** Anzeigewerte eines Spiels für das Game-Over-Overlay (Profilseite mit Award). */
 export interface GameAwardView {
-  name: string; xp: number; gold: number; seriesBonus?: number; xpBefore: number; xpAfter: number;
+  name: string; xp: number; gold: number; goldPoints?: number; goldSets?: number; goldGame?: number; goldFactor?: number; xpBefore: number; xpAfter: number;
   /** Set only for a won streak-eligible match: win count, multiplier in tenths (10 = 1.0x) and the extras already inside `xp`/`gold`. */
   streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
 }
