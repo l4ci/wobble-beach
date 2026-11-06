@@ -1,0 +1,175 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const route = '/tools/ui-library/index.html';
+const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
+async function openCase(page: Page, id: string) {
+  await page.goto(`${route}?case=${id}`);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return preview(page);
+}
+
+test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and viewport', async ({ page }) => {
+  await page.goto(`${route}?case=chips-basic`);
+  const frame = preview(page);
+  const off = frame.getByRole('button', { name: 'Aus', exact: true });
+  const on = frame.getByRole('button', { name: '🔊 An', exact: true });
+  await expect(off).toHaveClass(/\bon\b/);
+  await expect(frame.getByRole('button', { name: 'Belegt', exact: true })).toBeDisabled();
+  await on.focus(); await on.press('Enter');
+  await expect(on).toHaveClass(/\bon\b/);
+  await expect(page.locator('#events')).toContainText('chip.pick: true');
+  const count = await page.locator('#events li').count();
+  // Native DOM click on a disabled button must not reach the production handler.
+  await frame.getByRole('button', { name: 'Belegt', exact: true }).evaluate((button: HTMLButtonElement) => button.click());
+  await expect(page.locator('#events li')).toHaveCount(count);
+  const token = await page.locator('iframe').getAttribute('data-generation');
+  await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
+  await expect(page.locator('iframe')).not.toHaveAttribute('data-generation', token!);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(preview(page).getByRole('button', { name: 'Aus', exact: true })).toHaveClass(/\bon\b/);
+  await expect(page.locator('#events li')).toHaveCount(0);
+  await page.getByLabel('Locale', { exact: true }).selectOption('en');
+  await expect(preview(page).getByRole('button', { name: 'Off', exact: true })).toHaveClass(/\bon\b/);
+  await page.getByLabel('Viewport', { exact: true }).selectOption('390x844');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await expect(page.locator('iframe')).toHaveAttribute('width', '390');
+  await expect(page.locator('iframe')).toHaveAttribute('height', '844');
+  await expect(page.locator('#frame-facts')).toContainText('390×844 CSS px');
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await expect(page.locator('#coverage')).toContainText('Missing');
+  await expect(page.locator('#sources a').first()).toHaveAttribute('href', /src\/ui\/components\/chips.ts/);
+});
+
+test('tracer navigation/search and real help-tip hover, sticky, Escape and upward placement', async ({ page }) => {
+  const frame = await openCase(page, 'help-tip');
+  const button = frame.getByRole('button', { name: 'Was macht der Puristen-Modus?' });
+  const panel = frame.getByRole('tooltip');
+  await expect(panel).toBeHidden();
+  await button.hover(); await expect(panel).toBeVisible();
+  await frame.locator('#m-title').hover(); await expect(panel).toBeHidden();
+  await button.focus(); await button.press('Enter');
+  await frame.locator('#m-title').hover(); await expect(panel).toBeVisible();
+  await button.press('Escape'); await expect(panel).toBeHidden(); await expect(button).toBeFocused();
+  await page.getByLabel('Search cases').fill('upward');
+  await page.getByRole('button', { name: 'Help tip · upward', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  await preview(page).getByRole('button', { name: 'Was macht der Puristen-Modus?' }).click();
+  await expect(preview(page).getByRole('tooltip')).toHaveClass(/\bup\b/);
+});
+
+test('tracer Settings production composition, permission and paused participants', async ({ page }) => {
+  await openCase(page, 'settings-default');
+  await expect(preview(page).locator('#m-settings')).toBeVisible();
+  await expect(preview(page).locator('#m-title')).toHaveText('Einstellungen');
+  await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-settings.png', fullPage: true });
+  await preview(page).locator('#c-purist button').nth(1).click();
+  await expect(page.locator('#events')).toContainText('settings.purist: true');
+  await openCase(page, 'settings-tilt-permission');
+  await expect(preview(page).locator('#settings-tilt-calibrate')).toBeDisabled();
+  await expect(preview(page).locator('#settings-tilt-permission')).toBeVisible();
+  await expect(preview(page).locator('#settings-tilt-slider')).toHaveValue('5');
+  await openCase(page, 'settings-paused-participants');
+  await expect(preview(page).locator('#settings-player-inputs')).toBeVisible();
+  await expect(preview(page).locator('#r-settings-device')).toBeHidden();
+  await expect(preview(page).locator('#l-settings-dev1')).toHaveText('Ada');
+  await expect(preview(page).locator('#c-settings-dev1 button:disabled')).not.toHaveCount(0);
+  await preview(page).locator('#m-settings-back').click();
+  // #m-pause is a zero-height container in production; its absolutely positioned children carry the screen.
+  await expect(preview(page).locator('#m-pause')).not.toHaveAttribute('hidden');
+  await expect(preview(page).locator('#m-settings')).toBeHidden();
+  await expect(preview(page).locator('#p-resume')).toBeVisible();
+  await expect(preview(page).locator('#p-resume')).toBeFocused();
+  await expect(page.locator('#events')).toContainText('settings.return: \"pause\"');
+});
+
+test('tracer settled canvas HUD, real set diamonds and accessibility mirror', async ({ page }) => {
+  await openCase(page, 'canvas-hud');
+  const frame = preview(page);
+  const description = frame.locator('[id^="match-status-"]');
+  await expect(description).toContainText('Ada');
+  await expect(description).toContainText('8');
+  const canvas = frame.locator('#c');
+  await expect(canvas).toHaveAttribute('aria-describedby', /match-status-/);
+  const painted = await canvas.evaluate((node: HTMLCanvasElement) => {
+    const ctx = node.getContext('2d')!;
+    const scale = Math.min(node.width / 800, node.height / 600);
+    const ox = (node.width - 800 * scale) / 2, oy = (node.height - 600 * scale) / 2;
+    const count = (x: number, y: number, width: number, height: number, color: readonly number[]) => {
+      const bytes = ctx.getImageData(Math.round(ox + x * scale), Math.round(oy + y * scale), Math.round(width * scale), Math.round(height * scale)).data;
+      let matches = 0;
+      for (let i = 0; i < bytes.length; i += 4) {
+        if (Math.abs(bytes[i] - color[0]) < 5 && Math.abs(bytes[i + 1] - color[1]) < 5 && Math.abs(bytes[i + 2] - color[2]) < 5 && bytes[i + 3] === 255) matches++;
+      }
+      return matches;
+    };
+    // These regions contain score glyphs / confirmed diamond fills, not sun, ball or players.
+    return { score: count(310, 48, 180, 52, [255, 255, 255]),
+      firstSet: count(374, 28, 6, 6, [255, 122, 26]), secondSet: count(397, 28, 6, 6, [47, 140, 255]) };
+  });
+  expect(painted.score).toBeGreaterThan(200);
+  expect(painted.firstSet).toBeGreaterThan(10);
+  expect(painted.secondSet).toBeGreaterThan(10);
+  const first = await canvas.screenshot();
+  await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  expect(await preview(page).locator('#c').screenshot()).toEqual(first);
+  await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-hud.png', fullPage: true });
+});
+
+test('tracer fixtures deny real network, storage, clipboard and downloads; replacement clears globals', async ({ page }) => {
+  const escaped: string[] = [];
+  page.on('request', request => { if (/\/api(?:\/|$)|example\.com/.test(request.url())) escaped.push(request.url()); });
+  await openCase(page, 'settings-default');
+  const child = page.frames().find(frame => frame.url().includes('frame.html'))!;
+  const denial = await child.evaluate(async () => {
+    const outcomes: boolean[] = [];
+    for (const run of [
+      () => localStorage.getItem('wobble'), () => sessionStorage.getItem('wobble'),
+      () => indexedDB.open('wobble'), () => new WebSocket('wss://example.com'),
+      () => new XMLHttpRequest(), () => new RTCPeerConnection(),
+      () => navigator.clipboard.writeText('fixture'),
+      () => { const a = document.createElement('a'); a.href = 'data:text/plain,test'; a.download = 'test'; a.click(); },
+    ]) {
+      try { await run(); outcomes.push(false); } catch { outcomes.push(true); }
+    }
+    try { await fetch('/api/account'); outcomes.push(false); } catch { outcomes.push(true); }
+    Reflect.set(window, 'catalogIsolationSentinel', 42);
+    return outcomes;
+  });
+  expect(denial).toEqual(Array(9).fill(true));
+  expect(escaped).toEqual([]);
+  await page.getByRole('button', { name: 'Reset preview', exact: true }).click();
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  const next = page.frames().find(frame => frame.url().includes('frame.html'))!;
+  expect(await next.evaluate(() => Reflect.has(window, 'catalogIsolationSentinel'))).toBe(false);
+  await expect(page.locator('#events li')).toHaveCount(0);
+});
+
+
+test('tracer locked and registry colors remain current; mandatory case omission fails', async ({ page }) => {
+  await openCase(page, 'chips-locked');
+  const locked = preview(page).locator('.chips.locked');
+  await expect(locked).toBeVisible();
+  await expect(locked.locator('button').first()).not.toBeDisabled();
+  await locked.locator('button').nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#events')).toContainText('locked.keyboard-pick: true');
+  await openCase(page, 'chips-colors');
+  await expect(preview(page).locator('.chip.rnd')).toHaveClass(/\bon\b/);
+  await expect(preview(page).locator('.sw button:disabled')).toHaveCount(1);
+  const colorCount = await page.evaluate(async path => {
+    const colors = await import(path) as { COLOR_NAMES: string[] };
+    return colors.COLOR_NAMES.length;
+  }, '/src/data/colors.ts');
+  await expect(preview(page).locator('.sw button')).toHaveCount(colorCount + 1);
+  const facts = await page.evaluate(async path => {
+    const manifest = await import(path) as { cases: { id: string }[]; assertTracerCases(entries: { id: string }[]): void };
+    manifest.assertTracerCases(manifest.cases);
+    try { manifest.assertTracerCases(manifest.cases.filter(item => item.id !== 'chips-basic')); }
+    catch (error) { return String(error); }
+    return 'incorrectly accepted missing chip case';
+  }, '/tools/ui-library/manifest.ts');
+  expect(facts).toBe('Error: Missing tracer cases: chips-basic');
+  await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-colors.png', fullPage: true });
+});
