@@ -62,7 +62,7 @@ services:
       start_period: 10s
 
   # Optional TURN fallback. Enable explicitly with --profile turn after setting deploy/.env.
-  # Caddy cannot proxy this UDP traffic. Keep relay ports mapped one-to-one.
+  # Caddy cannot proxy this UDP traffic. coturn binds 3478 and 49160-49200 directly on the host network.
   coturn:
     image: coturn/coturn:4.18.0-r0
     profiles: [turn]
