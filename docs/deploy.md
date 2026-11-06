@@ -75,7 +75,7 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 
    Einen bestehenden `TURN_SECRET`-Eintrag vorher entfernen. API und coturn beziehen dasselbe Secret aus dieser Datei. Es gehört weder ins Repository noch in `VITE_`-Variablen oder einen Client-Build. `docker compose config` nie ohne `--quiet` oder `--services` weitergeben: die expandierte Konfiguration enthält Secrets.
 
-2. In der Firewall **3478/UDP**, **3478/TCP** und **49160–49200/UDP** öffnen; Docker veröffentlicht diese Ports direkt, mit identischen inneren und äußeren Portnummern. Caddy verarbeitet weiterhin nur HTTP/WebSocket auf 80/443. Das bestehende Repository-Snippet `deploy/caddy/wobble-beach.fun.caddy` leitet `/api/ice` bereits als `/ice` zur API; keine zusätzliche Caddy-Route und kein TURN-Proxy sind nötig. TURN über TLS/443 ist hier nicht eingerichtet.
+2. In der Firewall **3478/UDP**, **3478/TCP** und **49160–49200/UDP** öffnen; coturn läuft im Host-Netz (`network_mode: host`) und bindet diese Ports direkt auf der in `TURN_EXTERNAL_IP` genannten öffentlichen IPv4; Docker veröffentlicht keine Ports. So bleibt die Peer-Adresse eines zweiten Relay-Teilnehmers auf demselben Server öffentlich und fällt nicht in die gesperrten privaten Bereiche. Caddy verarbeitet weiterhin nur HTTP/WebSocket auf 80/443. Das bestehende Repository-Snippet `deploy/caddy/wobble-beach.fun.caddy` leitet `/api/ice` bereits als `/ice` zur API; keine zusätzliche Caddy-Route und kein TURN-Proxy sind nötig. TURN über TLS/443 ist hier nicht eingerichtet.
 
 3. Relay starten und die Konfiguration prüfen:
 
@@ -84,7 +84,7 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
    docker compose -f deploy/docker-compose.yml --profile turn up -d coturn
    ```
 
-   Der Service startet ohne `TURN_SECRET` oder `TURN_EXTERNAL_IP` nicht. Er erlaubt UDP-Relay-Endpunkte, auch wenn der Client über TCP/3478 ankommt. Private, lokale und Multicast-Peer-Adressen sind gesperrt, damit der öffentliche Relay keinen Zugang zum internen Netz eröffnet. Pro Username sind 4 Allokationen, insgesamt 80 erlaubt; der UDP-Portbereich begrenzt die tatsächlich verfügbare Kapazität zusätzlich. `--max-bps=200000` bedeutet **200000 Bytes/s je Richtung** (1,6 Mbit/s), nicht 200 kbit/s. Siehe [coturn-Optionen](https://github.com/coturn/coturn/blob/master/README.turnserver).
+   Der Service startet ohne `TURN_SECRET` oder `TURN_EXTERNAL_IP` nicht. Er erlaubt UDP-Relay-Endpunkte, auch wenn der Client über TCP/3478 ankommt. Private, lokale und Multicast-Peer-Adressen sind gesperrt, damit der öffentliche Relay keinen Zugang zum internen Netz eröffnet. Ein Eintrag `--denied-peer-ip=::` darf nicht dazukommen: coturn 4.18 sperrt damit jeden IPv4-Peer (#437). Pro Username sind 4 Allokationen, insgesamt 80 erlaubt; der UDP-Portbereich begrenzt die tatsächlich verfügbare Kapazität zusätzlich. `--max-bps=200000` bedeutet **200000 Bytes/s je Richtung** (1,6 Mbit/s), nicht 200 kbit/s. Siehe [coturn-Optionen](https://github.com/coturn/coturn/blob/master/README.turnserver).
 
 4. In `deploy/.env` den Relay bewerben:
 
@@ -97,12 +97,12 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 5. **Von einem Rechner außerhalb Eves** eine frische Antwort von `https://wobble-beach.gg/api/ice` lokal lesen und deren kurzlebige `username`/`credential` für einen Reichweitentest mit installiertem coturn verwenden:
 
    ```sh
-   turnutils_uclient -v -y -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
-   # Zusätzlich den Client-zu-TURN-TCP-Pfad prüfen:
-   turnutils_uclient -v -y -t -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
+   turnutils_uclient -v -y -c -m 1 -n 10 -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
+   # Zusätzlich den Client-zu-TURN-TCP-Pfad prüfen, mit frischen Zugangsdaten:
+   turnutils_uclient -v -y -c -m 1 -n 10 -t -p 3478 -u '<username>' -w '<credential>' '<Eve-public-IPv4>'
    ```
 
-   Allokationen und der Datenaustausch zwischen den Testclients müssen erfolgreich sein. Ein `docker compose exec coturn ...` auf Eve allein prüft die externe Firewall nicht. Anschließend das zuvor fehlgeschlagene Quick Match auf dem betroffenen LAN wiederholen: Spielstart vor der Frist und `[net] connected (quick), candidate pair: relay` bestätigen den Fallback. Auf einem funktionierenden direkten Netz weiterhin `host` oder `srflx` erwarten. Vor einer Verkürzung der TTL zusätzlich eine lange Relay-Session und Allokations-Refresh prüfen. Diese Live-Prüfungen erfolgen nach dem Deploy durch den Maintainer; sie werden vom lokalen Merge-Gate nicht abgedeckt.
+   Für jeden Lauf neue Zugangsdaten von `/api/ice` holen und `-c -m 1` beibehalten: ein Username darf höchstens 4 Allokationen halten, mehr Testclients oder ein zweiter Lauf mit denselben Daten enden mit `error 486`. Allokationen, `channel bind` und der Datenaustausch zwischen den Testclients müssen erfolgreich sein; `error 403` bei `channel bind` zeigt eine gesperrte Peer-Adresse. Ein `docker compose exec coturn ...` auf Eve allein prüft die externe Firewall nicht. Anschließend das zuvor fehlgeschlagene Quick Match auf dem betroffenen LAN wiederholen: Spielstart vor der Frist und `[net] connected (quick), candidate pair: relay` bestätigen den Fallback. Auf einem funktionierenden direkten Netz weiterhin `host` oder `srflx` erwarten. Vor einer Verkürzung der TTL zusätzlich eine lange Relay-Session und Allokations-Refresh prüfen. Diese Live-Prüfungen erfolgen nach dem Deploy durch den Maintainer; sie werden vom lokalen Merge-Gate nicht abgedeckt.
 
 Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge, Quelle (`api` oder `fallback`) und gesammelte Relay-Kandidaten je Seite. `turn x1` mit `local 0` bedeutet: angeboten, aber lokal kein Relay-Kandidat gesammelt. `turn unavailable` zeigt STUN-only. Der anonyme `/connect-failures`-Bericht enthält eine kompakte, höchstens 64 Zeichen lange Entsprechung; URLs und Zugangsdaten werden nicht berichtet.
 
