@@ -66,6 +66,12 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     await page.click('#m-inv1');
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await finishAnimations(page);
+    // Fake frames do not deliver native ResizeObserver callbacks. Let the scene
+    // layout observe the finished panel before advancing its camera tween.
+    await page.evaluate(() => new Promise<void>(resolve => {
+      const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+      observer.observe(document.querySelector('#cardwrap')!);
+    }));
     await page.evaluate(() => window.__tick(25));
     const wardrobe = await wardrobeBounds(page);
     const saved = await ballPixels(page, wardrobe);
@@ -81,6 +87,7 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     expect((await ballPixels(page, wardrobe)).hash, 'unowned preview updates painted ball immediately').not.toBe(saved.hash);
     await page.click('#inv-no');
     await page.evaluate(() => window.__tick(1));
+    expect(await wardrobeBounds(page), 'preview cancellation keeps the settled camera').toEqual(wardrobe);
     expect((await ballPixels(page, wardrobe)).hash, 'No restores equipped ball').toBe(saved.hash);
     await page.click('.inv-main[data-part="ball:donut"]');
     await page.click('#inv-buy');
