@@ -77,6 +77,12 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Glossary
 - Rounds
 - Visual Tests
+- Deploy
+- Effects
+- Navigation
+- Networking
+- Storage & Sync
+- Testing
 
 <!-- rota-knowledge-end -->
 
