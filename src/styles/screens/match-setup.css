@@ -34,13 +34,32 @@
   .vs.bot-vs{font-size:clamp(20px,2.3vw,26px);line-height:1.1}
   @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}
 
-  :is(#m-step2,#m-tour) > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
-  :is(#m-step2,#m-tour) > .setup > :first-child,
-  :is(#m-step2,#m-tour) > .setup .sect:first-child > :first-child{margin-top:0}
-  :is(#m-step2,#m-tour) > .setup > :last-child,
-  :is(#m-step2,#m-tour) > .setup .sect:last-child > :last-child{margin-bottom:0}
+  .setup-flow{display:contents}
+  :is(#m-step2,#m-tour) > .setup-flow > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
+  :is(#m-step2,#m-tour) > .setup-flow > .setup > :first-child,
+  :is(#m-step2,#m-tour) > .setup-flow > .setup .sect:first-child > :first-child{margin-top:0}
+  :is(#m-step2,#m-tour) > .setup-flow > .setup > :last-child,
+  :is(#m-step2,#m-tour) > .setup-flow > .setup .sect:last-child > :last-child{margin-bottom:0}
 
   /* Preserve compact/portrait typography; both desktop match modes share a title. */
   @media (min-width:701px) and (min-height:601px){
     #m-vs{font-size:clamp(27px,2.6vw,38px);line-height:1.1;letter-spacing:.3px;padding:0 16px}
+  }
+
+  /* Below the toolbar, a single scroll surface keeps the complete title,
+     options and start action reachable even when separate fixed bands cannot fit. */
+  @media (max-height:450px){
+    :is(#m-step2,#m-tour):not([hidden]){display:block;padding:0}
+    :is(#m-step2,#m-tour) > .setup-flow{
+      position:absolute;inset:max(80px,calc(env(safe-area-inset-top) + 80px)) 0 max(12px,env(safe-area-inset-bottom));
+      display:flex;flex-direction:column;gap:16px;overflow:auto;overscroll-behavior:contain;
+      box-sizing:border-box;padding:calc(2.62vw + 6px) 0 12px;
+    }
+    :is(#m-step2,#m-tour) > .setup-flow > :is(.vs,.setup,.go){flex:none}
+    :is(#m-step2,#m-tour) > .setup-flow > .setup{overflow:visible}
+    :is(#m-step2,#m-tour) > .setup-flow .slot.add{box-sizing:border-box;align-self:flex-start}
+    :is(#m-step2,#m-tour) > .setup-flow > .go{
+      position:static;transform:none;align-self:center;margin:12px 16px 0;
+    }
+    :is(#m-step2,#m-tour) > .setup-flow > .go:active{transform:translateY(6px)}
   }

@@ -29,6 +29,7 @@ const labeled = <T extends number | boolean>(values: readonly T[], labels: reado
 
 const HTML = `<div id="m-step2" hidden>
     <button class="back btn" id="m-back" data-i18n="menu.back"></button>
+    <div class="setup-flow">
     <div class="vs head fly" id="m-vs"></div>
     <div class="setup fly d1">
 
@@ -70,6 +71,7 @@ const HTML = `<div id="m-step2" hidden>
     <button class="go fly d2" id="m-play" aria-describedby="m-input-conflict"></button>
     <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
     <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
+    </div>
   </div>`;
 
 export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };

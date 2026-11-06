@@ -38,7 +38,7 @@
     position:relative;left:auto;top:auto;justify-self:start;margin-left:5vw;
   }
   #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
-  :is(#m-step2,#m-tour) > .vs{
+  :is(#m-step2,#m-tour) > .setup-flow > .vs{
     position:relative;left:auto;right:auto;top:auto;
     /* A centered -3deg rotation extends half its width below its layout box. */
     margin-bottom:2.62vw;

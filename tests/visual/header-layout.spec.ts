@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
@@ -41,6 +41,71 @@ const screens = [
   { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
   { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
 ];
+
+for (const mode of ['bot', '2p', 'tournament']) {
+  test(`short landscape setup: ${mode} controls remain visible and operable @desktop @mobile`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await boot(page);
+    await page.click('#m-playbig');
+    await page.click(`.modebtn[data-mode="${mode}"]`);
+    const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
+    // Both pre-fix and fixed layouts are measured against their actual scrolling element.
+    const scroller = async () => root.evaluate(el => {
+      const flow = el.querySelector<HTMLElement>('.setup-flow');
+      const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
+      return { height: area.clientHeight, scrollHeight: area.scrollHeight };
+    });
+    async function revealAndCheck(target: Locator) {
+      await target.evaluate(el => {
+        const root = el.closest('#m-step2,#m-tour')!;
+        const flow = root.querySelector<HTMLElement>('.setup-flow');
+        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
+        area.scrollTop += control.top - bounds.top - (bounds.height - control.height) / 2;
+      });
+      await expect.poll(() => target.evaluate(el => {
+        window.__tick(1);
+        const root = el.closest('#m-step2,#m-tour')!;
+        const flow = root.querySelector<HTMLElement>('.setup-flow');
+        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
+        const back = root.querySelector('.back')!.getBoundingClientRect();
+        const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
+        const hit = document.elementFromPoint(control.left + control.width / 2, control.top + control.height / 2);
+        return control.top >= Math.max(bounds.top, back.bottom, settings.bottom) && control.bottom <= Math.min(bounds.bottom, innerHeight)
+          && control.height >= 24 && (hit === el || el.contains(hit));
+      })).toBe(true);
+    }
+    for (const height of [240, 390]) {
+      await page.setViewportSize({ width: 844, height });
+      await settle(page);
+      const geometry = await scroller();
+      console.log(`SHORT-SETUP ${info.project.name} ${mode} 844x${height} ${JSON.stringify(geometry)}`);
+      expect(geometry.height).toBeGreaterThanOrEqual(120);
+      expect(geometry.scrollHeight).toBeGreaterThan(geometry.height);
+      const sets = root.locator(mode === 'tournament' ? '#t-sets' : '#c-sets');
+      const optionText = await sets.locator('button:not(.on)').last().innerText();
+      const option = sets.getByRole('button', { name: optionText, exact: true });
+      await revealAndCheck(option);
+      await option.click();
+      await expect(option).toHaveClass(/\bon\b/);
+      const last = root.locator('.setup button:visible:enabled').last();
+      const players = await root.locator('#t-players > .slot:not(.add)').count();
+      await revealAndCheck(last);
+      // A native click must reach the final control. Sensor choices can legitimately
+      // retain their state when permission is denied or automatic fallback applies.
+      await last.evaluate(el => {
+        document.documentElement.dataset.shortSetupClick = 'pending';
+        el.addEventListener('click', () => { document.documentElement.dataset.shortSetupClick = 'received'; }, { capture: true, once: true });
+      });
+      await last.click();
+      await expect(page.locator('html')).toHaveAttribute('data-short-setup-click', 'received');
+      if (mode === 'tournament') await expect(root.locator('#t-players > .slot:not(.add)')).toHaveCount(players + 1);
+      // The bottom action is in the same reachable scroll surface, clear of the toolbar.
+      await revealAndCheck(root.locator(':scope .go').last());
+    }
+  });
+}
 
 test('header flow: visible content follows the complete title at every height @desktop @mobile', async ({ page }, info) => {
   await boot(page);
