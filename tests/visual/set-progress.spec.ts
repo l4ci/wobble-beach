@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { PRESETS } from './presets';
 import { diffPng } from './compare';
 import { collectErrors } from './errors';
+import { waitForBuildBoot } from './wait-for-state';
 
 interface Bounds { x: number; y: number; right: number; bottom: number }
 interface Ink extends Bounds { text: string; score: boolean; name: boolean }
@@ -50,7 +51,8 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
     }, { preset });
     await page.addInitScript({ path: 'tests/visual/determinism.js' });
     await page.goto(`/dist/index.html?wbdebug=1&lang=${locale}`);
-    await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
+    await waitForBuildBoot(page, info.timeout);
+    await page.evaluate(() => window.__wbDebug!.pinSeason(null));
     await page.evaluate(async () => { await document.fonts.ready; await document.fonts.load('50px "Luckiest Guy"'); window.__tick(5); });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => {
