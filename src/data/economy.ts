@@ -6,11 +6,13 @@ export const XP_PER_POINT = 2;
 export const XP_PER_SMASH = 2;
 export const XP_PER_GAME = 40;
 export const XP_WIN_BONUS = 40;
-export const GOLD_PER_WIN = 20;
+export const GOLD_PER_POINT = 1;
+/** Extra je tatsächlich gewonnenem Satz, für beide Seiten. */
+export const SET_EXTRA = 5;
+/** Extra nur für den Matchsieger. */
+export const GAME_EXTRA = 10;
 /** Gold für Platz 1 eines Turniers. */
 export const GOLD_TOURNAMENT_WIN = 60;
-/** Serienbonus (#114): Anteil eines Einzelsieg-Golds, den der Sieger einer Serie (Bo3, Custom-Sätze > 1) obendrauf bekommt. */
-export const SERIES_BONUS = 0.5;
 /** Faktor auf Gold und XP je Bot-Stufe (Index in DIFF: Leicht, Mittel, Schwer). */
 export const BOT_FACTOR: readonly number[] = [0.5, 1, 1.5];
 /** Level L beginnt bei LEVEL_STEP · (L−1)² XP. */

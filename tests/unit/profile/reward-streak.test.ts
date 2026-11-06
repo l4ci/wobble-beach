@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { awardFor } from '../../../src/profile/economy';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, streakTenths } from '../../../src/profile/reward-streak';
 import { newProfileStats } from '../../../src/profile/model';
@@ -15,7 +16,7 @@ describe('reward streak (#297)', () => {
   });
   it('extras are rounded from the final base and add to it once', () => {
     expect(streakAward({ xp: 110, gold: 20 }, 1)).toMatchObject({ award: { xp: 110, gold: 20 }, extraXp: 0, extraGold: 0, tenths: 10 });
-    expect(streakAward({ xp: 55, gold: 25, seriesBonus: 10 }, 2)).toMatchObject({ award: { xp: 66, gold: 30, seriesBonus: 10 }, extraXp: 11, extraGold: 5 });
+    expect(streakAward({ xp: 55, gold: 25, goldPoints: 10, goldSets: 5, goldGame: 10 }, 2)).toMatchObject({ award: { xp: 66, gold: 30, goldPoints: 10, goldSets: 5, goldGame: 10 }, extraXp: 11, extraGold: 5 });
     expect(streakAward({ xp: 33, gold: 7 }, 10)).toMatchObject({ award: { xp: 66, gold: 14 } });
   });
   it('Bo5 stays above Bo3 under equal streaks', () => {
@@ -31,4 +32,10 @@ describe('reward streak (#297)', () => {
     const st = newProfileStats(); setRewardStreak(st, 0); expect('rewardStreak' in st).toBe(false);
     setRewardStreak(st, 2); setRewardStreak(st, 0); expect(st.rewardStreak).toBe(0);
   });
+});
+
+it('streak 2 multiplies the full points award after the bot factor', () => {
+  const result = { winner: 0 as const, side: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 10]] as [number, number][], smashes: [0, 0] as [number, number], target: 15, mode: 'bot' as const, botLevel: 1 };
+  expect(streakAward(awardFor(result), 2)).toMatchObject({ award: { gold: 36 }, extraGold: 6 });
+  expect(streakAward(awardFor({ ...result, botLevel: 2 }), 2)).toMatchObject({ award: { gold: 54 }, extraGold: 9 });
 });

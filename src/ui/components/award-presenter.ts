@@ -43,10 +43,16 @@ const FILL_SHARE = 1 - POP_MS / BAR_MS;
 export function cardHtml(a: GameAwardView, segs: readonly LevelSegment[]): string {
   const { level, left } = levelProgress(a.xpAfter), before = segs[0].level;
   const num = segs.length > 1 ? `<b class="old">${before}</b><b class="new">${level}</b>` : `<b>${level}</b>`;
+  const parts = [
+    a.goldPoints ? t('screens.go.goldPoints', { n: a.goldPoints }) : '',
+    a.goldSets ? t('screens.go.goldSets', { n: a.goldSets }) : '',
+    a.goldGame ? t('screens.go.goldGame', { n: a.goldGame }) : '',
+  ].filter(Boolean);
+  if (parts.length && a.goldFactor !== undefined && a.goldFactor !== 1) parts.push(t('screens.go.goldFactor', { f: a.goldFactor }));
   return `<div class="award" aria-label="${esc(a.name)}"><div class="row"><span class="plus">${t('screens.go.xp', { n: a.xp })}</span><span class="plus gold">${t('screens.go.gold', { n: a.gold })}</span></div>`
+    + (parts.length ? `<div class="goldparts">${parts.join(' · ')}</div>` : '')
     + (a.streakCount ? `<div class="streak"><span class="streakn">${t('screens.go.streak', { n: a.streakCount })}</span><span class="streakm">${t('screens.go.streakMult', { m: ((a.streakTenths ?? 10) / 10).toFixed(1) })}</span></div>` : '')
     + (a.streakExtraXp || a.streakExtraGold ? `<div class="streakbonus">${t('screens.go.streakBonus', { xp: a.streakExtraXp ?? 0, gold: a.streakExtraGold ?? 0 })}</div>` : '')
-    + (a.seriesBonus ? `<div class="seriesbonus">${t('screens.go.series', { n: a.seriesBonus })}</div>` : '')
     + `<div class="xpbar"><i style="width:${segs[segs.length - 1].to * 100}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.go.lv')} <span class="lvnum">${num}</span></span><span>${t('screens.go.left', { left, next: level + 1 })}</span></div></div>`;
 }

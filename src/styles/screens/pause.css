@@ -43,7 +43,7 @@
   .award .streakn{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;color:#ff7a00;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .streakm{font-size:13px;font-weight:700;color:#6b7390}
   .award .streakbonus{font-size:13px;font-weight:700;color:#c25e00;text-align:right}
-  .award .seriesbonus{font-size:13px;font-weight:600;color:#6b7390;text-align:right}
+  .award .goldparts{font-size:13px;font-weight:600;color:#6b7390;text-align:right}
   /* Schmales Viewport: kompakte Karte, Block tiefer, damit die Canvas-Statistik (zwei Zeilen über den Buttons) frei bleibt */
   @media (max-width:600px){
     :is(#gameover,#online-end).hasawards{padding-bottom:1vh;gap:20px}

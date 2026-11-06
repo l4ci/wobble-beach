@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { awardCards, barKeyframes, cardHtml, jumpOffset, gameOverButtons, gameOverVisible } from '../../../src/ui/screens/game-over';
+import { setLang } from '../../../src/i18n';
 import { levelSegments } from '../../../src/profile/economy';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';
 
@@ -46,12 +47,20 @@ describe('awardCards (#73 AC-5)', () => {
   });
 });
 
-describe('cardHtml: Serienbonus (#114)', () => {
-  const a = { name: 'Anna', xp: 170, gold: 75, xpBefore: 0, xpAfter: 170 };
-  const html = (v: typeof a & { seriesBonus?: number }) => cardHtml(v, levelSegments(v.xpBefore, v.xpAfter));
-  it('zeigt die Zeile nur bei gewonnener Serie', () => {
-    expect(html({ ...a, seriesBonus: 15 })).toContain('<div class="seriesbonus">davon Serienbonus +15 Gold</div>');
-    expect(html(a)).not.toContain('seriesbonus');
+describe('cardHtml: gold composition (#432)', () => {
+  afterEach(() => setLang('de'));
+  it.each(['de', 'en'] as const)('shows winner and loser parts in %s', lang => {
+    setLang(lang);
+    const a = { name: 'Anna', xp: 110, gold: 45, xpBefore: 0, xpAfter: 110, goldPoints: 15, goldSets: 5, goldGame: 10, goldFactor: 1.5 };
+    const winner = cardHtml(a, levelSegments(0, 110));
+    expect(winner).toContain(lang === 'de' ? '15 Punkte · 5 Satz · 10 Sieg · × 1.5' : '15 points · 5 set · 10 win · × 1.5');
+    expect(winner).not.toMatch(/Serienbonus|series bonus/);
+    const loser = cardHtml({ ...a, gold: 10, goldPoints: 10, goldSets: 0, goldGame: 0, goldFactor: 1 }, levelSegments(0, 110));
+    expect(loser).toContain(`<div class="goldparts">10 ${lang === 'de' ? 'Punkte' : 'points'}</div>`);
+    expect(loser).not.toContain('×');
+  });
+  it('omits empty composition for a zero-point loss', () => {
+    expect(cardHtml({ name: 'Zero', xp: 40, gold: 0, goldPoints: 0, goldSets: 0, goldGame: 0, goldFactor: 1, xpBefore: 0, xpAfter: 40 }, levelSegments(0, 40))).not.toContain('goldparts');
   });
 });
 
