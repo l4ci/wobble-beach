@@ -21,6 +21,7 @@ import { insertScreen, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-tour" hidden>
     <button class="back btn" id="t-back" data-i18n="menu.back"></button>
+    <div class="setup-flow">
     <div class="vs head fly" id="t-head"></div>
     <div class="setup fly d1">
       <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="t-sets"></span></div>
@@ -29,6 +30,7 @@ const HTML = `<div id="m-tour" hidden>
       <div class="slots" id="t-players"></div>
     </div>
     <button class="go fly d2" id="t-start"></button>
+    </div>
   </div>`;
 
 export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };

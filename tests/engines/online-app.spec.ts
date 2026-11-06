@@ -7,6 +7,10 @@ import { checksumMatch } from '../../src/sim/checksum';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
 import { signalingUrl, test } from './signaling';
+import {
+  advancePeers as advanceBoth, drivePeersUntil as driveUntil, freezePeers as freezeBoth,
+  installPeerClock as installPauseClock, settlePeerDelivery,
+} from './controlled-peers';
 
 // The built app, twice, over a real WebRTC link and a fresh test-scoped signaling server.
 type Build = 'dist' | 'dist-cloud';
@@ -104,25 +108,32 @@ test.describe('online duel in the app', () => {
     const stats = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as Record<string, number>;
     return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
   });
-  const advanceBoth = (pages: Page[], milliseconds: number) => Promise.all(pages.map(p => p.clock.runFor(milliseconds)));
   async function pauseMatch(browser: Browser, kind: 'code' | 'quick', build: Build = 'dist'): Promise<[Side, Side]> {
-    const a = await openApp(browser, 'Anna', 0, {}, build), b = await openApp(browser, 'Ben', 3, {}, build);
-    // Install before starting: performance.now remains monotonic throughout the match.
-    for (const p of [a.page, b.page]) await p.clock.install();
+    // Install before navigation: timers, rAF and performance share one origin from boot.
+    const a = await openApp(browser, 'Anna', 0, {}, build, installPauseClock);
+    const b = await openApp(browser, 'Ben', 3, {}, build, installPauseClock);
+    const pages = [a.page, b.page];
     if (kind === 'code') {
       await pair(a, b, async () => {});
+      await freezeBoth(pages);
       await a.page.click('#os-start');
     } else {
       await openLobby(a.page); await a.page.click('#ol-quick');
-      await openLobby(b.page); await b.page.click('#ol-quick');
+      await openLobby(b.page);
+      // Freeze before the second Quick action can pair and auto-start either peer.
+      await freezeBoth(pages);
+      await b.page.click('#ol-quick');
     }
-    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'));
+    await settlePeerDelivery(pages);
     return [a, b];
   }
   async function pauseGuest(a: Side, b: Side): Promise<void> {
     await b.page.keyboard.press('Escape');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     await expect.poll(() => phase(b.page)).toBe('paused-local');
+    await settlePeerDelivery([a.page, b.page]);
+    await advanceBoth([a.page, b.page], 32, 16); // paint the acknowledged pause while time stays controlled
     await expect(a.page.locator('#op-note')).toContainText('Gegner pausiert (Menü)');
     await expect(b.page.locator('#op-note')).toContainText('Du pausierst');
     for (const p of [a.page, b.page]) {
@@ -146,9 +157,17 @@ test.describe('online duel in the app', () => {
       const before = await Promise.all([a.page, b.page].map(storedResult));
       await pauseGuest(a, b);
       for (const p of [a.page, b.page]) await expect(p.locator('#op-note')).toContainText(/Automatisches Ende in 1[45] s/);
+      // Slow runner actions must not spend either peer's virtual pause budget.
+      const snapshot = () => Promise.all([a.page, b.page].map(p => p.evaluate(() => ({
+        now: performance.now(), note: document.getElementById('op-note')!.textContent,
+      }))));
+      const frozen = await snapshot();
+      await a.page.waitForTimeout(500);
+      expect(await snapshot()).toEqual(frozen);
       await advanceBoth([a.page, b.page], 15_100);
       for (const p of [a.page, b.page]) {
         await expect.poll(() => phase(p)).toBe('ended');
+        await advanceBoth([a.page, b.page], 32, 16);
         await expect(p.locator('#oe-note')).toContainText('Vor dem ersten Punkt');
         await expect(p.locator('#menu')).toHaveClass(/hidden/);
         await expect(p.locator('#oe-rematch')).toBeVisible();
@@ -173,6 +192,7 @@ test.describe('online duel in the app', () => {
       await a.page.getByRole('button', { name: 'Match beenden und gewinnen' }).click();
       for (const p of [a.page, b.page]) {
         await expect.poll(() => phase(p)).toBe('ended');
+        await advanceBoth([a.page, b.page], 32, 16);
         await expect(p.locator('#oe-note')).toHaveText('Die Pause war zu lang. Anna gewinnt das Match.');
         await expect(p.locator('#menu')).toHaveClass(/hidden/);
       }
@@ -187,13 +207,14 @@ test.describe('online duel in the app', () => {
   }
 
   test('272 Settings on both peers releases only the local pause and preserves confirmed state', async ({ browser }) => {
-    const [a, b] = await runningMatch(browser);
+    const [a, b] = await runningMatch(browser, true);
     const before = await Promise.all([a.page, b.page].map(storedResult));
     await a.page.click('#settings-button');
     await shown(a.page, '#m-settings');
     await expect.poll(() => phase(b.page)).toBe('paused-remote');
     // Opening from an opponent's pause must acquire this peer's own pause intent.
     await b.page.click('#settings-button');
+    await advanceBoth([a.page, b.page], 32, 16);
     for (const p of [a.page, b.page]) {
       await shown(p, '#m-settings');
       await expect.poll(() => phase(p)).toBe('paused-local');
@@ -210,12 +231,13 @@ test.describe('online duel in the app', () => {
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     await expect.poll(() => phase(b.page)).toBe('paused-local');
     const held = await ticks(a.page);
-    await a.page.waitForTimeout(500);
+    await advanceBoth([a.page, b.page], 500, 16);
     expect((await ticks(a.page)) - held).toBeLessThan(HOLD_SLACK);
     await b.page.click('#p-resume');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
     const checkpoint = Math.ceil((held + 90) / 300) * 300 - 1;
-    for (const p of [a.page, b.page]) await expect.poll(() => checksumAt(p, checkpoint), { timeout: 30_000 }).not.toBeNull();
+    await driveUntil([a.page, b.page], async () =>
+      (await Promise.all([a.page, b.page].map(p => checksumAt(p, checkpoint)))).every(sum => sum !== null), 30_000);
     expect(await checksumAt(a.page, checkpoint)).toBe(await checksumAt(b.page, checkpoint));
     expect(await Promise.all([a.page, b.page].map(storedResult))).toEqual(before);
     expect([...a.errors, ...b.errors]).toEqual([]);
@@ -238,11 +260,20 @@ test.describe('online duel in the app', () => {
     test(`346 pause note clears the pause menu, one or both paused (${label})`, async ({ browser }) => {
       const [a, b] = await pauseMatch(browser, 'code');
       for (const p of [a.page, b.page]) await p.setViewportSize({ width: w, height: h });
+      // Native resize delivery can follow a fixed fake-clock advance. Wait for
+      // the app's actual viewport before targeting its fixed-position controls.
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(p =>
+        p.evaluate(({ width, height }) => {
+          const body = document.body.getBoundingClientRect();
+          const canvas = document.querySelector<HTMLCanvasElement>('#c')!.getBoundingClientRect();
+          return [body, canvas].every(r => Math.abs(r.width - width) < 1 && Math.abs(r.height - height) < 1);
+        }, { width: w, height: h })))).every(Boolean));
       await a.page.click('#settings-button');
       await shown(a.page, '#m-settings');
       await a.page.click('#m-settings-back');
       await shown(a.page, '#m-pause');
       await expect.poll(() => phase(b.page)).toBe('paused-remote');
+      await advanceBoth([a.page, b.page], 32, 16);
       await expect.poll(async () => (await noteClearOfPauseMenu(a.page)).menu, { message: 'the pausing side shows the menu' }).toBeGreaterThan(0);
       for (const p of [a.page, b.page]) {
         await expect.poll(async () => (await noteClearOfPauseMenu(p)).clear, { message: 'one paused' }).toBe(true);
@@ -251,6 +282,7 @@ test.describe('online duel in the app', () => {
       await shown(b.page, '#m-settings');
       await b.page.click('#m-settings-back');
       await shown(b.page, '#m-pause');
+      await advanceBoth([a.page, b.page], 32, 16);
       for (const p of [a.page, b.page]) {
         await expect.poll(() => phase(p)).toBe('paused-local');
         await expect.poll(async () => (await noteClearOfPauseMenu(p)).clear, { message: 'both paused' }).toBe(true);
@@ -278,6 +310,8 @@ test.describe('online duel in the app', () => {
     await b.page.click('#settings-button');
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
+    await settlePeerDelivery([a.page, b.page]);
+    await advanceBoth([a.page, b.page], 32, 16); // baseline the painted pause before measuring five seconds
     await advanceBoth([a.page, b.page], 5000);
     await expect(b.page.locator('#op-note')).toContainText(/Dein Pausenkonto: 2[45] s/);
     await b.page.click('#m-settings-back');
@@ -294,6 +328,7 @@ test.describe('online duel in the app', () => {
     await advanceBoth([a.page, b.page], 10_100);
     for (const p of [a.page, b.page]) {
       await expect.poll(() => phase(p)).toBe('ended');
+      await advanceBoth([a.page, b.page], 32, 16);
       await expect(p.locator('#m-settings')).toBeHidden();
       await expect(p.locator('#menu')).toHaveClass(/hidden/);
       await endIsHitTarget(p);
@@ -327,6 +362,7 @@ test.describe('online duel in the app', () => {
     await a.page.click('#op-end');
     for (const p of [a.page, b.page]) {
       await expect.poll(() => phase(p)).toBe('ended');
+      await advanceBoth([a.page, b.page], 32, 16);
       await expect(p.locator('#m-settings')).toBeHidden();
       await expect(p.locator('#m-account')).toBeHidden();
       await endIsHitTarget(p);
@@ -420,6 +456,7 @@ test.describe('online duel in the app', () => {
     await expect.poll(() => phase(a.page)).toBe('reconnecting');
     await advanceBoth([a.page, b.page], 60_100);
     await expect.poll(() => phase(a.page)).toBe('ended');
+    await advanceBoth([a.page, b.page], 32, 16);
     await expect(a.page.locator('#oe-note')).toContainText('ohne Wertung');
     await expect(a.page.locator('#oe-rematch')).toBeHidden();
     await expect(a.page.locator('#oe-newroom')).toBeVisible();
@@ -698,12 +735,19 @@ test.describe('online duel in the app', () => {
   });
 
   /** A running match of two fresh pages, the host `a` (Turbo, best of 3), after the first ticks. */
-  async function runningMatch(browser: Browser): Promise<[Side, Side]> {
-    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
+  async function runningMatch(browser: Browser, controlled = false): Promise<[Side, Side]> {
+    const beforeLoad = controlled ? installPauseClock : undefined;
+    const a = await openApp(browser, 'Anna', 0, {}, 'dist', beforeLoad);
+    const b = await openApp(browser, 'Ben', 3, {}, 'dist', beforeLoad);
     await pair(a, b, turboBo3);
+    if (controlled) await freezeBoth([a.page, b.page]);
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
-    for (const p of [a.page, b.page]) await expect.poll(() => ticks(p)).toBeGreaterThan(120);
+    if (controlled) {
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(ticks))).every(t => t > 120));
+    } else {
+      for (const p of [a.page, b.page]) await expect.poll(() => ticks(p)).toBeGreaterThan(120);
+    }
     return [a, b];
   }
   const checksumAt = (page: Page, tick: number) => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick);
