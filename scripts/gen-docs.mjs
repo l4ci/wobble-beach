@@ -81,11 +81,13 @@ function build({ C, D, R, E, A, I, X, B }) {
     'Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + XP je Spiel (+ Siegbonus bei Sieg)`, danach mal Bot-Faktor, gerundet.',
     '## Gold',
     table(['Quelle', 'Gold'], [
-      ['je gewonnenem Satz', E.GOLD_PER_WIN],
+      ['je eigenem Punkt (pro Satz maximal 15, Turbo 10)', E.GOLD_PER_POINT],
+      ['je gewonnenem Satz (beide Seiten)', E.SET_EXTRA],
+      ['Matchsieg', E.GAME_EXTRA],
       ['Turniersieg (Platz 1)', E.GOLD_TOURNAMENT_WIN],
-      ['Serienbonus (Anteil eines Einzelsieg-Golds, wenn mehr als ein Satz gewonnen wurde)', E.SERIES_BONUS],
     ]),
-    `Bei gleichem Bot-Faktor zahlt ein regulärer Best-of-3-Sieg ${E.GOLD_PER_WIN * (2 + E.SERIES_BONUS)} Gold, ein Best-of-5-Sieg ${E.GOLD_PER_WIN * (3 + E.SERIES_BONUS)} Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die gutgeschriebene Summe auch online; der Serienbonus ist darin enthalten.`,
+    `Gold = eigene Punkte (je Satz bis zum Standardziel: 15, Turbo 10) × ${E.GOLD_PER_POINT} + ${E.SET_EXTRA} je gewonnenem Satz + ${E.GAME_EXTRA} bei Matchsieg, danach mal Bot-Faktor und gerundet. Auch die verlierende Seite erhält Punkte- und Satzgold. Ein regulärer Best-of-3-Sieg mit 15:0-Sätzen zahlt ${30 * E.GOLD_PER_POINT + 2 * E.SET_EXTRA + E.GAME_EXTRA} Gold, ein Best-of-5-Sieg mit 15:0-Sätzen ${45 * E.GOLD_PER_POINT + 3 * E.SET_EXTRA + E.GAME_EXTRA} Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die Teile vor Faktor und Siegesserie sowie die gutgeschriebene Summe auch online.`,
+    'Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.',
     '## Bot-Faktoren',
     table(['Stufe', 'Faktor auf Gold und XP'], lv),
   );
