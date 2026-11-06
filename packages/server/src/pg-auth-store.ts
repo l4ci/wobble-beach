@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { DAY_MS } from './admin-store';
 import type { AuthStore } from './auth-store';
 import { DELETION_JOURNAL_LOCK } from './deletion-store';
-import { assertAccountNotFenced } from './pg-deletion-store';
+import { assertAccountNotFenced } from './pg-account-transaction';
 import { CloudUnavailableError } from './store';
 export interface PgAuthStoreOptions { /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem')=>Promise<void> }
 export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStore {
