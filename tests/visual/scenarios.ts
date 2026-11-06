@@ -41,6 +41,32 @@ export const finishAnimations = (page: Page) =>
     }
   });
 
+/** Header flow coverage at the same three sizes, with real rendered screen content. */
+const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 'tournament'] as const).flatMap(screen =>
+  (['desktop', 'compact', 'portrait'] as const).map(layout => ({
+    name: `header-${screen}-${layout}`, preset: screen === '2p' ? 'twoPlayers' : 'player',
+    viewport: layout === 'portrait' ? 'mobile' : 'desktop', compare: 'ref',
+    run: async (page: Page) => {
+      // Navigate before shrinking: WebKit's automatic offscreen click scrolling needs a live rAF clock.
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+      // Hold the signaling connection before a response so the room's waiting state is stable.
+      if (screen === 'room') {
+        await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
+        await page.routeWebSocket(/.*/, () => {});
+      }
+      if (screen === 'modes') await openModes(page);
+      else await openSetup(page, screen === 'room' ? 'online' : screen);
+      if (screen === 'room') await click(page, '#ol-quick');
+      await page.setViewportSize(layout === 'desktop' ? { width: 1280, height: 800 }
+        : layout === 'compact' ? { width: 844, height: 390 } : { width: 390, height: 844 });
+      await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+      await page.mouse.move(0, 0);
+      await page.addStyleTag({ content: '#m-sub .modebtn{opacity:1;transform:none}' });
+      await tick(page, 1);
+    },
+  })));
+
 const click = async (page: Page, sel: string) => {
   await page.locator(sel).waitFor();
   await finishAnimations(page);
@@ -140,6 +166,7 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 ];
 
 export const SCENARIOS: Scenario[] = [
+  ...headerScenarios,
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'desktop' ? 'replay-viewer' : 'replay-viewer-mobile', preset: 'player', viewport, compare: 'ref',
     async run(page) {

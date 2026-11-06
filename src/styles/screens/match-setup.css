@@ -33,3 +33,14 @@
   /* Bot identities include a name and difficulty on each side; keep them clear of the options. */
   .vs.bot-vs{font-size:clamp(20px,2.3vw,26px);line-height:1.1}
   @media (max-height:600px){.vs.bot-vs + .setup{top:max(26vh,160px)}}
+
+  :is(#m-step2,#m-tour) > .setup{position:relative;inset:auto;min-height:0;padding-top:0}
+  :is(#m-step2,#m-tour) > .setup > :first-child,
+  :is(#m-step2,#m-tour) > .setup .sect:first-child > :first-child{margin-top:0}
+  :is(#m-step2,#m-tour) > .setup > :last-child,
+  :is(#m-step2,#m-tour) > .setup .sect:last-child > :last-child{margin-bottom:0}
+
+  /* Preserve compact/portrait typography; both desktop match modes share a title. */
+  @media (min-width:701px) and (min-height:601px){
+    #m-vs{font-size:clamp(27px,2.6vw,38px);line-height:1.1;letter-spacing:.3px;padding:0 16px}
+  }
