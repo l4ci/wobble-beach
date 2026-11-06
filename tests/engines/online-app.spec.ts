@@ -917,7 +917,8 @@ test.describe('online duel in the app', () => {
       expect(ra.wins + ra.losses).toBe(1);
       const rewards = await Promise.all([storedResult(a.page), storedResult(b.page)]);
       expect(rewards.every(r => r.xp > 0)).toBe(true);
-      expect(rewards[0].gold + rewards[1].gold).toBe(20);
+      // Standard 15:0: 15 points + 5 for the won set + 10 for the match.
+      expect(rewards[0].gold + rewards[1].gold).toBe(30);
       for (const p of [a.page, b.page]) await expect(p.locator('#oe-rewards')).toBeHidden();
 
       await a.page.click('#oe-rematch');
