@@ -105,7 +105,7 @@ describe('anonymous failure reporting', () => {
     const [url, init] = vi.mocked(fetch).mock.calls[0];
     expect(url).toBe('https://beach.test/api/connect-failures');
     expect(init).toMatchObject({ method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' } });
-    expect(emittedReport()).toMatchObject({ elapsedMs: 15000,
+    expect(emittedReport()).toMatchObject({ role: 'guest', build: '012345abcdef', browser: 'firefox', elapsedMs: 15000,
       ice: ['checking', 'failed'], gathering: ['complete'], local: ['mdns', 'srflx'], remote: ['host'], iceServers: 'stun x1, turn x1 (api); relay local 0, remote 0' });
     expect(new TextEncoder().encode(init!.body as string).length).toBeLessThanOrEqual(1024);
     expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
