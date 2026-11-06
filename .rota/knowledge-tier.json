@@ -1,140 +1,260 @@
 {
-  "version": 1,
+  "version": 2,
   "entries": {
-    "Build & Tooling::Shared checkout node_modules lacks the server deps": {
-      "tier": "provisional",
-      "hits": 0,
-      "lastSeen": "2026-11-02"
-    },
-    "Build & Tooling::Port 4173 belongs to the merge gate": {
+    "QnVpbGQgJiBUb29saW5n.U2hhcmVkIGNoZWNrb3V0IG5vZGVfbW9kdWxlcyBsYWNrcyB0aGUgc2VydmVyIGRlcHM": {
       "tier": "confirmed",
-      "hits": 3,
-      "lastSeen": "2026-11-03"
+      "hits": 36,
+      "lastSeen": "2026-11-05"
     },
-    "Visual Tests::Refs under tolerance can hide a real change": {
+    "QnVpbGQgJiBUb29saW5n.UG9ydCA0MTczIGJlbG9uZ3MgdG8gdGhlIG1lcmdlIGdhdGU": {
       "tier": "confirmed",
-      "hits": 9,
-      "lastSeen": "2026-11-04"
+      "hits": 39,
+      "lastSeen": "2026-11-05"
     },
-    "Visual Tests::Conflicting PNG refs are regenerated, never picked": {
+    "VmlzdWFsIFRlc3Rz.UmVmcyB1bmRlciB0b2xlcmFuY2UgY2FuIGhpZGUgYSByZWFsIGNoYW5nZQ": {
       "tier": "confirmed",
-      "hits": 6,
-      "lastSeen": "2026-11-04"
+      "hits": 49,
+      "lastSeen": "2026-11-05"
     },
-    "Visual Tests::Known ref noise and one flaky rewrite": {
+    "VmlzdWFsIFRlc3Rz.Q29uZmxpY3RpbmcgUE5HIHJlZnMgYXJlIHJlZ2VuZXJhdGVkLCBuZXZlciBwaWNrZWQ": {
       "tier": "confirmed",
-      "hits": 6,
+      "hits": 45,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.S25vd24gcmVmIG5vaXNlIGFuZCBvbmUgZmxha3kgcmV3cml0ZQ": {
+      "tier": "confirmed",
+      "hits": 44,
+      "lastSeen": "2026-11-05"
+    },
+    "Um91bmRz.VGhlIGF1dG9waWxvdCBnYXRlcyBhbmQgbWVyZ2VzIG9uIGl0cyBvd24": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Um91bmRz.TWlsZXN0b25lIGdhdGVzIG5lZWQgdGhlIG1pbGVzdG9uZSBjaGVja2VkIG91dA": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Um91bmRz.d29ya2VyIGRvbmUgcmVmdXNlcyB3aXRob3V0IGEgcHJvb2Ygcm93IGF0IEhFQUQ": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Um91bmRz.bWlsZXN0b25lLWNoZWNrIG9ubHkgc2VlcyBvbi1taWxlc3RvbmUgaXNzdWVz": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Um91bmRz.UmV2aWV3IHJlY29yZCBmb3JtYXQgcGl0ZmFsbHM": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Um91bmRz.V2luZC1kb3duIHZlcmlmeSBjYW4gZmFpbCBvbiBzdGFsZSBub2RlX21vZHVsZXM": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "Um91bmRz.TGFuZGluZyBtaWxlc3RvbmUgUFJzIGZyb20gYSBzaGFyZWQgY2hlY2tvdXQ": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "QnVpbGQgJiBUb29saW5n.UGFzcyBwbnBtIGluc3RhbGwgY2hlY2tzIHRocm91Z2ggdGhlIHJvdGEgZW52aXJvbm1lbnQ": {
+      "tier": "confirmed",
+      "hits": 37,
+      "lastSeen": "2026-11-05"
+    },
+    "Um91bmRz.VmFsaWRhdGUgaW5oZXJpdGVkIGhlcmRyIHdvcmtzcGFjZSBiZWZvcmUgZGlzcGF0Y2g": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-02"
+    },
+    "VmlzdWFsIFRlc3Rz.TmF0aXZlIHRvdWNoIGNoZWNrcyBtdXN0IHBlcmZvcm0gdGhlIGFjdGlvbg": {
+      "tier": "confirmed",
+      "hits": 40,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.VHJhbnNsYXRlZCBsYWJlbHMgbmVlZCBjbGlwcGluZyBhc3NlcnRpb25z": {
+      "tier": "confirmed",
+      "hits": 40,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.RXhwcmVzc2lvbiB0ZXN0cyBtdXN0IGlzb2xhdGUgdGhlIGNoYW5nZWQgZmVhdHVyZQ": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.QmFja2dyb3VuZC1wZWVyIGRlYWRsaW5lcyBuZWVkIGEgc3RvcHBlZC1mcmFtZSB0ZXN0": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.VGVybWluYWwgb3ZlcmxheXMgbmVlZCBoaXQtdGVzdGluZyBhbmQgcmVhbCBhY3Rpb25z": {
+      "tier": "confirmed",
+      "hits": 37,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.TmV0d29yay1vcmRlciB0ZXN0cyBtdXN0IGZvcmNlIHRoZSBjcml0aWNhbCBvcmRlcmluZw": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.Q29tcGFyZSBjb21wb3NpdGluZyBvbiBvbmUgY2FudmFz": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.U2VlZCByb2xsYmFjayBmaXh0dXJlcyBhdCBjb25maXJtZWQgYm91bmRhcmllcw": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.TmF0aXZlIHNlbGVjdCBrZXlib2FyZCB0ZXN0cyB2YXJ5IGJ5IHBsYXRmb3Jt": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.U3RhbGUtd3JpdGUgcmVqZWN0aW9uIGlzIG5vdCBzYXZlIHByZXNlcnZhdGlvbg": {
+      "tier": "confirmed",
+      "hits": 38,
+      "lastSeen": "2026-11-05"
+    },
+    "QnVpbGQgJiBUb29saW5n.QmFja3VwIHJlc3RvcmUgdGVzdHMgbmVlZCBwcmUtYWN0aXZhdGlvbiBzbmFwc2hvdHM": {
+      "tier": "confirmed",
+      "hits": 36,
+      "lastSeen": "2026-11-05"
+    },
+    "VmlzdWFsIFRlc3Rz.TWVhc3VyZSB0aGUgc2FtZSBwYWludGVkIGZyYW1lIGFmdGVyIHJlc2l6ZQ": {
+      "tier": "confirmed",
+      "hits": 37,
+      "lastSeen": "2026-11-05"
+    },
+    "Um91bmRz.V29ya2VyIGJvb2trZWVwaW5nIGFuZCBwcm9vZiB1c2UgZGlmZmVyZW50IGNoZWNrb3V0cw": {
+      "tier": "provisional",
+      "hits": 0,
       "lastSeen": "2026-11-04"
     },
-    "Rounds::The autopilot gates and merges on its own": {
+    "VmlzdWFsIFRlc3Rz.UGluIHRoZSBkcmF3IGluIHBlcm1pc3Npb24gc2NlbmFyaW9zIHRoYXQgc3BhbiBzZXR1cCBhbmQgcGFpcmluZw": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::Milestone gates need the milestone checked out": {
+    "VmlzdWFsIFRlc3Rz.VGhlIGNhcHR1cmUgc3RlcCBzdHJpcHMgYW5pbWF0aW9uIGZpbGxz": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::worker done refuses without a proof row at HEAD": {
+    "VmlzdWFsIFRlc3Rz.V2ViS2l0IHJvdW5kcyBwb2ludGVyIGNvb3JkaW5hdGVzIHRvIHdob2xlIENTUyBwaXhlbHM": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::milestone-check only sees on-milestone issues": {
+    "VmlzdWFsIFRlc3Rz.QSBmcm96ZW4gaGFybmVzcyBjbG9jayBkb2VzIG5vdCBmcmVlemUgdGhlIEhVRCBzY29yZSBzaGFrZQ": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::Review record format pitfalls": {
+    "VmlzdWFsIFRlc3Rz.V2FpdCBmb3IgdGhlIHBhaW50ZWQgZW5kIHN0YXRlIGJlZm9yZSBtZWFzdXJpbmcgZ2VvbWV0cnk": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::Wind-down verify can fail on stale node_modules": {
+    "QnVpbGQgJiBUb29saW5n.RW5naW5lIGFwcCBzcGVjcyBuZWVkIGRpc3QgYW5kIGRpc3QtY2xvdWQgYnVpbHQ": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::Landing milestone PRs from a shared checkout": {
+    "QnVpbGQgJiBUb29saW5n.RmFzdCBjaGVjayBhbmQgdmlzdWFsIHJ1biBtdXN0IG5vdCBzaGFyZSBvbmUgd29ya3RyZWUgY29uY3VycmVudGx5": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Build & Tooling::Pass pnpm install checks through the rota environment": {
-      "tier": "provisional",
-      "hits": 1,
-      "lastSeen": "2026-11-03"
-    },
-    "Rounds::Validate inherited herdr workspace before dispatch": {
+    "QnVpbGQgJiBUb29saW5n.UnVuIHBucG0gZ2VuOmRvY3MgYWZ0ZXIgYWRkaW5nIGFuIGFjaGlldmVtZW50": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-02"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Native touch checks must perform the action": {
-      "tier": "provisional",
-      "hits": 1,
-      "lastSeen": "2026-11-03"
-    },
-    "Visual Tests::Translated labels need clipping assertions": {
+    "U3RvcmFnZSAmIFN5bmM.TmV3IFByb2ZpbGVTdGF0cyBmaWVsZHMgc3RheSBhYnNlbnQgdW50aWwgZmlyc3QgdXNlZA": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Expression tests must isolate the changed feature": {
+    "U3RvcmFnZSAmIFN5bmM.U2NoZW1hIGNoYW5nZXMgYWx0ZXIgcGVuZGluZyBwcm9maWxlIGhhc2hlcyBpbiB0aGUgZ3Vlc3Qgb3V0Ym94": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Background-peer deadlines need a stopped-frame test": {
+    "U3RvcmFnZSAmIFN5bmM.Q2xvdWQucGF1c2UoKSBpcyBwZXJtYW5lbnQgZm9yIHRoZSBwYWdl": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Terminal overlays need hit-testing and real actions": {
+    "U3RvcmFnZSAmIFN5bmM.QSBudWxsIGlkZW50aXR5IGlzIG5vdCBldmlkZW5jZSB0aGF0IHRoZSBzZXNzaW9uIGVuZGVk": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Network-order tests must force the critical ordering": {
+    "U3RvcmFnZSAmIFN5bmM.VGhlIGd1ZXN0IHJlbWluZGVyIG11c3Qgd2FpdCBmb3IgdGhlIGluaXRpYWwgaWRlbnRpdHk": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Compare compositing on one canvas": {
+    "U3RvcmFnZSAmIFN5bmM.QWNjb3VudCBicm93c2VyIHRlc3RzIG9ic2VydmUgdGhlIHJlbW90ZSByZXZpc2lvbiBiZWZvcmUgZWRpdGluZw": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Seed rollback fixtures at confirmed boundaries": {
+    "TmV0d29ya2luZw.UmVjb3JkIG9ubGluZSByZXN1bHRzIGF0IHRoZSBzZXR0bGVkIGdhbWUtb3ZlciBjYWxsYmFjaw": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Native select keyboard tests vary by platform": {
+    "TmV0d29ya2luZw.QWxsb3dsaXN0IEhhbmRzaGFrZUVycm9yLnJlYXNvbiBhdCB0aGUgdGVsZW1ldHJ5IGJvdW5kYXJ5": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Stale-write rejection is not save preservation": {
+    "TmV0d29ya2luZw.QSByZWFsIFJUQyBjaGFubmVsIHVuZGVyIGJyb3dzZXIgbG9hZCBpcyBub3QgYSBib3VuZGVkLWxhdGVuY3kgZml4dHVyZQ": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Build & Tooling::Backup restore tests need pre-activation snapshots": {
+    "TmF2aWdhdGlvbg.RGVmZXJyZWQgZGVzdGluYXRpb25zIG5lZWQgYW4gZXhwbGljaXQgcHJlcmVxdWlzaXRlIGludGFrZQ": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-03"
+      "lastSeen": "2026-11-06"
     },
-    "Visual Tests::Measure the same painted frame after resize": {
+    "TmF2aWdhdGlvbg.U3VwcHJlc3MgYXV0b21hdGljIHJvb20gYW5kIHN0YXR1cyB3cml0ZXMgd2hpbGUgaGlzdG9yeS5nbygpIGlzIHBlbmRpbmc": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-04"
+      "lastSeen": "2026-11-06"
     },
-    "Rounds::Worker bookkeeping and proof use different checkouts": {
+    "VGVzdGluZw.TGl2ZSBhY2NvdW50IGhhcm5lc3M6IHJlc3BvbnNlLmpzb24oKSBjYW4gc3RhbGwgb24gYSByZWplY3RlZCByZXF1ZXN0": {
       "tier": "provisional",
       "hits": 0,
-      "lastSeen": "2026-11-04"
+      "lastSeen": "2026-11-06"
+    },
+    "VGVzdGluZw.RE9NIGRvdWJsZXMgbXVzdCBub3QgaW52ZW50IHJlbW92ZWQgY29udHJvbHM": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-06"
+    },
+    "RWZmZWN0cw.VGhlIHNlYXNvbiBzd2FwIHNlZXMgdGhlIG5pZ2h0IHN3YXAncyByZXN1bHQ": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-06"
+    },
+    "Um91bmRz.T3JjaGVzdHJhdG9yLWJ1aWx0IFBScyBuZWVkIHByb29mIHJvd3MgYmVmb3JlIHRoZSBnYXRl": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-06"
+    },
+    "RGVwbG95.RXZlJ3MgZmlyZXdhbGwgaXMgdGhlIEhldHpuZXIgQ2xvdWQgY29uc29sZSBmaXJld2FsbA": {
+      "tier": "provisional",
+      "hits": 0,
+      "lastSeen": "2026-11-06"
     }
   }
 }
