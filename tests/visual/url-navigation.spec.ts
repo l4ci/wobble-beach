@@ -49,6 +49,66 @@ test('URL navigation tracer: localized entries retain destination when selecting
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
 });
 
+for (const initial of ['en', 'de']) {
+  const selected = initial === 'en' ? 'de' : 'en';
+  const label = selected === 'de' ? 'Deutsch' : 'English';
+  test(`URL language selection ${initial} to ${selected} survives browser and screen history @desktop @mobile`, async ({ page }) => {
+    await boot(page, '', initial);
+    await page.goto(`/dist/${initial}/`);
+    await page.click('#m-playbig');
+    await page.click('#settings-button');
+    await page.locator('#c-lang .chip', { hasText: label }).click();
+    await expect(page).toHaveURL(new RegExp(`/dist/${selected}/#/settings$`));
+    const length = await page.evaluate(() => history.length);
+    for (const [action, route, screen] of [
+      ['back', '/play', 'm-sub'], ['back', '', 'm-step1'],
+      ['forward', '/play', 'm-sub'], ['forward', '/settings', 'm-settings'],
+    ] as const) {
+      if (action === 'back') await page.goBack(); else await page.goForward();
+      await expect(page.locator('html')).toHaveAttribute('lang', selected);
+      await expect(page).toHaveURL(new RegExp(`/dist/${selected}/${route ? `#${route}` : ''}$`));
+      await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
+    }
+    await page.click('#m-settings-back');
+    await expect(page).toHaveURL(new RegExp(`/dist/${selected}/#/play$`));
+    await expect(page.locator('html')).toHaveAttribute('lang', selected);
+    expect(await page.evaluate(() => history.length)).toBe(length);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', selected);
+    await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+    // Explicit address navigation still chooses the visit language over the
+    // persisted choice. Room invitations retain their existing route precedence.
+    await page.goto(`/dist/${initial}/#/settings`);
+    await expect(page.locator('html')).toHaveAttribute('lang', initial);
+    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await page.goto(`/dist/${initial}/?room=K7QD#/settings`);
+    await expect(page.locator('html')).toHaveAttribute('lang', initial);
+    await expect(page.locator('#m-online-status')).toHaveJSProperty('hidden', false);
+    expect(new URL(page.url()).pathname).toBe(`/dist/${initial}/`);
+  });
+
+  test(`URL language selection ${initial} to ${selected} retains the paused match @desktop @mobile`, async ({ page }) => {
+    await page.addInitScript(preset => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS.player);
+    await page.addInitScript({ path: 'tests/visual/determinism.js' });
+    await page.goto(`/dist/${initial}/?wbdebug=1`);
+    await page.evaluate(() => window.__tick(5));
+    await page.click('[data-quick="bot"]'); await page.click('#m-play');
+    await page.evaluate(() => { window.__tick(200); window.__wbDebug!.setScore([3, 2]); });
+    await page.click('#menubtn');
+    await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+    const before = await page.evaluate(() => ({ identity: history.state.wbNav.identity, world: window.__wbDebug!.online.world() }));
+    await page.click('#settings-button');
+    await page.locator('#c-lang .chip', { hasText: label }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', selected);
+    await page.click('#m-settings-back');
+    await expect(page).toHaveURL(new RegExp(`/dist/${selected}/\\?wbdebug=1#/match/bot/pause$`));
+    await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#navigation-leave')).not.toBeVisible();
+    await page.evaluate(() => window.__tick(30));
+    expect(await page.evaluate(() => ({ identity: history.state.wbNav.identity, world: window.__wbDebug!.online.world() }))).toEqual(before);
+  });
+}
+
 const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],

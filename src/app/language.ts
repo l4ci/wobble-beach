@@ -47,7 +47,10 @@ export function installLanguageEffects(d: { rerenderVisible(): void; doc?: Docum
   return onLangChange(() => { applyDocumentLanguage(doc); applyI18n(doc); d.rerenderVisible(); });
 }
 
-/** Publish only after the queued save settles, so a reload after the visible change retains the choice. */
+/**
+ * Publish after the queued save so reload retains the visible choice.
+ * applyFromUrl is for explicit document entry, never history traversal.
+ */
 export type SetLanguage = ((lang: Lang) => Promise<void>) & { applyFromUrl(lang: Lang): void };
 
 export function createSetLanguage(d: { session: { lang: Lang | null }; saveSettings(): Promise<unknown>; onAccepted?(lang: Lang): void }): SetLanguage {
