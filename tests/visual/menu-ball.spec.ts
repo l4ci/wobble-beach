@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { homeBallPlacement } from '../../src/render/menu-ball';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page) {
   await page.addInitScript(preset => {
@@ -13,7 +14,7 @@ async function boot(page: Page) {
   }, PRESETS.playerGold);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
+  await waitForBuildBoot(page, 10_000);
   await finishAnimations(page);
   await page.evaluate(() => window.__tick(5));
 }
@@ -105,9 +106,12 @@ for (const [width, height] of [[1280, 800], [1024, 768], [1024, 1366], [844, 390
     expect(frames[0], 'home displays newly purchased ball').not.toBe(original.hash);
     await page.screenshot({ path: info.outputPath('equipped-menu-ball.png') });
     await page.reload();
-    await expect.poll(() => page.evaluate(() => !!window.__wbDebug)).toBe(true);
+    await waitForBuildBoot(page, 10_000);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await finishAnimations(page);
-    await page.evaluate(() => window.__tick(5));
-    expect((await ballPixels(page, await homeBounds(page))).hash, 'saved equipment survives reload').toBe(frames[0]);
+    await expect.poll(async () => {
+      await page.evaluate(() => window.__tick(1));
+      return (await ballPixels(page, await homeBounds(page))).hash;
+    }, { message: 'saved equipment survives reload in a painted frame' }).toBe(frames[0]);
   });
 }
