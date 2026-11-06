@@ -2,6 +2,7 @@ import { basename, join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { waitForBuildBoot } from './wait-for-state';
 
 async function boot(page: Page) {
   await page.route(/^https:\/\/fonts\.googleapis\.com\/css2/, route => route.fulfill({
@@ -13,7 +14,7 @@ async function boot(page: Page) {
   await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset; }, PRESETS.player);
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await page.waitForFunction(() => !!window.__wbDebug);
+  await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(1));
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => {
@@ -113,7 +114,7 @@ test('header flow: visible content follows the complete title at every height @d
   for (const screen of screens) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/dist/index.html?wbdebug=1');
-    await page.waitForFunction(() => !!window.__wbDebug);
+    await waitForBuildBoot(page, test.info().timeout);
     await page.evaluate(() => window.__tick(1));
     await page.click('#m-playbig');
     if (screen.mode) await page.click(`.modebtn[data-mode="${screen.mode === 'status' ? 'online' : screen.mode}"]`);
