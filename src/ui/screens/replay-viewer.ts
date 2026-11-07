@@ -39,7 +39,8 @@ export function mountReplayViewer(root: HTMLElement, ctx: UiContext): ScreenHand
   function render(): void {
     const p = playback.view;
     applyI18n(el);
-    $('replay-toggle').textContent = t(p.playing ? 'screens.replayViewer.pause' : 'screens.replayViewer.play');
+    const toggleLabel = t(p.playing ? 'screens.replayViewer.pause' : 'screens.replayViewer.play');
+    if ($('replay-toggle').textContent !== toggleLabel) $('replay-toggle').textContent = toggleLabel;
     $('replay-toggle').setAttribute('aria-pressed', String(p.playing));
     $('replay-time').textContent = `${replayTime(p.tick)} / ${replayTime(p.length)}`;
     timeline.setAttribute('aria-valuemax', String(p.length)); timeline.setAttribute('aria-valuenow', String(p.tick));

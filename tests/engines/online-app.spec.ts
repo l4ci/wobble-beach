@@ -21,7 +21,21 @@ interface Side { page: Page; errors: string[] }
 
 /** Contexts `openApp` made; close them before the test-scoped signaling server shuts down. */
 const opened: BrowserContext[] = [];
-test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
+const stirring: ReturnType<typeof setInterval>[] = [];
+test.afterEach(async () => {
+  stirring.splice(0).forEach(clearInterval);
+  await Promise.all(opened.splice(0).map(c => c.close()));
+});
+
+/**
+ * 282: a real-time match left to itself would hit the 30 s AFK expiry. A short key press every few seconds is
+ * genuine activity (it resets the clock) yet barely moves the blob, so the points still fall by themselves.
+ */
+function keepActive(pages: Page[]): void {
+  stirring.push(setInterval(() => {
+    for (const p of pages) void p.keyboard.down('d').then(() => p.waitForTimeout(250)).then(() => p.keyboard.up('d')).catch(() => {});
+  }, 4_000));
+}
 
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
 async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist', beforeLoad?: (page: Page) => Promise<void>): Promise<Side> {
@@ -205,6 +219,85 @@ test.describe('online duel in the app', () => {
       expect([...a.errors, ...b.errors]).toEqual([]);
     });
   }
+
+  /** 282: the idle side warns after 15 s of controlled time, play keeps running, and 30 s ends the match the same way on both peers. */
+  async function afkMatch(browser: Browser, score: [number, number]): Promise<[Side, Side]> {
+    const [a, b] = await pauseMatch(browser, 'code');
+    for (const p of [a.page, b.page]) await p.evaluate(s => window.__wbDebug!.setScore(s), score);
+    return [a, b];
+  }
+  const afkVisible = async (pages: Page[], text: RegExp) => {
+    for (const p of pages) {
+      await expect(p.locator('#op-afk')).toBeVisible();
+      await expect(p.locator('#op-afk-text')).toHaveText(text);
+      await expect(p.locator('#op-afk-count')).toHaveText(/^\d+ s( · \d+ s)?$/);
+    }
+  };
+
+  test('282 AFK: matching warning, play continues, input clears it and expiry scores the same on both peers', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const [a, b] = await afkMatch(browser, [1, 0]);
+    const pages = [a.page, b.page];
+    const before = await Promise.all(pages.map(storedResult));
+    await a.page.keyboard.down('d');
+    const ticksBefore = await Promise.all(pages.map(ticks));
+    await advanceBoth(pages, 15_600);
+    await afkVisible([a.page], /^Ben ist inaktiv\.$/);
+    await afkVisible([b.page], /^Du bist inaktiv\. Bewege dich, um weiterzuspielen\.$/);
+    for (const p of pages) expect(await phase(p)).toBe('playing');   // the warning never freezes play
+    const ticksWarn = await Promise.all(pages.map(ticks));
+    ticksWarn.forEach((n, i) => expect(n).toBeGreaterThan(ticksBefore[i]!));
+    const counts = await Promise.all(pages.map(p => p.locator('#op-afk-count').textContent()));
+    expect(counts[0]).toBe(counts[1]);
+    // Meaningful input clears the warning on both peers.
+    await b.page.keyboard.down('ArrowLeft');
+    await advanceBoth(pages, 1_000);
+    await b.page.keyboard.up('ArrowLeft');
+    for (const p of pages) await expect(p.locator('#op-afk')).toBeHidden();
+    // A fresh 30 s of silence ends it: Anna (1:0 up, still active) wins on both sides.
+    await advanceBoth(pages, 15_600);
+    await afkVisible(pages, /inaktiv/);
+    await advanceBoth(pages, 15_000);
+    for (const p of pages) {
+      await expect.poll(async () => { await advanceBoth(pages, 100); return phase(p); }, { timeout: 30_000 }).toBe('ended');
+      await advanceBoth(pages, 32, 16);
+      await expect(p.locator('#oe-note')).toContainText(p === a.page ? 'Dein Gegner war zu lange inaktiv. Du gewinnst das Spiel.' : 'Du warst zu lange inaktiv. Anna gewinnt das Spiel.');
+      await expect(p.locator('#op-afk')).toBeHidden();
+    }
+    const after = await Promise.all(pages.map(storedResult));
+    expect(after[0]!.wins).toBe(before[0]!.wins + 1);
+    expect(after[1]!.losses).toBe(before[1]!.losses + 1);
+    expect(after[0]!.games).toBe(before[0]!.games + 1);
+    expect(after[1]!.games).toBe(before[1]!.games + 1);
+    await a.page.keyboard.up('d');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
+  test('282 AFK: both idle at once resolve to one score-ranked winner with identical score on both peers', async ({ browser }) => {
+    test.setTimeout(240_000);
+    const [a, b] = await afkMatch(browser, [0, 0]);
+    const pages = [a.page, b.page];
+    const before = await Promise.all(pages.map(storedResult));
+    await advanceBoth(pages, 15_600);
+    await afkVisible(pages, /^Du bist inaktiv\. Bewege dich, um weiterzuspielen\. Anna ist inaktiv\.$|^Du bist inaktiv\. Bewege dich, um weiterzuspielen\. Ben ist inaktiv\.$/);
+    await advanceBoth(pages, 15_000);
+    const notes: string[] = [];
+    for (const p of pages) {
+      await expect.poll(async () => { await advanceBoth(pages, 100); return phase(p); }, { timeout: 30_000 }).toBe('ended');
+      await advanceBoth(pages, 32, 16);
+      await expect(p.locator('#oe-note')).toContainText(/gewinn(t|st) das Spiel|endet ohne Ergebnis/);
+      notes.push((await p.locator('#oe-note').textContent())!);
+    }
+    // Same verdict from both sides: either one winner (one note says "Du gewinnst") or no result for both.
+    const score = (n: string) => n.match(/Sätze .*$/)?.[0] ?? null;
+    expect(score(notes[0]!)).toBe(score(notes[1]!));
+    if (score(notes[0]!) === null) expect(notes.every(n => n.includes('ohne Ergebnis'))).toBe(true);
+    else expect(notes.filter(n => n.includes('Du gewinnst'))).toHaveLength(1);
+    const after = await Promise.all(pages.map(storedResult));
+    if (score(notes[0]!) === null) expect(after).toEqual(before);
+    else expect(after.map(r => r.wins - before[after.indexOf(r)]!.wins).sort()).toEqual([0, 1]);
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
 
   test('272 Settings on both peers releases only the local pause and preserves confirmed state', async ({ browser }) => {
     const [a, b] = await runningMatch(browser, true);
@@ -592,6 +685,7 @@ test.describe('online duel in the app', () => {
     });
     for (const p of [a.page, b.page]) await expect(p.locator('#os-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
     await a.page.click('#os-start');
+    keepActive([a.page, b.page]);
     for (let round = 1; round <= 2; round++) {
       // Play real rallies to the custom five-point target: no score injection or mocked recorder.
       for (const p of [a.page, b.page]) {
@@ -664,6 +758,7 @@ test.describe('online duel in the app', () => {
     });
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    keepActive([a.page, b.page]);
     const logs: Array<InputLog & { side: number; seed: number; end: { reason: string; checksum: number } }> = [];
     const names: string[] = [];
     for (const p of [a.page, b.page]) {

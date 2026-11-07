@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
-import { accessibleParticipantLabel, participantLabel } from '../../../src/profile/participant-label';
+import { accessibleParticipantLabel, participantLabel, showLocalIdentity } from '../../../src/profile/participant-label';
 
 const on = { showLevel: true }, purist = { showLevel: false };
 afterEach(() => setLang('de'));
@@ -30,6 +30,21 @@ describe('participantLabel', () => {
   });
 });
 
+describe('showIdentity: false (lokal, ein Gast)', () => {
+  const hidden = { showLevel: true, showIdentity: false };
+  it('zeigt nur den Namen, ohne Flagge und Level-Platzhalter', () => {
+    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
+    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
+  });
+  it('gesprochen: kein „Land unbekannt“ und keine Stufe', () => {
+    expect(accessibleParticipantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
+    expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
+  });
+  it('Bots bleiben unverändert', () => {
+    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, hidden)).toBe('🤖 BeachBob (Schwer)');
+  });
+});
+
 describe('accessibleParticipantLabel', () => {
   it('spells out country and level without emoji', () => {
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toBe('Volker, Land: Deutschland, Stufe 4');
@@ -43,4 +58,11 @@ describe('accessibleParticipantLabel', () => {
   it('bot', () => {
     expect(accessibleParticipantLabel({ kind: 'bot', name: 'Bob', difficulty: 0 }, on)).toBe('Bot, Bob, Leicht');
   });
+});
+
+describe('showLocalIdentity', () => {
+  it.each([
+    ['2p', [true, true], true], ['2p', [true, false], false], ['bot', [false], false], ['bot', [true], true],
+    ['online', [false, false], true], ['tournament', [true, false], true], ['bots', [], true],
+  ] as const)('%s %j -> %s', (mode, has, want) => { expect(showLocalIdentity(mode, has)).toBe(want); });
 });

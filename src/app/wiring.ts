@@ -51,6 +51,7 @@ import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
+import { createMenuBrand } from '../ui/components/menu-brand';
 import { fpsOverlayVisible } from './fps-overlay';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -86,7 +87,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin,
 } from './profile-service';
 import { createFrame } from './frame';
 import { activeSeasons, type SeasonId } from '../data/seasons';
@@ -198,6 +199,7 @@ export function wire(): Wired {
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
+    onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
     onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
     onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
@@ -252,6 +254,7 @@ export function wire(): Wired {
   }
 
   let updateSettingsUi = (): void => {};
+  let menuBrand: ReturnType<typeof createMenuBrand> | undefined;
   let navigation: ReturnType<typeof createUrlNavigation> | undefined;
   let replayLinks: ReturnType<typeof bindReplayLinks> | undefined;
   const router = new ScreenRouter();
@@ -260,6 +263,7 @@ export function wire(): Wired {
     if (!navigation?.applying) replayLinks?.cancel();
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
+    menuBrand?.show(id);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
     navigation?.schedule();
@@ -357,6 +361,7 @@ export function wire(): Wired {
   mountTouchSticks();
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
   const mainMenu = mountMainMenu(menuEl, uiCtx);
+  menuBrand = createMenuBrand($('m-brand'), menuEl);
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);
   const onlineLobby = mountOnlineLobby(menuEl, uiCtx);

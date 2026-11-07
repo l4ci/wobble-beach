@@ -246,6 +246,8 @@ function tickOnline(app: AppState, deps: TickDeps): void {
     if (o.phase === 'ended' && o.forfeitWinner !== null && !o.forfeitRecorded) {
       o.forfeitRecorded = true; deps.sinks.onOnlineForfeit?.(o.forfeitWinner);
     }
+    const afk = o.terminal.takeScored();   // once per match: the rewards seam for a scored AFK end
+    if (afk) deps.sinks.onOnlineAfk?.(afk);
   };
   if (o.phase === 'ended') {
     if (o.reconnectSince !== null) checkDeadlines(app);   // replay a committed terminal without restarting its runner
@@ -260,6 +262,7 @@ function tickOnline(app: AppState, deps: TickDeps): void {
   // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
   // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
   if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
+    o.terminal.settle('over'); o.afkRun = null;
     o.phase = 'ended'; o.endReason = 'over';
     const held = o.held; o.held = [];
     handleSimEvents(held, deps.sinks);

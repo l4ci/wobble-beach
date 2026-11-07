@@ -40,7 +40,7 @@ export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   const touch = t(bots2 ? 'menu.help.touch.bots'
     : e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two')
     : e.device0 === 'tilt' && !e.tiltDenied ? 'menu.help.touch.tilt'
-    : e.touchJump === 'stick' ? (e.touchFixed ? 'menu.help.touch.soloStick' : 'menu.help.touch.soloStickFloat')
+    : e.touchJump === 'stick' ? 'menu.help.touch.soloStick'
     : 'menu.help.touch.solo');
   return { kb, touch };
 }

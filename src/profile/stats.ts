@@ -36,6 +36,43 @@ export function mergeLinkJoins(older: readonly string[] | undefined, newer: read
   return [...new Set([...(older ?? []), ...(newer ?? [])])].slice(-LINK_JOIN_CAP);
 }
 
+/** Receipts kept per profile; older ones are long past any redelivery (a wrong-match message is rejected by the protocol anyway). */
+export const AFK_RECEIPT_CAP = 8;
+/** Longest receipt id the codec accepts. */
+export const AFK_RECEIPT_MAX_LEN = 64;
+
+export function hasAfkReceipt(st: ProfileStats, id: string): boolean { return !!st.afkReceipts?.includes(id); }
+/** Remembers a credited AFK end; the oldest receipt drops past the cap. */
+export function addAfkReceipt(st: ProfileStats, id: string): void {
+  const list = st.afkReceipts ??= [];
+  if (!list.includes(id)) list.push(id);
+  if (list.length > AFK_RECEIPT_CAP) list.splice(0, list.length - AFK_RECEIPT_CAP);
+}
+
+export interface AfkRecord {
+  winner: 0 | 1;
+  /** Points of finished sets plus the open set, per side. */
+  points: readonly [number, number];
+  stats: MatchStats;
+  playSeconds: number;
+}
+/**
+ * Records an AFK end for the profile playing `side`: the game and its declared outcome plus the facts that were observed
+ * (points, touches, smashes, faults, rally, time). Completion feats (shutout, comeback, series, clean win) need a
+ * finished game and are not granted. No save, no achievements check.
+ */
+export function recordAfkSide(st: ProfileStats, side: 0 | 1, r: AfkRecord): void {
+  recordForfeitSide(st, side, r.winner);
+  // The declared outcome moves the win streak like a finished online game (ruling on #282).
+  if (r.winner === side) { st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else st.streak = 0;
+  const other = 1 - side;
+  st.points += r.points[side]; st.pointsAgainst += r.points[other];
+  st.touches += r.stats.touches[side]; st.smashes += r.stats.smashes[side]; st.faults += r.stats.faults[side];
+  st.longestRally = Math.max(st.longestRally, r.stats.longest);
+  st.seconds += Math.round(r.playSeconds);
+  st.maxSmashGame = Math.max(st.maxSmashGame, r.stats.smashes[side]);
+}
+
 export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
   st.secret = st.secret || {};
   st.secret[key] = (st.secret[key] || 0) + n;

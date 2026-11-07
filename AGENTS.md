@@ -76,7 +76,9 @@ Durable learnings live in `.rota/KNOWLEDGE.md`. Consult it when work touches the
 - Build & Tooling
 - Glossary
 - Rounds
-- Visual Tests
+- Visual Tests: Reference images
+- Visual Tests: Harness clock & geometry
+- Visual Tests: Online & input actions
 - Deploy
 - Effects
 - Navigation

@@ -22,6 +22,8 @@ export interface RunnerOptions {
   channel: Channel;
   /** Called once per tick and never while waiting, so a `jumpPressed` edge stays in the sampler until it can go out. */
   sampleLocal: (tick: number) => InputFrame;
+  /** Called once per confirmed tick, in order, with both sides' real (never predicted) frames: what the AFK clock watches. Must not sample. */
+  onInputs?: (tick: number, inputs: readonly [InputFrame, InputFrame]) => void;
   /** Called with the events of every executed tick, in order. */
   onEvents?: (events: SimEvent[], confirmedTick: number) => void;
   /** Called once, with `lockstep.desyncAt`. */
@@ -54,7 +56,7 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onEvents, onDesync, frozen, held, maxPredictionTicks = 8, now = () => 0, matchId = 0 }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, frozen, held, maxPredictionTicks = 8, now = () => 0, matchId = 0 }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
   const diagnostics = createDiagnostics(channel, now, matchId);
   let next = 0;
@@ -89,6 +91,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       if (!inputs) break;
       const events = isFrozen() ? [] : (stepped++, stepMatch(match, cfg, inputs, rng));
       const tick = confirmed++;
+      onInputs?.(tick, inputs);
       lockstep.executed(tick, () => checksumMatch(match));
       onEvents?.(events, tick);
       flush(); reportDesync();

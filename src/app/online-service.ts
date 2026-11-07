@@ -8,7 +8,7 @@ import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineActions, OnlineFailure } from '../ui/context';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
-import { checkDeadlines, endForPause, isLive, leaveOnline, linkLost, linkRestored, reconnectDeadline, startOnline } from '../game/online';
+import { checkDeadlines, endForPause, holdsResult, isLive, leaveOnline, linkLost, linkRestored, reconnectDeadline, startOnline } from '../game/online';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
@@ -173,6 +173,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
       url.username = ''; url.password = ''; url.search = ''; url.hash = '';
+      // Best effort: the status and body are never read. An older API that rejects the newer report shape (400) is the same no-op as 404, 429 or a network error.
       void requestDeadline(signal => globalThis.fetch(url.href, { method: 'POST', credentials: 'omit',
         referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body, signal }), 5000).catch(() => {});
     } catch { /* Reporting must never change the connection failure or the player's flow. */ }
@@ -287,7 +288,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     l.onClose(() => {
       if (g !== gen || l !== link) return;
       linkAlive = false; o.connectionAlive = false;
-      if (isLive(o.phase) || (o.phase === 'ended' && o.control?.result)) { linkLost(app); void reconnect(g); d.changed(); }
+      if (isLive(o.phase) || holdsResult(o)) { linkLost(app); void reconnect(g); d.changed(); }
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
       else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
     });
@@ -343,7 +344,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     showPair(g, l);
   }
   /** A committed result may need replay after loss; the match stays ended during that bounded recovery. */
-  const canRelink = (): boolean => o.phase === 'reconnecting' || (o.phase === 'ended' && !!o.control?.result && o.reconnectSince !== null);
+  const canRelink = (): boolean => o.phase === 'reconnecting' || (holdsResult(o) && o.reconnectSince !== null);
   /** Retries a held match or terminal result replay until the shared deadline. */
   async function reconnect(g: number): Promise<void> {
     if (relinking) return;

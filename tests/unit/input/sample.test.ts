@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { stickAxis } from '../../../src/input/gamepad';
 import { sample, sampleSources } from '../../../src/input/sample';
 import { newPlayerInput, type PlayerInput } from '../../../src/input/types';
 
@@ -44,5 +45,21 @@ describe('sample', () => {
     const [c, d] = sampleSources(zero);
     expect(d.dragX).toBe(78); expect(c.axis).toBe(341 / 1024);
     expect(sampleSources(zero)[0].dragX).toBeNull();
+  });
+});
+
+describe('analog source dead zone (what AFK activity builds on)', () => {
+  it('reports a drifting stick as exactly neutral and starts from zero past the dead zone', () => {
+    expect(stickAxis(0.14)).toBe(0);
+    expect(stickAxis(-0.14)).toBe(0);
+    expect(stickAxis(0.2)).toBeGreaterThan(0);
+    expect(stickAxis(0.2)).toBeLessThan(0.1);
+  });
+  it('observing frames never touches the shared jump edge', () => {
+    const inputs = pair();
+    inputs[0].jumpPressed = true; inputs[0].jump = true;
+    const frame = sample(inputs);
+    void frame[0].axis; void frame[0].jumpPressed;
+    expect(inputs[0].jumpPressed).toBe(false);   // consumed once by sample(), by nothing else
   });
 });
