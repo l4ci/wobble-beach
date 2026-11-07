@@ -8,6 +8,7 @@ import type { Profile } from '../../config/types';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { LOGO_HTML, bindLogoSpin } from '../components/logo';
+import { gameSounds } from '../../audio/game-sounds';
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -47,7 +48,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  bindLogoSpin(el);
+  bindLogoSpin(el, () => gameSounds.hitSound(0, false));   // dieselbe Berührung wie im Match; audioCtx() entsperrt per Geste, Stumm gilt
   const nudge = $('m-account-nudge'), accountButton = $('m-account1');
   let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
   function dismissNudge(): void {

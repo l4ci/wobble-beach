@@ -51,7 +51,8 @@ export function spinStep(vel: number, dt: number): number {
 export const kickSpin = (vel: number): number => Math.min(vel + SPIN.kick, SPIN.max);
 
 /** Klick/Tap auf den Ball: mehr Drall pro Klick, kurzer Pop. Die Schleife läuft nur, solange Drall da ist. */
-export function bindLogoSpin(root: HTMLElement): void {
+/** `onKick` läuft bei jedem Tap (Ton); wird übergeben, weil scripts/gen-seo-assets.mjs diese Datei ohne Audio-Module in Node lädt. */
+export function bindLogoSpin(root: HTMLElement, onKick?: () => void): void {
   const ball = root.querySelector<HTMLElement>('#m-logo-ball');
   const spin = ball?.querySelector<HTMLElement>('.spin');
   if (!ball || !spin) return;
@@ -66,6 +67,7 @@ export function bindLogoSpin(root: HTMLElement): void {
   ball.addEventListener('pointerdown', e => {
     e.stopPropagation();   // kein Szenen-Effekt (input/pointer.ts) für den Ball-Klick
     vel = kickSpin(vel); pop = 1;
+    onKick?.();
     if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
   });
 }

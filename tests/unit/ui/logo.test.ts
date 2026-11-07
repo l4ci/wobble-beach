@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { LOGO_HTML, SPIN, kickSpin, letterTilt, spinStep } from '../../../src/ui/components/logo';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOGO_HTML, SPIN, bindLogoSpin, kickSpin, letterTilt, spinStep } from '../../../src/ui/components/logo';
 
 describe('Menü-Logo', () => {
   it('nennt den Namen nur einmal für Screenreader, Buchstaben sind dekorativ', () => {
@@ -34,5 +34,25 @@ describe('Ball-Drall', () => {
     while (v > 0 && steps < 10_000) { const next = spinStep(v, 1 / 60); expect(next).toBeLessThan(v); v = next; steps++; }
     expect(v).toBe(0);
     expect(steps / 60).toBeLessThan(8);   // ein Klick dreht nur wenige Sekunden nach
+  });
+});
+
+describe('Ball-Tap-Sound (#462)', () => {
+  const setup = () => {
+    const onKick = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    let onDown: ((e: { stopPropagation(): void }) => void) | undefined;
+    const spin = { style: {} };
+    const ball = { style: {}, querySelector: () => spin, addEventListener: (t: string, h: typeof onDown) => { if (t === 'pointerdown') onDown = h; } };
+    const root = { querySelector: () => ball } as unknown as HTMLElement;
+    bindLogoSpin(root, onKick);
+    return { onKick, tap: () => onDown!({ stopPropagation() {} }) };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('jeder Tap ruft den Ton-Rückruf auf', () => {
+    const { onKick, tap } = setup();
+    tap(); tap();
+    expect(onKick).toHaveBeenCalledTimes(2);
   });
 });
