@@ -29,13 +29,16 @@ describe('anonymous connect-failure reports', () => {
     const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     const a = await makeApp();
     try {
-      const invalid = [null, [], {}, { ...report, room: 'ABCD' }, { ...report, elapsedMs: '15000' },
+      const missingFields = Object.keys(report).map(key => Object.fromEntries(Object.entries(report).filter(([k]) => k !== key)));
+      const invalid = [null, [], {}, ...missingFields, { ...report, room: 'ABCD' }, { ...report, profile: 'private-profile' },
+        { ...report, device: 'private-device' }, { ...report, credentials: 'secret' }, { ...report, elapsedMs: '15000' },
         { ...report, elapsedMs: -1 }, { ...report, elapsedMs: 1.5 }, { ...report, elapsedMs: 86400001 },
-        { ...report, build: '192.0.2.1' }, { ...report, browser: 'full user agent' },
+        { ...report, build: '192.0.2.1' }, { ...report, browser: 'full user agent' }, { ...report, role: 'room=ABCD' },
+        { ...report, ice: null }, { ...report, gathering: 'complete' },
         { ...report, ice: ['192.0.2.1'] }, { ...report, gathering: ['checking'] },
         { ...report, remote: ['candidate:1 1 udp 1 192.0.2.1 1234 typ host'] },
         { ...report, local: Array(7).fill('host') }, { ...report, local: ['host', 'host'] },
-        { ...report, reason: 'arbitrary error with room code' }];
+        { ...report, reason: 'arbitrary error with room code' }, { ...report, iceServers: null }];
       for (const payload of invalid) {
         const isolated = await makeApp();
         try {

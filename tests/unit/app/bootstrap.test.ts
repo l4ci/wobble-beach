@@ -37,7 +37,7 @@ const wired = (): Wired => ({
   step: vi.fn(), draw: vi.fn(),
   tournamentSetup: { syncProfiles: vi.fn() } as unknown as Wired['tournamentSetup'],
   menu: { openMenu: vi.fn(() => calls.push('openMenu')) } as unknown as Wired['menu'],
-  openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(),
+  openRoomLink: vi.fn(), prepareCollectionReload: vi.fn(), fpsVisible: () => true,
   startAccount: vi.fn(async () => { calls.push('startAccount'); }),
   refreshAccountViews: vi.fn(),
 });

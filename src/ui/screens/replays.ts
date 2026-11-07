@@ -36,9 +36,13 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
       <h3>${esc(doc.names[0])} · ${esc(doc.names[1])}</h3>
       <p>${esc(t('screens.replays.points', { score: doc.score.join(' : ') }))} · ${esc(t('screens.replays.sets', { score: doc.sets.join(' : ') }))}</p>
       ${unplayable ? `<p role="status">${esc(t('screens.replays.unplayable'))}</p>` : ''}
-      ${canOpen ? `<button class="btn" data-replay-open="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replayViewer.play'))}</button>` : ''}
-      ${canShare ? `<button class="btn" data-replay-share="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replays.share'))}</button>` : ''}
-      <span class="left"><button id="${id}" class="danger">${esc(t('screens.replays.delete'))}</button><button id="${id}-cancel" hidden>${esc(t('screens.common.cancel'))}</button><button id="${id}-go" class="danger" hidden disabled></button></span>
+      <div class="row replay-actions">
+        ${canOpen ? `<button class="btn" data-replay-open="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replayViewer.play'))}</button>` : ''}
+        ${canShare ? `<button class="btn" data-replay-share="${esc(doc.id)}"${unplayable ? ' disabled' : ''}>${esc(t('screens.replays.share'))}</button>` : ''}
+        <button id="${id}" class="btn danger replay-delete">${esc(t('screens.replays.delete'))}</button>
+        <button id="${id}-cancel" class="btn" hidden>${esc(t('screens.common.cancel'))}</button>
+        <button id="${id}-go" class="btn danger" hidden disabled></button>
+      </div>
     </article>`;
   }).join('');
 }

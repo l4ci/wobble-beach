@@ -1,4 +1,4 @@
-import { openReplayFixture } from './replay-viewer-helpers';
+import { openReplayFixture, openReplayListFixture } from './replay-viewer-helpers';
 import { expect, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
 import type { SeasonId } from '../../src/data/seasons';
@@ -184,6 +184,14 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 
 export const SCENARIOS: Scenario[] = [
   ...headerScenarios,
+  ...(['desktop', 'mobile'] as const).flatMap(viewport => ([false, true].map((confirm): Scenario => ({
+    name: `replay-list${confirm ? '-confirm' : ''}-${viewport}`, preset: 'player', viewport, compare: 'ref',
+    async run(page) {
+      await openReplayListFixture(page);
+      await tick(page, 2);
+      if (confirm) await click(page, '#rp-del-0');
+    },
+  })))),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'desktop' ? 'replay-viewer' : 'replay-viewer-mobile', preset: 'player', viewport, compare: 'ref',
     async run(page) {

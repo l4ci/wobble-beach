@@ -25,12 +25,12 @@ describe('ITEMS', () => {
   it('jede Kopfform im Katalog hat eine Zeichnung', () => {
     for (const i of ITEMS.filter((x) => x.slot === 'headShape')) expect(HEAD_SHAPES[i.id], i.id).toBeDefined();
   });
-  it('bumps ist frei, plain kostet 150, Standardteile 100, Varianten 60', () => {
+  it('bumps ist frei, plain kostet 200, Standardteile 125, Varianten 90', () => {
     expect(FREE_ITEMS).toEqual(['bumps', 'ball:logo']);
     expect(itemById('bumps')!.price).toBe(0);
-    expect(itemById('plain')!.price).toBe(150);
-    for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(100);
-    expect(itemById('cap:rot')!.price).toBe(60);
+    expect(itemById('plain')!.price).toBe(200);
+    for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(125);
+    expect(itemById('cap:rot')!.price).toBe(90);
   });
   it('Variante trägt Farbe aus den Paletten', () => {
     expect(itemById('cap:rot')!.tint).toEqual({ fill: PALETTES.Rot.base, edge: PALETTES.Rot.line });

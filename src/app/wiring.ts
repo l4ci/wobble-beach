@@ -51,6 +51,7 @@ import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
+import { fpsOverlayVisible } from './fps-overlay';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
 import { mountOnlineLobby } from '../ui/screens/online-lobby';
@@ -104,6 +105,8 @@ export interface Wired {
   startAccount(): Promise<void>;
   refreshAccountViews(): void;
   prepareCollectionReload(): void;
+  /** Whether the FPS counter may be painted on the current screen. */
+  fpsVisible(): boolean;
 }
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
@@ -647,5 +650,5 @@ export function wire(): Wired {
     if (!pendingDestination && router.visible() === 'm-account') url.hash = '';
     history.replaceState(history.state, '', url);
   };
-  return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload };
+  return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible: () => fpsOverlayVisible(menu.menuOpen(), router.visible()) };
 }
