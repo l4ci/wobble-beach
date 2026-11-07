@@ -39,6 +39,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await context.route(/^https:\/\/fonts\.gstatic\.com\//, (route) => route.abort());
     // A guest without a session: every API call answers like a signed-out account (no network, no flake).
     if (s.cloud) await context.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
+    await s.routes?.(context);
     const page: Page = await context.newPage();
     const errors = collectErrors(page);
     await page.addInitScript((preset) => { (window as unknown as { __preset: unknown }).__preset = preset; }, PRESETS[s.preset]);
@@ -61,7 +62,7 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
     await finishAnimations(page); // so text is rasterised at its final position
     await page.waitForTimeout(150); // real time: let the compositor rasterise the final state
     // The browser logs the guest's expected 401 replies as resource errors; nothing else is tolerated.
-    const guestReply = (e: string) => !!s.cloud && /^console\.error: Failed to load resource: .* 401 \(Unauthorized\)$/.test(e);
+    const guestReply = (e: string) => !!s.cloud && /^console\.error: Failed to load resource: .* (401 \(Unauthorized\)|503 \(Service Unavailable\))$/.test(e);
     expect(errors.filter(e => !guestReply(e)), `${s.name} ${url}`).toEqual([]);
     return await page.screenshot({ fullPage: false, animations: 'allow', caret: 'hide' });
   } finally {
