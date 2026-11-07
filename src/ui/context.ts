@@ -79,6 +79,10 @@ export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'cl
 
 /** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
 export interface OnlineAfkSide { readonly warning: boolean; readonly left: number }
+export type OnlineAfkEnd = Readonly<
+  | { kind: 'scored'; winner: 0 | 1; basis: 'sets' | 'points' | 'tiebreak'; sets: readonly [number, number]; score: readonly [number, number] }
+  | { kind: 'unscored'; reason: 'untouched' | 'simultaneous' }
+>;
 export interface OnlineView {
   /** 0 = host. */
   readonly side: number;
@@ -100,6 +104,8 @@ export interface OnlineView {
   readonly canEndPause: boolean;
   /** Inactivity warning per side `[host, guest]`: `left` = whole seconds until the match would end for inactivity. */
   readonly afk: readonly [OnlineAfkSide, OnlineAfkSide];
+  /** The agreed AFK end (winner and score, or why none); null for any other ending. */
+  readonly afkEnd?: OnlineAfkEnd | null;
   readonly connectionAlive: boolean;
   readonly message: string;
   readonly conn: {

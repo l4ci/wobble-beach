@@ -25,7 +25,7 @@ import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import type { PauseControl } from './online-control';
 import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './online-afk';
-import { createOnlineTerminal, type OnlineTerminal } from './online-terminal';
+import { createOnlineTerminal, type AfkEndView, type OnlineTerminal } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 
@@ -114,6 +114,8 @@ export interface OnlineState {
   /** The one gate every end passes (`online-terminal.ts`), and the AFK settlement in flight. */
   terminal: OnlineTerminal;
   afkRun: AfkRun | null;
+  /** The agreed AFK end for the end screen; null for every other ending. */
+  afkEnd: AfkEndView | null;
   afkEpoch: number;
   /** Guest: the tick its own clock ran out and when it was last reported; resent until the host proposes. */
   afkCross: { tick: number; at: number } | null;
@@ -140,7 +142,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
-    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
   };
 }

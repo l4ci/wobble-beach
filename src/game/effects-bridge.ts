@@ -39,7 +39,7 @@ export interface EffectSinks {
   landNear(x: number): void;
   /** A peer-agreed pause forfeiture: W/L only, never complete-match rewards. */
   onOnlineForfeit?(winner: Side): void;
-  /** A peer-agreed AFK end with a winner, handed out once per match (the rewards seam: nothing records it yet). */
+  /** A peer-agreed AFK end with a winner, handed out once per match (recorded by the profile service). */
   onOnlineAfk?(outcome: ScoredAfk): void;
   onGameOver(winner: Side): void;
   /** After `hud.zoomFx = null`: the host picks the next ball style. */

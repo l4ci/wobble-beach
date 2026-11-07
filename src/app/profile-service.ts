@@ -6,12 +6,13 @@ import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
 import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
+import type { ScoredAfk } from '../game/online-terminal';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween } from '../profile/achievements';
-import { bumpSecret, recordForfeitSide, recordLinkJoin as addLinkJoin, recordProfileSide, recordTournament } from '../profile/stats';
+import { addAfkReceipt, bumpSecret, hasAfkReceipt, recordAfkSide, recordForfeitSide, recordLinkJoin as addLinkJoin, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { applyAward, gameAwards, matchRewardsAllowed, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { afkAward, applyAward, gameAwards, matchRewardsAllowed, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -215,6 +216,63 @@ export function recordProfileForfeit(winIdx: number): void {
   // A scored forfeit breaks the loser's streak; the winner keeps it. Custom rules freeze it, checked here, not by the xp/gold fence.
   if (winIdx !== side && streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(0, false));
   saveStatsOf(p.id);
+}
+
+/** A scored AFK end whose single stats write failed: the document stays in memory with its credit and receipt. */
+interface PendingAfk { id: string; profileId: string; publish: () => void; tries: number; timer: ReturnType<typeof setTimeout> | null }
+let pendingAfk: PendingAfk | null = null;
+const AFK_RETRY_MS = 2000, AFK_RETRY_MAX = 5;
+
+/** Writes the pending AFK document once more (the same object, never a second credit); true once it is saved. */
+export async function retryPendingAfk(): Promise<boolean> {
+  const pend = pendingAfk, st = pend && S.stats[pend.profileId];
+  if (!pend || !st) { pendingAfk = null; return false; }
+  if (pend.timer) { clearTimeout(pend.timer); pend.timer = null; }
+  const saved = repo.saveStats(pend.profileId, st);
+  reportSave(saved);
+  if (!(await saved).ok) { scheduleAfkRetry(pend); return false; }
+  pendingAfk = null; pend.publish(); return true;
+}
+function scheduleAfkRetry(pend: PendingAfk): void {
+  if (pend.tries++ >= AFK_RETRY_MAX) return;   // still in memory: any later save of this document carries it
+  pend.timer = setTimeout(() => { void retryPendingAfk(); }, AFK_RETRY_MS);
+}
+
+/**
+ * Credits this device's profile for a peer-agreed scored AFK end, exactly once: the statistics, the reward and the receipt
+ * of the outcome id go into the stats document together, in one write. A redelivery (receipt present, also after a reload)
+ * or a second match result changes nothing. The opponent's profile is theirs to record. Custom rules keep the statistics
+ * but pay nothing. Unscored ends never reach here. Awards and toasts appear only once the write succeeded.
+ */
+export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
+  if (S.mode !== 'online' || outcome.kind !== 'scored') return false;
+  const side = S.online.side, p = onlineProfileAt(S, side);
+  if (!p || pendingAfk?.id === outcome.id) return false;
+  const st = statsOf(p);
+  if (hasAfkReceipt(st, outcome.id) || !claimSettlement()) return false;
+  const { evidence } = outcome, rules = playedRules(), before = achTiers(st), xpBefore = st.xp;
+  const award = rules.rewardsAllowed ? afkAward({
+    winner: outcome.winner, side, sets: evidence.sets, setScores: evidence.setScores, score: evidence.score,
+    smashes: match.stats.smashes, target: targetScore(rules.turbo), setsToWin: Math.floor(rules.setsMode / 2) + 1,
+  }) : null;
+  const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
+  recordAfkSide(st, side, { winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds });
+  if (award) applyAward(st, award);
+  if (outcome.winner !== side && streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(0, false));
+  addAfkReceipt(st, outcome.id);
+  const view: GameAwardView | null = award ? { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1 } : null;
+  const publish = (): void => {
+    S.lastAwards = side === 0 ? [view, null] : [null, view];
+    const show = () => visibleFeatures(S).achievements;
+    for (const u of unlocksBetween(before, st, p.name, false)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
+    if (p === S.profile) refreshProfileButton();
+  };
+  const saved = repo.saveStats(p.id, st);
+  reportSave(saved);
+  if ((await saved).ok) { publish(); return true; }
+  const pend: PendingAfk = { id: outcome.id, profileId: p.id, publish, tries: 0, timer: null };
+  pendingAfk = pend; scheduleAfkRetry(pend);
+  return false;
 }
 
 /** Credit only the unrecorded part: game over followed by End game must not count twice. */

@@ -11,6 +11,17 @@ export type AfkOutcome = Readonly<
 >;
 export type ScoredAfk = Extract<AfkOutcome, { kind: 'scored' }>;
 
+/** What the end screen needs of an agreed AFK end: the winner and score, or why there is none. */
+export type AfkEndView = Readonly<
+  | { kind: 'scored'; winner: Side; basis: AfkBasis; sets: readonly [number, number]; score: readonly [number, number] }
+  | { kind: 'unscored'; reason: AfkUnscoredReason }
+>;
+export function afkEndView(o: AfkOutcome): AfkEndView {
+  return o.kind === 'scored'
+    ? { kind: 'scored', winner: o.winner, basis: o.basis, sets: [o.evidence.sets[0], o.evidence.sets[1]], score: [o.evidence.score[0], o.evidence.score[1]] }
+    : { kind: 'unscored', reason: o.reason };
+}
+
 export function evidenceOf(m: Pick<MatchState, 'sets' | 'score' | 'setScores'>): AfkEvidence {
   return { sets: [m.sets[0], m.sets[1]], score: [m.score[0], m.score[1]], setScores: m.setScores.map(p => [p[0], p[1]]) };
 }

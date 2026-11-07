@@ -3,13 +3,14 @@ import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { OnlineView, UiContext } from '../../../src/ui/context';
 import { afkNotes, mountOnlinePause } from '../../../src/ui/screens/online-pause';
+import { endModel } from '../../../src/ui/screens/online-end';
 
 const NONE = { warning: false, left: 0 };
 const view = (afk: OnlineView['afk'], rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }],
   phase: 'playing', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
-  afk,
+  afk, afkEnd: null,
   conn: { phase: 'found', role: 'host', code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
   ...rest,
 });
@@ -66,5 +67,28 @@ describe('online overlay AFK element', () => {
       expect(root.hidden).toBe(true);
       expect(els['#op-afk']!.hidden).toBe(true);
     } finally { vi.unstubAllGlobals(); setLang('de'); }
+  });
+});
+
+describe('AFK result on the online end screen (282)', () => {
+  afterEach(() => setLang('de'));
+  const ended = (afkEnd: OnlineView['afkEnd'], side = 0) => endModel('online', view([NONE, NONE], { phase: 'ended', afkEnd, side })).note;
+  const scored = { kind: 'scored', winner: 0, basis: 'points', sets: [1, 0], score: [3, 8] } as const;
+  it('tells the winner and the idle player apart and shows sets and open-set points', () => {
+    setLang('en');
+    expect(ended({ ...scored, winner: 0 }, 0)).toBe('Your opponent was away too long. You win the match. Sets 1:0 · open set 3:8');
+    expect(ended({ ...scored, winner: 0 }, 1)).toBe('You were away too long. Ann wins the match. Sets 1:0 · open set 3:8');
+    setLang('de');
+    expect(ended({ ...scored, winner: 0 }, 0)).toContain('Du gewinnst');
+  });
+  it('explains the untouched and the simultaneous no-result differently', () => {
+    setLang('en');
+    const a = ended({ kind: 'unscored', reason: 'untouched' }), b = ended({ kind: 'unscored', reason: 'simultaneous' });
+    expect(a).toContain('nobody had scored'); expect(b).toContain('same time'); expect(a).not.toBe(b);
+    setLang('de');
+    expect(ended({ kind: 'unscored', reason: 'untouched' })).not.toBe(ended({ kind: 'unscored', reason: 'simultaneous' }));
+  });
+  it('leaves other endings to the message', () => {
+    expect(endModel('online', view([NONE, NONE], { phase: 'ended', message: 'X' })).note).toBe('X');
   });
 });

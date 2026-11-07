@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardFor, gameAwards, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -174,5 +174,25 @@ describe('points gold (#432)', () => {
   it('XP still counts uncapped points, smashes and bonuses once', () => {
     expect(awardFor(g({ setScores: [[50, 40]], smashes: [3, 1] })).xp).toBe(186);
     expect(awardFor(g({ sets: [2, 1], setScores: [[15, 10], [12, 15], [15, 8]], smashes: [3, 1] })).xp).toBe(170);
+  });
+});
+
+describe('afkAward (282)', () => {
+  const base = { target: 15, setsToWin: 2, smashes: [2, 1] as [number, number] };
+  it('8-3 before any completed set: 20 gold floor for the winner, XP from the open-set points', () => {
+    const r = { ...base, winner: 0 as const, sets: [0, 0] as [number, number], setScores: [] as [number, number][], score: [8, 3] as [number, number] };
+    expect(afkAward({ ...r, side: 0 })).toEqual({ gold: 20, xp: 8 * 2 + 2 * 2 + 40 + 40 });
+    expect(afkAward({ ...r, side: 1 })).toMatchObject({ gold: 0, xp: 3 * 2 + 1 * 2 + 40 });
+  });
+  it('completed 15-9 plus open 3-8: points counted once, completed-set gold kept, no series bonus', () => {
+    const r = { ...base, winner: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 9]] as [number, number][], score: [3, 8] as [number, number] };
+    expect(afkAward({ ...r, side: 0 })).toMatchObject({ gold: 20, xp: (15 + 3) * 2 + 4 + 80 });
+    expect(afkAward({ ...r, side: 1 })).toMatchObject({ gold: 9, xp: (9 + 8) * 2 + 2 + 40 });
+  });
+  it('the floor never lowers a larger completed-set gold; the series bonus needs the sets', () => {
+    const big = { ...base, winner: 0 as const, setScores: [[15, 2], [15, 1]] as [number, number][], score: [0, 0] as [number, number] };
+    expect(afkAward({ ...big, side: 0, sets: [2, 0] })).toMatchObject({ gold: 15 + 15 + 10 + 10 });
+    expect(afkAward({ ...big, side: 0, sets: [2, 0], setsToWin: 3 })).toMatchObject({ gold: 40 });
+    expect(afkAward({ ...big, side: 0, sets: [2, 0], setsToWin: 3, winner: 0 }).goldGame).toBe(0);
   });
 });

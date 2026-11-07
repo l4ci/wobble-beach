@@ -1,6 +1,6 @@
 import { newProfileStats } from '../profile/model';
 import type { ProfileStats } from '../config/types';
-import { LINK_JOIN_CAP } from '../profile/stats';
+import { AFK_RECEIPT_CAP, AFK_RECEIPT_MAX_LEN, LINK_JOIN_CAP } from '../profile/stats';
 
 /** Whole number >= 0; anything else (negative, NaN, Infinity, non-numeric) becomes 0. */
 function wholeNonNeg(v: unknown): number { return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0; }
@@ -15,6 +15,11 @@ export function normStats(raw: unknown): ProfileStats {
   if (Array.isArray(st.linkJoins)) st.linkJoins = [...new Set(st.linkJoins.filter((h): h is string => typeof h === 'string'))].slice(-LINK_JOIN_CAP); else delete st.linkJoins;
   // Optional like the two above: an absent count keeps old documents (and their sync hash) unchanged.
   if (typeof st.rewardStreak === 'number' && Number.isFinite(st.rewardStreak) && st.rewardStreak >= 0) st.rewardStreak = Math.min(Math.floor(st.rewardStreak), Number.MAX_SAFE_INTEGER); else delete st.rewardStreak;
+  // Optional receipts of credited AFK ends: bounded, unique, short strings; anything else (legacy or damaged) is dropped.
+  if (Array.isArray(st.afkReceipts)) {
+    const ids = [...new Set(st.afkReceipts.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AFK_RECEIPT_MAX_LEN))].slice(-AFK_RECEIPT_CAP);
+    if (ids.length) st.afkReceipts = ids; else delete st.afkReceipts;
+  } else delete st.afkReceipts;
   return st;
 }
 

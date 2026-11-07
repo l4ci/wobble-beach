@@ -1,5 +1,5 @@
 import type { GameMode, RuleInputs } from '../config/rules';
-import { BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { AFK_WINNER_MIN_GOLD, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, LEVEL_STEP, SET_EXTRA, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { podium } from '../tournament/bracket';
 import type { Tournament } from '../tournament/model';
 import type { ProfileStats } from '../config/types';
@@ -44,6 +44,30 @@ export function awardFor(r: GameResult): Award {
   const goldSets = r.sets[r.side] * SET_EXTRA, goldGame = won ? GAME_EXTRA : 0;
   const gold = Math.round((goldPoints + goldSets + goldGame) * f);
   return { gold, xp: Math.round(xp * f), goldPoints, goldSets, goldGame };
+}
+
+/** A declared AFK end: only what was really played. `setScores` = finished sets, `score` = the open set at the cutoff. */
+export interface AfkResult {
+  winner: 0 | 1; side: 0 | 1;
+  sets: readonly [number, number]; setScores: readonly (readonly [number, number])[]; score: readonly [number, number];
+  smashes: readonly [number, number]; target: number;
+  /** Sets that make a series win; the match bonus is paid only when the winner really has them. */
+  setsToWin: number;
+}
+
+/**
+ * Credit for a scored AFK end. XP counts the points of finished sets plus the open set once, with the ordinary rates.
+ * Gold is the ordinary gold of the finished sets; the declared winner gets at least `AFK_WINNER_MIN_GOLD` (no synthetic
+ * set, so the floor replaces the breakdown). Online only, so no bot factor.
+ */
+export function afkAward(r: AfkResult): Award {
+  const won = r.winner === r.side, points = r.setScores.reduce((n, s) => n + s[r.side], 0) + r.score[r.side];
+  const xp = points * XP_PER_POINT + r.smashes[r.side] * XP_PER_SMASH + XP_PER_GAME + (won ? XP_WIN_BONUS : 0);
+  const goldPoints = r.setScores.reduce((n, s) => n + Math.min(s[r.side], r.target), 0) * GOLD_PER_POINT;
+  const goldSets = r.sets[r.side] * SET_EXTRA, goldGame = won && r.sets[r.side] >= r.setsToWin ? GAME_EXTRA : 0;
+  const gold = goldPoints + goldSets + goldGame;
+  if (won && gold < AFK_WINNER_MIN_GOLD) return { gold: AFK_WINNER_MIN_GOLD, xp };
+  return { gold, xp, goldPoints, goldSets, goldGame };
 }
 
 /** Gutschriften beider Seiten; `null` für eine Seite ohne Profil. */

@@ -19,7 +19,7 @@ import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
 import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from './online-afk';
-import { createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
+import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
@@ -205,7 +205,8 @@ const sameEvidence = (a: AfkEvidence, b: AfkEvidence): boolean => JSON.stringify
 
 /** Both peers agreed on the outcome: the match ends here, and a scored one reaches the rewards seam once (`tickOnline`). */
 function finishAfk(o: Session['online'], outcome: AfkOutcome): void {
-  endOnline(o, 'afk', outcome.kind === 'scored' ? t('online.msg.afkWin', { name: o.cosmetics[outcome.winner].name }) : t('online.msg.afkNone'));
+  o.afkEnd = afkEndView(outcome);
+  endOnline(o, 'afk', outcome.kind === 'scored' ? t('online.msg.afkWin', { name: o.cosmetics[outcome.winner].name }) : t(outcome.reason === 'untouched' ? 'online.msg.afkNone' : 'online.msg.afkTie'));
 }
 
 /**
@@ -321,7 +322,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.checkpoints.clear();
   o.now = now;
   o.afkState = createAfk(); syncAfkView(o);
-  o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEpoch = 0; o.afkCross = null;
+  o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEnd = null; o.afkEpoch = 0; o.afkCross = null;
   o.delay = result.delay; o.seed = result.seed; o.build = build;
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
