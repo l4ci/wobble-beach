@@ -40,9 +40,13 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(bounds.cats.bottom).toBeLessThanOrEqual(bounds.bar.top);
         await initiator.scrollIntoViewIfNeeded();
         await expect(initiator).toBeInViewport({ ratio: 0.99 });
-        const tileBounds = (await initiator.boundingBox())!;
-        expect(tileBounds.y).toBeGreaterThanOrEqual(bounds.grid.top - 1);
-        expect(tileBounds.y + tileBounds.height).toBeLessThanOrEqual(bounds.grid.bottom + 1);
+        // Viewport visibility does not prove the tile sits inside the grid: the buy bar overlays the
+        // grid's lower edge, and the grid or card may still be scrolling. Compare live rects until settled.
+        await expect.poll(() => page.evaluate(part => {
+          const tile = document.querySelector(`.inv-main[data-part="${part}"]`)!.getBoundingClientRect();
+          const grid = document.querySelector('#inv-grid')!.getBoundingClientRect();
+          return { top: tile.top >= grid.top - 1, bottom: tile.bottom <= grid.bottom + 1 };
+        }, part)).toEqual({ top: true, bottom: true });
         const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(Boolean));
         expect(order).toEqual(['inv-back', 'inv-buy', 'inv-no']);
         await page.locator('#inv-no').focus();
