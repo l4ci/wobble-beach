@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.8.0 — 2026-11-07
+
+Online matches now end idle players fairly, gold comes from points scored, and the menu gained sound and polish.
+
+### Online play
+
+- Idle players get a warning after 15 s and lose the match after 30 s while play continues; the result is settled at an agreed cutoff with the normal score hierarchy and credited exactly once on both peers, also across a reconnect (`576785b`, `b836f82`, `5b54470`, `0f5d652`, `fb094ac`).
+- The idle clock pauses during any pause, idle wins count for streaks, and scripted matches stay active (`d22bf3d`, `34c1f4c`).
+- Two-browser coverage of the whole idle flow and a rules doc (`8d7d2e3`, `9f7c13d`).
+- The server refuses a weak `TURN_SECRET` at start, shares the ICE rate constants with the client and pins the fallback servers (`7fca4af`).
+- Anonymous connect failures share one contract between client and server (`c5eeb51`); coturn runs with host networking and a corrected peer policy (`dcfc624`, `a14b438`).
+
+### Gold and shop
+
+- Gold is awarded for capped points scored, with set and match extras; quick-match rewards follow (`7d59068`, `972b265`, `3dbcee0`).
+- Shop prices are rebalanced for the points economy (`647a30f`, `17e2a23`).
+
+### Sound
+
+- New Settings row "Point sound": whistle, bell or bu-bup (`0f8e40d`).
+- Tapping the menu logo ball plays the ball-touch thump; the first touch tap unlocks audio on release (`1983e21`, `786c668`).
+
+### Menu and HUD
+
+- The logo stays visible, dimmed behind Replays, Profile, Settings and Account (`6d223b4`, `5febc22`).
+- Local matches with a guest show plain names: no flag or level placeholders in the setup headline, HUD and spoken labels; replays keep the neutral flag (`c32945c`, `ab03a5f`).
+- Profile stat numbers use the menu yellow; the FPS counter shows only in matches and on the main menu (`ed7117b`, `d3910d4`).
+- Equipped balls show in the menu scene and the wardrobe frames the full scene (`2214e48`); the seal wakes while it walks away (`5aca6bd`).
+- Short landscapes keep the setup controls in a usable scroll surface and sub-screen content follows its header (`777400a`, `e875c4f`); mobile reward cards stay clear of the painted match stats (`f3a6062`).
+- The language survives history traversal (`f262b69`); the solo stick-jump help says the whole screen (`b1ce89a`); replay delete confirmation is styled and isolated (`8c7d313`).
+- The link preview image is drawn with the game renderer and shows the Play-card wobbles (`48d033b`, `447955b`).
+
+### Fixes
+
+- WebKit no longer drops a click when a late account response re-renders a label: unchanged i18n text is not rewritten (`32ff80c`).
+- Authenticated account transactions are centralized on the server (`fbc125b`).
+
+### Tests
+
+- Visual and online specs wait for painted geometry and frozen clocks instead of sleeping; control-hint placement is pinned to the real control anchors; references renewed where the UI changed (`21d63e6`, `e34fc0c`, `183ef04`, `50354b4`, `2f9035d`).
+
+## Stats
+76 commits, 538 files changed, +5057 −673 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.7.0...v0.8.0
+
 ## v0.7.0 — 2026-11-06
 
 Replays mit Wiedergabe, Teilen und Konto-Speicher, Ballskins im Shop, Siegesserie-Bonus und Saison-Kulisse am Strand.
