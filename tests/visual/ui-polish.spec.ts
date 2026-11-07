@@ -109,7 +109,7 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
   // Reveal the actual mounted overlays to inspect their native animation before app rendering hides them again.
   const animations = await page.evaluate(() => {
     const results: { id: string; duration: number; delay: number; easing: string; frames: (string | number | null | undefined)[] }[] = [];
-    for (const id of ['m-pause', 'gameover', 'online-end', 'm-step1']) {
+    for (const id of ['m-pause', 'gameover', 'online-end', 'm-brand']) {
       const root = document.getElementById(id)!;
       root.hidden = false;
       if (id === 'gameover') root.querySelector('.plist')!.innerHTML = '<button class="fly d1">Next</button>';
@@ -132,7 +132,7 @@ test('repeat overlays settle within 150ms without overshoot; hero remains staged
       expect.soft(a.frames.every(f => !String(f).includes('scale'))).toBe(true);
     }
   }
-  expect(animations.find(a => a.id === 'm-step1')!.duration).toBe(500);
+  expect(animations.find(a => a.id === 'm-brand')!.duration).toBe(500);
 });
 
 test('DOM type, icons and looping logo use the intended rendering @desktop @mobile', async ({ page }, info) => {

@@ -14,6 +14,10 @@ export interface SkinRef { id: string; parts: string[] }
 
 export interface FxFlags { gimmicks: boolean; clouds: boolean; sun: boolean; sea: boolean; shadows: boolean; particles: boolean; fps: boolean }
 
+/** Sound after a point and at set/match end (#465); `whistle` is the referee whistle, the long-standing default. */
+export type PointSoundStyle = 'whistle' | 'bell' | 'bubup';
+export const POINT_SOUND_STYLES: readonly PointSoundStyle[] = ['whistle', 'bell', 'bubup'];
+
 export interface Settings {
   /** Device-local preferences; never part of profile sync. */
   inputPreferences: InputPreferences;
@@ -24,6 +28,8 @@ export interface Settings {
   playerColor: ColorName | 'random';
   botColorChoice: ColorName | 'random';
   muted: boolean;
+  /** Gerätweiter Stil des Punkt-/Satzende-Tons. */
+  pointSound: PointSoundStyle;
   vibration: boolean;
   /** Sprung per Touch (#131): Extra-Taste (Tipp auf der anderen Hälfte) oder Stick nach oben. Gilt gerätweit. */
   touchJump: TouchJump;

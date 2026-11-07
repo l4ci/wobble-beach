@@ -7,9 +7,11 @@ export type SeenCandidateType = typeof CONNECT_CANDIDATE_TYPES[number];
 export interface StateStep { state: string; atMs: number }
 
 export interface ConnectDiagnostics {
-  /** ICE connection and gathering state changes, each with the ms since the attempt started. */
+  /** Coarse count of STUN and TURN servers offered, and whether they came from the API or the built-in fallback. */
   servers: Pick<ConnectIceSummary, 'stun' | 'turn' | 'source'>;
+  /** ICE connection state changes, each with the ms since the attempt started. */
   ice: StateStep[];
+  /** ICE gathering state changes, each with the ms since the attempt started. */
   gathering: StateStep[];
   local: SeenCandidateType[];
   remote: SeenCandidateType[];

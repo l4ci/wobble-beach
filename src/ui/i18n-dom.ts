@@ -10,7 +10,9 @@ import type { TextKey } from '../i18n';
  */
 export function applyI18n(root: ParentNode): void {
   const key = (el: Element, attr: string) => el.getAttribute(attr) as TextKey;
-  root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(key(el, 'data-i18n')); });
+  // Unveränderten Text nicht neu schreiben: jede Zuweisung ersetzt den Textknoten, und WebKit verwirft einen Klick,
+  // dessen Ziel zwischen pointerdown und pointerup neu gerendert wird (späte Konto-Antwort -> rerenderAllVisible).
+  root.querySelectorAll('[data-i18n]').forEach(el => { const text = t(key(el, 'data-i18n')); if (el.textContent !== text) el.textContent = text; });
   root.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(key(el, 'data-i18n-html')); });
   for (const [attr, target] of [['data-i18n-title', 'title'], ['data-i18n-aria-label', 'aria-label'], ['data-i18n-placeholder', 'placeholder']] as const) {
     root.querySelectorAll(`[${attr}]`).forEach(el => el.setAttribute(target, t(key(el, attr))));

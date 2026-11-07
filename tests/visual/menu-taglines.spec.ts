@@ -48,7 +48,7 @@ async function homeCopyClear(page: Page): Promise<void> {
     brand.style.setProperty('transform', 'none', 'important');
     let logoOverlaps: ReturnType<typeof overlaps>;
     try {
-      logoOverlaps = overlaps('#m-step1 .logo .L, #m-logo-ball');
+      logoOverlaps = overlaps('#m-brand .logo .L, #m-logo-ball');
     } finally {
       if (transform) brand.style.setProperty('transform', transform, priority);
       else brand.style.removeProperty('transform');
