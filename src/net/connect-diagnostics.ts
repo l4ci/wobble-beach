@@ -1,13 +1,14 @@
 import type { IceServer } from '../config/net';
+import { formatConnectIceSummary, type CONNECT_CANDIDATE_TYPES, type ConnectIceSummary } from './connect-failure-protocol';
 /** What a connect attempt saw, for the console only. Never holds addresses or candidate strings, just their types. */
 
-export type SeenCandidateType = 'host' | 'srflx' | 'prflx' | 'relay' | 'mdns' | 'unknown';
+export type SeenCandidateType = typeof CONNECT_CANDIDATE_TYPES[number];
 
 export interface StateStep { state: string; atMs: number }
 
 export interface ConnectDiagnostics {
   /** ICE connection and gathering state changes, each with the ms since the attempt started. */
-  servers: { stun: number; turn: number; source: 'api' | 'fallback' };
+  servers: Pick<ConnectIceSummary, 'stun' | 'turn' | 'source'>;
   ice: StateStep[];
   gathering: StateStep[];
   local: SeenCandidateType[];
@@ -27,9 +28,8 @@ export function newDiagnostics(servers: readonly IceServer[] = [], source: 'api'
 
 /** Compact allowlisted report, at most 64 characters; never includes URLs, credentials or usernames. */
 export function iceServersReport(i: ConnectDiagnostics): string {
-  const count = (n: number) => Math.min(99, n);
-  const { stun, turn, source } = i.servers;
-  return `stun x${count(stun)}, ${turn ? `turn x${count(turn)}` : 'turn unavailable'} (${source}); relay local ${count(i.local.filter(t => t === 'relay').length)}, remote ${count(i.remote.filter(t => t === 'relay').length)}`;
+  return formatConnectIceSummary({ stun: i.servers.stun, turn: i.servers.turn, source: i.servers.source,
+    localRelays: i.local.filter(t => t === 'relay').length, remoteRelays: i.remote.filter(t => t === 'relay').length });
 }
 
 /**
