@@ -30,6 +30,21 @@ describe('participantLabel', () => {
   });
 });
 
+describe('showIdentity: false (lokal, ein Gast)', () => {
+  const hidden = { showLevel: true, showIdentity: false };
+  it('zeigt nur den Namen, ohne Flagge und Level-Platzhalter', () => {
+    expect(participantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
+    expect(participantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
+  });
+  it('gesprochen: kein „Land unbekannt“ und keine Stufe', () => {
+    expect(accessibleParticipantLabel({ kind: 'human', name: 'Gast', country: null, level: null }, hidden)).toBe('Gast');
+    expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, hidden)).toBe('Volker');
+  });
+  it('Bots bleiben unverändert', () => {
+    expect(participantLabel({ kind: 'bot', name: 'BeachBob', difficulty: 2 }, hidden)).toBe('🤖 BeachBob (Schwer)');
+  });
+});
+
 describe('accessibleParticipantLabel', () => {
   it('spells out country and level without emoji', () => {
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toBe('Volker, Land: Deutschland, Stufe 4');

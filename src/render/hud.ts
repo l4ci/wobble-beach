@@ -4,7 +4,7 @@ import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
-import { participantLabel, type Participant } from '../profile/participant-label';
+import { participantLabel, showLocalIdentity, type Participant } from '../profile/participant-label';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -28,10 +28,12 @@ export interface HudScene {
 
 /** HUD-Beschriftung je Seite: `🇩🇪 Name (Lv 4)` für Menschen, `🤖 Name (Schwer)` für Bots (Namen unverändert). */
 export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean): [string, string] {
+  const humans = ([0, 1] as const).filter(i => !(rules.mode === 'bots' || (i === 1 && !rules.twoHumans)));
+  const showIdentity = showLocalIdentity(rules.mode, humans.map(i => levels[i] !== null));
   const side = (i: 0 | 1): string => {
     const bot = rules.mode === 'bots' || (i === 1 && !rules.twoHumans);
     const p: Participant = bot ? { kind: 'bot', name: names[i], difficulty: rules.level } : { kind: 'human', name: names[i], country: countries[i], level: levels[i] };
-    return participantLabel(p, { showLevel });
+    return participantLabel(p, { showLevel, showIdentity });
   };
   return [side(0), side(1)];
 }
