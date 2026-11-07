@@ -6,7 +6,8 @@ import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import type { UiContext } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenDef } from '../router';
-import type { FxFlags, TouchJump } from '../../config/types';
+import { gameSounds } from '../../audio/game-sounds';
+import type { FxFlags, PointSoundStyle, TouchJump } from '../../config/types';
 import { audio } from '../../audio/context';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
@@ -42,6 +43,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
       <div class="sect">
         <div class="label" data-i18n="screens.settings.sound"></div>
         <div class="row"><span class="rl" data-i18n="screens.settings.sound"></span><span class="chips" id="c-sound"></span></div>
+        <div class="row"><span class="rl" data-i18n="screens.settings.pointSound"></span><span class="chips" id="c-point-sound"></span></div>
         <div class="row" id="r-vib"><span class="rl" data-i18n="screens.settings.haptics"></span><span class="chips" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" data-i18n="screens.settings.touchFixed"></span><span class="chips" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
@@ -111,6 +113,11 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
     }
     chips($('c-purist'), [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.purist.on') }], s.purist, v => a.setPurist(v));
     chips($('c-sound'), [{ value: false, label: t('screens.settings.sound.on') }, { value: true, label: t('screens.settings.sound.off') }], audio.muted, v => audio.muted = v);
+    chips<PointSoundStyle>($('c-point-sound'), [
+      { value: 'whistle', label: t('screens.settings.pointSound.whistle') },
+      { value: 'bell', label: t('screens.settings.pointSound.bell') },
+      { value: 'bubup', label: t('screens.settings.pointSound.bubup') },
+    ], s.pointSound, v => { s.pointSound = v; a.saveSettings(); gameSounds.pointSound(v); });   // Tippen spielt die Vorschau einmal
     $('r-vib').style.display = (navigator as Partial<Navigator>).vibrate ? '' : 'none';   // nur wo der Browser Vibration kann
     chips($('c-vib'), [{ value: true, label: t('screens.settings.vib.on') }, { value: false, label: t('screens.common.off') }], s.vibration, v => s.vibration = v);
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // nur auf Geräten mit Touch und nur bei gewähltem Touch
