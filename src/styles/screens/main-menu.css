@@ -35,13 +35,14 @@
   .dock{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:10px}
   .dock button{width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-size:22px;cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s;display:grid;place-items:center;font-family:inherit}
   .dock button.locked{opacity:.45;box-shadow:0 2px 0 var(--ink);transform:translateY(3px)}
-  #m-account1{position:relative}
-  #m-account1.account-signed-in::after,#m-account1.account-signed-out::after{content:"";position:absolute;top:0;right:0;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
-  #m-account1.account-signed-in::after{content:"✓";display:grid;place-items:center;background:#35c780;font:700 10px/1 Fredoka}
-  #m-account1.account-signed-out::after{background:#ffd21f}
   .dock-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .dock button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
-  .pfpill{display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 12px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:17px;color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0 6px 28px 0;transition:transform .1s,box-shadow .1s;max-width:min(360px,80vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pfpill-wrap{position:relative;display:flex;margin:0 6px 28px 0}
+  .pfpill{display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 12px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:17px;color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0;transition:transform .1s,box-shadow .1s;max-width:min(360px,80vw);white-space:nowrap;position:relative}
+  .pfpill>span:not(.lvring){min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .pfpill.account-signed-in::after,.pfpill.account-signed-out::after{content:"";position:absolute;top:-6px;right:-6px;width:16px;height:16px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
+  .pfpill.account-signed-in::after{content:"✓";display:grid;place-items:center;background:#35c780;font:700 11px/1 Fredoka}
+  .pfpill.account-signed-out::after{background:#ffd21f}
   .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
   .lvring svg{position:absolute;inset:0;transform:rotate(-90deg)}
   .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
@@ -53,7 +54,7 @@
   @media (hover:hover){.credlink:hover{opacity:.8;text-decoration:underline}}
   .back{position:absolute;left:16px;top:16px;z-index:2}
 
-  .account-nudge-live{position:absolute;right:0;bottom:calc(100% + 18px);width:min(270px,calc(100vw - 32px))}
+  .account-nudge-live{position:absolute;right:0;bottom:calc(100% + 20px);z-index:3;width:min(270px,calc(100vw - 32px))}
   #m-account-nudge{position:relative;width:100%;height:auto;min-height:54px;padding:12px 16px;border-radius:16px;background:#fff;color:var(--ink);font:600 17px/1.3 Fredoka,sans-serif;text-align:left;box-shadow:0 4px 0 var(--ink);text-wrap:pretty}
   #m-account-nudge::after{content:"";position:absolute;right:17px;bottom:-10px;width:14px;height:14px;background:#fff;border-right:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(45deg)}
   #m-account-nudge:focus-visible{outline:3px solid var(--o);outline-offset:5px}

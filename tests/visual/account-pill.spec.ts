@@ -10,10 +10,18 @@ async function boot(page: Page, cloud: boolean) {
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 }
 
+/** The pill opens the Settings tab; Back from the Konto tab first returns to it, the second Back closes the profile. */
+async function closeProfile(page: Page) {
+  await page.click('#pf-back');
+  await expect(page.locator('#pf-account')).toBeHidden();
+  if (await page.locator('#m-profile').isVisible()) await page.click('#pf-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+}
+
 for (const locale of ['de-DE', 'en-US'] as const) {
   test.describe(locale, () => {
     test.use({ locale });
-    test('Account dock opens directly and tracks confirmation/logout in normal and purist mode @desktop @mobile', async ({ page }, info) => {
+    test('Account state badge on the profile pill tracks confirmation/logout in normal and purist mode @desktop @mobile', async ({ page }, info) => {
       let signedIn = false;
       const session = { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' };
       await page.route('**/api/**', route => {
@@ -24,21 +32,22 @@ for (const locale of ['de-DE', 'en-US'] as const) {
         return route.fulfill({ status: 503, json: {} });
       });
       await boot(page, true);
-      const button = page.locator('#m-account1');
-      const label = locale === 'de-DE' ? 'Konto' : 'Account';
-      const guestLabel = `${label} · ${locale === 'de-DE' ? 'nicht angemeldet' : 'not logged in'}`;
-      const loggedInLabel = `${label} · ${locale === 'de-DE' ? 'angemeldet' : 'logged in'}`;
+      const button = page.locator('#m-profile1');
+      const guestSuffix = locale === 'de-DE' ? 'nicht angemeldet' : 'not logged in';
+      const loggedInSuffix = locale === 'de-DE' ? 'angemeldet' : 'logged in';
+      const guestLabel = new RegExp(` · ${guestSuffix}$`), loggedInLabel = new RegExp(` · ${loggedInSuffix}$`);
+      await expect(page.locator('#m-account1')).toHaveCount(0);
+      await expect(page.locator('#m-step1 .dock button:visible')).toHaveCount(3);
+      await expect(page.locator('#m-inv1 ~ #m-replays1 + #m-ach1')).toHaveCount(1);
       await expect(button).toBeVisible();
-      await expect(page.locator('#m-ach1 + #m-account1')).toHaveCount(1);
-      await expect(button).toHaveAttribute('title', label);
+      await expect(button).toHaveAttribute('aria-label', /^.+ · .+ · /);
       await expect(button).toHaveAttribute('aria-label', guestLabel);
       await expect(button).toHaveClass(/account-signed-out/);
-      await expect(button.locator('svg')).toHaveCount(1);
-      await page.screenshot({ path: info.outputPath('account-dock-guest.png') });
+      await page.screenshot({ path: info.outputPath('account-pill-guest.png') });
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
+      await page.click('#pf-tab-account');
       await expect(page.locator('#pf-account')).toBeVisible();
-      await page.click('#pf-back');
-      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+      await closeProfile(page);
       await page.click('#settings-button');
       await expect(page.locator('#m-settings-account')).toHaveCount(0);
       await page.locator('#c-purist .chip').nth(1).click();
@@ -55,14 +64,14 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button).toHaveClass(/account-signed-in/);
       await expect(button).toHaveAttribute('aria-label', loggedInLabel);
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none');
-      await page.click('#pf-back');
-      await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-      await page.screenshot({ path: info.outputPath('account-dock-signed-in-purist.png') });
+      await closeProfile(page);
+      await page.screenshot({ path: info.outputPath('account-pill-signed-in-purist.png') });
       await button.click();
+      await page.click('#pf-tab-account');
       await page.click('#account-logout');
       await expect(button).not.toHaveClass(/account-signed-in|account-signed-out/);
       await expect(button).toHaveAttribute('aria-label', guestLabel);
-      await page.click('#pf-back');
+      await closeProfile(page);
       await page.click('#settings-button');
       await page.locator('#c-purist .chip').first().click();
       await page.click('#m-settings-back');
@@ -71,16 +80,12 @@ for (const locale of ['de-DE', 'en-US'] as const) {
   });
 }
 
-test('disabled accounts occupy no dock space @desktop @mobile', async ({ page }) => {
+test('trophy opens the stats screen and disabled accounts leave the pill plain @desktop @mobile', async ({ page }) => {
   await boot(page, false);
-  const button = page.locator('#m-account1');
-  await expect(button).toHaveCount(1);
-  await expect(button).toBeHidden();
-  const boxes = () => page.locator('#m-step1 .dock button:visible').evaluateAll(elements => elements.map(el => {
-    const { x, y, width, height } = el.getBoundingClientRect();
-    return { id: el.id, x, y, width, height };
-  }));
-  const before = await boxes();
-  await button.evaluate(el => el.remove());
-  expect(await boxes()).toEqual(before);
+  const pill = page.locator('#m-profile1');
+  await expect(pill).not.toHaveClass(/account-signed-/);
+  await expect(pill).toHaveAttribute('aria-label', /^[^·]+( · [^·]+)?$/);
+  expect(await pill.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+  await page.click('#m-ach1');
+  await expect(page.locator('#m-stats')).toBeVisible();
 });
