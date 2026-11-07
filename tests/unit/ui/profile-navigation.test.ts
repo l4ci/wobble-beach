@@ -54,7 +54,7 @@ describe('profile navigation lifecycle', () => {
     expect(s.screen.tab()).toBe('stats');
     s.screen.setTab('settings');
     expect(s.profile.name).toBe('Edited');
-    expect(s.get('pf-back').textContent).toContain('Speichern');
+    expect(s.get('pf-back').textContent).toContain('Schließen');
     expect(changed.mock.calls).toEqual([['stats'], ['settings']]);
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
