@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
-import { accessibleParticipantLabel, participantLabel } from '../../../src/profile/participant-label';
+import { accessibleParticipantLabel, participantLabel, showLocalIdentity } from '../../../src/profile/participant-label';
 
 const on = { showLevel: true }, purist = { showLevel: false };
 afterEach(() => setLang('de'));
@@ -58,4 +58,11 @@ describe('accessibleParticipantLabel', () => {
   it('bot', () => {
     expect(accessibleParticipantLabel({ kind: 'bot', name: 'Bob', difficulty: 0 }, on)).toBe('Bot, Bob, Leicht');
   });
+});
+
+describe('showLocalIdentity', () => {
+  it.each([
+    ['2p', [true, true], true], ['2p', [true, false], false], ['bot', [false], false], ['bot', [true], true],
+    ['online', [false, false], true], ['tournament', [true, false], true], ['bots', [], true],
+  ] as const)('%s %j -> %s', (mode, has, want) => { expect(showLocalIdentity(mode, has)).toBe(want); });
 });

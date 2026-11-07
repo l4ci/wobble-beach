@@ -24,6 +24,10 @@ describe('hudLabels', () => {
   it('Bot-Match: Mensch ohne Profil zeigt nur den Namen', () => {
     expect(hudLabels(['Gast', 'BeachBob'], [null, null], [null, null], vsBot, on)).toEqual(['Gast', '🤖 BeachBob (Mittel)']);
   });
+  it('Wiedergabe behält die neutrale Flagge (#283), auch ohne Level', () => {
+    expect(hudLabels(['Volker', 'Anna'], [null, null], [null, null], twoHumans, false, true)).toEqual(['🏳️ Volker', '🏳️ Anna']);
+    expect(hudLabels(['Volker', 'BeachBob'], [null, null], [null, null], vsBot, false, true)).toEqual(['🏳️ Volker', '🤖 BeachBob (Mittel)']);
+  });
   it('Purist blendet nur das Level aus, nicht die Flagge', () => {
     expect(hudLabels(['Volker', 'Anna'], [7, 2], ['DE', 'AT'], twoHumans, purist)).toEqual(['🇩🇪 Volker', '🇦🇹 Anna']);
   });

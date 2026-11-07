@@ -1,4 +1,5 @@
 import { countryFlag, countryCode, countryName } from '../data/countries';
+import type { GameMode } from '../config/rules';
 import { t } from '../i18n';
 import { accessibleBotLabel, botDifficultyName, botLabel } from './bot-label';
 
@@ -15,7 +16,7 @@ export interface LabelPolicy {
 }
 
 /** Local matches (bot or 2p) show flag and level only when every human side has a profile; online and tournament keep their own data. */
-export function showLocalIdentity(mode: string, hasProfile: readonly boolean[]): boolean {
+export function showLocalIdentity(mode: GameMode, hasProfile: readonly boolean[]): boolean {
   return (mode !== 'bot' && mode !== '2p') || hasProfile.every(Boolean);
 }
 
