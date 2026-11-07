@@ -44,11 +44,12 @@ describe('223 account identity service', () => {
     await service.refresh(); expect(service.view.status).toBe('error');
     expect(service.view.session?.isAdmin).toBe(false);
   });
-  it('keeps the e-mail with the session, rejects a reply without it and drops it on 401', async () => {
-    const { service } = setup([reply({ ...identity, email: 'other@example.com' }), reply({ accountId: 'a', isAdmin: false, csrfToken: 'c' }), reply({}, 401)]);
+  it('keeps the e-mail with the session, treats a missing or empty one as undefined and drops it on 401', async () => {
+    const { service } = setup([reply({ ...identity, email: 'other@example.com' }), reply({ accountId: 'a', isAdmin: false, csrfToken: 'c' }), reply({ ...identity, email: '' }), reply({}, 401)]);
     await service.refresh(); expect(service.view.session?.email).toBe('other@example.com');
-    await service.refresh(); expect(service.view.status).toBe('error');
-    expect(service.view.session?.email).toBe('other@example.com');
+    await service.refresh(); expect(service.view).toMatchObject({ status: 'idle', session: { accountId: 'a' } });
+    expect(service.view.session?.email).toBeUndefined();
+    await service.refresh(); expect(service.view.session?.email).toBeUndefined();
     await service.refresh(); expect(service.view.session).toBeNull();
   });
   it('signs out using the session CSRF token, clearing identity only after success', async () => {
