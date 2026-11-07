@@ -45,8 +45,9 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect.poll(() => page.evaluate(part => {
           const tile = document.querySelector(`.inv-main[data-part="${part}"]`)!.getBoundingClientRect();
           const grid = document.querySelector('#inv-grid')!.getBoundingClientRect();
-          return { top: tile.top >= grid.top - 1, bottom: tile.bottom <= grid.bottom + 1 };
-        }, part)).toEqual({ top: true, bottom: true });
+          const inside = tile.top >= grid.top - 1 && tile.bottom <= grid.bottom + 1;
+          return inside ? 'inside' : `tile ${tile.top}..${tile.bottom} outside grid ${grid.top}..${grid.bottom}`;
+        }, part)).toBe('inside');
         const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(Boolean));
         expect(order).toEqual(['inv-back', 'inv-buy', 'inv-no']);
         await page.locator('#inv-no').focus();
