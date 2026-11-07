@@ -87,16 +87,19 @@ describe('player overlay in purist mode', () => {
     s.screen.show('step1');
     s.get('pf-head').hidden = false;
     expect(s.get('pf-tab-account').hidden).toBe(false);
+    expect(s.get('pf-tabs').hidden).toBe(false);
     expect(s.get('pf-head').style).toMatchObject({ display: 'none' });
     expect(s.get('m-title').textContent).toBe('Spieler');
     s.screen.setTab('account');
     expect(s.screen.tab()).toBe('account');
     expect(s.get('m-title').textContent).toBe('Spieler');
   });
-  it('hides the Konto chip without the account service', () => {
+  it('hides the whole tab row without the account service', () => {
     const s = setup({ purist: true });
+    s.get('pf-tabs').hidden = false;
     s.screen.show('step1');
     expect(s.get('pf-tab-account').hidden).toBe(true);
+    expect(s.get('pf-tabs').hidden, 'a lone Profil chip is no tab row').toBe(true);
     s.screen.setTab('account');
     expect(s.screen.tab()).toBe('settings');
   });

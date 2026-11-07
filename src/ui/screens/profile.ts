@@ -99,6 +99,8 @@ export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => vo
   function renderProfile(): void {
     $('pf-tab-settings').hidden = !s.profile;
     $('pf-tab-account').hidden = !accountOn();
+    // Without the account service the overlay is the plain profile: a single chip is no tab row.
+    $('pf-tabs').hidden = !s.profile || !accountOn();
     if (pfTab === 'account') accountTab.render();
     const profile = s.profile;
     // An e-mail link can arrive before onboarding: only the Konto tab exists then.
