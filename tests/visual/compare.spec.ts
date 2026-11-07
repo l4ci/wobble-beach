@@ -38,7 +38,9 @@ async function capture(browser: Browser, info: TestInfo, s: Scenario, url: strin
       route.fulfill({ path: join(FONT_DIR, basename(new URL(route.request().url()).pathname)), contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }));
     await context.route(/^https:\/\/fonts\.gstatic\.com\//, (route) => route.abort());
     // A guest without a session: every API call answers like a signed-out account (no network, no flake).
-    if (s.cloud) await context.route('**/api/**', (route) => route.fulfill({ status: 401, json: {} }));
+    if (s.cloud) await context.route('**/api/**', (route) => s.signedIn && new URL(route.request().url()).pathname === '/api/account'
+      ? route.fulfill({ json: { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } })
+      : route.fulfill({ status: 401, json: {} }));
     await s.routes?.(context);
     const page: Page = await context.newPage();
     const errors = collectErrors(page);

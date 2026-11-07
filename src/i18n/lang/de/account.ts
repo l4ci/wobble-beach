@@ -1,7 +1,7 @@
 export const deAccount = {
   "account.title": "Konto",
-  "account.dock.signedIn": "Konto · angemeldet",
-  "account.dock.signedOut": "Konto · nicht angemeldet",
+  "account.pill.signedIn": "angemeldet",
+  "account.pill.signedOut": "nicht angemeldet",
   "account.email": "E-Mail-Adresse",
   "account.send": "Anmeldelink senden",
   "account.logout": "Abmelden",

@@ -1,7 +1,7 @@
 export const enAccount = {
   "account.title": "Account",
-  "account.dock.signedIn": "Account · logged in",
-  "account.dock.signedOut": "Account · not logged in",
+  "account.pill.signedIn": "logged in",
+  "account.pill.signedOut": "not logged in",
   "account.email": "Email address",
   "account.send": "Send sign-in link",
   "account.logout": "Sign out",

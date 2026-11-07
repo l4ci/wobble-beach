@@ -29,6 +29,8 @@ export interface Scenario {
   cloud?: boolean;
   /** Per-state API answers, registered after the default guest reply (later routes win). */
   routes?(context: BrowserContext): Promise<void>;
+  /** With `cloud`: `/api/account` answers with a signed-in session instead of 401. */
+  signedIn?: boolean;
   run(page: Page): Promise<void>;
 }
 
@@ -127,9 +129,10 @@ const openProfileTab = async (page: Page) => {
   await click(page, '#m-profile1');
   await tick(page, 2);
 };
-/** The Konto tab of the player overlay, opened from the dock. */
+/** The Konto tab of the player overlay, opened from the profile tab row. */
 const openAccountTab = async (page: Page) => {
-  await click(page, '#m-account1');
+  await click(page, '#m-profile1');
+  await click(page, '#pf-tab-account');
   await tick(page, 2);
   await expect(page.locator('#pf-account')).toBeVisible();
   // The tab reads the session on entry; capture after the guest reply, not the busy state.
@@ -266,6 +269,8 @@ export const SCENARIOS: Scenario[] = [
   })),
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
+  { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'stats-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, 'stats') },
   { name: 'profile-settings-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },

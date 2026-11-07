@@ -54,7 +54,12 @@ export function renderCountrySelect(sel: HTMLSelectElement, value: string): void
 /** Main-menu profile button and the `--p`/`--pl` accent colours; `xp` null = ohne Level-Ring (Puristen-Modus). */
 export function updateProfileButton(profile: Profile | null, xp: number | null): void {
   if (!profile) return;
-  $('m-profile1').innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${xp === null ? '' : levelRing(xp)}`;
+  const pill = $('m-profile1');
+  pill.innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${xp === null ? '' : levelRing(xp)}`;
+  // Plain-text name for the accessible label; the main menu appends the account state to it.
+  const label = xp === null ? profile.name : `${profile.name} · ${t('screens.profile.level', { level: levelProgress(xp).level })}`;
+  pill.dataset.label = label;
+  pill.setAttribute('aria-label', label + (pill.dataset.accountState ?? ''));
   document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }

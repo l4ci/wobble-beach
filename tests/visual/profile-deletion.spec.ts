@@ -51,7 +51,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
     version: 1, choices: { 'profile:prof0001': ['gamepad'] }, recovery: { 'profile:prof0001': ['arrows'] }, deleted: [],
   } };
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) }, cloud);
-  if (cloud) await expect(page.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.stats.prof0001'))).not.toBeNull();
   await page.click('#m-profile1');
   await expect(page.locator('#pf-del')).toBeVisible();
@@ -84,7 +84,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await expect(page.locator('#pf-stats .stat').first().locator('b')).toHaveText('0');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
-  if (cloud) await expect(page.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   expect(accountMutations).toEqual([]);
   expect(errors).toEqual([]);
 });
