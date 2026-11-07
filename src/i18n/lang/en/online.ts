@@ -29,6 +29,7 @@ export const enOnline = {
   'online.status.altHint': 'Nobody yet. Share the link or play the bot meanwhile.',
   'online.status.share': 'SHARE LINK',
   'online.status.bot': 'PLAY THE BOT',
+  'online.status.copy': 'Copy to clipboard',
   'online.status.copied': 'Link copied',
   'online.status.shareTitle': 'Wobble Beach: play me',
   // ----- bar of the background search -----
