@@ -89,7 +89,8 @@ function render(): void {
   element('preview-state').textContent = 'Loading';
   active?.remove();
   const frame = document.createElement('iframe'); frame.title = 'Production UI preview';
-  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  // allow-forms lets production submit handlers run; the frame CSP (form-action 'none') still blocks any real form navigation.
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   // Navigation/download/clipboard/popup permissions are deliberately not granted to previews.
   frame.setAttribute('allow', "clipboard-write 'none'; clipboard-read 'none'");
   const [width, height] = viewport.value.split('x'); frame.width = width; frame.height = height;

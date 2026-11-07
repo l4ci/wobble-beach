@@ -5,7 +5,7 @@ const CONTROL_TAGS = new Set(['button', 'input', 'select', 'textarea', 'a', 'sum
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)\b([^<>]*)>/g;
 
 function controlKey(tag: string, attrs: string): string {
-  const id = /\bid="([^"\s$][^"$]*)"/.exec(attrs)?.[1];
+  const id = /\bid="([^"\s$][^"$]*)"/.exec(attrs)?.[1]?.trim();
   if (id) return `${tag}#${id}`;
   // Identity-bearing data attributes distinguish otherwise anonymous controls (mode cards, quick starts, tabs).
   const data = /\bdata-(?!i18n)([a-z-]+)="([^"\s$][^"$]*)"/.exec(attrs);
@@ -96,6 +96,16 @@ export function scanCandidates(file: string, text: string): Candidate[] {
             add('registry-item', `registry:${name}.${member ?? '*computed'}`, `${name}.${member ?? '*computed'}`);
           }
         }
+      }
+    }
+    // Exported interface properties typed as a string-literal union (`status: 'idle' | 'error'`) are state domains too.
+    if (ts.isInterfaceDeclaration(node) && exported(node)) {
+      for (const member of node.members) {
+        if (!ts.isPropertySignature(member) || !member.type || !ts.isUnionTypeNode(member.type)) continue;
+        const prop = propName(member.name);
+        const literals = member.type.types.filter((t): t is ts.LiteralTypeNode => ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal));
+        const others = member.type.types.filter(t => !(ts.isLiteralTypeNode(t) && (ts.isStringLiteral(t.literal) || t.literal.kind === ts.SyntaxKind.NullKeyword)));
+        if (prop && literals.length >= 2 && !others.length) for (const t of literals) add('state-member', `state:${node.name.text}.${prop}.${(t.literal as ts.StringLiteral).text}`, `${node.name.text}.${prop}.${(t.literal as ts.StringLiteral).text}`);
       }
     }
     if (ts.isTypeAliasDeclaration(node) && exported(node) && ts.isUnionTypeNode(node.type)) {

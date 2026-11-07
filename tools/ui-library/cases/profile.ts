@@ -96,7 +96,12 @@ const wardrobe: LibraryCase[] = [
       { state: 'cancel', selector: '#inv-buybar[hidden]', act: () => click('#inv-no') },
       { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },
     ],
-    mount: fixture => mountWardrobe(fixture, { inventory: ['bumps'], gold: 120 }),
+    async mount(fixture) {
+      // Between the cheapest locked part and a head shape, so one is affordable and the other is not, whatever the current prices are.
+      const { itemById } = await import('../../../src/data/items');
+      const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
+      await mountWardrobe(fixture, { inventory: ['bumps'], gold });
+    },
   },
   {
     ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One category chip per item slot plus balls. ${NOTE}`,

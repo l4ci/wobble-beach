@@ -49,6 +49,16 @@ The catalog shows the same four counters in "Coverage and known gaps", links eve
 - **State acts.** A `StateExpectation` may carry `act`, a native interaction run in the frame before that state is read (a key press that dismisses the account nudge, the delete countdown, opening the buy bar). Acts change the preview, so add `&verify=off` to the catalog URL to get the pristine interactive case; `t3.spec.ts` does this for its interaction tests.
 - **Known inert markup.** `#m-main` and `#m-resume` in match setup, and the `#m-shop1` dock button, are `hidden` and never unhidden by any code path; they are catalogued as exclusions or hidden states, not as visible controls.
 
+## Account, admin, replay and online cases (T4)
+
+`cases/account.ts` (account card, cloud saves, deletion, admin), `cases/replays.ts` (list, verdicts, share outcomes, viewer) and `cases/online.ts` (lobby, status phases and failures, match phases, pause, end, quick bar) mount the real screen factories through `net-fixture.ts`. That fixture adds controllable `AccountView`, `AccountSaveView`, `AdminView`, replay store, replay viewer and `OnlineView` ports on top of the menu fixture. Every operation resolves immediately, emits an event (`account.requestLink`, `saves.select`, `replays.share`, `online.rematch`, …) and changes only the fixture view.
+
+**Evidence label.** These are view fixtures: they prove that the production templates render each status text, notice, busy/disabled control and action emission. They do not prove the transition that produces the status (a magic link, a cloud migration, signaling, reconnect, re-simulation). Each case lists this as an obligation.
+
+- **Status domains.** The scanner reads string-union properties of exported interfaces (`AccountView.status`, `OnlineView.phase`, …) as well as type aliases; every member maps to the same-named state of its case, so a new status fails `pnpm check:ui-library` and `t4-contract.test.ts` until a case shows it.
+- **Side effects.** Clipboard writes stay denied: the share cases therefore show the production failure, 413 and 429 toasts, never a success toast. `allow-forms` is added to the preview sandbox so production submit handlers run; the frame CSP (`form-action 'none'`) still blocks real form navigation, asserted in `t4.spec.ts`.
+- **Overlays.** Online pause, end and quick bar sit over the canvas; the cases give `#menu` the `hidden` class that the game applies during a match, otherwise the menu layer would cover the buttons.
+
 Checks and isolated output:
 
 ```sh

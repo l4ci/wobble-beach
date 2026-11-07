@@ -1,0 +1,160 @@
+import type { LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { OnlineFailure } from '../../../src/ui/context';
+import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
+import { click } from '../acts';
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
+import { t, type TextKey } from '../../../src/i18n';
+
+type Conn = Record<string, unknown>;
+const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
+const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
+const menuRoot = (): HTMLElement => document.getElementById('menu')!;
+const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
+const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'];
+const obligations = ['T4: real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
+const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null };
+
+/** Replaces the whole conn block so a state never inherits a flag from the previous one. */
+const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
+  const { online, render } = cur();
+  Object.assign(online, { phase: 'idle', pauseRemote: null, canEndPause: false, pauseHeld: false, connectionAlive: true, message: '', ...rest });
+  Object.assign(online.conn, { ...IDLE_CONN, rematch: { mine: false } }, conn);
+  render();
+};
+
+// ---------------------------------------------------------------- Lobby
+const lobby: LibraryCase = {
+  id: 'online-lobby', title: 'Online lobby · rules, rewards notice and join code', group: 'Screens',
+  description: `Quick match, create-with-rules and join-by-code cards; custom rules reveal the editor and the no-rewards notice; the join button needs a complete code. ${NOTE}`,
+  sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online')], owners: ['m-online'],
+  states: ['default', 'custom-rules', 'rewards-notice', 'join-disabled', 'join-ready'], obligations,
+  capabilities: 'Real lobby factory; typing and Enter are native.',
+  expectations: [
+    { state: 'default', selector: '#ol-quick' },
+    { state: 'join-disabled', selector: '#ol-join:disabled' },
+    { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row', act: customOn },
+    { state: 'rewards-notice', selector: '#ol-rewards:not([hidden])', act: customOn },
+    { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
+  ],
+  async mount(fixture) {
+    const [{ mountOnlineLobby }, svc] = await Promise.all([import('../../../src/ui/screens/online-lobby'), serviceModel(fixture, {})]);
+    const handle = mountOnlineLobby(menuRoot(), svc.ctx);
+    svc.ctx.router.register(handle.def, handle.el);
+    svc.ctx.router.show('m-online');
+    handle.render();
+    setCurrent({ ...svc, render: () => handle.render() });
+  },
+};
+function customOn(): void {
+  const custom = document.querySelectorAll<HTMLButtonElement>('#ol-rules button')[1];
+  if (!custom.classList.contains('on')) custom.click();
+}
+
+// ---------------------------------------------------------------- Status
+async function mountStatus(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
+  const [{ mountOnlineStatus }, svc] = await Promise.all([import('../../../src/ui/screens/online-status'), serviceModel(fixture, options)]);
+  const handle = mountOnlineStatus(menuRoot(), svc.ctx);
+  svc.ctx.router.register(handle.def, handle.el);
+  svc.ctx.router.show('m-online-status');
+  handle.render();
+  svc.setRender(() => handle.render());
+  setCurrent({ ...svc, render: () => handle.render() });
+}
+const statusSources = [src('online-status.ts', 'mountOnlineStatus / statusModel', '#m-online-status'), { file: 'src/ui/context.ts', symbol: 'OnlineConnPhase / OnlineFailure' }];
+const status = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[], options: ServiceOptions = {}): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], states, expectations, obligations,
+  capabilities: 'Real online-status factory; the room link is built from the frame origin; share and clipboard are denied by the frame.', mount: fixture => mountStatus(fixture, options),
+});
+const PHASES = ['idle', 'waiting', 'connecting', 'found', 'failed'] as const;
+const statusCases: LibraryCase[] = [
+  status('online-status-phases', 'Online status · every connection phase', 'idle, waiting, connecting, found and failed.', [...PHASES], [
+    { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },
+    { state: 'waiting', selector: '#os-title', text: key('online.status.waiting'), act: setConn({ phase: 'waiting', role: 'host' }) },
+    { state: 'connecting', selector: '#os-title', text: key('online.status.connecting'), act: setConn({ phase: 'connecting', role: 'host' }) },
+    { state: 'found', selector: '#os-title', text: key('online.status.found'), act: setConn({ phase: 'found', role: 'host', code: CODE }) },
+    { state: 'failed', selector: '#os-title', text: key('online.err.other'), act: setConn({ phase: 'failed', error: null }) },
+  ]),
+  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure message; a version mismatch offers a reload.', [...FAILURES],
+    FAILURES.flatMap((error): StateExpectation[] => [
+      { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
+      ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
+    ])),
+  status('online-status-views', 'Online status · quick, host, guest and found', 'Searching, alternatives (share and bot), hosting with room link, guest connecting and the found screen for both roles.',
+    ['quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'], [
+      { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: setConn({ phase: 'waiting', quick: true, role: 'host' }) },
+      { state: 'quick-alternatives', selector: '#os-share:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },
+      { state: 'quick-alternatives', selector: '#os-bot:not([hidden])' },
+      { state: 'host-waiting', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
+      { state: 'host-waiting', selector: '#os-url:not([hidden])' },
+      { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
+      { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }) },
+      { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },
+      { state: 'found-guest', selector: '#os-detail', text: key('online.status.waitStart', { name: 'Ada' }), act: setConn({ phase: 'found', role: 'guest', code: CODE }) },
+      { state: 'found-guest', selector: '#os-start[hidden]' },
+    ], { online: { phase: 'idle', conn: { phase: 'found', role: 'host', code: CODE, pairType: 'host' } } }),
+];
+
+// ---------------------------------------------------------------- Overlays (over the canvas)
+async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions, which: readonly ('pause' | 'end' | 'bar')[]): Promise<void> {
+  const [pauseMod, endMod, barMod, svc] = await Promise.all([
+    import('../../../src/ui/screens/online-pause'), import('../../../src/ui/screens/online-end'), import('../../../src/ui/screens/online-quick-bar'), serviceModel(fixture, options),
+  ]);
+  const handles = [
+    ...(which.includes('pause') ? [pauseMod.mountOnlinePause(svc.ctx)] : []), ...(which.includes('end') ? [endMod.mountOnlineEnd(svc.ctx)] : []),
+    ...(which.includes('bar') ? [barMod.mountOnlineQuickBar(svc.ctx)] : []),
+  ];
+  // During a match the production menu layer carries `.hidden`; without it #menu would sit over the overlay buttons.
+  menuRoot().classList.add('hidden');
+  const render = (): void => handles.forEach(handle => handle.render());
+  svc.setRender(render);
+  render();
+  setCurrent({ ...svc, render });
+}
+const overlay = (id: string, title: string, description: string, which: readonly ('pause' | 'end' | 'bar')[], options: ServiceOptions, states: string[], expectations: StateExpectation[], file: string): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: [src(file, 'overlay over the canvas')], owners: which.map(w => ({ pause: 'online-pause', end: 'online-end', bar: 'online-quick-bar' })[w]),
+  states, expectations, obligations: [...obligations, 'T5: overlapping terminal and pause layers over the live canvas, and the duplicate-announcement check.'],
+  capabilities: 'Real overlay factories mounted over the frozen noon backdrop; overlays have no router screen.', mount: fixture => mountOverlays(fixture, options, which),
+});
+const phase = (phaseName: string, rest: Record<string, unknown> = {}) => setConn({ phase: 'idle' }, { phase: phaseName, ...rest });
+const base = { sessionMode: 'online' as const };
+const overlayCases: LibraryCase[] = [
+  overlay('online-match-phases', 'Online match · every OnlineView phase', 'idle and playing show nothing; paused-local, paused-remote and reconnecting show the note; ended shows the end overlay.', ['pause', 'end'], base,
+    ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], [
+      { state: 'idle', selector: '#online-pause[hidden]', act: phase('idle') }, { state: 'idle', selector: '#online-end[hidden]' },
+      { state: 'playing', selector: '#online-pause[hidden]', act: phase('playing') }, { state: 'playing', selector: '#online-end[hidden]' },
+      { state: 'paused-local', selector: '#op-note', text: key('online.pause.local'), act: phase('paused-local', { pauseLeft: 45 }) },
+      { state: 'paused-remote', selector: '#op-note', text: key('online.pause.menu'), act: phase('paused-remote', { pauseRemote: 'menu', pauseLeft: 45 }) },
+      { state: 'reconnecting', selector: '#op-note', text: key('online.pause.reconnecting', { n: 12 }), act: phase('reconnecting', { reconnectLeft: 12 }) },
+      { state: 'ended', selector: '#online-end:not([hidden])', act: phase('ended') },
+    ], 'online-pause.ts'),
+  overlay('online-pause-remote', 'Online pause · remote reason, held and end', 'The other side paused from the menu or by losing focus; both paused holds the countdown; an eligible pause can be ended.', ['pause'],
+    { ...base, online: { phase: 'paused-remote', pauseRemote: 'menu', pauseLeft: 45, canEndPause: true } }, ['menu', 'focus', 'held', 'can-end'], [
+      { state: 'menu', selector: '#op-note', text: key('online.pause.menu') },
+      { state: 'focus', selector: '#op-note', text: key('online.pause.focus'), act: () => patchOnline({ pauseRemote: 'focus' }) },
+      { state: 'held', selector: '#op-note', text: key('online.pause.held', { n: 45 }), act: () => patchOnline({ pauseHeld: true }) },
+      { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
+    ], 'online-pause.ts'),
+  overlay('online-end', 'Online end · rematch, lost link, error and rewards', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note and the no-rewards notice.', ['end'],
+    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'rewards-notice'], [
+      { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
+      { state: 'rematch-requested', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: () => patchOnline({}, { rematch: { mine: true } }) },
+      { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
+      { state: 'error-note', selector: '#oe-note', text: key('online.err.room-gone'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-gone' }) },
+      { state: 'rewards-notice', selector: '#oe-rewards:not([hidden])', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
+    ], 'online-end.ts'),
+  overlay('online-quick-bar', 'Online quick bar · searching and match found', 'A quick-match search running behind a bot match: the searching bar, then the found bar with Play and the seconds left.', ['bar'],
+    { sessionMode: 'bot', online: { conn: { quick: true, background: true, acceptLeft: 12, role: 'host' } } }, ['searching', 'found'], [
+      { state: 'searching', selector: '#oq-text', text: key('online.bar.searching'), act: () => patchOnline({}, { acceptLeft: null }) },
+      { state: 'found', selector: '#oq-play:not([hidden])', act: () => patchOnline({}, { acceptLeft: 12 }) },
+      { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
+    ], 'online-quick-bar.ts'),
+];
+function patchOnline(rest: Record<string, unknown>, conn: Record<string, unknown> = {}): void {
+  const { online, render } = cur();
+  Object.assign(online, rest); Object.assign(online.conn, conn);
+  render();
+}
+void click;
+
+export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases];

@@ -27,6 +27,78 @@ const tipCase = (member: string, state: string): Obligation => at(tip, `state:Ti
 const members = (file: string, ids: readonly string[], names: readonly string[], family: string, kase: string): Obligation[] =>
   names.flatMap(name => ids.map(id => at(file, id.replace('*', name), family, [name], [kase])));
 
+
+const same = (file: string, domain: string, names: readonly string[], family: string, kase: string): Obligation[] => names.map(n => at(file, `state:${domain}.${n}`, family, [n], [kase]));
+/** T4 occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
+function account4(): Obligation[] {
+  const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
+  const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, X = 'src/ui/context.ts';
+  const saveChoose = ['account-save-choose'];
+  return [
+    at(A, 'screen:m-account', 'account screen', ['anonymous', 'player', 'admin'], ['account-session']),
+    at(A, 'control:button#account-confirm', 'button', ['pending-confirmation'], ['account-confirmation']),
+    at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button#account-logout', 'button', ['player', 'admin', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button#account-delete-link', 'button', ['request', 'busy'], ['account-deletion']),
+    at(A, 'control:button#account-delete-confirm', 'destructive button', ['confirm-final', 'busy'], ['account-deletion']),
+    at(A, 'control:button#account-save-refresh', 'button', ['ready'], ['account-save-status']),
+    at(A, 'control:button#account-snapshots-open', 'button', ['snapshots-listed'], ['account-save-snapshots']),
+    at(A, 'control:button#account-new-device', 'button', ['device-bound'], ['account-save-status']),
+    at(A, 'control:button#account-cloud-reactivate', 'button', ['disabled'], ['account-save-status']),
+    at(A, 'control:button#account-play-guest', 'button', ['ready'], ['account-save-status']),
+    at(A, 'control:button#account-back', 'back button', ['anonymous'], ['account-session']),
+    at(A, 'control:button#account-use-', 'cloud choice button', ['local', 'device', 'account', 'other-tab'], saveChoose),
+    at(A, 'control:button.btn', 'snapshot restore button', ['snapshots-listed'], ['account-save-snapshots']),
+    at(M, 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied'], ['admin-status']),
+    at(M, 'control:button#admin-refresh', 'button', ['ready', 'loading', 'denied'], ['admin-status']),
+    at(M, 'control:button#admin-back', 'back button', ['ready'], ['admin-status']),
+    at(R, 'screen:m-replays', 'replays screen', ['empty', 'playable'], ['replays-empty', 'replays-list']),
+    at(R, 'control:button#m-replays-back', 'back button', ['empty'], ['replays-empty']),
+    at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
+    at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
+    at(R, 'control:button.btn@3', 'replay delete button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
+    at(R, 'control:button.btn@4', 'replay delete cancel button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
+    at(R, 'control:button.btn@5', 'replay delete confirm button', ['delete-armed', 'delete-ready'], ['replays-list']),
+    at(V, 'screen:m-replay-viewer', 'replay viewer', ['paused', 'playing'], ['replay-viewer']),
+    at(V, 'control:button#replay-backward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
+    at(V, 'control:button#replay-toggle', 'transport button', ['paused', 'playing', 'loading'], ['replay-viewer']),
+    at(V, 'control:button#replay-forward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
+    at(V, 'control:button#replay-close', 'back button', ['paused'], ['replay-viewer']),
+    at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:button#ol-back', 'back button', ['default'], ['online-lobby']),
+    at(L, 'control:button#ol-quick', 'primary button', ['default'], ['online-lobby']),
+    at(L, 'control:button.chip', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:button.chip@2', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:button#ol-create', 'primary button', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:input#ol-code', 'code field', ['join-disabled', 'join-ready'], ['online-lobby']),
+    at(L, 'control:button#ol-join', 'primary button', ['join-disabled', 'join-ready'], ['online-lobby']),
+    at(S, 'screen:m-online-status', 'online status', ['idle', 'waiting', 'connecting', 'found', 'failed'], ['online-status-phases']),
+    at(S, 'control:button#os-back', 'back button', ['waiting'], ['online-status-phases']),
+    at(S, 'control:button#os-start', 'primary button', ['found-host', 'found-guest'], ['online-status-views']),
+    at(S, 'control:button#os-share', 'primary button', ['quick-alternatives', 'host-waiting'], ['online-status-views']),
+    at(S, 'control:button#os-bot', 'primary button', ['quick-alternatives'], ['online-status-views']),
+    at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
+    at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
+    at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar']),
+    at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar']),
+    at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost'], ['online-end']),
+    at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
+    at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
+    ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
+    ...same(X, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
+    ...same(X, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
+    ...same(X, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
+    ...same(X, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
+    ...same(X, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+    ...same(X, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
+    ...same(X, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
+    ...same(X, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
+    ...same(X, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
+    ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
+  ];
+}
+
 const HOME = ['home-guest', 'home-profile'];
 const exclusion = (key: string, reason: string): Obligation => ({ key, states: [], cases: [], exclusion: { reason } });
 
@@ -146,6 +218,9 @@ export const obligations: readonly Obligation[] = [
   // Hair tint variants shared by hair and moustache items (colors.ts): shown as registry-items tint states.
   ...['fill', 'edge'].map(k => at('src/data/colors.ts', `registry:HAIR_BASE.${k}`, 'hair tint', ['hair-tint:base'], ['registry-items'])),
   ...HAIR_TINTS.map(tint => at('src/data/colors.ts', `registry:HAIR_TINTS.${tint}`, 'hair tint', [`hair-tint:${tint}`], ['registry-items'])),
+
+  // --- T4: account, admin, replays, online ---
+  ...account4(),
   exclusion('src/ui/components/logo.ts#registry:SPIN.kick', 'Logo spin physics constant (kick impulse); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.max', 'Logo spin physics constant (angular speed cap); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
@@ -195,6 +270,27 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-categories', 'ball', ...SLOTS),
   kase('shop-hidden', 'shop'),
+  // T4 account, admin, replays, online
+  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'),
+  kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
+  kase('account-confirmation', 'pending-confirmation'), kase('account-busy', 'busy'),
+  kase('account-deletion', 'request', 'confirm-final', 'busy', 'hidden-signed-out'),
+  kase('account-deletion-status', 'idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'),
+  kase('account-save-status', 'disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
+  kase('account-save-choose', 'local', 'device', 'account', 'other-tab'), kase('account-save-snapshots', 'snapshots-listed', 'generated-title'),
+  kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
+  kase('replays-empty', 'empty'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
+  kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),
+  kase('replays-share-too-large', 'too-large'), kase('replays-share-try-later', 'try-later'),
+  kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
+  kase('online-lobby', 'default', 'custom-rules', 'rewards-notice', 'join-disabled', 'join-ready'),
+  kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'),
+  kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
+  kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
+  kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
+  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'rewards-notice'),
+  kase('online-quick-bar', 'searching', 'found'),
   // T3 registry selectors: one state per live member
   kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
   kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),

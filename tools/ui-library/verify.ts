@@ -15,7 +15,8 @@ export function verifyExpectations(root: ParentNode, expectations: readonly Stat
     const doc = root instanceof Document ? root : (root as Node).ownerDocument;
     if (!el) { failures.push(`state "${ex.state}": nothing matches ${ex.selector}`); continue; }
     if (ex.role !== undefined && roleOf(el) !== ex.role) failures.push(`state "${ex.state}": role is ${roleOf(el) ?? 'none'}, expected ${ex.role}`);
-    if (ex.text !== undefined && !(el.textContent ?? '').includes(ex.text)) failures.push(`state "${ex.state}": text "${(el.textContent ?? '').trim()}" lacks "${ex.text}"`);
+    const wanted = typeof ex.text === 'function' ? ex.text() : ex.text;
+    if (wanted !== undefined && !(el.textContent ?? '').includes(wanted)) failures.push(`state "${ex.state}": text "${(el.textContent ?? '').trim()}" lacks "${wanted}"`);
     if (ex.attribute && el.getAttribute(ex.attribute[0]) !== ex.attribute[1]) failures.push(`state "${ex.state}": attribute ${ex.attribute[0]} is ${el.getAttribute(ex.attribute[0])}, expected ${ex.attribute[1]}`);
     if (ex.focused && ![...root.querySelectorAll(ex.selector)].some(node => node === doc?.activeElement)) failures.push(`state "${ex.state}": no element matching ${ex.selector} has focus`);
     if (ex.value !== undefined && (el as HTMLInputElement).value !== ex.value) failures.push(`state "${ex.state}": value is "${(el as HTMLInputElement).value}", expected "${ex.value}"`);
