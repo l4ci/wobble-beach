@@ -18,7 +18,7 @@ function setup(opts: { purist?: boolean; account?: boolean } = {}) {
       style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
       fire: (event: string, value?: string) => listeners.get(event)?.({ target: { value } }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {},
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {}, focus() {},
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
@@ -78,6 +78,18 @@ describe('profile navigation lifecycle', () => {
     s.screen.show(from);
     expect(s.get('pf-back').textContent).not.toContain('Speichern');
     expect(s.profile.name).toBe('Edited');
+  });
+});
+
+describe('profile deletion box', () => {
+  it('names the active profile, collapses on re-entry and names the new profile on reopen', () => {
+    const s = setup(); s.screen.show('step1');
+    s.get('pf-del').fire('click');
+    expect(s.get('pf-del-box').hidden).toBe(false); expect(s.get('pf-del-text').textContent).toContain('Valid');
+    s.profile.name = 'Mia'; s.screen.reopen('settings');
+    expect(s.get('pf-del-box').hidden).toBe(true); expect(s.get('pf-del-go').disabled).toBe(true);
+    s.get('pf-del').fire('click');
+    expect(s.get('pf-del-text').textContent, 'expected #pf-del-text to contain Mia').toContain('Mia');
   });
 });
 

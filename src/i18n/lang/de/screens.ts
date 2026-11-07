@@ -121,6 +121,7 @@ export const deScreens = {
   'screens.profile.stages': '{got} / {total} Stufen',
   'screens.profile.delete': 'Profil löschen',
   'screens.profile.deleteGo': 'Wirklich löschen',
+  'screens.profile.deleteText': 'Profil „{name}“ mit Statistik und Erfolgen löschen? Das lässt sich nicht rückgängig machen.',
   'screens.profile.statsAch': 'Statistik & Erfolge',
   'screens.profile.level': 'Level {level}',
   'screens.profile.xpLeft': 'noch <b>{left} XP</b> bis Level {next}',
