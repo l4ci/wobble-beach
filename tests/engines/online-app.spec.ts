@@ -61,7 +61,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await page.reload();
   await shown(page, '#m-onboard');
   await page.fill('#ob-name', name);
-  await page.locator('#ob-color .chip').nth(nth).click();
+  await page.locator('#ob-color .chip').nth(nth).click();   // onboarding offers the five free colours only: nth 0..4
   await page.click('#ob-go');
   await shown(page, '#m-step1');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
@@ -594,7 +594,7 @@ test.describe('online duel in the app', () => {
   });
 
   test('a code nobody has, a full room, another build', async ({ browser }) => {
-    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 5);
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 4);
 
     await openLobby(b.page);
     await b.page.fill('#ol-code', 'ZZZZ');
