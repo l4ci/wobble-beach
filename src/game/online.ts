@@ -18,7 +18,7 @@ import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
-import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, AFK_WARN_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
@@ -107,10 +107,15 @@ export function resumeOnline(app: AppState): void {
   refreshPhase(o);
 }
 
+/** An ended match whose result a peer may still lack (pause result or committed AFK outcome) keeps its transport for replay. */
+export function holdsResult(o: Session['online']): boolean {
+  return o.phase === 'ended' && !!(o.control?.result || o.terminal.outcome);
+}
+
 /** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
 export function linkLost(app: AppState): void {
   const o = app.session.online;
-  if (!isLive(o.phase) && !(o.phase === 'ended' && o.control?.result)) return;
+  if (!isLive(o.phase) && !holdsResult(o)) return;
   if (o.reconnectSince !== null) { o.connectionAlive = false; o.control?.disconnect(); return; }
   o.reconnectWindow = o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
@@ -129,7 +134,7 @@ export function reconnectDeadline(app: AppState): number | null {
 export function linkRestored(app: AppState, channel: Channel): void {
   const o = app.session.online;
   if (o.reconnectSince === null || !o.channel || !o.runner) return;
-  if (o.phase !== 'reconnecting' && !(o.phase === 'ended' && o.control?.result)) return;
+  if (o.phase !== 'reconnecting' && !holdsResult(o)) return;
   checkDeadlines(app);
   if (o.reconnectSince === null) return;
   o.channel.swap(channel); o.connectionAlive = true;

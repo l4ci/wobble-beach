@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import { linkLost, startOnline } from '../../../src/game/online';
+import { linkLost, linkRestored, startOnline } from '../../../src/game/online';
 import { AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
 import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
@@ -182,7 +182,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     return { app, deps, samples, busy, scored, over };
   }) as [Peer, Peer];
   return {
-    peers, clock, cut, release,
+    peers, clock, cut, release, link,
     runTo(ms: number) { while (clock.ms < ms) { clock.ms += FRAME_MS; link.advance(); for (const p of peers) tickGame(p.app, p.deps); } },
     ticks: (p: Peer) => p.app.session.online.runner?.ticks ?? 0,
   };
@@ -439,6 +439,30 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     d.runTo(80_000);
     expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['afk', 'afk']);
     expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('a commit lost with the link is replayed on the new link: one identical outcome and one credit per peer', () => {
+    const d = duel();
+    for (const p of d.peers) p.app.session.match.sets = [0, 1];
+    const hostEnd = d.link.ends[0], rawSend = hostEnd.send.bind(hostEnd);
+    let dropped = 0;
+    hostEnd.send = msg => { if (msg.t === 'afk-commit') dropped++; else rawSend(msg); };   // the link dies under the commit
+    d.runTo(34_000);
+    const [host, guest] = d.peers;
+    expect(dropped).toBeGreaterThan(0);
+    expect(host.app.session.online.phase).toBe('ended');
+    expect(guest.app.session.online.phase).not.toBe('ended');
+    for (const p of d.peers) linkLost(p.app);
+    expect(host.app.session.online.reconnectSince).not.toBeNull();
+    const fresh = fakeLink({ seed: 7, minLatency: 1, maxLatency: 3 });
+    d.clock.ms += 1_000;
+    for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+    for (let n = 0; n < 600; n++) { d.clock.ms += FRAME_MS; fresh.advance(); for (const p of d.peers) tickGame(p.app, p.deps); }
+    expect(guest.app.session.online.phase).toBe('ended');
+    expect(guest.app.session.online.terminal.outcome).toEqual(host.app.session.online.terminal.outcome);
+    expect(host.scored).toHaveLength(1);
+    expect(guest.scored).toHaveLength(1);
+    expect(guest.scored[0]).toEqual(host.scored[0]);
   });
 
   it('a link lost while the cutoff is negotiated does not time the proposal out', () => {
