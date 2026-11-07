@@ -13,7 +13,8 @@ export const ITEM_SLOT_ORDER: readonly ItemSlot[] = ['headShape', 'hair', 'head-
 /** Ein Item = Teil (oder Kopfform) plus optionale Variantenfarbe. */
 export interface Item { id: string; slot: ItemSlot; part: string; tint?: Tint; price: number }
 
-const PRICE = { headShape: 150, base: 100, variant: 60 } as const;
+/** Preise aus dem Zielwert 3–7 Standard-Bo1-Siege (30 Gold) je Item unter der Punkte-Wirtschaft (#432, #446). */
+const PRICE = { headShape: 200, base: 125, variant: 90 } as const;
 
 /** Variantenfarben stammen aus den Paletten in colors.ts. */
 const VARIANT_COLORS: Record<string, ColorName> = { rot: 'Rot', gelb: 'Gelb', lila: 'Lila', weiß: 'Weiß', rosa: 'Pink', blau: 'Blau', grün: 'Grün', grau: 'Grau', braun: 'Braun' };

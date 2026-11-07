@@ -30,7 +30,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   // 0. Sprache des Browsers, bevor die Screens ihre Texte bauen; die gespeicherte Wahl folgt nach dem Laden der Einstellungen
   applyLanguage(null, navigator.language, languageFromPath(location.pathname));
   applyDocumentLanguage();
-  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload } = wireApp();
+  const { step, draw, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible } = wireApp();
   // 1. Repository, settings/profiles/stats/tour players/streaks laden, Migrationen (in loadProfiles/loadSettings)
   const inputsReady = await repo.initializeInputs?.({ hasFine, hasCoarse, hasTilt });
   const [st, tp, prof] = await Promise.all([repo.loadSettings(collectSettings()), repo.loadTourPlayers(), repo.loadProfiles()]);
@@ -57,7 +57,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   resize(canvas());
   resetPositions();
   if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
-  startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps) drawFpsOverlay(ctx(), view, fpsShown, frameMs); });
+  startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); });
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   onAccountCollectionChange(async reason => {

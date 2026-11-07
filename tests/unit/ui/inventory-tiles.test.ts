@@ -13,7 +13,7 @@ describe('Vorschau', () => {
     expect(t).toMatchObject({ owned: false, worn: true });
     expect(tapTarget(t)).toEqual({ kind: 'clear' });
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'clear' });
-    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:gelb'))).toEqual({ kind: 'locked', id: 'cap:gelb', price: 60 });
+    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:gelb'))).toEqual({ kind: 'locked', id: 'cap:gelb', price: 90 });
   });
 });
 
@@ -25,7 +25,7 @@ describe('tilesFor', () => {
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
-    expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 60 });
+    expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 90 });
     expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true]]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
@@ -57,12 +57,12 @@ describe('tilesFor', () => {
   });
   it('nicht besessene Kachel: locked mit Basispreis', () => {
     const p = prof(bare, ['bumps']);
-    expect(tapTarget(tile('headShape', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 150 });
-    expect(tapTarget(tile('head-top', p, 'cap'))).toEqual({ kind: 'locked', id: 'cap', price: 100 });
+    expect(tapTarget(tile('headShape', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 200 });
+    expect(tapTarget(tile('head-top', p, 'cap'))).toEqual({ kind: 'locked', id: 'cap', price: 125 });
   });
   it('nicht besessener Punkt: locked mit Variantenpreis', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap']), 'cap');
-    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:lila'))).toEqual({ kind: 'locked', id: 'cap:lila', price: 60 });
+    expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:lila'))).toEqual({ kind: 'locked', id: 'cap:lila', price: 90 });
   });
   it('Punktreihenfolge = ITEMS-Reihenfolge, Teile ohne Varianten haben keine Punkte', () => {
     expect(tile('head-top', prof(bare, []), 'cap').swatches.map(s => s.id)).toEqual(['cap', 'cap:rot', 'cap:gelb', 'cap:lila']);
@@ -80,7 +80,7 @@ for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']] as const) {
     try {
       const t = tile('headShape', prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky']), 'spiky');
       expect(t.name).toBe(name);
-      expect(t).toMatchObject({ owned: true, worn: true, price: 150 });
+      expect(t).toMatchObject({ owned: true, worn: true, price: 200 });
       expect(tapTarget(t)).toEqual({ kind: 'equip', id: 'spiky' });
     } finally { setLang('de'); }
   });
@@ -94,9 +94,9 @@ describe('ball inventory', () => {
     const balls = tilesFor('ball', p);
     expect(balls).toHaveLength(15);
     const white = balls.find(t => t.id === 'ball:white')!;
-    expect(white).toMatchObject({ owned: true, worn: true, price: 100 });
+    expect(white).toMatchObject({ owned: true, worn: true, price: 125 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
-    expect(tapTarget(balls.find(t => t.id === 'ball:donut')!)).toEqual({ kind: 'locked', id: 'ball:donut', price: 100 });
+    expect(tapTarget(balls.find(t => t.id === 'ball:donut')!)).toEqual({ kind: 'locked', id: 'ball:donut', price: 125 });
     expect(p).toEqual(before);
   });
   it.each([['de', 'Bälle'], ['en', 'Balls']] as const)('translates category and ball names in %s', (lang, label) => {
