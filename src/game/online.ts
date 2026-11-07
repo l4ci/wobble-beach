@@ -180,11 +180,9 @@ function tickAfk(app: AppState): void {
   const o = app.session.online, now = o.now(), st = o.afkState;
   // A gap this long is a hidden tab or a stalled frame loop: no input could have been seen, so it is not inactivity.
   const gap = st.lastNow === null ? 0 : now - st.lastNow;
-  // A warning that is already showing keeps counting through a pause (menu, focus): pausing neither erases nor extends it.
-  // Before the warning an agreed pause suspends the clock. A lost link always does.
-  const warned = st.elapsed[0] >= AFK_WARN_MS || st.elapsed[1] >= AFK_WARN_MS;
-  const paused = o.phase === 'paused-local' || o.phase === 'paused-remote' || (o.phase === 'playing' && !o.control?.playing);
-  const live = (o.phase === 'playing' && !!o.control?.playing) || (warned && paused);
+  // The clock runs only while the match really plays: an agreed pause by either side, a menu or focus loss, and a lost
+  // link all hold it. A visible warning survives that and resumes from the elapsed time it had.
+  const live = o.phase === 'playing' && !!o.control?.playing;
   const flowing = o.phase === 'playing' && !!o.control?.playing && !afkHold(o);
   // Input that stops arriving on an open link proves nothing about the player either: only actual confirmation counts.
   const stalled = !!o.runner && noteProgress(st, o.runner.confirmedTicks, now, flowing && app.session.match.phase !== 'over');

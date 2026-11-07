@@ -867,11 +867,23 @@ describe('282 scored AFK result records real partial-match credit exactly once',
   it('8-3 before any completed set: the winner gets 100 XP and the 20 gold floor, nothing else is invented', async () => {
     const mine = online(0);
     await profileService.recordProfileAfk(outcome());
-    const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20, afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 0, bestStreak: 0 };
+    const expected = { games: 1, wins: 1, losses: 0, points: 8, pointsAgainst: 3, smashes: 2, touches: 9, xp: 100, gold: 20, afkReceipts: ['77:1'], shutouts: 0, bo3Wins: 0, cleanWins: 0, comebacks: 0, turboWins: 0, streak: 1, bestStreak: 1, rewardStreak: 1 };
     expect(S.stats[mine.id]).toMatchObject(expected);
     expect(await repo.loadStats(mine.id)).toMatchObject(expected);
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20, xpBefore: 0, xpAfter: 100 });
     expect(S.lastAwards[1]).toBeNull();
+  });
+
+  it('an AFK win advances the win streaks like a normal online win; the AFK loss resets them like a normal loss', async () => {
+    const mine = online(0);
+    Object.assign(S.stats[mine.id], { streak: 2, bestStreak: 5, rewardStreak: 3 });
+    await profileService.recordProfileAfk(outcome());
+    expect(await repo.loadStats(mine.id)).toMatchObject({ streak: 3, bestStreak: 5, rewardStreak: 4 });
+    const idle = online(1);
+    Object.assign(S.stats[idle.id], { streak: 4, bestStreak: 6, rewardStreak: 2 });
+    S.matchIdentity++;
+    await profileService.recordProfileAfk(outcome({ id: '77:9', winner: 0 }));
+    expect(await repo.loadStats(idle.id)).toMatchObject({ streak: 0, bestStreak: 6, rewardStreak: 0 });
   });
 
   it('the idle side keeps completed-set gold only and still records the loss', async () => {

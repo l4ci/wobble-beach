@@ -3,14 +3,14 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { linkLost, startOnline } from '../../../src/game/online';
-import { AFK_EXPIRE_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
+import { AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
 import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import { parseAfkWire, type Cosmetics, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
-import type { InputFrame } from '../../../src/sim/types';
+import type { InputFrame, Side } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
@@ -157,7 +157,7 @@ const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { 
 const HS: HandshakeResult = { rules: RULES, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 const FRAME_MS = 1000 / 60;
 
-interface Peer { app: AppState; deps: TickDeps; samples: { n: number }; busy: { on: boolean }; scored: AfkOutcome[] }
+interface Peer { app: AppState; deps: TickDeps; samples: { n: number }; busy: { on: boolean }; scored: AfkOutcome[]; over: Side[] }
 function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
   const clock = { ms: 0 };
   const link = fakeLink({ seed, minLatency: 1, maxLatency: 3, duplicate });
@@ -168,18 +168,18 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
   const release = () => { cut.on = false; for (const m of cut.held.splice(0)) rawSend(m); };
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
-    const scored: AfkOutcome[] = [];
+    const scored: AfkOutcome[] = [], over: Side[] = [];
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
-      onOnlineForfeit() {}, onGameOver() {}, onOnlineAfk: (o: AfkOutcome) => scored.push(o),
+      onOnlineForfeit() {}, onGameOver: (w: Side) => over.push(w), onOnlineAfk: (o: AfkOutcome) => scored.push(o),
       hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;
     const samples = { n: 0 }, busy = { on: side === 1 };
     const deps: TickDeps = { rng: seededRng(99), controls: () => { samples.n++; return [busy.on && samples.n % 40 < 20 ? RIGHT : IDLE, IDLE]; }, updateDecor() {}, sinks };
     startOnline(app, { result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
-    return { app, deps, samples, busy, scored };
+    return { app, deps, samples, busy, scored, over };
   }) as [Peer, Peer];
   return {
     peers, clock, cut, release,
@@ -320,6 +320,29 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(d.peers.map(p => p.scored.length)).toEqual(h!.kind === 'scored' ? [1, 1] : [0, 0]);
   });
 
+  it('a natural match win while the warning is up (AC-8): the natural result stands, the AFK path is cancelled, nothing AFK is paid', () => {
+    const d = duel();
+    d.runTo(29_500);   // the idle host is warned and its 30 s are about to run out
+    let guard = 0;
+    while (d.peers.some(p => p.app.session.match.phase !== 'play') && guard++ < 600) d.runTo(d.clock.ms + FRAME_MS);
+    for (const p of d.peers) { p.app.session.match.sets = [1, 1]; p.app.session.match.score = [9, 0]; }   // the next host point wins the match
+    guard = 0;
+    while (!d.peers[0].app.session.online.afkRun && guard++ < 600) d.runTo(d.clock.ms + FRAME_MS);
+    expect(d.peers[0].app.session.online.afkRun).not.toBeNull();   // the AFK settlement is open ...
+    for (const p of d.peers) Object.assign(p.app.session.match.ball, { x: 600, y: 470, vx: 0, vy: 6 });   // ... when the ball drops on the guest's floor
+    d.runTo(60_000);
+    for (const p of d.peers) {
+      const o = p.app.session.online;
+      expect([o.phase, o.endReason, p.app.session.match.phase]).toEqual(['ended', 'over', 'over']);
+      expect(o.afkRun).toBeNull();
+      expect(o.afkEnd).toBeNull();
+      expect(o.terminal.outcome).toBeNull();
+      expect(o.terminal.pending).toBeNull();
+      expect(p.scored).toHaveLength(0);
+      expect(p.over).toEqual([0]);   // the normal result, once
+    }
+  });
+
   it('activity first generated after the deadline cannot cancel the expiry, even while the cutoff is negotiated', () => {
     const d = duel();
     for (const p of d.peers) p.app.session.match.sets = [0, 1];
@@ -346,16 +369,62 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(settled(d)).toEqual([null, null]);
   });
 
-  it('a pause after the warning does not extend the countdown or erase the deadline', () => {
+  it('a pause after the warning freezes the countdown on both sides and it resumes where it stood', () => {
     const d = duel();
     for (const p of d.peers) p.app.session.match.sets = [0, 1];
     d.runTo(16_000);
-    d.peers[0].app.session.online.control?.change('menu');
+    d.peers[0].app.session.online.control?.change('menu');   // the idle side itself pauses
     d.runTo(22_000);
+    const frozen = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    d.runTo(28_000);
+    expect(d.peers.map(p => p.app.session.online.afkState.elapsed[0])).toEqual(frozen);
     d.peers[0].app.session.online.control?.change(null);
-    d.runTo(33_500);
+    d.runTo(33_500);   // 17.5 s of play after the warning at 16 s would already be past 30 s if the pause had counted
+    expect(d.peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
+    d.runTo(60_000);
     expect(d.peers.map(p => [p.app.session.online.phase, p.app.session.online.endReason])).toEqual([['ended', 'afk'], ['ended', 'afk']]);
     expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('the active side pausing while the other is warned: no AFK result, no cross tick, the warning survives and resumes with its elapsed time', () => {
+    const d = duel();
+    for (const p of d.peers) p.app.session.match.sets = [0, 1];
+    d.runTo(20_000);   // host is idle and warned, the guest plays
+    expect(d.peers.map(p => view(p).map(v => v.warning))).toEqual([[true, false], [true, false]]);
+    d.peers[1].app.session.online.control?.change('menu');
+    d.runTo(21_000);
+    const elapsed = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    d.runTo(48_000);   // 27 s of pause: past the 30 s mark from the warning, within the pause account
+    for (const p of d.peers) {
+      const o = p.app.session.online;
+      expect(o.afkState.elapsed[0]).toBe(elapsed[d.peers.indexOf(p)]);
+      expect(o.afkState.cross[0]).toBeNull();
+      expect(o.afkRun).toBeNull();
+      expect(o.terminal.outcome).toBeNull();
+      expect(p.scored).toHaveLength(0);
+    }
+    expect(d.peers.map(p => view(p)[0].warning)).toEqual([true, true]);
+    d.peers[1].app.session.online.control?.change(null);
+    d.runTo(49_000);
+    expect(d.peers.map(p => [p.app.session.online.phase, view(p)[0].warning])).toEqual([['playing', true], ['playing', true]]);
+    expect(d.peers.map(p => p.app.session.online.afkState.elapsed[0] - elapsed[d.peers.indexOf(p)] < 1_100)).toEqual([true, true]);
+    d.runTo(80_000);
+    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['afk', 'afk']);
+    expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('a frame gap over AFK_MAX_STEP_MS (hidden tab) is not counted as inactivity', () => {
+    const d = duel();
+    for (const p of d.peers) p.busy.on = false;
+    d.runTo(5_000);
+    const before = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    d.clock.ms += 3 * AFK_MAX_STEP_MS;   // the tab slept: the next frame sees a clock that jumped
+    d.runTo(d.clock.ms + 2 * FRAME_MS);
+    const after = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    for (const i of [0, 1]) {
+      expect(after[i]).toBeGreaterThan(before[i]);   // the frames after the gap count again
+      expect(after[i] - before[i]).toBeLessThan(AFK_MAX_STEP_MS);   // the gap itself does not
+    }
   });
 
   it('an input stall on an open link suspends the clock; the delayed frames reconcile on recovery', () => {

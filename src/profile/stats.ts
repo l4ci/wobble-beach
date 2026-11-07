@@ -58,11 +58,13 @@ export interface AfkRecord {
 }
 /**
  * Records an AFK end for the profile playing `side`: the game and its declared outcome plus the facts that were observed
- * (points, touches, smashes, faults, rally, time). Completion feats (shutout, comeback, series, clean win, streak) need a
+ * (points, touches, smashes, faults, rally, time). Completion feats (shutout, comeback, series, clean win) need a
  * finished game and are not granted. No save, no achievements check.
  */
 export function recordAfkSide(st: ProfileStats, side: 0 | 1, r: AfkRecord): void {
   recordForfeitSide(st, side, r.winner);
+  // The declared outcome moves the win streak like a finished online game (ruling on #282).
+  if (r.winner === side) { st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else st.streak = 0;
   const other = 1 - side;
   st.points += r.points[side]; st.pointsAgainst += r.points[other];
   st.touches += r.stats.touches[side]; st.smashes += r.stats.smashes[side]; st.faults += r.stats.faults[side];

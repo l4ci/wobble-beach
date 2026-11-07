@@ -258,7 +258,7 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
   recordAfkSide(st, side, { winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds });
   if (award) applyAward(st, award);
-  if (outcome.winner !== side && streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(0, false));
+  if (streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, outcome.winner === side));
   addAfkReceipt(st, outcome.id);
   const view: GameAwardView | null = award ? { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1 } : null;
   const publish = (): void => {
