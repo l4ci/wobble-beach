@@ -125,7 +125,7 @@ const openProfileTab = async (page: Page, tab: string) => {
   if (tab === 'settings') return;
   await click(page, '#pf-stats-open');
   await tick(page, 2);
-  if (tab !== 'stats') { await click(page, `#pf-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
+  if (tab !== 'stats') { await click(page, `#st-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
 };
 
 const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'desktop'): Scenario => ({

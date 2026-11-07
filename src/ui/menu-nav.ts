@@ -7,7 +7,7 @@ export type BackStep = { click: string } | 'resume' | null;
 
 const BACK_BUTTON: Record<string, string> = {
   'm-account': 'account-back', 'm-admin': 'admin-back',
-  'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back',
+  'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
   'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-inventory': 'inv-back', 'm-shop': 'shop-back', 'm-tour': 't-back',
 };
 

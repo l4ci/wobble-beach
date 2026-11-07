@@ -66,6 +66,7 @@ import { mountGameOver } from '../ui/screens/game-over';
 import { mountPause } from '../ui/screens/pause';
 import { mountOnboarding } from '../ui/screens/onboarding';
 import { mountProfile } from '../ui/screens/profile';
+import { mountStats } from '../ui/screens/stats';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { assignMenuSkins, assignSkins } from '../game/skins';
 import { mountCredits } from '../ui/screens/credits';
@@ -290,6 +291,7 @@ export function wire(): Wired {
   const rerenderAllVisible = createRerenderVisible({
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
+      { get el() { return statsScreen.el; }, render: () => statsScreen.render() },
       { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
@@ -351,7 +353,7 @@ export function wire(): Wired {
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
-      showProfile: (from: ProfileFrom, tab?: string) => profileScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
+      showProfile: (from: ProfileFrom) => profileScreen.show(from), showStats: (from, tab) => statsScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
       openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
@@ -373,6 +375,10 @@ export function wire(): Wired {
   const cardwrap = $('cardwrap');
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx);
+  const statsScreen = mountStats(cardwrap, uiCtx, from => {
+    if (from === 'profile') profileScreen.reopen('settings');
+    else { router.show('m-step1'); mainMenu.render(); replay($('m-step1'), true); }
+  });
   const credits = mountCredits(cardwrap, uiCtx);
   const inventory = mountInventory(cardwrap, uiCtx);
   const replays = mountReplays(cardwrap, uiCtx);
@@ -421,7 +427,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -476,7 +482,7 @@ export function wire(): Wired {
   });
   attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); menuSceneLayout.invalidate(); }, visibleScreen: () => router.visible(), reorientWardrobe: wardrobe.reorient }));
   const routes = createScreenRoutes({
-    session: S, router, menu, profile: profileScreen, settings: settingsScreen, settingsUi,
+    session: S, router, menu, profile: profileScreen, stats: statsScreen, settings: settingsScreen, settingsUi,
     selectMode: mode => modeSelect.select(mode, false),
     render: id => {
       const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, credits, replayViewer, tournamentOverlay];
@@ -602,9 +608,10 @@ export function wire(): Wired {
     leave: () => { pendingDestination = null; offeredRoom = null; uiCtx.actions.online.leave(); toMainMenu(); },
   });
   profileScreen.onTabChange = () => navigation?.schedule();
+  statsScreen.onTabChange = () => navigation?.schedule();
   addEventListener('popstate', () => navigation?.intake());
   addEventListener('hashchange', () => navigation?.intake());
-  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back, #account-back';
+  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back, #account-back';
   document.addEventListener('click', event => {
     const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
     if (!button || navigation?.applying) return;
@@ -617,7 +624,8 @@ export function wire(): Wired {
       return;
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
-    const parent = button.id === 'pf-back' && profileScreen.backTab() === 'settings' ? '/profile' : undefined;
+    // Stats opened from the profile return to its entry instead of a sibling chip.
+    const parent = button.id === 'st-back' && statsScreen.from() === 'profile' ? '/profile' : undefined;
     navigation?.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.

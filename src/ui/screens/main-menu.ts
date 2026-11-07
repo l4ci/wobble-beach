@@ -97,7 +97,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   }));
   $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
-  $('m-ach1').addEventListener('click', () => ctx.actions.showProfile('step1', 'ach'));
+  $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
   $('m-admin1').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin?.open(); });
   $('m-account1').addEventListener('click', () => { if (ctx.account?.view.enabled) ctx.account.open(); });

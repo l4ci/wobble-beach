@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { visibleFeatures } from '../profile/features';
 import type { ScreenRouter } from '../ui/router';
 import type { ProfileHandle } from '../ui/screens/profile';
+import type { StatsHandle } from '../ui/screens/stats';
 import type { SettingsHandle } from '../ui/screens/settings';
 import type { NavigationSource } from './url-navigation';
 import type { Menu } from './menu';
@@ -21,6 +22,7 @@ interface RouteDeps {
   router: ScreenRouter;
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
   profile: ProfileHandle;
+  stats: StatsHandle;
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
@@ -50,7 +52,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (d.menu.menuOpen()) {
       const id = d.router.visible();
       if (id === 'm-step2') return `/play/${modeName(s.mode)}`;
-      if (id === 'm-profile') return d.profile.tab() === 'settings' ? '/profile' : `/profile/${d.profile.tab() === 'ach' ? 'achievements' : 'stats'}`;
+      if (id === 'm-profile') return '/profile';
+      if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
       if (id && id in SCREENS) return SCREENS[id];
     }
@@ -65,7 +68,8 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
     const previous = d.router.visible();
     if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
-    if (previous === 'm-profile' && !path.startsWith('/profile')) d.profile.leave();
+    if (previous === 'm-stats' && !path.startsWith('/profile')) d.stats.leave();
+    if ((previous === 'm-profile' || previous === 'm-stats') && !path.startsWith('/profile')) d.profile.leave();
     if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();
     if ((previous === 'm-settings' || previous === 'm-account') && path !== '/settings' && path !== '/account') {
       const target = d.settings.target();
@@ -98,12 +102,20 @@ export function createScreenRoutes(d: RouteDeps) {
       else if (!d.selectMode(mode)) show('m-sub');
       return;
     }
-    if (path === '/profile' || path === '/profile/stats' || path === '/profile/achievements') {
-      if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
-      const tab = path === '/profile' ? 'settings' : path.endsWith('/stats') ? 'stats' : 'ach';
+    if (path === '/profile') {
       d.menu.showContainer();
-      if (previous === 'm-profile') d.profile.setTab(tab);
-      else d.profile.show('step1', tab);
+      if (previous === 'm-profile') d.profile.setTab('settings');
+      // Back from the stats screen returns to the profile that opened it, with its opener and edits.
+      else if (previous === 'm-stats') d.profile.reopen('settings');
+      else d.profile.show('step1', 'settings');
+      return;
+    }
+    if (path === '/profile/stats' || path === '/profile/achievements') {
+      if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
+      const tab = path.endsWith('/stats') ? 'stats' : 'ach';
+      d.menu.showContainer();
+      if (previous === 'm-stats') d.stats.setTab(tab);
+      else d.stats.show(previous === 'm-profile' ? 'profile' : 'menu', tab);
       return;
     }
     if (path === '/inventory' && visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); return; }

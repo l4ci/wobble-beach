@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountProfile } from '../../../src/ui/screens/profile';
+import { mountStats } from '../../../src/ui/screens/stats';
 import { newProfileStats } from '../../../src/profile/model';
 import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
@@ -31,11 +32,14 @@ function setup() {
   const setName = vi.fn((name: string) => { profile.name = name; });
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     query: { features: { achievements: true, progression: true }, phase: 'menu' }, router: { show },
-    actions: { applyProfileToPlayer1, applyColors }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
+  let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);
-  return { screen, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+  const home = vi.fn();
+  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'profile') screen.reopen('settings'); else home(); });
+  return { screen, stats, home, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
 describe('profile navigation lifecycle', () => {
@@ -50,12 +54,11 @@ describe('profile navigation lifecycle', () => {
     expect(s.screen).toHaveProperty('tab', expect.any(Function));
     const changed = vi.fn(); s.screen.onTabChange = changed;
     s.get('pf-name').fire('input', 'Edited');
-    s.screen.setTab('stats'); s.screen.setTab('stats');
-    expect(s.screen.tab()).toBe('stats');
-    s.screen.setTab('settings');
+    s.screen.setTab('settings'); s.screen.setTab('settings');
+    expect(s.screen.tab()).toBe('settings');
     expect(s.profile.name).toBe('Edited');
     expect(s.get('pf-back').textContent).toContain('Schließen');
-    expect(changed.mock.calls).toEqual([['stats'], ['settings']]);
+    expect(changed).not.toHaveBeenCalled();
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
     const s = setup(); s.screen.show(from);
@@ -72,5 +75,32 @@ describe('profile navigation lifecycle', () => {
     s.screen.show(from);
     expect(s.get('pf-back').textContent).not.toContain('Speichern');
     expect(s.profile.name).toBe('Edited');
+  });
+});
+
+describe('stats screen close', () => {
+  it('returns to the profile on the settings tab when the profile opened it', () => {
+    const s = setup(); s.screen.show('step2');
+    s.get('pf-name').fire('input', 'Edited');
+    s.get('pf-stats-open').fire('click');
+    expect(s.show).toHaveBeenLastCalledWith('m-stats');
+    expect(s.stats.tab()).toBe('stats');
+    s.show.mockClear();
+    s.get('st-back').fire('click');
+    expect(s.show).toHaveBeenCalledExactlyOnceWith('m-profile');
+    expect(s.screen.tab()).toBe('settings');
+    expect(s.home).not.toHaveBeenCalled();
+    // The profile stayed open underneath: its opener and its pending save toast survive the detour.
+    s.get('pf-back').fire('click');
+    expect(s.show).toHaveBeenLastCalledWith('m-step2');
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+  it('calls the menu-home callback when the menu opened it', () => {
+    const s = setup();
+    s.stats.show('menu', 'ach');
+    expect(s.stats.tab()).toBe('ach');
+    s.get('st-back').fire('click');
+    expect(s.home).toHaveBeenCalledOnce();
+    expect(s.show).not.toHaveBeenCalledWith('m-profile');
   });
 });

@@ -20,7 +20,7 @@ test('logo stays behind the scrim without replaying while home-backed cards open
   await page.evaluate(() => { (window as any).__brandStarts = 0; document.addEventListener('animationstart', e => { if ((e.target as HTMLElement).closest('#m-brand')) (window as any).__brandStarts++; }, true); });
   const home = await brandState(page);
   expect(home.hidden).toBe(false);
-  for (const [open, card, close] of [['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-profile', '#pf-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
+  for (const [open, card, close] of [['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
     await page.click(open);
     await expect(page.locator(card)).toHaveJSProperty('hidden', false);
     const behind = await brandState(page);

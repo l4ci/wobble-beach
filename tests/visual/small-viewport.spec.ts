@@ -56,13 +56,12 @@ test.describe('overlays on a small viewport @desktop', () => {
     await load(page);
     await page.click('#m-profile1');
     await page.click('#pf-stats-open');
-    await page.click('#pf-tabs button[data-tab="ach"]');
+    await page.click('#st-tabs button[data-tab="ach"]');
     await reachable(page, '#pf-ach .ach');
-    await visible(page, '#pf-head');
-    await visible(page, '#pf-back');
+    await visible(page, '#m-title');
+    await visible(page, '#st-back');
     await page.locator('#pf-ach .ach').last().scrollIntoViewIfNeeded();
-    await visible(page, '#pf-back');
-    await visible(page, '#pf-head');
+    await visible(page, '#st-back');
   });
 
   test('settings: headline and back button reachable', async ({ page }) => {

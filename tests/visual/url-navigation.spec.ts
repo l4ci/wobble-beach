@@ -352,14 +352,14 @@ test('URL navigation profile Back skips sibling tabs and leaves through the orig
   await page.click('#m-profile1');
   await page.fill('#pf-name', 'Edited');
   await page.click('#pf-stats-open');
-  await page.click('#pf-tabs [data-tab="ach"]');
+  await page.click('#st-tabs [data-tab="ach"]');
   await expect(page).toHaveURL(/#\/profile\/achievements$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/profile\/stats$/);
   await page.goForward();
   await expect(page).toHaveURL(/#\/profile\/achievements$/);
   const length = await page.evaluate(() => history.length);
-  await page.click('#pf-back');
+  await page.click('#st-back');
   await expect(page).toHaveURL(/#\/profile$/);
   await expect(page.locator('#pf-name')).toBeVisible();
   await expect(page.locator('#pf-name')).toHaveValue('Edited');

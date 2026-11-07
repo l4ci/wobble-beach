@@ -29,10 +29,10 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   await expect(page.locator('#pf-stats .stat')).not.toHaveCount(0);
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
-  await page.click('#pf-tabs [data-tab="ach"]');
+  await page.click('#st-tabs [data-tab="ach"]');
   await expect(page.locator('#pf-ach .ach')).not.toHaveCount(0);
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
-  await page.click('#pf-back');
+  await page.click('#st-back');
   await expect(page.locator('#pf-name')).toBeVisible();
 });
 
