@@ -44,6 +44,19 @@ td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
 .swt.notext[aria-checked=true] .knob{transform:translateX(26px)}
 @media (prefers-reduced-motion:reduce){.swt,.swt .knob{transition:none}}
 
+/* ---- Atom: Tabs ---- */
+.tabsA{display:flex;gap:0;justify-content:center;margin:0 0 12px;border:3px solid var(--ink);border-radius:999px;background:var(--card);padding:3px;box-shadow:0 4px 0 var(--ink);width:max-content}
+.tabsA .tab{font:inherit;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:17px;padding:8px 20px;border:0;border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;min-height:38px;position:relative}
+.tabsA .tab[aria-selected=true]{background:#fff;border:3px solid var(--ink);padding:5px 17px;box-shadow:inset 0 -3px 0 var(--sun)}
+.tabsA .tab:focus-visible,.tabsA .tab.focus{outline:none;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--o)}
+.tabsA .tab[aria-selected=true].focus{box-shadow:inset 0 -3px 0 var(--sun),0 0 0 3px #fff,0 0 0 6px var(--o)}
+.tabsB{display:flex;gap:22px;justify-content:center;margin:0 0 12px;border-bottom:3px solid var(--ink);width:max-content;padding:0 6px}
+.tabsB .tab{font:inherit;font-family:"Luckiest Guy",Impact,sans-serif;font-size:19px;letter-spacing:.5px;padding:8px 4px 10px;border:0;background:transparent;color:var(--mute);cursor:pointer;position:relative;min-height:44px}
+.tabsB .tab[aria-selected=true]{color:var(--ink)}
+.tabsB .tab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:6px;border-radius:999px 999px 0 0;background:var(--sun);box-shadow:inset 0 3px 0 var(--ink)}
+.tabsB .tab:focus-visible,.tabsB .tab.focus{outline:none;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--o);border-radius:8px}
+.tabsB .tab:hover{color:var(--ink)}
+
 /* Bibliothek: Atom allein auf Weiß */
 .lib{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;max-width:860px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px}
@@ -96,6 +109,45 @@ td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
   <div class="cell"><p class="label">englisch · an</p><button class="swt" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">On</span></button></div>
 </div></div>
 
+<h3 class="sec">6 · Tabs: nicht mehr wie Buttons</h3>
+<p class="note">Heute sind die Tabs (Profil · Konto, Statistik · Erfolge) dieselben Chips wie alle Auswahl-Buttons. Zwei Vorschläge für ein eigenes Tab-Atom. Beide sind klickbar; Pfeiltasten wechseln den Tab.</p>
+<div class="variants" style="margin-top:14px">
+  <div class="v">
+    <p class="label">A · Segment-Pille (Tabs liegen in einem Track) <span class="tag pick">Empfehlung</span></p>
+    <div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="true">Profil</button><button class="tab" role="tab" aria-selected="false">Konto</button></div>
+    <div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="false">Statistik</button><button class="tab" role="tab" aria-selected="true">Erfolge</button></div>
+    <p class="note" style="max-width:360px">Ein gemeinsamer Track macht die Gruppe als „ein Ort mit Ansichten“ lesbar; der aktive Tab ist die weiße Karte mit Sonnen-Unterkante. Der Track nutzt dieselbe Sprache wie der Schalter (Track + bewegtes Element). Kein Schatten pro Tab, dadurch klar kein Button.</p>
+  </div>
+  <div class="v">
+    <p class="label">B · Unterstrich-Tabs (Titelschrift, Sonnen-Marker)</p>
+    <div class="tabsB" role="tablist"><button class="tab" role="tab" aria-selected="true">Profil</button><button class="tab" role="tab" aria-selected="false">Konto</button></div>
+    <div class="tabsB" role="tablist"><button class="tab" role="tab" aria-selected="false">Statistik</button><button class="tab" role="tab" aria-selected="true">Erfolge</button></div>
+    <p class="note" style="max-width:360px">Reiter ohne Rahmen in der Titelschrift; der aktive bekommt den gelben Marker auf der Linie. Am weitesten weg vom Button, braucht aber mehr Breite pro Wort und steht als einziges Element ohne Tinte-Rahmen in der Karte.</p>
+  </div>
+</div>
+<p class="label" style="margin-top:18px">A in der Karte</p>
+<div class="card">
+  <h2>Spieler</h2>
+  <div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="false">Profil</button><button class="tab" role="tab" aria-selected="true">Konto</button></div>
+  <div class="row"><span class="rl">E-Mail</span><span style="font-weight:600">volker@example.com</span></div>
+  <div class="row"><span class="rl">Status</span><span style="font-weight:600;color:#1d6b35">✓ Gesichert · vor 2 Min.</span></div>
+</div>
+<p class="label" style="margin-top:18px">Bibliothek: Zustände (A)</p>
+<div class="lib"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">
+  <div class="cell"><p class="label">erster aktiv</p><div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="true">Profil</button><button class="tab" role="tab" aria-selected="false">Konto</button></div></div>
+  <div class="cell"><p class="label">zweiter aktiv</p><div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="false">Profil</button><button class="tab" role="tab" aria-selected="true">Konto</button></div></div>
+  <div class="cell"><p class="label">fokus auf inaktivem</p><div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="true">Profil</button><button class="tab focus" role="tab" aria-selected="false">Konto</button></div></div>
+  <div class="cell"><p class="label">fokus auf aktivem</p><div class="tabsA" role="tablist"><button class="tab focus" role="tab" aria-selected="true">Profil</button><button class="tab" role="tab" aria-selected="false">Konto</button></div></div>
+  <div class="cell"><p class="label">englisch</p><div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="true">Stats</button><button class="tab" role="tab" aria-selected="false">Badges</button></div></div>
+  <div class="cell"><p class="label">drei Tabs</p><div class="tabsA" role="tablist"><button class="tab" role="tab" aria-selected="false">Profil</button><button class="tab" role="tab" aria-selected="true">Konto</button><button class="tab" role="tab" aria-selected="false">Geräte</button></div></div>
+</div></div>
+<table style="margin-top:14px"><tr><th>Element (A)</th><th>Maß / Stil</th><th>Verhalten</th></tr>
+<tr><td>Track</td><td>Rand 3 px Tinte, Radius 999, Füllung <code>--card</code>, Polster 3 px, Schatten <code>0 4px 0 --ink</code> (einmal für die Gruppe)</td><td><code>role="tablist"</code></td></tr>
+<tr><td>Tab</td><td>Fredoka 700 17 px, 8 px 20 px, kein Rand, transparent</td><td><code>role="tab"</code>, <code>aria-selected</code>, <code>aria-controls</code> auf das Panel; Pfeil links/rechts wechselt, Home/End springt</td></tr>
+<tr><td>Aktiver Tab</td><td>weiß, Rand 3 px, Sonnen-Unterkante 3 px innen</td><td>Wechsel .15 s (Hintergrund), keine Bewegung bei <code>prefers-reduced-motion</code></td></tr>
+<tr><td>Fokus</td><td>weißer Ring 3 px + Blau 3 px</td><td>nur <code>:focus-visible</code>; Roving-Tabindex (nur der aktive Tab ist im Tab-Zyklus)</td></tr>
+</table>
+
 <h3 class="sec">4 · Elemente</h3>
 <table><tr><th>Element</th><th>Maß / Stil</th><th>Verhalten</th></tr>
 <tr><td>Track</td><td>74 × 38 px (Inhalt), Rand 3 px <code>--ink</code>, Radius 999, Schatten <code>0 4px 0 --ink</code>; aus: <code>--card</code> #f1f3f8, an: <code>--o</code></td><td><code>&lt;button role="switch" aria-checked&gt;</code>; Klick, Space, Enter schalten um</td></tr>
@@ -113,5 +165,7 @@ td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
 
 <script>
 document.querySelectorAll('.swt').forEach(b=>{b.addEventListener('click',()=>{if(b.disabled)return;const on=b.getAttribute('aria-checked')==='true';b.setAttribute('aria-checked',String(!on));const t=b.querySelector('.txt');if(t){const en=t.textContent==='On'||t.textContent==='Off';t.textContent=!on?(en?'On':'An'):(en?'Off':'Aus')}})});
+
+document.querySelectorAll('[role=tablist]').forEach(l=>{const tabs=[...l.querySelectorAll('[role=tab]')];const sel=i=>tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(i===j));t.tabIndex=i===j?0:-1});tabs.forEach((t,i)=>{t.addEventListener('click',()=>sel(i));t.addEventListener('keydown',e=>{const k=e.key;let n=i;if(k==='ArrowRight')n=(i+1)%tabs.length;else if(k==='ArrowLeft')n=(i-1+tabs.length)%tabs.length;else if(k==='Home')n=0;else if(k==='End')n=tabs.length-1;else return;e.preventDefault();sel(n);tabs[n].focus()})})});
 </script>
 </body></html>
