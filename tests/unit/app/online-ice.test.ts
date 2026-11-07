@@ -4,6 +4,8 @@ import { createAppState } from '../../../src/game/state';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
+import { fetchIceServers } from '../../../src/app/ice-config';
+import { ICE_SERVERS } from '../../../src/config/net';
 import { fakeSignaling } from '../net/fake-webrtc';
 
 const turn = [{ urls: ['turn:relay.example:3478?transport=udp'], username: '7200:random', credential: 'derived' }];
@@ -54,5 +56,28 @@ describe('per-attempt ICE configuration', () => {
     t.svc.leave(); t.svc.quick(); t.resolve(); await vi.advanceTimersByTimeAsync(0);
     expect(t.iceServers).toHaveBeenCalledTimes(3);
     t.svc.leave();
+  });
+
+  it('a rate-limited /ice (429) connects on the STUN fallback without a failure report or error', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async url =>
+      String(url).endsWith('/ice') ? new Response('', { status: 429 }) : new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetch);
+    const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
+    const connectPeer = vi.fn((_opts: ConnectOptions) => new Promise<PeerLink>(() => {}));
+    const connectSignaling = vi.fn(fakeSignaling);
+    const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const svc = createOnlineService({ app, signalUrl: 'wss://example.test/api/signal',
+      iceServers: () => fetchIceServers({ fetch: globalThis.fetch, origin: 'https://example.test/api' }, ICE_SERVERS),
+      build: () => 'test', now: Date.now, rng: seededRng(2), ballStyleCount: 14,
+      openMatch() {}, changed() {}, startBot() {}, notify() {}, download() {}, net: { connectSignaling, connectPeer } });
+    try {
+      svc.join('ABCD'); await vi.advanceTimersByTimeAsync(0);
+      expect(connectPeer.mock.calls[0][0].iceServers).toBe(ICE_SERVERS);
+      expect(connectPeer.mock.calls[0][0].iceServerSource).toBe('fallback');
+      expect(connectSignaling).toHaveBeenCalledTimes(1);
+      expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(['https://example.test/api/ice']);
+      expect(app.session.online.conn.phase).not.toBe('failed');
+      for (const log of logs) expect(log).not.toHaveBeenCalled();
+    } finally { svc.leave(); logs.forEach(log => log.mockRestore()); }
   });
 });

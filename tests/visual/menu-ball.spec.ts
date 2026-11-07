@@ -22,7 +22,7 @@ async function boot(page: Page) {
 async function homeBounds(page: Page) {
   const layout = await page.evaluate(() => {
     const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink'].map(selector => {
-      const b = document.querySelector(`#m-step1 ${selector}`)!.getBoundingClientRect();
+      const b = document.querySelector(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`)!.getBoundingClientRect();
       return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
     });
     return { width: innerWidth, height: innerHeight, obstacles };

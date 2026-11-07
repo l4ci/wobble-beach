@@ -61,13 +61,19 @@ export const SIGNAL_IDLE_MS = 5 * 60_000;
 /** TURN REST credentials must remain valid for allocation refresh throughout a match. */
 export const TURN_TTL_SECONDS = 7200;
 
+/** Per-IP budget for `GET /ice`, independent of the signaling and sync limits. */
+export const ICE_REQUESTS_PER_MINUTE_PER_IP = 20;
+export const ICE_RATE_WINDOW = '1 minute';
+
 export interface TurnConfig { urls: readonly string[]; secret: string }
 
-/** TURN is optional. Partial configuration disables it; malformed enabled URLs fail at startup. */
+/** TURN is optional. Partial configuration disables it; a supplied weak secret or malformed enabled URLs fail at startup. */
 export function loadTurnConfig(env: Readonly<Record<string, string | undefined>>): TurnConfig {
   const secret = env.TURN_SECRET ?? '';
+  // Checked before the URLs so a weak key never starts silently; the message never echoes the key.
+  if (secret && !/^[0-9a-f]{32,}$/i.test(secret)) throw new Error('TURN_SECRET must be at least 32 hexadecimal characters');
   const raw = env.TURN_URLS?.trim() ?? '';
-  if (!secret.trim() || !raw) return { urls: [], secret: '' };
+  if (!secret || !raw) return { urls: [], secret: '' };
   const urls = raw.split(',').map(url => url.trim());
   // Bounds keep the entire ICE response below 1 KiB, including credentials and JSON punctuation.
   if (urls.length > 4 || urls.some(url => {

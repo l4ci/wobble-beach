@@ -16,6 +16,16 @@ describe('fetchIceServers', () => {
   it.each([500, 429])('uses the identical fallback on HTTP %s', async status => {
     expect(await fetchIceServers({ fetch: vi.fn().mockResolvedValue(new Response('', { status })), origin: '/api' }, ICE_SERVERS)).toBe(ICE_SERVERS);
   });
+  it('treats the per-IP 429 as a quiet fallback: no body read, no error or warning logged', async () => {
+    const text = vi.fn(() => { throw new Error('body must not be read'); });
+    const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
+    try {
+      const result = await fetchIceServers({ fetch: vi.fn().mockResolvedValue({ ok: false, status: 429, text }), origin: '/api' }, ICE_SERVERS);
+      expect(result).toBe(ICE_SERVERS);
+      expect(text).not.toHaveBeenCalled();
+      for (const log of logs) expect(log).not.toHaveBeenCalled();
+    } finally { logs.forEach(log => log.mockRestore()); }
+  });
   it.each([
     { iceServers: 'x' }, { iceServers: [] }, { iceServers: [{ urls: 'https://untrusted.example' }] },
     { iceServers: [{ urls: 'turn:relay.example', username: 'missing-credential' }] },

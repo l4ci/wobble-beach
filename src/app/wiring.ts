@@ -51,6 +51,7 @@ import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
+import { createMenuBrand } from '../ui/components/menu-brand';
 import { fpsOverlayVisible } from './fps-overlay';
 import { mountMainMenu } from '../ui/screens/main-menu';
 import { mountModeSelect } from '../ui/screens/mode-select';
@@ -252,6 +253,7 @@ export function wire(): Wired {
   }
 
   let updateSettingsUi = (): void => {};
+  let menuBrand: ReturnType<typeof createMenuBrand> | undefined;
   let navigation: ReturnType<typeof createUrlNavigation> | undefined;
   let replayLinks: ReturnType<typeof bindReplayLinks> | undefined;
   const router = new ScreenRouter();
@@ -260,6 +262,7 @@ export function wire(): Wired {
     if (!navigation?.applying) replayLinks?.cancel();
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
+    menuBrand?.show(id);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
     navigation?.schedule();
@@ -357,6 +360,7 @@ export function wire(): Wired {
   mountTouchSticks();
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
   const mainMenu = mountMainMenu(menuEl, uiCtx);
+  menuBrand = createMenuBrand($('m-brand'), menuEl);
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);
   const onlineLobby = mountOnlineLobby(menuEl, uiCtx);
