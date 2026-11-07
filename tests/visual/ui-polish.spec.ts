@@ -149,7 +149,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   expect.soft(metrics.shadowAnimation).toBe('none');
   const numeric = await page.locator('.xpline, .lvring b').evaluateAll(els => els.map(el => getComputedStyle(el).fontVariantNumeric));
   for (const value of numeric) expect.soft(value).toBe('tabular-nums');
-  const wrapping = await page.locator('#account-status,#account-delete-status,#account-save-status').evaluateAll(els => els.map(el => getComputedStyle(el).textWrapStyle));
+  const wrapping = await page.locator('#account-status,#account-del-text,#account-save-status').evaluateAll(els => els.map(el => getComputedStyle(el).textWrapStyle));
   expect(wrapping.length).toBe(3);
   for (const value of wrapping) expect.soft(value).toBe('pretty');
   // Touch-only devices do not offer keyboard inputs.
