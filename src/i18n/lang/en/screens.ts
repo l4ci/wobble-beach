@@ -123,6 +123,7 @@ export const enScreens = {
   'screens.profile.stages': '{got} / {total} tiers',
   'screens.profile.delete': 'Delete profile',
   'screens.profile.deleteGo': 'Really delete',
+  'screens.profile.deleteText': 'Delete profile “{name}” with its stats and achievements? This cannot be undone.',
   'screens.profile.statsAch': 'Stats & achievements',
   'screens.profile.level': 'Level {level}',
   'screens.profile.xpLeft': '<b>{left} XP</b> to go until level {next}',

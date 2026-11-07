@@ -8,7 +8,7 @@ import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
 import { toast } from '../components/toast';
-import { setupConfirm, resetConfirmIdle } from '../components/confirm';
+import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
 import { insertCard, type ScreenHandle } from './types';
@@ -27,7 +27,7 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
-        <span class="left" id="pf-delgrp"><button id="pf-del" class="danger" data-i18n="screens.profile.delete"></button><button id="pf-del-cancel" hidden data-i18n="screens.common.cancel"></button><button id="pf-del-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>
+        <span class="left" id="pf-delgrp">${dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
         <button id="pf-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
@@ -90,6 +90,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => vo
     $('pf-stats-open').textContent = t(ctx.query.features.achievements ? 'screens.profile.statsAch' : 'screens.profile.tabStats');
     if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
     $('pf-back').textContent = t('screens.common.close');
+    if (s.profile) $('pf-del-text').textContent = t('screens.profile.deleteText', { name: s.profile.name });
   }
   function renderHead(): void {
     const on = ctx.query.features.progression && !!s.profile;   // Puristen-Modus: keine Level-Kopfzeile
@@ -175,6 +176,8 @@ export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => vo
   $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
+  // The sentence names the profile as it is now, so a rename without a re-render is covered.
+  $('pf-del').addEventListener('click', renderTabTexts);
   setupConfirm('pf-del', 'screens.profile.deleteGo', () => {
     if (ctx.query.phase === 'paused' || !s.profile) return;
     const gone = ctx.profileActions.deleteActive();
@@ -184,7 +187,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => vo
       return;
     }
     renderProfile(); toast(t('screens.profile.toastDeleted', { name: gone.name }));
-  });
+  }, { box: 'pf-del-box' });
   applyI18n(el);
   const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab,
     close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); } };
