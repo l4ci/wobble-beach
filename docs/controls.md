@@ -12,7 +12,7 @@ Zwei Touch-Hälften können gemeinsam verwendet werden; zwei Gamepad-Zuordnungen
 
 ## Touch-Steuerung
 
-Im Einzelspiel mit „Stick nach oben“ startet der Stick unten über die ganze Bildschirmbreite, auch bei festen Bedienelementen. Nur das Hochziehen des Sticks löst einen Sprung aus; Tippen und weitere Finger springen nicht. Die feste Anzeige bleibt an ihrem Anker, die schwebende erscheint am Berührpunkt. Loslassen und erneutes Hochziehen funktionieren wie bisher.
+Im Einzelspiel mit „Stick nach oben“ startet der Stick an jeder Stelle des Bildschirms, auch bei festen Bedienelementen. Nur das Hochziehen des Sticks löst einen Sprung aus; Tippen und weitere Finger springen nicht. Die feste Anzeige bleibt an ihrem Anker, die schwebende erscheint am Berührpunkt. Loslassen und erneutes Hochziehen funktionieren wie bisher.
 
 Mit „Sprungknopf“ bleibt links der Stick und rechts die Tippfläche zum Springen. Im lokalen Zweispielermodus bleibt die linke Hälfte P1 und die rechte Hälfte P2 zugeordnet.
 

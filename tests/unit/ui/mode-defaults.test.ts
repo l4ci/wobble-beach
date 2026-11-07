@@ -57,12 +57,12 @@ describe('controlHelpText', () => {
     expect(controlHelpText({ ...base, two: true, touchJump: 'stick' }).touch).toContain('nach oben ziehen');
     expect(controlHelpText({ ...base, touchJump: 'tap', touchFixed: false }).touch).toContain('Rechte Hälfte');
   });
-  it.each(['de', 'en'] as const)('explains bottom-wide solo stick starts and stick-only jumps in %s (#429)', lang => {
+  it.each(['de', 'en'] as const)('explains whole-screen solo stick starts and stick-only jumps in %s (#429)', lang => {
     setLang(lang);
     try {
       for (const touchFixed of [true, false]) {
         const help = controlHelpText({ ...base, touchJump: 'stick', touchFixed }).touch;
-        expect(help).toContain(lang === 'de' ? 'Unten überall' : 'Anywhere at the bottom');
+        expect(help).toContain(lang === 'de' ? 'Überall auf dem Bildschirm' : 'Anywhere on the screen');
         expect(help).toContain(lang === 'de' ? 'Nur Stick nach oben' : 'Only stick up');
         expect(help).not.toMatch(/Tippen|tap|Zweiter Finger|Second finger/);
       }

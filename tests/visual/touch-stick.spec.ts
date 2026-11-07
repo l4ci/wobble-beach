@@ -196,7 +196,7 @@ for (const touchFixed of [true, false]) test(`solo stick jump ignores taps and e
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await startMatch(page, 'stick', { touchFixed, touchAutoHide: true });
   await page.evaluate(() => window.__tick(200));
-  await expect(page.locator('#help .touch')).toContainText('Unten überall');
+  await expect(page.locator('#help .touch')).toContainText('Überall auf dem Bildschirm');
   await expect(page.locator('#help .touch')).toContainText('Nur Stick nach oben');
   const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
   const x = w * 0.75, y = h * 0.8;
