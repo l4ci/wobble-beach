@@ -556,6 +556,23 @@ describe('222 reconnect deadline and accounting', () => {
 });
 
 
+describe('282 AFK gate beside pause results', () => {
+  it('a committed pause forfeit closes the AFK gate on both peers', () => {
+    const d = duel(7);
+    const [a, b] = d.peers;
+    for (const p of d.peers) { p.app.session.match.score = [9, 0]; expect(p.app.session.online.terminal.beginAfk(1)).toBe(true); }
+    d.step(100); pauseOnline(a.app, 'menu'); d.step(5);
+    d.clock.ms = b.app.session.online.pauseSince! + PAUSE_ABANDON_MS - FRAME_MS; d.step(); d.step(30);
+    expect([phase(a), phase(b)]).toEqual(['ended', 'ended']);
+    for (const p of d.peers) {
+      expect(p.app.session.online.endReason).toBe('forfeit');
+      expect(p.app.session.online.terminal.pending).toBeNull();
+      expect(p.app.session.online.terminal.beginAfk(2)).toBe(false);
+      expect(p.app.session.online.terminal.outcome).toBeNull();
+    }
+  });
+});
+
 describe('222 ordered controls and terminal races', () => {
   const pump = (d: Duel): void => { for (let n = 0; n < 60; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); } };
   it('a real first point immediately before pause propagates before selecting the deadline', () => {

@@ -52,4 +52,13 @@ describe('stats codec', () => {
     expect(decodeStats(encodeStats({ ...newProfileStats(), rewardStreak: Number.MAX_SAFE_INTEGER }))).toMatchObject({ rewardStreak: Number.MAX_SAFE_INTEGER });
     for (const v of [-1, 'x', null, true, [], {}, 1e999]) expect('rewardStreak' in decodeStats(JSON.stringify({ rewardStreak: v })), String(v)).toBe(false);
   });
+  it('282 keeps a valid AFK receipt list and drops anything else', () => {
+    const ok = { ...newProfileStats(), afkReceipts: ['7:1', '9:2'] };
+    expect(decodeStats(encodeStats(ok))).toEqual(ok);
+    expect(decodeStats('{"games":1}')).not.toHaveProperty('afkReceipts');
+    for (const bad of ['x', 5, null, {}, []]) expect(decodeStats(JSON.stringify({ afkReceipts: bad })), String(bad)).not.toHaveProperty('afkReceipts');
+    expect(decodeStats(JSON.stringify({ afkReceipts: ['a', 3, '', 'a', 'b', 'x'.repeat(200)] })).afkReceipts).toEqual(['a', 'b']);
+    const many = Array.from({ length: 20 }, (_, n) => `m:${n}`);
+    expect(decodeStats(JSON.stringify({ afkReceipts: many })).afkReceipts).toEqual(many.slice(-8));
+  });
 });

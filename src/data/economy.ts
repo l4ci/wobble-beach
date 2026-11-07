@@ -11,6 +11,8 @@ export const GOLD_PER_POINT = 1;
 export const SET_EXTRA = 5;
 /** Extra nur für den Matchsieger. */
 export const GAME_EXTRA = 10;
+/** Least gold for the declared winner of an AFK end, even before any set was finished (#282). */
+export const AFK_WINNER_MIN_GOLD = 20;
 /** Gold für Platz 1 eines Turniers. */
 export const GOLD_TOURNAMENT_WIN = 60;
 /** Faktor auf Gold und XP je Bot-Stufe (Index in DIFF: Leicht, Mittel, Schwer). */

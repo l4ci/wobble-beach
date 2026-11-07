@@ -12,7 +12,7 @@ import { linkLabel, roomFromSearch, roomLink, ruleLabels, statusModel } from '..
 
 const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> = {}): OnlineView => ({
   side: 0, rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } },
-  cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '',
+  cosmetics: [{ name: 'Ann', color: 'Orange', country: 'DE', level: 4 }, { name: 'Ben', color: 'Blau', country: 'XX', level: null }], phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], canEndPause: false, connectionAlive: true, message: '', afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }],
   conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, ...over },
   ...rest,
 });
@@ -146,7 +146,8 @@ describe('pauseNote', () => {
     let click: () => void = () => {};
     const note = { textContent: '' };
     const button = { hidden: true, disabled: true, textContent: '', addEventListener: (_: string, handler: () => void) => { click = handler; } };
-    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : button };
+    const afkEl = { hidden: true, textContent: '' };
+    const element = { hidden: true, querySelector: (selector: string) => selector === '#op-note' ? note : selector === '#op-end' ? button : afkEl };
     vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
     try {
       const ctx = { session: { mode: 'online' }, query: { get online() { return online; } }, actions: { online: { endPause } } } as unknown as UiContext;

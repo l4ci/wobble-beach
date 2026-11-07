@@ -75,6 +75,8 @@ export interface ProfileStats {
   linkJoins?: string[];
   /** Consecutive bot/online match wins that pay a reward multiplier; absent until the first eligible result, read as 0. Never counts local games or sets. */
   rewardStreak?: number;
+  /** Ids of AFK ends already credited (profile/stats `AFK_RECEIPT_CAP`), oldest first: one write with the credit makes it exactly-once. */
+  afkReceipts?: string[];
 }
 
 export interface Profile {

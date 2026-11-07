@@ -379,3 +379,32 @@ it('260 diagnoses RTT, bounded work and waiting without mistaking runner calls f
   r.dispose(); now += 5000; r.tick();
   expect(ch.sent.filter(m => m.t === 'netPing')).toHaveLength(1);
 });
+
+describe('observing the actual input for the AFK clock (#282)', () => {
+  it('reports each confirmed tick once, in order, with both sides\' real frames, and samples once per tick', () => {
+    const link = fakeLink({ seed: 11, minLatency: 1, maxLatency: 3, duplicate: 0.3 });
+    const seen: { tick: number; frames: readonly [InputFrame, InputFrame] }[] = [];
+    const sampled: number[] = [];
+    const cfg = configFromRules(LOG.rules);
+    const peers = ([0, 1] as const).map(side => {
+      const rng = seededRng(LOG.seed);
+      const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['P1', 'P2']);
+      restartMatch(match, cfg, rng);
+      const lockstep = createLockstep({ side, delay: 3, checksumEvery: 30 });
+      const runner = createRunner({
+        maxPredictionTicks: 8, match, cfg, rng, lockstep, channel: link.ends[side],
+        sampleLocal: t => { if (side === 0) sampled.push(t); return LOG.frames[t]?.[side] ?? IDLE; },
+        onDesync: () => {},
+        onInputs: side === 0 ? (tick, frames) => { seen.push({ tick, frames }); } : undefined,
+      });
+      return { runner, lockstep, match, desyncs: [], samples: [] } as Peer;
+    }) as [Peer, Peer];
+    play(link, peers, 200);
+    const ran = peers[0].runner.confirmedTicks;
+    expect(seen.map(s => s.tick)).toEqual(Array.from({ length: ran }, (_, i) => i));
+    expect(new Set(sampled).size).toBe(sampled.length);
+    expect(sampled.length - peers[0].runner.ticks).toBeLessThanOrEqual(0);
+    const delayed = delayedLog(LOG, 3, 200);
+    for (const s of seen.slice(0, 100)) expect(s.frames).toEqual(delayed.frames[s.tick]);
+  });
+});
