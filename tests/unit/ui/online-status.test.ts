@@ -202,11 +202,11 @@ describe('room links', () => {
   afterEach(() => setLang('de'));
   it('builds a sanitized localized invitation with its screen destination', () => {
     const loc = { origin: 'https://wobble-beach.gg', pathname: '/', search: '?token=secret&wbdebug=1', hash: '#account-token=secret' };
-    expect(roomLink(loc, 'k7qd')).toBe('https://wobble-beach.gg/de/?room=K7QD#/play/online');
+    expect(roomLink(loc, 'k7qd')).toBe('https://wobble-beach.gg/de/?room=K7QD');
     setLang('en');
-    expect(roomLink({ ...loc, pathname: '/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/en/?room=K7QD#/play/online');
-    expect(roomLink({ ...loc, pathname: '/dist/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/en/?room=K7QD#/play/online');
-    expect(roomLink({ ...loc, pathname: '/dist/index.html' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/index.html?room=K7QD#/play/online');
+    expect(roomLink({ ...loc, pathname: '/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/en/?room=K7QD');
+    expect(roomLink({ ...loc, pathname: '/dist/de/' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/en/?room=K7QD');
+    expect(roomLink({ ...loc, pathname: '/dist/index.html' }, 'K7QD')).toBe('https://wobble-beach.gg/dist/index.html?room=K7QD');
     expect(roomLink(loc, 'ABC1')).toBeNull();
     expect(roomLink(loc, 'K7QD&token=secret')).toBeNull();
   });

@@ -12,7 +12,7 @@ const HTML = `<div id="m-replays" class="cv" hidden>
   <p id="replays-notice" role="status" hidden data-i18n="screens.replays.refused"></p>
   <p id="replays-offline" role="status" hidden data-i18n="screens.replays.offline"></p>
   <div id="replays-list" aria-live="polite"></div>
-  <div class="actions"><button id="m-replays-back" class="primary" data-i18n="screens.common.back"></button></div>
+  <div class="actions"><button id="m-replays-back" class="primary" data-i18n="screens.common.close"></button></div>
 </div>`;
 export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary: 'm-replays-back' };
 export interface ReplaysHandle extends ScreenHandle { open(): void }

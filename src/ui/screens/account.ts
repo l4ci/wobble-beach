@@ -45,7 +45,7 @@ const HTML = `<div id="m-account" class="cv" hidden>
       <div id="account-snapshots"></div>
     </section>
   </div>
-  <div class="actions"><button id="account-back" class="primary" data-i18n="screens.common.back"></button></div>
+  <div class="actions"><button id="account-back" class="primary" data-i18n="screens.common.close"></button></div>
 </div>`;
 
 export const ACCOUNT_DEF: ScreenDef = { id: 'm-account', group: 'menu', primary: 'account-back' };

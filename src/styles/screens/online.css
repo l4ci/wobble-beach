@@ -19,8 +19,15 @@
   .osrules[hidden],.osplayers[hidden],.oscode[hidden],.oslink[hidden]{display:none}
   .pill{border:3px solid var(--ink);border-radius:999px;padding:3px 12px;font-weight:700;background:#fff}
   .oslink{text-align:center;font-weight:700;color:#2b7a3d}
-  .osurl{text-align:center;font-weight:700;word-break:break-all;user-select:all}
+  .osurl{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
   .osurl[hidden]{display:none}
+  .osurl input{flex:1 1 200px;min-width:0;min-height:44px;box-sizing:border-box;font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:14px;padding:6px 12px;background:#fff;color:var(--ink)}
+  .osurl button{flex:0 0 auto;min-height:44px;min-width:44px;box-sizing:border-box;font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:999px;padding:6px 16px;background:var(--sun);color:var(--ink);cursor:pointer}
+  .osurl :is(input,button):focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+  @container app-viewport (max-width:480px){
+    .osurl{flex-direction:column}
+    .osurl input{flex:0 0 auto}
+  }
   #online-quick-bar{position:fixed;z-index:8;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:999px;padding:5px 8px 5px 16px;font-weight:700;color:var(--ink);box-shadow:0 4px 0 var(--ink);box-sizing:border-box;max-width:calc(100% - 240px)}
   #online-quick-bar[hidden]{display:none}
   #online-quick-bar #oq-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:46cqw}

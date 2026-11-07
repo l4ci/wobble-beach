@@ -27,6 +27,7 @@ export const deOnline = {
   'online.status.altHint': 'Noch niemand da. Teile den Link oder spiel so lange gegen den Bot.',
   'online.status.share': 'LINK TEILEN',
   'online.status.bot': 'GEGEN BOT SPIELEN',
+  'online.status.copy': 'In Zwischenablage kopieren',
   'online.status.copied': 'Link kopiert',
   'online.status.shareTitle': 'Wobble Beach: spiel mit mir',
   // ----- Leiste der Hintergrundsuche -----
