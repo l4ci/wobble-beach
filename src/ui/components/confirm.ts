@@ -7,6 +7,8 @@ export interface ConfirmOptions {
   box?: string;
   /** Seconds until the go button turns active (default 5); `0` enables it at once and leaves its label alone. */
   countdown?: number;
+  /** Called whenever the confirm row opens or collapses, whatever caused it. */
+  onToggle?: (open: boolean) => void;
 }
 
 // Gefährliche Aktionen: Auslöser → „Abbrechen" + „Wirklich …" (erst nach dem Countdown aktiv)
@@ -23,15 +25,15 @@ export function dangerLink(id: string, labelKey: TextKey, textKey: TextKey, goKe
 
 export function resetConfirmIdle(id: string): void {
   clearInterval(confirmTimers[id]); delete confirmTimers[id];
-  const box = confirmOpts[id]?.box;
+  const { box, onToggle } = confirmOpts[id] ?? {};
   $(id).hidden = false; ($(id + '-go') as HTMLButtonElement).disabled = true;
-  if (box) { $(box).hidden = true; return; }
-  $(id + '-cancel').hidden = true; $(id + '-go').hidden = true;
+  if (box) $(box).hidden = true; else { $(id + '-cancel').hidden = true; $(id + '-go').hidden = true; }
+  onToggle?.(false);
 }
 
 /** Opens the confirm row and starts its countdown; also the entry for state-driven opens. */
 export function openConfirm(id: string): void {
-  const { box, countdown = 5 } = confirmOpts[id] ?? {}, labelKey = confirmLabels[id];
+  const { box, countdown = 5, onToggle } = confirmOpts[id] ?? {}, labelKey = confirmLabels[id];
   const go = $(id + '-go') as HTMLButtonElement;
   clearInterval(confirmTimers[id]); delete confirmTimers[id];
   $(id).hidden = true;
@@ -47,6 +49,7 @@ export function openConfirm(id: string): void {
   }
   // A native tap may have blurred the trigger: move focus explicitly instead of trusting activeElement.
   if (box) $(id + '-cancel').focus();
+  onToggle?.(true);
 }
 
 /** `labelKey`: Text des „Wirklich …“-Knopfs; er wird bei jedem Schritt neu aufgelöst, damit ein Sprachwechsel mitten im Countdown greift. */

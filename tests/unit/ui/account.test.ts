@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountModel, mountAccountTab, snapshotTitle } from '../../../src/ui/screens/account';
+import { accountDeleteModel, accountModel, mountAccountTab, snapshotTitle } from '../../../src/ui/screens/account';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang } from '../../../src/i18n';
@@ -20,7 +20,7 @@ function dom() {
       fire: (name: string) => listeners.get(name)?.({ preventDefault() {} }),
       checkValidity() { return this.valid; },
       querySelectorAll: () => [], querySelector: () => ({ insertAdjacentHTML: insert }),
-      insertAdjacentHTML: insert, append() {}, replaceChildren() {}, setAttribute() {},
+      insertAdjacentHTML: insert, append() {}, replaceChildren() {}, setAttribute() {}, focus() {},
     };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
@@ -131,22 +131,79 @@ describe('223 explicit account save choices and recovery UI', () => {
 });
 
 describe('223 account deletion UI', () => {
-  it('offers a separate email request and a final destructive confirmation without confirming on render', () => {
-    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' }, pendingDeletion: true, deletionStatus: 'idle' });
+  const signedIn = { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' };
+  function withDeletion(view: AccountView) {
+    const d = dom(), c = context(view);
     const requestDeletion = vi.fn(async () => {}), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
-    c.ctx.account = { ...c.ctx.account!, actions: { ...c.actions, requestDeletion, confirmDeletion }, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'disabled', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
-    mountAccountTab(d.root, c.ctx).render();
-    expect(confirmDeletion).not.toHaveBeenCalled(); expect(d.get('account-delete-final').hidden).toBe(false);
-    d.get('account-delete-link').fire('click'); expect(requestDeletion).toHaveBeenCalledOnce();
-    d.get('account-delete-confirm').fire('click'); expect(confirmDeletion).toHaveBeenCalledOnce();
-    expect(d.get('account-cloud-reactivate').hidden).toBe(false);
-    d.get('account-cloud-reactivate').fire('click'); expect(reactivate).toHaveBeenCalledOnce();
+    c.ctx.account = { ...c.ctx.account!, view, actions: { ...c.actions, requestDeletion, confirmDeletion }, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'disabled', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
+    const tab = mountAccountTab(d.root, c.ctx);
+    return { d, c, tab, requestDeletion, confirmDeletion, reactivate };
+  }
+  it('requests the email from the box behind the link and confirms only from the final stage', () => {
+    const x = withDeletion({ ...guest, session: signedIn, deletionStatus: 'idle' });
+    x.tab.render();
+    expect(x.d.get('account-del-box').hidden).toBe(true);
+    x.d.get('account-del').fire('click');
+    expect(x.d.get('account-del-box').hidden).toBe(false);
+    expect(x.d.get('account-del-go').textContent).toBe('E-Mail anfordern');
+    x.d.get('account-del-go').fire('click');
+    expect(x.requestDeletion).toHaveBeenCalledOnce(); expect(x.confirmDeletion).not.toHaveBeenCalled();
+    expect(x.d.get('account-del-box').hidden, 'the box stays open after the request').toBe(false);
+    (x.c.ctx.account as { view: AccountView }).view = { ...x.c.ctx.account!.view, deletionStatus: 'sent' }; x.tab.render();
+    expect(x.d.get('account-del-text').textContent).toContain('E-Mail');
+    expect(x.d.get('account-del-go').hidden).toBe(true);
+    expect(x.d.get('account-del-cancel').textContent).toBe('Ausblenden');
+  });
+  it('opens the final stage without a click when a deletion token arrives and runs the confirm flow', () => {
+    const x = withDeletion({ ...guest, session: signedIn, deletionStatus: 'idle' });
+    x.tab.render(); expect(x.d.get('account-del-box').hidden).toBe(true);
+    (x.c.ctx.account as { view: AccountView }).view = { ...x.c.ctx.account!.view, pendingDeletion: true }; x.tab.render();
+    expect(x.confirmDeletion).not.toHaveBeenCalled();
+    expect(x.d.get('account-del-box').hidden).toBe(false);
+    expect(x.d.get('account-del-go').textContent).toBe('Endgültig löschen');
+    x.d.get('account-del-go').fire('click'); expect(x.confirmDeletion).toHaveBeenCalledOnce();
+    expect(x.d.get('account-cloud-reactivate').hidden).toBe(false);
+    x.d.get('account-cloud-reactivate').fire('click'); expect(x.reactivate).toHaveBeenCalledOnce();
+  });
+  it('cancel collapses the box and brings the link back', () => {
+    const x = withDeletion({ ...guest, session: signedIn, deletionStatus: 'idle' });
+    x.tab.render(); x.d.get('account-del').fire('click'); x.d.get('account-del-cancel').fire('click');
+    expect(x.d.get('account-del-box').hidden).toBe(true); expect(x.d.get('account-del').hidden).toBe(false);
+    x.tab.render(); expect(x.d.get('account-del-box').hidden, 'a render keeps the closed box closed').toBe(true);
   });
   it('requires an authenticated session for the final button even with a deletion token', () => {
-    const d = dom(), c = context({ ...guest, pendingDeletion: true, deletionStatus: 'error' });
-    mountAccountTab(d.root, c.ctx).render();
-    expect(d.get('account-delete-confirm').disabled).toBe(true);
-    expect(d.get('account-delete-status').textContent).toContain('Löschung nicht bestätigt');
+    const x = withDeletion({ ...guest, pendingDeletion: true, deletionStatus: 'error' });
+    x.tab.render();
+    expect(x.d.get('account-del-go').disabled).toBe(true);
+    expect(x.d.get('account-del-text').textContent).toContain('Löschung nicht bestätigt');
+  });
+  it('hides the whole deletion block when signed out with idle deletion status', () => {
+    const x = withDeletion({ ...guest, deletionStatus: 'idle' });
+    x.tab.render();
+    expect(x.d.get('account-deletion').hidden).toBe(true);
+  });
+});
+
+describe('223 accountDeleteModel', () => {
+  const session = { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' };
+  const view = (v: Partial<AccountView>): AccountView => ({ ...guest, ...v });
+  it.each([
+    // [view, opened, visible, open, stage, goLabel]
+    [{}, false, false, false, 'request', 'E-Mail anfordern'],
+    [{ session }, false, true, false, 'request', 'E-Mail anfordern'],
+    [{ session }, true, true, true, 'request', 'E-Mail anfordern'],
+    [{ session, deletionStatus: 'sent' }, false, true, true, 'sent', null],
+    [{ session, deletionStatus: 'sent' }, true, true, true, 'sent', null],
+    [{ session, pendingDeletion: true }, false, true, true, 'final', 'Endgültig löschen'],
+    [{ pendingDeletion: true, deletionStatus: 'error' }, false, true, true, 'final', 'Endgültig löschen'],
+    [{ session, deletionStatus: 'error' }, false, true, true, 'error', null],
+    [{ session, deletionStatus: 'rate-limited' }, false, true, true, 'error', null],
+    [{ deletionStatus: 'deleted' }, false, true, true, 'deleted', null],
+    [{ deletionStatus: 'idle' }, true, false, true, 'request', 'E-Mail anfordern'],
+  ] as const)('%j opened=%s', (v, opened, visible, open, stage, goLabel) => {
+    const m = accountDeleteModel(view(v as Partial<AccountView>), opened);
+    expect({ visible: m.visible, open: m.open, stage: m.stage, goLabel: m.goLabel }).toEqual({ visible, open, stage, goLabel });
+    expect(m.text.length).toBeGreaterThan(0);
   });
 });
 
