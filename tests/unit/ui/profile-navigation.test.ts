@@ -18,7 +18,7 @@ function setup(opts: { purist?: boolean; account?: boolean } = {}) {
       style: { removeProperty() {}, setProperty() {} }, classList: { toggle() {}, contains: () => false },
       addEventListener: (event: string, fn: (event: unknown) => void) => listeners.set(event, fn),
       fire: (event: string, value?: string) => listeners.get(event)?.({ target: { value } }),
-      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {},
+      querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {}, add() {}, setAttribute() {},
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
