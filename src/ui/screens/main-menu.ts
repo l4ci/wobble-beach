@@ -25,7 +25,10 @@ const HTML = `<div id="m-brand" hidden>
   </div>
   <div id="m-step1" hidden>
     <div class="stack">
-      <button class="pfpill fly" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
+      <div class="pfpill-wrap fly">
+        <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
+        <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
+      </div>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
       <div class="sub fly d1">
         <button data-quick="bot"><span data-i18n="menu.main.quickBot"></span></button>
@@ -44,7 +47,6 @@ const HTML = `<div id="m-brand" hidden>
       <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#2ecc71" d="M5 7h14l1 14H4z"/><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
       <button id="m-replays1" data-i18n-title="menu.main.replays" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
-      <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
     </div>
   </div>`;
 
@@ -60,12 +62,13 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
   function dismissNudge(): void {
     if (nudge.hidden) return;
+    const hadFocus = document.activeElement === nudge;   // hiding the focused bubble would drop the focus first
     nudge.hidden = true;
     clearTimeout(nudgeTimer); nudgeTimer = undefined;
     document.removeEventListener('pointerdown', onPointer, true);
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
-    if (document.activeElement === nudge) pill.focus();
+    if (hadFocus) pill.focus();
   }
   function onPointer(e: PointerEvent): void { if (!nudge.contains(e.target as Node)) dismissNudge(); }
   function onClick(e: MouseEvent): void { if (!nudge.contains(e.target as Node)) dismissNudge(); }
