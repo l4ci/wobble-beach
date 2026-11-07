@@ -40,13 +40,24 @@ describe('Ball-Drall', () => {
 describe('Ball-Tap-Sound (#462)', () => {
   const setup = () => {
     const onKick = vi.fn();
-    vi.stubGlobal('requestAnimationFrame', () => 0);
+    const frames: ((now: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: (now: number) => void) => frames.push(f));
     let onDown: ((e: { stopPropagation(): void }) => void) | undefined;
-    const spin = { style: {} };
-    const ball = { style: {}, querySelector: () => spin, addEventListener: (t: string, h: typeof onDown) => { if (t === 'pointerdown') onDown = h; } };
+    let upHandler: (() => void) | undefined, upOnce = false, upAdds = 0;
+    const spin = { style: {} as Record<string, string> };
+    const ball = {
+      style: {} as Record<string, string>, querySelector: () => spin,
+      addEventListener: (t: string, h: never, o?: { once?: boolean }) => {
+        if (t === 'pointerdown') onDown = h;
+        if (t === 'pointerup') { upAdds++; upOnce = !!o?.once; upHandler = h; }
+      },
+    };
     const root = { querySelector: () => ball } as unknown as HTMLElement;
-    bindLogoSpin(root, onKick);
-    return { onKick, tap: () => onDown!({ stopPropagation() {} }) };
+    const onRelease = vi.fn();
+    bindLogoSpin(root, onKick, onRelease);
+    // Loslassen: ein once-Listener feuert höchstens einmal, dann entfernt ihn der Browser.
+    const release = () => { if (upHandler) { const h = upHandler; if (upOnce) upHandler = undefined; h(); } };
+    return { onKick, onRelease, frames, ball, spin, upAdds: () => upAdds, release, tap: () => onDown!({ stopPropagation() {} }) };
   };
   afterEach(() => vi.unstubAllGlobals());
 
@@ -54,5 +65,23 @@ describe('Ball-Tap-Sound (#462)', () => {
     const { onKick, tap } = setup();
     tap(); tap();
     expect(onKick).toHaveBeenCalledTimes(2);
+  });
+
+  it('Spin und Pop bleiben: Tap startet die Frame-Schleife, Drehung und Skalierung ändern sich', () => {
+    const { ball, spin, frames, tap } = setup();
+    tap();
+    expect(frames).toHaveLength(1);
+    frames[0](performance.now() + 16);
+    expect(spin.style.transform).toMatch(/^rotate\(/);
+    expect(Number(ball.style.scale)).toBeGreaterThan(1);
+  });
+
+  it('Loslassen entsperrt einmalig; weitere Taps fügen keinen Listener hinzu', () => {
+    const { onRelease, upAdds, release, tap } = setup();
+    tap(); release();
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    tap(); release();
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(upAdds()).toBe(1);
   });
 });
