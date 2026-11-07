@@ -4,35 +4,37 @@
   [hidden]{display:none !important}
   /* Echte Touch-Steuerung und Starthinweis teilen sich dieselben sicheren Anker. */
   .stickbox,.jumpbtn,#ctrlhint{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
+  /* Maße der Touch-Grafiken: echte Steuerung und Starthinweis lesen dieselben Werte. */
+  :root{--stick-w:170px;--stick-h:84px;--stick-pill:42px;--stick-round:212px;--knob-size:64px;--jump-size:90px}
   /* Schwebende Steuerung: erscheint dort, wo man tippt */
-  .stickbox{position:fixed;left:0;top:0;width:170px;height:84px;margin:-42px 0 0 -85px;border-radius:42px;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .stickbox{position:fixed;left:0;top:0;width:var(--stick-w);height:var(--stick-h);margin:calc(var(--stick-pill) * -1) 0 0 calc(var(--stick-w) / -2);border-radius:var(--stick-pill);background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
   .stickbox.active,.stickbox.idle{display:block}
   /* Sprungknopf (#344): rein visuell, nur im festen Modus ohne Auto-Ausblenden; Tippen gilt weiter der rechten Feldhälfte */
-  .jumpbtn{position:fixed;right:var(--touch-right);bottom:var(--touch-bottom);width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
+  .jumpbtn{position:fixed;right:var(--touch-right);bottom:var(--touch-bottom);width:var(--jump-size);height:var(--jump-size);border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);pointer-events:none;z-index:6;display:none}
   .jumpbtn.idle{display:block}
   .jumpbtn.pressed{background:rgba(255,255,255,.45);transform:scale(.96)}
   /* Fester Modus (#344): Anker unten links statt Touchpunkt; inline left/top werden nicht gesetzt */
   .stickbox.fixed,.stickbox.fixed.tj-stick{margin:0;top:auto;left:var(--touch-left);bottom:var(--touch-bottom)}
   .stickbox::before,.stickbox::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.5}
   .stickbox::after{content:"▶";left:auto;right:14px}
-  .knob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
-  .jumpfx{position:fixed;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;border:3px solid rgba(255,255,255,.8);pointer-events:none;z-index:6;animation:jfx .35s ease-out forwards}
+  .knob{position:absolute;top:50%;left:50%;width:var(--knob-size);height:var(--knob-size);margin:calc(var(--knob-size) / -2) 0 0 calc(var(--knob-size) / -2);border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .jumpfx{position:fixed;width:var(--jump-size);height:var(--jump-size);margin:calc(var(--jump-size) / -2) 0 0 calc(var(--jump-size) / -2);border-radius:50%;border:3px solid rgba(255,255,255,.8);pointer-events:none;z-index:6;animation:jfx .35s ease-out forwards}
   @keyframes jfx{from{transform:scale(.5);opacity:.9}to{transform:scale(1.3);opacity:0}}
   /* Steuerungs-Hinweis beim Start */
   #ctrlhint{position:fixed;inset:0;pointer-events:none;z-index:6;transition:opacity .4s}
   #ctrlhint.off{opacity:0}
   .hintbox{position:absolute;bottom:22%;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:14px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6)}
   #hintL{left:12%}#hintR{right:12%}
-  .ghoststick{width:170px;height:84px;border-radius:42px;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);position:relative}
+  .ghoststick{width:var(--stick-w);height:var(--stick-h);border-radius:var(--stick-pill);border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);position:relative}
   .ghoststick::before,.ghoststick::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.7}
   .ghoststick::after{content:"▶";left:auto;right:14px}
   /* 51px Ausschlag je Achse + 32px Knaufradius: auch diagonal im Kreis (Radius 106px). */
-  .stickbox.tj-stick,#ctrlhint.tj-stick .ghoststick{width:212px;height:212px;border-radius:50%}
-  .stickbox.tj-stick{margin:-106px 0 0 -106px}
+  .stickbox.tj-stick,#ctrlhint.tj-stick .ghoststick{width:var(--stick-round);height:var(--stick-round);border-radius:50%}
+  .stickbox.tj-stick{margin:calc(var(--stick-round) / -2) 0 0 calc(var(--stick-round) / -2)}
   .stickbox.tj-stick::before,.stickbox.tj-stick::after,#ctrlhint.tj-stick .ghoststick::before,#ctrlhint.tj-stick .ghoststick::after{content:none}
-  .ghostknob{position:absolute;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.6);animation:knob 1.6s ease-in-out infinite}
+  .ghostknob{position:absolute;top:50%;left:50%;width:var(--knob-size);height:var(--knob-size);margin:calc(var(--knob-size) / -2) 0 0 calc(var(--knob-size) / -2);border-radius:50%;background:rgba(255,255,255,.6);animation:knob 1.6s ease-in-out infinite}
   @keyframes knob{0%,100%{left:50%}25%{left:calc(50% - 40px)}75%{left:calc(50% + 40px)}}
-  .ghostjump{width:90px;height:90px;border-radius:50%;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:34px;animation:tap 1.6s ease-in-out infinite}
+  .ghostjump{width:var(--jump-size);height:var(--jump-size);border-radius:50%;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:34px;animation:tap 1.6s ease-in-out infinite}
   @keyframes tap{0%,60%,100%{transform:scale(1);background:rgba(255,255,255,.1)}75%{transform:scale(.88);background:rgba(255,255,255,.45)}}
   .keys{display:flex;gap:6px}
   .key{min-width:40px;height:40px;padding:0 10px;border-radius:8px;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:18px}

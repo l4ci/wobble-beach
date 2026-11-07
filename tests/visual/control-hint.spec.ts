@@ -51,11 +51,6 @@ for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, 
     await page.locator('canvas').first().dispatchEvent('pointerdown', { pointerId: 77, pointerType: 'touch', clientX: x, clientY: y, bubbles: true });
     await expect(page.locator('#stick')).toHaveClass(/active/);
     const actual = await rect(page, '#stick'), ghost = await rect(page, '.ghoststick');
-    console.log('hint geometry', { jump, autoHide, actual, ghost });
-    console.log('jump hint size', await page.locator('.ghostjump').evaluate(el => {
-      const r = el.getBoundingClientRect();
-      return { width: r.width, height: r.height };
-    }));
     await page.screenshot({ path: info.outputPath('control-hint.png') });
     expect(ghost).toEqual(actual);
     await expect(page.locator('.ghoststick')).toBeVisible();
@@ -69,7 +64,6 @@ for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, 
         return { x: r.x, y: r.y, width: r.width, height: r.height };
       });
       const ghostJump = await rect(page, '.ghostjump');
-      console.log('jump hint geometry', { autoHide, actual: actualJump, ghost: ghostJump });
       expect(ghostJump).toEqual(actualJump);
       await expect(page.locator('.ghostjump')).toBeVisible();
       await page.touchscreen.tap(ghostJump.x + ghostJump.width / 2, ghostJump.y + ghostJump.height / 2);
@@ -108,8 +102,16 @@ test('floating touch hints keep their hint boxes @mobile', async ({ page }) => {
   const left = await rect(page, '#hintL'), right = await rect(page, '#hintR');
   expect(left.x).toBeCloseTo(viewport.width * 0.12, 1);
   expect(viewport.width - right.x - right.width).toBeCloseTo(viewport.width * 0.12, 1);
+  // Floating hints sit 22% above the bottom edge, not on the fixed-control anchor.
+  expect(viewport.height - (left.y + left.height)).toBeCloseTo(viewport.height * 0.22, 1);
+  expect(viewport.height - (right.y + right.height)).toBeCloseTo(viewport.height * 0.22, 1);
   await expect(page.locator('.ghoststick')).toBeVisible();
   await expect(page.locator('.ghostjump')).toBeVisible();
+  const stick = await rect(page, '.ghoststick'), jump = await rect(page, '.ghostjump');
+  expect(stick.x).toBeGreaterThanOrEqual(left.x);
+  expect(stick.x + stick.width).toBeLessThanOrEqual(left.x + left.width);
+  expect(jump.x).toBeGreaterThanOrEqual(right.x);
+  expect(jump.x + jump.width).toBeLessThanOrEqual(right.x + right.width);
 });
 
 test('hint flash lasts three seconds @mobile', async ({ page }) => {
@@ -118,7 +120,6 @@ test('hint flash lasts three seconds @mobile', async ({ page }) => {
   await expect(page.locator('#ctrlhint')).not.toHaveClass(/\boff\b/);
   await page.evaluate(() => window.__tick(2));
   await expect(page.locator('#ctrlhint')).toHaveClass(/\boff\b/);
-  console.log('hint flash duration', '3000 ms (visible at 179 ticks, off at 181 ticks)');
 });
 
 test('local two-player keeps one hint in each half with fixed setting on @mobile', async ({ page }) => {
@@ -126,11 +127,15 @@ test('local two-player keeps one hint in each half with fixed setting on @mobile
   await expect(page.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
   const viewport = page.viewportSize()!;
   const left = await rect(page, '#hintL'), right = await rect(page, '#hintR');
-  console.log('local hints per half', { left: Number(left.x + left.width / 2 < viewport.width / 2), right: Number(right.x + right.width / 2 > viewport.width / 2) });
   expect(left.x + left.width / 2).toBeLessThan(viewport.width / 2);
   expect(right.x + right.width / 2).toBeGreaterThan(viewport.width / 2);
   await expect(page.locator('.ghoststick')).toBeVisible();
   await expect(page.locator('.ghostjump')).toBeVisible();
+  // Each ghost sits in its own half, and fixed controls do not move the hint.
+  const stick = await rect(page, '.ghoststick'), jump = await rect(page, '.ghostjump');
+  expect(stick.x + stick.width / 2).toBeLessThan(viewport.width / 2);
+  expect(jump.x + jump.width / 2).toBeGreaterThan(viewport.width / 2);
+  expect(viewport.height - (left.y + left.height)).toBeCloseTo(viewport.height * 0.22, 1);
 });
 
 test('fixed setting leaves keyboard hint placement unchanged @desktop', async ({ page }) => {
