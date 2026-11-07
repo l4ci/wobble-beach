@@ -18,7 +18,7 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { preset: PRESETS.player, xp, games, purist, last });
   await page.route('**/api/**', route => {
-    if (new URL(route.request().url()).pathname === '/api/account') return route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? { accountId: 'player', isAdmin: false, csrfToken: 'csrf' } : {} });
+    if (new URL(route.request().url()).pathname === '/api/account') return route.fulfill({ status: signedIn ? 200 : 401, json: signedIn ? { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } : {} });
     return route.fulfill({ status: 503, json: {} });
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });

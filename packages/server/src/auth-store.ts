@@ -5,7 +5,7 @@ import type { AccountProof } from './account-save-store';
 import { AccountSaveError } from './account-save-store';
 import { CloudUnavailableError } from './store';
 import type { MemoryDeletionAuth } from './deletion-store';
-export interface Account { accountId:string; isAdmin:boolean }
+export interface Account { accountId:string; isAdmin:boolean; email:string }
 export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number }
 export interface SessionInput { hash:string; csrfHash:string; now:number; idleMs:number; absoluteMs:number; clock?:()=>number }
 export interface AuthSession extends Account { csrfHash:string }
@@ -63,7 +63,7 @@ export function memoryAuthStore():AuthStore {
    if(pending)await pending;cleanup(now);let a=accounts.get(g.email);
    if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    if(g.accountId&&a?.accountId!==g.accountId)throw new CloudUnavailableError();
-   if(!a){a={accountId:randomUUID(),isAdmin:false};accounts.set(g.email,a);epochs.set(a.accountId,0);}
+   if(!a){a={accountId:randomUUID(),isAdmin:false,email:g.email};accounts.set(g.email,a);epochs.set(a.accountId,0);}
    grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0});
   },
   async redeem(hash,s,replaced){

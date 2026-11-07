@@ -72,7 +72,7 @@ describe('223 account card', () => {
     for (const id of ['account-email', 'account-send', 'account-confirm', 'account-logout']) expect(d.get(id).disabled).toBe(true);
   });
   it('renders server identity as text and provides sign out without save operations', () => {
-    const d = dom(); const c = context({ ...guest, session: { accountId: '<b>server-id</b>', isAdmin: true, csrfToken: 'secret' } });
+    const d = dom(); const c = context({ ...guest, session: { accountId: '<b>server-id</b>', isAdmin: true, email: 'p@example.com', csrfToken: 'secret' } });
     mountAccountTab(d.root, c.ctx).render();
     expect(d.get('account-identity').textContent).toContain('<b>server-id</b>');
     expect(d.get('account-identity').innerHTML).toBe('');
@@ -82,7 +82,7 @@ describe('223 account card', () => {
   });
   it.each(['de', 'en'] as const)('shows rejected-link feedback and fresh-link recovery even with a live session in %s', lang => {
     setLang(lang);
-    for (const session of [null, { accountId: 'a1', isAdmin: false, csrfToken: 'c' }]) {
+    for (const session of [null, { accountId: 'a1', isAdmin: false, email: 'p@example.com', csrfToken: 'c' }]) {
       const d = dom(); const c = context({ ...guest, session, status: 'invalid-link' });
       mountAccountTab(d.root, c.ctx).render();
       expect(d.get('account-status').textContent).toBe(lang === 'en'
@@ -100,14 +100,14 @@ describe('223 account card', () => {
       expect(model.status).not.toContain('account.'); expect(model.status.length).toBeGreaterThan(10);
     }
     expect(accountModel(guest).identity).toBe(lang === 'de' ? 'Du spielst als Gast.' : 'You are playing as a guest.');
-    expect(accountModel({ ...guest, session: { accountId: 'a1', isAdmin: true, csrfToken: 'c' } }).identity).toContain('Admin');
+    expect(accountModel({ ...guest, session: { accountId: 'a1', isAdmin: true, email: 'p@example.com', csrfToken: 'c' } }).identity).toContain('Admin');
     expect(accountModel({ ...guest, busy: true }).status).toBe(lang === 'de' ? 'Bitte warten …' : 'Please wait …');
   });
 });
 
 describe('223 explicit account save choices and recovery UI', () => {
   it('shows progress for every candidate with escaped profile names and stable explicit action hooks', () => {
-    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, csrfToken: 'c' } });
+    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' } });
     const collection = [{ key: 'profile:p', updatedAt: 0, body: { name: '<script>remote</script>' } }, { key: 'stats:p', updatedAt: 0, body: { games: 12, wins: 5, xp: 100 } }];
     const actions = { refresh: vi.fn(async () => {}), select: vi.fn(async () => {}), restore: vi.fn(async () => {}), loadSnapshots: vi.fn(async () => {}), newDevice: vi.fn(async () => {}), playAsGuest: vi.fn(async () => {}) };
     c.ctx.account = { ...c.ctx.account!, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'conflict', candidates: ['local', 'device', 'account'].map(source => ({ source: source as 'local' | 'device' | 'account', collection })), snapshots: [{ id: 's1', name: 'Before choice', revision: 2, collection }] }, actions } };
@@ -132,7 +132,7 @@ describe('223 explicit account save choices and recovery UI', () => {
 
 describe('223 account deletion UI', () => {
   it('offers a separate email request and a final destructive confirmation without confirming on render', () => {
-    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, csrfToken: 'c' }, pendingDeletion: true, deletionStatus: 'idle' });
+    const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' }, pendingDeletion: true, deletionStatus: 'idle' });
     const requestDeletion = vi.fn(async () => {}), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
     c.ctx.account = { ...c.ctx.account!, actions: { ...c.actions, requestDeletion, confirmDeletion }, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'disabled', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
     mountAccountTab(d.root, c.ctx).render();

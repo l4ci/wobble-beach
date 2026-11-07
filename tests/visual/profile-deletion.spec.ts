@@ -42,7 +42,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   if (cloud) await page.route('**/api/**', route => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/api/account' && route.request().method() === 'GET') {
-      return route.fulfill({ json: { accountId: 'kept-account', isAdmin: false, csrfToken: 'csrf' } });
+      return route.fulfill({ json: { accountId: 'kept-account', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' } });
     }
     if (pathname.startsWith('/api/account') && route.request().method() !== 'GET') accountMutations.push(pathname);
     return route.fulfill({ status: 503, json: {} });

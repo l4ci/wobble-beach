@@ -232,7 +232,7 @@ export interface ScreenRegistry {
 }
 
 /** Server identity; local profiles and saves remain independent. */
-export interface AccountSession { readonly accountId: string; readonly isAdmin: boolean; readonly csrfToken: string }
+export interface AccountSession { readonly accountId: string; readonly isAdmin: boolean; readonly email?: string; readonly csrfToken: string }
 export interface AccountView {
   readonly enabled: boolean;
   readonly session: AccountSession | null;

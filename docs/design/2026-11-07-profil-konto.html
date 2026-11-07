@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profil + Konto in einem Screen · Vorschlag (#475)</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2340;--sun:#ffd21f;--p:#2f8cff;--pl:#9cc8ff;--mute:#6b7390;--card:#f1f3f8;--track:#dfe3ec;--ok:#2fb35a;--warn:#ffb020;--red:#ea4b36}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;padding:24px;background:#f6f3ea;color:#222}
+.wrap{max-width:1240px;margin:auto}
+h2{margin:0 0 4px}.subtitle{color:#555;margin:0 0 18px}
+h3.sec{margin:38px 0 10px;font-size:18px;padding-top:14px;border-top:2px solid #e3dfd2}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.rec{background:#ff7a1a;color:#fff}.tag.new{background:#2fb35a;color:#fff}.tag.go{background:#ea4b36;color:#fff}.tag.mv{background:#2f8cff;color:#fff}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333}
+.note ul{margin:6px 0 0;padding-left:18px}.note li{margin:3px 0}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+th,td{padding:7px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+th{background:#f3f1ea;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#555}
+td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;align-items:center}
+.ctl button{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid #bbb;background:#fff;cursor:pointer}
+.ctl button.on{background:#1d2340;color:#fff;border-color:#1d2340}
+
+/* ---- Spiel-Look ---- */
+.scene{position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(#20335f 0,#3b5a9a 30%,#5c7fb8 55%,#6f6a62 62%,#8f7a4e 70%,#8a7244 100%);font-family:Fredoka,system-ui,sans-serif;color:var(--ink);display:grid;place-items:center;padding:28px 20px}
+.scene.desk{min-height:560px}
+.scene:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 20% 15%,rgba(255,255,255,.08),transparent 40%);pointer-events:none}
+.logo{position:absolute;left:5%;top:6%;font-family:"Luckiest Guy",Impact,sans-serif;font-size:40px;line-height:.95;color:#fff;-webkit-text-stroke:.09em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);filter:blur(2px);opacity:.55;transform:rotate(-6deg)}
+.logo b{color:var(--sun)}
+.cv{position:relative;background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);width:100%;max-width:720px;padding:14px 22px 18px;box-sizing:border-box}
+.cv.phone{max-width:335px;padding:12px 14px 14px;border-radius:22px}
+.pfhead{display:flex;align-items:center;gap:14px;background:#fff;border:3px solid var(--ink);border-radius:40px;padding:10px 16px;box-shadow:0 4px 0 var(--ink);margin:0 0 12px;position:relative}
+.ring{width:48px;height:48px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-weight:700;font-size:20px;background:conic-gradient(var(--p) 0 18%,var(--track) 18% 100%);flex:none;position:relative}
+.ring i{position:absolute;inset:5px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal}
+.pfhead .meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.pfhead .name{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xpbar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;border:1px solid var(--ink)}
+.xpbar i{display:block;height:100%;width:18%;background:var(--p)}
+.xpline{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--mute)}
+.xpline b{color:var(--ink)}
+.badge{position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:var(--ok)}
+.badge.out{background:var(--warn);font-size:0}
+.badge.out:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 14px}
+.chip{font-weight:700;font-size:14px;padding:7px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);box-shadow:0 3px 0 var(--ink);cursor:pointer;user-select:none}
+.chip.on{background:var(--p);color:#fff}
+.chip.sm{font-size:13px;padding:6px 12px}
+.prow{display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap}
+.lbl{font-family:"Luckiest Guy",Impact,sans-serif;font-size:20px;letter-spacing:1px;color:var(--ink);min-width:100px;padding-top:4px}
+.phone .lbl{min-width:0;width:100%;font-size:18px;margin-bottom:-4px}
+.inp{font:inherit;font-weight:600;font-size:15px;padding:9px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);min-width:0;box-sizing:border-box}
+.inp.sel:after{content:" ▾";float:right}
+.btn{font:inherit;font-weight:700;font-size:14px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);padding:8px 18px;box-shadow:0 4px 0 var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.btn.danger{background:linear-gradient(#ff9a8a,#ea4b36);color:#fff}
+.btn.pchip{padding:7px 14px}.btn.pchip.on{background:var(--p);color:#fff}
+.btn.sq{width:44px;height:44px;padding:0;justify-content:center;font-size:18px}
+.btn:disabled,.btn.dis{opacity:.45;cursor:default}
+.actions{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+.actions .left{display:flex;flex-direction:column;gap:8px;align-items:flex-start;flex:1}
+.dz{font-weight:700;color:var(--red);background:none;border:0;padding:6px 2px;cursor:pointer;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.dzbox{background:#fff4f1;border:3px solid var(--red);border-radius:16px;padding:12px 14px;width:100%;box-sizing:border-box}
+.dzbox p{margin:0 0 10px;font-weight:600;font-size:14px;color:#5a2a22}
+.dzbox .row{display:flex;gap:10px;flex-wrap:wrap}
+.p{margin:8px 0;font-weight:600;font-size:15px;color:var(--ink)}
+.p.mute{color:var(--mute);font-size:14px}
+.status{display:flex;align-items:center;gap:10px;background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:12px 0;font-weight:600;flex-wrap:wrap}
+.status .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);flex:none;background:var(--ok)}
+.status .dot.g{background:#c7cbd6}.status .dot.w{background:var(--warn)}.status .dot.r{background:var(--red)}.status .dot.b{background:var(--p)}
+.status .t{flex:1;min-width:160px}
+.status small{display:block;color:var(--mute);font-size:13px}
+.link{font-weight:700;color:var(--p);background:none;border:0;cursor:pointer;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;padding:0}
+.cands{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.phone .cands{grid-template-columns:1fr}
+.cand{background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 3px 0 var(--ink)}
+.cand b{display:block;font-size:15px}.cand small{display:block;color:var(--mute);font-size:13px;margin:2px 0 8px}
+.sect{margin:14px 0 0;padding-top:12px;border-top:3px solid var(--card)}
+.h4{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:700;margin:0 0 6px}
+.hidden{display:none !important}
+.ptitle{font-family:"Luckiest Guy",Impact,sans-serif;font-size:40px;letter-spacing:1px;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:4px 0 6px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.stat{background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 4px 0 var(--ink)}
+.stat b{display:block;font-size:30px;font-family:"Luckiest Guy",Impact,sans-serif;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.stat span{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.ghost{opacity:.5;font-weight:600;color:var(--mute);text-align:center;padding:30px 0}
+/* Menü-Pill */
+.pill{display:inline-flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:6px 8px 6px 14px;box-shadow:0 4px 0 var(--ink);font-weight:700;font-size:16px;position:relative}
+.pill .dot{width:16px;height:16px;border-radius:50%;background:var(--p);border:2px solid var(--ink)}
+.pill .lv{width:30px;height:30px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-size:13px;background:conic-gradient(var(--p) 0 18%,var(--track) 18% 100%);position:relative}
+.pill .lv i{position:absolute;inset:3px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal}
+.pill .badge{right:-8px;top:-8px;width:20px;height:20px}
+.bubble{position:relative;display:inline-block;margin-top:18px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 14px;font-weight:700;box-shadow:0 4px 0 var(--ink);font-size:14px}
+.bubble:before{content:"";position:absolute;top:-12px;right:26px;border:10px solid transparent;border-bottom-color:var(--ink);border-top:0}
+.bubble:after{content:"";position:absolute;top:-7px;right:29px;border:7px solid transparent;border-bottom-color:#fff;border-top:0}
+.dock{display:flex;gap:10px;margin-top:10px}
+.dock i{width:46px;height:46px;border-radius:50%;border:3px solid var(--ink);background:#fff;display:grid;place-items:center;font-style:normal;font-size:20px;box-shadow:0 4px 0 var(--ink)}
+.dock i.x{opacity:.35;text-decoration:line-through;position:relative}
+.dock i.x:after{content:"";position:absolute;left:4px;right:4px;top:50%;height:3px;background:var(--red);transform:rotate(-30deg)}
+.cap{font-size:12.5px;color:#555;margin:6px 0 0}
+</style></head><body><div class="wrap">
+
+<h2>Profil + Konto in einem Screen <span class="tag rec">Vorschlag</span></h2>
+<p class="subtitle">#475 · Stand nach Grilling-Runde 1+2 und Freigabe mit einer Änderung (2026-11-07). Fünf Entscheidungen sind gefallen, der Rest ist abgeleitet und unten als Annahme markiert.</p>
+
+<div class="note">
+<b>Entschieden</b>
+<ul>
+<li><b>Q1 Form:</b> ein Screen „Spieler“ mit zwei Tab-Chips <b>Profil · Konto</b>. Der Pill-Header bleibt über beiden Tabs. Pill → Profil, E-Mail-Link → Konto. <b>Statistik und Erfolge bleiben ein eigener Screen</b> (Freigabe-Änderung): eigene zwei Chips, <u>ohne</u> Pill-Header, erreichbar über den Pokal im Dock und den Button „Statistik &amp; Erfolge“ im Profil-Tab.</li>
+<li><b>Q2 Dock:</b> der Konto-Dock-Button entfällt. Angemeldet/nicht angemeldet sitzt als Badge am Level-Ring der Pill. Die Nudge-Blase zeigt auf die Pill.</li>
+<li><b>Q3 Identität:</b> angemeldet zeigt die <b>volle E-Mail</b> statt der UUID (Server liefert sie in der Session).</li>
+<li><b>Q4 Spielstand:</b> eine Statuszeile plus die eine Aktion, die der Zustand erlaubt. Kandidaten nur bei Auswahl/Konflikt, Backups hinter „Backups anzeigen“.</li>
+<li><b>Q5 Löschen:</b> gleiches Muster in beiden Tabs: roter Textlink unten, klappt inline zur Bestätigung auf. Profil behält 5 s Countdown, Konto die E-Mail-Runde.</li>
+</ul>
+</div>
+
+<h3 class="sec">1 · Der Screen, interaktiv (Desktop 720 px Karte)</h3>
+<div class="ctl">
+  <span class="label" style="margin:0 6px 0 0">Konto-Zustand:</span>
+  <button data-st="guest" class="on">Gast</button>
+  <button data-st="pending">Link empfangen</button>
+  <button data-st="ready">Angemeldet · synchron</button>
+  <button data-st="choose">Angemeldet · Spielstand wählen</button>
+  <button data-st="device">Angemeldet · neues Gerät</button>
+  <button data-st="paused">Angemeldet · pausiert</button>
+  <span style="flex:1"></span>
+  <label style="font-size:13px"><input type="checkbox" id="multi" checked> mehrere Profile</label>
+  <label style="font-size:13px"><input type="checkbox" id="purist"> Purist</label>
+</div>
+
+<div class="scene desk" id="main">
+  <div class="logo">WOBBLE<br><b>BEACH</b></div>
+  <div class="cv" id="card">
+    <div class="pfhead" id="head">
+      <div class="ring"><i>1</i><span class="badge" id="hbadge">✓</span></div>
+      <div class="meta"><div class="name">Volker 🇩🇪</div><div class="xpbar"><i></i></div><div class="xpline"><span>Level 1</span><span>noch <b>82 XP</b> bis Level 2</span></div></div>
+    </div>
+    <div class="tabs" id="tabs">
+      <span class="chip on" data-tab="profil">Profil</span>
+      <span class="chip" data-tab="konto">Konto</span>
+    </div>
+
+    <!-- PROFIL -->
+    <div data-pane="profil">
+      <div class="prow" id="switchrow"><span class="lbl">Profile</span><span class="btn pchip on">👤 Volker</span><span class="btn pchip" id="p2">👤 Mia</span><span class="btn pchip">+ Neu</span></div>
+      <div class="prow"><span class="lbl">Name</span><span class="inp" style="width:290px">Volker</span><span class="btn sq" title="Zufallsname">🎲</span></div>
+      <div class="prow"><span class="lbl">Land</span><span class="inp sel" style="width:190px">🇩🇪 Deutschland</span></div>
+      <div class="actions">
+        <div class="left">
+          <span class="btn" id="statsbtn">Statistik &amp; Erfolge</span>
+          <button class="dz" id="pdel">Profil löschen</button>
+          <div class="dzbox hidden" id="pdelbox"><p>Profil „Volker“ mit Statistik und Erfolgen löschen? Das lässt sich nicht rückgängig machen.</p><div class="row"><span class="btn">Abbrechen</span><span class="btn danger dis">Wirklich löschen (5)</span></div></div>
+        </div>
+        <span class="btn primary">Schließen</span>
+      </div>
+    </div>
+
+    <!-- KONTO -->
+    <div data-pane="konto" class="hidden">
+      <!-- Gast -->
+      <div data-st="guest">
+        <p class="p">Du spielst als Gast. Dein Fortschritt liegt nur auf diesem Gerät.</p>
+        <div class="prow"><span class="lbl">E-Mail</span><span class="inp" style="width:300px;color:var(--mute)">name@beispiel.de</span><span class="btn">Anmeldelink senden</span></div>
+        <p class="p mute">Ein Konto ist freiwillig. Es sichert Profile, Statistik und Erfolge und bringt sie auf andere Geräte. Steuerung und Einstellungen bleiben lokal.</p>
+        <div class="status"><span class="dot g"></span><span class="t">Spielstand nur auf diesem Gerät</span></div>
+      </div>
+      <!-- Link empfangen -->
+      <div data-st="pending" class="hidden">
+        <p class="p">Du spielst als Gast.</p>
+        <div class="status"><span class="dot b"></span><span class="t">Anmeldelink empfangen<small>Diesen Browser mit dem Konto aus der E-Mail anmelden.</small></span><span class="btn primary">Anmeldung bestätigen</span></div>
+        <p class="p mute">Falscher Browser? Fordere den Link dort an, wo du spielen willst.</p>
+        <div class="prow"><span class="lbl">E-Mail</span><span class="inp" style="width:300px;color:var(--mute)">name@beispiel.de</span><span class="btn">Link erneut senden</span></div>
+      </div>
+      <!-- Angemeldet · synchron -->
+      <div data-st="ready" class="hidden">
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="status"><span class="dot"></span><span class="t">Spielstand synchronisiert<small>Alle Profile dieses Geräts · zuletzt vor 2 Min.</small></span><button class="link">Backups anzeigen ›</button></div>
+        <p class="p mute">Steuerung und Einstellungen bleiben auf jedem Gerät lokal.</p>
+      </div>
+      <!-- Angemeldet · wählen -->
+      <div data-st="choose" class="hidden">
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="status"><span class="dot w"></span><span class="t">Welcher Spielstand soll gelten?<small>Der andere bleibt als Backup erhalten. Nichts wird zusammengerechnet.</small></span></div>
+        <div class="cands">
+          <div class="cand"><b>Dieses Gerät</b><small>2 Profile: Volker, Mia · 14 Spiele · Level 1</small><span class="btn">Diesen nehmen</span></div>
+          <div class="cand"><b>Konto</b><small>1 Profil: Volker · 80 Spiele · Level 4</small><span class="btn primary">Diesen nehmen</span></div>
+        </div>
+      </div>
+      <!-- Angemeldet · neues Gerät -->
+      <div data-st="device" class="hidden">
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="status"><span class="dot w"></span><span class="t">Dieses Gerät ist noch nicht mit dem Konto verbunden<small>Danach wählst du, welcher Spielstand gilt.</small></span><span class="btn primary">Gerät verbinden</span></div>
+      </div>
+      <!-- Angemeldet · pausiert -->
+      <div data-st="paused" class="hidden">
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="status"><span class="dot r"></span><span class="t">Synchronisation pausiert<small>Server nicht erreichbar. Du spielst lokal weiter, nichts geht verloren.</small></span><span class="btn">Erneut prüfen</span></div>
+        <p class="p mute"><button class="link">Mit ursprünglichem Gaststand spielen</button> · nur sichtbar, wenn ein Gaststand gehalten wird.</p>
+      </div>
+      <div class="actions">
+        <div class="left" id="kdelwrap">
+          <button class="dz" id="kdel">Konto löschen</button>
+          <div class="dzbox hidden" id="kdelbox"><p>Löscht dein Konto und alle Cloud-Sicherungen. Lokale Kopien bleiben spielbar. Du bekommst eine E-Mail zur Bestätigung.</p><div class="row"><span class="btn">Abbrechen</span><span class="btn danger">E-Mail anfordern</span></div></div>
+        </div>
+        <span class="btn primary">Schließen</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+<p class="cap">Klick auf die Tabs und auf „Profil löschen“ / „Konto löschen“. Der Konto-Zustand oben wechselt den Inhalt des Konto-Tabs. „Purist“ blendet Header und XP aus; der Button heißt dann „Statistik“. „Statistik &amp; Erfolge“ öffnet den separaten Screen aus Abschnitt 1b.</p>
+
+<h3 class="sec">1b · Statistik &amp; Erfolge bleiben ein eigener Screen, ohne Pill-Header</h3>
+<div class="grid g2">
+<div><p class="label">Statistik (Desktop)</p><div class="scene" style="padding:18px"><div class="cv" style="padding:12px 20px 16px">
+  <div class="ptitle">Statistik</div>
+  <div class="tabs" style="margin-bottom:12px"><span class="chip on">Statistik</span><span class="chip">Erfolge</span></div>
+  <div class="statgrid"><div class="stat"><b>14</b><span>Spiele</span></div><div class="stat"><b>9</b><span>Siege</span></div><div class="stat"><b>5</b><span>Niederlagen</span></div><div class="stat"><b>64 %</b><span>Siegquote</span></div><div class="stat"><b>12</b><span>Längster Ballwechsel</span></div><div class="stat"><b>230</b><span>Gold</span></div><div class="stat"><b>3</b><span>Beste Serie</span></div><div class="stat"><b>41 min</b><span>Spielzeit</span></div></div>
+  <div class="actions"><span></span><span class="btn primary">Schließen</span></div>
+</div></div></div>
+<div><p class="label">Erfolge (Desktop)</p><div class="scene" style="padding:18px"><div class="cv" style="padding:12px 20px 16px">
+  <div class="ptitle">Erfolge</div>
+  <div class="tabs" style="margin-bottom:12px"><span class="chip">Statistik</span><span class="chip on">Erfolge</span></div>
+  <p class="h4" style="margin-bottom:8px">3 / 66 Stufen</p>
+  <div class="statgrid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))"><div class="stat" style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:28px">🏖️</span><div><b style="font:700 15px Fredoka;-webkit-text-stroke:0;text-shadow:none;color:var(--ink)">Warmgespielt ★★☆☆</b><span style="text-transform:none;letter-spacing:0;font-size:12px">Spiele · 14 / 25</span></div></div><div class="stat" style="display:flex;gap:10px;align-items:flex-start"><span style="font-size:28px">🏅</span><div><b style="font:700 15px Fredoka;-webkit-text-stroke:0;text-shadow:none;color:var(--ink)">Erster Sieg ★☆☆☆</b><span style="text-transform:none;letter-spacing:0;font-size:12px">Siege · 9 / 10</span></div></div><div class="stat" style="display:flex;gap:10px;align-items:flex-start;opacity:.5"><span style="font-size:28px">💥</span><div><b style="font:700 15px Fredoka;-webkit-text-stroke:0;text-shadow:none;color:var(--ink)">Hammerhand ☆☆☆☆</b><span style="text-transform:none;letter-spacing:0;font-size:12px">Schmetterbälle · 0 / 25</span></div></div></div>
+  <p class="ghost" style="padding:14px 0 0">… Raster wie heute …</p>
+  <div class="actions"><span></span><span class="btn primary">Schließen</span></div>
+</div></div></div>
+</div>
+<p class="cap">Wie der heutige Statistik-Screen im Purist-Modus: gelber Titel statt Pill, zwei Chips, Raster unverändert. Einstiege: Pokal im Dock (→ Erfolge), „Statistik &amp; Erfolge“ im Profil-Tab (→ Statistik), URLs <code>/profile/stats</code> und <code>/profile/achievements</code> wie heute. „Schließen“ kehrt dorthin zurück, wo der Screen geöffnet wurde (Hauptmenü oder Profil).</p>
+
+<h3 class="sec">2 · Konto-Tab, alle Zustände nebeneinander</h3>
+<div class="grid g3" id="states"></div>
+
+<h3 class="sec">3 · Hochformat (375 px)</h3>
+<div class="grid g3" id="phones"></div>
+<p class="cap">Zwei Chips passen überall in eine Reihe. Im Profil-Tab stehen „Statistik &amp; Erfolge“ und „Profil löschen“ links untereinander, „Schließen“ rechts.</p>
+
+<h3 class="sec">4 · Hauptmenü: Pill trägt den Konto-Status, Dock verliert den Konto-Button</h3>
+<div class="grid g3">
+  <div class="note"><p class="label">angemeldet</p><span class="pill"><span class="dot"></span>Volker 🇩🇪<span class="lv"><i>1</i><span class="badge">✓</span></span></span><p class="cap">aria-label „Volker · Level 1 · angemeldet“. Grüner Haken am Ring.</p></div>
+  <div class="note"><p class="label">nicht angemeldet (Nudge fällig)</p><span class="pill"><span class="dot"></span>Volker 🇩🇪<span class="lv"><i>1</i><span class="badge out"></span></span></span><br><span class="bubble">Sichere deinen Fortschritt: Konto anlegen!</span><p class="cap">Gelber Punkt wie heute am Dock-Button. Purist: kein Punkt, keine Blase. Klick auf Blase → Konto-Tab.</p></div>
+  <div class="note"><p class="label">Dock unten rechts</p><div class="dock"><i>🎒</i><i>▶</i><i>🏆</i><i class="x">👤</i></div><p class="cap">Garderobe · Replays · Erfolge. Der Konto-Button (#372) geht. Der Pokal öffnet den separaten Statistik-&amp;-Erfolge-Screen auf „Erfolge“. Portrait gewinnt 56 px Breite im Dock.</p></div>
+</div>
+
+<h3 class="sec">5 · Jedes Element heute → morgen (AC-2)</h3>
+<table>
+<tr><th>Heute</th><th>Was</th><th>Morgen</th></tr>
+<tr><td><code>#pf-head</code></td><td>Pill-Header mit Ring, Name, XP</td><td><span class="tag">bleibt</span> über beiden Tabs Profil · Konto; Badge für Konto-Status kommt dazu. Purist: aus. <b>Nicht mehr</b> auf Statistik/Erfolge (kein fixiertes Widget, <code>.pfx</code>/<code>placeHead()</code> entfallen).</td></tr>
+<tr><td><code>#pf-tabs</code></td><td>Chips Statistik / Erfolge, nur auf Stats-Tabs sichtbar</td><td><span class="tag mv">wird</span> zweigeteilt: Spieler-Screen zeigt immer Profil · Konto („Konto“ nur mit Account-Service); der separate Statistik-Screen behält seine Chips Statistik · Erfolge („Erfolge“ nur mit Achievements).</td></tr>
+<tr><td><code>#pf-switch</code> / <code>+ Neu</code></td><td>Profilwechsel, neues Profil</td><td><span class="tag">bleibt</span> im Profil-Tab. Zeile mit 1 Profil bleibt (Chip + Neu).</td></tr>
+<tr><td><code>#pf-name</code>, <code>#pf-rnd</code>, <code>#pf-country</code></td><td>Name, Würfel, Land</td><td><span class="tag">bleibt</span> im Profil-Tab.</td></tr>
+<tr><td><code>#pf-stats-open</code></td><td>„Statistik &amp; Erfolge“-Button</td><td><span class="tag">bleibt</span> im Profil-Tab links unten, öffnet den separaten Statistik-Screen. Purist: „Statistik“.</td></tr>
+<tr><td><code>#pf-del</code>, <code>-cancel</code>, <code>-go</code></td><td>Profil löschen mit 5 s Countdown</td><td><span class="tag mv">wird</span> roter Textlink, klappt zur Box auf. Countdown bleibt. Gleicher Pattern wie Konto löschen.</td></tr>
+<tr><td><code>#pf-back</code></td><td>Auswählen / Speichern &amp; schließen / Zurück / Schließen</td><td><span class="tag">bleibt</span> als „Schließen“ (#455) auf beiden Screens. Vom Statistik-Screen aus geht „Schließen“ dorthin zurück, wo er geöffnet wurde (Profil oder Hauptmenü).</td></tr>
+<tr><td><code>#pf-stats</code>, <code>#pf-ach</code>, <code>#pf-achcount</code></td><td>Statistik- und Erfolge-Raster</td><td><span class="tag mv">zieht</span> in den eigenen Statistik-&amp;-Erfolge-Screen, Inhalt unverändert. Titel „Statistik“/„Erfolge“ in Gelb statt Pill.</td></tr>
+<tr><td><code>#m-title</code> „Profil“ (Purist)</td><td>Titel ohne Header</td><td><span class="tag mv">wird</span>: Spieler-Screen „Spieler“ in Purist, sonst leer (Pill); Statistik-Screen zeigt immer „Statistik“ bzw. „Erfolge“.</td></tr>
+<tr><td><code>account.guest</code> Text</td><td>„Ein Konto ist freiwillig …“, immer sichtbar</td><td><span class="tag mv">wird</span> kürzer, nur im Gast-Zustand, als Nutzen-Satz unter dem Formular.</td></tr>
+<tr><td><code>#account-identity</code></td><td>„Angemeldet · Konto &lt;uuid&gt; · Spieler“</td><td><span class="tag mv">wird</span> „Angemeldet als &lt;E-Mail&gt;“ (+ „· Admin“). Server liefert E-Mail. Gast: „Du spielst als Gast.“</td></tr>
+<tr><td><code>#account-status</code></td><td>Live-Region mit Status-Text</td><td><span class="tag mv">verschmilzt</span> mit der Spielstand-Zeile zu <b>einer</b> Statuszeile (Punkt + Text + Aktion). Live-Region bleibt.</td></tr>
+<tr><td><code>#account-form</code>, <code>#account-send</code></td><td>E-Mail + Anmeldelink senden</td><td><span class="tag">bleibt</span> im Gast- und Link-Zustand, als <code>.prow</code> wie Name/Land.</td></tr>
+<tr><td><code>#account-confirmation</code>, <code>#account-confirm</code></td><td>Hinweis + „Anmeldung bestätigen“</td><td><span class="tag mv">wird</span> die primäre Aktion in der Statuszeile im Zustand „Link empfangen“.</td></tr>
+<tr><td><code>#account-logout</code></td><td>Abmelden</td><td><span class="tag">bleibt</span>, rechts neben der Identitätszeile.</td></tr>
+<tr><td><code>account.local</code> Text</td><td>„Profile, Statistik … Eingabe-Einstellungen bleiben lokal.“</td><td><span class="tag mv">wird</span> ein Satz unter der Statuszeile, nur angemeldet.</td></tr>
+<tr><td><code>#account-deletion</code> (Überschrift, Text, Link, Final)</td><td>Konto löschen</td><td><span class="tag mv">wird</span> roter Textlink unten im Konto-Tab, Text in der aufgeklappten Box. Final-Zustand (Token da) klappt die Box offen mit „Endgültig löschen“.</td></tr>
+<tr><td><code>#account-saves</code> Überschrift „Gemeinsamer Spielstand“</td><td>Abschnitt</td><td><span class="tag go">geht</span> als Überschrift; Inhalt wird die Statuszeile.</td></tr>
+<tr><td><code>#account-candidates</code></td><td>Kandidaten-Karten</td><td><span class="tag">bleibt</span>, nur bei choose/conflict, zwei Spalten, empfohlener Kandidat gelb.</td></tr>
+<tr><td><code>#account-save-refresh</code> „Erneut prüfen“</td><td>immer sichtbar</td><td><span class="tag mv">wird</span> die Aktion nur bei pausiert / Fehler / rate-limited.</td></tr>
+<tr><td><code>#account-snapshots-open</code>, <code>#account-snapshots</code></td><td>Backups zeigen + Liste</td><td><span class="tag mv">wird</span> Textlink „Backups anzeigen ›“ in der Statuszeile (nur ready/pending); Liste öffnet als Unteransicht im Konto-Tab mit „Zurück“.</td></tr>
+<tr><td><code>#account-new-device</code></td><td>Neues Gerät verbinden</td><td><span class="tag">bleibt</span>, als einzige Aktion im Zustand device-bound.</td></tr>
+<tr><td><code>#account-cloud-reactivate</code></td><td>Cloud ausdrücklich wieder verbinden</td><td><span class="tag">bleibt</span>, als einzige Aktion im Zustand disabled + angemeldet.</td></tr>
+<tr><td><code>#account-play-guest</code></td><td>Mit ursprünglichem Gaststand spielen, immer</td><td><span class="tag mv">wird</span> Textlink, nur angemeldet und nur wenn ein Gaststand gehalten wird (<code>holdGuest</code>).</td></tr>
+<tr><td><code>#account-back</code></td><td>Zurück</td><td><span class="tag go">geht</span>, <code>#pf-back</code> „Schließen“ gilt für alle Tabs.</td></tr>
+<tr><td><code>#m-account1</code> Dock-Button</td><td>Konto-Eintrag mit Badge</td><td><span class="tag go">geht</span>; Badge wandert an die Pill.</td></tr>
+<tr><td><code>#m-account-nudge</code></td><td>Sprechblase am Dock</td><td><span class="tag mv">wird</span> an die Pill gehängt, öffnet Konto-Tab. Logik unverändert.</td></tr>
+<tr><td><code>#m-ach1</code></td><td>Pokal-Dock-Button</td><td><span class="tag">bleibt</span>, öffnet den separaten Statistik-Screen auf „Erfolge“.</td></tr>
+<tr><td><code>/profile</code>, <code>/profile/stats</code>, <code>/profile/achievements</code></td><td>Routen</td><td><span class="tag">bleibt</span> unverändert (<code>/profile/stats</code>, <code>/profile/achievements</code> zeigen auf den separaten Screen); neu <code>/profile/account</code>. <code>/account</code> wird Alias darauf (E-Mail-Links, Lesezeichen). Backups-Unteransicht ohne eigene Route.</td></tr>
+<tr><td>Setup-Öffner (<code>step2</code>, <code>tour</code>)</td><td>Profil aus Match-/Turnier-Setup</td><td><span class="tag">bleibt</span>: öffnet Profil-Tab, „Schließen“ kehrt dorthin zurück wie heute.</td></tr>
+</table>
+
+<h3 class="sec">6 · Folge-Items (AC-3)</h3>
+<div class="note"><ol style="margin:0;padding-left:20px">
+<li><b>Server:</b> Session-Antwort (<code>GET /account</code>, <code>/account/confirm</code>) liefert die E-Mail; Client-Typ <code>session.email</code>. Klein, vorab.</li>
+<li><b>Screen-Split + Merge:</b> Statistik/Erfolge werden ein eigener Screen (<code>m-stats</code>) mit gelbem Titel, ohne Pill und ohne <code>.pfx</code>-Logik; <code>account.ts</code> wird zum Konto-Tab von <code>profile.ts</code> (oder eigenes Modul, das der Spieler-Screen einbettet); Chips Profil · Konto immer sichtbar; <code>#pf-stats-open</code> öffnet den Statistik-Screen; Routen <code>/profile/account</code> + Alias <code>/account</code>, <code>/profile/stats|achievements</code> unverändert; E-Mail-Link-Intake zielt auf den Konto-Tab; Settings-Transaktion über Pause bleibt.</li>
+<li><b>Konto-Tab Zustandsmaschine:</b> eine Statuszeile aus <code>status</code> × <code>save.status</code> × <code>pendingConfirmation</code> mit genau einer Aktion; Kandidaten, Backups-Unteransicht, Gaststand-Link nach Regeln oben; Texte de/en.</li>
+<li><b>Löschen-Pattern:</b> gemeinsame „Danger-Link → Box“-Komponente für Profil und Konto; Countdown bleibt beim Profil; Konto-Final-Zustand öffnet die Box.</li>
+<li><b>Hauptmenü:</b> <code>#m-account1</code> raus, Badge + aria-label an der Pill, Nudge-Blase an der Pill; Dock-Layout prüfen (Portrait).</li>
+<li><b>Tests &amp; Refs:</b> Unit (Routen, Statuszeile), Visual-Szenarien für Profil/Konto-Tabs in allen Zuständen, PNG-Commit; Behaviour-Specs <code>account-dock</code>, <code>account-nudge</code>, <code>profile-deletion</code> anpassen; Docs <code>accounts.md</code> („Zurück“-Ziel richtigstellen).</li>
+</ol></div>
+
+<h3 class="sec">7 · Annahmen und offene Punkte</h3>
+<div class="grid g2">
+<div class="note"><b>Annahmen</b><ul>
+<li>Purist: kein Header, Statistik-Screen ohne Erfolge-Chip und ohne Gold; Konto-Tab bleibt, wenn der Account-Service aktiv ist. Titel „Spieler“.</li>
+<li>Ohne Account-Service (kein Origin): kein Konto-Chip, der Spieler-Screen ist der heutige Profil-Screen ohne Tabs.</li>
+<li>Statistik-Screen: öffnet aus dem Profil mit Statistik-Chip, aus dem Dock mit Erfolge-Chip. Kein Pill-Header, keine Rückkehr-Logik über Tabs; „Schließen“ geht zum Öffner.</li>
+<li>Abgemeldet (vorher angemeldet) sieht aus wie Gast, mit Statuszeile „Abgemeldet · Gaststand aktiv“.</li>
+<li>Der Screen merkt sich keinen Tab; jeder Einstieg bestimmt den Tab.</li>
+<li>Kein Profil vorhanden: E-Mail-Link führt wie heute erst ins Onboarding.</li>
+<li>Deeplink <code>/profile/account</code> aus einem Match öffnet wie heute über die Settings-Transaktion.</li>
+<li>Country-Änderung setzt kein „dirty“: mit „Schließen“ ohnehin egal.</li>
+</ul></div>
+<div class="note"><b>Offen (vor /rota-plan klären)</b><ul>
+<li>Badge-Form am Ring: Haken im Kreis (wie hier) oder Haken ohne Kreis. Visuell entscheiden im Build.</li>
+<li>Soll die Blase in Portrait unter der Pill statt darüber sitzen? Hängt vom Platz über der Pill ab (Knowledge: Portrait-Stack hat keine Luft).</li>
+<li>Live-Region: eine Statuszeile ändert sich bei Sync öfter. Ansage nur bei Zustandswechsel, nicht bei „vor 2 Min.“-Ticks.</li>
+<li>Zeitangabe „zuletzt vor 2 Min.“ braucht einen Zeitstempel im <code>AccountSaveView</code>. Wenn nicht da: ohne Zeit.</li>
+</ul></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let tab='profil',st='guest';
+function render(){
+  $$('#tabs .chip').forEach(c=>c.classList.toggle('on',c.dataset.tab===tab));
+  $$('#card [data-pane]').forEach(p=>p.classList.toggle('hidden',p.dataset.pane!==tab));
+  $$('#card [data-pane=konto] > [data-st]').forEach(p=>p.classList.toggle('hidden',p.dataset.st!==st));
+  $$('.ctl [data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===st));
+  const signed=['ready','choose','device','paused'].includes(st);
+  $('#hbadge').className='badge'+(signed?'':' out');
+  $('#kdelwrap').classList.toggle('hidden',!signed);
+  $('#p2').classList.toggle('hidden',!$('#multi').checked);
+  const pur=$('#purist').checked;
+  $('#head').classList.toggle('hidden',pur);
+  $('#statsbtn').textContent=pur?'Statistik':'Statistik & Erfolge';
+}
+$$('#tabs .chip').forEach(c=>c.onclick=()=>{tab=c.dataset.tab;render();});
+$$('.ctl [data-st]').forEach(b=>b.onclick=()=>{st=b.dataset.st;tab='konto';render();});
+$('#multi').onchange=$('#purist').onchange=render;
+$('#pdel').onclick=()=>{$('#pdel').classList.add('hidden');$('#pdelbox').classList.remove('hidden');};
+$('#kdel').onclick=()=>{$('#kdel').classList.add('hidden');$('#kdelbox').classList.remove('hidden');};
+$$('.dzbox .row .btn:first-child').forEach(b=>b.onclick=e=>{const box=e.target.closest('.dzbox');box.classList.add('hidden');box.previousElementSibling.classList.remove('hidden');});
+render();
+
+// Abschnitt 2: alle Konto-Zustände als statische Karten
+const names={guest:'Gast',pending:'Link empfangen',ready:'Angemeldet · synchron',choose:'Angemeldet · Spielstand wählen',device:'Angemeldet · neues Gerät',paused:'Angemeldet · pausiert'};
+const konto=$('#card [data-pane=konto]');
+for(const k of Object.keys(names)){
+  const box=document.createElement('div');
+  const signed=['ready','choose','device','paused'].includes(k);
+  box.innerHTML=`<p class="label">${names[k]}</p><div class="scene" style="padding:16px"><div class="cv" style="padding:12px 16px 14px">
+    <div class="pfhead" style="padding:8px 12px"><div class="ring" style="width:40px;height:40px;font-size:16px"><i>1</i><span class="badge ${signed?'':'out'}">✓</span></div><div class="meta"><div class="name" style="font-size:16px">Volker 🇩🇪</div><div class="xpbar"><i></i></div></div></div>
+    <div class="tabs" style="margin-bottom:8px"><span class="chip sm">Profil</span><span class="chip sm on">Konto</span></div>
+    ${konto.querySelector(`[data-st=${k}]`).innerHTML}
+    <div class="actions" style="margin-top:12px"><div class="left">${signed?'<button class="dz">Konto löschen</button>':''}</div><span class="btn primary">Schließen</span></div>
+  </div></div>`;
+  box.querySelectorAll('.hidden').forEach(e=>e.classList.remove('hidden'));
+  $('#states').appendChild(box);
+}
+
+// Abschnitt 3: Hochformat
+const phones=[
+ ['Profil-Tab · 2 Profile',`<div class="prow"><span class="lbl">Profile</span><span class="btn pchip on">👤 Volker</span><span class="btn pchip">👤 Mia</span><span class="btn pchip">+ Neu</span></div>
+  <div class="prow"><span class="lbl">Name</span><span class="inp" style="flex:1">Volker</span><span class="btn sq">🎲</span></div>
+  <div class="prow"><span class="lbl">Land</span><span class="inp sel" style="flex:1">🇩🇪 Deutschland</span></div>
+  <div class="actions"><div class="left"><span class="btn">Statistik &amp; Erfolge</span><button class="dz">Profil löschen</button></div><span class="btn primary">Schließen</span></div>`,'profil'],
+ ['Konto-Tab · Gast',`<p class="p">Du spielst als Gast. Dein Fortschritt liegt nur auf diesem Gerät.</p>
+  <div class="prow"><span class="lbl">E-Mail</span><span class="inp" style="flex:1;color:var(--mute)">name@beispiel.de</span></div>
+  <div class="prow"><span class="btn" style="width:100%;justify-content:center">Anmeldelink senden</span></div>
+  <p class="p mute">Ein Konto ist freiwillig. Es sichert Profile, Statistik und Erfolge und bringt sie auf andere Geräte.</p>
+  <div class="actions"><div class="left"></div><span class="btn primary">Schließen</span></div>`,'konto'],
+ ['Konto-Tab · angemeldet, Spielstand wählen',`<p class="p" style="word-break:break-all">Angemeldet als <b>hello@volkerotto.net</b></p>
+  <div class="status"><span class="dot w"></span><span class="t">Welcher Spielstand soll gelten?<small>Der andere bleibt als Backup.</small></span></div>
+  <div class="cands"><div class="cand"><b>Dieses Gerät</b><small>2 Profile · 14 Spiele · Level 1</small><span class="btn">Diesen nehmen</span></div><div class="cand"><b>Konto</b><small>1 Profil · 80 Spiele · Level 4</small><span class="btn primary">Diesen nehmen</span></div></div>
+  <div class="actions"><div class="left"><button class="dz">Konto löschen</button><span class="btn" style="margin-top:4px">Abmelden</span></div><span class="btn primary">Schließen</span></div>`,'konto']
+];
+for(const [t,body,on] of phones){
+  const box=document.createElement('div');
+  box.innerHTML=`<p class="label">${t}</p><div class="scene" style="padding:14px 10px;min-height:0"><div class="cv phone">
+   <div class="pfhead" style="padding:8px 12px;gap:10px"><div class="ring" style="width:40px;height:40px;font-size:16px"><i>1</i><span class="badge ${on==='konto'&&t.includes('angemeldet')?'':'out'}">✓</span></div><div class="meta"><div class="name" style="font-size:16px">Volker 🇩🇪</div><div class="xpbar"><i></i></div><div class="xpline" style="font-size:12px"><span>Level 1</span><span>noch <b>82 XP</b></span></div></div></div>
+   <div class="tabs" style="gap:6px;margin-bottom:8px"><span class="chip sm ${on==='profil'?'on':''}">Profil</span><span class="chip sm ${on==='konto'?'on':''}">Konto</span></div>
+   ${body}</div></div>`;
+  $('#phones').appendChild(box);
+}
+</script>
+</div></body></html>
