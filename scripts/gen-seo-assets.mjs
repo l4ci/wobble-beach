@@ -6,6 +6,7 @@
 // Run: node scripts/gen-seo-assets.mjs (output is committed; not part of the build).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
+import { build } from 'vite';
 import { BALL_DEFS, BALL_PANELS, BALL_TOP, logoWord } from '../src/ui/components/logo.ts';
 
 const INK = '#1d2340', SKY = '#5fc8ff', SAND = '#f4d58a';
@@ -46,12 +47,8 @@ const appIcon = (px) => page(`<div class="ic"><div class="sun"></div><div class=
 .logo.tight .w>*{margin:0 -.045em}`);
 
 // OG-Bild: bisherige Strandszene ohne den alten Schriftzug, darüber das Menü-Logo.
-const wobble = (x, y, s, fill) => `<g transform="translate(${x} ${y}) scale(${s})">
-<ellipse cx="0" cy="62" rx="52" ry="9" fill="rgba(0,0,0,.18)"/>
-<path d="M-48 40Q-52-30 0-44Q52-30 48 40Q0 62-48 40Z" fill="${fill}" stroke="${INK}" stroke-width="5"/>
-<circle cx="-17" cy="-6" r="13" fill="#fff" stroke="${INK}" stroke-width="4"/><circle cx="17" cy="-6" r="13" fill="#fff" stroke="${INK}" stroke-width="4"/>
-<circle cx="-14" cy="-4" r="5.5" fill="${INK}"/><circle cx="20" cy="-4" r="5.5" fill="${INK}"/>
-<path d="M-14 22q14 12 28 0" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/></g>`;
+const FIGURES = [{ x: 300, y: 500, scale: 2.4 }, { x: 900, y: 500, scale: 2.4 }];
+const figureShadow = (x, y) => `<ellipse cx="${x}" cy="${y + 4}" rx="100" ry="16" fill="rgba(0,0,0,.18)"/>`;
 const scene = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0">
 <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4fa8"/><stop offset="1" stop-color="#cfeeff"/></linearGradient>
 <radialGradient id="u"><stop offset="0" stop-color="#fff5c8"/><stop offset=".35" stop-color="#ffe182"/><stop offset="1" stop-color="#ffc878" stop-opacity="0"/></radialGradient></defs>
@@ -60,16 +57,22 @@ const scene = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
 <rect y="380" width="1200" height="40" fill="#3aa6d8"/><rect y="400" width="1200" height="230" fill="#f1d28a"/><rect y="400" width="1200" height="3" fill="rgba(255,255,255,.5)"/>
 <path d="M450 308H750M450 360H750" stroke="${INK}" stroke-width="3"/><path d="M450 308V360M750 308V360M500 308V360M550 308V360M600 308V360M650 308V360M700 308V360" stroke="${INK}" stroke-width="1.5"/>
 <rect x="442" y="300" width="16" height="200" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/><rect x="742" y="300" width="16" height="200" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/>
-${wobble(300, 470, 1.6, '#ffd34d')}${wobble(900, 470, 1.6, '#ff7a6b')}
+${FIGURES.map(f => figureShadow(f.x, f.y)).join('')}
 <text x="600" y="611" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-weight="700" font-size="36" fill="${INK}">Beach-Volleyball im Browser</text>
 </svg>`;
-const og = page(`<div class="og">${scene}<div class="logo" style="font-size:118px">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div></div>`, `
+const og = page(`<div class="og">${scene}<canvas id="fig" width="1200" height="630" style="position:absolute;inset:0"></canvas><div class="logo" style="font-size:118px">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div></div>`, `
 .og{position:relative;width:1200px;height:630px;overflow:hidden}
 .og .logo{position:absolute;left:0;right:0;top:22px;text-align:center;transform:rotate(-4deg)}`);
 
 // README-Logo: transparent, 2× für scharfe Darstellung; Rand für Kontur, Schatten und Neigung.
 const readme = page(`<div class="pad"><div class="logo" style="font-size:80px;transform:rotate(-4deg)">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div></div>`, `
 .pad{display:inline-block;padding:28px 30px 34px}`);
+
+// ---------- game renderer for the og figures ----------
+const figuresBundle = (await build({
+  configFile: false, logLevel: 'silent',
+  build: { write: false, minify: false, lib: { entry: 'scripts/og-figures.entry.ts', formats: ['iife'], name: 'ogFigures' } },
+})).flatMap(r => r.output).find(o => o.type === 'chunk').code;
 
 // ---------- render ----------
 const browser = await chromium.launch();
@@ -83,6 +86,7 @@ async function shot(html, w, h, out, opts = {}) {
   await p.goto('http://assets.local/');
   await p.evaluate(() => document.fonts.ready);
   if (!(await p.evaluate(() => document.fonts.check('80px "Luckiest Guy"')))) throw new Error('Luckiest Guy not loaded');
+  if (opts.figures) await p.evaluate(([code, spots]) => { (0, eval)(code); ogFigures.paintOgFigures(document.getElementById('fig'), spots); }, [figuresBundle, FIGURES]);
   const clip = opts.fit ? await p.locator(opts.fit).boundingBox() : undefined;
   writeFileSync(out, await p.screenshot({ omitBackground: true, ...(clip ? { clip } : {}) }));
   await p.close();
@@ -90,6 +94,6 @@ async function shot(html, w, h, out, opts = {}) {
 const svgPage = (px) => `<html><body style="margin:0;background:transparent">${favicon.replace('<svg ', `<svg width="${px}" height="${px}" `)}</body></html>`;
 await shot(svgPage(32), 32, 32, 'public/favicon-32.png');
 await shot(appIcon(180), 180, 180, 'public/apple-touch-icon.png');
-await shot(og, 1200, 630, 'public/og-image.png');
+await shot(og, 1200, 630, 'public/og-image.png', { figures: true });
 await shot(readme, 1000, 500, 'docs/brand/logo.png', { scale: 2, fit: '.pad' });
 await browser.close();
