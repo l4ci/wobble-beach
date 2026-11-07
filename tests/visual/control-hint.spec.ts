@@ -5,9 +5,31 @@ import { waitForBuildBoot } from './wait-for-state';
 
 test.use({ locale: 'de-DE' });
 
-async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHide = false, local = false) {
+type Input = 'pad' | 'tilt';
+
+async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHide = false, local = false, input?: Input) {
   const preset = { ...PRESETS[local ? 'twoPlayers' : 'player'] };
-  preset['bv.settings'] = JSON.stringify({ ...JSON.parse(preset['bv.settings']), touchJump: jump, touchFixed: fixed, touchAutoHide: autoHide });
+  const settings = { ...JSON.parse(preset['bv.settings']), touchJump: jump, touchFixed: fixed, touchAutoHide: autoHide };
+  // Real activation paths: a connected pad takes side 0 via the gamepad poll, tilt is the chosen device with a granted-style API.
+  if (input === 'tilt') {
+    settings.devs = ['tilt', 'arrows'];
+    settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['tilt'] }, recovery: {}, deleted: [] };
+    await page.addInitScript(() => {
+      class OrientationEvent extends Event { static async requestPermission() { return 'granted'; } }
+      Object.defineProperty(window, 'DeviceOrientationEvent', { configurable: true, value: OrientationEvent });
+    });
+  }
+  if (input === 'pad') {
+    settings.devs = ['gamepad', 'arrows'];
+    settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['gamepad'] }, recovery: {}, deleted: [] };
+  }
+  if (input === 'pad') await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{
+      index: 0, connected: true, id: 'Hint pad', mapping: 'standard', timestamp: 0,
+      axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    }] });
+  });
+  preset['bv.settings'] = JSON.stringify(settings);
   await page.addInitScript(preset => { Object.assign(window, { __preset: preset }); }, preset);
   await page.addInitScript({ path: join(import.meta.dirname, 'determinism.js') });
   if (local) await page.addInitScript(() => {
@@ -42,8 +64,20 @@ async function rect(page: Page, selector: string) {
   });
 }
 
+/** Bottom edge (viewport y) of the fixed-control anchor, resolved from the same custom property the real controls use. */
+async function anchorBottom(page: Page) {
+  return page.locator('#ctrlhint').evaluate(el => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;width:0;height:0;bottom:var(--touch-bottom)';
+    el.append(probe);
+    const y = probe.getBoundingClientRect().bottom;
+    probe.remove();
+    return y;
+  });
+}
+
 for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, true]) {
-  test(`fixed ${jump} hint matches controls, auto-hide ${autoHide} @mobile`, async ({ page }, info) => {
+  test(`fixed ${jump} hint matches controls, auto-hide ${autoHide} @mobile`, async ({ page }) => {
     await start(page, jump, true, autoHide);
     // Exercise native input through the visible hint; auto-hide controls acquire their fixed anchor on touch.
     const x = 85, y = page.viewportSize()!.height - 60;
@@ -51,8 +85,7 @@ for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, 
     await page.locator('canvas').first().dispatchEvent('pointerdown', { pointerId: 77, pointerType: 'touch', clientX: x, clientY: y, bubbles: true });
     await expect(page.locator('#stick')).toHaveClass(/active/);
     const actual = await rect(page, '#stick'), ghost = await rect(page, '.ghoststick');
-    await page.screenshot({ path: info.outputPath('control-hint.png') });
-    expect(ghost).toEqual(actual);
+      expect(ghost).toEqual(actual);
     await expect(page.locator('.ghoststick')).toBeVisible();
     if (jump === 'button') {
       // The jump decoration is deliberately hidden with auto-hide on; its CSS box remains the anchor contract.
@@ -108,6 +141,10 @@ test('floating touch hints keep their hint boxes @mobile', async ({ page }) => {
   await expect(page.locator('.ghoststick')).toBeVisible();
   await expect(page.locator('.ghostjump')).toBeVisible();
   const stick = await rect(page, '.ghoststick'), jump = await rect(page, '.ghostjump');
+  // Floating hints must not sit on the fixed-control anchor.
+  const anchor = await anchorBottom(page);
+  expect(stick.y + stick.height).toBeLessThan(anchor - 1);
+  expect(jump.y + jump.height).toBeLessThan(anchor - 1);
   expect(stick.x).toBeGreaterThanOrEqual(left.x);
   expect(stick.x + stick.width).toBeLessThanOrEqual(left.x + left.width);
   expect(jump.x).toBeGreaterThanOrEqual(right.x);
@@ -138,23 +175,39 @@ test('local two-player keeps one hint in each half with fixed setting on @mobile
   expect(viewport.height - (left.y + left.height)).toBeCloseTo(viewport.height * 0.22, 1);
 });
 
-test('fixed setting leaves keyboard hint placement unchanged @desktop', async ({ page }) => {
-  await start(page, 'button');
-  const before = await rect(page, '#hintL');
-  await page.locator('#ctrlhint').evaluate(el => el.classList.remove('fixedctl'));
-  expect(await rect(page, '#hintL')).toEqual(before);
+async function hintRects(page: Page) {
+  return { left: await rect(page, '#hintL'), right: await rect(page, '#hintR') };
+}
+
+// Same input environment with the fixed setting off is the reference: the setting must not move these hints.
+test('fixed setting leaves keyboard hint placement unchanged @desktop', async ({ page, context }) => {
+  // Every fixedctl rule sits inside (pointer:coarse), so this guards against a rule leaking out of that media query.
+  await start(page, 'button', true);
+  const fixed = await hintRects(page);
+  await expect(page.locator('#ctrlhint')).toHaveClass(/fixedctl/);
   await expect(page.locator('#hintL .kbonly')).toBeVisible();
   await expect(page.locator('.ghoststick')).toBeHidden();
+  const other = await context.newPage();
+  await start(other, 'button', false);
+  await expect(other.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
+  expect(fixed).toEqual(await hintRects(other));
+  // Not on the touch anchor: the hint box bottom is not the fixed-control bottom edge.
+  expect(fixed.left.y + fixed.left.height).not.toBeCloseTo(await anchorBottom(page), 1);
 });
 
-for (const input of ['pad', 'tilt']) test(`fixed setting leaves ${input} hint placement unchanged @mobile`, async ({ page }) => {
-  await start(page, 'stick');
-  // Isolate CSS mode precedence: input detection owns these classes independently of the touch layout.
-  await page.locator('#ctrlhint').evaluate((el, input) => el.classList.add(input), input);
-  const before = { left: await rect(page, '#hintL'), right: await rect(page, '#hintR') };
-  await page.locator('#ctrlhint').evaluate(el => el.classList.remove('fixedctl'));
-  expect({ left: await rect(page, '#hintL'), right: await rect(page, '#hintR') }).toEqual(before);
-  await expect(page.locator(`#hintL .${input === 'pad' ? 'padonly' : 'tiltonly'}`)).toBeVisible();
-  await expect(page.locator(`#hintR .${input === 'pad' ? 'padonly' : 'tiltonly'}`)).toBeVisible();
+for (const input of ['pad', 'tilt'] as const) test(`fixed setting leaves ${input} hint placement unchanged @mobile`, async ({ page, context }) => {
+  await start(page, 'stick', true, false, false, input);
+  await expect(page.locator('#ctrlhint')).toHaveClass(new RegExp(`\\b${input}\\b`));
+  await expect(page.locator('#ctrlhint')).toHaveClass(/fixedctl/);
+  const fixed = await hintRects(page);
+  const kind = input === 'pad' ? 'padonly' : 'tiltonly';
+  await expect(page.locator(`#hintL .${kind}`)).toBeVisible();
+  await expect(page.locator(`#hintR .${kind}`)).toBeVisible();
   await expect(page.locator('.ghoststick')).toBeHidden();
+  const other = await context.newPage();
+  await start(other, 'stick', false, false, false, input);
+  await expect(other.locator('#ctrlhint')).toHaveClass(new RegExp(`\\b${input}\\b`));
+  await expect(other.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
+  expect(fixed).toEqual(await hintRects(other));
+  expect(fixed.left.y + fixed.left.height).not.toBeCloseTo(await anchorBottom(page), 1);
 });
