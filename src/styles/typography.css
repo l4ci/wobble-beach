@@ -2,5 +2,5 @@
   .ptitle{font-family:"Luckiest Guy",Impact,sans-serif;font-size:44px;letter-spacing:1px;text-align:center;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:0 0 8px}
   .label{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
   .head,.ptitle,.label,.slot .sh{text-wrap:balance}
-  .helppanel,#toast .ts,#account-status,#account-delete-status,#account-save-status{text-wrap:pretty}
+  .helppanel,#toast .ts,#account-status,#account-delete-status{text-wrap:pretty}
   .match-score{text-align:right;font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}
