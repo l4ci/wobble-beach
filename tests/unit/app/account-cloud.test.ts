@@ -232,6 +232,12 @@ describe('223 account collection controller', () => {
     expect(s.log.find(x => x.path === '/devices')?.init).toMatchObject({ method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'other' } });
     expect(c.kv.get(KEYS.syncToken)).toBe('device'); expect(c.cloud.view.status).toBe('choose');
   });
+  it('reports a held guest save in the view', async () => {
+    const s = server(); const c = await client(s);
+    expect(c.cloud.view.guestHeld).toBe(false);
+    await c.cloud.hold();
+    expect(c.cloud.view.guestHeld).toBe(true);
+  });
   it('holds guest uploads on a pending email or uncertain authentication even without a collection scope', async () => {
     const s = server(); const c = await client(s); await c.cloud.hold(); await c.cloud.start();
     expect(c.start).not.toHaveBeenCalled(); expect(c.cloud.view.scope).toBeNull();

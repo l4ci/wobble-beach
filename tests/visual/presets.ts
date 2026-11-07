@@ -46,6 +46,16 @@ const withProfile = (mode: 'bot' | '2p' | 'bots' | 'tournament', p: object = pro
   'bv.activeProfile': profile.id,
 });
 
+/** Account save documents the Konto scenarios serve and seed (valid against the sync document codecs). */
+export const kontoDocs = (name: string, games: number, wins: number, xp: number) => [
+  { key: 'profile:p1', body: { id: 'p1', name, color: 'Orange', ball: 0, country: 'DE', device: 'tilt', inventory: ['plain'], skin: { id: 'plain', parts: [] } }, updatedAt: 1 },
+  { key: 'stats:p1', body: { games, wins, xp }, updatedAt: 1 },
+];
+const accountRoot = JSON.stringify({
+  version: 1, scope: 'acc1', epoch: 1, holdGuest: true, guestLinked: true, disabled: false,
+  accounts: { acc1: { collection: kontoDocs('Volker', 80, 41, 900), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: false, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
+});
+
 export const PRESETS: Record<string, Record<string, string>> = {
   empty: {},
   player: withProfile('bot'),
@@ -65,6 +75,10 @@ export const PRESETS: Record<string, Record<string, string>> = {
   /** Ball-Stil 13 (Donut) fest gewählt: Spiel zeichnet einen der 8 neuen Styles. */
   playerDonut: withProfile('bot', { ...profile, ball: 13 }, 13),
   /** Puristen-Modus an, Profil mit Skin, Gold und XP: nichts davon darf sichtbar sein (#81). */
+  /** A device that already has a cloud device token: signed-in Konto states reach the save endpoints. */
+  playerSynced: { ...withProfile('bot'), 'bv.sync.token': 'device-token' },
+  /** Already linked to the account acc1: the Konto tab opens in the synced state. */
+  playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
   /** Gastnamen, die im HUD zweizeilig umbrechen (#152). */

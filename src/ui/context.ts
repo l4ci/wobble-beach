@@ -255,6 +255,8 @@ export interface AccountSaveSnapshot extends AccountSaveCandidateSummary { reado
 export interface AccountSaveCandidateSummary { readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
 export interface AccountSaveView {
   readonly scope: string | null; readonly epoch: number; readonly busy: boolean;
+  /** The original guest save is held back; with a session the player can explicitly play it again. */
+  readonly guestHeld: boolean;
   readonly status: 'disabled' | 'signed-out' | 'choose' | 'conflict' | 'ready' | 'pending' | 'paused' | 'device-bound' | 'rate-limited' | 'error' | 'local-error';
   readonly candidates: readonly AccountSaveCandidate[];
   readonly snapshots: readonly AccountSaveSnapshot[];

@@ -49,6 +49,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
   try { if (repo.root().disabled) status = 'disabled'; } catch { status = 'local-error'; }
   const view: AccountSaveView = {
     get scope() { return repo.scope; }, get epoch() { return repo.epoch; }, get busy() { return busy; },
+    get guestHeld() { try { return repo.root().holdGuest; } catch { return false; } },
     get status() { return status; }, get candidates() { return candidates; }, get snapshots() { return snapshots; },
   };
   function changed(): void { d.changed(); }

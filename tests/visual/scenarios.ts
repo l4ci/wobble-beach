@@ -1,9 +1,9 @@
 import { openReplayFixture, openReplayListFixture } from './replay-viewer-helpers';
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
 import type { SeasonId } from '../../src/data/seasons';
 import { SCORE_FX_FRAMES } from '../../src/game/hud-state';
-import { PRESETS } from './presets';
+import { PRESETS, kontoDocs } from './presets';
 
 declare global {
   interface Window {
@@ -27,6 +27,8 @@ export interface Scenario {
   locale?: string;
   /** Run against the build with the account API (`dist-cloud`); API calls answer as a guest. */
   cloud?: boolean;
+  /** Per-state API answers, registered after the default guest reply (later routes win). */
+  routes?(context: BrowserContext): Promise<void>;
   /** With `cloud`: `/api/account` answers with a signed-in session instead of 401. */
   signedIn?: boolean;
   run(page: Page): Promise<void>;
@@ -139,6 +141,44 @@ const openAccountTab = async (page: Page) => {
   await page.addStyleTag({ content: '#toast{visibility:hidden}' });
   await tick(page, 1);
 };
+/** Konto tab states behind a signed-in session; each answers the account API the way the state needs. */
+type KontoApi = 'choose' | 'ready' | 'error' | 'device';
+const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
+const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
+  await context.route('**/api/**', (route) => {
+    const request = route.request(), path = new URL(request.url()).pathname;
+    if (path === '/api/account') return route.fulfill({ json: KONTO_SESSION });
+    if (path === '/api/v3/account/saves' && request.method() === 'GET') {
+      if (state === 'error') return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 } } });
+    }
+    if (path === '/api/v3/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
+    return route.fulfill({ status: 401, json: {} });
+  });
+};
+/** The Konto tab after the status line settled on the text of the state. */
+const openKonto = (text: RegExp, then?: (page: Page) => Promise<void>) => async (page: Page) => {
+  await openAccountTab(page);
+  await expect(page.locator('#account-status')).toContainText(text);
+  await then?.(page);
+  await tick(page, 1);
+};
+const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi; run: (page: Page) => Promise<void> }[] = [
+  // An email link arriving in the URL fragment opens the Konto tab and waits for the user's confirmation.
+  { name: 'pending', preset: 'player', run: async (page) => {
+    await page.evaluate(() => { location.hash = 'account-token=link-token'; });
+    await tick(page, 2);
+    await expect(page.locator('#pf-account')).toBeVisible();
+    await expect(page.locator('#account-status')).toContainText('Anmeldelink empfangen');
+    await page.addStyleTag({ content: '#toast{visibility:hidden}' });
+    await tick(page, 1);
+  } },
+  { name: 'ready', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/) },
+  { name: 'choose', preset: 'playerSynced', api: 'choose', run: openKonto(/Welcher Spielstand soll gelten/) },
+  { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
+  // The sync request fails: the line turns red and offers the one retry (a real paused state needs a second tab).
+  { name: 'error', preset: 'playerSynced', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/) },
+];
 /** The stats screen, opened from the profile on the requested chip. */
 const openStats = async (page: Page, tab: 'stats' | 'ach') => {
   await openProfileTab(page);
@@ -280,6 +320,10 @@ export const SCENARIOS: Scenario[] = [
   } },
   { name: 'profile-account', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
   { name: 'profile-account-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, run: openAccountTab },
+  ...KONTO_STATES.flatMap((k): Scenario[] => (['desktop', 'mobile'] as const).map((viewport) => ({
+    name: `profile-account-${k.name}${viewport === 'mobile' ? '-mobile' : ''}`, preset: k.preset, viewport, compare: 'ref', cloud: true,
+    ...(k.api ? { routes: kontoApi(k.api) } : {}), run: k.run,
+  }))),
   // 'ach' overflowed 800px and was clipped; now fits (#55)
   ...(['stats', 'ach'] as const).map((tab): Scenario => ({ name: `stats-${tab}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, tab) })),
   // The player overlay and the stats screen at the compact landscape and portrait sizes of the header scenarios.

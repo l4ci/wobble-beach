@@ -58,8 +58,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
       // A fragment-only confirmation changes the existing page's session.
       await page.evaluate(() => { location.hash = 'account-token=test-link'; });
-      await expect(page.locator('#account-confirm')).toBeVisible();
-      await page.click('#account-confirm');
+      await expect(page.locator('[data-action="confirm"]')).toBeVisible();
+      await page.click('[data-action="confirm"]');
       // Assert while Account is still open, before Back can trigger a menu render.
       await expect(button).toHaveClass(/account-signed-in/);
       await expect(button).toHaveAttribute('aria-label', loggedInLabel);
