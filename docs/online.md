@@ -18,7 +18,7 @@ Solange bestätigt noch kein Punkt gefallen ist, endet die Wartezeit nach 15 Sek
 
 Im laufenden Online-Match zählt pro Spieler die Zeit ohne bewusste Eingabe. Gezählt wird nur Zeit, in der Spiel und Eingaben wirklich fließen; Pausen, Verbindungsprobleme, ausbleibende Gegnereingaben, Ladehänger und Sprünge der Uhr zählen nicht. Bewegung, Sprung und neue Touch-Ziele setzen die Zeit zurück; Rauschen eines Sticks oder Neigungssensors nicht.
 
-Eine Pause beider Seiten hält die Uhr an; eine bereits sichtbare Warnung bleibt bestehen und läuft nach der Pause mit der bisherigen Zeit weiter.
+Eine Pause einer der beiden Seiten hält die Uhr an; eine bereits sichtbare Warnung bleibt bestehen und läuft nach der Pause mit der bisherigen Zeit weiter.
 
 Nach 15 Sekunden zeigen beide Seiten eine Warnung mit stillem Countdown; das Spiel läuft weiter. Jede bewusste Eingabe nimmt die Warnung zurück. Nach weiteren 15 Sekunden (insgesamt 30) einigen sich beide Peers auf einen künftigen Abschlusstick, lesen dort den Stand und beenden das Match nur bei übereinstimmendem Ergebnis. Ein früherer Naturtreffer oder Pausenabbruch hat Vorrang.
 
