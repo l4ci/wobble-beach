@@ -112,6 +112,26 @@ describe('anonymous failure reporting', () => {
     t.svc.leave(); await flush(); expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([400, 404, 429, 204, 500])('an API answering HTTP %i is a harmless no-op (a pre-TURN API rejects the iceServers field with 400 invalid-report)', async status => {
+    const body = vi.fn(() => { throw new Error('body must not be read'); });
+    vi.mocked(fetch).mockResolvedValue({ ok: status < 300, status, json: body, text: body } as unknown as Response);
+    const logs = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn')];
+    try {
+      const t = setup(); t.svc.join('ABCD');
+      t.reject(new ConnectError('ice-failed', { ...diagnostics, local: [...diagnostics.local], remote: [...diagnostics.remote] })); await flush();
+      expect(emittedReport()).toHaveProperty('iceServers');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(body).not.toHaveBeenCalled();
+      for (const log of logs) expect(log).not.toHaveBeenCalled();
+      expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'no-direct' });
+      t.svc.leave(); t.svc.join('EFGH');
+      expect(t.attempts).toHaveLength(2);
+      expect(t.app.session.online.conn.phase).not.toBe('failed');
+      t.svc.leave();
+    } finally { logs.forEach(log => log.mockRestore()); }
+  });
+
   it.each(['reject', 'throw', 'pending'] as const)('a %s in reporting cannot delay or replace the player failure', async mode => {
     vi.mocked(fetch).mockImplementation(() => {
       if (mode === 'throw') throw new Error('blocked');

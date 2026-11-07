@@ -73,7 +73,7 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
    chmod 600 deploy/.env
    ```
 
-   Einen bestehenden `TURN_SECRET`-Eintrag vorher entfernen. API und coturn beziehen dasselbe Secret aus dieser Datei. Es gehört weder ins Repository noch in `VITE_`-Variablen oder einen Client-Build. `docker compose config` nie ohne `--quiet` oder `--services` weitergeben: die expandierte Konfiguration enthält Secrets.
+   Einen bestehenden `TURN_SECRET`-Eintrag vorher entfernen. Die API startet nicht, wenn `TURN_SECRET` gesetzt ist, aber kürzer als 32 Hex-Zeichen oder nicht hexadezimal (`openssl rand -hex 32` erfüllt das). API und coturn beziehen dasselbe Secret aus dieser Datei. Es gehört weder ins Repository noch in `VITE_`-Variablen oder einen Client-Build. `docker compose config` nie ohne `--quiet` oder `--services` weitergeben: die expandierte Konfiguration enthält Secrets.
 
 2. In der Firewall **3478/UDP**, **3478/TCP** und **49160–49200/UDP** öffnen; coturn läuft im Host-Netz (`network_mode: host`) und bindet diese Ports direkt auf der in `TURN_EXTERNAL_IP` genannten öffentlichen IPv4; Docker veröffentlicht keine Ports. So bleibt die Peer-Adresse eines zweiten Relay-Teilnehmers auf demselben Server öffentlich und fällt nicht in die gesperrten privaten Bereiche. Damit kann ein Relay-Peer auch andere UDP-Dienste auf Eves öffentlicher IPv4 erreichen; dort lauscht außer coturn kein UDP-Dienst, und das muss so bleiben (`ss -lun` auf Eve prüfen). Caddy verarbeitet weiterhin nur HTTP/WebSocket auf 80/443. Das bestehende Repository-Snippet `deploy/caddy/wobble-beach.fun.caddy` leitet `/api/ice` bereits als `/ice` zur API; keine zusätzliche Caddy-Route und kein TURN-Proxy sind nötig. TURN über TLS/443 ist hier nicht eingerichtet.
 
