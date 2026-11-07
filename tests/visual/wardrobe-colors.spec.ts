@@ -125,7 +125,9 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect(tile(page, 'Pink')).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(async () => (await stored(page)).color).toBe('Pink');
         await page.reload();
-        await openColours(page);
+        // The reload restores the open wardrobe from the URL, so only the category needs selecting.
+        await expect(page.locator('#m-inventory')).toBeVisible();
+        await act(page, '[data-cat="color"]');
         await expect(page.locator('#inv-gold')).toHaveText('0');
         await expect(tile(page, 'Pink')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Pink').locator('.inv-lock')).toHaveCount(0);

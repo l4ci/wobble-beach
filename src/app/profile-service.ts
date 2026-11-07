@@ -122,7 +122,7 @@ export function setProfileName(name: string): void {
   editProfile(p => { p.name = name; }, () => { if (S.mode !== '2p') applyProfileToPlayer1(); });
 }
 export function setProfileColor(color: Profile['color']): void {
-  editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); });
+  editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); refreshProfileButton(); });   // the wardrobe sets colours too, outside the editor's close refresh
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {

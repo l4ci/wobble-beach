@@ -29,13 +29,19 @@ test('both bots roll their color at match start @desktop @mobile', async ({ page
 
 test('human profile and guest color pickers remain usable after bot setup @desktop @mobile', async ({ page, isMobile }) => {
   const activate = (target: Locator) => isMobile ? target.tap() : target.click();
+  // The profile colour is chosen in the wardrobe Colour category (the editor row was removed).
   await page.locator('#m-back').click();
   await page.locator('.modebtn[data-mode="bot"]').click();
-  await page.locator('#pf-edit1').click();
-  const red = page.locator('#pf-color button[title="Rot"]');
+  await page.locator('#m-back').click();
+  await page.locator('#m-sub-back').click();
+  await activate(page.locator('#m-inv1'));
+  await activate(page.locator('[data-cat="color"]'));
+  const red = page.locator('.inv-main[data-part="Rot"]');
   await activate(red);
-  await expect(red).toHaveClass(/\bon\b/);
-  await page.locator('#pf-back').click();
+  await expect(red).toHaveAttribute('aria-pressed', 'true');
+  await activate(page.locator('#inv-back'));
+  await page.locator('#m-playbig').click();
+  await page.locator('.modebtn[data-mode="bot"]').click();
   await expect(page.locator('#m-vs i')).toHaveCSS('color', 'rgb(230, 57, 70)');
   // Local play is available on a touch device with a connected mouse, as in the setup scenarios.
   await page.evaluate(() => {
