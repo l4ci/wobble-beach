@@ -41,10 +41,53 @@ export const finishAnimations = (page: Page) =>
     }
   });
 
+/** Header flow coverage at the same three sizes, with real rendered screen content. */
+const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 'tournament'] as const).flatMap(screen =>
+  (screen === 'bot' || screen === '2p' || screen === 'tournament'
+    ? ['desktop', 'compact', 'portrait', 'short'] as const : ['desktop', 'compact', 'portrait'] as const).map(layout => ({
+    name: `header-${screen}-${layout}`, preset: screen === '2p' ? 'twoPlayers' : 'player',
+    viewport: layout === 'portrait' ? 'mobile' : 'desktop', compare: 'ref',
+    run: async (page: Page) => {
+      // Navigate before shrinking: WebKit's automatic offscreen click scrolling needs a live rAF clock.
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+      // Hold the signaling connection before a response so the room's waiting state is stable.
+      if (screen === 'room') {
+        await page.route('**/api/ice', route => route.fulfill({ json: { iceServers: [] } }));
+        await page.routeWebSocket(/.*/, () => {});
+      }
+      if (screen === 'modes') await openModes(page);
+      else await openSetup(page, screen === 'room' ? 'online' : screen);
+      if (screen === 'room') await click(page, '#ol-quick');
+      await page.setViewportSize(layout === 'desktop' ? { width: 1280, height: 800 }
+        : layout === 'compact' ? { width: 844, height: 390 } : layout === 'short' ? { width: 844, height: 240 } : { width: 390, height: 844 });
+      await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+      if (layout === 'short') {
+        // Show the actual usable options after scrolling the title above the clip edge.
+        await page.evaluate(() => document.fonts.ready);
+        await finishAnimations(page);
+        const root = page.locator(screen === 'tournament' ? '#m-tour' : '#m-step2');
+        await root.locator('.setup button:visible:enabled').first().evaluate(el => {
+          const area = el.closest<HTMLElement>('.setup-flow')!;
+          area.scrollTop += (el.closest('.row') ?? el).getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
+        });
+      }
+      await page.mouse.move(0, 0);
+      await page.addStyleTag({ content: '#m-sub .modebtn{opacity:1;transform:none}' });
+      await tick(page, 1);
+    },
+  })));
+
 const click = async (page: Page, sel: string) => {
   await page.locator(sel).waitFor();
   await finishAnimations(page);
   await page.locator(sel).click();
+};
+
+const settleMenuScene = async (page: Page) => {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await finishAnimations(page);
+  await tick(page, 25);
 };
 
 const openModes = async (page: Page) => {
@@ -140,6 +183,7 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 ];
 
 export const SCENARIOS: Scenario[] = [
+  ...headerScenarios,
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'desktop' ? 'replay-viewer' : 'replay-viewer-mobile', preset: 'player', viewport, compare: 'ref',
     async run(page) {
@@ -151,13 +195,13 @@ export const SCENARIOS: Scenario[] = [
     },
   })),
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
-  { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: async () => {} },
-  { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: async () => {} },
+  { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'profile-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
-  { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: async () => {} },
+  { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'profile-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
   // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
-  { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async () => {} },
+  { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
   { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
   { name: 'profile-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openProfileTab(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
@@ -211,7 +255,7 @@ export const SCENARIOS: Scenario[] = [
     preset: 'playerDonut',
     viewport: 'desktop',
     compare: 'ref',
-    run: async (page) => { await click(page, '#m-inv1'); await tick(page, 25); await click(page, '[data-cat="ball"]'); await tick(page, 2); },
+    run: async (page) => { await click(page, '#m-inv1'); await settleMenuScene(page); await click(page, '[data-cat="ball"]'); await tick(page, 2); },
   },
   {
     name: 'play-ball-donut',
@@ -346,6 +390,26 @@ export const SCENARIOS: Scenario[] = [
         expect(g.y + top).toBeGreaterThanOrEqual(type === 'santa' ? 50 : 520);
         expect(g.y + bottom).toBeLessThanOrEqual(type === 'santa' ? 260 : 600);
       }
+    },
+  },
+  {
+    name: 'canvas-play-seal-awake-walk', preset: 'twoPlayersGimmicks', viewport: 'desktop', compare: 'ref',
+    run: async (page) => {
+      await startMatch(page, '2p');
+      await tick(page, 100);
+      await page.evaluate(() => {
+        window.__wbDebug!.setGimmicks([
+          { type: 'seal', dir: 1, t: 2400, x: 200, y: 580, snort: 0, done: false },
+          { type: 'seal', dir: -1, t: 2400, x: 600, y: 580, snort: 0, done: false },
+        ]);
+        document.getElementById('ctrlhint')?.remove();
+      });
+      await tick(page, 20);
+      const seals = await page.evaluate(() => window.__wbDebug!.gimmicks());
+      expect(seals).toHaveLength(2);
+      expect(seals[0]!.t).toBeGreaterThan(2400);
+      expect(seals[0]!.x).toBeGreaterThan(200);
+      expect(seals[1]!.x).toBeLessThan(600);
     },
   },
   // Nacht-Gimmicks (Issue #167): Fledermäuse am Himmel, Igel am Sand
@@ -542,29 +606,54 @@ export const SCENARIOS: Scenario[] = [
     name: viewport === 'mobile' ? 'inventory-mobile' : 'inventory', preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 25);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
+      await settleMenuScene(page);   // Kamera-Tween (350 ms = 21 Ticks) abwarten
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: viewport === 'mobile' ? 'inventory-hats-mobile' : 'inventory-hats', preset: 'playerHats', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 25);
+      await settleMenuScene(page);
     },
   })),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
     name: `inventory-body-${viewport}`, preset: 'playerInventory', viewport, compare: 'ref',
     run: async (page) => {
       await click(page, '#m-inv1');
-      await tick(page, 25);
+      await settleMenuScene(page);
       await click(page, '[data-cat="body"]');
-      await tick(page, 25);
+      await settleMenuScene(page);
       await click(page, '.inv-main[data-part="vampirecape"]');
       await tick(page, 2);
     },
   })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `inventory-ball-preview-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    run: async page => {
+      await click(page, '#m-inv1'); await settleMenuScene(page);
+      await click(page, '[data-cat="ball"]');
+      await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
+    },
+  })),
+  { name: 'inventory-compact-landscape', preset: 'playerHats', viewport: 'desktop', compare: 'ref', run: async page => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await click(page, '#m-inv1'); await settleMenuScene(page);
+    await click(page, '[data-cat="ball"]');
+    await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
+  } },
+  { name: 'main-menu-small-portrait', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
+  } },
+  { name: 'main-menu-compact-landscape', preset: 'playerDonut', viewport: 'desktop', compare: 'ref', run: async page => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
+    await settleMenuScene(page);
+  } },
   { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
   { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
-  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: async () => {} },
+  { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];

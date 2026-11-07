@@ -21,11 +21,14 @@ Formel: `XP = Punkte · XP je Punkt + Schmetterbälle · XP je Schmetterball + X
 
 | Quelle | Gold |
 | --- | --- |
-| je gewonnenem Satz | 20 |
+| je eigenem Punkt (pro Satz maximal 15, Turbo 10) | 1 |
+| je gewonnenem Satz (beide Seiten) | 5 |
+| Matchsieg | 10 |
 | Turniersieg (Platz 1) | 60 |
-| Serienbonus (Anteil eines Einzelsieg-Golds, wenn mehr als ein Satz gewonnen wurde) | 0.5 |
 
-Bei gleichem Bot-Faktor zahlt ein regulärer Best-of-3-Sieg 50 Gold, ein Best-of-5-Sieg 70 Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die gutgeschriebene Summe auch online; der Serienbonus ist darin enthalten.
+Gold = eigene Punkte (je Satz bis zum Standardziel: 15, Turbo 10) × 1 + 5 je gewonnenem Satz + 10 bei Matchsieg, danach mal Bot-Faktor und gerundet. Auch die verlierende Seite erhält Punkte- und Satzgold. Ein regulärer Best-of-3-Sieg mit 15:0-Sätzen zahlt 50 Gold, ein Best-of-5-Sieg mit 15:0-Sätzen 70 Gold (jeweils vor dem Faktor). Die Ergebnisanzeige zeigt die Teile vor Faktor und Siegesserie sowie die gutgeschriebene Summe auch online.
+
+Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.
 
 ## Bot-Faktoren
 

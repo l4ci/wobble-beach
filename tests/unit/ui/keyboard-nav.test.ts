@@ -11,8 +11,8 @@ function setup() {
     closest: () => null, getBoundingClientRect: () => bounds(left, top), click: vi.fn(), scrollIntoView() {},
     focus() { doc.activeElement = this; },
   });
-  const primary = element('primary', 200, 200), gear = element('settings-button', 300, 20);
-  const view = { id: 'screen', contains: (el: unknown) => el === primary, querySelectorAll: () => [primary] };
+  const primary = element('primary', 200, 200), tile = element('tile', 200, 280), gear = element('settings-button', 300, 20);
+  const view = { id: 'screen', contains: (el: unknown) => el === primary || el === tile, querySelectorAll: () => [primary, tile] };
   const toolbar = { contains: (el: unknown) => el === gear, querySelectorAll: () => [gear] };
   const nodes: Record<string, unknown> = { screen: view, primary, 'app-controls': toolbar };
   doc.activeElement = gear; vi.stubGlobal('document', doc);
@@ -20,7 +20,7 @@ function setup() {
   const router = new ScreenRouter(); router.register({ id: 'screen', group: 'menu', primary: 'primary' }, { hidden: false });
   let keyboardMode = false;
   const menu = { classList: { contains: () => keyboardMode, add() { keyboardMode = true; } } } as unknown as HTMLElement;
-  return { primary, gear, keyboard: createMenuKeyboard(menu, router) };
+  return { primary, tile, gear, router, nodes, keyboard: createMenuKeyboard(menu, router) };
 }
 
 it.each(['Enter', 'Space'])('keeps native %s activation on the shared gear', code => {
@@ -46,4 +46,52 @@ it('preserves restored toolbar focus across delayed keyboard refocus', () => {
   t.keyboard.kbRefocus();
   vi.advanceTimersByTime(31);
   expect(document.activeElement).toBe(t.gear);
+});
+
+it('preserves restored tile focus after native Enter stays on the same screen', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
+  t.tile.focus();
+  t.keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
+  // The native click restores its initiating tile focus.
+  t.tile.focus();
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.tile);
+});
+
+it('still focuses the primary for direct keyboard refocus', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
+  t.tile.focus();
+  t.keyboard.kbRefocus();
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.primary);
+});
+
+it('focuses the new screen primary after native Enter changes screen', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
+  t.tile.focus();
+  t.keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
+  const next = { id: 'next', querySelectorAll: () => [t.gear] };
+  t.nodes.next = next;
+  t.router.register({ id: 'next', group: 'menu', primary: 'settings-button' }, { hidden: true });
+  t.nodes['settings-button'] = t.gear;
+  t.router.show('next');
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.gear);
+});
+
+it('falls back to the primary when native Enter leaves a disabled control focused', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
+  t.tile.focus();
+  t.keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
+  t.tile.disabled = true;
+  vi.advanceTimersByTime(31);
+  expect(document.activeElement).toBe(t.primary);
 });

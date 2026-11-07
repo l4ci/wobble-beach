@@ -23,7 +23,7 @@ export function streakTenths(count: number): number { return 10 + (count < 2 ? 0
 
 export interface StreakAward { award: Award; count: number; tenths: number; extraXp: number; extraGold: number }
 
-/** Final award of a won eligible match: the base (difficulty and series bonus already inside) plus the rounded streak extra. */
+/** Final award of a won eligible match: the base (difficulty, points and set/match extras already inside) plus the rounded streak extra. */
 export function streakAward(base: Award, count: number): StreakAward {
   const tenths = streakTenths(count), bonus = tenths - 10;
   const extraXp = Math.round(base.xp * bonus / 10), extraGold = Math.round(base.gold * bonus / 10);

@@ -260,7 +260,14 @@ test.describe('online duel in the app', () => {
     test(`346 pause note clears the pause menu, one or both paused (${label})`, async ({ browser }) => {
       const [a, b] = await pauseMatch(browser, 'code');
       for (const p of [a.page, b.page]) await p.setViewportSize({ width: w, height: h });
-      await advanceBoth([a.page, b.page], 32, 16); // apply the viewport rAF before targeting its controls
+      // Native resize delivery can follow a fixed fake-clock advance. Wait for
+      // the app's actual viewport before targeting its fixed-position controls.
+      await driveUntil([a.page, b.page], async () => (await Promise.all([a.page, b.page].map(p =>
+        p.evaluate(({ width, height }) => {
+          const body = document.body.getBoundingClientRect();
+          const canvas = document.querySelector<HTMLCanvasElement>('#c')!.getBoundingClientRect();
+          return [body, canvas].every(r => Math.abs(r.width - width) < 1 && Math.abs(r.height - height) < 1);
+        }, { width: w, height: h })))).every(Boolean));
       await a.page.click('#settings-button');
       await shown(a.page, '#m-settings');
       await a.page.click('#m-settings-back');
@@ -954,7 +961,8 @@ test.describe('online duel in the app', () => {
       expect(ra.wins + ra.losses).toBe(1);
       const rewards = await Promise.all([storedResult(a.page), storedResult(b.page)]);
       expect(rewards.every(r => r.xp > 0)).toBe(true);
-      expect(rewards[0].gold + rewards[1].gold).toBe(20);
+      // Standard 15:0: 15 points + 5 for the won set + 10 for the match.
+      expect(rewards[0].gold + rewards[1].gold).toBe(30);
       for (const p of [a.page, b.page]) await expect(p.locator('#oe-rewards')).toBeHidden();
 
       await a.page.click('#oe-rematch');

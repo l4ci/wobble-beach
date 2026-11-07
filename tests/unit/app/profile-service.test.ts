@@ -345,8 +345,8 @@ describe('online statistics count the played rules, not the local settings', () 
     S.coopProf = [mine.id, null];
     S.match.score = [15, 9]; S.match.sets = [1, 0]; S.match.setScores = [[15, 9]];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 20, wins: 1 });
-    expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 20 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 110, gold: 30, wins: 1 });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 110, gold: 30 });
     S.custom.on = false; S.mode = 'bot';
   });
 
@@ -723,7 +723,7 @@ describe('297 win-streak reward multiplier', () => {
   beforeEach(() => { vi.useFakeTimers(); S.custom.on = false; S.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...CUSTOM_DEFAULT, on: false } }; });
   afterEach(() => { S.mode = 'bot'; S.online.rules.custom.on = false; });
   const mk = (name = 'Streak') => createProfile({ name, color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-  /** One finished single-set game, 15:9 for side 0 (bot level 1 pays 110 XP / 20 gold for the win). A new match identity per call, like `newGame`. */
+  /** One finished single-set game, 15:9 for side 0 (bot level 1 pays 110 XP / 30 gold for the win). A new match identity per call, like `newGame`. */
   const play = (winner: 0 | 1, mode: typeof S.mode = 'bot') => {
     S.mode = mode; S.level = 1; S.setsMode = 1; S.online.side = 0; S.matchIdentity++;
     S.match.score = winner === 0 ? [15, 9] : [9, 15]; S.match.sets = winner === 0 ? [1, 0] : [0, 1]; S.match.setScores = [S.match.score.slice() as [number, number]];
@@ -731,16 +731,16 @@ describe('297 win-streak reward multiplier', () => {
   };
 
   it('counts consecutive wins, pays the exact multiplier on top of the base and keeps the count above ten', async () => {
-    const p = mk(); const expected = [[1, 10, 0, 0], [2, 12, 22, 4], [3, 13, 33, 6], [9, 19, 99, 18], [10, 20, 110, 20], [11, 20, 110, 20]] as const;
+    const p = mk(); const expected = [[1, 10, 0, 0], [2, 12, 22, 6], [3, 13, 33, 9], [9, 19, 99, 27], [10, 20, 110, 30], [11, 20, 110, 30]] as const;
     let at = 0, xp = 0, gold = 0;
     for (let n = 1; n <= 11; n++) {
       play(0);
       const e = expected.find(x => x[0] === n);
       const b = n < 2 ? 0 : Math.min(n, 10);
-      xp += 110 + Math.round(110 * b / 10); gold += 20 + Math.round(20 * b / 10);
+      xp += 110 + Math.round(110 * b / 10); gold += 30 + Math.round(30 * b / 10);
       if (e) {
         const v = S.lastAwards[0]!;
-        expect(v).toMatchObject({ streakCount: n, streakTenths: e[1], xp: 110 + e[2], gold: 20 + e[3] });
+        expect(v).toMatchObject({ streakCount: n, streakTenths: e[1], xp: 110 + e[2], gold: 30 + e[3] });
         expect(v.streakExtraXp ?? 0).toBe(e[2]); expect(v.streakExtraGold ?? 0).toBe(e[3]);
         at = n;
       }
@@ -758,6 +758,8 @@ describe('297 win-streak reward multiplier', () => {
     play(1, 'online');
     expect(S.stats[p.id].rewardStreak).toBe(0);
     expect(S.lastAwards[0]!.streakCount).toBeUndefined(); expect(S.lastAwards[0]!.streakExtraXp).toBeUndefined();
+    expect(S.lastAwards[0]).toMatchObject({ gold: 9, goldPoints: 9, goldSets: 0, goldGame: 0 });
+    expect(S.lastAwards[0]!.streakExtraGold).toBeUndefined();
     play(0);
     expect(S.stats[p.id].rewardStreak).toBe(1);
   });
@@ -820,6 +822,28 @@ describe('297 win-streak reward multiplier', () => {
     setLang('en'); mk(); play(0); const first = cardHtml(S.lastAwards[0]!, levelSegments(S.lastAwards[0]!.xpBefore, S.lastAwards[0]!.xpAfter));
     expect(first).toContain('Streak ×1'); expect(first).toContain('×1.0'); expect(first).not.toContain('Streak bonus');
     play(0); const second = cardHtml(S.lastAwards[0]!, levelSegments(S.lastAwards[0]!.xpBefore, S.lastAwards[0]!.xpAfter));
-    expect(second).toContain('Streak ×2'); expect(second).toContain('×1.2'); expect(second).toContain('+22 XP'); expect(second).toContain('+4 gold'); setLang('de');
+    expect(second).toContain('Streak ×2'); expect(second).toContain('×1.2'); expect(second).toContain('+22 XP'); expect(second).toContain('+6 gold'); setLang('de');
+  });
+});
+
+
+describe('432 standard point cap through the profile service', () => {
+  beforeEach(() => { vi.useFakeTimers(); S.custom = { ...CUSTOM_DEFAULT, on: false }; S.turbo = false; S.coopProf = [null, null]; });
+  afterEach(() => { S.custom.on = false; S.turbo = false; });
+  it.each([
+    { mode: 'bot', turbo: false, score: [17, 15], gold: 30, points: 15, xp: 114 },
+    { mode: 'bot', turbo: true, score: [12, 10], gold: 25, points: 10, xp: 104 },
+    { mode: '2p', turbo: false, score: [50, 40], gold: 30, points: 15, xp: 180 },
+    { mode: 'online', turbo: true, score: [12, 10], gold: 25, points: 10, xp: 104 },
+  ] as const)('$mode turbo=$turbo caps gold, preserves saved savings and real-point XP', async ({ mode, turbo, score, gold, points, xp }) => {
+    const p = createProfile({ name: 'Cap', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = mode; S.level = 1; S.turbo = mode === 'online' ? !turbo : turbo;
+    S.online.side = 0; S.online.rules = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false } };
+    S.coopProf = [p.id, null]; S.custom = { ...CUSTOM_DEFAULT, on: mode === '2p', points: 50 };
+    Object.assign(S.stats[p.id], { gold: 1234, xp: 500 });
+    S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = [[...score]];
+    recordProfileGame(0, { ...ST, smashes: [0, 0] });
+    expect(await repo.loadStats(p.id)).toMatchObject({ gold: 1234 + gold, xp: 500 + xp });
+    expect(S.lastAwards[0]).toMatchObject({ gold, xp, goldPoints: points, goldSets: 5, goldGame: 10, goldFactor: 1 });
   });
 });

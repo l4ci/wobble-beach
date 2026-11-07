@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCameraState, resetCamera, retargetWardrobe, setCameraTarget, stepCamera, wardrobeTarget, WARDROBE_ANCHOR, type Camera } from '../../../src/game/camera';
+import { createCameraState, resetCamera, retargetWardrobe, setCameraTarget, stepCamera, wardrobeTarget, type Camera } from '../../../src/game/camera';
 
 const A: Camera = { x: 200, y: 407, zoom: 1, ax: 0.3, ay: 0.7 };
 const B: Camera = { x: 200, y: 407, zoom: 3, ax: 0.27, ay: 0.4 };
@@ -42,8 +42,9 @@ describe('camera tween', () => {
 
 describe('wardrobe camera', () => {
   it('Ziel hängt an der Ausrichtung: Querformat links, Hochformat oben', () => {
-    expect(wardrobeTarget(false, 200, 407)).toMatchObject(WARDROBE_ANCHOR.landscape);
-    expect(wardrobeTarget(true, 200, 407)).toMatchObject({ ax: 0.5, ay: 0.25 });
+    expect(wardrobeTarget(false, 200, 407).ax).toBeLessThan(0.3);
+    expect(wardrobeTarget(true, 200, 407)).toMatchObject({ ax: 0.5 });
+    expect(wardrobeTarget(true, 200, 407).ay).toBeLessThan(0.48);
   });
   it('Rotation Quer → Hoch: Retarget springt auf die Hochformat-Anker', () => {
     const st = createCameraState();
@@ -77,4 +78,24 @@ describe('wardrobe camera', () => {
     for (let i = 0; i < 40; i++) stepCamera(st, 1000 / 60);
     expect(st.cur).toStrictEqual(wardrobeTarget(true, 200, 407));
   });
+});
+
+it.each([false, true])('451 every category shares the full figure and ball target (portrait %s)', portrait => {
+  const head = wardrobeTarget(portrait, 200, 407, 'head');
+  const body = wardrobeTarget(portrait, 200, 407, 'body');
+  expect(head).toEqual(body);
+  expect(head.zoom).toBeLessThanOrEqual(3.3);
+});
+
+it.each([[1280, 800], [844, 390], [393, 851], [320, 568]])('451 fits the cosmetic envelope with 8px clearance at %sx%s', (width, height) => {
+  const portrait = height > width;
+  const scene = { left: 8, top: 124, right: portrait ? width - 8 : width * 0.57 - 8, bottom: portrait ? height * 0.48 - 8 : height - 8 };
+  const cam = wardrobeTarget(portrait, 200, 407, 'head', width < 1000, { width, height, scene });
+  const s = Math.min(width / 800, height / 600) * cam.zoom;
+  const left = cam.ax * width + (74 - cam.x) * s, right = cam.ax * width + (256 - cam.x) * s;
+  const top = cam.ay * height + (342 - cam.y) * s, bottom = cam.ay * height + (512 - cam.y) * s;
+  expect(left).toBeGreaterThanOrEqual(scene.left + 8 - 1e-8);
+  expect(right).toBeLessThanOrEqual(scene.right - 8 + 1e-8);
+  expect(top).toBeGreaterThanOrEqual(scene.top + 8 - 1e-8);
+  expect(bottom).toBeLessThanOrEqual(scene.bottom - 8 + 1e-8);
 });

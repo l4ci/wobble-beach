@@ -1,0 +1,58 @@
+import type { WardrobeViewport } from '../game/camera';
+import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
+
+/** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
+export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void) {
+  let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
+  let wardrobe: WardrobeViewport | undefined;
+  const observed = new WeakSet<Element>();
+  const invalidate = () => { home = undefined; wardrobe = undefined; };
+  const observer = new ResizeObserver(() => { invalidate(); changed(); });
+  const element = (selector: string) => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el && !observed.has(el)) { observed.add(el); observer.observe(el); }
+    return el;
+  };
+  const metrics = () => {
+    const c = canvas().getBoundingClientRect();
+    return { width: c.width, height: c.height, left: c.left, top: c.top };
+  };
+  const rect = (el: Element, origin: { left: number; top: number }): Rect => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
+  };
+  return {
+    invalidate,
+    wardrobe(): WardrobeViewport {
+      const m = metrics();
+      if (wardrobe?.width === m.width && wardrobe.height === m.height) return wardrobe;
+      const panel = element('#cardwrap')!, back = element('#inv-back')!, title = element('#inv-title')!;
+      const p = rect(panel, m), b = rect(back, m), t = rect(title, m);
+      const portrait = m.height > m.width;
+      const right = portrait ? m.width - 8 : p.left - 8;
+      const titleBottom = t.right > 0 && t.left < right && t.bottom > t.top ? t.bottom : 0;
+      wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: Math.max(b.bottom, titleBottom) + 8,
+        right, bottom: portrait ? p.top - 8 : m.height - 8 } };
+      return wardrobe;
+    },
+    ball(screen: string, blobX: number): MenuBallPlacement {
+      if (screen === 'm-inventory') return restingMenuBall(blobX - 94);
+      const m = metrics();
+      if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
+      const root = element('#m-step1')!;
+      // Sample final layout synchronously and restore animation clocks before the browser can paint.
+      // Enter/return animations must never move the resting prop around the sand.
+      const animations = root.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
+      const clocks = animations.map(a => a.currentTime);
+      animations.forEach(a => { a.currentTime = Number(a.effect!.getComputedTiming().endTime); });
+      const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink'].flatMap(selector => {
+        const el = element(`#m-step1 ${selector}`);
+        return el ? [rect(el, m)] : [];
+      });
+      animations.forEach((a, i) => { a.currentTime = clocks[i]; });
+      const placement = homeBallPlacement(m.width, m.height, blobX, obstacles);
+      home = { width: m.width, height: m.height, x: blobX, placement };
+      return placement;
+    },
+  };
+}

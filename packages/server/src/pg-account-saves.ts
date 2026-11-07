@@ -1,34 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { assertAccountNotFenced } from './pg-deletion-store';
+import { withAccountTransaction } from './pg-account-transaction';
 import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSnapshot } from '@wobble/shared';
 import { AccountSaveError, assertRevision, checkCollectionQuota, checkSnapshotQuota, type AccountProof, type AccountSaveLimits, type AccountSaveStore } from './account-save-store';
 
 export interface AccountTransactionOptions { beforeAccountCommit?: (operation:string,accountId:string,deviceId:string)=>Promise<void> }
 interface Locked { deviceRevision:number; linked:boolean; account:AccountSave|null }
 function decode(body:string):AccountCollection {const out=normalizeCollection(JSON.parse(body) as unknown);if(!out)throw new Error('invalid stored account collection');return out;}
-/** All account operations use account -> device -> session row locks. Guest pushes lock device only. */
 export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}):AccountSaveStore {
  async function transaction<T>(proof:AccountProof,device:string,operation:string,linked:boolean,run:(client:pg.PoolClient,locked:Locked)=>Promise<T>):Promise<T> {
-  const client=await pool.connect();
-  try {
-   await client.query('BEGIN');
-   const account=await client.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[proof.accountId]);
-   if(!account.rowCount)throw new AccountSaveError('unauthorized');
-   await assertAccountNotFenced(client,proof.accountId);
-   const d=await client.query<{account_id:string|null;cloud_revision:string}>('SELECT account_id,cloud_revision FROM devices WHERE id=$1 FOR UPDATE',[device]);
-   // Check after any account/device lock wait, against current authoritative server time.
-   const session=await client.query('SELECT token_hash FROM account_sessions WHERE token_hash=$1 AND account_id=$2 AND idle_at>$3 AND absolute_at>$3 FOR SHARE',[proof.sessionHash,proof.accountId,proof.now()]);
-   if(!session.rowCount||!d.rowCount)throw new AccountSaveError('unauthorized');
-   const owner=d.rows[0].account_id;
-   if(owner && owner!==proof.accountId)throw new AccountSaveError('account-linked');
-   if(linked&&!owner)throw new AccountSaveError('device-unlinked');
+  return withAccountTransaction(pool,proof,device,async(client,state)=>{
+   if(linked&&!state.linked)throw new AccountSaveError('device-unlinked');
    const current=await client.query<{body:string;revision:string}>('SELECT body,revision FROM account_collections WHERE account_id=$1',[proof.accountId]);
    const row=current.rows[0];
-   const result=await run(client,{deviceRevision:Number(d.rows[0].cloud_revision),linked:!!owner,account:row?{collection:decode(row.body),revision:Number(row.revision)}:null});
+   const result=await run(client,{deviceRevision:state.revision,linked:state.linked,account:row?{collection:decode(row.body),revision:Number(row.revision)}:null});
    await options.beforeAccountCommit?.(operation,proof.accountId,device);
-   await client.query('COMMIT');return result;
-  }catch(error){await client.query('ROLLBACK').catch(()=>undefined);throw error;}finally{client.release();}
+   return result;
+  });
  }
  async function deviceCollection(client:pg.PoolClient,device:string):Promise<AccountCollection> {
   const rows=await client.query<{key:string;body:string|null}>('SELECT key,body FROM docs WHERE device_id=$1',[device]);

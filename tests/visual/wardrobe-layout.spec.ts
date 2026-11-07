@@ -34,7 +34,7 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(layout.titleTop).toBeGreaterThanOrEqual(0);
         expect(layout.titleBottom).toBeLessThan(height);
         await expect(page.locator('#inv-gold')).toHaveText('130');
-        if (mobile) expect(layout.goldTop).toBeGreaterThan(layout.bodyBottom);
+        if (mobile) expect(layout.goldTop).toBeGreaterThanOrEqual(layout.bodyBottom);
         else expect(layout.goldTop).toBeLessThan(layout.bodyTop);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
         for (const category of await page.locator('.inv-cat').all()) {
@@ -107,7 +107,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
         await page.evaluate(() => window.__tick(1));
         b = await itemBounds(page);
         return b.x1 - b.x0;
-      }, { message: 'cape is painted at useful size' }).toBeGreaterThan(80);
+      }, { message: 'cape is painted at useful size' }).toBeGreaterThan(40);
       expect(b.x0).toBeGreaterThan(0);
       expect(b.y0).toBeGreaterThan(b.titleBottom);
       expect(b.y1).toBeLessThan(b.height > b.width ? b.panelY - 8 : b.height - 16);
@@ -117,7 +117,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     };
     const preview = await assertClear();
     await page.screenshot({ path: info.outputPath('body-preview.png') });
-    const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts);
+    const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? localStorage.getItem('bv.profiles')!)[0].skin.parts);
     expect(await savedParts()).not.toContain('vampirecape');
     const price = Number((await page.locator('#inv-buy-price').innerText()).match(/\d+/)![0]);
     await page.click('#inv-buy');
@@ -137,7 +137,8 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.click('[data-cat="head-top"]');
     await page.evaluate(() => window.__tick(25));
     const head = await itemBounds(page);
-    expect(head.y0, 'other categories return to the head close-up').toBeGreaterThan(rotated.y0 + 20);
+    expect(Math.abs(head.y0 - rotated.y0), 'categories retain full-scene framing').toBeLessThan(8);
+    expect(Math.abs(head.y1 - rotated.y1)).toBeLessThan(8);
     await page.click('[data-cat="body"]');
     await page.evaluate(() => window.__tick(25));
     await assertClear();
@@ -162,7 +163,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.click('#m-inv1');
     await page.evaluate(() => window.__tick(25));
     const hat = await itemBounds(page, [91, 63, 208]);
-    expect(hat.x1 - hat.x0).toBeGreaterThan(80);
+    expect(hat.x1 - hat.x0).toBeGreaterThan(30);
     if (width === 1280) {
       await expect(page.locator('#inv-title')).toBeHidden();
       await expect(page.locator('#m-title')).toBeVisible();

@@ -6,7 +6,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 
-it('presents credited online awards once per result, refreshes language, and hides progression in Purist', () => {
+it.each([true, false])('presents online awards, refreshes language and hides progression in Purist (winner %s)', won => {
   const button = () => ({ hidden: false, disabled: false, textContent: '', addEventListener: vi.fn() });
   const rematch = button(), leave = button(), note = button(), newRoom = button(), rewardsNotice = button();
   const animate = vi.fn();
@@ -19,7 +19,7 @@ it('presents credited online awards once per result, refreshes language, and hid
   };
   vi.stubGlobal('document', { getElementById: (id: string) => id === 'help' ? { insertAdjacentHTML() {} } : element });
   const ctx = {
-    session: { mode: 'online', lastAwards: [{ name: 'Winner', xp: 90, gold: 70, xpBefore: 0, xpAfter: 90, seriesBonus: 10 }, null] },
+    session: { mode: 'online', lastAwards: [{ name: 'Winner', xp: 90, gold: won ? 70 : 37, xpBefore: 0, xpAfter: 90, goldPoints: won ? 45 : 37, goldSets: won ? 15 : 0, goldGame: won ? 10 : 0, goldFactor: 1 }, null] },
     query: { features: { progression: true }, online: { rules: { mode: 'online', turbo: false, setsMode: 5, custom: { ...CUSTOM_DEFAULT } }, phase: 'ended', message: '', connectionAlive: true, conn: { rematch: { mine: false }, error: null } } },
     actions: { online: { rematch: vi.fn() } },
   } as unknown as UiContext;
@@ -27,11 +27,12 @@ it('presents credited online awards once per result, refreshes language, and hid
   screen.render(); screen.render();
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(1);
   expect(rewardsNotice.hidden).toBe(true);
-  expect(awards.insertAdjacentHTML.mock.calls[0][1]).toContain('+70 Gold');
+  expect(awards.insertAdjacentHTML.mock.calls[0][1]).toContain(`+${won ? 70 : 37} Gold`);
+  expect(awards.insertAdjacentHTML.mock.calls[0][1]).toContain(won ? '45 Punkte · 15 Satz · 10 Sieg' : '37 Punkte');
   expect(animate).toHaveBeenCalledTimes(1);
   setLang('en'); screen.render();
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(2);
-  expect(awards.insertAdjacentHTML.mock.calls[1][1]).toContain('series bonus');
+  expect(awards.insertAdjacentHTML.mock.calls[1][1]).toContain(won ? '45 points · 15 set · 10 win' : '37 points');
   ctx.query.features.progression = false; screen.render();
   expect(awards.replaceChildren).toHaveBeenCalledTimes(3);
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(2);

@@ -1,3 +1,4 @@
+import { BOT_FACTOR } from '../data/economy';
 import { DEFAULT_BALL, ballById } from '../data/balls';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
@@ -21,7 +22,7 @@ import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
-import { customOn, effSets, type RuleInputs } from '../config/rules';
+import { customOn, effSets, targetScore, type RuleInputs } from '../config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
 import { equip, equipBall, unequip } from '../profile/inventory';
@@ -234,7 +235,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   if (!claimSettlement()) return;   // a second delivery of the same match pays and counts nothing
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level }, [!!profiles[0], !!profiles[1]]) : [null, null];
+  const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo) }, [!!profiles[0], !!profiles[1]]) : [null, null];
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
   const streaming = streakEligible(S.mode, playedRuleInputs());
   for (let i = 0; i < 2; i++) {
@@ -248,7 +249,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
       if (streaming) setRewardStreak(st, next);
     });
     if (award) views[i] = {
-      name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp, ...(award.seriesBonus ? { seriesBonus: award.seriesBonus } : {}),
+      name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: S.mode === 'bot' ? (BOT_FACTOR[S.level] ?? 1) : 1,
       ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
     };
     if (p === S.profile) refreshProfileButton();
