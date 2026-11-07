@@ -117,3 +117,42 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     expect([reloaded.session.playerColor, reloaded.session.botColorChoice]).toEqual(['Blau', 'Rot']);
   });
 });
+
+describe('Match-Setup: Farbpool der lokalen Reihen', () => {
+  const chipTitles = (node: ElementFake) => node.children.map(c => (c.title || 'Zufall').replace(/ \(.*\)$/, ''));
+  function mount(profile: Profile | null, mode: '2p' | 'bot') {
+    const dom = setupDom(), app = createAppState({ rng: seededRng(1), ballStyleCount: 3 }), s = app.session;
+    s.profile = profile; s.profiles = profile ? [profile] : []; s.coopProf = [null, null]; s.mode = mode; s.devs = ['wasd', 'arrows'];
+    s.playerColor = 'Rot'; s.botColorChoice = 'random';
+    const ctx = {
+      session: s, hasFine: true, hasCoarse: false, hasTilt: false, deviceEnv: () => ({ gamepads: 0 }),
+      query: { twoHumans: () => twoHumans(app), menuMode: 'start', tiltDenied: false, profileAt: () => null, inputSelection: () => ['wasd'], botName: (i: number) => `BOT ${i + 1}`, blobColor: () => '#000' },
+      actions: { applyCoopProfiles() {}, applyColors() {}, saveSettings() {}, startMatch() {} },
+    } as unknown as UiContext;
+    mountMatchSetup(dom.root, ctx).render();
+    return dom;
+  }
+  const owner = (): Profile => ({
+    id: 'p1', name: 'Anna', color: 'Rot', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
+    skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', 'color:Gold'],
+  });
+  it('listet Zufall plus besessene Farben in Katalogreihenfolge', () => {
+    const dom = mount(owner(), '2p');
+    for (const id of ['c-col1', 'c-col2']) expect(chipTitles(dom.get(id))).toEqual(['Zufall', 'Orange', 'Blau', 'Grün', 'Gelb', 'Rot', 'Gold']);
+  });
+  it('bietet ohne Profil nur Zufall und die fünf freien Farben', () => {
+    const dom = mount(null, '2p');
+    expect(chipTitles(dom.get('c-col2'))).toEqual(['Zufall', 'Orange', 'Blau', 'Grün', 'Gelb', 'Rot']);
+  });
+  it('gibt einem Gast neben angemeldetem Host dessen Pool (Slot 2 und #c-col2)', () => {
+    const dom = mount(owner(), '2p');
+    const expected = ['Zufall', 'Orange', 'Blau', 'Grün', 'Gelb', 'Rot', 'Gold'];
+    expect(chipTitles(dom.get('c-col2'))).toEqual(expected);
+    expect(chipTitles(dom.get('m-slots').children[1].children[1])).toEqual(expected);
+  });
+  it('sperrt die Wahl der anderen Seite', () => {
+    const dom = mount(owner(), '2p');
+    const disabled = dom.get('c-col2').children.filter(c => c.disabled).map(c => c.title.replace(/ \(.*\)$/, ''));
+    expect(disabled).toEqual(['Rot']);
+  });
+});

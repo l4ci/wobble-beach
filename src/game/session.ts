@@ -99,11 +99,21 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
   const s = app.session, resolvedColor = s.resolvedColor, blobs = s.match.blobs;
   // Bot vs Bot: both bots roll at match start; the saved picks stay untouched (their pickers are hidden)
   const choice = s.mode === 'bots' ? ['random', 'random'] : [s.playerColor, s.botColorChoice];
-  const keys = Object.keys(COLORS) as ColorName[];
+  // Local bot and two-player matches draw from the host profile's owned colours; bots, online and tournaments keep the catalogue
+  const keys = s.mode === 'bot' || s.mode === '2p' ? ownedColors(s.profile) : Object.keys(COLORS) as ColorName[];
+  for (let i = 0; i < 2; i++) {   // fixed picks first; one outside the pool becomes the first unused pool colour
+    if (choice[i] === 'random') continue;
+    let c = choice[i] as ColorName;
+    if (!keys.includes(c)) {
+      const taken = [choice[1 - i], i === 1 ? resolvedColor[0] : null];
+      c = keys.find(k => !taken.includes(k)) ?? keys[0];
+    }
+    resolvedColor[i] = c;
+  }
   for (let i = 0; i < 2; i++) {
-    if (choice[i] !== 'random') { resolvedColor[i] = choice[i] as ColorName; continue; }
-    const other = choice[1 - i] !== 'random' ? choice[1 - i] : resolvedColor[1 - i];
-    if (reroll || !resolvedColor[i] || resolvedColor[i] === other) {
+    if (choice[i] !== 'random') continue;
+    const other = resolvedColor[1 - i];
+    if (reroll || !resolvedColor[i] || resolvedColor[i] === other || !keys.includes(resolvedColor[i] as ColorName)) {
       const pool = keys.filter(k => k !== other);
       resolvedColor[i] = pool[Math.floor(rng.next() * pool.length)];
     }

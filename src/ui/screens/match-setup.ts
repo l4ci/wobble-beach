@@ -14,6 +14,7 @@ import { visibleFeatures } from '../../profile/features';
 import type { Profile } from '../../config/types';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
+import { ownedColors } from '../../profile/colors';
 import { colorOptions } from '../components/color-options';
 import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
@@ -144,6 +145,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     chips($('pf-pick1'), [], null, () => {});
     // Lokal Coop: zwei Slots nebeneinander
     $('m-slots').hidden = !coop;
+    const pool = ownedColors(ctx.session.profile);   // local rows offer only the host profile's colours
     if (coop) {
       const box = $('m-slots'); box.innerHTML = '';
       for (let i = 0; i < 2; i++) {
@@ -153,7 +155,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
           onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); },
           name: s.playerNames[i], onName: v => { if (v) { s.playerNames[i] = v; a.saveSettings(); } }, onRnd: () => { s.playerNames[i] = randomName(Math.random); a.saveSettings(); renderStep2(); },
-          colors: colorOptions(ctx, i ? s.playerColor : s.botColorChoice), color: i ? s.botColorChoice : s.playerColor,
+          colors: colorOptions(pool, i ? s.playerColor : s.botColorChoice), color: i ? s.botColorChoice : s.playerColor,
           onColor: v => { if (i) s.botColorChoice = v; else s.playerColor = v; a.applyColors(false); },
           profiles: s.profiles.filter(q => q.id !== s.coopProf[1 - i]),
           onAttach: v => {
@@ -191,8 +193,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     $('c-col2').parentElement!.style.display = (tn || s.mode === 'bot' || botsM || useProf1) ? 'none' : '';     // Zeile Spieler 2 / Bot
     $('c-col1').parentElement!.parentElement!.style.display = (tn || s.mode === 'bot' || botsM || two) ? 'none' : '';   // ganzer Farben-Abschnitt (Coop: in den Slots)
     $('m-step2').style.display = '';
-    chips($('c-col1'), colorOptions(ctx, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
-    chips($('c-col2'), colorOptions(ctx, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
+    chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); });
+    chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); });
     const conflict = two && (!locked || s.mode === '2p') ? inputConflict(s.devs, inputEnv()) : null;
     // Keep the explanation next to the controls inside the scrolling setup, including local slots.
     (coop ? $('m-slots') : $('m-input')).after($('m-input-conflict'));

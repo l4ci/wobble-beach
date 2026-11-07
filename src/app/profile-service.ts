@@ -1,6 +1,7 @@
 import { BOT_FACTOR } from '../data/economy';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS } from '../data/colors';
+import { ownedColors } from '../profile/colors';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -92,12 +93,16 @@ export function profileAt(i: number): Profile | null {
 }
 // Lokal Coop: Name, Farbe (und beim Anheften das Gerät) aus den gewählten Profilen übernehmen
 export function applyCoopProfiles(): void {
+  const pool = ownedColors(S.profile);
   for (let i = 0; i < 2; i++) {
     const p = profileAt(i); if (!p) continue;
     playerNames[i] = p.name;
-    if (i === 0) S.playerColor = p.color; else S.botColorChoice = p.color;
+    // A profile's colour outside the host's pool gives this side a pool colour; the profile keeps its own
+    const other = i === 0 ? S.botColorChoice : S.playerColor;
+    const c = pool.includes(p.color) ? p.color : pool.find(k => k !== other) ?? pool[0];
+    if (i === 0) S.playerColor = c; else S.botColorChoice = c;
   }
-  if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor]);
+  if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor], pool);
 }
 export function applyProfileToPlayer1(): void {
   // Nur im Menü: in einem pausierten Spiel würde das die Skins beider Seiten überschreiben.
