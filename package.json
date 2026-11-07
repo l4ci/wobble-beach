@@ -23,6 +23,7 @@
     "asset:item": "node scripts/asset-item.mjs",
     "ui:library": "vite --config tools/ui-library/vite.config.ts",
     "build:ui-library": "vite build --config tools/ui-library/vite.config.ts",
+    "check:ui-library": "node scripts/check-ui-library.mjs",
     "test:ui-library": "playwright test -c tests/ui-library/playwright.config.ts"
   },
   "devDependencies": {

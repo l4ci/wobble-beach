@@ -9,6 +9,9 @@ export const menu: LibraryCase[] = (['default', 'tilt-permission', 'paused-parti
     { file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button' },
   ],
   owners: ['m-settings'], states: [variant],
+  expectations: [variant === 'default' ? { state: variant, selector: '#m-settings #c-purist button' }
+    : variant === 'tilt-permission' ? { state: variant, selector: '#settings-tilt-calibrate:disabled' }
+    : { state: variant, selector: '#settings-player-inputs' }],
   capabilities: variant === 'tilt-permission'
     ? 'Fixture: coarse pointer + tilt available, permission not ready. Hardware sensors are not exercised.'
     : 'Fixture: fine pointer, no coarse pointer/tilt/gamepads; paused case edits two active human slots.',

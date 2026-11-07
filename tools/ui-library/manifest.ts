@@ -1,9 +1,11 @@
 import { controls } from './cases/controls';
 import { menu } from './cases/menu';
 import { canvas } from './cases/canvas';
+import { foundations } from './cases/foundations';
+import { feedback } from './cases/feedback';
 
 /** A declared case is an executable example, never a completeness badge for its source owner. */
-export const cases = [...controls, ...menu, ...canvas];
+export const cases = [...foundations, ...controls, ...feedback, ...menu, ...canvas];
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
 /** This protects only the approved T1 tracer, not exhaustive production source coverage. */

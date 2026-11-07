@@ -1,6 +1,8 @@
 import './catalog.css';
 import { cases, findCase, assertTracerCases } from './manifest';
-import { discoveredFiles, inventoryRevision } from './inventory';
+import candidates from 'virtual:ui-library-candidates';
+import { evaluateCoverage, caseDeclDrift } from './reconcile';
+import { obligations, caseDecls } from './obligations';
 import type { FrameMessage, LibraryCase } from './types';
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -18,12 +20,12 @@ if (Array.from(viewport.options).some(option => option.value === params.get('vie
 let selected: LibraryCase = findCase(params.get('case')) ?? cases[0];
 let generation = 0;
 let active: HTMLIFrameElement | null = null;
-const rendered = new Set<string>();
+const rendered = new Set<string>(), verified = new Set<string>();
 function list(): void {
   const root = element('case-list'); root.replaceChildren();
   const query = search.value.toLocaleLowerCase();
   const matches = cases.filter(item => [item.title, item.description, item.group, ...item.owners, ...item.states, ...item.sources.map(source => `${source.file} ${source.symbol}`)].join(' ').toLocaleLowerCase().includes(query));
-  for (const group of ['Controls', 'Screens', 'Canvas']) {
+  for (const group of ['Foundations', 'Controls', 'Feedback', 'Screens', 'Canvas']) {
     const members = matches.filter(item => item.group === group);
     if (!members.length) continue;
     const heading = document.createElement('h3'); heading.textContent = group; root.append(heading);
@@ -35,12 +37,30 @@ function list(): void {
   }
   element('no-results').hidden = !!matches.length;
 }
+const addItem = (parent: HTMLElement, text: string, attrs: Record<string, string> = {}): HTMLLIElement => {
+  const item = document.createElement('li'); item.textContent = text;
+  for (const [name, value] of Object.entries(attrs)) item.setAttribute(name, value);
+  parent.append(item); return item;
+};
 function coverage(): void {
-  const owners = new Set(cases.flatMap(item => item.sources.map(source => source.file)));
-  element('coverage').textContent = `${discoveredFiles.length} source files discovered at ${inventoryRevision.slice(0, 8)} (snapshot, not an exhaustive state scan). ${owners.size} source files referenced by ${cases.length} declared tracer cases. ${rendered.size} cases rendered in this visit. Behavior evidence: separate test:ui-library run; visual parity: not yet verified. Missing full family/state mappings: ${discoveredFiles.length} files, including partial tracer owners. No source owner is claimed complete. All remaining screens, overlays, assets and variation intersections await T2–T6; joint review/governance awaits T7.`;
+  const declared = cases.map(item => ({ id: item.id, states: item.states }));
+  const drift = caseDeclDrift(caseDecls, declared);
+  // Runtime evidence is per visit: only cases rendered here count as rendered, only fully passing ones as verified.
+  const report = evaluateCoverage({ candidates, obligations, cases: declared, rendered, verified });
+  const total = report.gaps.length + drift.length;
+  const { counts } = report;
+  const summary = element('coverage-summary');
+  for (const [name, value] of Object.entries({ ...counts, gaps: total, drift: drift.length })) summary.dataset[name] = String(value);
+  summary.textContent = `Strict coverage: ${total ? 'failing' : 'passing'} · discovered ${counts.discovered} source candidates · declared ${counts.declared} mapped (case + states exist) · rendered ${counts.rendered} in this visit · behavior verified ${counts.verified} in this visit · ${total} open gaps.`;
+  element('coverage').textContent = `Missing: ${total} source candidates, states or runtime proofs. Declared is not rendered, and rendered is not behavior verified. Visual parity against the running game: not yet verified. Counts are per source occurrence, never per file; no owner is claimed complete. T3–T6 close the rest; joint review/governance awaits T7.`;
+  const list = element('coverage-gaps'); list.replaceChildren();
+  for (const gapItem of report.gaps) {
+    const item = addItem(list, ` · ${gapItem.kind} · ${gapItem.detail}`, { 'data-kind': gapItem.kind, 'data-key': gapItem.key });
+    const link = document.createElement('a'); link.href = `/${gapItem.key.split('#')[0]}?raw`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = gapItem.key;
+    item.prepend(link);
+  }
+  for (const line of drift) addItem(list, line, { 'data-kind': 'case-drift', 'data-key': 'obligations.ts' });
 }
-const gaps = element('gaps');
-for (const file of discoveredFiles) { const item = document.createElement('li'); item.textContent = `${file} — missing complete family/state coverage`; gaps.append(item); }
 function render(): void {
   const nextParams = new URLSearchParams({ case: selected.id, locale: locale.value, viewport: viewport.value });
   history.replaceState(null, '', `${location.pathname}?${nextParams}`);
@@ -56,6 +76,14 @@ function render(): void {
     link.href = `/${source.file}?raw`; link.textContent = `${source.file} · ${source.symbol}`; link.target = '_blank'; link.rel = 'noopener';
     item.append(link, document.createTextNode(source.selector ? ` · ${source.selector}` : '')); sources.append(item);
   }
+  const variants = element('variants'); variants.replaceChildren();
+  for (const state of selected.states) {
+    const item = addItem(variants, state, { 'data-state': state }), first = selected.sources[0];
+    if (first) { const link = document.createElement('a'); link.href = `/${first.file}?raw`; link.target = '_blank'; link.rel = 'noopener'; link.textContent = ` · ${first.file}`; item.append(link); }
+  }
+  const later = element('obligations'); later.replaceChildren();
+  for (const text of selected.obligations ?? ['No contextual obligation recorded for this case.']) addItem(later, text);
+  element('expectations').replaceChildren();
   element('events').replaceChildren(); element('accessibility').replaceChildren(); element('diagnostics').textContent = '';
   element('preview-state').textContent = 'Loading';
   active?.remove();
@@ -77,7 +105,11 @@ window.addEventListener('message', event => {
   const message = data as FrameMessage;
   if (message.type === 'rendered') {
     element('preview-state').textContent = 'Rendered'; element('frame-facts').textContent = message.facts;
-    rendered.add(selected.id); coverage();
+    rendered.add(selected.id);
+    for (const result of message.verification) addItem(element('expectations'), `${result.state}: ${result.status}${result.failures.length ? ` — ${result.failures.join('; ')}` : ''}`, { 'data-state': result.state, 'data-status': result.status });
+    // A case is behavior-verified only when every declared state has a passing expectation.
+    if (message.verification.every(result => result.status === 'pass')) verified.add(selected.id); else verified.delete(selected.id);
+    coverage();
     for (const text of message.accessibility) { const item = document.createElement('li'); item.textContent = text; element('accessibility').append(item); }
   } else if (message.type === 'event') {
     const item = document.createElement('li'); item.textContent = `${message.event.name}${message.event.value === undefined ? '' : `: ${JSON.stringify(message.event.value)}`}`;

@@ -2,14 +2,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import productionConfig from '../../vite.config';
+import { discover } from './discover.ts';
 
 function productionScaffold(): Plugin {
-  const scaffold = 'virtual:ui-library-scaffold', fonts = 'virtual:ui-library-fonts.css';
+  const scaffold = 'virtual:ui-library-scaffold', fonts = 'virtual:ui-library-fonts.css', found = 'virtual:ui-library-candidates';
   return {
     name: 'ui-library-production-scaffold',
-    resolveId: id => id === scaffold || id === fonts ? `\0${id}` : undefined,
+    resolveId: id => id === scaffold || id === fonts || id === found ? `\0${id}` : undefined,
     load(id) {
       if (id === `\0${fonts}`) return readFileSync('tests/visual/fonts/fonts.css', 'utf8').replaceAll('/__fonts__/', '/tests/visual/fonts/');
+      if (id === `\0${found}`) return `export default ${JSON.stringify(discover(process.cwd()))};`;
       if (id !== `\0${scaffold}`) return;
       const html = readFileSync('index.html', 'utf8');
       const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1];

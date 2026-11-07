@@ -2,7 +2,8 @@ import '../../src/styles/index.css';
 import 'virtual:ui-library-fonts.css';
 import { mountScaffold } from './scaffold';
 import { isolateFixture } from './isolation';
-import type { FixtureEvent, FrameMessage } from './types';
+import { verifyExpectations } from './verify';
+import type { FixtureEvent, FrameMessage, StateVerification } from './types';
 
 const params = new URLSearchParams(location.search);
 const generation = params.get('generation') ?? '';
@@ -49,6 +50,13 @@ async function mount(): Promise<void> {
   const facts = `${innerWidth}×${innerHeight} CSS px · DPR ${devicePixelRatio} · actual fine=${matchMedia('(any-pointer:fine)').matches}, coarse=${matchMedia('(any-pointer:coarse)').matches}, hover=${matchMedia('(any-hover:hover)').matches} · locale=${locale}`;
   const accessibility = Array.from(document.querySelectorAll('[role=tooltip], [role=status], [id^=match-status-], [aria-label], [aria-describedby]'))
     .map(element => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}: ${element.getAttribute('aria-label') ?? element.textContent ?? ''}${element.hasAttribute('hidden') ? ' [hidden]' : ''}`);
-  send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility });
+  // Each declared state is read back from the rendered DOM; a state without an expectation is reported, never passed.
+  const verification: StateVerification[] = selected.states.map(state => {
+    const own = (selected.expectations ?? []).filter(item => item.state === state);
+    if (!own.length) return { state, status: 'no-expectation', failures: [] };
+    const failures = verifyExpectations(document, own);
+    return { state, status: failures.length ? 'fail' : 'pass', failures };
+  });
+  send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility, verification });
 }
 void mount().catch(failure);

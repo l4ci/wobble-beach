@@ -10,15 +10,67 @@ export interface FixtureContext {
 export interface LibraryCase {
   id: string;
   title: string;
-  group: 'Controls' | 'Screens' | 'Canvas';
+  group: 'Foundations' | 'Controls' | 'Feedback' | 'Screens' | 'Canvas';
   description: string;
   sources: readonly SourceRef[];
   owners: readonly string[];
   states: readonly string[];
   capabilities: string;
+  /** Per-state DOM expectations that the runtime verifier reads from the rendered frame. */
+  expectations?: readonly StateExpectation[];
+  /** Contextual compositions or states that belong to later tasks; shown, never faked. */
+  obligations?: readonly string[];
   mount(context: FixtureContext): Promise<void>;
 }
 export type FrameMessage =
-  | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[] }
+  | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[]; verification: StateVerification[] }
   | { channel: 'wb-ui-library'; generation: string; type: 'event'; event: FixtureEvent }
   | { channel: 'wb-ui-library'; generation: string; type: 'error'; error: string };
+
+/** A named state must be observable: the selector must match and, when given, role/attribute/text must agree. */
+export interface StateExpectation {
+  state: string;
+  selector: string;
+  role?: string;
+  attribute?: readonly [name: string, value: string];
+  text?: string;
+  /** Selector that must NOT match (for example a busy marker when the state is `ready`). */
+  absent?: string;
+}
+
+export type CandidateKind = 'screen' | 'control' | 'state-member' | 'registry-item';
+/** Source-discovered UI producer. `key` is `<file>#<kind-prefixed id>`; see coverage.ts. */
+export interface Candidate { key: string; kind: CandidateKind; file: string; label: string }
+
+/** Reviewed mapping: candidate -> family occurrence -> required named states -> executable cases. */
+export interface Obligation {
+  key: string;
+  family?: string;
+  states: readonly string[];
+  cases: readonly string[];
+  /** Narrow nonvisual alias of another candidate key. */
+  alias?: { of: string; reason: string };
+  /** Narrow nonvisual exclusion; blanket reasons are rejected. */
+  exclusion?: { reason: string };
+}
+export interface CaseDecl { id: string; states: readonly string[] }
+export interface CoverageInput {
+  candidates: readonly Candidate[];
+  obligations: readonly Obligation[];
+  cases: readonly CaseDecl[];
+  /** Case ids that rendered in this run; omitted in static mode. */
+  rendered?: ReadonlySet<string>;
+  /** Case ids whose StateExpectations all passed in this run; omitted in static mode. */
+  verified?: ReadonlySet<string>;
+}
+export type GapKind =
+  | 'unmapped-candidate' | 'stale-obligation' | 'unknown-case' | 'missing-state' | 'no-case'
+  | 'weak-exclusion' | 'bad-alias' | 'unrendered' | 'unverified';
+export interface Gap { kind: GapKind; key: string; detail: string }
+export interface CoverageReport {
+  gaps: Gap[];
+  /** discovered >= declared >= rendered >= verified; each counts obligations, never files. */
+  counts: { discovered: number; declared: number; rendered: number; verified: number };
+}
+
+export interface StateVerification { state: string; status: 'pass' | 'fail' | 'no-expectation'; failures: string[] }

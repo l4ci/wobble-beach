@@ -1,6 +1,6 @@
 # Living UI library
 
-Task 1 of #490 is a runnable tracer, not the completed UI inventory. It preserves the current game appearance and differences. The remaining source/family/state coverage, exhaustive screen and asset cases, final-main reconciliation, and joint consistency review remain pending. The library-first rule is also pending that joint review.
+The catalog is incomplete by design: T1 is the runnable tracer, T2 adds the source/family/state coverage contract and the foundation and feedback families. Screens, accounts, replays, online, global chrome and canvas catalogs follow in T3–T5. It preserves the current game appearance and differences. The remaining source/family/state coverage, exhaustive screen and asset cases, final-main reconciliation, and joint consistency review remain pending. The library-first rule is also pending that joint review.
 
 Run from the repository root:
 
@@ -22,7 +22,24 @@ Each selection, locale/viewport change and Reset replaces the only active iframe
 
 The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()`, with seeded decor, no score-shake or transient timers, and native resize repaint. `mountMatchStatus()` provides the real hidden description/live-region sibling. It is a frozen renderer fixture, not an active match or an engine/transport test. Other production CSS motion runs normally. Use browser accessibility tools for live focus and state changes; the inspector's accessible text snapshot is captured at mount.
 
-Coverage deliberately separates discovery snapshot, declared cases, rendered cases in this visit, automated behavior evidence and visual parity. The initial inventory snapshot lists every file still requiring full family/state reconciliation, including partially demonstrated owners. Rendered examples do not complete their screen or source owner. This tracer neither scans new sources nor proves exhaustive coverage; T2–T6 establish and close those obligations.
+## Coverage contract
+
+Coverage connects current source to executable evidence, not files to badges:
+
+1. **Discovered.** `tools/ui-library/scan.ts` parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**` (`discover.ts`). Render, data and style roots are added with T3–T5.
+2. **Declared.** `tools/ui-library/obligations.ts` maps each candidate to a family occurrence, the named states it needs and the case ids that show them. `reconcile.ts` fails an obligation when the case is unknown, when a listed case no longer declares a required state, or when the source candidate vanished (stale). A candidate without an obligation is an `unmapped-candidate` gap, even inside an otherwise mapped screen. Narrow `alias` and `exclusion` entries need a specific nonvisual reason; blanket reasons (`n/a`, `default covered`, `todo`, …) are rejected.
+3. **Rendered.** The catalog counts a case only after its fresh frame mounted in the current visit.
+4. **Behavior verified.** Each case may declare `expectations`: per state a selector plus optional role, text, attribute and an `absent` selector. `verify.ts` reads them from the rendered DOM, so a `loading` case that renders ready fails. A case counts as verified only when every declared state has a passing expectation; states without one are shown as `no-expectation`.
+5. **Parity** with the running game is separate and not yet reported.
+
+`caseDecls` in `obligations.ts` is a Node-readable mirror of the manifest's cases (case modules import browser code). The catalog compares both and shows any drift as a gap; update the mirror when you add a case or a state.
+
+```sh
+pnpm check:ui-library -- --progress   # counts and remaining gaps; exit 0
+pnpm check:ui-library                 # strict; exits 1 until T3–T6 close the obligations
+```
+
+The catalog shows the same four counters in "Coverage and known gaps", links every gap to its source, lists each case's mapped variants, the runtime expectation results and the contextual obligations that belong to later tasks. Foundations (headings, text, links, buttons, tabs, icons, fields, selection, layout, motion) use the production stylesheet, `chips()`/`mkChip()`, the app-controls factory and a live crop of the real Credits screen. Class specimens are not the owning compositions, so each foundation case records what T3–T5 must still show in context. Feedback cases use the real `toast()` and `setupConfirm()`.
 
 Checks and isolated output:
 
@@ -34,4 +51,4 @@ pnpm build:ui-library
 
 Playwright starts the dedicated server without opening a desktop browser. Results and representative screenshots are ignored under `tests/visual/__out__/ui-library/`; catalog build output is below that directory too, leaving normal `dist/` intact. Catalog files live outside `src/`, so they do not enter the production multiplayer build hash (the package version remains unchanged). Run `pnpm check` and the project's visual/engine gates serially with other repository verification. This tracer does not regenerate production references.
 
-To add a subsequent case, declare it under `tools/ui-library/cases/` with its real source/owner/state and a typed production mount. Put service effects behind explicit fixture ports; use a fresh frame for globals/listeners. Prefer the real owning screen for one-off markup. Add native interaction/state assertions in `tests/ui-library/catalog.spec.ts`. The T1 mandatory-case check protects only the named tracer contract; comprehensive source/variant omission checks belong to T2.
+To add a subsequent case, declare it under `tools/ui-library/cases/` with its real source/owner/state and a typed production mount. Put service effects behind explicit fixture ports; use a fresh frame for globals/listeners. Prefer the real owning screen for one-off markup. Add native interaction/state assertions in `tests/ui-library/catalog.spec.ts`. Then map the new source candidates in `obligations.ts` and mirror the case in `caseDecls`; `pnpm check:ui-library` names whatever is still unmapped.

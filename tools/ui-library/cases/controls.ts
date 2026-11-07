@@ -8,6 +8,13 @@ export const controls: LibraryCase[] = [
     ...chipMeta, id: 'chips-basic', title: 'Chips · selected / disabled / keyboard',
     description: 'Real chips() normal, selected and native-disabled options. Enter/Space use the button’s native click. The fixture rerenders the selected value.',
     states: ['normal', 'selected', 'native-disabled', 'keyboard'],
+    expectations: [
+      // Keyboard operability at mount: a real, enabled, tab-reachable button. Enter/Space is driven by catalog.spec.ts.
+      { state: 'keyboard', selector: 'button.chip:not(:disabled):not([tabindex="-1"])', role: 'button' },
+      { state: 'normal', selector: 'button.chip:not(.on):not(:disabled)', role: 'button' },
+      { state: 'selected', selector: 'button.chip.on', role: 'button' },
+      { state: 'native-disabled', selector: 'button.chip:disabled' },
+    ],
     async mount({ card, emit }) {
       const { chips } = await import('../../../src/ui/components/chips');
       const { t, getLang } = await import('../../../src/i18n');
@@ -54,7 +61,9 @@ export const controls: LibraryCase[] = [
     id, group: 'Controls', title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
     description: 'Real mountHelpTip() in the production .row.tipped context. Use pointer hover, button click or Enter, outside click and Escape. Upward placement follows actual viewport geometry.',
     sources: [{ file: 'src/ui/components/help-tip.ts', symbol: 'mountHelpTip', selector: '.helpbtn / .helppanel' }],
-    owners: ['m-settings'], states: id === 'help-tip' ? ['closed', 'hover', 'sticky', 'escape'] : ['upward'],
+    owners: ['m-settings'], states: id === 'help-tip' ? ['closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'] : ['upward'],
+    // Only the mount-time state is checked here; pointer/keyboard states stay unverified until a spec drives them.
+    expectations: id === 'help-tip' ? [{ state: 'closed', selector: '[role="tooltip"][hidden]' }] : undefined,
     capabilities: 'Actual browser pointer and keyboard; upward host is positioned near the viewport bottom by the specimen.',
     async mount({ card }) {
       const { mountHelpTip } = await import('../../../src/ui/components/help-tip');
