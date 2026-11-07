@@ -14,6 +14,7 @@ import type { ReplayDoc } from '../storage/replay-codec';
 import type { Profile } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
+import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
@@ -138,7 +139,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   s.botsPrepared = false;
   resetMatchHud(app);
   if (s.mode === 'tournament') {
-    const p = matchParams(tour, deps.rng);
+    const p = matchParams(tour, deps.rng, pl => ownedColors((pl.profileId ? s.profiles.find(q => q.id === pl.profileId) : null) ?? s.profile));
     for (let i = 0; i < 2; i++) { const c = COLORS[p.colors[i]]; blobs[i].color = c[0]; blobs[i].light = c[1]; }
     devs[0] = p.devices[0]; devs[1] = p.devices[1];
   } else applyColors(app, true, deps.rng);

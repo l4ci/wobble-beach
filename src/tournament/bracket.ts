@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { COLOR_NAMES } from '../data/colors';
+import type { ColorName } from '../data/colors';
 import type { Rng } from '../sim/rng';
 import { newPlayerStats } from './model';
 import type { Match, Podium, TourPlayer, Tournament } from './model';
@@ -25,17 +25,27 @@ export function relabel(tour: Tournament): void {
   for (const m of [...tour.order, ...tour.gf]) if (m.done && m.winner !== null && (m.a === null || m.b === null)) m.score = t('tour.bye');
 }
 
-/** More players than colors: every game gets random colors. */
-export function tourRandomColors(players: readonly TourPlayer[]): boolean {
-  return players.length > COLOR_NAMES.length;
+/** The colours an entrant may hold: its attached profile's owned colours, else the host's. */
+export type ColorPoolOf = (player: TourPlayer) => readonly ColorName[];
+
+/** Some entrant has no unique colour inside its own pool: every game then draws random colours. */
+export function tourRandomColors(players: readonly TourPlayer[], poolOf: ColorPoolOf): boolean {
+  const seen = new Set<ColorName>();
+  return players.some(p => { const dup = seen.has(p.color); seen.add(p.color); return dup || !poolOf(p).includes(p.color); });
 }
 
-/** Make colors unique; players with a profile keep theirs first. */
-export function dedupeTourColors(players: TourPlayer[]): void {
-  if (tourRandomColors(players)) return;
-  const used = new Set<string>();
+/** Make colors unique within each entrant's pool; players with a profile keep theirs first. An entrant whose pool is used up keeps its colour and falls back to per-match draws. */
+export function dedupeTourColors(players: TourPlayer[], poolOf: ColorPoolOf): void {
+  const used = new Set<ColorName>();
   const ordered = [...players].sort((a, b) => (b.profileId ? 1 : 0) - (a.profileId ? 1 : 0));
-  for (const p of ordered) { if (used.has(p.color)) p.color = COLOR_NAMES.find(k => !used.has(k))!; used.add(p.color); }
+  for (const p of ordered) {
+    if (!poolOf(p).includes(p.color) || used.has(p.color)) {
+      const free = poolOf(p).find(k => !used.has(k));
+      if (!free) continue;
+      p.color = free;
+    }
+    used.add(p.color);
+  }
 }
 
 /** Seeds randomly, then builds single or double elimination rounds. Resets all stats. */
