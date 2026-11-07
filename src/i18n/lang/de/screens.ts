@@ -50,6 +50,7 @@ export const deScreens = {
   'screens.replays.gone': 'Replay nicht mehr verfügbar.',
   'screens.title.credits': 'Credits',
   'screens.title.profile': 'Profil',
+  'screens.title.player': 'Spieler',
   'screens.title.stats': 'Statistik',
   'screens.title.achievements': 'Erfolge',
 

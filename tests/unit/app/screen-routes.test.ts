@@ -80,6 +80,13 @@ describe('stats screen routes', () => {
     f.stats.setTab('stats');
     expect(f.routes.route()).toBe('/profile/stats');
   });
+  it('reports /profile/achievements as unavailable when achievements are off', () => {
+    const f = routeFixture();
+    f.app.session.purist = true;
+    f.routes.apply(at('/profile/achievements'), 'initial');
+    expect(f.stats.show).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-step1');
+  });
   it('remembers the profile as opener and returns to it on /profile', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');

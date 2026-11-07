@@ -52,6 +52,7 @@ export const enScreens = {
   'screens.replays.gone': 'Replay no longer available.',
   'screens.title.credits': 'Credits',
   'screens.title.profile': 'Profile',
+  'screens.title.player': 'Player',
   'screens.title.stats': 'Stats',
   'screens.title.achievements': 'Achievements',
 

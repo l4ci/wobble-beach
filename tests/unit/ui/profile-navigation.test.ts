@@ -11,7 +11,7 @@ vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-function setup() {
+function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   function node() {
     const listeners = new Map<string, (event: unknown) => void>();
     return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '',
@@ -28,10 +28,13 @@ function setup() {
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE' };
-  const show = vi.fn(), refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
+  // Like the router: the shown card is visible, the other cards are hidden.
+  const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
+  const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
-    query: { features: { achievements: true, progression: true }, phase: 'menu' }, router: { show },
+    query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
+    account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
     actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
@@ -75,6 +78,46 @@ describe('profile navigation lifecycle', () => {
     s.screen.show(from);
     expect(s.get('pf-back').textContent).not.toContain('Speichern');
     expect(s.profile.name).toBe('Edited');
+  });
+});
+
+describe('player overlay in purist mode', () => {
+  it('keeps the Konto chip with the account service, drops the pill and titles the overlay "Spieler"', () => {
+    const s = setup({ purist: true, account: true });
+    s.screen.show('step1');
+    s.get('pf-head').hidden = false;
+    expect(s.get('pf-tab-account').hidden).toBe(false);
+    expect(s.get('pf-head').style).toMatchObject({ display: 'none' });
+    expect(s.get('m-title').textContent).toBe('Spieler');
+    s.screen.setTab('account');
+    expect(s.screen.tab()).toBe('account');
+    expect(s.get('m-title').textContent).toBe('Spieler');
+  });
+  it('hides the Konto chip without the account service', () => {
+    const s = setup({ purist: true });
+    s.screen.show('step1');
+    expect(s.get('pf-tab-account').hidden).toBe(true);
+    s.screen.setTab('account');
+    expect(s.screen.tab()).toBe('settings');
+  });
+});
+
+describe('stats screen in purist mode', () => {
+  it('hides the Erfolge chip and the gold stat and always shows the Statistik title', () => {
+    const s = setup({ purist: true });
+    s.stats.show('menu', 'ach');
+    expect(s.stats.tab()).toBe('stats');
+    expect(s.get('st-tab-ach').style).toMatchObject({ display: 'none' });
+    expect(s.get('pf-stats').innerHTML).not.toContain('Gold');
+    expect(s.get('m-title').textContent).toBe('Statistik');
+  });
+  it('shows the gold stat and switches the title with the chip outside purist mode', () => {
+    const s = setup();
+    s.stats.show('menu', 'ach');
+    expect(s.get('m-title').textContent).toBe('Erfolge');
+    expect(s.get('pf-stats').innerHTML).toContain('Gold');
+    s.stats.setTab('stats');
+    expect(s.get('m-title').textContent).toBe('Statistik');
   });
 });
 

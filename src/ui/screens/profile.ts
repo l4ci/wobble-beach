@@ -40,6 +40,11 @@ export function profileHeader(profile: Profile, xp: number): string {
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div></div>`;
 }
 
+/** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */
+export function playerTitle(progression: boolean): string {
+  return progression ? '' : t('screens.title.player');
+}
+
 export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
 
 export function renderCountrySelect(sel: HTMLSelectElement, value: string): void {
@@ -83,8 +88,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => vo
   /** Texte, die von der Sprache abhängen (Titel, Statistik-Knopf, Schließen-Knopf). */
   function renderTabTexts(): void {
     $('pf-stats-open').textContent = t(ctx.query.features.achievements ? 'screens.profile.statsAch' : 'screens.profile.tabStats');
-    // Mit Level-Kopfzeile ersetzt sie den Titel; im Puristen-Modus (keine Kopfzeile) steht der Titel
-    if (!el.hidden) $('m-title').textContent = ctx.query.features.progression ? '' : t('screens.title.profile');
+    if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
     $('pf-back').textContent = t('screens.common.close');
   }
   function renderHead(): void {
