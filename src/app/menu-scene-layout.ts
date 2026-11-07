@@ -39,14 +39,14 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       if (screen === 'm-inventory') return restingMenuBall(blobX - 94);
       const m = metrics();
       if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
-      const root = element('#m-step1')!;
+      const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
       // Sample final layout synchronously and restore animation clocks before the browser can paint.
       // Enter/return animations must never move the resting prop around the sand.
       const animations = root.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
       const clocks = animations.map(a => a.currentTime);
       animations.forEach(a => { a.currentTime = Number(a.effect!.getComputedTiming().endTime); });
       const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink'].flatMap(selector => {
-        const el = element(`#m-step1 ${selector}`);
+        const el = element(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`);
         return el ? [rect(el, m)] : [];
       });
       animations.forEach((a, i) => { a.currentTime = clocks[i]; });

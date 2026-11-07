@@ -15,11 +15,13 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
   return { locked, title: locked ? t('menu.main.inventoryLockedTitle') : t('menu.main.inventory') };
 }
 
-const HTML = `<div id="m-step1" hidden>
+const HTML = `<div id="m-brand" hidden>
     <div class="menu-brand fly">
       ${LOGO_HTML}
       <p class="menu-subtitle" id="m-main-tagline"></p>
     </div>
+  </div>
+  <div id="m-step1" hidden>
     <div class="stack">
       <button class="pfpill fly" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
       <button class="play fly" id="m-playbig" data-i18n="menu.main.play"></button>
@@ -47,7 +49,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  bindLogoSpin(el);
+  bindLogoSpin($('m-brand'));
   const nudge = $('m-account-nudge'), accountButton = $('m-account1');
   let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
   function dismissNudge(): void {
@@ -129,7 +131,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }
     ctx.actions.openInventory();
   });
-  applyI18n(el); render();
+  applyI18n(el); applyI18n($('m-brand')); render();
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
   return handle;
 }
