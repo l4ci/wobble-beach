@@ -56,8 +56,13 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await page.click('#m-profile1');
   await expect(page.locator('#pf-del')).toBeVisible();
   await page.click('#pf-del');
+  await expect(page.locator('#pf-del-box')).toHaveAttribute('role', 'group');
+  await expect(page.locator('#pf-del-cancel')).toBeFocused();
+  for (const id of ['#pf-del-cancel', '#pf-del-go']) expect((await page.locator(id).boundingBox())!.height, `${id} height >= 44`).toBeGreaterThanOrEqual(44);
   await page.click('#pf-del-cancel');
   await expect(page.locator('#pf-del')).toBeVisible();
+  await expect(page.locator('#pf-del')).toBeFocused();
+  expect((await page.locator('#pf-del').boundingBox())!.height, '#pf-del height >= 44').toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toHaveLength(1);
   await confirmDeletion(page);
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);

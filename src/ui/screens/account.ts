@@ -3,6 +3,7 @@ import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
+import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 
 /** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
 const HTML = `
@@ -16,16 +17,7 @@ const HTML = `
     <div id="account-candidates"></div>
     <p id="account-guest-link" hidden><button class="link" data-link="guest" data-i18n="account.link.guest"></button></p>
     <p id="account-note" class="mute"></p>
-    <section id="account-deletion" hidden>
-      <h3 data-i18n="account.delete.title"></h3>
-      <p data-i18n="account.delete.effects"></p>
-      <p id="account-delete-status" role="status" aria-live="polite"></p>
-      <button id="account-delete-link" class="btn" data-i18n="account.delete.request"></button>
-      <div id="account-delete-final" hidden>
-        <p data-i18n="account.delete.confirmHint"></p>
-        <div class="actions"><button id="account-delete-confirm" class="danger" data-i18n="account.delete.confirm"></button></div>
-      </div>
-    </section>
+    <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>
     <section id="account-backups" hidden>
       <button id="account-backups-back" class="btn" data-back data-i18n="account.backups.back"></button>
       <h3 data-i18n="account.backups.title"></h3>
@@ -152,11 +144,30 @@ function statusHtml(status: KontoStatus, disabled: boolean): string {
   return `<span class="kdot ${status.tone}"></span><span class="kt">${esc(t(status.text))}${hint ? `<small>${esc(hint)}</small>` : ''}</span>${action}${link}`;
 }
 
+export interface AccountDeleteModel {
+  visible: boolean; open: boolean;
+  stage: 'request' | 'sent' | 'final' | 'deleted' | 'error';
+  text: string; goLabel: string | null;
+}
+/** What the Konto tab's deletion box shows: the link needs a session or a deletion in flight, the box opens on its own once a deletion is under way. */
+export function accountDeleteModel(view: AccountView, opened: boolean): AccountDeleteModel {
+  const status = view.deletionStatus ?? 'idle';
+  const failed = status === 'error' || status === 'unavailable' || status === 'rate-limited';
+  const visible = !!view.session || !!view.pendingDeletion || status === 'deleted';
+  const open = opened || !!view.pendingDeletion || status !== 'idle';
+  if (status === 'deleted') return { visible, open, stage: 'deleted', text: t('account.delete.deleted'), goLabel: null };
+  if (view.pendingDeletion) return { visible, open, stage: 'final', text: failed ? t(`account.delete.${status}`) : t('account.delete.finalText'), goLabel: t('account.delete.final') };
+  if (failed) return { visible, open, stage: 'error', text: t(`account.delete.${status}`), goLabel: null };
+  if (status === 'sent') return { visible, open, stage: 'sent', text: t('account.delete.sentText'), goLabel: null };
+  return { visible, open, stage: 'request', text: t('account.delete.text'), goLabel: t('account.delete.request') };
+}
+
 /** Renders the account into a pane owned by the profile: sign-in, one status line, explicit save selection and account deletion. */
 export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHandle {
   pane.insertAdjacentHTML('beforeend', HTML);
   kontoSub = 'main';
   let lastText = '';
+  let deleteOpened = false;
   function render(): void {
     const account = ctx.account;
     if (!account) return;
@@ -181,12 +192,18 @@ export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHa
     $('account-guest-link').hidden = !model.showGuestLink;
     $('account-note').hidden = !model.showLocalNote;
     $('account-note').textContent = model.showLocalNote ? t(account.view.session ? 'account.note.local' : 'account.note.guest') : '';
-    $('account-deletion').hidden = !saves || (!account.view.session && !account.view.pendingDeletion && account.view.deletionStatus !== 'deleted');
-    $('account-delete-status').textContent = account.view.deletionStatus && account.view.deletionStatus !== 'idle' ? t(`account.delete.${account.view.deletionStatus}`) : '';
-    $('account-delete-final').hidden = !account.view.pendingDeletion;
-    $('account-delete-link').hidden = !account.view.session || !!account.view.pendingDeletion;
-    ($('account-delete-link') as HTMLButtonElement).disabled = account.view.busy;
-    ($('account-delete-confirm') as HTMLButtonElement).disabled = account.view.busy || !account.view.session;
+    const del = accountDeleteModel(account.view, deleteOpened);
+    $('account-deletion').hidden = !saves || !del.visible;
+    $('account-del-text').textContent = del.text;
+    $('account-del-go').hidden = del.goLabel === null;
+    if (del.goLabel !== null) $('account-del-go').textContent = del.goLabel;
+    $('account-del-cancel').textContent = t(del.stage === 'sent' ? 'account.delete.hide' : 'screens.common.cancel');
+    $('account-del-cancel').hidden = del.stage === 'deleted' || del.stage === 'error';
+    if (del.open) { if ($('account-del-box').hidden) openConfirm('account-del'); }
+    else if (!$('account-del-box').hidden) resetConfirmIdle('account-del');
+    else $('account-del').hidden = false;
+    ($('account-del-go') as HTMLButtonElement).disabled = account.view.busy || (del.stage === 'final' && !account.view.session);
+    ($('account-del') as HTMLButtonElement).disabled = account.view.busy;
 
     const state = saves?.view;
     setHtml($('account-candidates'), model.showCandidates && state
@@ -203,8 +220,12 @@ export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHa
     if (input.checkValidity()) { void ctx.account?.actions.requestLink(input.value); input.value = ''; }
   });
   $('account-logout').addEventListener('click', () => { void ctx.account?.actions.logout(); });
-  $('account-delete-link').addEventListener('click', () => { void ctx.account?.actions.requestDeletion?.(); });
-  $('account-delete-confirm').addEventListener('click', () => { void ctx.account?.actions.confirmDeletion?.(); });
+  // `deleteOpened` keeps the box open across renders after a click; the account state opens it on its own.
+  setupConfirm('account-del', 'account.delete.final', () => {
+    const pending = ctx.account?.view.pendingDeletion;
+    openConfirm('account-del');
+    void (pending ? ctx.account?.actions.confirmDeletion?.() : ctx.account?.actions.requestDeletion?.());
+  }, { box: 'account-del-box', countdown: 0, onToggle: open => { deleteOpened = open; } });
   // The status line and the lists are rebuilt on render, so their buttons are handled by delegation.
   pane.addEventListener('click', event => {
     const el = (event.target as Element | null)?.closest?.<HTMLElement>('[data-action],[data-link],[data-source],[data-restore-id],[data-back]');

@@ -85,8 +85,9 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
 
     await account(first);
     const beforeMail = mail.length;
-    await expect(first.locator('#account-delete-link')).toBeVisible();
-    await first.locator('#account-delete-link').click();
+    await expect(first.locator('#account-del')).toBeVisible();
+    await first.locator('#account-del').click();
+    await first.locator('#account-del-go').click();
     await expect.poll(() => mail.length).toBe(beforeMail + 1);
     const deletionLink = mail[beforeMail]!;
     // Scanning the URL cannot delete an account; final confirmation stays explicit.
@@ -94,13 +95,13 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
     expect((await a.request.get(origin + '/api/account')).status()).toBe(200);
     await first.goto(deletionLink);
     await expect(first).not.toHaveURL(/account-delete-token/);
-    await expect(first.locator('#account-delete-confirm')).toBeVisible();
+    await expect(first.locator('#account-del-go')).toBeVisible();
     await first.screenshot({ path: test.info().outputPath('account-deletion-mobile.png') });
     const registrations = requests.filter(r => r.method === 'POST' && r.path === '/api/devices').length;
     const deleted = first.waitForResponse(response => response.url().endsWith('/account/delete'));
-    await first.locator('#account-delete-confirm').click();
+    await first.locator('#account-del-go').click();
     expect((await deleted).status()).toBe(204);
-    await expect(first.locator('#account-delete-status')).toContainText(/deleted|disabled/i);
+    await expect(first.locator('#account-del-text')).toContainText(/deleted|disabled/i);
     expect((await a.request.get(origin + '/api/v3/sync', { headers: { Authorization: `Bearer ${oldBearer}` } })).status()).toBe(410);
 
     await first.reload();
@@ -396,10 +397,11 @@ test('223 a lost deletion response cannot resume uploads after browser restart',
     await expect(page.locator('#m-profile1')).toContainText('Response lost');
     await account(page);
     const count = mail.length;
-    await page.locator('#account-delete-link').click();
+    await page.locator('#account-del').click();
+    await page.locator('#account-del-go').click();
     await expect.poll(() => mail.length).toBe(count + 1);
     await page.goto(mail[count]!);
-    await expect(page.locator('#account-delete-confirm')).toBeVisible();
+    await expect(page.locator('#account-del-go')).toBeVisible();
     let committed = false;
     await page.route('**/api/account/delete', async route => {
       const response = await route.fetch();
@@ -408,7 +410,7 @@ test('223 a lost deletion response cannot resume uploads after browser restart',
       await route.abort();
     });
     const registrations = requests.filter(r => r.method === 'POST' && r.path === '/api/devices').length;
-    await page.locator('#account-delete-confirm').click();
+    await page.locator('#account-del-go').click();
     await expect.poll(() => committed).toBe(true);
     await page.reload();
     await expect(page.locator('#m-profile1')).toContainText('Response lost');

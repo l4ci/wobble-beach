@@ -313,6 +313,11 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   { name: 'profile-settings', preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
+  { name: 'profile-delete-open', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => {
+    await openProfileTab(page);
+    await click(page, '#pf-del');
+    await tick(page, 1);
+  } },
   { name: 'profile-account', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
   { name: 'profile-account-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, run: openAccountTab },
   ...KONTO_STATES.flatMap((k): Scenario[] => (['desktop', 'mobile'] as const).map((viewport) => ({

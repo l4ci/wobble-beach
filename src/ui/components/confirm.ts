@@ -1,24 +1,62 @@
-import { $ } from '../dom';
+import { $, esc } from '../dom';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
-// Gefährliche Aktionen: roter Knopf → „Abbrechen" + „Wirklich …" (erst nach 5 s Countdown aktiv)
+export interface ConfirmOptions {
+  /** Id of a box whose `hidden` mirrors the inverse of the trigger's; cancel and go live inside it. */
+  box?: string;
+  /** Seconds until the go button turns active (default 5); `0` enables it at once and leaves its label alone. */
+  countdown?: number;
+  /** Called whenever the confirm row opens or collapses, whatever caused it. */
+  onToggle?: (open: boolean) => void;
+}
+
+// Gefährliche Aktionen: Auslöser → „Abbrechen" + „Wirklich …" (erst nach dem Countdown aktiv)
 const confirmTimers: Record<string, ReturnType<typeof setInterval>> = {};
+const confirmLabels: Record<string, TextKey> = {};
+const confirmOpts: Record<string, ConfirmOptions> = {};
+
+/** Markup of a red text link that expands to a box with one sentence and a cancel/go row. Wire it with `setupConfirm(id, goKey, …, { box: id + '-box' })`. */
+export function dangerLink(id: string, labelKey: TextKey, textKey: TextKey, goKey: TextKey): string {
+  return `<button class="dz" id="${id}" data-i18n="${labelKey}"></button>`
+    + `<div class="dzbox" id="${id}-box" role="group" aria-labelledby="${id}" hidden><p id="${id}-text">${esc(t(textKey))}</p>`
+    + `<div class="row"><button id="${id}-cancel" data-i18n="screens.common.cancel"></button><button id="${id}-go" class="danger" disabled data-i18n="${goKey}"></button></div></div>`;
+}
+
 export function resetConfirmIdle(id: string): void {
   clearInterval(confirmTimers[id]); delete confirmTimers[id];
-  $(id).hidden = false; $(id + '-cancel').hidden = true; $(id + '-go').hidden = true; ($(id + '-go') as HTMLButtonElement).disabled = true;
+  const { box, onToggle } = confirmOpts[id] ?? {};
+  $(id).hidden = false; ($(id + '-go') as HTMLButtonElement).disabled = true;
+  if (box) $(box).hidden = true; else { $(id + '-cancel').hidden = true; $(id + '-go').hidden = true; }
+  onToggle?.(false);
 }
-/** `labelKey`: Text des „Wirklich …“-Knopfs; er wird bei jedem Schritt neu aufgelöst, damit ein Sprachwechsel mitten im Countdown greift. */
-export function setupConfirm(id: string, labelKey: TextKey, onConfirm: () => void): void {
+
+/** Opens the confirm row and starts its countdown; also the entry for state-driven opens. */
+export function openConfirm(id: string): void {
+  const { box, countdown = 5, onToggle } = confirmOpts[id] ?? {}, labelKey = confirmLabels[id];
   const go = $(id + '-go') as HTMLButtonElement;
-  $(id).addEventListener('click', () => {
-    let left = 5; $(id).hidden = true; $(id + '-cancel').hidden = false; go.hidden = false; go.disabled = true; go.textContent = `${t(labelKey)} (${left})`;
+  clearInterval(confirmTimers[id]); delete confirmTimers[id];
+  $(id).hidden = true;
+  if (box) $(box).hidden = false; else { $(id + '-cancel').hidden = false; go.hidden = false; }
+  if (countdown <= 0) go.disabled = false;
+  else {
+    let left = countdown; go.disabled = true; go.textContent = `${t(labelKey)} (${left})`;
     confirmTimers[id] = setInterval(() => {
       left--;
       if (left > 0) { go.textContent = `${t(labelKey)} (${left})`; return; }
       clearInterval(confirmTimers[id]); delete confirmTimers[id]; go.textContent = t(labelKey); go.disabled = false;
     }, 1000);
-  });
-  $(id + '-cancel').addEventListener('click', () => resetConfirmIdle(id));
+  }
+  // A native tap may have blurred the trigger: move focus explicitly instead of trusting activeElement.
+  if (box) $(id + '-cancel').focus();
+  onToggle?.(true);
+}
+
+/** `labelKey`: Text des „Wirklich …“-Knopfs; er wird bei jedem Schritt neu aufgelöst, damit ein Sprachwechsel mitten im Countdown greift. */
+export function setupConfirm(id: string, labelKey: TextKey, onConfirm: () => void, opts: ConfirmOptions = {}): void {
+  const go = $(id + '-go') as HTMLButtonElement;
+  confirmLabels[id] = labelKey; confirmOpts[id] = opts;
+  $(id).addEventListener('click', () => openConfirm(id));
+  $(id + '-cancel').addEventListener('click', () => { resetConfirmIdle(id); if (opts.box) $(id).focus(); });
   go.addEventListener('click', () => { if (go.disabled) return; resetConfirmIdle(id); onConfirm(); });
 }
