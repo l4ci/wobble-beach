@@ -3,6 +3,11 @@ import type { OnlineView, UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 
+const pausedPhase = (v: OnlineView): boolean => v.phase === 'paused-local' || v.phase === 'paused-remote';
+const afkLeast = (v: OnlineView): number => Math.min(...v.afk.filter(a => a.warning).map(a => a.left), Infinity);
+/** Paused with a warning showing: only the sooner of the two countdowns is shown, so the screen never ticks two clocks. */
+const afkOwns = (v: OnlineView): boolean => pausedPhase(v) && afkLeast(v) !== Infinity && afkLeast(v) <=(v.pauseHeld ? Infinity : v.pauseLeft);
+
 /** What the player reads while the match is held by the other side or by the lost link; '' = nothing to say. */
 export function pauseNote(mode: string, v: OnlineView): string {
   if (mode !== 'online') return '';
@@ -11,7 +16,7 @@ export function pauseNote(mode: string, v: OnlineView): string {
   const notes = [];
   if (v.phase === 'paused-local') notes.push(t('online.pause.local'));
   if (v.pauseRemote) notes.push(t('online.pause.remote', { why: t(v.pauseRemote === 'focus' ? 'online.pause.focus' : 'online.pause.menu') }));
-  notes.push(t(v.pauseHeld ? 'online.pause.held' : 'online.pause.countdown', { n: v.pauseLeft }));
+  if (!afkOwns(v)) notes.push(t(v.pauseHeld ? 'online.pause.held' : 'online.pause.countdown', { n: v.pauseLeft }));
   notes.push(t('online.pause.remaining', { n: v.pauseBudgetLeft[v.side === 0 ? 0 : 1] }));
   return notes.join(' · ');
 }
@@ -19,7 +24,7 @@ export function pauseNote(mode: string, v: OnlineView): string {
 export interface AfkNote { self: boolean; text: string; count: string }
 /** Inactivity warnings, yourself first. The text names the state without numbers, the count is shown apart (see `mountOnlinePause`). */
 export function afkNotes(mode: string, v: OnlineView): AfkNote[] {
-  if (mode !== 'online' || v.phase !== 'playing') return [];
+  if (mode !== 'online' || (v.phase !== 'playing' && !(pausedPhase(v) && afkOwns(v)))) return [];
   const sides = ([v.side === 1 ? 1 : 0, v.side === 1 ? 0 : 1] as const);
   return sides.flatMap(i => {
     const a = v.afk[i];

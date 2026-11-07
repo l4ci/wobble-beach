@@ -6,8 +6,15 @@ export const AFK_WARN_MS = 15_000;
 export const AFK_EXPIRE_MS = 30_000;
 /** The host sends its state at least this often so the guest's own clock cannot drift. */
 const SNAPSHOT_EVERY_MS = 500;
-/** Analog axis below this is drift, not intent. */
-const AXIS_ACTIVE = 0.25;
+/**
+ * Sources already zero their own dead zones (stick 0.15, tilt degrees), so a non-zero axis is past one. What is left is
+ * noise hovering at the edge: a stick must reach AXIS_ON to count, then stays active until it falls below AXIS_OFF.
+ */
+const AXIS_ON = 0.1, AXIS_OFF = 0.02;
+/** A held finger jitters by a pixel or two; a drag counts when its target moved this far from the last counted one. */
+const DRAG_MOVE = 4;
+/** Confirmation that stands still this long (not held) means the other side's input does not arrive: freshness is unknown. */
+export const AFK_STALL_MS = 1_000;
 
 /** One open settlement: the agreed cutoff tick, the deadlines it was proposed with, and the score each side read there. */
 export interface AfkRun {
@@ -33,7 +40,11 @@ export interface AfkState {
   elapsed: Pair<number>;
   /** Last tick whose frame was observed per side: replayed or older frames are ignored. */
   watermark: Pair<number>;
+  /** The last drag target that counted as activity. */
   drag: Pair<number | null>;
+  axisOn: Pair<boolean>;
+  /** Confirmed ticks and when they last advanced, to tell a stalled input stream from a quiet player. */
+  confirmed: number; progressAt: number | null;
   lastNow: number | null;
   serial: number;
   sentAt: number | null;
@@ -48,19 +59,23 @@ export interface AfkState {
   late: Pair<number | null>;
 }
 
-export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null] });
+export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], axisOn: [false, false], confirmed: -1, progressAt: null, lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null] });
 
-/** Held movement or jump counts, also against a wall; neutral frames and a drag target that did not change do not. */
-function intentional(f: InputFrame, lastDrag: number | null): boolean {
-  return f.left || f.right || f.jump || f.jumpPressed || Math.abs(f.axis) >= AXIS_ACTIVE || (f.dragX !== null && f.dragX !== lastDrag);
+/** Held movement or jump counts, also against a wall; neutral frames, analog noise and a drag target that stays put do not. */
+function intentional(s: AfkState, side: 0 | 1, f: InputFrame): boolean {
+  const a = Math.abs(f.axis);
+  s.axisOn[side] = a >= AXIS_ON || (s.axisOn[side] && a >= AXIS_OFF);
+  let drag = false;
+  if (f.dragX === null) s.drag[side] = null;
+  else if (s.drag[side] === null || Math.abs(f.dragX - s.drag[side]!) >= DRAG_MOVE) { drag = true; s.drag[side] = f.dragX; }
+  return f.left || f.right || f.jump || f.jumpPressed || s.axisOn[side] || drag;
 }
 
 /** Feeds one actual (confirmed) frame. Preview or predicted frames must never come here. */
 export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: InputFrame): void {
   if (tick <= s.watermark[side]) return;
   s.watermark[side] = tick;
-  const active = intentional(frame, s.drag[side]);
-  s.drag[side] = frame.dragX;
+  const active = intentional(s, side, frame);
   if (!active) return;
   if (s.elapsed[side] < AFK_EXPIRE_MS) { s.elapsed[side] = 0; return; }
   const c = s.cross[side];
@@ -118,4 +133,13 @@ export function adoptAfk(s: AfkState, snap: AfkSnapshot, now: number): boolean {
   s.serial = snap.serial; s.elapsed = [snap.elapsed[0], snap.elapsed[1]]; s.lastNow = now;
   for (const i of [0, 1] as const) if (s.elapsed[i] < AFK_EXPIRE_MS) s.cross[i] = null;
   return true;
+}
+
+/**
+ * True while confirmation has not advanced for AFK_STALL_MS although it was expected to (`expect`: the runner is not held
+ * on purpose). Time before the stall was seen cannot be taken back, but the stall itself is then excluded from the clock.
+ */
+export function noteProgress(s: AfkState, confirmed: number, now: number, expect: boolean): boolean {
+  if (confirmed !== s.confirmed || !expect || s.progressAt === null) { s.confirmed = confirmed; s.progressAt = now; return false; }
+  return now - s.progressAt > AFK_STALL_MS;
 }

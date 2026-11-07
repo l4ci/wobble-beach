@@ -18,7 +18,7 @@ import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
-import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, AFK_WARN_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
@@ -180,7 +180,15 @@ function tickAfk(app: AppState): void {
   const o = app.session.online, now = o.now(), st = o.afkState;
   // A gap this long is a hidden tab or a stalled frame loop: no input could have been seen, so it is not inactivity.
   const gap = st.lastNow === null ? 0 : now - st.lastNow;
-  advanceAfk(st, now, o.phase === 'playing' && !!o.control?.playing && app.session.match.phase !== 'over' && !afkHold(o) && gap <= AFK_MAX_STEP_MS);
+  // A warning that is already showing keeps counting through a pause (menu, focus): pausing neither erases nor extends it.
+  // Before the warning an agreed pause suspends the clock. A lost link always does.
+  const warned = st.elapsed[0] >= AFK_WARN_MS || st.elapsed[1] >= AFK_WARN_MS;
+  const paused = o.phase === 'paused-local' || o.phase === 'paused-remote' || (o.phase === 'playing' && !o.control?.playing);
+  const live = (o.phase === 'playing' && !!o.control?.playing) || (warned && paused);
+  const flowing = o.phase === 'playing' && !!o.control?.playing && !afkHold(o);
+  // Input that stops arriving on an open link proves nothing about the player either: only actual confirmation counts.
+  const stalled = !!o.runner && noteProgress(st, o.runner.confirmedTicks, now, flowing && app.session.match.phase !== 'over');
+  advanceAfk(st, now, live && app.session.match.phase !== 'over' && !afkHold(o) && gap <= AFK_MAX_STEP_MS && !stalled);
   syncAfkView(o);
   if (o.side === 0) {
     const snap = takeSnapshot(st, now);
@@ -216,6 +224,7 @@ function finishAfk(o: Session['online'], outcome: AfkOutcome): void {
 function settleAfk(app: AppState): void {
   const o = app.session.online, r = o.runner, now = o.now(), st = o.afkState, run = o.afkRun;
   if (!r || !isLive(o.phase)) return;
+  if (o.reconnectSince !== null) { if (run) { run.at = now; run.sentAt = now; } return; }   // offline time is not the proposal's
   if (run) {
     if (o.settleAt !== null || o.terminal.pending !== run.epoch) { dropAfk(o, true); return; }   // a natural result reached by the cutoff comes first
     if (o.side === 0 && now - run.at > AFK_SETTLE_MS) { dropAfk(o, true); return; }

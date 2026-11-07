@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { OnlineView, UiContext } from '../../../src/ui/context';
-import { afkNotes, mountOnlinePause } from '../../../src/ui/screens/online-pause';
+import { afkNotes, mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { endModel } from '../../../src/ui/screens/online-end';
 
 const NONE = { warning: false, left: 0 };
@@ -90,5 +90,26 @@ describe('AFK result on the online end screen (282)', () => {
   });
   it('leaves other endings to the message', () => {
     expect(endModel('online', view([NONE, NONE], { phase: 'ended', message: 'X' })).note).toBe('X');
+  });
+});
+
+describe('one countdown at a time while paused with a warning (AC-4)', () => {
+  afterEach(() => setLang('de'));
+  const paused = (afkLeft: number, pauseLeft: number, rest: Partial<OnlineView> = {}) =>
+    view([{ warning: true, left: afkLeft }, NONE], { phase: 'paused-remote', pauseRemote: 'menu', pauseLeft, ...rest });
+  it('shows the inactivity count when it runs out first, and leaves the pause count out', () => {
+    setLang('en');
+    const v = paused(8, 40);
+    expect(afkNotes('online', v).map(n => n.count)).toEqual(['8 s']);
+    expect(pauseNote('online', v)).not.toMatch(/automatically/);
+  });
+  it('shows the pause count when that runs out first, and no inactivity count', () => {
+    setLang('en');
+    const v = paused(20, 5);
+    expect(afkNotes('online', v)).toEqual([]);
+    expect(pauseNote('online', v)).toMatch(/5/);
+  });
+  it('shows the inactivity count while the pause countdown is held', () => {
+    expect(afkNotes('online', paused(20, 5, { pauseHeld: true }))).toHaveLength(1);
   });
 });

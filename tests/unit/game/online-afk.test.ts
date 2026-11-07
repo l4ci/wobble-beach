@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import { startOnline } from '../../../src/game/online';
-import { AFK_EXPIRE_MS, AFK_WARN_MS, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
+import { linkLost, startOnline } from '../../../src/game/online';
+import { AFK_EXPIRE_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
 import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
-import { parseAfkWire, type Cosmetics } from '../../../src/net/protocol';
+import { parseAfkWire, type Cosmetics, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
@@ -50,6 +50,51 @@ describe('AFK reducer (pure, injected time)', () => {
     expect(afkSide(s, 0).warning).toBe(true);
     observeActivity(s, 0, 4, { ...IDLE, jump: true });
     expect(afkSide(s, 0).warning).toBe(false);
+  });
+
+  it('treats a faint but deliberate stick or tilt value as activity, and drift below the entry level as none', () => {
+    const s = createAfk();
+    advanceAfk(s, 0, true); advanceAfk(s, 10_000, true);
+    observeActivity(s, 0, 1, { ...IDLE, axis: 0.05 });   // drift
+    advanceAfk(s, 16_000, true);
+    expect(afkSide(s, 0).warning).toBe(true);
+    observeActivity(s, 0, 2, { ...IDLE, axis: 0.12 });   // a deliberate nudge just past the source dead zone
+    expect(afkSide(s, 0).warning).toBe(false);
+  });
+
+  it('keeps a held stick active while it sags towards the dead zone (hysteresis), but not a fresh faint value', () => {
+    const s = createAfk();
+    advanceAfk(s, 0, true);
+    observeActivity(s, 0, 1, { ...IDLE, axis: 0.6 });
+    advanceAfk(s, 16_000, true);
+    observeActivity(s, 0, 2, { ...IDLE, axis: 0.04 });   // still held, only sagging
+    expect(afkSide(s, 0).warning).toBe(false);
+    observeActivity(s, 0, 3, { ...IDLE, axis: 0 });
+    advanceAfk(s, 32_000, true);
+    observeActivity(s, 0, 4, { ...IDLE, axis: 0.04 });   // released, now just noise
+    expect(afkSide(s, 0).warning).toBe(true);
+  });
+
+  it('counts a moving drag target but not sub-threshold jitter of a stationary finger', () => {
+    const s = createAfk();
+    advanceAfk(s, 0, true);
+    observeActivity(s, 0, 1, { ...IDLE, dragX: 300 });
+    advanceAfk(s, 16_000, true);
+    observeActivity(s, 0, 2, { ...IDLE, dragX: 301 });
+    observeActivity(s, 0, 3, { ...IDLE, dragX: 299 });
+    expect(afkSide(s, 0).warning).toBe(true);
+    observeActivity(s, 0, 4, { ...IDLE, dragX: 340 });
+    expect(afkSide(s, 0).warning).toBe(false);
+  });
+
+  it('noteProgress calls the input stalled only after confirmation has not advanced for the stall time', () => {
+    const s = createAfk();
+    expect(noteProgress(s, 5, 0, true)).toBe(false);
+    expect(noteProgress(s, 5, AFK_STALL_MS - 1, true)).toBe(false);
+    expect(noteProgress(s, 5, AFK_STALL_MS + 1, true)).toBe(true);
+    expect(noteProgress(s, 6, AFK_STALL_MS + 2, true)).toBe(false);   // recovered
+    expect(noteProgress(s, 6, 10 * AFK_STALL_MS, false)).toBe(false);   // a hold is not a stall
+    expect(noteProgress(s, 6, 10 * AFK_STALL_MS + 10, true)).toBe(false);
   });
 
   it('ignores a replayed or older activity frame, so it cannot reset the clock again', () => {
@@ -116,6 +161,11 @@ interface Peer { app: AppState; deps: TickDeps; samples: { n: number }; busy: { 
 function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
   const clock = { ms: 0 };
   const link = fakeLink({ seed, minLatency: 1, maxLatency: 3, duplicate });
+  /** While `on`, everything the guest sends is held back (the socket stays open); turning it off delivers it all. */
+  const cut = { on: false, held: [] as NetMsg[] };
+  const guestEnd = link.ends[1], rawSend = guestEnd.send.bind(guestEnd);
+  guestEnd.send = msg => { if (cut.on) cut.held.push(msg); else rawSend(msg); };
+  const release = () => { cut.on = false; for (const m of cut.held.splice(0)) rawSend(m); };
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
     const scored: AfkOutcome[] = [];
@@ -132,7 +182,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     return { app, deps, samples, busy, scored };
   }) as [Peer, Peer];
   return {
-    peers, clock,
+    peers, clock, cut, release,
     runTo(ms: number) { while (clock.ms < ms) { clock.ms += FRAME_MS; link.advance(); for (const p of peers) tickGame(p.app, p.deps); } },
     ticks: (p: Peer) => p.app.session.online.runner?.ticks ?? 0,
   };
@@ -294,5 +344,43 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     d.peers[0].app.session.online.control?.change('menu');
     d.runTo(60_000);
     expect(settled(d)).toEqual([null, null]);
+  });
+
+  it('a pause after the warning does not extend the countdown or erase the deadline', () => {
+    const d = duel();
+    for (const p of d.peers) p.app.session.match.sets = [0, 1];
+    d.runTo(16_000);
+    d.peers[0].app.session.online.control?.change('menu');
+    d.runTo(22_000);
+    d.peers[0].app.session.online.control?.change(null);
+    d.runTo(33_500);
+    expect(d.peers.map(p => [p.app.session.online.phase, p.app.session.online.endReason])).toEqual([['ended', 'afk'], ['ended', 'afk']]);
+    expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('an input stall on an open link suspends the clock; the delayed frames reconcile on recovery', () => {
+    const d = duel();
+    d.runTo(5_000);
+    d.cut.on = true;
+    d.runTo(25_000);   // 20 s in which no evidence at all can arrive
+    expect(d.peers.map(p => view(p).map(v => v.warning))).toEqual([[false, false], [false, false]]);
+    d.release();
+    d.runTo(33_000);
+    expect(d.peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
+    d.runTo(80_000);
+    expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['afk', 'afk']);
+    expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('a link lost while the cutoff is negotiated does not time the proposal out', () => {
+    const d = duel();
+    for (const p of d.peers) p.app.session.match.sets = [0, 1];
+    d.runTo(30_100);
+    const host = d.peers[0].app.session.online;
+    expect(host.afkRun).not.toBeNull();
+    linkLost(d.peers[0].app);
+    d.runTo(37_000);
+    expect(host.afkRun).not.toBeNull();
+    expect(host.phase).toBe('reconnecting');
   });
 });
