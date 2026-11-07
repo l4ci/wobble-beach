@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test';
+import { PRESETS } from './presets';
+import { finishAnimations } from './scenarios';
+
+async function boot(page: Page) {
+  await page.addInitScript(p => { (window as unknown as { __preset: unknown }).__preset = p; }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await page.evaluate(() => window.__tick(5));
+  await finishAnimations(page);
+}
+async function startBotMatch(page: Page) {
+  await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await page.evaluate(() => window.__tick(200));
+}
+const menuName = (page: Page, name: string) => page.locator('#menubtn').and(page.getByRole('button', { name }));
+
+test.use({ locale: 'en-US' });
+
+test('main menu keeps the settings cog and the text label for the menu button @desktop', async ({ page }) => {
+  await boot(page);
+  await expect(page.locator('#settings-button')).toBeVisible();
+  await expect(page.locator('#menubtn .mb-text')).toHaveCount(1);
+  await expect(page.locator('#menubtn')).toHaveClass(/hidden/);
+});
+
+test('a match shows an icon-only burger and no settings cog @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await startBotMatch(page);
+  const button = page.locator('#menubtn');
+  await expect(button).toBeVisible();
+  await expect(button.locator('.mb-text')).toBeHidden();
+  await expect(button.locator('.mb-burger')).toBeVisible();
+  await expect(button.locator('.mb-x')).toBeHidden();
+  await expect(menuName(page, 'Menu (Esc)')).toHaveCount(1);
+  await expect(page.locator('#settings-button')).toBeHidden();
+});
+
+for (const how of ['button', 'Escape'] as const) {
+  test(`the burger opens the pause list and turns into an X that resumes via ${how} @desktop`, async ({ page }) => {
+    await boot(page);
+    await startBotMatch(page);
+    await page.click('#menubtn'); await finishAnimations(page);
+    await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+    const button = page.locator('#menubtn');
+    await expect(button).toBeVisible();
+    await expect(button.locator('.mb-x')).toBeVisible();
+    await expect(button.locator('.mb-burger')).toBeHidden();
+    await expect(menuName(page, 'RESUME')).toHaveCount(1);
+    await expect(page.locator('#settings-button')).toBeHidden();
+    if (how === 'button') await button.click(); else await page.keyboard.press('Escape');
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+    await expect(button.locator('.mb-burger')).toBeVisible();
+    await expect(menuName(page, 'Menu (Esc)')).toHaveCount(1);
+  });
+}
+
+test('Settings sits in the pause list and returns to the paused match @desktop', async ({ page }) => {
+  await boot(page);
+  await startBotMatch(page);
+  await page.click('#menubtn'); await finishAnimations(page);
+  const order = await page.locator('#m-pause .plist button').evaluateAll(list => list.map(b => b.id));
+  expect(order).toEqual(['p-resume', 'p-settings', 'p-main']);
+  await page.click('#p-settings');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await page.click('#m-settings-back');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
+});
+
+test('the X is named Back while Settings is open and returns to the pause list @desktop', async ({ page }) => {
+  await boot(page);
+  await startBotMatch(page);
+  await page.click('#menubtn'); await finishAnimations(page);
+  await page.click('#p-settings');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  const back = await page.locator('#m-settings-back').textContent();
+  await expect(page.locator('#menubtn .mb-x')).toHaveAttribute('aria-label', back!.trim());
+  await expect(page.locator('#menubtn')).toHaveAttribute('title', back!.trim());
+  await page.click('#menubtn');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(menuName(page, 'RESUME')).toHaveCount(1);
+});

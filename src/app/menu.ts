@@ -1,4 +1,5 @@
 import { $, replay } from '../ui/dom';
+import { t } from '../i18n';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities } from '../ui/context';
 import { menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
@@ -7,6 +8,7 @@ import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { configureChips } from '../ui/components/chips';
 import type { ScreenHandle } from '../ui/screens/types';
 import { app, S, devs, tour, match, twoHumans } from './host';
+import { inMatch } from './in-match';
 import { saveSettings } from './persistence';
 import { applyCoopProfiles, applyProfileToPlayer1 } from './profile-service';
 
@@ -30,6 +32,8 @@ export interface Menu extends MenuKeyboard {
   menuBack(): void;
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
+  /** Toolbar button: icon-only burger in a match, an X while the pause overlay or its Settings is open. */
+  syncButton(): void;
   /** Expose only the container; retain the current panel, drafts and menu mode. */
   showContainer(): void;
   applyModeDefaults(): void;
@@ -45,7 +49,23 @@ export function createMenu(d: MenuDeps): Menu {
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
   configureChips({ afterPick(el) { saveSettings(); redrawAfterChipPick(d.screens(), el); } });
-  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); $('help').style.display = 'none'; }
+  function syncButton(): void {
+    const live = inMatch(match.phase);
+    menuBtn.classList.toggle('in-match', live);
+    const open = live && !menuEl.classList.contains('hidden');
+    menuBtn.classList.toggle('is-close', open);
+    // The X names what pressing it does: Resume on the pause list, Back from Settings or Account.
+    const xKey = router.visible() === 'm-pause' ? 'menu.pause.resume' : 'screens.common.back';
+    const x = menuBtn.querySelector('.mb-x');
+    if (x) {
+      if (x.getAttribute('data-i18n-aria-label') !== xKey) x.setAttribute('data-i18n-aria-label', xKey);
+      if (x.getAttribute('aria-label') !== t(xKey)) x.setAttribute('aria-label', t(xKey));
+    }
+    const titleKey = open ? xKey : 'hud.menuTitle';
+    if (menuBtn.getAttribute('data-i18n-title') !== titleKey) menuBtn.setAttribute('data-i18n-title', titleKey);
+    if (menuBtn.title !== t(titleKey)) menuBtn.title = t(titleKey);
+  }
+  function showContainer(): void { menuEl.classList.remove('hidden'); menuBtn.classList.toggle('hidden', !inMatch(match.phase)); syncButton(); $('help').style.display = 'none'; }
   function openMenu(kind: 'start' | 'pause'): void {
     const s = d.screens();
     app.ui.menuMode = kind; showContainer();
@@ -55,11 +75,15 @@ export function createMenu(d: MenuDeps): Menu {
     d.releasePointerLock();
     d.resetInput();
   }
-  function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); $('help').style.display = ''; }
+  function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); syncButton(); $('help').style.display = ''; }
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
   const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied() });
-  menuBtn.addEventListener('click', () => { if (match.phase === 'menu') openMenu('start'); else d.pauseGame(); });
-  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, showContainer, applyModeDefaults, refreshHelp };
+  menuBtn.addEventListener('click', () => {
+    if (match.phase === 'menu') openMenu('start');
+    else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
+    else d.pauseGame();
+  });
+  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, syncButton, showContainer, applyModeDefaults, refreshHelp };
 }

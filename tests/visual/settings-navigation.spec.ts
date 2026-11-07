@@ -46,7 +46,8 @@ test('settings return from live local play remains paused until Resume @desktop 
   await boot(page);
   await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
-  await page.locator('#settings-button').click();
+  await page.click('#menubtn'); await finishAnimations(page);
+  await page.click('#p-settings');
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.click('#m-settings-back');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);

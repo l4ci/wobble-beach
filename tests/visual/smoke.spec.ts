@@ -265,7 +265,7 @@ test.describe('language switch reaches hidden screens', () => {
     await press('#menubtn');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Spiel beenden');
-    await page.click('#settings-button');
+    await page.click('#p-settings');
     await page.locator('#c-lang .chip', { hasText: 'English' }).click();
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');

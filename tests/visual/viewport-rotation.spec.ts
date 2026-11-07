@@ -105,7 +105,7 @@ test('repeated mobile rotation keeps a tilt match, score and native tap coordina
   expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBeLessThan(before);
   await page.locator('#menubtn').tap();
   expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
-  await page.locator('#settings-button').tap();
+  await page.locator('#p-settings').tap();
   await page.setViewportSize({ width: 844, height: 390 });
   await page.evaluate(() => window.__tick(2));
   await page.locator('#m-settings-back').tap();
@@ -134,11 +134,10 @@ test('offset viewport keeps native controls and touch effects aligned @mobile', 
   expect(effect!.x + effect!.width / 2).toBeCloseTo(303, 0); // 3px border around the 90px effect
   expect(effect!.y + effect!.height / 2).toBeCloseTo(503, 0);
   const menu = await page.locator('#menubtn').boundingBox();
-  const gear = (await page.locator('#settings-button').boundingBox())!;
-  expect(gear.x + gear.width).toBeCloseTo(332, 1);
-  expect(gear.y).toBeCloseTo(72, 1);
-  expect(menu!.x + menu!.width).toBeCloseTo(gear.x - 8, 1);
-  expect(menu!.y).toBeCloseTo(gear.y, 1);
+  // The cog is hidden in a match; the single menu button takes its corner.
+  await expect(page.locator('#settings-button')).toBeHidden();
+  expect(menu!.x + menu!.width).toBeCloseTo(332, 1);
+  expect(menu!.y).toBeCloseTo(72, 1);
   await page.locator('#menubtn').tap();
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#p-resume')).toBeVisible();
@@ -175,7 +174,7 @@ test('landscape toolbar viewport keeps every pause action reachable @mobile', as
   await page.evaluate(() => window.__tick(2));
   await fits(page);
   await page.locator('#menubtn').tap();
-  for (const id of ['p-resume', 'p-main']) {
+  for (const id of ['p-resume', 'p-settings', 'p-main']) {
     // Scroll only the intended list: scrollIntoView could move overflow:hidden ancestors
     // programmatically and hide an action that a real touch user cannot reach.
     await page.locator('#m-pause .pause-content').evaluate((el, buttonId) => { el.scrollTop = document.getElementById(buttonId)!.offsetTop; }, id);
@@ -183,7 +182,7 @@ test('landscape toolbar viewport keeps every pause action reachable @mobile', as
     expect(box!.y, id + ' top').toBeGreaterThanOrEqual(39.5);
     expect(box!.y + box!.height, id + ' bottom').toBeLessThanOrEqual(280.5);
   }
-  await page.locator('#settings-button').tap();
+  await page.locator('#p-settings').tap();
   await expect(page.locator('#m-settings')).toBeVisible();
   expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0]);
 });
