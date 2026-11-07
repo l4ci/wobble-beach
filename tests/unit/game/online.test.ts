@@ -123,7 +123,12 @@ describe('online match from a handshake (AC-1, AC-2)', () => {
     expect(a).toEqual(b);
     expect(a).toMatchObject({ targetScore: 10, sets: 3, level: 1, isBot: [false, false], mode: 'online' });
     expect(ticks(host)).toBe(ticks(guest));
-    expect(checksumMatch(host.app.session.match)).toBe(checksumMatch(guest.app.session.match));
+    // The live matches may stand a different number of confirmed ticks apart (prediction lag moves with the traffic);
+    // the checkpoints both sides recorded must agree.
+    const [hc, gc] = [host, guest].map(p => p.app.session.online.checkpoints);
+    const common = [...hc!.keys()].filter(k => gc!.has(k));
+    expect(common.length).toBeGreaterThan(20);
+    for (const k of common) expect(hc!.get(k)).toBe(gc!.get(k));
     expect(host.app.session.online.phase).toBe('playing');
   });
   it('leaves the local rules untouched', () => {

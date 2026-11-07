@@ -24,6 +24,7 @@ import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import type { PauseControl } from './online-control';
+import { createAfk, type AfkSideView, type AfkState } from './online-afk';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 
@@ -106,6 +107,9 @@ export interface OnlineState {
   pauseLeft: number;
   pauseHeld: boolean;
   pauseBudgetLeft: [number, number];
+  /** Inactivity clock (`online-afk.ts`) and what the screen shows of it, per side `[host, guest]`. */
+  afkState: AfkState;
+  afk: [AfkSideView, AfkSideView];
   forfeitWinner: Side | null;
   forfeitRecorded: boolean;
   pauseLocal: PauseReason | null;
@@ -129,7 +133,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
-    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
   };
 }

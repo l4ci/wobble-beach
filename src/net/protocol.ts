@@ -26,9 +26,24 @@ export type PauseWire = { match: number } & (
   | { t: 'pause-commit'; result: PauseTerminal }
 );
 
+/** Host to guest: how long each side has been inactive, as the host measures it. Elapsed times, never absolute clocks: peers' clocks differ. */
+export const AFK_WIRE_VERSION = 1;
+export interface AfkWire { t: 'afk-state'; v: typeof AFK_WIRE_VERSION; match: number; serial: number; elapsed: [number, number] }
+const AFK_ELAPSED_MAX = 3_600_000;
+/** Shape-checks an untrusted message; null = not a current AfkWire. The match binding is the caller's to compare. */
+export function parseAfkWire(raw: unknown): AfkWire | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const m = raw as Record<string, unknown>;
+  if (m.t !== 'afk-state' || m.v !== AFK_WIRE_VERSION || !Number.isInteger(m.match) || !Number.isInteger(m.serial) || (m.serial as number) < 0) return null;
+  const e = m.elapsed;
+  if (!Array.isArray(e) || e.length !== 2 || !e.every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= AFK_ELAPSED_MAX)) return null;
+  return { t: 'afk-state', v: AFK_WIRE_VERSION, match: m.match as number, serial: m.serial as number, elapsed: [e[0] as number, e[1] as number] };
+}
+
 /** Everything two lockstep peers say to each other: plain, structured-cloneable objects. */
 export type NetMsg =
   | PauseWire
+  | AfkWire
   | { t: 'input'; tick: number; frame: InputFrame }
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }

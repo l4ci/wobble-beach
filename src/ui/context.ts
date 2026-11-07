@@ -78,6 +78,7 @@ export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'fai
 export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
 
 /** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
+export interface OnlineAfkSide { readonly warning: boolean; readonly left: number }
 export interface OnlineView {
   /** 0 = host. */
   readonly side: number;
@@ -97,6 +98,8 @@ export interface OnlineView {
   /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
   readonly pauseBudgetLeft: readonly [number, number];
   readonly canEndPause: boolean;
+  /** Inactivity warning per side `[host, guest]`: `left` = whole seconds until the match would end for inactivity. */
+  readonly afk: readonly [OnlineAfkSide, OnlineAfkSide];
   readonly connectionAlive: boolean;
   readonly message: string;
   readonly conn: {

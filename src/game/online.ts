@@ -3,7 +3,7 @@ import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/n
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
-import type { Cosmetics, NetMsg, PauseReason, PauseWire } from '../net/protocol';
+import { AFK_WIRE_VERSION, parseAfkWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
@@ -18,6 +18,7 @@ import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
+import { adoptAfk, advanceAfk, afkSide, createAfk, observeActivity, takeSnapshot } from './online-afk';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
@@ -138,6 +139,12 @@ function onControl(app: AppState, msg: NetMsg): void {
   const deadline = reconnectDeadline(app);
   if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
   if (!isLive(o.phase) && !(o.phase === 'ended' && o.control?.result && msg.t === 'pause-sync')) return;
+  if (msg.t === 'afk-state') {
+    const wire = parseAfkWire(msg);
+    // The host measures, the guest adopts; a message of another match is no news.
+    if (wire && wire.match === o.seed && o.side === 1 && adoptAfk(o.afkState, wire, o.now())) syncAfkView(o);
+    return;
+  }
   if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
   switch (msg.t) {
     case 'leave':
@@ -157,6 +164,20 @@ function onControl(app: AppState, msg: NetMsg): void {
   }
 }
 
+function syncAfkView(o: Session['online']): void {
+  o.afk = [afkSide(o.afkState, 0), afkSide(o.afkState, 1)];
+}
+
+/** Moves the inactivity clock; only a running, unpaused, connected match counts. The host tells the guest what it measured. */
+function tickAfk(app: AppState): void {
+  const o = app.session.online, now = o.now();
+  advanceAfk(o.afkState, now, o.phase === 'playing' && !!o.control?.playing && app.session.match.phase !== 'over');
+  syncAfkView(o);
+  if (o.side !== 0) return;
+  const snap = takeSnapshot(o.afkState, now);
+  if (snap) o.channel?.send({ t: 'afk-state', v: AFK_WIRE_VERSION, match: o.seed, serial: snap.serial, elapsed: snap.elapsed });
+}
+
 /** Judges the pause and reconnect deadlines against `now()`; called every tick, also while nothing else runs. */
 export function checkDeadlines(app: AppState): void {
   const o = app.session.online, now = o.now();
@@ -167,6 +188,7 @@ export function checkDeadlines(app: AppState): void {
     o.pauseHeld = o.control.held;
     o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number];
   }
+  tickAfk(app);
   if (o.reconnectSince !== null) {
     const left = o.reconnectWindow - (now - o.reconnectSince);
     if (left <= 0) {
@@ -199,6 +221,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
   o.now = now;
+  o.afkState = createAfk(); syncAfkView(o);
   o.delay = result.delay; o.seed = result.seed; o.build = build;
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
@@ -248,6 +271,8 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
     held: () => o.phase !== 'playing' || !o.control?.playing,
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
+    // Only the host measures; both sides' confirmed frames are identical, so the guest's would add nothing.
+    onInputs: side === 0 ? (tick, inputs) => { observeActivity(o.afkState, 0, tick, inputs[0]); observeActivity(o.afkState, 1, tick, inputs[1]); } : undefined,
     onEvents: (events, tick) => {
       if ((tick + 1) % CHECKSUM_EVERY === 0) {
         o.checkpoints.set(tick, checksumMatch(s.match));
