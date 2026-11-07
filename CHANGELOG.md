@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.9.0 — 2026-11-07
+
+Colours become wardrobe cosmetics, Custom rules reach bot matches and pay out, and the in-match toolbar shrinks to a burger.
+
+### New
+
+- **Colour as a wardrobe cosmetic.** Rot, Blau, Grün, Gelb and Orange are free; the other 16 colours cost 75 to 300 gold. The wardrobe gets a Colour category with swatches, preview and buy. The profile editor loses its colour row, onboarding offers the free five, and bot, two-player and tournament pickers only show colours the relevant profile owns. Existing profiles keep their colour through the migration.
+- **Custom rules in bot matches.** The bot setup gets the Standard / Custom switch with the same rows as local two-player setup. Every Custom match now awards XP and gold with the normal formula; the "Custom online pays 0" rule is gone. The gold extra per won set follows the points target (5 → 1, 10 → 3, 15 → 5, 21 → 8, 25 → 10), so a Turbo match pays 3 per set.
+- **Wardrobe entry and coloured dock.** A "Garderobe" / "Wardrobe" row sits below the mode row. Dock icons and the settings cog carry palette colours on their white discs.
+- **In-match toolbar.** In a match the menu button is an icon-only burger that turns into an X while paused. The cog is hidden in a match; Settings sits in the pause list between Resume and End game.
+
+### Changed
+
+- **Cloud save routes move to `/v3`.** Old clients on `/v2/sync` and `/v2/account/saves` get 426 and keep their stored state; deploy the api container before web. Profile inventories are version 2 and carry colour ids.
+- Short portrait phones get a lower main-menu stack so the second menu row clears the tagline.
+
+### Fixed
+
+- The profile pill refreshes at once when the wardrobe equips a colour.
+- The toolbar X is named for the screen that is visible, not one navigation late.
+
+## Stats
+18 commits, 481 files changed, +1447 −554 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.8.0...v0.9.0
+
 ## v0.8.0 — 2026-11-07
 
 Online matches now end idle players fairly, gold comes from points scored, and the menu gained sound and polish.
