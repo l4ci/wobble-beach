@@ -37,3 +37,15 @@ Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das g
 | Leicht | 0.5 |
 | Mittel | 1 |
 | Schwer | 1.5 |
+
+## Shop-Preise
+
+Zielwert: ein Item soll etwa 3–7 Standard-Siege im Best-of-1 kosten. Ein solcher Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt 30 Gold vor Siegesserie. Leicht halbiert, Schwer multipliziert mit 1,5.
+
+| Art | Preis | Standard-Siege |
+| --- | --- | --- |
+| Farbvarianten | 90 | 3.0 |
+| Basisteile und kostenpflichtige Bälle | 125 | 4.2 |
+| Kopfformen | 200 | 6.7 |
+
+Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.

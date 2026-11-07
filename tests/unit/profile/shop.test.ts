@@ -25,14 +25,14 @@ describe('shopItems', () => {
     expect(clothes.length).toBeGreaterThanOrEqual(3);
     expect(clothes.every(i => i.slot === 'body')).toBe(true);
     expect(new Set(clothes.filter(i => i.tint).map(i => i.tint!.fill)).size).toBeGreaterThanOrEqual(2);
-    const p = profile(['bumps', 'lei', 'leatherbelt']), st = withGold(1000);
+    const p = profile(['bumps', 'lei', 'leatherbelt']), st = withGold(5000);
     p.skin.parts = ['lei', 'leatherbelt'];
     for (const item of clothes) {
       buy(p, st, item.id);
       p.skin = equip(p, item.id);
       expect(p.skin.parts).toEqual(['lei', item.id]);
       expect(resolveSkin(p.skin).parts.map(p => p.id)).toEqual(['lei', part]);
-      expect(item.price).toBe(item.tint ? 60 : 100);
+      expect(item.price).toBe(item.tint ? 90 : 125);
     }
   });
   it('sells round eyes in four named eye colors', () => {
@@ -50,10 +50,10 @@ describe('shopItems', () => {
     }
   });
   it('buys and equips the five-spike head through the existing catalog', () => {
-    expect(shopItems().find(i => i.id === 'spiky')).toMatchObject({ slot: 'headShape', price: 150 });
+    expect(shopItems().find(i => i.id === 'spiky')).toMatchObject({ slot: 'headShape', price: 200 });
     const p = profile(), st = withGold(250);
     buy(p, st, 'spiky');
-    expect(st.gold).toBe(100);
+    expect(st.gold).toBe(50);
     expect(p.inventory).toContain('spiky');
     p.skin = withItem(p.skin, 'spiky');
     expect(resolveSkin(p.skin).headShape.id).toBe('spiky');
@@ -73,10 +73,10 @@ describe('shopItems', () => {
 
 describe('buyStatus', () => {
   it('buyable when gold covers the price (exactly too)', () => {
-    expect(buyStatus(profile(), withGold(100), 'cap')).toEqual({ kind: 'buyable' });
+    expect(buyStatus(profile(), withGold(125), 'cap')).toEqual({ kind: 'buyable' });
   });
   it('short reports the missing gold', () => {
-    expect(buyStatus(profile(), withGold(40), 'cap')).toEqual({ kind: 'short', missing: 60 });
+    expect(buyStatus(profile(), withGold(40), 'cap')).toEqual({ kind: 'short', missing: 85 });
   });
   it('owned wins over gold', () => {
     expect(buyStatus(profile(['bumps', 'cap']), withGold(999), 'cap')).toEqual({ kind: 'owned' });
@@ -87,7 +87,7 @@ describe('buy', () => {
   it('buys an eye color while preserving previously owned glasses', () => {
     const p = profile(['bumps', 'sunglasses']), st = withGold(200);
     buy(p, st, 'roundeyes:blau');
-    expect(st.gold).toBe(140);
+    expect(st.gold).toBe(110);
     expect(p.inventory).toEqual(['bumps', 'sunglasses', 'roundeyes:blau']);
   });
   it('kauft Goldkettchen und Metallvarianten, ersetzt Lei und behält den Gürtel', () => {
@@ -95,7 +95,7 @@ describe('buy', () => {
     expect(bodyItems().filter(i => i.part === 'goldchain').map(i => i.id)).toEqual(ids);
     const p = profile(['bumps', 'lei', 'leatherbelt']);
     p.skin.parts = ['lei', 'leatherbelt'];
-    const st = withGold(220);
+    const st = withGold(305);
     for (const id of ids) {
       buy(p, st, id);
       expect(buyStatus(p, st, id)).toEqual({ kind: 'owned' });
@@ -105,20 +105,20 @@ describe('buy', () => {
     }
     expect(st.gold).toBe(0);
     expect(p.inventory).toEqual(['bumps', 'lei', 'leatherbelt', ...ids]);
-    expect(itemById('goldchain')!.price).toBe(100);
-    expect(itemById('goldchain:silber')!.price).toBe(60);
-    expect(itemById('goldchain:roségold')!.price).toBe(60);
+    expect(itemById('goldchain')!.price).toBe(125);
+    expect(itemById('goldchain:silber')!.price).toBe(90);
+    expect(itemById('goldchain:roségold')!.price).toBe(90);
   });
   it('deducts the price and adds the item to the inventory', () => {
     const p = profile(), st = withGold(250);
     buy(p, st, 'plain');
-    expect(st.gold).toBe(100);
+    expect(st.gold).toBe(50);
     expect(p.inventory).toEqual([...FREE_ITEMS, 'plain']);
   });
   it('throws and changes nothing when gold is short', () => {
-    const p = profile(), st = withGold(99);
+    const p = profile(), st = withGold(124);
     expect(() => buy(p, st, 'cap')).toThrow();
-    expect(st.gold).toBe(99);
+    expect(st.gold).toBe(124);
     expect(p.inventory).toEqual([...FREE_ITEMS]);
   });
   it('throws when the item is already owned', () => {
@@ -130,16 +130,16 @@ describe('buy', () => {
     expect(() => buy(profile(), withGold(500), 'nope')).toThrow();
   });
   it('price comes from the catalog', () => {
-    const p = profile(), st = withGold(1000);
+    const p = profile(), st = withGold(5000);
     buy(p, st, 'cap:rot');
-    expect(st.gold).toBe(1000 - itemById('cap:rot')!.price);
+    expect(st.gold).toBe(5000 - itemById('cap:rot')!.price);
   });
 });
 
 it('offers all fourteen paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
   expect(balls).toHaveLength(14);
-  expect(balls.every(i => i.price === 100)).toBe(true);
+  expect(balls.every(i => i.price === 125)).toBe(true);
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
 
@@ -148,16 +148,16 @@ it('purchases and equips a ball through reload and current account normalization
   const p = profile(), st = withGold(350);
   buy(p, st, 'ball:white');
   p.ball = equipBall(p, 'ball:white');
-  expect(st.gold).toBe(250);
+  expect(st.gold).toBe(225);
   expect(p.skin).toEqual({ id: 'bumps', parts: [] });
   const snapshot = structuredClone({ p, st });
   expect(() => buy(p, st, 'ball:white')).toThrow();
-  expect(() => buy(p, { ...st, gold: 99 }, 'ball:donut')).toThrow();
+  expect(() => buy(p, { ...st, gold: 124 }, 'ball:donut')).toThrow();
   expect({ p, st }).toEqual(snapshot);
   const local = { [KEYS.identities]: encodeProfiles([p]), [KEYS.stats(p.id)]: JSON.stringify(st) };
   const cloud = normalizeCurrentCollection(toDocs(local, 1))!;
   expect(cloud).not.toBeNull();
   const restored = fromDocs(cloud);
   expect(decodeProfiles(restored[KEYS.identities], p.id, () => 'unused').profiles[0]).toEqual(p);
-  expect(JSON.parse(restored[KEYS.stats(p.id)]).gold).toBe(250);
+  expect(JSON.parse(restored[KEYS.stats(p.id)]).gold).toBe(225);
 });
