@@ -553,8 +553,8 @@ describe('Inventar: Vorschau und Direktkauf (#96)', () => {
     buyItem('cap:rot'); profileActions.equip('cap:rot');
     expect(p.inventory).toContain('cap:rot');
     expect(p.skin.parts).toContain('cap:rot');
-    expect(S.stats[p.id].gold).toBe(440);
-    expect((await repo.loadStats(p.id))?.gold).toBe(440);
+    expect(S.stats[p.id].gold).toBe(410);
+    expect((await repo.loadStats(p.id))?.gold).toBe(410);
     expect(S.skins[0].parts).toContain('cap:rot');
   });
   it('buyItem wirft nicht bei zu wenig Gold oder Besitz, sondern meldet false ohne Änderung', () => {
@@ -628,27 +628,27 @@ describe('273 ball equipment authority', () => {
     expect(p).toEqual(before);
   });
 
-  it('buys once, equips and reloads with exactly 100 gold spent; failures preserve equipment', async () => {
+  it('buys once, equips and reloads with exactly 125 gold spent; failures preserve equipment', async () => {
     const p = create(); S.stats[p.id].gold = 350;
     expect(buyItem('ball:white')).toBe(true);
     expect(p.ball).toBe('ball:logo');
     profileActions.equip('ball:white');
     const bought = structuredClone(p);
-    expect(S.stats[p.id].gold).toBe(250);
+    expect(S.stats[p.id].gold).toBe(225);
     expect(buyItem('ball:white')).toBe(false);
     expect(p).toEqual(bought);
     S.stats[p.id].gold = 99;
     expect(buyItem('ball:donut')).toBe(false);
     expect(p).toEqual(bought);
     expect(S.stats[p.id].gold).toBe(99);
-    expect((await repo.loadStats(p.id)).gold).toBe(250);
+    expect((await repo.loadStats(p.id)).gold).toBe(225);
     await reload();
     expect(S.profile).toEqual(bought);
-    expect((await repo.loadStats(p.id)).gold).toBe(250);
+    expect((await repo.loadStats(p.id)).gold).toBe(225);
   });
 
   it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
-    const p = create(); S.stats[p.id].gold = 100;
+    const p = create(); S.stats[p.id].gold = 125;
     vi.mocked(toast).mockClear();
     vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), shop: false, inventory: true });
     expect(buyItem('ball:white')).toBe(true);
@@ -668,7 +668,7 @@ describe('273 ball equipment authority', () => {
   });
 
   it('switching and deleting profiles preserves each owned equipped ball across reload', async () => {
-    const old = create('Old'); S.stats[old.id].gold = 100;
+    const old = create('Old'); S.stats[old.id].gold = 125;
     buyItem('ball:donut'); profileActions.equip('ball:donut');
     const logo = profileService.newProfile();
     profileService.switchProfile(old.id);
@@ -687,10 +687,10 @@ it.each(['2p', 'tournament'] as const)('273 %s match ball equipment follows reve
   S.mode = 'bot'; S.match.phase = 'menu';
   const create = (name: string, color: 'Blau' | 'Pink') => createProfile({ name, color, inputs: ['wasd'], explicitInputs: false, country: 'DE' });
   const white = create('White', 'Blau');
-  S.stats[white.id].gold = 100;
+  S.stats[white.id].gold = 125;
   buyItem('ball:white'); profileActions.equip('ball:white');
   const swirl = create('Swirl', 'Pink');
-  S.stats[swirl.id].gold = 100;
+  S.stats[swirl.id].gold = 125;
   buyItem('ball:swirl'); profileActions.equip('ball:swirl');
   const unrelated = create('Active', 'Blau');
   expect(unrelated.ball).toBe('ball:logo');

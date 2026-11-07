@@ -24,7 +24,7 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
     const before = await page.evaluate(() => localStorage.getItem('bv.identities'));
     await act('.inv-main[data-part="ball:white"]');
     await expect(page.locator('#inv-buybar')).toBeVisible();
-    await expect(page.locator('#inv-buy-price')).toContainText('100');
+    await expect(page.locator('#inv-buy-price')).toContainText('125');
     await expect(page.locator('#inv-buy')).toBeDisabled();
     await expect(page.locator('#inv-gold')).toHaveText('50');
     expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
