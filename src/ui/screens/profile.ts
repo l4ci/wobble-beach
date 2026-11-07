@@ -36,7 +36,7 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-delgrp"><button id="pf-del" class="danger" data-i18n="screens.profile.delete"></button><button id="pf-del-cancel" hidden data-i18n="screens.common.cancel"></button><button id="pf-del-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>
-        <button id="pf-back" class="primary" data-i18n="screens.profile.save"></button>
+        <button id="pf-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 
@@ -80,7 +80,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   let profileFrom: ProfileFrom = 'step1';
   let statsFromProfile = false;   // Statistik-Ansicht aus dem Profil geöffnet: Zurück führt ins Profil statt ins Menü
 
-  function pfBackLabel(): string { return t(pfTab !== 'settings' ? statsFromProfile ? 'screens.common.back' : 'screens.profile.close' : pfDirty ? 'screens.profile.saveClose' : 'screens.profile.pick'); }
+  function pfBackLabel(): string { return t(pfTab !== 'settings' && statsFromProfile ? 'screens.common.back' : 'screens.common.close'); }
   /** Texte, die vom aktiven Tab und der Sprache abhängen (Titel, Statistik-Knopf, Zurück-Knopf). */
   function renderTabTexts(): void {
     $('pf-stats-open').textContent = t(ctx.query.features.achievements ? 'screens.profile.statsAch' : 'screens.profile.tabStats');

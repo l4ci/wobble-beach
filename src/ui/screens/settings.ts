@@ -49,7 +49,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
       </div>
       <div class="actions">
-        <button id="m-settings-back" class="primary" data-i18n="screens.common.back"></button>
+        <button id="m-settings-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 

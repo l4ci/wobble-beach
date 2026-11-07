@@ -12,7 +12,7 @@ const HTML = `<div id="m-admin" class="cv" hidden>
   <div id="admin-figures"></div>
   <div class="actions">
     <button id="admin-refresh" data-i18n="admin.refresh"></button>
-    <button id="admin-back" class="primary" data-i18n="screens.common.back"></button>
+    <button id="admin-back" class="primary" data-i18n="screens.common.close"></button>
   </div>
 </div>`;
 export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'admin-back' };
