@@ -107,7 +107,7 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await cap.click();
   await page.click('#inv-buy');
   await expect(page.locator('#inv-buybar')).toBeHidden();
-  await expect(page.locator('#inv-gold')).toHaveText('30');
+  await expect(page.locator('#inv-gold')).toHaveText('5');
   await expect(cap.locator('..')).toHaveClass(/on/);
   await expect(cap.locator('..')).not.toHaveClass(/locked/);
   await cap.click(); // unequip
@@ -122,7 +122,7 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await expect(shop).toBeHidden();
   await page.click('#m-inv1');
   await expect(cap.locator('..')).toHaveClass(/on/);
-  await expect(page.locator('#inv-gold')).toHaveText('30');
+  await expect(page.locator('#inv-gold')).toHaveText('5');
 });
 
 test('other quick shortcuts still open their setup screens @desktop @mobile', async ({ page }, info) => {

@@ -67,6 +67,10 @@ function build({ C, D, R, E, A, I, X, B }) {
   // --- Wirtschaft
   const bot = E.BOT_FACTOR;
   const lv = D.DIFF.map((d, i) => [d.name, bot[i]]);
+  const boWin = 15 * E.GOLD_PER_POINT + E.SET_EXTRA + E.GAME_EXTRA;
+  const priceVariant = I.ITEMS.find((i) => i.tint).price;
+  const priceBase = I.ITEMS.find((i) => i.slot === 'hair' || i.slot === 'eyes').price;
+  const priceHead = I.ITEMS.find((i) => i.slot === 'headShape' && i.price > 0).price;
   out['economy.md'] = page(
     'Wirtschaft',
     'XP und Gold pro Spiel. Alle Beträge gelten vor dem Bot-Faktor; im Bot-Modus werden Gold und XP mit dem Faktor der Stufe multipliziert und gerundet. Bot-gegen-Bot zahlt nichts.',
@@ -90,6 +94,14 @@ function build({ C, D, R, E, A, I, X, B }) {
     'Die Siegesserie multipliziert bei einem berechtigten Bot- oder Online-Sieg das gesamte Gold nach dem Bot-Faktor, einschließlich Punkte-, Satz- und Matchanteil. Niederlagen erhalten keinen Serienaufschlag und setzen die Siegesserie zurück. Turnierspiele nutzen Faktor 1; Platz 1 erhält zusätzlich den festen Turniersieg-Betrag. Aufgeben vergibt weiterhin keine Belohnung. Bereits gespeichertes Gold bleibt erhalten.',
     '## Bot-Faktoren',
     table(['Stufe', 'Faktor auf Gold und XP'], lv),
+    '## Shop-Preise',
+    `Zielwert: ein Item soll etwa 3–7 Standard-Siege im Best-of-1 kosten. Ein solcher Sieg gegen den mittleren Bot (15 Punkte, 1 Satz, Matchsieg) zahlt ${boWin} Gold vor Siegesserie. Leicht halbiert, Schwer multipliziert mit 1,5.`,
+    table(['Art', 'Preis', 'Standard-Siege'], [
+      ['Farbvarianten', priceVariant, (priceVariant / boWin).toFixed(1)],
+      ['Basisteile und kostenpflichtige Bälle', priceBase, (priceBase / boWin).toFixed(1)],
+      ['Kopfformen', priceHead, (priceHead / boWin).toFixed(1)],
+    ]),
+    'Bereits gekaufte Items bleiben besessen; Preisänderungen erstatten oder buchen nichts zurück. Einzelpreise stehen im Katalog unter Items.',
   );
 
   // --- Level-Kurve
