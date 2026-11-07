@@ -162,7 +162,6 @@ export const enMenu = {
   'menu.pause.giveUp': 'Give up',
   'menu.pause.endGame': 'End game',
   'menu.pause.leave': 'Leave',
-  'menu.pause.hint': 'Esc = Resume',
 
   // in-game control hints
   'menu.ctrl.holdLeftTitle': 'Hold the left mouse button',

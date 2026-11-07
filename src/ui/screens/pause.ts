@@ -18,7 +18,6 @@ const HTML = `<div id="m-pause" hidden>
       <button class="fly d3 dim" id="p-main"></button>
     </div>
     </div>
-    <div class="phint" data-i18n="menu.pause.hint"></div>
   </div>`;
 
 /** Zuschauer beenden das Spiel; nach einem menschlichen Match gibt es nichts mehr aufzugeben. */

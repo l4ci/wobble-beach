@@ -160,7 +160,6 @@ export const deMenu = {
   'menu.pause.giveUp': 'Aufgeben',
   'menu.pause.endGame': 'Spiel beenden',
   'menu.pause.leave': 'Verlassen',
-  'menu.pause.hint': 'Esc = Weiter',
 
   // Steuerungshinweise im Spiel
   'menu.ctrl.holdLeftTitle': 'Linke Maustaste halten',
