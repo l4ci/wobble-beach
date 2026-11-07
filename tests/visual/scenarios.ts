@@ -125,9 +125,10 @@ const openProfileTab = async (page: Page) => {
   await click(page, '#m-profile1');
   await tick(page, 2);
 };
-/** The Konto tab of the player overlay, opened from the dock. */
+/** The Konto tab of the player overlay, opened from the profile tab row. */
 const openAccountTab = async (page: Page) => {
-  await click(page, '#m-account1');
+  await click(page, '#m-profile1');
+  await click(page, '#pf-tab-account');
   await tick(page, 2);
   await expect(page.locator('#pf-account')).toBeVisible();
   // The tab reads the session on entry; capture after the guest reply, not the busy state.

@@ -24,7 +24,7 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  if (signedIn) await expect(page.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  if (signedIn) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
 }
 
 for (const locale of ['de-DE', 'en-US']) {
@@ -38,7 +38,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await expect(bubble).toHaveRole('button');
       await expect(bubble).not.toBeFocused();
       await expect(bubble).toHaveText(locale === 'de-DE' ? 'Bewahre deinen Fortschritt: Erstelle ein Konto!' : 'Keep your progress: create an account!');
-      const dock = await page.locator('#m-account1').boundingBox(), bounds = await bubble.boundingBox();
+      const dock = await page.locator('.dock').boundingBox(), bounds = await bubble.boundingBox();
       expect(bounds!.y + bounds!.height).toBeLessThan(dock!.y);
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
@@ -114,7 +114,7 @@ for (const key of ['Enter', 'Space']) {
     await boot(page);
     const bubble = page.locator('#m-account-nudge');
     await expect(bubble).toBeVisible();
-    await page.locator('#m-account1').focus();
+    await page.locator('#m-ach1').focus();
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(bubble).toBeFocused();
     await page.keyboard.press(key);

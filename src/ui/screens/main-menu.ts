@@ -44,7 +44,6 @@ const HTML = `<div id="m-brand" hidden>
       <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#2ecc71" d="M5 7h14l1 14H4z"/><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
       <button id="m-replays1" data-i18n-title="menu.main.replays" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
-      <button id="m-account1" hidden data-i18n-title="account.title" data-i18n-aria-label="account.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="ic-fill" style="fill:#e63946" cx="12" cy="8" r="4"/><path class="ic-fill" style="fill:#e63946" d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg></button>
       <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
     </div>
   </div>`;
@@ -57,7 +56,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   // Ton wie die Ballberührung im Match (Stumm gilt). Touch aktiviert die Seite erst beim Loslassen:
   // der Thump liegt dann auf einem noch ruhenden Kontext, audioCtx() beim Loslassen setzt ihn fort.
   bindLogoSpin($('m-brand'), () => gameSounds.hitSound(0, false), () => { audioCtx(); });
-  const nudge = $('m-account-nudge'), accountButton = $('m-account1');
+  const nudge = $('m-account-nudge'), pill = $('m-profile1');
   let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
   function dismissNudge(): void {
     if (nudge.hidden) return;
@@ -66,7 +65,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     document.removeEventListener('pointerdown', onPointer, true);
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
-    if (document.activeElement === nudge) accountButton.focus();
+    if (document.activeElement === nudge) pill.focus();
   }
   function onPointer(e: PointerEvent): void { if (!nudge.contains(e.target as Node)) dismissNudge(); }
   function onClick(e: MouseEvent): void { if (!nudge.contains(e.target as Node)) dismissNudge(); }
@@ -100,7 +99,6 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
   $('m-admin1').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin?.open(); });
-  $('m-account1').addEventListener('click', () => { if (ctx.account?.view.enabled) ctx.account.open(); });
   $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
@@ -114,14 +112,13 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
     q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
     if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
     const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Replays und Erfolge
-    const account = $('m-account1'), enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;
-    account.hidden = !enabled;
-    account.classList.toggle('account-signed-in', enabled && signedIn);
-    account.classList.toggle('account-signed-out', enabled && !signedIn && f.accountNudges);
-    const accountLabel = signedIn ? 'account.dock.signedIn' : 'account.dock.signedOut';
-    account.dataset.i18nAriaLabel = accountLabel;
-    account.setAttribute('aria-label', t(accountLabel));
-    account.title = t('account.title');
+    const enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;
+    pill.classList.toggle('account-signed-in', enabled && signedIn);
+    pill.classList.toggle('account-signed-out', enabled && !signedIn && f.accountNudges);
+    // The painter (updateProfileButton) owns data-label; the state suffix is appended here and kept for its repaints.
+    const suffix = enabled ? ` · ${t(signedIn ? 'account.pill.signedIn' : 'account.pill.signedOut')}` : '';
+    pill.dataset.accountState = suffix;
+    if (pill.dataset.label) pill.setAttribute('aria-label', pill.dataset.label + suffix);
     const mayNudge = enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (!mayNudge) dismissNudge();
     else if (nudge.hidden && ctx.accountNudge?.due) {
