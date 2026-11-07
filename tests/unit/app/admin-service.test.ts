@@ -4,7 +4,7 @@ import type { AccountView } from '../../../src/ui/context';
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 1, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 } };
 const reply = (value: unknown = stats, status = 200) => new Response(JSON.stringify(value), { status });
 function setup(timeoutMs?: number) {
-  const account: { value: AccountView } = { value: { enabled: true, busy: false, pendingConfirmation: false, status: 'idle', session: { accountId: 'a', isAdmin: true, csrfToken: 'c' } } };
+  const account: { value: AccountView } = { value: { enabled: true, busy: false, pendingConfirmation: false, status: 'idle', session: { accountId: 'a', isAdmin: true, email: 'p@example.com', csrfToken: 'c' } } };
   const fetch = vi.fn<typeof globalThis.fetch>(), refreshAccount = vi.fn(async () => {});
   const service = createAdminService({ origin: '/api', fetch, account: () => account.value, refreshAccount, changed() {}, timeoutMs });
   return { service, fetch, account, refreshAccount };
@@ -14,8 +14,8 @@ describe('224 authorized aggregate client', () => {
   it('requires confirmed admin and uses only same-origin session cookies', async () => {
     const { service, fetch, account } = setup(); fetch.mockResolvedValue(reply());
     account.value = { ...account.value, session: null }; await service.refresh(); expect(fetch).not.toHaveBeenCalled();
-    account.value = { ...account.value, session: { accountId: 'a', isAdmin: false, csrfToken: 'c' } }; await service.refresh(); expect(fetch).not.toHaveBeenCalled();
-    account.value = { ...account.value, session: { accountId: 'a', isAdmin: true, csrfToken: 'c' } }; await service.refresh();
+    account.value = { ...account.value, session: { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' } }; await service.refresh(); expect(fetch).not.toHaveBeenCalled();
+    account.value = { ...account.value, session: { accountId: 'a', isAdmin: true, email: 'p@example.com', csrfToken: 'c' } }; await service.refresh();
     expect(fetch.mock.calls[0]).toMatchObject(['/api/admin/stats', { credentials: 'same-origin', cache: 'no-store', method: 'GET' }]);
     expect(fetch.mock.calls[0][1]?.headers).toBeUndefined(); expect(service.view.stats).toEqual(stats);
   });

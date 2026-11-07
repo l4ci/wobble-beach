@@ -15,7 +15,7 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     WHERE activated AND NOT EXISTS(SELECT 1 FROM pending_account_deletions p WHERE p.account_id=a.id)`,[new Date(now-7*DAY_MS),new Date(now-30*DAY_MS),new Date(now)]);
    const a=r.rows[0];return {total:Number(a.total),new7Days:Number(a.week),new30Days:Number(a.month),unknownCreatedAt:Number(a.unknown)};
   },
-  async accountByEmail(email){const r=await pool.query<{id:string;is_admin:boolean}>('SELECT id,is_admin FROM accounts WHERE email=$1 AND activated',[email]);const a=r.rows[0];return a?{accountId:a.id,isAdmin:a.is_admin}:null;},
+  async accountByEmail(email){const r=await pool.query<{id:string;is_admin:boolean}>('SELECT id,is_admin FROM accounts WHERE email=$1 AND activated',[email]);const a=r.rows[0];return a?{accountId:a.id,isAdmin:a.is_admin,email}:null;},
   async issue(g,now){
    const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[g.email]);
     await c.query('DELETE FROM account_login_grants WHERE expires_at<=$1',[now]);await c.query('DELETE FROM account_sessions WHERE idle_at<=$1 OR absolute_at<=$1',[now]);await c.query('DELETE FROM account_deletion_grants WHERE expires_at<=$1',[now]);
@@ -35,16 +35,16 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     if(!a||a.id!==g.account_id||a.auth_epoch!==g.auth_epoch){await c.query('COMMIT');return null;}await assertAccountNotFenced(c,a.id);
     await c.query('UPDATE accounts SET created_at=CASE WHEN activated THEN created_at ELSE $2 END,activated=true WHERE id=$1',[a.id,new Date(at)]);
     if(replaced)await c.query('DELETE FROM account_sessions WHERE token_hash=$1',[replaced]);
-    await c.query('INSERT INTO account_sessions(token_hash,account_id,csrf_hash,idle_at,absolute_at) VALUES($1,$2,$3,$4,$5)',[s.hash,a.id,s.csrfHash,at+s.idleMs,at+s.absoluteMs]);await options.beforeCommit?.('redeem');await c.query('COMMIT');return {accountId:a.id,isAdmin:a.is_admin};
+    await c.query('INSERT INTO account_sessions(token_hash,account_id,csrf_hash,idle_at,absolute_at) VALUES($1,$2,$3,$4,$5)',[s.hash,a.id,s.csrfHash,at+s.idleMs,at+s.absoluteMs]);await options.beforeCommit?.('redeem');await c.query('COMMIT');return {accountId:a.id,isAdmin:a.is_admin,email:g.email};
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   },
   async session(hash,now,idleMs,clock){
    const c=await pool.connect();try{await c.query('BEGIN');
-    const a=(await c.query<{id:string;is_admin:boolean}>('SELECT id,is_admin FROM accounts WHERE activated AND id=(SELECT account_id FROM account_sessions WHERE token_hash=$1) FOR SHARE',[hash])).rows[0];
+    const a=(await c.query<{id:string;is_admin:boolean;email:string}>('SELECT id,is_admin,email FROM accounts WHERE activated AND id=(SELECT account_id FROM account_sessions WHERE token_hash=$1) FOR SHARE',[hash])).rows[0];
     if(!a){await c.query('ROLLBACK');return null;}await assertAccountNotFenced(c,a.id);const at=clock?.()??now;
     const s=(await c.query<{csrf_hash:string}>('UPDATE account_sessions SET idle_at=least($2::bigint+$3::bigint,absolute_at) WHERE token_hash=$1 AND account_id=$4 AND idle_at>$2 AND absolute_at>$2 RETURNING csrf_hash',[hash,at,idleMs,a.id])).rows[0];
     if(!s)await c.query('DELETE FROM account_sessions WHERE token_hash=$1 AND (idle_at<=$2 OR absolute_at<=$2)',[hash,at]);
-    await c.query('COMMIT');return s?{accountId:a.id,isAdmin:a.is_admin,csrfHash:s.csrf_hash}:null;
+    await c.query('COMMIT');return s?{accountId:a.id,isAdmin:a.is_admin,email:a.email,csrfHash:s.csrf_hash}:null;
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   },
   async revoke(hash){await pool.query('DELETE FROM account_sessions WHERE token_hash=$1',[hash]);},

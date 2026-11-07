@@ -15,7 +15,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
     test.use({ locale });
     test('Account dock opens directly and tracks confirmation/logout in normal and purist mode @desktop @mobile', async ({ page }, info) => {
       let signedIn = false;
-      const session = { accountId: 'player', isAdmin: false, csrfToken: 'csrf' };
+      const session = { accountId: 'player', isAdmin: false, email: 'p@example.com', csrfToken: 'csrf' };
       await page.route('**/api/**', route => {
         const path = new URL(route.request().url()).pathname;
         if (path === '/api/account/confirm') { signedIn = true; return route.fulfill({ json: session }); }

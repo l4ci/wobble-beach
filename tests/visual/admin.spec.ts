@@ -21,7 +21,7 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
     const path = new URL(route.request().url()).pathname; hits.push(path);
     if (path === '/api/account/logout') { admin = null; await route.fulfill({ status: 204 }); return; }
     if (path === '/api/account') {
-      await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : { accountId: 'server-account', isAdmin: admin, csrfToken: 'csrf' } }); return;
+      await route.fulfill({ status: admin === null ? 401 : 200, json: admin === null ? {} : { accountId: 'server-account', isAdmin: admin, email: 'p@example.com', csrfToken: 'csrf' } }); return;
     }
     if (path === '/api/admin/stats') { await route.fulfill({ status: statsStatus, json: statsStatus === 200 ? stats : {} }); return; }
     await route.fulfill({ status: 200, json: {} });

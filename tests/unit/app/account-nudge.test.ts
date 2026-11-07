@@ -47,7 +47,7 @@ describe('main-menu account reminder cadence', () => {
     f.state.ready = true; expect(f.nudge.due).toBe(true);
     f.settings.purist = true; expect(f.nudge.due).toBe(false);
     f.settings.purist = false;
-    for (const change of [{ enabled: false }, { busy: true }, { pendingConfirmation: true }, { pendingDeletion: true }, { session: { accountId: 'a', csrfToken: 'c', isAdmin: false } }, { status: 'error' as const }, { status: 'unavailable' as const }]) {
+    for (const change of [{ enabled: false }, { busy: true }, { pendingConfirmation: true }, { pendingDeletion: true }, { session: { accountId: 'a', email: 'p@example.com', csrfToken: 'c', isAdmin: false } }, { status: 'error' as const }, { status: 'unavailable' as const }]) {
       const previous = f.state.account;
       f.state.account = { ...previous!, ...change };
       expect(f.nudge.due).toBe(false); f.nudge.shown();
