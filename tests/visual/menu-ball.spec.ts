@@ -15,8 +15,15 @@ async function boot(page: Page) {
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
   await page.goto('/dist/index.html?wbdebug=1');
   await waitForBuildBoot(page, 10_000);
+  // The ball placement follows the Credits link width, so measure only once Fredoka has replaced the fallback font.
+  await page.evaluate(() => Promise.all([document.fonts.load('400 16px Fredoka'), document.fonts.load('700 16px Fredoka')]).then(() => document.fonts.ready));
   await finishAnimations(page);
   await page.evaluate(() => window.__tick(5));
+  await expect.poll(async () => {
+    const widths = [];
+    for (let i = 0; i < 2; i++) { widths.push(await page.evaluate(() => { window.__tick(1); return document.querySelector('#m-step1 .credlink')!.getBoundingClientRect().width; })); }
+    return widths[0] === widths[1];
+  }).toBe(true);
 }
 
 async function homeBounds(page: Page) {
