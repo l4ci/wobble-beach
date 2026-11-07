@@ -6,7 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
 import type { Profile } from '../../../src/config/types';
 
-const profile = (id: string, ball: Profile['ball'], owned = true): Profile => ({ id, name: id, ball, ballEquipmentVersion: 1, inventory: owned ? ['ball:logo', ball] : ['ball:logo'], country: 'DE', color: 'Orange', device: 'auto', skin: { id: 'naked', parts: [] } });
+const profile = (id: string, ball: Profile['ball'], owned = true): Profile => ({ id, name: id, ball, ballEquipmentVersion: 2, inventory: owned ? ['ball:logo', ball] : ['ball:logo'], country: 'DE', color: 'Orange', device: 'auto', skin: { id: 'naked', parts: [] } });
 const start = (mode: '2p' | 'bot' | 'bots' = '2p') => {
   const app = createAppState({ rng: seededRng(5), ballStyleCount: 15 });
   app.session.mode = mode; app.session.devs = ['wasd', 'arrows'];

@@ -13,7 +13,7 @@ import { KEYS } from '../../../src/storage/keys';
 import { equip, equipBall } from '../../../src/profile/inventory';
 
 const profile = (inventory: string[] = [...FREE_ITEMS]): Profile => ({
-  id: 'p1', name: 'T', color: 'Blau', device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: 'DE',
+  id: 'p1', name: 'T', color: 'Blau', device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'bumps', parts: [] }, inventory,
 });
 const bodyItems = () => shopItems().filter((item): item is Item => 'slot' in item);

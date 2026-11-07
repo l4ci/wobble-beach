@@ -6,7 +6,7 @@ import type { Profile } from '../../../src/config/types';
 import { FakeEnv, MemoryTransport } from './memory-transport';
 
 const profile = (id: string, name = id): Profile => ({
-  id, name, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+  id, name, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap'],
 });
 const mapKv = (m = new Map<string, string>()): KeyValueStore & { m: Map<string, string> } =>

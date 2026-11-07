@@ -1,7 +1,7 @@
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, equippedBall, legacyBall } from '../data/balls';
-import { COLORS } from '../data/colors';
+import { COLORS, FREE_COLORS, type ColorName } from '../data/colors';
 import { countryCode } from '../data/countries';
-import { normInventory, normSkinRef, ownedFromSkin } from '../data/items';
+import { colorItemId, normInventory, normSkinRef, ownedFromSkin } from '../data/items';
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from '../config/skin';
 import { normStats } from './stats-codec';
@@ -23,19 +23,26 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   // legacy: stored profiles are untyped JSON; every field is validated below
   const o = p as Record<string, any> | null;
   if (!o || !o.name) return null;
-  // Only unversioned persisted profiles are upgrade sources. Future formats must remain unreadable.
-  if (o.ballEquipmentVersion !== undefined && o.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION) return null;
+  // Unversioned and version-1 profiles are upgrade sources. Future formats must remain unreadable.
+  const version = o.ballEquipmentVersion;
+  if (version !== undefined && version !== 1 && version !== BALL_EQUIPMENT_VERSION) return null;
   const skin = normSkin(o.skin);
   // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen; freie Items sind immer dabei
   const owned: string[] = Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(skin);
-  const historicalBall = o.ballEquipmentVersion === undefined ? legacyBall(o.ball) : undefined;
-  const inventory = normInventory([...owned, ...(historicalBall ? [historicalBall] : [])]);
+  const historicalBall = version === undefined ? legacyBall(o.ball) : undefined;
+  const validColor = Object.prototype.hasOwnProperty.call(COLORS, o.color);
+  // Upgrade: the five free colours plus the colour the profile wears now. Never charges or refunds gold.
+  const upgrading = version !== BALL_EQUIPMENT_VERSION;
+  const worn = upgrading && validColor ? [colorItemId(o.color as ColorName)] : [];
+  const inventory = normInventory([...owned, ...(historicalBall ? [historicalBall] : []), ...(upgrading ? FREE_COLORS.map(colorItemId) : []), ...worn]);
+  // Version 2: a colour the profile does not own falls back to Orange without a grant.
+  const colorOwned = validColor && (upgrading || inventory.includes(colorItemId(o.color as ColorName)));
   return {
     id: o.id || newId(),
     name: String(o.name).slice(0, 18),
-    color: Object.prototype.hasOwnProperty.call(COLORS, o.color) ? o.color : 'Orange',
+    color: colorOwned ? o.color : 'Orange',
     device: (o.device || 'auto') as Device,
-    ball: historicalBall ?? equippedBall({ ball: o.ballEquipmentVersion === BALL_EQUIPMENT_VERSION ? o.ball : DEFAULT_BALL, inventory }),
+    ball: historicalBall ?? equippedBall({ ball: version !== undefined ? o.ball : DEFAULT_BALL, inventory }),
     ballEquipmentVersion: BALL_EQUIPMENT_VERSION,
     country: countryCode(o.country),
     skin,
@@ -85,6 +92,6 @@ export function unsupportedProfileSchema(raw: string | null): boolean {
     const parsed: unknown = JSON.parse(raw ?? 'null');
     const list = Array.isArray(parsed) ? parsed : [parsed];
     return list.some(p => p !== null && typeof p === 'object' && 'ballEquipmentVersion' in p
-      && p.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION);
+      && p.ballEquipmentVersion !== 1 && p.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION);
   } catch { return false; }
 }

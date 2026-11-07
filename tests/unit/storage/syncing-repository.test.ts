@@ -11,7 +11,7 @@ import { repositoryContract } from './repository-contract';
 
 const gid = () => 'id1';
 const profile = (id: string, name = id): Profile => ({
-  id, name, color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
+  id, name, color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
 });
 const mapKv = (m = new Map<string, string>()): KeyValueStore & { m: Map<string, string> } =>

@@ -1,5 +1,6 @@
 import { BOT_FACTOR } from '../data/economy';
-import { DEFAULT_BALL, ballById } from '../data/balls';
+import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
+import { FREE_COLORS } from '../data/colors';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -27,7 +28,8 @@ import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../c
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
 import { equip, equipBall, unequip } from '../profile/inventory';
-import type { ItemSlot } from '../data/items';
+import { colorOfItem, type ItemSlot } from '../data/items';
+import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
@@ -58,7 +60,7 @@ export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: (S.profile as Profile).country });
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color), FREE_COLORS), ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: (S.profile as Profile).country });
   S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -73,13 +75,13 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: d.country });
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: d.country });
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
   applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
-export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);
+export const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => pickFreeColor(exclude, mathRng, pool);
 // Welches Profil spielt auf Seite i? (null = keins → keine Statistik für diese Seite)
 export function profileAt(i: number): Profile | null {
   if (S.mode === 'bot') return i === 0 ? S.profile : null;
@@ -124,6 +126,8 @@ export function setProfileDevice(device: Profile['device']): void {
 /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
 export function equipItem(id: string): void {
   if (!S.profile) return;
+  const color = colorOfItem(id);
+  if (color) { if (S.profile.inventory.includes(id)) setProfileColor(color); return; }
   if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); clearItemPreview(); }
   else equipSkin(app, S.profile, equip(S.profile, id));
   saveProfile();
@@ -159,6 +163,7 @@ export function buyItem(id: string): boolean {
   }
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
+  if (colorOfItem(id)) equipItem(id);
   toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
   return true;
 }

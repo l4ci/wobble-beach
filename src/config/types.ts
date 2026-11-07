@@ -85,7 +85,7 @@ export interface Profile {
   color: ColorName;
   device: Device;
   ball: BallId;
-  ballEquipmentVersion: 1;
+  ballEquipmentVersion: 2;
   country: string;
   skin: SkinRef;
   /** Besessene Item-IDs (Katalog folgt mit dem Shop); unbekannte IDs filtert erst der Katalog. */

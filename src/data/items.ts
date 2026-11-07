@@ -1,5 +1,5 @@
 import { ballById, DEFAULT_BALL, type BallItem } from './balls';
-import { HAIR_TINTS, PALETTES, type ColorName } from './colors';
+import { COLOR_NAMES, COLOR_PRICES, FREE_COLORS, HAIR_TINTS, PALETTES, type ColorName } from './colors';
 import type { SkinRef } from '../config/types';
 import { defaultSkinRef } from '../config/skin';
 
@@ -72,12 +72,20 @@ const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 
 export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 
-/** Shared purchase lookup; balls never enter player skin slots. */
-export type CosmeticItem = Item | BallItem;
-export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(id) ?? ballById(id);
+/** Spielerfarbe als Kosmetik-Item; Farben betreten nie Skin-Slots oder Teile-Register. */
+export type ColorItemId = `color:${ColorName}`;
+export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number }
+export const colorItemId = (name: ColorName): ColorItemId => `color:${name}`;
+export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, price: COLOR_PRICES[color] }));
+const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));
+export const colorOfItem = (id: string): ColorName | null => COLOR_BY_ID.get(id)?.color ?? null;
+
+/** Shared purchase lookup; balls and colours never enter player skin slots. */
+export type CosmeticItem = Item | BallItem | ColorItem;
+export const cosmeticById = (id: string): CosmeticItem | undefined => itemById(id) ?? ballById(id) ?? COLOR_BY_ID.get(id);
 
 /** Immer besessen, nie im Shop. */
-export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL];
+export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COLORS.map(colorItemId)];
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
@@ -98,5 +106,5 @@ export function ownedFromSkin(skin: SkinRef): string[] {
 
 /** Besitz eines gespeicherten Profils: freie Items zuerst, nur bekannte IDs, ohne Doppelte. */
 export function normInventory(ids: readonly string[]): string[] {
-  return unique([...FREE_ITEMS, ...ids]).filter((id) => BY_ID.has(id) || !!ballById(id));
+  return unique([...FREE_ITEMS, ...ids]).filter((id) => BY_ID.has(id) || !!ballById(id) || COLOR_BY_ID.has(id));
 }

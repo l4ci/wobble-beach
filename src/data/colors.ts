@@ -15,6 +15,18 @@ export const COLORS: Record<ColorName, readonly [string, string]> = {
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
 
+/** Gold-Preis je Farbe als Wardrobe-Item (Stufen: frei 0, häufig 75, selten 125, besonders 200, Premium 300). */
+export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
+  Rot: 0, Blau: 0, Grün: 0, Gelb: 0, Orange: 0,
+  Pink: 75, Lila: 75, Türkis: 75, Hellblau: 75, Mint: 75, Rosa: 75,
+  Koralle: 125, Dunkelgrün: 125, Oliv: 125, Navy: 125, Beere: 125, Braun: 125, Grau: 125,
+  Weiß: 200, Schwarz: 200,
+  Gold: 300,
+};
+
+/** Immer besessene Farben; neue Profile wählen nur aus ihnen. */
+export const FREE_COLORS: readonly ColorName[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
+
 /** Anzeigename in der aktiven Sprache. Die ID (`Blau`, …) bleibt der gespeicherte Wert und darf nie angezeigt werden. */
 export const colorLabel = (id: ColorName): string => t(`color.${id}` as TextKey);
 

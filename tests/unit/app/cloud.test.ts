@@ -14,7 +14,7 @@ function memKv(init: Record<string, string> = {}): KeyValueStore & { data: Map<s
 }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const profile = (id: string): Profile => ({
-  id, name: id, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+  id, name: id, color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap'],
 });
 

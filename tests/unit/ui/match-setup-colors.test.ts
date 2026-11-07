@@ -67,7 +67,7 @@ describe('Match-Setup: gespeicherte Farben nach Bot vs Bot', () => {
     const saves: Promise<unknown>[] = [];
     const saveSettings = () => { saves.push(repo.saveSettings(collectSettings(app, audio), [])); };
     const profile: Profile = {
-      id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE',
+      id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE',
       skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'],
     };
     s.profile = withProfile ? profile : null;

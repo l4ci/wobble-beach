@@ -26,7 +26,7 @@ describe('ITEMS', () => {
     for (const i of ITEMS.filter((x) => x.slot === 'headShape')) expect(HEAD_SHAPES[i.id], i.id).toBeDefined();
   });
   it('bumps ist frei, plain kostet 200, Standardteile 125, Varianten 90', () => {
-    expect(FREE_ITEMS).toEqual(['bumps', 'ball:logo']);
+    expect(FREE_ITEMS).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange']);
     expect(itemById('bumps')!.price).toBe(0);
     expect(itemById('plain')!.price).toBe(200);
     for (const id of ['sunglasses', 'cap', 'headband', 'lei']) expect(itemById(id)!.price).toBe(125);

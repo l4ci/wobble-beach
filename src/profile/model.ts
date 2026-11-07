@@ -12,8 +12,8 @@ export function newProfileStats(): ProfileStats {
 /** 8 chars base36, one rng draw (same as legacy Math.random().toString(36).slice(2, 10)). */
 export function newId(rng: Rng): string { return rng.next().toString(36).slice(2, 10); }
 
-/** Random color not in `exclude`; one rng draw. */
-export function freeColor(exclude: readonly string[], rng: Rng): ColorName {
-  const keys = (Object.keys(COLORS) as ColorName[]).filter(k => !exclude.includes(k));
+/** Random color from `pool` (default: all) not in `exclude`; one rng draw. */
+export function freeColor(exclude: readonly string[], rng: Rng, pool: readonly ColorName[] = Object.keys(COLORS) as ColorName[]): ColorName {
+  const keys = pool.filter(k => !exclude.includes(k));
   return keys[Math.floor(rng.next() * keys.length)] || 'Orange';
 }

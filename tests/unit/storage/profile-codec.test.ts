@@ -13,7 +13,7 @@ describe('profile codec', () => {
     const original = JSON.parse(raw)[0];
     const loaded = decodeProfiles(raw, original.id, id).profiles[0];
     expect(loaded.skin).toEqual(original.skin);
-    expect(loaded.inventory).toEqual(['bumps', DEFAULT_BALL, ...original.inventory.filter((id: string) => id !== 'bumps'), legacyBall(original.ball)]);
+    expect(loaded.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', ...original.inventory.filter((id: string) => id !== 'bumps'), legacyBall(original.ball)]);
     const roundtrip = decodeProfiles(encodeProfiles([loaded]), original.id, id).profiles[0];
     expect(roundtrip).toEqual(loaded);
     expect(roundtrip.skin.parts).not.toContain('roundeyes');
@@ -50,7 +50,7 @@ describe('profile codec', () => {
     expect(p.color).toBe('Orange');
     expect(p.name).toHaveLength(18);
     expect(Object.keys(p).sort()).toEqual(['ball', 'ballEquipmentVersion', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']);
-    expect(p).toMatchObject({ device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: 'DE' });
+    expect(p).toMatchObject({ device: 'auto', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE' });
     expect(p.id).toMatch(/^gen/);
   });
   it('normProfile rejects nameless entries; ball 0 is kept', () => {
@@ -74,23 +74,23 @@ describe('profile codec', () => {
     expect(r.profiles[0].skin).toEqual({ id: 'plain', parts: ['cap'] });
   });
   it('normProfile: inventory keeps only known item ids and always holds the free items', () => {
-    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL]);
-    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL, 'cap', 'lei']);
-    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL]);
+    expect(normProfile({ name: 'X' }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange']);
+    expect(normProfile({ name: 'X', inventory: ['cap', 5, null, 'lei'] }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'cap', 'lei']);
+    expect(normProfile({ name: 'X', inventory: 'cap' }, id)!.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange']);
   });
   it('migration: missing inventory = equipped items + bumps', () => {
     const p = normProfile({ name: 'X', skin: { id: 'bumps', parts: ['cap'] } }, id)!;
-    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'cap']);
+    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'cap']);
     expect(p.skin).toEqual({ id: 'bumps', parts: ['cap'] });
   });
   it('migration: equipped plain stays owned and equipped', () => {
     const p = normProfile({ name: 'X', skin: { id: 'plain', parts: [] } }, id)!;
-    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'plain']);
+    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'plain']);
     expect(p.skin.id).toBe('plain');
   });
   it('unknown item ids are removed from inventory and skin', () => {
     const p = normProfile({ name: 'X', skin: { id: 'nope', parts: ['hat-of-doom', 'cap:rot'] }, inventory: ['hat-of-doom', 'cap:rot'] }, id)!;
-    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'cap:rot']);
+    expect(p.inventory).toEqual(['bumps', DEFAULT_BALL, 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'cap:rot']);
     expect(p.skin).toEqual({ id: 'bumps', parts: ['cap:rot'] });
   });
   it('loading twice is idempotent', () => {

@@ -5,7 +5,7 @@ import type { Profile } from '../../../src/config/types';
 import type { DocKey, SyncDoc } from '../../../src/storage/sync-protocol';
 
 const profile: Profile = {
-  id: 'p', name: 'Player', color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
+  id: 'p', name: 'Player', color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
 };
 const identity = {

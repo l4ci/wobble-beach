@@ -31,7 +31,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, equipItem, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -418,11 +418,26 @@ describe('profile write protocol (save count and order via the service interface
     const p = mk('Dee', 'Blau'); S.mode = 'bot';
     vi.mocked(applyColors).mockClear();
     const saveP = vi.spyOn(repo, 'saveProfiles'), saveS = vi.spyOn(repo, 'saveStats');
+    S.profile!.inventory.push('color:Pink');   // ownership precedes equipping; reload drops unowned paid colours
     setProfileColor('Pink');
     expect(S.profile!.color).toBe('Pink');
     expect(saveP).toHaveBeenCalledTimes(1); expect(saveS).not.toHaveBeenCalled();
     expect(saveP.mock.invocationCallOrder[0]).toBeLessThan(order(applyColors));
     expect(S.playerColor).toBe('Pink');
+    expect((await repo.loadProfiles()).profiles.find(q => q.id === p.id)!.color).toBe('Pink');
+  });
+
+  it('buying a colour spends its price once, owns it and equips it; unowned colours are refused', async () => {
+    const p = mk('Fay', 'Blau'); S.mode = 'bot';
+    S.stats[p.id].gold = 100;
+    equipItem('color:Gold');
+    expect(S.profile!.color).toBe('Blau');
+    expect(buyItem('color:Pink')).toBe(true);
+    expect(S.stats[p.id].gold).toBe(25);
+    expect(S.profile).toMatchObject({ color: 'Pink' });
+    expect(S.profile!.inventory).toContain('color:Pink');
+    expect(buyItem('color:Pink')).toBe(false);
+    expect(S.stats[p.id].gold).toBe(25);
     expect((await repo.loadProfiles()).profiles.find(q => q.id === p.id)!.color).toBe('Pink');
   });
 
@@ -591,7 +606,7 @@ describe('273 ball equipment authority', () => {
   it.each(['onboarding', 'profile menu'])('%s creates current-schema logo equipment without granting other balls', async route => {
     const old = create('Old');
     const created = route === 'onboarding' ? create() : profileService.newProfile();
-    expect(created).toMatchObject({ ball: 'ball:logo', ballEquipmentVersion: 1 });
+    expect(created).toMatchObject({ ball: 'ball:logo', ballEquipmentVersion: 2 });
     expect(created.inventory.filter(id => id.startsWith('ball:'))).toEqual(['ball:logo']);
     expect((await repo.loadProfiles()).profiles.find(p => p.id === created.id)).toEqual(created);
     expect(old.ball).toBe('ball:logo');

@@ -58,7 +58,7 @@ describe('Match-Setup: Kopfzeile mit Teilnehmerlabels', () => {
   const header = (purist: boolean): string => {
     const dom = setupDom();
     const app = createAppState({ rng: seededRng(7), ballStyleCount: 3 }), s = app.session;
-    const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
+    const profile: Profile = { id: 'p1', name: 'Anna', color: 'Grün', device: 'arrows', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'AT', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo'] };
     s.profile = profile; s.profiles = [profile]; s.mode = 'bot'; s.level = 2; s.purist = purist;
     s.stats = { p1: { ...newProfileStats(), xp: 1600 } };
     const ctx = {
