@@ -19,6 +19,7 @@ export const enScreens = {
 
   // ----- shared -----
   'screens.common.back': 'Back',
+  'screens.common.close': 'Close',
   'screens.common.yourGold': 'Your gold',
   'screens.common.gold': '{n} gold',
   'screens.common.color': 'Color',
@@ -121,10 +122,6 @@ export const enScreens = {
   'screens.profile.stages': '{got} / {total} tiers',
   'screens.profile.delete': 'Delete profile',
   'screens.profile.deleteGo': 'Really delete',
-  'screens.profile.save': 'Save',
-  'screens.profile.close': 'Close',
-  'screens.profile.saveClose': 'Save & close',
-  'screens.profile.pick': 'Select',
   'screens.profile.statsAch': 'Stats & achievements',
   'screens.profile.level': 'Level {level}',
   'screens.profile.xpLeft': '<b>{left} XP</b> to go until level {next}',

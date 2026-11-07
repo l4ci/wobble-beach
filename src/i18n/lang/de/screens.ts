@@ -17,6 +17,7 @@ export const deScreens = {
 
   // ----- gemeinsam -----
   'screens.common.back': 'Zurück',
+  'screens.common.close': 'Schließen',
   'screens.common.yourGold': 'Dein Gold',
   'screens.common.gold': '{n} Gold',
   'screens.common.color': 'Farbe',
@@ -119,10 +120,6 @@ export const deScreens = {
   'screens.profile.stages': '{got} / {total} Stufen',
   'screens.profile.delete': 'Profil löschen',
   'screens.profile.deleteGo': 'Wirklich löschen',
-  'screens.profile.save': 'Speichern',
-  'screens.profile.close': 'Schließen',
-  'screens.profile.saveClose': 'Speichern & schließen',
-  'screens.profile.pick': 'Auswählen',
   'screens.profile.statsAch': 'Statistik & Erfolge',
   'screens.profile.level': 'Level {level}',
   'screens.profile.xpLeft': 'noch <b>{left} XP</b> bis Level {next}',
