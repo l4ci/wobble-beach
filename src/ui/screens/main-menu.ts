@@ -33,6 +33,9 @@ const HTML = `<div id="m-brand" hidden>
         <button data-quick="tournament"><span data-i18n="menu.main.quickTour"></span></button>
         <button data-quick="online"><span data-i18n="menu.main.online"></span></button>
       </div>
+      <div class="sub fly d1">
+        <button id="m-wardrobe" class="wardrobe"><span data-i18n="menu.main.wardrobe"></span></button>
+      </div>
     </div>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
@@ -102,9 +105,11 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
     $('m-admin1').hidden = !ctx.admin?.view.allowed;
-    const { locked, title } = inventoryTile(ctx.session.profile), b = $('m-inv1');
-    b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
-    b.title = title;
+    const { locked, title } = inventoryTile(ctx.session.profile);
+    for (const b of [$('m-inv1'), $('m-wardrobe')]) {
+      b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
+      b.title = title;
+    }
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
     q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
     if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
@@ -129,12 +134,14 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
     // Der separate Shop bleibt bis zur Überarbeitung verborgen (#243), unabhängig von den Features.
-    for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-wardrobe', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
   }
-  $('m-inv1').addEventListener('click', () => {
+  function openWardrobe(): void {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }
     ctx.actions.openInventory();
-  });
+  }
+  $('m-inv1').addEventListener('click', openWardrobe);
+  $('m-wardrobe').addEventListener('click', openWardrobe);
   applyI18n(el); applyI18n($('m-brand')); render();
   const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
   return handle;
