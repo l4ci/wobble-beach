@@ -6,6 +6,13 @@ const D = defaultSettings();
 const dec = (o: object) => decodeSettings(JSON.stringify(o), D);
 
 describe('decodeSettings', () => {
+  it('pointSound: default whistle, old data loads as whistle, valid styles round-trip, unknown falls back', () => {
+    expect(D.pointSound).toBe('whistle');
+    expect(dec({ level: 1 }).pointSound).toBe('whistle');
+    for (const pointSound of ['whistle', 'bell', 'bubup'] as const) expect(decodeSettings(encodeSettings({ ...D, pointSound }), D).pointSound).toBe(pointSound);
+    expect(dec({ pointSound: 'horn' }).pointSound).toBe('whistle');
+    expect(dec({ pointSound: 3 }).pointSound).toBe('whistle');
+  });
   it.each([1, 3, 5] as const)('round-trips regular format %s independently of the Custom draft', setsMode => {
     const settings = { ...D, setsMode, custom: { ...D.custom, on: false, sets: 3 } };
     expect(decodeSettings(encodeSettings(settings), D)).toEqual(settings);

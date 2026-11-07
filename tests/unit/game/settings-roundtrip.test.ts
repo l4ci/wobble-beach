@@ -16,7 +16,7 @@ const CHANGED: Settings = {
   accountNudgeLastShown: 1793880000000,
   devs: ['wasd', 'mouse'],
   playerColor: 'Blau', botColorChoice: 'Rot',
-  muted: true, vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',
+  muted: true, pointSound: 'bubup', vibration: false, touchJump: 'stick', touchFixed: false, touchAutoHide: true, tiltSensitivity: 8, purist: true, lang: 'en',
   fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: false, fps: true },
   mode: 'tournament',
   playerNames: ['Anna', 'Bob'],
