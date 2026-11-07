@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { visibleFeatures } from '../profile/features';
 import type { ScreenRouter } from '../ui/router';
 import type { ProfileHandle } from '../ui/screens/profile';
+import type { StatsHandle } from '../ui/screens/stats';
 import type { SettingsHandle } from '../ui/screens/settings';
 import type { NavigationSource } from './url-navigation';
 import type { Menu } from './menu';
@@ -12,7 +13,7 @@ const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
 const SCREENS: Record<string, string> = {
   'm-step1': '', 'm-sub': '/play', 'm-tour': '/play/tournament', 'm-online': '/play/online',
-  'm-online-status': '/play/online/status', 'm-settings': '/settings', 'm-account': '/account',
+  'm-online-status': '/play/online/status', 'm-settings': '/settings',
   'm-admin': '/admin', 'm-onboard': '/onboarding', 'm-inventory': '/inventory',
   'm-credits': '/credits', 'm-replays': '/replays', 'm-replay-viewer': '/replays/view', 'tour': '/tournament',
 };
@@ -21,6 +22,7 @@ interface RouteDeps {
   router: ScreenRouter;
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
   profile: ProfileHandle;
+  stats: StatsHandle;
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
@@ -28,7 +30,6 @@ interface RouteDeps {
   replayScreen(id: string, returning: boolean): void;
   openInventory(): void;
   openReplays(): void;
-  openAccount(): void;
   openAdmin(): void;
   accountEnabled(): boolean;
   adminAllowed(): boolean;
@@ -46,11 +47,16 @@ export function createScreenRoutes(d: RouteDeps) {
   const matchRoute = () => `/match/${modeName(s.mode)}`;
   const paused = () => s.mode === 'online' ? s.online.pauseLocal !== null : s.match.phase === 'paused';
   const hasMatch = () => !['menu', 'tourney'].includes(s.match.phase);
+  /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
+  const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';
+  /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */
+  const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account';
   function route(): string {
     if (d.menu.menuOpen()) {
       const id = d.router.visible();
       if (id === 'm-step2') return `/play/${modeName(s.mode)}`;
-      if (id === 'm-profile') return d.profile.tab() === 'settings' ? '/profile' : `/profile/${d.profile.tab() === 'ach' ? 'achievements' : 'stats'}`;
+      if (id === 'm-profile') return d.profile.tab() === 'account' ? '/profile/account' : '/profile';
+      if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
       if (id && id in SCREENS) return SCREENS[id];
     }
@@ -65,9 +71,10 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
     const previous = d.router.visible();
     if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
-    if (previous === 'm-profile' && !path.startsWith('/profile')) d.profile.leave();
+    if (previous === 'm-stats' && !playerPath(path)) d.stats.leave();
+    if ((previous === 'm-profile' || previous === 'm-stats') && !playerPath(path)) d.profile.leave();
     if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();
-    if ((previous === 'm-settings' || previous === 'm-account') && path !== '/settings' && path !== '/account') {
+    if ((previous === 'm-settings' || previous === 'm-profile') && !editorPath(path)) {
       const target = d.settings.target();
       if (target) {
         d.closeSettings();
@@ -75,11 +82,11 @@ export function createScreenRoutes(d: RouteDeps) {
         if (route() === path || (hasMatch() && path === matchRoute())) return;
       }
     }
-    if (!s.profile && path !== '/account') { d.menu.openMenu('start'); return; }
+    if (!s.profile) { d.menu.openMenu('start'); return; }
     if (!path) { show('m-step1'); return; }
     if (path === '/onboarding') { show('m-step1'); return; }
     if (path === '/settings') {
-      if (previous === 'm-account') d.settingsUi.backToSettings();
+      if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'].includes(previous ?? '') && !hasMatch()) show('m-step1');
         d.settingsUi.showSettings();
@@ -98,12 +105,23 @@ export function createScreenRoutes(d: RouteDeps) {
       else if (!d.selectMode(mode)) show('m-sub');
       return;
     }
-    if (path === '/profile' || path === '/profile/stats' || path === '/profile/achievements') {
-      if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
-      const tab = path === '/profile' ? 'settings' : path.endsWith('/stats') ? 'stats' : 'ach';
+    if (path === '/profile' || path === '/profile/account' || path === '/account') {
+      // The address of `/account` becomes `/profile/account` through route() when navigation writes the entry.
+      const tab = path === '/profile' ? 'settings' : 'account';
+      if (tab === 'account' && !d.accountEnabled()) { unavailable(); return; }
       d.menu.showContainer();
       if (previous === 'm-profile') d.profile.setTab(tab);
+      // Back from the stats screen returns to the profile that opened it, with its opener and edits.
+      else if (previous === 'm-stats') d.profile.reopen(tab);
       else d.profile.show('step1', tab);
+      return;
+    }
+    if (path === '/profile/stats' || path === '/profile/achievements') {
+      if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
+      const tab = path.endsWith('/stats') ? 'stats' : 'ach';
+      d.menu.showContainer();
+      if (previous === 'm-stats') d.stats.setTab(tab);
+      else d.stats.show(previous === 'm-profile' ? 'profile' : 'menu', tab);
       return;
     }
     if (path === '/inventory' && visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); return; }
@@ -115,7 +133,6 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/credits') { show('m-credits'); return; }
-    if (path === '/account' && d.accountEnabled()) { d.menu.showContainer(); d.openAccount(); return; }
     if (path === '/admin' && d.adminAllowed()) { d.menu.showContainer(); d.openAdmin(); return; }
     if (path === '/tournament') {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); d.render('tour'); }
@@ -139,7 +156,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!live) return false;
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
-    if (path === '/settings' || (path === '/account' && d.settings.target())) return false;
+    if (path === '/settings' || (editorPath(path) && d.settings.target())) return false;
     const identity = d.entryIdentity();
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);

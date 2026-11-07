@@ -74,8 +74,8 @@ test('settings return remains usable after a direct Account link @desktop', asyn
   await page.evaluate(() => window.__tick(5));
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.evaluate(() => { location.hash = 'account-token=pending-link'; });
-  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
-  await page.click('#account-back');
+  await expect(page.locator('#pf-account')).toBeVisible();
+  await page.click('#pf-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await settingsRoundTrip(page, '#m-step1');
 });
@@ -91,8 +91,8 @@ test('account link arriving while Settings is open from the main menu returns to
   await page.locator('#settings-button').click();
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.evaluate(() => { location.hash = 'account-token=pending-link'; });
-  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
-  await page.click('#account-back');
+  await expect(page.locator('#pf-account')).toBeVisible();
+  await page.click('#pf-back');
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.click('#m-settings-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

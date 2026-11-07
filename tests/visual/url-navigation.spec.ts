@@ -112,7 +112,7 @@ for (const initial of ['en', 'de']) {
 const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
-  ['/profile', 'm-profile'], ['/profile/stats', 'm-profile'], ['/profile/achievements', 'm-profile'],
+  ['/profile', 'm-profile'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
   ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
 ] as const;
 
@@ -321,9 +321,26 @@ test('URL navigation account token supersedes a pending Leave/Stay choice @deskt
   await page.goBack();
   await expect(page.locator('#navigation-leave')).toBeVisible();
   await page.evaluate(() => { location.hash = 'account-token=new-account-link'; });
-  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#pf-account')).toBeVisible();
   await expect(page.locator('#navigation-leave')).not.toBeVisible();
   expect(page.url()).not.toContain('new-account-link');
+});
+
+test('URL navigation opens the /account alias on the Konto tab and canonicalises the address @desktop', async ({ page }) => {
+  await page.route('**/api/**', route => route.fulfill({ status: 401, json: {} }));
+  await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
+  await page.goto('/dist-cloud/en/#/account');
+  await expect(page.locator('#pf-account')).toBeVisible();
+  await expect(page.locator('#pf-tab-account')).toHaveClass(/\bon\b/);
+  await expect(page).toHaveURL(/#\/profile\/account$/);
+  await page.click('#pf-tab-settings');
+  await expect(page).toHaveURL(/#\/profile$/);
+  await expect(page.locator('#pf-name')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/profile\/account$/);
+  await expect(page.locator('#pf-account')).toBeVisible();
+  await page.click('#pf-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 
 test('URL navigation combined account and replay tokens keep Account precedence and resume the public viewer @desktop', async ({ page }) => {
@@ -335,10 +352,10 @@ test('URL navigation combined account and replay tokens keep Account precedence 
     return route.fulfill({ status: shared ? 200 : 401, json: shared ? doc : {} });
   });
   await page.goto('/dist-cloud/en/#account-token=combined-account&replay=combined-replay');
-  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#pf-account')).toBeVisible();
   expect(page.url()).not.toMatch(/combined-account|combined-replay/);
   expect(loads).toBe(0);
-  await page.click('#account-back');
+  await page.click('#pf-back');
   await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', false);
   expect(loads).toBe(1);
   expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/combined-account|combined-replay/);
@@ -352,14 +369,14 @@ test('URL navigation profile Back skips sibling tabs and leaves through the orig
   await page.click('#m-profile1');
   await page.fill('#pf-name', 'Edited');
   await page.click('#pf-stats-open');
-  await page.click('#pf-tabs [data-tab="ach"]');
+  await page.click('#st-tabs [data-tab="ach"]');
   await expect(page).toHaveURL(/#\/profile\/achievements$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/profile\/stats$/);
   await page.goForward();
   await expect(page).toHaveURL(/#\/profile\/achievements$/);
   const length = await page.evaluate(() => history.length);
-  await page.click('#pf-back');
+  await page.click('#st-back');
   await expect(page).toHaveURL(/#\/profile$/);
   await expect(page.locator('#pf-name')).toBeVisible();
   await expect(page.locator('#pf-name')).toHaveValue('Edited');

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountProfile } from '../../../src/ui/screens/profile';
+import { mountStats } from '../../../src/ui/screens/stats';
 import { newProfileStats } from '../../../src/profile/model';
 import type { UiContext } from '../../../src/ui/context';
 import { toast } from '../../../src/ui/components/toast';
@@ -10,7 +11,7 @@ vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-function setup() {
+function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   function node() {
     const listeners = new Map<string, (event: unknown) => void>();
     return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '',
@@ -27,15 +28,21 @@ function setup() {
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange', ball: 0, country: 'DE' };
-  const show = vi.fn(), refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
+  // Like the router: the shown card is visible, the other cards are hidden.
+  const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats']) get(card).hidden = card !== id; });
+  const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
-    query: { features: { achievements: true, progression: true }, phase: 'menu' }, router: { show },
-    actions: { applyProfileToPlayer1, applyColors }, profileActions: { refreshButton, setName },
+    query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
+    account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
+    actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render }, tournamentSetup: { render, syncProfiles } },
   } as unknown as UiContext;
+  let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(node() as unknown as HTMLElement, ctx);
-  return { screen, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
+  const home = vi.fn();
+  stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'profile') screen.reopen('settings'); else home(); });
+  return { screen, stats, home, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
 
 describe('profile navigation lifecycle', () => {
@@ -50,12 +57,11 @@ describe('profile navigation lifecycle', () => {
     expect(s.screen).toHaveProperty('tab', expect.any(Function));
     const changed = vi.fn(); s.screen.onTabChange = changed;
     s.get('pf-name').fire('input', 'Edited');
-    s.screen.setTab('stats'); s.screen.setTab('stats');
-    expect(s.screen.tab()).toBe('stats');
-    s.screen.setTab('settings');
+    s.screen.setTab('settings'); s.screen.setTab('settings');
+    expect(s.screen.tab()).toBe('settings');
     expect(s.profile.name).toBe('Edited');
     expect(s.get('pf-back').textContent).toContain('Schließen');
-    expect(changed.mock.calls).toEqual([['stats'], ['settings']]);
+    expect(changed).not.toHaveBeenCalled();
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
     const s = setup(); s.screen.show(from);
@@ -72,5 +78,75 @@ describe('profile navigation lifecycle', () => {
     s.screen.show(from);
     expect(s.get('pf-back').textContent).not.toContain('Speichern');
     expect(s.profile.name).toBe('Edited');
+  });
+});
+
+describe('player overlay in purist mode', () => {
+  it('keeps the Konto chip with the account service, drops the pill and titles the overlay "Spieler"', () => {
+    const s = setup({ purist: true, account: true });
+    s.screen.show('step1');
+    s.get('pf-head').hidden = false;
+    expect(s.get('pf-tab-account').hidden).toBe(false);
+    expect(s.get('pf-tabs').hidden).toBe(false);
+    expect(s.get('pf-head').style).toMatchObject({ display: 'none' });
+    expect(s.get('m-title').textContent).toBe('Spieler');
+    s.screen.setTab('account');
+    expect(s.screen.tab()).toBe('account');
+    expect(s.get('m-title').textContent).toBe('Spieler');
+  });
+  it('hides the whole tab row without the account service', () => {
+    const s = setup({ purist: true });
+    s.get('pf-tabs').hidden = false;
+    s.screen.show('step1');
+    expect(s.get('pf-tab-account').hidden).toBe(true);
+    expect(s.get('pf-tabs').hidden, 'a lone Profil chip is no tab row').toBe(true);
+    s.screen.setTab('account');
+    expect(s.screen.tab()).toBe('settings');
+  });
+});
+
+describe('stats screen in purist mode', () => {
+  it('hides the Erfolge chip and the gold stat and always shows the Statistik title', () => {
+    const s = setup({ purist: true });
+    s.stats.show('menu', 'ach');
+    expect(s.stats.tab()).toBe('stats');
+    expect(s.get('st-tab-ach').style).toMatchObject({ display: 'none' });
+    expect(s.get('pf-stats').innerHTML).not.toContain('Gold');
+    expect(s.get('m-title').textContent).toBe('Statistik');
+  });
+  it('shows the gold stat and switches the title with the chip outside purist mode', () => {
+    const s = setup();
+    s.stats.show('menu', 'ach');
+    expect(s.get('m-title').textContent).toBe('Erfolge');
+    expect(s.get('pf-stats').innerHTML).toContain('Gold');
+    s.stats.setTab('stats');
+    expect(s.get('m-title').textContent).toBe('Statistik');
+  });
+});
+
+describe('stats screen close', () => {
+  it('returns to the profile on the settings tab when the profile opened it', () => {
+    const s = setup(); s.screen.show('step2');
+    s.get('pf-name').fire('input', 'Edited');
+    s.get('pf-stats-open').fire('click');
+    expect(s.show).toHaveBeenLastCalledWith('m-stats');
+    expect(s.stats.tab()).toBe('stats');
+    s.show.mockClear();
+    s.get('st-back').fire('click');
+    expect(s.show).toHaveBeenCalledExactlyOnceWith('m-profile');
+    expect(s.screen.tab()).toBe('settings');
+    expect(s.home).not.toHaveBeenCalled();
+    // The profile stayed open underneath: its opener and its pending save toast survive the detour.
+    s.get('pf-back').fire('click');
+    expect(s.show).toHaveBeenLastCalledWith('m-step2');
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+  it('calls the menu-home callback when the menu opened it', () => {
+    const s = setup();
+    s.stats.show('menu', 'ach');
+    expect(s.stats.tab()).toBe('ach');
+    s.get('st-back').fire('click');
+    expect(s.home).toHaveBeenCalledOnce();
+    expect(s.show).not.toHaveBeenCalledWith('m-profile');
   });
 });

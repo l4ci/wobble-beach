@@ -23,10 +23,20 @@ describe('settings navigation', () => {
     expect(f.deps.pauseGame).not.toHaveBeenCalled();
     expect(f.state.online.roomCode).toBe('ROOM'); expect(f.token()).toBeNull();
   });
-  it('captures once through nested Account and ignores repeated open', () => {
-    const f = fixture(); f.nav.showSettings(); const target = f.token(); f.state.visibleScreen = 'm-account';
+  it('captures once through the nested profile Konto tab and ignores repeated open', () => {
+    const f = fixture(); f.nav.showSettings(); const target = f.token(); f.state.visibleScreen = 'm-profile';
     expect(f.nav.showSettings()).toBe(false); f.nav.syncLifecycle(); expect(f.token()).toBe(target);
     expect(f.deps.settings.show).toHaveBeenCalledTimes(1); expect(f.deps.pauseGame).not.toHaveBeenCalled();
+  });
+  it('keeps the profile as the editor over a paused match and restores Settings on leaving it', () => {
+    const f = fixture(); Object.assign(f.state, {menuVisible:false, visibleScreen:'m-step2', phase:'play'});
+    f.nav.showSettings(); const target = f.token()!;
+    f.state.visibleScreen = 'm-profile'; f.nav.syncLifecycle();
+    expect(f.token()).toBe(target);
+    f.state.visibleScreen = 'm-settings'; f.nav.syncLifecycle();
+    expect(f.token()).toBe(target);
+    f.nav.returnFromSettings(target);
+    expect(f.deps.restore).toHaveBeenCalledExactlyOnceWith(target); expect(f.deps.yieldToCurrent).not.toHaveBeenCalled();
   });
   it('uses actual menu visibility rather than a hidden setup panel', () => {
     const f = fixture(); Object.assign(f.state, {menuVisible:false, visibleScreen:'m-step2', phase:'play'});
@@ -87,12 +97,12 @@ describe('settings navigation', () => {
     const f = fixture(); f.nav.showSettings(); const old = f.token()!; f.nav.returnFromSettings(old); f.state.visibleScreen = 'm-sub'; f.nav.showSettings();
     f.nav.returnFromSettings(old); expect(f.deps.restore).toHaveBeenCalledTimes(1); expect(f.token()).not.toBeNull();
   });
-  it.each(['m-settings','m-account'])('terminal lifecycle closes %s and invalidates Back', screen => {
+  it.each(['m-settings','m-profile'])('terminal lifecycle closes %s and invalidates Back', screen => {
     const f = fixture(); Object.assign(f.state, {mode:'online',phase:'play',menuVisible:false}); Object.assign(f.state.online,{runner:{},phase:'playing'});
     f.nav.showSettings(); const target = f.token()!; f.state.visibleScreen = screen; f.state.online.phase = 'ended';
     f.nav.syncLifecycle(); f.nav.returnFromSettings(target); expect(f.token()).toBeNull(); expect(f.deps.yieldToCurrent).toHaveBeenCalledTimes(1); expect(f.deps.restore).not.toHaveBeenCalled();
   });
-  it.each(['m-settings','m-account'])('retargets asynchronous room start while %s retains its presentation', screen => {
+  it.each(['m-settings','m-profile'])('retargets asynchronous room start while %s retains its presentation', screen => {
     const f = fixture(); f.state.visibleScreen = 'm-online-status'; f.state.online.roomCode = 'A'; f.nav.showSettings(); f.state.visibleScreen = screen;
     Object.assign(f.state,{mode:'online',phase:'play',matchIdentity:2}); Object.assign(f.state.online,{runner:{},phase:'playing'});
     expect(f.nav.matchStarted()).toBe(true); expect(f.token()).toMatchObject({kind:'pause',matchIdentity:2});
@@ -121,7 +131,7 @@ describe('settings navigation', () => {
     f.nav.showSettings(); f.state.online.phase = 'ended'; f.nav.syncLifecycle();
     expect(f.token()).toBeNull(); expect(f.deps.yieldToCurrent).toHaveBeenCalledTimes(1);
   });
-  it.each(['m-settings','m-account'])('binds a pending room code while preserving the %s editor', screen => {
+  it.each(['m-settings','m-profile'])('binds a pending room code while preserving the %s editor', screen => {
     const f = fixture(); f.state.visibleScreen = 'm-online-status'; f.nav.showSettings();
     f.state.visibleScreen = screen; const origin = f.token()!;
     f.nav.syncLifecycle(); expect(f.token()).toBe(origin); expect(f.deps.settings.retarget).not.toHaveBeenCalled();

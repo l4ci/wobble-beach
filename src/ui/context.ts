@@ -154,7 +154,9 @@ export interface UiActions {
   applyColors(reroll: boolean): void;
   applyCoopProfiles(): void;
   applyModeDefaults(): void;
-  showProfile(from: ProfileFrom, tab?: string): void;
+  showProfile(from: ProfileFrom): void;
+  /** Statistik/Erfolge als eigene Ansicht; `from` entscheidet, wohin „Schließen“ führt. */
+  showStats(from: 'menu' | 'profile', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;

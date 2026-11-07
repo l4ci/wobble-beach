@@ -65,7 +65,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
       update();
     },
     yieldToCurrent: () => {
-      d.router.hide('m-settings'); d.router.hide('m-account');
+      d.router.hide('m-settings'); d.router.hide('m-profile');
       if (s.match.phase === 'paused' && s.mode !== 'online') d.menu.openMenu('pause');
       else if (s.match.phase === 'menu') {
         if (!s.profile) { d.menu.openMenu('start'); return; }
@@ -79,11 +79,11 @@ export function createSettingsUi(d: SettingsUiDeps) {
   });
   const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title(); };
   const showSettingsEditor = (): void => { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('button:not([disabled])')?.focus(); };
-  /** Email links can enter Account without a Settings origin; seed its existing Back chain safely. */
+  /** Email links can enter the Konto tab without a Settings origin; seed its existing Back chain safely. */
   function backToSettings(): void {
     if (d.settings.target()) showSettingsEditor();
     else {
-      d.router.hide('m-account');
+      d.router.hide('m-profile');
       if (s.match.phase === 'menu') showMenuHome(); else d.menu.closeMenu();
       nav.showSettings();
     }
@@ -96,7 +96,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
     const disabled = s.mode === 'online' && s.online.phase !== 'idle' && s.online.phase !== 'ended'
       && (s.online.phase === 'reconnecting' || !!s.online.control?.locked);
     d.controls.update({ visible, disabled, disabledReason: disabled ? t('online.status.connecting') : undefined });
-    const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-account')
+    const withNote = !!d.settings.target() && containerVisible && (id === 'm-settings' || id === 'm-profile')
       && s.mode === 'online' && ONLINE_PAUSE_PHASES.includes(s.online.phase);
     doc.body.classList.toggle('settings-online-pause', withNote);
     if (withNote) {
@@ -112,14 +112,14 @@ export function createSettingsUi(d: SettingsUiDeps) {
       const editor = d.router.visible();
       if (!nav.matchStarted()) return false;
       d.menu.showContainer();
-      if (editor === 'm-settings' || editor === 'm-account') d.router.show(editor);
+      if (editor === 'm-settings' || editor === 'm-profile') d.router.show(editor);
       update(); return true;
     },
     backToSettings,
-    /** Account Back: an open Settings origin wins; the bare main menu returns home; anything else seeds Settings. */
-    backFromAccount(): void {
+    /** Profile Close as the Settings editor: an open Settings origin wins; the bare main menu returns home; anything else seeds Settings. */
+    backFromPlayer(): void {
       if (d.settings.target()) showSettingsEditor();
-      else if (s.match.phase === 'menu') { d.router.hide('m-account'); showMenuHome(); }
+      else if (s.match.phase === 'menu') { d.router.hide('m-profile'); showMenuHome(); }
       else { backToSettings(); return; }
       update();
     },

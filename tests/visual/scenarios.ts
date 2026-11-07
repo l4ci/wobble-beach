@@ -25,6 +25,8 @@ export interface Scenario {
   season?: SeasonId;
   /** Browser-Sprache der Seite (Standard 'de-DE': Szenarien laufen deutsch). */
   locale?: string;
+  /** Run against the build with the account API (`dist-cloud`); API calls answer as a guest. */
+  cloud?: boolean;
   run(page: Page): Promise<void>;
 }
 
@@ -119,13 +121,33 @@ const startMatch = async (page: Page, mode: string) => {
   }
   await click(page, '#m-play');
 };
-const openProfileTab = async (page: Page, tab: string) => {
+const openProfileTab = async (page: Page) => {
   await click(page, '#m-profile1');
   await tick(page, 2);
-  if (tab === 'settings') return;
+};
+/** The Konto tab of the player overlay, opened from the dock. */
+const openAccountTab = async (page: Page) => {
+  await click(page, '#m-account1');
+  await tick(page, 2);
+  await expect(page.locator('#pf-account')).toBeVisible();
+  // The tab reads the session on entry; capture after the guest reply, not the busy state.
+  await expect(page.locator('#account-email')).toBeEnabled();
+  // The harness has no device cloud; its failure toast is not the subject of these scenarios.
+  await page.addStyleTag({ content: '#toast{visibility:hidden}' });
+  await tick(page, 1);
+};
+/** The stats screen, opened from the profile on the requested chip. */
+const openStats = async (page: Page, tab: 'stats' | 'ach') => {
+  await openProfileTab(page);
   await click(page, '#pf-stats-open');
   await tick(page, 2);
-  if (tab !== 'stats') { await click(page, `#pf-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
+  if (tab !== 'stats') { await click(page, `#st-tabs button[data-tab="${tab}"]`); await tick(page, 2); }
+};
+/** Compact landscape and portrait phone sizes of the header scenarios, applied after opening the overlay. */
+const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
+  await page.setViewportSize(layout === 'compact' ? { width: 844, height: 390 } : { width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => { window.__tick(1); return Math.abs(document.body.clientWidth - innerWidth) < 1; })).toBe(true);
+  await tick(page, 1);
 };
 
 const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'desktop'): Scenario => ({
@@ -205,13 +227,15 @@ export const SCENARIOS: Scenario[] = [
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
-  { name: 'profile-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
+  { name: 'stats-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, 'stats') },
+  { name: 'profile-settings-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
+  { name: 'profile-account-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
   { name: 'main-menu-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
-  { name: 'profile-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page, 'stats') },
+  { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats') },
   // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
   { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
   { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
-  { name: 'profile-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openProfileTab(page, 'ach') },
+  { name: 'stats-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openStats(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {
     await openModes(page);
@@ -243,16 +267,17 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   },
-  ...(['settings', 'stats', 'ach'] as const).map(
-    (tab): Scenario => ({
-      name: `profile-${tab}`,
-      preset: 'player',
-      viewport: 'desktop',
-      // 'ach' overflowed 800px and was clipped; now fits (#55)
-      compare: 'ref',
-      run: (page) => openProfileTab(page, tab),
-    }),
-  ),
+  { name: 'profile-settings', preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
+  { name: 'profile-account', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: openAccountTab },
+  { name: 'profile-account-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, run: openAccountTab },
+  // 'ach' overflowed 800px and was clipped; now fits (#55)
+  ...(['stats', 'ach'] as const).map((tab): Scenario => ({ name: `stats-${tab}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, tab) })),
+  // The player overlay and the stats screen at the compact landscape and portrait sizes of the header scenarios.
+  ...(['compact', 'portrait'] as const).flatMap((layout): Scenario[] => [
+    { name: `profile-settings-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, layout); } },
+    { name: `profile-account-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: async (page) => { await openAccountTab(page); await resizeTo(page, layout); } },
+    { name: `stats-ach-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'ach'); await resizeTo(page, layout); } },
+  ]),
   {
     name: 'credits',
     preset: 'player',

@@ -3,8 +3,6 @@ import type { ScreenDef } from '../router';
 import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
 import { countries } from '../../data/countries';
-import { ACH, fmtTime } from '../../data/achievements';
-import { achTier } from '../../profile/achievements';
 import { levelProgress } from '../../profile/economy';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
@@ -14,25 +12,19 @@ import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
 import { insertCard, type ScreenHandle } from './types';
+import { mountAccountTab } from './account';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
-import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="pfhead" id="pf-head"></div>
-      <div class="tabs" id="pf-tabs" hidden><button class="chip on" data-tab="stats" data-i18n="screens.profile.tabStats"></button><button class="chip" id="pf-tab-ach" data-tab="ach" data-i18n="screens.profile.tabAch"></button></div>
+      <div class="tabs" id="pf-tabs"><button class="chip on" id="pf-tab-settings" data-tab="settings" data-i18n="screens.title.profile"></button><button class="chip" id="pf-tab-account" data-tab="account" data-i18n="account.title"></button></div>
       <div class="sect" data-sec="settings">
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select></div>
       </div>
-      <div class="sect" data-sec="stats" hidden>
-        <div id="pf-stats" class="statgrid"></div>
-      </div>
-      <div class="sect" data-sec="ach" hidden>
-        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
-        <div id="pf-ach" class="achgrid"></div>
-      </div>
+      <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-delgrp"><button id="pf-del" class="danger" data-i18n="screens.profile.delete"></button><button id="pf-del-cancel" hidden data-i18n="screens.common.cancel"></button><button id="pf-del-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>
@@ -40,12 +32,17 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       </div>
     </div>`;
 
-/** Kopfzeile über den Tabs: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
+/** Kopfzeile des Profils: Ring, Name, Fortschrittsbalken und Rest bis zum nächsten Level. */
 export function profileHeader(profile: Profile, xp: number): string {
   const { level, into, span, left } = levelProgress(xp), pct = Math.round(1000 * into / span) / 10;
   return `${levelRing(xp, 56)}<div class="meta"><span class="name">${esc(profile.name)} ${flagOf(profile.country)}</span>`
     + `<div class="xpbar"><i style="width:${pct}%"></i></div>`
     + `<div class="xpline"><span>${t('screens.profile.level', { level })}</span><span>${t('screens.profile.xpLeft', { left, next: level + 1 })}</span></div></div>`;
+}
+
+/** Title of the player overlay: the pill header names the player; purist mode has no pill and shows "Spieler". */
+export function playerTitle(progression: boolean): string {
+  return progression ? '' : t('screens.title.player');
 }
 
 export const PROFILE_DEF: ScreenDef = { id: 'm-profile', group: 'menu', primary: 'pf-back' };
@@ -62,39 +59,52 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }
 
+export type ProfileTab = 'settings' | 'account';
+
 export interface ProfileHandle extends ScreenHandle {
-  show(from: ProfileFrom, tab?: string): void;
-  setTab(t: string): void;
-  tab(): string;
-  /** In-screen Back from statistics opened through the profile returns to its editor. */
-  backTab(): 'settings' | null;
-  onTabChange?: (tab: string) => void;
+  show(from: ProfileFrom, tab?: ProfileTab): void;
+  /** Show the still open profile again (back from the stats screen) without resetting its opener or edits. */
+  reopen(tab?: ProfileTab): void;
+  setTab(t: ProfileTab): void;
+  tab(): ProfileTab;
+  onTabChange?: (tab: ProfileTab) => void;
+  /** Close the profile and return to its opener (step2/tour/main menu); the app's close rules call it last. */
+  close(): void;
+  /** Re-render the Konto tab after an account change, only while it is visible. */
+  renderAccount(): void;
   /** Run close cleanup without navigating or rendering the originating setup. */
   leave(): void;
 }
 
-export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
+/** `close` runs for "Schließen" and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
+export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => void): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let pfTab = 'settings', pfDirty = false, active = false;
+  const accountTab = mountAccountTab($('pf-account'), ctx);
+  const accountOn = () => !!ctx.account?.view.enabled;
+  let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
-  let statsFromProfile = false;   // Statistik-Ansicht aus dem Profil geöffnet: Zurück führt ins Profil statt ins Menü
 
-  function pfBackLabel(): string { return t(pfTab !== 'settings' && statsFromProfile ? 'screens.common.back' : 'screens.common.close'); }
-  /** Texte, die vom aktiven Tab und der Sprache abhängen (Titel, Statistik-Knopf, Zurück-Knopf). */
+  /** Texte, die von der Sprache abhängen (Titel, Statistik-Knopf, Schließen-Knopf). */
   function renderTabTexts(): void {
     $('pf-stats-open').textContent = t(ctx.query.features.achievements ? 'screens.profile.statsAch' : 'screens.profile.tabStats');
-    // Mit Level-Kopfzeile ersetzt sie den Titel; im Puristen-Modus (keine Kopfzeile) bleibt der Tab-Titel
-    if (!el.hidden) $('m-title').textContent = ctx.query.features.progression ? '' : t(pfTab === 'settings' ? 'screens.title.profile' : pfTab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
-    $('pf-back').textContent = pfBackLabel();
+    if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
+    $('pf-back').textContent = t('screens.common.close');
   }
   function renderHead(): void {
-    const on = ctx.query.features.progression;   // Puristen-Modus: keine Level-Kopfzeile
+    const on = ctx.query.features.progression && !!s.profile;   // Puristen-Modus: keine Level-Kopfzeile
     $('pf-head').style.display = on ? '' : 'none';
     if (on) $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0);
   }
   function renderProfile(): void {
-    const profile = s.profile!;
+    $('pf-tab-settings').hidden = !s.profile;
+    $('pf-tab-account').hidden = !accountOn();
+    // Without the account service the overlay is the plain profile: a single chip is no tab row.
+    $('pf-tabs').hidden = !s.profile || !accountOn();
+    if (pfTab === 'account') accountTab.render();
+    const profile = s.profile;
+    // An e-mail link can arrive before onboarding: only the Konto tab exists then.
+    if (!profile) { renderTabTexts(); renderHead(); return; }
     // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
     const canSwitch = ctx.query.phase !== 'paused';
     $('pf-switchrow').style.display = canSwitch ? '' : 'none';
@@ -109,90 +119,60 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
       });
     }
     $('pf-delgrp').style.display = (canSwitch && pfTab === 'settings') ? '' : 'none';
+    $('pf-statsgrp').style.display = pfTab === 'settings' ? '' : 'none';
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
-    const st = s.stats[profile.id];
     renderHead();
-    const q = st.games ? Math.round(100 * st.wins / st.games) : 0;
-    const cell = (v: string | number, k: TextKey) => `<div class="stat"><b>${v}</b><span>${t(k)}</span></div>`;
-    $('pf-stats').innerHTML = cell(st.games, 'screens.stat.games') + cell(st.wins, 'screens.stat.wins') + cell(st.losses, 'screens.stat.losses') + cell(q + ' %', 'screens.stat.winRate') +
-      cell(`${st.points} : ${st.pointsAgainst}`, 'screens.stat.points') + cell(st.touches, 'screens.stat.touches') + cell(st.smashes, 'screens.stat.smashes') + cell(st.faults, 'screens.stat.faults') +
-      cell(st.longestRally, 'screens.stat.rally') + cell(st.bestStreak, 'screens.stat.streak') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'screens.stat.botWins') +
-      cell(`${st.tournamentWins}/${st.tournaments}`, 'screens.stat.tournaments') + cell(fmtTime(st.seconds), 'screens.stat.time') +
-      (ctx.query.features.progression ? cell(st.gold, 'screens.stat.gold') : '');
-    $('pf-tab-ach').style.display = ctx.query.features.achievements ? '' : 'none';
-    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
-    $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
-    $('pf-ach').innerHTML = ACH.map(ac => {
-      const tier = achTier(ac, st), v = ac.val(st), maxed = tier >= ac.tiers.length;
-      const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[tier][0], prevN = tier > 0 ? ac.tiers[tier - 1][0] : 0;
-      const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
-      const f = ac.fmt || ((x: number) => x);
-      const title = tier > 0 ? ac.tiers[tier - 1][1] : ac.tiers[0][1];
-      const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${ac.tiers[tier][1]}`;
-      const stars = ac.tiers.map((_, k) => k < tier ? '★' : '☆').join('');
-      if (ac.hidden && tier === 0) return `<div class="ach locked"><span class="ic">❓</span><div style="flex:1"><b>${t('screens.ach.hiddenTitle')}</b><small>${t('screens.ach.hiddenSub')}</small></div></div>`;
-      return `<div class="ach ${tier > 0 ? '' : 'locked'}"><span class="ic">${ac.ic}</span><div style="flex:1"><b>${title} <span style="opacity:.6;font-weight:400;font-size:11px">${stars}</span></b><small>${ac.name} · ${sub}</small><div class="bar"><i style="width:${pct}%"></i></div></div></div>`;
-    }).join('');
   }
-  function setProfileTab(t: string): void {
-    if (t === 'ach' && !ctx.query.features.achievements) t = 'stats';   // Puristen-Modus: kein Erfolge-Tab
-    const changed = pfTab !== t;
-    pfTab = t;
-    $('m-profile').classList.toggle('pfx', t !== 'settings');   // Kopf-Widget liegt in Stats/Erfolge über dem Kartenrand
-    $('pf-tabs').hidden = t === 'settings';   // Profil und Statistik/Erfolge sind getrennte Ansichten (#138)
-    $('pf-statsgrp').style.display = t === 'settings' ? '' : 'none';
-    document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-    document.querySelectorAll<HTMLElement>('#m-profile [data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== t; });
-    $('pf-delgrp').style.display = (t === 'settings' && ctx.query.phase !== 'paused') ? '' : 'none';
+  /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
+  function setProfileTab(next: ProfileTab, entered = false): void {
+    if (next === 'account' && !accountOn()) next = 'settings';
+    if (!s.profile) next = 'account';
+    const changed = pfTab !== next;
+    pfTab = next;
+    // Static chips: a tab switch keeps the focused chip, so the delayed Enter refocus leaves it alone.
+    el.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === next));
+    el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== next; });
+    $('pf-statsgrp').style.display = next === 'settings' ? '' : 'none';
+    $('pf-delgrp').style.display = (next === 'settings' && ctx.query.phase !== 'paused') ? '' : 'none';
     renderTabTexts();
     resetConfirmIdle('pf-del');
-    placeHead();
+    if (next === 'account' && (changed || entered)) accountTab.activate();
     if (changed) handle.onTabChange?.(pfTab);
   }
-  /** Das Widget ist in Stats/Erfolge `position:fixed` (die scrollende Karte würde es abschneiden) und wird mittig auf die Oberkante der Karte gesetzt. */
-  function placeHead(): void {
-    const head = $('pf-head'), card = $('cardwrap'), pane = $('m-profile');
-    if (!pane.classList.contains('pfx') || pane.hidden || head.style.display === 'none') { head.style.width = head.style.left = head.style.top = ''; pane.style.removeProperty('--pfx-pad'); return; }
-    // Platz unter dem Widget: halbe Höhe (Karte mittig) – reicht die Karte bis an den Rand, wandert das Widget nicht höher als 4px und der Platz wächst.
-    pane.style.setProperty('--pfx-pad', `${head.offsetHeight / 2 + 12}px`);
-    const r = card.getBoundingClientRect();
-    const top = Math.max(4, r.top - head.offsetHeight / 2);
-    pane.style.setProperty('--pfx-pad', `${top + head.offsetHeight - r.top + 12}px`);
-    head.style.width = `${r.width - 96}px`;
-    head.style.left = `${r.left + 48}px`;
-    head.style.top = `${top}px`;
+  function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
+    profileFrom = from; pfDirty = false; active = true;
+    if (s.profile) ($('pf-name') as HTMLInputElement).value = s.profile.name;
+    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
   }
-  window.addEventListener('resize', placeHead);
-  function showProfile(from: ProfileFrom, tab?: string): void {
-    profileFrom = from; pfDirty = false; statsFromProfile = false; active = true;
-    ($('pf-name') as HTMLInputElement).value = s.profile!.name;
-    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab || 'settings');
+  function reopenProfile(tab: ProfileTab = 'settings'): void {
+    if (!active) { showProfile('step1', tab); return; }
+    ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab, true);
   }
-
-  document.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab!)));
-  $('pf-stats-open').addEventListener('click', () => { statsFromProfile = true; setProfileTab('stats'); });
-  $('pf-back').addEventListener('click', () => {
-    resetConfirmIdle('pf-del');
-    if (pfTab !== 'settings' && statsFromProfile) { statsFromProfile = false; setProfileTab('settings'); return; }
+  function closeProfile(): void {
     leaveProfile();
     if (profileFrom === 'step2') { ctx.router.show('m-step2'); ctx.screens.matchSetup.render(); replay($('m-step2'), true); }
     else if (profileFrom === 'tour') { ctx.router.show('m-tour'); ctx.screens.tournamentSetup.render(); replay($('m-tour'), true); }
     else { ctx.router.show('m-step1'); replay($('m-step1'), true); }
-  });
+  }
+
+  // The profile stays open underneath the stats screen: its opener and pending edits survive the detour.
+  $('pf-stats-open').addEventListener('click', () => { resetConfirmIdle('pf-del'); ctx.actions.showStats('profile', 'stats'); });
+  el.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab as ProfileTab)));
+  $('pf-back').addEventListener('click', () => (close ?? closeProfile)());
   function leaveProfile(): void {
     if (!active) return;
     active = false;
     resetConfirmIdle('pf-del');
     if (pfDirty) toast(t('screens.profile.toastSaved'));
-    pfDirty = false; statsFromProfile = false;
+    pfDirty = false;
     $('m-title').textContent = 'Wobble Beach';
     if (profileFrom === 'step2') { if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); }
     else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
     ctx.profileActions.refreshButton();
   }
-  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; $('pf-back').textContent = pfBackLabel(); } });
+  $('pf-name').addEventListener('input', e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) { ctx.profileActions.setName(v.slice(0, 18)); renderHead(); const on = $('pf-switch').querySelector('.chip.on'); if (on) on.textContent = '👤 ' + s.profile!.name; pfDirty = true; } });
   $('pf-rnd').addEventListener('click', () => { pfDirty = true; ctx.profileActions.setName(randomName(Math.random)); renderProfile(); });
   $('pf-country').addEventListener('change', e => ctx.profileActions.setCountry((e.target as HTMLSelectElement).value));
   setupConfirm('pf-del', 'screens.profile.deleteGo', () => {
@@ -206,7 +186,7 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     renderProfile(); toast(t('screens.profile.toastDeleted', { name: gone.name }));
   });
   applyI18n(el);
-  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, setTab: setProfileTab, tab: () => pfTab,
-    backTab: () => pfTab !== 'settings' && statsFromProfile ? 'settings' : null, leave: leaveProfile };
+  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab,
+    close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); } };
   return handle;
 }

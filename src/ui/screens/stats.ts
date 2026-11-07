@@ -1,0 +1,102 @@
+import type { UiContext } from '../context';
+import type { ScreenDef } from '../router';
+import { ACH, fmtTime } from '../../data/achievements';
+import { achTier } from '../../profile/achievements';
+import { $ } from '../dom';
+import { insertCard, type ScreenHandle } from './types';
+import { applyI18n } from '../i18n-dom';
+import { t } from '../../i18n';
+import type { TextKey } from '../../i18n';
+
+const HTML = `<div id="m-stats" class="cv" hidden>
+      <div class="tabs" id="st-tabs"><button class="chip on" data-tab="stats" data-i18n="screens.profile.tabStats"></button><button class="chip" id="st-tab-ach" data-tab="ach" data-i18n="screens.profile.tabAch"></button></div>
+      <div class="sect" data-sec="stats">
+        <div id="pf-stats" class="statgrid"></div>
+      </div>
+      <div class="sect" data-sec="ach" hidden>
+        <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
+        <div id="pf-ach" class="achgrid"></div>
+      </div>
+      <div class="actions">
+        <button id="st-back" class="primary" data-i18n="screens.common.close"></button>
+      </div>
+    </div>`;
+
+export const STATS_DEF: ScreenDef = { id: 'm-stats', group: 'menu', primary: 'st-back' };
+
+export type StatsTab = 'stats' | 'ach';
+export type StatsFrom = 'menu' | 'profile';
+
+export interface StatsHandle extends ScreenHandle {
+  show(from: StatsFrom, tab: StatsTab): void;
+  setTab(tab: StatsTab): void;
+  tab(): StatsTab;
+  /** Who opened the screen; "Schließen" returns there. */
+  from(): StatsFrom;
+  onTabChange?: (tab: StatsTab) => void;
+  /** Close cleanup when a route leaves the screen without its button. */
+  leave(): void;
+}
+
+/** Statistik und Erfolge des aktiven Profils als eigene Ansicht: gelber Titel statt Kopfzeile, Rückkehr zum Öffner. */
+export function mountStats(root: HTMLElement, ctx: UiContext, back: (from: StatsFrom) => void): StatsHandle {
+  const el = insertCard(root, STATS_DEF.id, HTML);
+  const s = ctx.session;
+  let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu';
+
+  function renderTitle(): void {
+    if (!el.hidden) $('m-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
+  }
+  function render(): void {
+    const profile = s.profile;
+    if (!profile) return;
+    const st = s.stats[profile.id];
+    const q = st.games ? Math.round(100 * st.wins / st.games) : 0;
+    const cell = (v: string | number, k: TextKey) => `<div class="stat"><b>${v}</b><span>${t(k)}</span></div>`;
+    $('pf-stats').innerHTML = cell(st.games, 'screens.stat.games') + cell(st.wins, 'screens.stat.wins') + cell(st.losses, 'screens.stat.losses') + cell(q + ' %', 'screens.stat.winRate') +
+      cell(`${st.points} : ${st.pointsAgainst}`, 'screens.stat.points') + cell(st.touches, 'screens.stat.touches') + cell(st.smashes, 'screens.stat.smashes') + cell(st.faults, 'screens.stat.faults') +
+      cell(st.longestRally, 'screens.stat.rally') + cell(st.bestStreak, 'screens.stat.streak') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'screens.stat.botWins') +
+      cell(`${st.tournamentWins}/${st.tournaments}`, 'screens.stat.tournaments') + cell(fmtTime(st.seconds), 'screens.stat.time') +
+      (ctx.query.features.progression ? cell(st.gold, 'screens.stat.gold') : '');
+    $('st-tab-ach').style.display = ctx.query.features.achievements ? '' : 'none';
+    const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
+    $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
+    $('pf-ach').innerHTML = ACH.map(ac => {
+      const tier = achTier(ac, st), v = ac.val(st), maxed = tier >= ac.tiers.length;
+      const nextN = maxed ? ac.tiers[ac.tiers.length - 1][0] : ac.tiers[tier][0], prevN = tier > 0 ? ac.tiers[tier - 1][0] : 0;
+      const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
+      const f = ac.fmt || ((x: number) => x);
+      const title = tier > 0 ? ac.tiers[tier - 1][1] : ac.tiers[0][1];
+      const sub = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)} → ${ac.tiers[tier][1]}`;
+      const stars = ac.tiers.map((_, k) => k < tier ? '★' : '☆').join('');
+      if (ac.hidden && tier === 0) return `<div class="ach locked"><span class="ic">❓</span><div style="flex:1"><b>${t('screens.ach.hiddenTitle')}</b><small>${t('screens.ach.hiddenSub')}</small></div></div>`;
+      return `<div class="ach ${tier > 0 ? '' : 'locked'}"><span class="ic">${ac.ic}</span><div style="flex:1"><b>${title} <span style="opacity:.6;font-weight:400;font-size:11px">${stars}</span></b><small>${ac.name} · ${sub}</small><div class="bar"><i style="width:${pct}%"></i></div></div></div>`;
+    }).join('');
+    renderTitle();
+  }
+  function setTab(next: StatsTab): void {
+    if (next === 'ach' && !ctx.query.features.achievements) next = 'stats';   // Puristen-Modus: kein Erfolge-Tab
+    const changed = tab !== next;
+    tab = next;
+    // Static chips: a tab switch keeps the focused chip, so the delayed Enter refocus leaves it alone.
+    el.querySelectorAll<HTMLElement>('#st-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== tab; });
+    renderTitle();
+    if (changed) handle.onTabChange?.(tab);
+  }
+  function show(from: StatsFrom, next: StatsTab): void {
+    statsFrom = from;
+    ctx.router.show(STATS_DEF.id); render(); setTab(next);
+  }
+  el.querySelectorAll<HTMLElement>('#st-tabs .chip').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab as StatsTab)));
+  $('st-back').addEventListener('click', () => {
+    const from = statsFrom;
+    statsFrom = 'menu';
+    if (from === 'menu') $('m-title').textContent = 'Wobble Beach';
+    back(from);
+  });
+  applyI18n(el);
+  const handle: StatsHandle = { el, def: STATS_DEF, render, show, setTab, tab: () => tab, from: () => statsFrom,
+    leave: () => { statsFrom = 'menu'; $('m-title').textContent = 'Wobble Beach'; } };
+  return handle;
+}

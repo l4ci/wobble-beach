@@ -172,7 +172,7 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.keyboard.press(tab);
   await expect(page.locator('#m-ach1')).toBeFocused();
   await page.keyboard.press('Enter');
-  await shown(page, '#m-profile');
+  await shown(page, '#m-stats');
 });
 
 test.describe('language', () => {
@@ -350,16 +350,18 @@ test.describe('smoke', () => {
     await shown(page, '#m-step1');
     await page.click('#m-profile1');
     await shown(page, '#m-profile');
-    await expect(page.locator('#pf-tabs')).toBeHidden();   // Profil ohne Tab-Leiste (#138)
+    await expect(page.locator('#pf-stats')).toHaveCount(1);
+    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // Statistik ist ein eigener Screen (#520)
     await page.click('#pf-stats-open');
-    await expect(page.locator('#pf-tabs .chip')).toHaveCount(2);
-    await page.click('#pf-back');   // zurück ins Profil, nicht ins Menü
-    await expect(page.locator('#pf-tabs')).toBeHidden();
+    await shown(page, '#m-stats');
+    await expect(page.locator('#st-tabs .chip')).toHaveCount(2);
+    await page.click('#st-back');   // zurück ins Profil, nicht ins Menü
+    await shown(page, '#m-profile');
     await page.click('#pf-stats-open');
     const games = page.locator('#pf-stats .stat').first();
     await expect(games).toContainText('Spiele');
     await expect(games.locator('b')).toHaveText('0');
-    await page.click('#pf-back');   // Statistik -> Profil
+    await page.click('#st-back');   // Statistik -> Profil
     await page.click('#pf-back');   // Profil -> Menü
     await shown(page, '#m-step1');
 

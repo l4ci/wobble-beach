@@ -36,8 +36,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button.locator('svg')).toHaveCount(1);
       await page.screenshot({ path: info.outputPath('account-dock-guest.png') });
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
-      await expect(page.locator('#m-account')).toBeVisible();
-      await page.click('#account-back');
+      await expect(page.locator('#pf-account')).toBeVisible();
+      await page.click('#pf-back');
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
       await page.click('#settings-button');
       await expect(page.locator('#m-settings-account')).toHaveCount(0);
@@ -55,14 +55,14 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button).toHaveClass(/account-signed-in/);
       await expect(button).toHaveAttribute('aria-label', loggedInLabel);
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).not.toBe('none');
-      await page.click('#account-back');
+      await page.click('#pf-back');
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
       await page.screenshot({ path: info.outputPath('account-dock-signed-in-purist.png') });
       await button.click();
       await page.click('#account-logout');
       await expect(button).not.toHaveClass(/account-signed-in|account-signed-out/);
       await expect(button).toHaveAttribute('aria-label', guestLabel);
-      await page.click('#account-back');
+      await page.click('#pf-back');
       await page.click('#settings-button');
       await page.locator('#c-purist .chip').first().click();
       await page.click('#m-settings-back');

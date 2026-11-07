@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountModel, mountAccount, snapshotTitle } from '../../../src/ui/screens/account';
+import { accountModel, mountAccountTab, snapshotTitle } from '../../../src/ui/screens/account';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang } from '../../../src/i18n';
@@ -44,37 +44,36 @@ describe('223 account card', () => {
       expect(d.nodes.has('m-settings-account')).toBe(false);
     }
   });
-  it('reads the session when shown, and confirms only after the user presses the confirm button', () => {
-    const d = dom(); const c = context({ ...guest, pendingConfirmation: true }); const back = vi.fn();
-    const screen = mountAccount(d.root, c.ctx, back);
+  it('reads the session when the tab opens, and confirms only after the user presses the confirm button', () => {
+    const d = dom(); const c = context({ ...guest, pendingConfirmation: true });
+    const tab = mountAccountTab(d.root, c.ctx);
     expect(c.actions.confirm).not.toHaveBeenCalled();
-    screen.show();
-    expect(c.router.show).toHaveBeenCalledWith('m-account');
+    tab.activate();
+    expect(c.router.show).not.toHaveBeenCalled();
     expect(c.actions.refresh).toHaveBeenCalledOnce();
     expect(c.actions.confirm).not.toHaveBeenCalled();
     expect(d.get('account-confirmation').hidden).toBe(false);
     d.get('account-confirm').fire('click'); expect(c.actions.confirm).toHaveBeenCalledOnce();
-    d.get('account-back').fire('click'); expect(back).toHaveBeenCalledOnce();
-    expect(backStep('m-account', false)).toEqual({ click: 'account-back' });
+    // The profile's Close serves the Konto tab; the account has no Back of its own.
+    expect(d.nodes.has('account-back')).toBe(false);
+    expect(backStep('m-profile', false)).toEqual({ click: 'pf-back' });
   });
   it('validates email before requesting a link and clears submitted email from the card', () => {
-    const d = dom(); const c = context(); mountAccount(d.root, c.ctx, () => {});
+    const d = dom(); const c = context(); mountAccountTab(d.root, c.ctx);
     const email = d.get('account-email'); email.value = 'bad'; email.valid = false;
     d.get('account-form').fire('submit'); expect(c.actions.requestLink).not.toHaveBeenCalled();
     email.value = 'a@example.com'; email.valid = true;
     d.get('account-form').fire('submit'); expect(c.actions.requestLink).toHaveBeenCalledWith('a@example.com');
     expect(email.value).toBe('');
   });
-  it('locks mutations during requests and keeps guest/back navigation available', () => {
-    const d = dom(); const c = context({ ...guest, busy: true }); const back = vi.fn();
-    mountAccount(d.root, c.ctx, back).render();
+  it('locks mutations during requests', () => {
+    const d = dom(); const c = context({ ...guest, busy: true });
+    mountAccountTab(d.root, c.ctx).render();
     for (const id of ['account-email', 'account-send', 'account-confirm', 'account-logout']) expect(d.get(id).disabled).toBe(true);
-    expect(d.get('account-back').disabled).toBe(false);
-    d.get('account-back').fire('click'); expect(back).toHaveBeenCalledOnce();
   });
   it('renders server identity as text and provides sign out without save operations', () => {
     const d = dom(); const c = context({ ...guest, session: { accountId: '<b>server-id</b>', isAdmin: true, email: 'p@example.com', csrfToken: 'secret' } });
-    mountAccount(d.root, c.ctx, () => {}).render();
+    mountAccountTab(d.root, c.ctx).render();
     expect(d.get('account-identity').textContent).toContain('<b>server-id</b>');
     expect(d.get('account-identity').innerHTML).toBe('');
     expect(d.get('account-form').hidden).toBe(true);
@@ -85,7 +84,7 @@ describe('223 account card', () => {
     setLang(lang);
     for (const session of [null, { accountId: 'a1', isAdmin: false, email: 'p@example.com', csrfToken: 'c' }]) {
       const d = dom(); const c = context({ ...guest, session, status: 'invalid-link' });
-      mountAccount(d.root, c.ctx, () => {}).render();
+      mountAccountTab(d.root, c.ctx).render();
       expect(d.get('account-status').textContent).toBe(lang === 'en'
         ? 'This sign-in link has expired or was already used. Request a new link.'
         : 'Dieser Anmeldelink ist abgelaufen oder wurde bereits verwendet. Fordere einen neuen Link an.');
@@ -112,7 +111,7 @@ describe('223 explicit account save choices and recovery UI', () => {
     const collection = [{ key: 'profile:p', updatedAt: 0, body: { name: '<script>remote</script>' } }, { key: 'stats:p', updatedAt: 0, body: { games: 12, wins: 5, xp: 100 } }];
     const actions = { refresh: vi.fn(async () => {}), select: vi.fn(async () => {}), restore: vi.fn(async () => {}), loadSnapshots: vi.fn(async () => {}), newDevice: vi.fn(async () => {}), playAsGuest: vi.fn(async () => {}) };
     c.ctx.account = { ...c.ctx.account!, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'conflict', candidates: ['local', 'device', 'account'].map(source => ({ source: source as 'local' | 'device' | 'account', collection })), snapshots: [{ id: 's1', name: 'Before choice', revision: 2, collection }] }, actions } };
-    mountAccount(d.root, c.ctx, () => {}).render();
+    mountAccountTab(d.root, c.ctx).render();
     const html = d.get('account-candidates').innerHTML;
     expect(html).toContain('&lt;script&gt;remote&lt;/script&gt;'); expect(html).not.toContain('<script>');
     for (const source of ['local', 'device', 'account']) expect(html).toContain(`id="account-use-${source}"`);
@@ -126,9 +125,8 @@ describe('223 explicit account save choices and recovery UI', () => {
   it('keeps all mutation controls disabled while a collection request is active', () => {
     const d = dom(), c = context();
     c.ctx.account = { ...c.ctx.account!, saves: { view: { scope: 'a', epoch: 1, busy: true, status: 'pending', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {} } } };
-    mountAccount(d.root, c.ctx, () => {}).render();
+    mountAccountTab(d.root, c.ctx).render();
     for (const id of ['account-save-refresh', 'account-new-device', 'account-play-guest', 'account-snapshots-open']) expect(d.get(id).disabled).toBe(true);
-    expect(d.get('account-back').disabled).toBe(false);
   });
 });
 
@@ -137,7 +135,7 @@ describe('223 account deletion UI', () => {
     const d = dom(), c = context({ ...guest, session: { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' }, pendingDeletion: true, deletionStatus: 'idle' });
     const requestDeletion = vi.fn(async () => {}), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
     c.ctx.account = { ...c.ctx.account!, actions: { ...c.actions, requestDeletion, confirmDeletion }, saves: { view: { scope: 'a', epoch: 1, busy: false, status: 'disabled', candidates: [], snapshots: [] }, actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
-    mountAccount(d.root, c.ctx, () => {}).render();
+    mountAccountTab(d.root, c.ctx).render();
     expect(confirmDeletion).not.toHaveBeenCalled(); expect(d.get('account-delete-final').hidden).toBe(false);
     d.get('account-delete-link').fire('click'); expect(requestDeletion).toHaveBeenCalledOnce();
     d.get('account-delete-confirm').fire('click'); expect(confirmDeletion).toHaveBeenCalledOnce();
@@ -146,7 +144,7 @@ describe('223 account deletion UI', () => {
   });
   it('requires an authenticated session for the final button even with a deletion token', () => {
     const d = dom(), c = context({ ...guest, pendingDeletion: true, deletionStatus: 'error' });
-    mountAccount(d.root, c.ctx, () => {}).render();
+    mountAccountTab(d.root, c.ctx).render();
     expect(d.get('account-delete-confirm').disabled).toBe(true);
     expect(d.get('account-delete-status').textContent).toContain('Löschung nicht bestätigt');
   });
@@ -165,7 +163,7 @@ describe('223 localized snapshot labels', () => {
 it.each(['en', 'de'] as const)('shows the signed-out notice with the re-login form in %s', lang => {
   setLang(lang);
   const d = dom(); const c = context({ ...guest, status: 'signed-out' });
-  mountAccount(d.root, c.ctx, () => {}).render();
+  mountAccountTab(d.root, c.ctx).render();
   expect(d.get('account-status').textContent).toBe(lang === 'en' ? 'You were signed out. Sign in again.' : 'Du wurdest abgemeldet. Melde dich erneut an.');
   expect(d.get('account-form').hidden).toBe(false);
   expect(d.get('account-logout').hidden).toBe(true);

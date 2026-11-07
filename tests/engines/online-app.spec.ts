@@ -448,13 +448,13 @@ test.describe('online duel in the app', () => {
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     await b.page.evaluate(() => { location.hash = 'account-token=pending-link'; });
-    await shown(b.page, '#m-account');
-    await b.page.click('#account-back');
+    await expect(b.page.locator('#pf-account')).toBeVisible();
+    await b.page.click('#pf-back');
     await expect(b.page).toHaveURL(/#\/settings$/);
     expect(new URL(b.page.url()).searchParams.get('room')).toBe(room);
     await shown(b.page, '#m-settings');
     await b.page.evaluate(() => { location.hash = 'account-token=another-link'; });
-    await shown(b.page, '#m-account');
+    await expect(b.page.locator('#pf-account')).toBeVisible();
     await advanceBoth([a.page, b.page], 30_100);
     await expect(a.page.locator('#op-end')).toBeVisible();
     await a.page.click('#op-end');
@@ -462,7 +462,7 @@ test.describe('online duel in the app', () => {
       await expect.poll(() => phase(p)).toBe('ended');
       await advanceBoth([a.page, b.page], 32, 16);
       await expect(p.locator('#m-settings')).toBeHidden();
-      await expect(p.locator('#m-account')).toBeHidden();
+      await expect(p.locator('#pf-account')).toBeHidden();
       await endIsHitTarget(p);
     }
     const after = before.map((stats, i) => ({ ...stats, games: stats.games + 1, wins: stats.wins + Number(i === 0), losses: stats.losses + Number(i === 1) }));

@@ -41,3 +41,88 @@ describe('screen route presentation', () => {
     expect(replayScreen).toHaveBeenLastCalledWith('m-sub', false);
   });
 });
+
+function routeFixture(profile: unknown = { id: 'p1' }) {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
+  app.session.profile = profile as NonNullable<typeof app.session.profile>;
+  let visible: string | null = 'm-step1';
+  let profileTab = 'settings', statsTab = 'stats';
+  const router = { visible: () => visible, show: (id: string) => { visible = id; } };
+  const profileHandle = {
+    show: vi.fn((_from: string, tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
+    reopen: vi.fn((tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
+    setTab: vi.fn((tab: string) => { profileTab = tab; }), tab: () => profileTab, leave: vi.fn(),
+  };
+  const statsHandle = {
+    show: vi.fn((_from: string, tab: string) => { visible = 'm-stats'; statsTab = tab; }),
+    setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(),
+  };
+  const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
+  const routes = createScreenRoutes({
+    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
+    render: vi.fn(), replayScreen: vi.fn(), notice: vi.fn(), accountEnabled: () => true,
+  } as unknown as Parameters<typeof createScreenRoutes>[0]);
+  return { app, routes, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
+}
+const at = (path: string) => new URL(`https://game.test/de/#${path}`);
+
+describe('stats screen routes', () => {
+  it.each([['/profile/stats', 'stats'], ['/profile/achievements', 'ach']])('opens %s on m-stats', (path, tab) => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen(), `expected visible screen 'm-stats', got '${f.visibleScreen()}'`).toBe('m-stats');
+    expect(f.stats.show).toHaveBeenCalledWith('menu', tab);
+  });
+  it('reports the chip path while m-stats is visible', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile/achievements'), 'initial');
+    expect(f.routes.route()).toBe('/profile/achievements');
+    f.stats.setTab('stats');
+    expect(f.routes.route()).toBe('/profile/stats');
+  });
+  it('reports /profile/achievements as unavailable when achievements are off', () => {
+    const f = routeFixture();
+    f.app.session.purist = true;
+    f.routes.apply(at('/profile/achievements'), 'initial');
+    expect(f.stats.show).not.toHaveBeenCalled();
+    expect(f.visibleScreen()).toBe('m-step1');
+  });
+  it('remembers the profile as opener and returns to it on /profile', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/profile/stats'), 'history');
+    expect(f.stats.show).toHaveBeenCalledWith('profile', 'stats');
+    f.routes.apply(at('/profile'), 'history');
+    expect(f.profile.reopen).toHaveBeenCalledWith('settings');
+    expect(f.visibleScreen()).toBe('m-profile');
+  });
+});
+
+describe('account tab routes', () => {
+  it.each(['/account', '/profile/account'])('opens %s on the Konto tab of the profile', path => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-profile');
+    expect(f.profile.tab(), `expected tab 'account', got '${f.profile.tab()}'`).toBe('account');
+  });
+  it('canonicalises /account to /profile/account and reports it while the Konto tab is visible', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/account'), 'initial');
+    expect(f.routes.route()).toBe('/profile/account');
+    f.profile.setTab('settings');
+    expect(f.routes.route()).toBe('/profile');
+  });
+  it('switches the tab in place when the profile is already visible', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/profile/account'), 'history');
+    expect(f.profile.show).toHaveBeenCalledTimes(1);
+    expect(f.profile.setTab).toHaveBeenLastCalledWith('account');
+  });
+  it('sends /account without a profile to onboarding first', () => {
+    const f = routeFixture(null);
+    f.routes.apply(at('/account'), 'initial');
+    expect(f.menu.openMenu).toHaveBeenCalledWith('start');
+    expect(f.profile.show).not.toHaveBeenCalled();
+  });
+});
