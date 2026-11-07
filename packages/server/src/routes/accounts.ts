@@ -106,7 +106,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.get('/account', { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
     const s=await guard.requireSession(req,reply); if (!s) return;
-    return {accountId:s.accountId,isAdmin:s.isAdmin,csrfToken:hash('csrf:'+cookieSecret(req)!)};
+    return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!)};
   });
   app.post('/account/logout', { config:{rateLimit:false} }, async(req,reply) => {
     if (!await guard.requireSession(req,reply)) return;

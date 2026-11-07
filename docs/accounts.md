@@ -22,6 +22,10 @@ Die Kontolöschung benötigt einen frischen E-Mail-Nachweis und eine ausdrückli
 
 Nach erfolgreicher Kontolöschung führt die erneute Cloud-Aktivierung über eine neue E-Mail-Anmeldung, **Cloud ausdrücklich erneut verbinden** und die anschließende Spielstandauswahl. Auch bei gleicher E-Mail-Adresse entsteht eine neue Konto-ID. Ein anonymer Cloud-Neustart nach Kontolöschung wird derzeit nicht angeboten; lokales Gastspiel und die Sicherung zuvor nie verknüpfter Gastgeräte bleiben verfügbar.
 
+## Sitzungsantwort
+
+`GET /account` und `POST /account/confirm` liefern bei bestehender Sitzung `{ accountId, isAdmin, email, csrfToken }`. `email` ist die Adresse des Kontos. Der Client hält sie nur mit der Sitzung im Speicher und verwirft sie beim Abmelden, bei Ablauf (401) und nach der Löschung. Ältere Clients ignorieren das Feld; die Protokollversion bleibt gleich.
+
 ## Abgelaufene Sitzung
 
 Bestätigt der nächste Kontoabruf mit HTTP 401 eine beendete Sitzung, erscheint „Du wurdest abgemeldet. Melde dich erneut an.“ zusammen mit dem Anmeldeformular. Der Konto-Knopf zeigt sofort die fehlende Anmeldung an. Die aktive lokale Kontosammlung samt ausstehenden Änderungen, Konfliktkopien und kontolokalen Eingabepräferenzen wird auf diesem Gerät entfernt. Das Spiel lädt den ursprünglichen Gastspielstand; dessen Daten bleiben unverändert. Der Hinweis bleibt auch nach dem Neuladen sichtbar. Eine erfolgreiche ausdrückliche Abmeldung führt zum selben Zustand.

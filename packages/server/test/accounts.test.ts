@@ -26,7 +26,8 @@ describe('223 email login and server role',()=>{
     expect((await f.request()).statusCode).toBe(202); expect(f.mails[0].email).toBe('player@example.com');
     expect((await f.app.inject({url:'/account/confirm?token='+f.mails[0].token})).statusCode).toBe(404);
     expect((await f.app.inject({url:'/account'})).statusCode).toBe(401);
-    const r=await f.confirm();expect(r.statusCode).toBe(200);expect(r.json().isAdmin).toBe(false);
+    const r=await f.confirm();expect(r.statusCode).toBe(200);expect(r.json().isAdmin).toBe(false);expect(r.json().email).toBe('player@example.com');
+    const me=await f.app.inject({url:'/account',headers:{cookie:String(r.headers['set-cookie']).split(';')[0]}});expect(me.statusCode).toBe(200);expect(me.json().email).toBe('player@example.com');
     expect(r.headers['set-cookie']).toMatch(/Path=\/api; HttpOnly; Secure; SameSite=Strict/);
     expect((await f.confirm()).statusCode).toBe(401);
     const second=await f.login();expect(second.accountId).toBe(r.json().accountId);

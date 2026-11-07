@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountApiOrigin, createAccountService, takeAccountToken, takeAccountLinks, takeReplayLink } from '../../../src/app/account-service';
 
-const identity = { accountId: 'server-account', isAdmin: false, csrfToken: 'server-csrf' };
+const identity = { accountId: 'server-account', isAdmin: false, email: 'player@example.com', csrfToken: 'server-csrf' };
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status });
 const setup = (responses: Response[] = [], token: string | null = null, origin: string | null = '/api') => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockImplementation(async () => responses.shift() ?? reply({}, 401));
@@ -43,6 +43,13 @@ describe('223 account identity service', () => {
     await service.refresh(); expect(service.view.session?.isAdmin).toBe(false);
     await service.refresh(); expect(service.view.status).toBe('error');
     expect(service.view.session?.isAdmin).toBe(false);
+  });
+  it('keeps the e-mail with the session, rejects a reply without it and drops it on 401', async () => {
+    const { service } = setup([reply({ ...identity, email: 'other@example.com' }), reply({ accountId: 'a', isAdmin: false, csrfToken: 'c' }), reply({}, 401)]);
+    await service.refresh(); expect(service.view.session?.email).toBe('other@example.com');
+    await service.refresh(); expect(service.view.status).toBe('error');
+    expect(service.view.session?.email).toBe('other@example.com');
+    await service.refresh(); expect(service.view.session).toBeNull();
   });
   it('signs out using the session CSRF token, clearing identity only after success', async () => {
     const { service, fetch } = setup([reply(identity), reply({}, 500), reply(null, 204)]);

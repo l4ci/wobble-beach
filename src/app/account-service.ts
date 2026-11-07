@@ -61,8 +61,8 @@ export interface AccountService extends AccountActions {
 function sessionOf(value: unknown): AccountSession {
   if (!value || typeof value !== 'object') throw new Error('bad reply');
   const v = value as Record<string, unknown>;
-  if (typeof v.accountId !== 'string' || !v.accountId || typeof v.isAdmin !== 'boolean' || typeof v.csrfToken !== 'string' || !v.csrfToken) throw new Error('bad reply');
-  return { accountId: v.accountId, isAdmin: v.isAdmin, csrfToken: v.csrfToken };
+  if (typeof v.accountId !== 'string' || !v.accountId || typeof v.isAdmin !== 'boolean' || typeof v.email !== 'string' || !v.email || typeof v.csrfToken !== 'string' || !v.csrfToken) throw new Error('bad reply');
+  return { accountId: v.accountId, isAdmin: v.isAdmin, email: v.email, csrfToken: v.csrfToken };
 }
 
 /** Identity only: this service has no repository or device-token dependency. */
