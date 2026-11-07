@@ -38,7 +38,7 @@ const screens = [
   { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.group', last: '.modebtn[data-mode="online"]' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
-  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-sets', last: '#c-dev1' },
+  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#c-dev1' },
   { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
   { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
 ];
@@ -144,7 +144,7 @@ test('header flow: visible content follows the complete title at every height @d
         gaps.push(geometry.gap);
         if (!process.env.MEASURE_HEADERS) {
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
-          expect(geometry.gap).toBeLessThanOrEqual(36);
+          expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
           expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
           expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
           const last = page.locator(screen.root).locator(screen.last);

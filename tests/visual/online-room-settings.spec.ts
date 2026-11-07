@@ -32,8 +32,7 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await expect(page.locator('#ol-sets').locator('..')).toBeHidden();
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
     expect((await selector.boundingBox())!.y).toBeCloseTo(position!.y, 0);
-    const notice = page.locator('#ol-rewards');
-    await expect(notice).toHaveText(lang === 'de' ? 'Eigener Modus: derzeit keine XP oder Gold.' : 'Custom mode currently awards no XP or gold.');
+    await expect(page.locator('#ol-rewards')).toHaveCount(0);
     const points = page.locator('#ol-custom .row').nth(2);
     await points.locator('button').first().click();
     await standard.focus();
@@ -41,13 +40,12 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await expect(standard).toBeFocused();
     await expect(page.locator('#ol-speed').locator('..')).toBeVisible();
     await expect(page.locator('#ol-sets').locator('..')).toBeVisible();
-    await expect(notice).toBeHidden();
     await expect(page.locator('#ol-speed .on')).toHaveText(lang === 'de' ? '⚡ Turbo · bis 10' : '⚡ Turbo · to 10');
     await expect(page.locator('#ol-sets .on')).toHaveText(`Best of ${format}`);
     await custom.focus();
     await page.keyboard.press('Enter');
     await expect(points.locator('.on')).toHaveText(lang === 'de' ? 'bis 5' : 'to 5');
-    for (const control of [selector, notice]) {
+    for (const control of [selector]) {
       await control.scrollIntoViewIfNeeded();
       const box = (await control.boundingBox())!;
       const viewport = page.viewportSize()!;

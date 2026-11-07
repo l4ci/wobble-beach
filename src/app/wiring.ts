@@ -266,6 +266,7 @@ export function wire(): Wired {
     menuBrand?.show(id);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
+    menu.syncButton();   // the X names what it does on the screen now visible
     navigation?.schedule();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };

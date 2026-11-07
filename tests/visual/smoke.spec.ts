@@ -154,10 +154,16 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   });
   const shapes = await dock.locator('svg path, svg circle, svg rect').evaluateAll(elements => elements.map(element => {
     const css = getComputedStyle(element);
-    return { stroke: css.stroke, fill: css.fill };
+    return { palette: element.classList.contains('ic-fill'), stroke: css.stroke, fill: css.fill };
   }));
   expect(shapes.length).toBeGreaterThanOrEqual(4);
-  for (const shape of shapes) expect(shape).toEqual({ stroke: 'rgb(189, 55, 71)', fill: 'none' });
+  // The ink outline inherits the button colour; only the palette fills behind it carry their own colour.
+  for (const shape of shapes) {
+    expect(shape.stroke).toBe('rgb(189, 55, 71)');
+    if (shape.palette) expect(shape.fill).toMatch(/^rgb\(/);
+    else expect(shape.fill).toBe('none');
+  }
+  expect(shapes.some(shape => shape.palette)).toBe(true);
 
   await inventory.focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -285,7 +291,7 @@ test.describe('language switch reaches hidden screens', () => {
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
     await expect(page.locator('#p-main')).toHaveText('Aufgeben');
-    await page.click('#settings-button');
+    await page.click('#p-settings');
     await shown(page, '#m-settings');
     await page.locator('.chip', { hasText: 'English' }).click();
     await page.click('#m-settings-back');
@@ -331,7 +337,7 @@ test.describe('smoke', () => {
     // Escape -> pause -> settings -> toggle sound -> back
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
-    await page.click('#settings-button');
+    await page.click('#p-settings');
     await shown(page, '#m-settings');
     const muted = page.locator('#c-sound .chip', { hasText: 'Aus' });
     await muted.click();
@@ -565,7 +571,7 @@ for (const available of [true, false]) {
     await page.keyboard.press('Escape');
     await shown(page, '#m-pause');
     await expect(tiltSlider(page)).toHaveCount(0);
-    await page.click('#settings-button');
+    await page.click('#p-settings');
     await shown(page, '#m-settings');
     await expect(tiltSlider(page)).toHaveCount(0);
     if (available) await page.locator('#c-settings-dev1').getByRole('button', { name: /Neigung/ }).click();
@@ -605,7 +611,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   expect(defaultMovement).toBeGreaterThan(0);
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__tick(1));
-  await page.click('#settings-button');
+  await page.click('#p-settings');
   await tiltNumber(page).fill('10');
   await page.click('#m-settings-back');
   await shown(page, '#m-pause');
