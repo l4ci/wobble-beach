@@ -26,5 +26,8 @@
 	@index path / /index.html /de/ /en/ /de/index.html /en/index.html
 	header @index Cache-Control "no-cache"
 
+	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png
+	header @static Cache-Control "public, max-age=86400, must-revalidate"
+
 	file_server
 }
