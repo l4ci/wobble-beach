@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { LOGO_HTML, SPIN, kickSpin, letterTilt, spinStep } from '../../../src/ui/components/logo';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOGO_HTML, SPIN, bindLogoSpin, kickSpin, letterTilt, spinStep } from '../../../src/ui/components/logo';
 
 describe('Menü-Logo', () => {
   it('nennt den Namen nur einmal für Screenreader, Buchstaben sind dekorativ', () => {
@@ -34,5 +34,54 @@ describe('Ball-Drall', () => {
     while (v > 0 && steps < 10_000) { const next = spinStep(v, 1 / 60); expect(next).toBeLessThan(v); v = next; steps++; }
     expect(v).toBe(0);
     expect(steps / 60).toBeLessThan(8);   // ein Klick dreht nur wenige Sekunden nach
+  });
+});
+
+describe('Ball-Tap-Sound (#462)', () => {
+  const setup = () => {
+    const onKick = vi.fn();
+    const frames: ((now: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: (now: number) => void) => frames.push(f));
+    let onDown: ((e: { stopPropagation(): void }) => void) | undefined;
+    let upHandler: (() => void) | undefined, upOnce = false, upAdds = 0;
+    const spin = { style: {} as Record<string, string> };
+    const ball = {
+      style: {} as Record<string, string>, querySelector: () => spin,
+      addEventListener: (t: string, h: never, o?: { once?: boolean }) => {
+        if (t === 'pointerdown') onDown = h;
+        if (t === 'pointerup') { upAdds++; upOnce = !!o?.once; upHandler = h; }
+      },
+    };
+    const root = { querySelector: () => ball } as unknown as HTMLElement;
+    const onRelease = vi.fn();
+    bindLogoSpin(root, onKick, onRelease);
+    // Loslassen: ein once-Listener feuert höchstens einmal, dann entfernt ihn der Browser.
+    const release = () => { if (upHandler) { const h = upHandler; if (upOnce) upHandler = undefined; h(); } };
+    return { onKick, onRelease, frames, ball, spin, upAdds: () => upAdds, release, tap: () => onDown!({ stopPropagation() {} }) };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('jeder Tap ruft den Ton-Rückruf auf', () => {
+    const { onKick, tap } = setup();
+    tap(); tap();
+    expect(onKick).toHaveBeenCalledTimes(2);
+  });
+
+  it('Spin und Pop bleiben: Tap startet die Frame-Schleife, Drehung und Skalierung ändern sich', () => {
+    const { ball, spin, frames, tap } = setup();
+    tap();
+    expect(frames).toHaveLength(1);
+    frames[0](performance.now() + 16);
+    expect(spin.style.transform).toMatch(/^rotate\(/);
+    expect(Number(ball.style.scale)).toBeGreaterThan(1);
+  });
+
+  it('Loslassen entsperrt einmalig; weitere Taps fügen keinen Listener hinzu', () => {
+    const { onRelease, upAdds, release, tap } = setup();
+    tap(); release();
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    tap(); release();
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(upAdds()).toBe(1);
   });
 });
