@@ -145,7 +145,7 @@ async function profile(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
 }
 async function account(page: Page): Promise<void> {
-  if (await page.locator('#m-account').isVisible()) return;
+  if (await page.locator('#pf-account').isVisible()) return;
   await page.locator('#m-account1').click();
 }
 
@@ -189,7 +189,7 @@ test('223 email link signs in only the confirming browser and preserves the gues
     expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
     expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
     // Account binding pauses guest uploads so all candidate collections survive until a choice.
-    await first.locator('#account-back').click();
+    await first.locator('#pf-back').click();
     await first.locator('#m-profile1').click();
     await first.locator('#pf-name').fill('Still local');
     await expect.poll(() => first.evaluate(() => localStorage.getItem('bv.identities'))).toContain('Still local');
@@ -249,7 +249,7 @@ for (const signedIn of [false, true]) {
         await expect(page.locator('#account-send')).toBeVisible();
         await expect(page.locator('#account-identity')).toHaveText(signedIn ? identity! : 'You are playing as a guest.');
         // A cookie refresh on reopening the screen must not erase the link error.
-        await page.locator('#account-back').click();
+        await page.locator('#pf-back').click();
         await account(page);
         await expect(page.locator('#account-status')).toHaveText(message);
         expect((await context.request.get(origin + '/api/account')).status()).toBe(signedIn ? 200 : 401);
@@ -265,7 +265,7 @@ async function confirmLink(page: Page, link: string): Promise<void> {
   await expect(page.locator('#account-identity')).toContainText('Signed in');
 }
 async function renameFromAccount(page: Page, name: string): Promise<void> {
-  await page.locator('#account-back').click();
+  await page.locator('#pf-back').click();
   await page.locator('#m-profile1').click();
   await page.locator('#pf-name').fill(name);
   await page.locator('#pf-back').click();
@@ -308,7 +308,7 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await expect(second.locator('#account-snapshots')).toContainText('Local B');
     await expect(second.locator('#account-snapshots')).toContainText('Device B');
     await expect(second.locator('#account-snapshots')).toContainText('Account A');
-    await second.locator('#account-back').click();
+    await second.locator('#pf-back').click();
 
     // B's selection increments the account revision even though the collection is unchanged.
     // Let A observe it before editing, otherwise this is a stale write/conflict test.
@@ -468,11 +468,11 @@ test('223 same-origin completed matches and awards survive hydration and reload 
 
 test('URL navigation consumes same-tab account fragments and retains a room through Account and onboarding', async ({ page }) => {
   await page.goto('/en/?room=K7QD#account-token=unused-login&account-delete-token=unused-deletion');
-  await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#pf-account')).toBeVisible();
   await expect(page).not.toHaveURL(/account-token|account-delete-token|unused-/);
   expect(requests.filter(r => r.path === '/api/account/confirm' || r.path === '/api/account/delete')).toEqual([]);
   expect(await page.evaluate(() => JSON.stringify(history.state))).not.toMatch(/unused-/);
-  await page.click('#account-back');
+  await page.click('#pf-back');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   await page.fill('#ob-name', 'Invitation Player');
   await page.click('#ob-go');
@@ -484,10 +484,10 @@ test('URL navigation consumes same-tab account fragments and retains a room thro
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   for (const key of ['account-token', 'account-delete-token']) {
     await page.evaluate(key => { location.hash = `${key}=same-tab-secret`; }, key);
-    await expect(page.locator('#m-account')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#pf-account')).toBeVisible();
     await expect(page).not.toHaveURL(/same-tab-secret/);
     expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('same-tab-secret');
-    await page.click('#account-back');
+    await page.click('#pf-back');
     await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   }
   expect(requests.filter(r => r.path === '/api/account/confirm' || r.path === '/api/account/delete')).toEqual([]);
@@ -604,7 +604,7 @@ for (const reason of ['expiry', 'logout'] as const) {
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).scope)).toBeNull();
       // The scope transition reloads the app; re-open the card if navigation returned to the menu.
       await expect(page.locator('#m-profile1')).toContainText('Original guest');
-      if (await page.locator('#m-account').isHidden()) await account(page);
+      if (await page.locator('#pf-account').isHidden()) await account(page);
       await expect(page.locator('#account-status')).toHaveText('You were signed out. Sign in again.');
       await expect(page.locator('#account-form')).toBeVisible();
       await expect(page.locator('#account-logout')).toBeHidden();
@@ -617,7 +617,7 @@ for (const reason of ['expiry', 'logout'] as const) {
       await expect(page.locator('#m-profile1')).toContainText('Account cloud');
       await expect(page.locator('#m-account1')).toHaveAttribute('aria-label', 'Account · logged in');
       expect(requests.filter(r => r.path.endsWith('/select'))).toHaveLength(selections);
-      if (await page.locator('#m-account').isHidden()) await account(page);
+      if (await page.locator('#pf-account').isHidden()) await account(page);
       await expect(page.locator('#account-save-status')).toHaveText('Account save synchronized.');
       await expect(page.locator('#account-candidates')).toBeEmpty();
     } finally { await context.close(); }

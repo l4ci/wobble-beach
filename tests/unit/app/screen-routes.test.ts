@@ -90,3 +90,32 @@ describe('stats screen routes', () => {
     expect(f.visibleScreen()).toBe('m-profile');
   });
 });
+
+describe('account tab routes', () => {
+  it.each(['/account', '/profile/account'])('opens %s on the Konto tab of the profile', path => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-profile');
+    expect(f.profile.tab(), `expected tab 'account', got '${f.profile.tab()}'`).toBe('account');
+  });
+  it('canonicalises /account to /profile/account and reports it while the Konto tab is visible', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/account'), 'initial');
+    expect(f.routes.route()).toBe('/profile/account');
+    f.profile.setTab('settings');
+    expect(f.routes.route()).toBe('/profile');
+  });
+  it('switches the tab in place when the profile is already visible', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/profile/account'), 'history');
+    expect(f.profile.show).toHaveBeenCalledTimes(1);
+    expect(f.profile.setTab).toHaveBeenLastCalledWith('account');
+  });
+  it('sends /account without a profile to onboarding first', () => {
+    const f = routeFixture(null);
+    f.routes.apply(at('/account'), 'initial');
+    expect(f.menu.openMenu).toHaveBeenCalledWith('start');
+    expect(f.profile.show).not.toHaveBeenCalled();
+  });
+});

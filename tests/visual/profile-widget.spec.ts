@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
 
+test.use({ locale: 'de-DE' });
+
 // #520: Stats & Achievements is its own screen with a yellow title; the profile widget (#322) stays on the profile.
 test('stats: yellow title instead of the profile widget @desktop', async ({ page }) => {
   await page.goto('/dist/index.html');

@@ -106,7 +106,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
       if (!target) return;
       const s = d.state();
       if (!valid(target, s)) { yieldCurrent(); return; }
-      if (!s.menuVisible || (s.visibleScreen !== 'm-settings' && s.visibleScreen !== 'm-account')) { d.settings.clear(); return; }
+      if (!s.menuVisible || (s.visibleScreen !== 'm-settings' && s.visibleScreen !== 'm-profile')) { d.settings.clear(); return; }
       bindPendingRoom(target, s);
     },
   };

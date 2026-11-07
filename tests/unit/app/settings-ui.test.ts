@@ -29,11 +29,11 @@ it('yields an invalidated profile to the established onboarding presentation', (
   expect(openMenu).toHaveBeenCalledExactlyOnceWith('start');
 });
 
-function accountBackFixture(token: SettingsReturnTarget | null) {
+function playerBackFixture(token: SettingsReturnTarget | null) {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
   app.session.match.phase = 'menu';
   const router = new ScreenRouter();
-  const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-account'].map(id => [id, { hidden: id !== 'm-account' }]));
+  const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-profile'].map(id => [id, { hidden: id !== 'm-profile' }]));
   for (const [id, host] of Object.entries(hosts)) router.register({ id, group: 'menu' }, host);
   const title = { textContent: '' };
   const focus = vi.fn();
@@ -52,17 +52,17 @@ function accountBackFixture(token: SettingsReturnTarget | null) {
   return { ui, router, settings, mainMenu, title, show, target: () => token };
 }
 
-it('Account Back returns to Settings when a Settings origin is set', () => {
-  const f = accountBackFixture({ kind: 'screen', screen: 'm-step1', profileIdentity: {} });
-  f.ui.backFromAccount();
+it('Profile Close returns to Settings when a Settings origin is set', () => {
+  const f = playerBackFixture({ kind: 'screen', screen: 'm-step1', profileIdentity: {} });
+  f.ui.backFromPlayer();
   expect(f.router.visible()).toBe('m-settings');
   expect(f.settings.render).toHaveBeenCalled();
   expect(f.target()).not.toBeNull();
 });
 
-it('Account Back returns to the main menu on the bare menu without seeding Settings', () => {
-  const f = accountBackFixture(null);
-  f.ui.backFromAccount();
+it('Profile Close returns to the main menu on the bare menu without seeding Settings', () => {
+  const f = playerBackFixture(null);
+  f.ui.backFromPlayer();
   expect(f.router.visible()).toBe('m-step1');
   expect(f.mainMenu.render).toHaveBeenCalled();
   expect(f.title.textContent).toBe('Wobble Beach');

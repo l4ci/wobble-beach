@@ -44,9 +44,9 @@ for (const locale of ['de-DE', 'en-US']) {
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
       await page.screenshot({ path: info.outputPath('account-nudge.png') });
       if (info.project.use.hasTouch) await bubble.tap(); else await bubble.click();
-      await expect(page.locator('#m-account')).toBeVisible();
+      await expect(page.locator('#pf-account')).toBeVisible();
       await expect(bubble).toBeHidden();
-      await page.click('#account-back');
+      await page.click('#pf-back');
       await expect(bubble).toBeHidden();
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).accountNudgeLastShown)).toBe(NOW.getTime());
       await page.reload();
@@ -118,7 +118,7 @@ for (const key of ['Enter', 'Space']) {
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(bubble).toBeFocused();
     await page.keyboard.press(key);
-    await expect(page.locator('#m-account')).toBeVisible();
+    await expect(page.locator('#pf-account')).toBeVisible();
     await expect(bubble).toBeHidden();
   });
 }

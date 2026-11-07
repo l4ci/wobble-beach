@@ -12,16 +12,19 @@ import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
 import { insertCard, type ScreenHandle } from './types';
+import { mountAccountTab } from './account';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="pfhead" id="pf-head"></div>
+      <div class="tabs" id="pf-tabs"><button class="chip on" id="pf-tab-settings" data-tab="settings" data-i18n="screens.title.profile"></button><button class="chip" id="pf-tab-account" data-tab="account" data-i18n="account.title"></button></div>
       <div class="sect" data-sec="settings">
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select></div>
       </div>
+      <div class="sect" data-sec="account" id="pf-account" hidden></div>
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-delgrp"><button id="pf-del" class="danger" data-i18n="screens.profile.delete"></button><button id="pf-del-cancel" hidden data-i18n="screens.common.cancel"></button><button id="pf-del-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>
@@ -51,7 +54,7 @@ export function updateProfileButton(profile: Profile | null, xp: number | null):
   document.documentElement.style.setProperty('--pl', COLORS[profile.color][1]);
 }
 
-export type ProfileTab = 'settings';
+export type ProfileTab = 'settings' | 'account';
 
 export interface ProfileHandle extends ScreenHandle {
   show(from: ProfileFrom, tab?: ProfileTab): void;
@@ -60,15 +63,20 @@ export interface ProfileHandle extends ScreenHandle {
   setTab(t: ProfileTab): void;
   tab(): ProfileTab;
   onTabChange?: (tab: ProfileTab) => void;
-  /** Close the profile and return to its opener. */
+  /** Close the profile and return to its opener (step2/tour/main menu); the app's close rules call it last. */
   close(): void;
+  /** Re-render the Konto tab after an account change, only while it is visible. */
+  renderAccount(): void;
   /** Run close cleanup without navigating or rendering the originating setup. */
   leave(): void;
 }
 
-export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
+/** `close` runs for "Schließen" and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
+export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => void): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
+  const accountTab = mountAccountTab($('pf-account'), ctx);
+  const accountOn = () => !!ctx.account?.view.enabled;
   let pfTab: ProfileTab = 'settings', pfDirty = false, active = false;
   let profileFrom: ProfileFrom = 'step1';
 
@@ -80,12 +88,17 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
     $('pf-back').textContent = t('screens.common.close');
   }
   function renderHead(): void {
-    const on = ctx.query.features.progression;   // Puristen-Modus: keine Level-Kopfzeile
+    const on = ctx.query.features.progression && !!s.profile;   // Puristen-Modus: keine Level-Kopfzeile
     $('pf-head').style.display = on ? '' : 'none';
     if (on) $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0);
   }
   function renderProfile(): void {
-    const profile = s.profile!;
+    $('pf-tab-settings').hidden = !s.profile;
+    $('pf-tab-account').hidden = !accountOn();
+    if (pfTab === 'account') accountTab.render();
+    const profile = s.profile;
+    // An e-mail link can arrive before onboarding: only the Konto tab exists then.
+    if (!profile) { renderTabTexts(); renderHead(); return; }
     // Profil wechseln / neu anlegen – nicht mitten im Spiel (dort würde der aktive Spieler wechseln)
     const canSwitch = ctx.query.phase !== 'paused';
     $('pf-switchrow').style.display = canSwitch ? '' : 'none';
@@ -100,27 +113,36 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
       });
     }
     $('pf-delgrp').style.display = (canSwitch && pfTab === 'settings') ? '' : 'none';
+    $('pf-statsgrp').style.display = pfTab === 'settings' ? '' : 'none';
     renderTabTexts();
     if (document.activeElement !== $('pf-name')) ($('pf-name') as HTMLInputElement).value = profile.name;
     renderCountrySelect($('pf-country') as HTMLSelectElement, profile.country);
     renderHead();
   }
-  function setProfileTab(next: ProfileTab): void {
+  /** `entered`: the overlay was just shown, so an account tab reads its session even without a tab change. */
+  function setProfileTab(next: ProfileTab, entered = false): void {
+    if (next === 'account' && !accountOn()) next = 'settings';
+    if (!s.profile) next = 'account';
     const changed = pfTab !== next;
     pfTab = next;
+    // Static chips: a tab switch keeps the focused chip, so the delayed Enter refocus leaves it alone.
+    el.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === next));
+    el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== next; });
+    $('pf-statsgrp').style.display = next === 'settings' ? '' : 'none';
     $('pf-delgrp').style.display = (next === 'settings' && ctx.query.phase !== 'paused') ? '' : 'none';
     renderTabTexts();
     resetConfirmIdle('pf-del');
+    if (next === 'account' && (changed || entered)) accountTab.activate();
     if (changed) handle.onTabChange?.(pfTab);
   }
   function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
     profileFrom = from; pfDirty = false; active = true;
-    ($('pf-name') as HTMLInputElement).value = s.profile!.name;
-    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab);
+    if (s.profile) ($('pf-name') as HTMLInputElement).value = s.profile.name;
+    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
     if (!active) { showProfile('step1', tab); return; }
-    ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab);
+    ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab, true);
   }
   function closeProfile(): void {
     leaveProfile();
@@ -131,7 +153,8 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
 
   // The profile stays open underneath the stats screen: its opener and pending edits survive the detour.
   $('pf-stats-open').addEventListener('click', () => { resetConfirmIdle('pf-del'); ctx.actions.showStats('profile', 'stats'); });
-  $('pf-back').addEventListener('click', closeProfile);
+  el.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab as ProfileTab)));
+  $('pf-back').addEventListener('click', () => (close ?? closeProfile)());
   function leaveProfile(): void {
     if (!active) return;
     active = false;
@@ -158,6 +181,6 @@ export function mountProfile(root: HTMLElement, ctx: UiContext): ProfileHandle {
   });
   applyI18n(el);
   const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab,
-    close: closeProfile, leave: leaveProfile };
+    close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); } };
   return handle;
 }

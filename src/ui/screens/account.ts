@@ -1,12 +1,10 @@
 import type { AccountView, AccountSaveCandidateSummary, UiContext } from '../context';
-import type { ScreenDef } from '../router';
-import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 
-const HTML = `<div id="m-account" class="cv" hidden>
-  <div class="sect">
+/** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
+const HTML = `
     <p data-i18n="account.guest"></p>
     <p id="account-identity"></p>
     <p id="account-status" role="status" aria-live="polite"></p>
@@ -43,13 +41,13 @@ const HTML = `<div id="m-account" class="cv" hidden>
         <button id="account-play-guest" data-i18n="account.save.playGuest"></button>
       </div>
       <div id="account-snapshots"></div>
-    </section>
-  </div>
-  <div class="actions"><button id="account-back" class="primary" data-i18n="screens.common.close"></button></div>
-</div>`;
+    </section>`;
 
-export const ACCOUNT_DEF: ScreenDef = { id: 'm-account', group: 'menu', primary: 'account-back' };
-export interface AccountHandle extends ScreenHandle { show(): void }
+export interface AccountTabHandle {
+  render(): void;
+  /** The tab became visible: render and read the session. */
+  activate(): void;
+}
 
 export function accountModel(view: AccountView): { identity: string; status: string; showForm: boolean; showConfirm: boolean; showLogout: boolean } {
   return {
@@ -85,14 +83,13 @@ export function snapshotTitle(snapshot: { name: string; revision: number }): str
   return t('account.save.snapshotName', { name: snapshot.name, revision: snapshot.revision });
 }
 
-/** A card with room for later explicit save selection and account deletion. */
-export function mountAccount(root: HTMLElement, ctx: UiContext, back: () => void): AccountHandle {
-  const el = insertCard(root, ACCOUNT_DEF.id, HTML);
+/** Renders the account into a pane owned by the profile: sign-in, explicit save selection and account deletion. */
+export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHandle {
+  pane.insertAdjacentHTML('beforeend', HTML);
   function render(): void {
     const account = ctx.account;
     if (!account) return;
-    applyI18n(el);
-    if (!el.hidden) $('m-title').textContent = t('account.title');
+    applyI18n(pane);
     const model = accountModel(account.view);
     $('account-identity').textContent = model.identity;
     $('account-status').textContent = model.status;
@@ -134,7 +131,6 @@ export function mountAccount(root: HTMLElement, ctx: UiContext, back: () => void
   });
   $('account-confirm').addEventListener('click', () => { void ctx.account?.actions.confirm(); });
   $('account-logout').addEventListener('click', () => { void ctx.account?.actions.logout(); });
-  $('account-back').addEventListener('click', back);
   $('account-save-refresh').addEventListener('click', () => { void ctx.account?.actions.refresh(); void ctx.account?.saves?.actions.refresh(); });
   $('account-snapshots-open').addEventListener('click', () => { void ctx.account?.saves?.actions.loadSnapshots(); });
   $('account-new-device').addEventListener('click', () => { void ctx.account?.saves?.actions.newDevice(); });
@@ -142,11 +138,11 @@ export function mountAccount(root: HTMLElement, ctx: UiContext, back: () => void
   $('account-delete-confirm').addEventListener('click', () => { void ctx.account?.actions.confirmDeletion?.(); });
   $('account-cloud-reactivate').addEventListener('click', () => { void ctx.account?.saves?.actions.reactivate?.(); });
   $('account-play-guest').addEventListener('click', () => { void ctx.account?.saves?.actions.playAsGuest(); });
-  function show(): void {
-    ctx.router.show(ACCOUNT_DEF.id); render();
+  function activate(): void {
+    render();
     // Reading a session never consumes an email link. Only the confirm button sends its token.
     void ctx.account?.actions.refresh();
   }
-  applyI18n(el);
-  return { el, def: ACCOUNT_DEF, render, show };
+  applyI18n(pane);
+  return { render, activate };
 }

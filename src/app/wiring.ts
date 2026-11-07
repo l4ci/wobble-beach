@@ -23,7 +23,6 @@ import { matchOverview } from './match-overview';
 import { createAdminService } from './admin-service';
 import { mountAdmin } from '../ui/screens/admin';
 import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
-import { mountAccount } from '../ui/screens/account';
 import { profileChannel, type ChannelProfile } from '../net/channel-profile';
 import { effectiveInputs } from '../profile/input-selection';
 import { inputSelection } from './profile-service';
@@ -141,7 +140,7 @@ export function wire(): Wired {
       return accountCloud.prepareDeletion();
     },
     changed: () => {
-      if (!accountScreen.el.hidden) accountScreen.render();
+      profileScreen.renderAccount();
       adminService.syncAuth();
       mainMenu.render();
       const v = accountService.view;
@@ -292,7 +291,6 @@ export function wire(): Wired {
     panels: [
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
       { get el() { return statsScreen.el; }, render: () => statsScreen.render() },
-      { get el() { return accountScreen.el; }, render: () => accountScreen.render() },
       { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
       { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
       { get el() { return replayViewer.el; }, render: () => replayViewer.render() },
@@ -332,7 +330,7 @@ export function wire(): Wired {
         if (accountService.view.session) { await accountService.logout(); await accountConnection; if (accountService.view.session) return; }
         accountService.discardToken(); await accountCloud?.playAsGuest();
       } } } : undefined,
-      open: () => { accountScreen.show(); void accountCloud?.refresh(); },
+      open: () => { profileScreen.show('step1', 'account'); void accountCloud?.refresh(); },
     },
     screens: {
       get onboarding() { return onboarding; },
@@ -374,7 +372,7 @@ export function wire(): Wired {
   // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
   const cardwrap = $('cardwrap');
   const onboarding = mountOnboarding(cardwrap, uiCtx);
-  const profileScreen = mountProfile(cardwrap, uiCtx);
+  const profileScreen = mountProfile(cardwrap, uiCtx, () => closePlayer());
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
     if (from === 'profile') profileScreen.reopen('settings');
     else { router.show('m-step1'); mainMenu.render(); replay($('m-step1'), true); }
@@ -400,14 +398,9 @@ export function wire(): Wired {
     }
   }
   const settingsScreen = mountSettings(cardwrap, uiCtx);
-  const accountScreen = mountAccount(cardwrap, uiCtx, () => {
-    if (resumeDestination()) return;
-    if (!S.profile) { router.show('m-onboard'); onboarding.render(); }
-    else settingsUi.backFromAccount();
-  });
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => {
-    if (!accountScreen.el.hidden) accountScreen.render();
+    profileScreen.renderAccount();
     if (accountCloud?.view.status === 'signed-out' && accountService.view.session) void accountService.refresh();
   });
   const shop = mountShop(cardwrap, uiCtx);
@@ -427,7 +420,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, accountScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -491,7 +484,7 @@ export function wire(): Wired {
     },
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: nav.openInventory, openReplays: nav.openReplays,
-    openAccount: () => accountScreen.show(), openAdmin: () => adminScreen.show(),
+    openAdmin: () => adminScreen.show(),
     accountEnabled: () => accountService.view.enabled, adminAllowed: () => adminService.view.allowed,
     closeSettings: () => $('m-settings-back').click(),
     closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
@@ -523,6 +516,13 @@ export function wire(): Wired {
     navigation?.resume();
     return true;
   }
+  /** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
+  function closePlayer(): void {
+    if (pendingDestination) { profileScreen.leave(); resumeDestination(); return; }
+    if (!S.profile) { profileScreen.leave(); router.show('m-onboard'); onboarding.render(); return; }
+    if (settingsScreen.target() || S.match.phase !== 'menu') { profileScreen.leave(); settingsUi.backFromPlayer(); return; }
+    profileScreen.close();
+  }
   function beforeIntake(url: URL, source: NavigationSource): boolean {
     if (discardRoomOnBack) { discardRoomOnBack = false; updateRoomAddress(location, history, null); }
     const incoming = takeAccountLinks(location, history);
@@ -545,7 +545,9 @@ export function wire(): Wired {
       if (incoming.login) accountService.receiveToken(incoming.login);
       if (incoming.deletion) accountService.receiveDeletionToken(incoming.deletion);
       if (!['menu', 'tourney'].includes(S.match.phase)) settingsUi.showSettings();
-      menu.showContainer(); accountScreen.show();
+      menu.showContainer();
+      // An open profile keeps its opener; the Konto tab reads the session either way.
+      if (router.visible() === 'm-profile') profileScreen.reopen('account'); else profileScreen.show('step1', 'account');
       return false;
     }
     if ((source === 'initial' && replayLinks?.()) || replayLinks?.intake()) { confirmLeave.cancel(); return false; }
@@ -553,9 +555,8 @@ export function wire(): Wired {
     if (url.hash === '#/admin' && !roomFromSearch(url.search) && !accountReady && accountService.view.enabled) {
       pendingAdmin = url.href; return false;
     }
-    if (!S.profile && url.hash !== '#/account') {
-      if (url.hash !== '#/onboarding') pendingDestination = { url: url.href, source };
-    }
+    // Without a profile every destination, the Konto tab included, waits for the onboarding.
+    if (!S.profile && url.hash !== '#/onboarding') pendingDestination = { url: url.href, source };
     return true;
   }
   function applyDestination(url: URL, intakeSource: NavigationSource): void {
@@ -579,7 +580,7 @@ export function wire(): Wired {
     }
     const path = url.hash.replace(/^#/, '');
     // Leaving a pre-match room closes its connection; Settings retains the room origin.
-    if (conn.phase !== 'idle' && !S.online.runner && !['/settings', '/account', '/play/online/status'].includes(path) && !(sameRoom && (path === '/play/online' || !path))) {
+    if (conn.phase !== 'idle' && !S.online.runner && !['/settings', '/account', '/profile/account', '/play/online/status'].includes(path) && !(sameRoom && (path === '/play/online' || !path))) {
       offeredRoom = null; uiCtx.actions.online.leave();
     }
     if (code && !sameRoom && (!path || /^\/(play\/online|match\/online)(?:\/|$)/.test(path))) {
@@ -611,16 +612,16 @@ export function wire(): Wired {
   statsScreen.onTabChange = () => navigation?.schedule();
   addEventListener('popstate', () => navigation?.intake());
   addEventListener('hashchange', () => navigation?.intake());
-  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back, #account-back';
+  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back';
   document.addEventListener('click', event => {
     const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
     if (!button || navigation?.applying) return;
     event.preventDefault(); event.stopImmediatePropagation();
-    if (button.id === 'account-back' && pendingDestination) {
+    if (button.id === 'pf-back' && pendingDestination) {
       // A consumed same-tab token added an entry over the existing origin.
-      // Return through that entry instead of replacing Account with a duplicate Settings URL.
-      if (pendingDestination.returnToOrigin) { pendingDestination = null; navigation?.back(() => settingsUi.backFromAccount()); }
-      else resumeDestination();
+      // Return through that entry instead of replacing the Konto tab with a duplicate Settings URL.
+      if (pendingDestination.returnToOrigin) { pendingDestination = null; navigation?.back(() => closePlayer()); }
+      else closePlayer();
       return;
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
@@ -664,7 +665,7 @@ export function wire(): Wired {
   const prepareCollectionReload = (): void => {
     // Explicit collection choices keep their established return home; a deferred link wins.
     const url = new URL(pendingDestination?.url ?? location.href);
-    if (!pendingDestination && router.visible() === 'm-account') url.hash = '';
+    if (!pendingDestination && router.visible() === 'm-profile' && profileScreen.tab() === 'account') url.hash = '';
     history.replaceState(history.state, '', url);
   };
   return { ...frame, menu, tournamentSetup, openRoomLink, startAccount, refreshAccountViews, prepareCollectionReload, fpsVisible: () => fpsOverlayVisible(menu.menuOpen(), router.visible()) };

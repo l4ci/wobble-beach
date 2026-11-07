@@ -172,7 +172,7 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.keyboard.press(tab);
   await expect(page.locator('#m-ach1')).toBeFocused();
   await page.keyboard.press('Enter');
-  await shown(page, '#m-profile');
+  await shown(page, '#m-stats');
 });
 
 test.describe('language', () => {
