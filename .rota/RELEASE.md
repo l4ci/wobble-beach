@@ -12,7 +12,8 @@ Quelle der Version ist `VERSION` im Repo-Root (`release.versionFile`). `rota rel
 - [ ] Merge-Gate der letzten PR war grün (`pnpm check && pnpm test:visual` liefen auf dem Release-Commit; nicht erneut laufen lassen)
 - [ ] Git-Tag `vX.Y.Z` auf dem Release-Commit (`rota release push` schiebt Tag und Branch)
 - [ ] GitHub-Release angelegt (`rota release publish`)
-- [ ] Deploy auf eve: `docker compose` in `/srv/wobble-beach` neu bauen, damit `wobble-beach.fun` die neue Version zeigt (manual)
+- [ ] Deploy auf eve: `docker compose` in `/srv/wobble-beach` neu bauen, damit `wobble-beach.gg` die neue Version zeigt (manual)
+- [ ] Coturn-Relay geprüft, wenn der Deploy `deploy/docker-compose.yml` oder die TURN-Variablen in `deploy/.env` ändert: `--profile turn` starten und den Reichweitentest von einem Rechner außerhalb Eves ausführen (`docs/deploy.md`, TURN-Abschnitt, Schritte 3 und 5) (manual)
 
 ## Milestone
 
