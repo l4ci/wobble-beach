@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Wobble Beach · An/Aus-Schalter (Atom) · Vorschlag #532</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2340;--sun:#ffd21f;--o:#2f8cff;--p:#ff7a1a;--card:#f1f3f8;--mute:#6b7390;--red:#ea4b36}
+body{font:15px/1.45 system-ui,sans-serif;margin:0;padding:24px;background:#f6f3ea;color:#222}
+h1{font-size:22px;margin:0 0 4px}
+h3.sec{margin:38px 0 10px;font-size:18px;padding-top:14px;border-top:2px solid #e3dfd2}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#666;margin:0 0 6px}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:#eee;color:#555;margin-left:6px;vertical-align:middle}
+.tag.pick{background:#dff5e6;color:#1d6b35}
+.note{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px;font-size:14px;color:#333;max-width:860px}
+table{border-collapse:collapse;width:100%;max-width:860px;font-size:13.5px;background:#fff;border:1px solid #ddd;border-radius:12px;overflow:hidden}
+td,th{padding:8px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+th{background:#f3f1ea;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#555}
+td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
+
+/* ---- Spiel-Look (Karte wie im Menü) ---- */
+.card{font-family:Fredoka,system-ui,sans-serif;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:16px 18px;max-width:420px}
+.card h2{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:26px;margin:0 0 10px;letter-spacing:.5px;color:var(--sun);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.rl{flex:none;font-family:"Luckiest Guy",Impact,sans-serif;font-size:18px;letter-spacing:.5px;color:var(--ink);min-width:110px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:9px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;font:inherit;font-weight:700;font-size:16px;box-shadow:0 4px 0 var(--ink);line-height:1.2}
+.chip.on{background:var(--o);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.spacer{flex:1}
+
+/* ---- Atom: Schalter ---- */
+.swt{position:relative;display:inline-flex;align-items:center;flex:none;width:74px;height:40px;padding:0;border-radius:999px;border:3px solid var(--ink);background:var(--card);cursor:pointer;font:inherit;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:15px;color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s;min-width:44px;min-height:44px;box-sizing:content-box;height:38px}
+.swt::before{content:"";position:absolute;inset:-6px}            /* 44 px Zielfläche */
+.swt .knob{position:absolute;top:3px;left:3px;width:32px;height:32px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-sizing:border-box;transition:transform .15s cubic-bezier(.3,1.6,.5,1);display:grid;place-items:center}
+.swt .knob svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
+.swt .txt{position:absolute;right:11px;top:50%;transform:translateY(-50%);letter-spacing:.3px;transition:opacity .12s}
+.swt[aria-checked=true]{background:var(--o)}
+.swt[aria-checked=true] .knob{transform:translateX(36px)}
+.swt[aria-checked=true] .knob svg{opacity:1}
+.swt[aria-checked=true] .txt{left:11px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.swt:active,.swt.pressed{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.swt:focus-visible,.swt.focus{outline:none;box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--o)}
+.swt[aria-checked=true].focus,.swt[aria-checked=true]:focus-visible{box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--sun)}
+.swt:disabled,.swt.disabled{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
+.swt.notext .txt{display:none}
+.swt.notext{width:64px}
+.swt.notext[aria-checked=true] .knob{transform:translateX(26px)}
+@media (prefers-reduced-motion:reduce){.swt,.swt .knob{transition:none}}
+
+/* Bibliothek: Atom allein auf Weiß */
+.lib{background:#fff;border:1px solid #ddd;border-radius:12px;padding:18px;max-width:860px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px}
+.cell{display:grid;gap:8px;justify-items:start}
+.cell .label{margin:0}
+.variants{display:flex;gap:40px;flex-wrap:wrap;align-items:flex-start}
+.variants .v{display:grid;gap:10px}
+.rowd{display:flex;gap:10px;align-items:center}
+</style></head><body>
+<h1>An/Aus-Schalter · Atom-Vorschlag <span class="tag">#532</span></h1>
+<p class="note">Boolesche Einstellungen zeigen heute zwei Chips „An | Aus“. Der Vorschlag: ein Schalter als eigenes Atom, gebaut aus denselben Zutaten wie der Chip (Tinte-Rand 3 px, harter Schatten 0 4px, Pillenform, Blau <code>--o</code> für „an“, 44 px Zielfläche). Alle Schalter unten sind klickbar.</p>
+
+<h3 class="sec">1 · Zwei Varianten</h3>
+<div class="variants">
+  <div class="v">
+    <p class="label">A · Knopf + Wort im Track <span class="tag pick">Empfehlung</span></p>
+    <div class="rowd"><button class="swt" role="switch" aria-checked="false" aria-label="Purist"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button><span style="color:#666;font-size:13px">aus</span></div>
+    <div class="rowd"><button class="swt" role="switch" aria-checked="true" aria-label="Purist"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button><span style="color:#666;font-size:13px">an</span></div>
+    <p class="note" style="max-width:360px">Das Wort bleibt lesbar wie bei den Chips, der Haken im Knopf verdoppelt den Zustand ohne Farbe. Sprachwechsel: „On/Off“ kommt aus den vorhandenen Keys.</p>
+  </div>
+  <div class="v">
+    <p class="label">B · Nur Knopf, ohne Wort</p>
+    <div class="rowd"><button class="swt notext" role="switch" aria-checked="false" aria-label="Purist"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span></button><span style="color:#666;font-size:13px">aus</span></div>
+    <div class="rowd"><button class="swt notext" role="switch" aria-checked="true" aria-label="Purist"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span></button><span style="color:#666;font-size:13px">an</span></div>
+    <p class="note" style="max-width:360px">Schmaler, ruhiger. Nachteil: der Zustand hängt an Farbe und Haken, ohne Wort. Die Zeilenbreite bei 320 px gewinnt 10 px.</p>
+  </div>
+</div>
+
+<h3 class="sec">2 · In der Einstellungs-Karte (Variante A)</h3>
+<div class="card">
+  <h2>Einstellungen</h2>
+  <div class="row"><span class="rl">Sprache</span><span class="chips"><button class="chip on">Deutsch</button><button class="chip">English</button></span></div>
+  <div class="row"><span class="rl">Sound</span><span class="spacer"></span><button class="swt" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button></div>
+  <div class="row"><span class="rl">Purist</span><span class="spacer"></span><button class="swt" role="switch" aria-checked="false" aria-labelledby="l-pur"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button></div>
+  <div class="row"><span class="rl">Haptik</span><span class="spacer"></span><button class="swt" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button></div>
+  <div class="row"><span class="rl">Touch fest</span><span class="spacer"></span><button class="swt" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button></div>
+  <div class="row"><span class="rl">Ausblenden</span><span class="spacer"></span><button class="swt" role="switch" aria-checked="false"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button></div>
+</div>
+<p class="note" style="margin-top:10px">Der Schalter steht rechtsbündig in der Zeile; Chips-Zeilen bleiben linksbündig wie heute. Bei 320 px bricht die Zeile nicht, weil Label (110 px) + Schalter (80 px) in die Karte passen.</p>
+
+<h3 class="sec">3 · Bibliothek: alle Zustände allein auf Weiß</h3>
+<div class="lib"><div class="grid">
+  <div class="cell"><p class="label">aus</p><button class="swt" role="switch" aria-checked="false"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button></div>
+  <div class="cell"><p class="label">an</p><button class="swt" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button></div>
+  <div class="cell"><p class="label">fokus · aus</p><button class="swt focus" role="switch" aria-checked="false"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button></div>
+  <div class="cell"><p class="label">fokus · an</p><button class="swt focus" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button></div>
+  <div class="cell"><p class="label">gedrückt</p><button class="swt pressed" role="switch" aria-checked="false"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button></div>
+  <div class="cell"><p class="label">deaktiviert · aus</p><button class="swt" role="switch" aria-checked="false" disabled><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">Aus</span></button></div>
+  <div class="cell"><p class="label">deaktiviert · an</p><button class="swt" role="switch" aria-checked="true" disabled><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">An</span></button></div>
+  <div class="cell"><p class="label">englisch · an</p><button class="swt" role="switch" aria-checked="true"><span class="knob"><svg viewBox="0 0 16 16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span class="txt">On</span></button></div>
+</div></div>
+
+<h3 class="sec">4 · Elemente</h3>
+<table><tr><th>Element</th><th>Maß / Stil</th><th>Verhalten</th></tr>
+<tr><td>Track</td><td>74 × 38 px (Inhalt), Rand 3 px <code>--ink</code>, Radius 999, Schatten <code>0 4px 0 --ink</code>; aus: <code>--card</code> #f1f3f8, an: <code>--o</code></td><td><code>&lt;button role="switch" aria-checked&gt;</code>; Klick, Space, Enter schalten um</td></tr>
+<tr><td>Knopf</td><td>32 px Kreis, weiß, Rand 3 px, Haken 16 px nur bei „an“</td><td>gleitet 36 px mit leichtem Überschwingen (.15 s); ohne Bewegung bei <code>prefers-reduced-motion</code></td></tr>
+<tr><td>Wort</td><td>Fredoka 700 15 px; „Aus“ rechts in Tinte, „An“ links weiß mit Tinte-Kontur</td><td>aus <code>screens.common.off</code> und einem gemeinsamen <code>screens.common.on</code> (die <code>*.on</code>-Keys je Zeile entfallen)</td></tr>
+<tr><td>Zielfläche</td><td>≥ 44 × 44 px durch <code>::before</code>-Polster</td><td>wie <code>.helpbtn::after</code></td></tr>
+<tr><td>Fokus</td><td>weißer Ring 3 px + Blau 3 px (an: Sonne)</td><td>nur <code>:focus-visible</code></td></tr>
+<tr><td>Gedrückt</td><td>3 px abgesenkt, Schatten 1 px</td><td>wie Chip</td></tr>
+<tr><td>Deaktiviert</td><td>Opazität .4, abgesenkt, kein Schatten</td><td>wie <code>.chips.locked</code></td></tr>
+<tr><td>Name</td><td>–</td><td><code>aria-labelledby</code> auf das Zeilenlabel <code>.rl</code> (bekommt eine id)</td></tr>
+</table>
+
+<h3 class="sec">5 · Annahmen</h3>
+<p class="note">Nur boolesche Zeilen wechseln (Sound, Purist, Haptik, Touch fest, Touch ausblenden; Sound ist intern „stumm“, der Schalter zeigt trotzdem „An“ für Ton an). Reihenfolge der Chips „An | Aus“ war pro Zeile verschieden; der Schalter macht das einheitlich: links aus, rechts an. Der Purist-Hilfe-Knopf bleibt vor dem Schalter. Punkt-Sound (Stilwahl), Sprache, Extras und Gerät bleiben Chips.</p>
+
+<script>
+document.querySelectorAll('.swt').forEach(b=>{b.addEventListener('click',()=>{if(b.disabled)return;const on=b.getAttribute('aria-checked')==='true';b.setAttribute('aria-checked',String(!on));const t=b.querySelector('.txt');if(t){const en=t.textContent==='On'||t.textContent==='Off';t.textContent=!on?(en?'On':'An'):(en?'Off':'Aus')}})});
+</script>
+</body></html>
