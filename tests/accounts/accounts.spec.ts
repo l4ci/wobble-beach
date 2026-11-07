@@ -147,7 +147,8 @@ async function profile(page: Page, name: string): Promise<void> {
 }
 async function account(page: Page): Promise<void> {
   if (await page.locator('#pf-account').isVisible()) return;
-  await page.locator('#m-account1').click();
+  await page.locator('#m-profile1').click();
+  await page.locator('#pf-tab-account').click();
 }
 
 test('223 email link signs in only the confirming browser and preserves the guest collection', async ({ browser }) => {
@@ -610,14 +611,14 @@ for (const reason of ['expiry', 'logout'] as const) {
       await expect(page.locator('#account-status')).toHaveText('You were signed out. Sign in again.');
       await expect(page.locator('#account-form')).toBeVisible();
       await expect(page.locator('#account-logout')).toBeHidden();
-      await expect(page.locator('#m-account1')).toHaveAttribute('aria-label', 'Account · not logged in');
+      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · not logged in$/);
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.accounts.v1')!).accounts)).toEqual({});
       expect(await page.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([key]) => /^bv\.(identities|stats\.|streak\.)/.test(key))))).toEqual(guestBefore);
       const selections = requests.filter(r => r.path.endsWith('/select')).length;
       await page.goto(await requestLink(page, 'session-loss@example.test'));
       await page.locator('#account-confirm').click();
       await expect(page.locator('#m-profile1')).toContainText('Account cloud');
-      await expect(page.locator('#m-account1')).toHaveAttribute('aria-label', 'Account · logged in');
+      await expect(page.locator('#m-profile1')).toHaveAttribute('aria-label', / · logged in$/);
       expect(requests.filter(r => r.path.endsWith('/select'))).toHaveLength(selections);
       if (await page.locator('#pf-account').isHidden()) await account(page);
       await expect(page.locator('#account-save-status')).toHaveText('Account save synchronized.');

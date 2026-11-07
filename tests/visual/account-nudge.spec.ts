@@ -24,7 +24,7 @@ async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/${cloud ? 'dist-cloud' : 'dist'}/index.html`);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  if (signedIn) await expect(page.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  if (signedIn) await expect(page.locator('#m-profile1')).toHaveClass(/account-signed-in/);
 }
 
 for (const locale of ['de-DE', 'en-US']) {
@@ -38,13 +38,14 @@ for (const locale of ['de-DE', 'en-US']) {
       await expect(bubble).toHaveRole('button');
       await expect(bubble).not.toBeFocused();
       await expect(bubble).toHaveText(locale === 'de-DE' ? 'Bewahre deinen Fortschritt: Erstelle ein Konto!' : 'Keep your progress: create an account!');
-      const dock = await page.locator('#m-account1').boundingBox(), bounds = await bubble.boundingBox();
-      expect(bounds!.y + bounds!.height).toBeLessThan(dock!.y);
+      const pill = await page.locator('#m-profile1').boundingBox(), bounds = await bubble.boundingBox();
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(pill!.y);
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(info.project.use.viewport!.width);
       await page.screenshot({ path: info.outputPath('account-nudge.png') });
       if (info.project.use.hasTouch) await bubble.tap(); else await bubble.click();
       await expect(page.locator('#pf-account')).toBeVisible();
+      await expect(page.locator('#pf-tab-account')).toHaveClass(/on/);
       await expect(bubble).toBeHidden();
       await page.click('#pf-back');
       await expect(bubble).toBeHidden();
@@ -114,7 +115,7 @@ for (const key of ['Enter', 'Space']) {
     await boot(page);
     const bubble = page.locator('#m-account-nudge');
     await expect(bubble).toBeVisible();
-    await page.locator('#m-account1').focus();
+    await page.locator('#m-profile1').focus();
     await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     await expect(bubble).toBeFocused();
     await page.keyboard.press(key);
@@ -122,3 +123,35 @@ for (const key of ['Enter', 'Space']) {
     await expect(bubble).toBeHidden();
   });
 }
+
+for (const [width, height] of [[1280, 800], [375, 667], [320, 568]]) {
+  test(`bubble hangs above the pill and clears the stack and the dock at ${width}x${height} @desktop`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page);
+    const bubble = page.locator('#m-account-nudge');
+    await expect(bubble).toBeVisible();
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    const b = await bubble.boundingBox(), pill = await box('#m-profile1');
+    expect(b!.y + b!.height, 'bubble bottom above pill top').toBeLessThanOrEqual(pill.y);
+    expect(b!.x < pill.x + pill.width && pill.x < b!.x + b!.width, 'horizontal overlap with the pill').toBe(true);
+    expect(b!.x).toBeGreaterThanOrEqual(0);
+    expect(b!.x + b!.width).toBeLessThanOrEqual(width);
+    const clear = (o: { x: number; y: number; width: number; height: number }) => b!.x + b!.width <= o.x || o.x + o.width <= b!.x || b!.y + b!.height <= o.y || o.y + o.height <= b!.y;
+    for (const selector of ['.stack .sub button', '#m-playbig', '.dock button:visible']) {
+      for (const el of await page.locator(selector).all()) expect(clear((await el.boundingBox())!), `${selector} stays clear of the bubble`).toBe(true);
+    }
+  });
+}
+
+test('Escape dismisses the focused bubble and returns focus to the pill @desktop', async ({ page, browserName }) => {
+  await boot(page);
+  await expect(page.locator('#m-account-nudge')).toBeVisible();
+  await page.locator('#m-profile1').focus();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.locator('#m-account-nudge')).toBeFocused();
+  await page.waitForTimeout(100);   // menu keyboard navigation refocuses the primary 30 ms after Enter; the bubble keeps its focus
+  await expect(page.locator('#m-account-nudge')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-account-nudge')).toBeHidden();
+  await expect(page.locator('#m-profile1')).toBeFocused();
+});
