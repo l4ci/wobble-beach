@@ -3,11 +3,8 @@ import { deleteAccountReplays } from './pg-replay-store';
 import type { DeletionIntent } from './deletion-journal';
 import { DELETION_JOURNAL_LOCK, DeletionPendingError, type AccountDeletionStore } from './deletion-store';
 import { AccountSaveError } from './account-save-store';
-import { CloudUnavailableError } from './store';
+import { assertAccountNotFenced } from './pg-account-transaction';
 
-export async function assertAccountNotFenced(client:Pick<pg.PoolClient,'query'>,accountId:string):Promise<void> {
- if((await client.query('SELECT account_id FROM pending_account_deletions WHERE account_id=$1',[accountId])).rowCount)throw new CloudUnavailableError();
-}
 async function purge(client:pg.PoolClient,intent:DeletionIntent):Promise<void> {
  const account=await client.query<{email:string}>('SELECT email FROM accounts WHERE id=$1 FOR UPDATE',[intent.accountId]);
  await client.query('SELECT id FROM devices WHERE account_id=$1 OR secret_hash=ANY($2::text[]) ORDER BY id FOR UPDATE',[intent.accountId,intent.deviceHashes]);

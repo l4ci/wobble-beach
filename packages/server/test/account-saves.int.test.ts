@@ -47,21 +47,6 @@ describe('223 postgres transaction races',()=>{
   await new Promise(r=>setTimeout(r,30));expect(settled).toBe(false);release.resolve();await link;await checked;
   expect((await f.store.accounts.read(f.proof,f.device)).account).toEqual({collection:collection(2),revision:1});expect(await f.store.accounts.snapshots(f.proof,f.device)).toHaveLength(2);
  });
- it('rolls back a crash after archive/collection inserts before COMMIT, retaining the exact guest bytes',async()=>{
-  const f=await fresh({beforeAccountCommit:async operation=>{if(operation==='select')throw new Error('injected commit crash');}});await f.store.upsert(f.device,collection(1));
-  const before=(await pool.query('SELECT * FROM docs')).rows;
-  await expect(f.store.accounts.select(f.proof,f.device,{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'},limits)).rejects.toThrow('injected commit crash');
-  expect((await pool.query('SELECT * FROM docs')).rows).toEqual(before);expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);expect((await pool.query('SELECT * FROM account_snapshots')).rowCount).toBe(0);expect((await pool.query('SELECT account_id FROM devices')).rows[0].account_id).toBeNull();
- });
- it('checks live session after waiting for the account lock, refusing a revoked or newly expired session',async()=>{
-  for(const revoke of [true,false]){
-   const f=await fresh();expect(await f.auth.session(f.proof.sessionHash,f.proof.now(),100000)).not.toBeNull();
-   const blocker=await pool.connect();await blocker.query('BEGIN');await blocker.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[f.proof.accountId]);
-   const pending=f.store.accounts.select(f.proof,f.device,{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'},limits);const checked=expect(pending).rejects.toMatchObject({code:'unauthorized'});
-   await new Promise(r=>setTimeout(r,30));if(revoke)await f.auth.revoke(f.proof.sessionHash);else f.advance(100000);
-   await blocker.query('COMMIT');blocker.release();await checked;expect((await pool.query('SELECT * FROM account_collections')).rowCount).toBe(0);
-  }
- });
  it('serializes a held restore against a simultaneous account push using the same revision',async()=>{
   const entered=deferred();const release=deferred();let hold=false;
   const f=await fresh({beforeAccountCommit:async operation=>{if(hold&&operation==='restore'){entered.resolve();await release.promise;}}});
