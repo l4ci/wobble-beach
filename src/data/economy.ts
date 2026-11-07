@@ -7,7 +7,9 @@ export const XP_PER_SMASH = 2;
 export const XP_PER_GAME = 40;
 export const XP_WIN_BONUS = 40;
 export const GOLD_PER_POINT = 1;
-/** Extra je tatsächlich gewonnenem Satz, für beide Seiten. */
+/** Extra je tatsächlich gewonnenem Satz, für beide Seiten, nach effektivem Punktziel. */
+export const SET_EXTRA_BY_TARGET: Readonly<Record<number, number>> = { 5: 1, 10: 3, 15: 5, 21: 8, 25: 10 };
+/** Satz-Extra für ein Punktziel außerhalb der Tabelle. */
 export const SET_EXTRA = 5;
 /** Extra nur für den Matchsieger. */
 export const GAME_EXTRA = 10;

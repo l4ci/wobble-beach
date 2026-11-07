@@ -104,9 +104,9 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     const c0 = tn0 ? COLORS[tn0.a.color][0] : ctx.query.blobColor(0), c1 = tn0 ? COLORS[tn0.b.color][0] : ctx.query.blobColor(1);
     $('m-vs').innerHTML = `<i style="color:${c0}"${aria0}>${esc(n0)}</i> vs <em style="color:${c1}"${aria1}>${esc(n1)}</em><small>${t(locked ? 'menu.setup.headerPause' : 'menu.setup.header')}</small>`;
     $('m-play').textContent = t(locked ? 'menu.setup.resume' : 'menu.setup.kickoff');
-    // Eigener Modus (nur Lokal Coop)
+    // Eigener Modus (Lokal Coop und Bot)
     const custom = s.custom;
-    const cu = two && !tn0;
+    const cu = (two || s.mode === 'bot') && !tn0;
     $('r-rules').style.display = cu ? '' : 'none';
     chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, label: t('menu.setup.custom') }], custom.on, v => custom.on = v, locked);
     const cuOn = cu && custom.on;

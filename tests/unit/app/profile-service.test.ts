@@ -289,7 +289,7 @@ describe('online statistics count the played rules, not the local settings', () 
     S.mode = 'bot';
   });
 
-  it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('275 Custom online side %i winner %i keeps stats/achievements but earns no XP or gold', async (side, winner) => {
+  it.each([[0, 0], [0, 1], [1, 0], [1, 1]] as const)('275 Custom online side %i winner %i keeps stats and pays XP and gold by the target of 5', async (side, winner) => {
     const mine = createProfile({ name: 'Custom', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = 'online'; S.online.side = side;
     S.custom = { ...CUSTOM_DEFAULT, on: false };
@@ -298,42 +298,19 @@ describe('online statistics count the played rules, not the local settings', () 
     S.match.score = winner === 0 ? [5, 0] : [0, 5];
     S.match.sets = winner === 0 ? [2, 0] : [0, 2];
     S.match.setScores = winner === 0 ? [[5, 0], [5, 0]] : [[0, 5], [0, 5]];
-    S.lastAwards = [{ name: 'Previous', xp: 10, gold: 20, xpBefore: 0, xpAfter: 10 }, null];
+    S.lastAwards = [null, null];
 
     recordProfileGame(winner, ST);
 
-    expect(S.stats[mine.id]).toMatchObject({ xp: 99, gold: 111, games: 1, wins: Number(side === winner), losses: Number(side !== winner), points: side === winner ? 5 : 0, bo3Wins: Number(side === winner) });
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111, games: 1, wins: Number(side === winner) });
-    expect(S.lastAwards).toEqual([null, null]);
-    await afterToasts();
-    if (side === winner) expect(vi.mocked(toast).mock.calls.length).toBeGreaterThan(0); // achievements still unlock
-    recordProfileGame(winner, ST); // re-entering result recording must never pay either
+    // Winner: 10 points * 2 + 40 game + 40 win = 100 xp; 10 points + 2 sets * 1 + 10 win = 22 gold. Loser: 0 points, 40 xp, 0 gold.
+    // Smashes from ST add 2 xp each: side 0 has 2, side 1 has 1.
+    const won = side === winner, smashXp = side === 0 ? 4 : 2, paid = won ? { xp: 99 + 100 + smashXp, gold: 133 } : { xp: 99 + 40 + smashXp, gold: 111 };
+    expect(S.stats[mine.id]).toMatchObject({ ...paid, games: 1, wins: Number(won), losses: Number(!won), points: won ? 5 : 0, bo3Wins: Number(won) });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ ...paid, games: 1, wins: Number(won) });
+    expect(S.lastAwards[side]).toMatchObject(won ? { xp: 100 + smashXp, gold: 22, goldSets: 2 } : { xp: 40 + smashXp, gold: 0, goldSets: 0 });
+    recordProfileGame(winner, ST); // re-entering result recording must never pay twice
     profileService.recordProfileForfeit(winner); // reconnect/pause terminal path
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111 });
-    expect(S.lastAwards).toEqual([null, null]);
-    S.online.rules.custom.on = false; S.mode = 'bot';
-  });
-
-  it('275 indirect tournament completion cannot credit a Custom online session', async () => {
-    const mine = createProfile({ name: 'Indirect', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
-    S.mode = 'online'; S.online.side = 0;
-    S.online.rules.custom.on = true;
-    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
-    tour.format = 'single';
-    tour.players.splice(0, tour.players.length,
-      { name: 'Indirect', color: 'Blau', device: 'wasd', profileId: mine.id, stats: newPlayerStats() },
-      { name: 'Guest', color: 'Pink', device: 'wasd', profileId: null, stats: newPlayerStats() });
-    startRun(tour, seededRng(3));
-    const m = nextMatch(tour)!.m;
-    S.match.score = [5, 0]; S.match.sets = [1, 0];
-
-    // Defense at the persistence boundary: even a stale completion callback cannot pay.
-    tourRecord(m.a === 0 ? 0 : 1, ST);
-    profileService.secret('owl');
-
-    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 99, gold: 111, tournamentWins: 1, secret: { owl: 1 } });
-    await afterToasts();
-    expect(vi.mocked(toast).mock.calls.length).toBeGreaterThan(0);
+    expect(await repo.loadStats(mine.id)).toMatchObject(paid);
     S.online.rules.custom.on = false; S.mode = 'bot';
   });
 
@@ -791,11 +768,12 @@ describe('297 win-streak reward multiplier', () => {
     tour.cur = null as unknown as typeof tour.cur;
   });
 
-  it('online Custom completed results and forfeits freeze the count', async () => {
+  it('online Custom results move the count like Standard', async () => {
     const p = mk(); S.stats[p.id].rewardStreak = 4;
     S.online.rules.custom.on = true;
-    for (const winner of [0, 1] as const) { play(winner, 'online'); expect(S.stats[p.id].rewardStreak).toBe(4); S.matchIdentity++; profileService.recordProfileForfeit(winner); expect(S.stats[p.id].rewardStreak).toBe(4); }
-    expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 4 });
+    play(0, 'online'); expect(S.stats[p.id].rewardStreak).toBe(5);
+    play(1, 'online'); expect(S.stats[p.id].rewardStreak).toBe(0);
+    expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 0 });
   });
 
   it('a scored online forfeit resets the loser and leaves the winner unchanged, without rewards', () => {
@@ -831,11 +809,11 @@ describe('432 standard point cap through the profile service', () => {
   beforeEach(() => { vi.useFakeTimers(); S.custom = { ...CUSTOM_DEFAULT, on: false }; S.turbo = false; S.coopProf = [null, null]; });
   afterEach(() => { S.custom.on = false; S.turbo = false; });
   it.each([
-    { mode: 'bot', turbo: false, score: [17, 15], gold: 30, points: 15, xp: 114 },
-    { mode: 'bot', turbo: true, score: [12, 10], gold: 25, points: 10, xp: 104 },
-    { mode: '2p', turbo: false, score: [50, 40], gold: 30, points: 15, xp: 180 },
-    { mode: 'online', turbo: true, score: [12, 10], gold: 25, points: 10, xp: 104 },
-  ] as const)('$mode turbo=$turbo caps gold, preserves saved savings and real-point XP', async ({ mode, turbo, score, gold, points, xp }) => {
+    { mode: 'bot', turbo: false, score: [17, 15], gold: 30, points: 15, xp: 114, setExtra: 5 },
+    { mode: 'bot', turbo: true, score: [12, 10], gold: 23, points: 10, xp: 104, setExtra: 3 },
+    { mode: '2p', turbo: false, score: [50, 40], gold: 30, points: 15, xp: 180, setExtra: 5 },
+    { mode: 'online', turbo: true, score: [12, 10], gold: 23, points: 10, xp: 104, setExtra: 3 },
+  ] as const)('$mode turbo=$turbo caps gold, preserves saved savings and real-point XP', async ({ mode, turbo, score, gold, points, xp, setExtra }) => {
     const p = createProfile({ name: 'Cap', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.mode = mode; S.level = 1; S.turbo = mode === 'online' ? !turbo : turbo;
     S.online.side = 0; S.online.rules = { mode: 'online', turbo, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: false } };
@@ -844,7 +822,7 @@ describe('432 standard point cap through the profile service', () => {
     S.match.score = [...score]; S.match.sets = [1, 0]; S.match.setScores = [[...score]];
     recordProfileGame(0, { ...ST, smashes: [0, 0] });
     expect(await repo.loadStats(p.id)).toMatchObject({ gold: 1234 + gold, xp: 500 + xp });
-    expect(S.lastAwards[0]).toMatchObject({ gold, xp, goldPoints: points, goldSets: 5, goldGame: 10, goldFactor: 1 });
+    expect(S.lastAwards[0]).toMatchObject({ gold, xp, goldPoints: points, goldSets: setExtra, goldGame: 10, goldFactor: 1 });
   });
 });
 
@@ -928,11 +906,11 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
   });
 
-  it('Custom rules keep the statistics but pay no XP or gold', async () => {
+  it('Custom rules pay the same XP and gold as Standard', async () => {
     const mine = online(0, true);
     await profileService.recordProfileAfk(outcome());
-    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 0, gold: 0, afkReceipts: ['77:1'] });
-    expect(S.lastAwards).toEqual([null, null]);
+    expect(await repo.loadStats(mine.id)).toMatchObject({ games: 1, wins: 1, points: 8, xp: 100, gold: 20, afkReceipts: ['77:1'] });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 100, gold: 20 });
   });
 
   it('an unscored outcome or a non-online session changes and writes nothing', async () => {

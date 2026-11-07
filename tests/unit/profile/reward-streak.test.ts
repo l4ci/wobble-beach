@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { awardFor } from '../../../src/profile/economy';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, streakTenths } from '../../../src/profile/reward-streak';
 import { newProfileStats } from '../../../src/profile/model';
 
-const on = { ...CUSTOM_DEFAULT, on: true }, off = { ...CUSTOM_DEFAULT, on: false };
 
 describe('reward streak (#297)', () => {
   it('multiplier steps: 1.0, 1.2, 1.3 ... 2.0, then capped', () => {
@@ -22,11 +20,9 @@ describe('reward streak (#297)', () => {
   it('Bo5 stays above Bo3 under equal streaks', () => {
     for (const n of [1, 2, 5, 10]) expect(streakAward({ xp: 100, gold: 70 }, n).award.gold).toBeGreaterThan(streakAward({ xp: 100, gold: 50 }, n).award.gold);
   });
-  it('only bot and online with paying rules are eligible', () => {
-    expect(streakEligible('bot', { mode: 'bot', custom: on })).toBe(true);
-    expect(streakEligible('online', { mode: 'online', custom: off })).toBe(true);
-    expect(streakEligible('online', { mode: 'online', custom: on })).toBe(false);
-    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m, { mode: m, custom: off })).toBe(false);
+  it('only bot and online matches are eligible, Custom included', () => {
+    for (const m of ['bot', 'online'] as const) expect(streakEligible(m)).toBe(true);
+    for (const m of ['2p', 'tournament', 'bots'] as const) expect(streakEligible(m)).toBe(false);
   });
   it('a reset of an absent count keeps the field absent', () => {
     const st = newProfileStats(); setRewardStreak(st, 0); expect('rewardStreak' in st).toBe(false);
@@ -35,7 +31,7 @@ describe('reward streak (#297)', () => {
 });
 
 it('streak 2 multiplies the full points award after the bot factor', () => {
-  const result = { winner: 0 as const, side: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 10]] as [number, number][], smashes: [0, 0] as [number, number], target: 15, mode: 'bot' as const, botLevel: 1 };
+  const result = { winner: 0 as const, side: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 10]] as [number, number][], smashes: [0, 0] as [number, number], target: 15, pointsToWin: 15, mode: 'bot' as const, botLevel: 1 };
   expect(streakAward(awardFor(result), 2)).toMatchObject({ award: { gold: 36 }, extraGold: 6 });
   expect(streakAward(awardFor({ ...result, botLevel: 2 }), 2)).toMatchObject({ award: { gold: 54 }, extraGold: 9 });
 });

@@ -220,6 +220,11 @@ export const SCENARIOS: Scenario[] = [
     await page.addStyleTag({ content: '#m-sub .modebtn { opacity: 1; transform: none; }' });
   } },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
+  { ...setup('setup-bot-custom', 'bot'), compare: 'ref', run: async page => {
+    await openSetup(page, 'bot');
+    await click(page, '#c-rules > :nth-child(2)');
+    await tick(page, 2);
+  } },
   { ...setup('setup-2p', '2p'), compare: 'ref' },
   { ...setup('setup-2p-inputs', '2p'), compare: 'ref', run: async page => {
     await openSetup(page, '2p');
