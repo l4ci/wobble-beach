@@ -63,6 +63,7 @@ function coverage(): void {
 }
 function render(): void {
   const nextParams = new URLSearchParams({ case: selected.id, locale: locale.value, viewport: viewport.value });
+  if (params.get('verify') === 'off') nextParams.set('verify', 'off');
   history.replaceState(null, '', `${location.pathname}?${nextParams}`);
   element('case-title').textContent = selected.title;
   element('case-description').textContent = selected.description;
@@ -94,6 +95,7 @@ function render(): void {
   const [width, height] = viewport.value.split('x'); frame.width = width; frame.height = height;
   frame.dataset.generation = String(++generation);
   const frameParams = new URLSearchParams({ case: selected.id, locale: locale.value, generation: String(generation) });
+  if (params.get('verify') === 'off') frameParams.set('verify', 'off');
   frame.src = new URL(`./frame.html?${frameParams}`, location.href).href;
   active = frame; element('preview').replaceChildren(frame);
   list(); coverage();
@@ -108,7 +110,7 @@ window.addEventListener('message', event => {
     rendered.add(selected.id);
     for (const result of message.verification) addItem(element('expectations'), `${result.state}: ${result.status}${result.failures.length ? ` — ${result.failures.join('; ')}` : ''}`, { 'data-state': result.state, 'data-status': result.status });
     // A case is behavior-verified only when every declared state has a passing expectation.
-    if (message.verification.every(result => result.status === 'pass')) verified.add(selected.id); else verified.delete(selected.id);
+    if (message.verification.length && message.verification.every(result => result.status === 'pass')) verified.add(selected.id); else verified.delete(selected.id);
     coverage();
     for (const text of message.accessibility) { const item = document.createElement('li'); item.textContent = text; element('accessibility').append(item); }
   } else if (message.type === 'event') {

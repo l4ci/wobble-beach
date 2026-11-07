@@ -5,8 +5,13 @@ const CONTROL_TAGS = new Set(['button', 'input', 'select', 'textarea', 'a', 'sum
 const TAG = /<([a-zA-Z][a-zA-Z0-9-]*)\b([^<>]*)>/g;
 
 function controlKey(tag: string, attrs: string): string {
-  const id = /\bid="([^"$]+)"/.exec(attrs)?.[1];
+  const id = /\bid="([^"\s$][^"$]*)"/.exec(attrs)?.[1];
   if (id) return `${tag}#${id}`;
+  // Identity-bearing data attributes distinguish otherwise anonymous controls (mode cards, quick starts, tabs).
+  const data = /\bdata-(?!i18n)([a-z-]+)="([^"\s$][^"$]*)"/.exec(attrs);
+  if (data) return `${tag}[data-${data[1]}=${data[2]}]`;
+  const i18n = /\bdata-i18n(?:-html)?="([^"$]+)"/.exec(attrs)?.[1];
+  if (i18n) return `${tag}~${i18n}`;
   const cls = /\bclass="([^"]*)"/.exec(attrs)?.[1]?.trim().split(/\s+/)[0];
   return cls ? `${tag}.${cls}` : tag;
 }
@@ -16,7 +21,8 @@ function markupControls(file: string, markup: string, out: Map<string, Candidate
   for (const match of markup.matchAll(TAG)) {
     const tag = match[1].toLowerCase();
     if (!CONTROL_TAGS.has(tag)) continue;
-    const label = controlKey(tag, match[2]);
+    let label = controlKey(tag, match[2]);
+    for (let n = 2; out.has(`${file}#control:${label}`); n++) label = `${controlKey(tag, match[2])}@${n}`;
     out.set(`${file}#control:${label}`, { key: `${file}#control:${label}`, kind: 'control', file, label });
   }
 }
@@ -26,6 +32,22 @@ function templateText(node: ts.TemplateLiteral): string {
   return node.head.text + node.templateSpans.map(span => ' ' + span.literal.text).join('');
 }
 
+/**
+ * Stable member name of one registry array element: a string literal, the first string of a tuple,
+ * an object literal's `id`, or the first string argument of a helper call (`def('games', ...)`).
+ * Anything else (spread, mapped or computed) returns undefined and becomes an explicit `*computed` candidate.
+ */
+function arrayMember(el: ts.Expression): string | undefined {
+  const node = unwrap(el);
+  if (ts.isStringLiteralLike(node)) return node.text;
+  if (ts.isArrayLiteralExpression(node)) { const first = node.elements[0]; return first && ts.isStringLiteralLike(first) ? first.text : undefined; }
+  if (ts.isObjectLiteralExpression(node)) {
+    for (const prop of node.properties) if (ts.isPropertyAssignment(prop) && propName(prop.name) === 'id' && ts.isStringLiteralLike(prop.initializer)) return prop.initializer.text;
+    return undefined;
+  }
+  if (ts.isCallExpression(node)) { const first = node.arguments[0]; return first && ts.isStringLiteralLike(first) ? first.text : undefined; }
+  return undefined;
+}
 const exported = (node: ts.Node): boolean =>
   ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword);
 const propName = (name: ts.PropertyName): string | undefined =>
@@ -69,7 +91,10 @@ export function scanCandidates(file: string, text: string): Candidate[] {
             if (key !== undefined) add('registry-item', `registry:${name}.${key}`, `${name}.${key}`);
           }
         } else if (ts.isArrayLiteralExpression(init)) {
-          for (const el of init.elements) if (ts.isStringLiteralLike(el)) add('registry-item', `registry:${name}.${el.text}`, `${name}.${el.text}`);
+          for (const el of init.elements) {
+            const member = arrayMember(el);
+            add('registry-item', `registry:${name}.${member ?? '*computed'}`, `${name}.${member ?? '*computed'}`);
+          }
         }
       }
     }

@@ -3,9 +3,12 @@ import { menu } from './cases/menu';
 import { canvas } from './cases/canvas';
 import { foundations } from './cases/foundations';
 import { feedback } from './cases/feedback';
+import { screens } from './cases/screens';
+import { profileCases } from './cases/profile';
+import { registry } from './cases/registry';
 
 /** A declared case is an executable example, never a completeness badge for its source owner. */
-export const cases = [...foundations, ...controls, ...feedback, ...menu, ...canvas];
+export const cases = [...foundations, ...controls, ...registry, ...feedback, ...screens, ...profileCases, ...menu, ...canvas];
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
 /** This protects only the approved T1 tracer, not exhaustive production source coverage. */

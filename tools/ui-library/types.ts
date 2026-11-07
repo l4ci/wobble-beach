@@ -36,6 +36,12 @@ export interface StateExpectation {
   text?: string;
   /** Selector that must NOT match (for example a busy marker when the state is `ready`). */
   absent?: string;
+  /** Some matched element must be the document's active element. */
+  focused?: boolean;
+  /** Current `.value` of the matched form control. */
+  value?: string;
+  /** Native interaction run in the frame before this state is read (key press, click, fast-forwarded timer). */
+  act?: () => void | Promise<void>;
 }
 
 export type CandidateKind = 'screen' | 'control' | 'state-member' | 'registry-item';

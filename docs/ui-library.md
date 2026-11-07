@@ -41,6 +41,14 @@ pnpm check:ui-library                 # strict; exits 1 until T3–T6 close the 
 
 The catalog shows the same four counters in "Coverage and known gaps", links every gap to its source, lists each case's mapped variants, the runtime expectation results and the contextual obligations that belong to later tasks. Foundations (headings, text, links, buttons, tabs, icons, fields, selection, layout, motion) use the production stylesheet, `chips()`/`mkChip()`, the app-controls factory and a live crop of the real Credits screen. Class specimens are not the owning compositions, so each foundation case records what T3–T5 must still show in context. Feedback cases use the real `toast()` and `setupConfirm()`.
 
+## Menu, profile, wardrobe and registry cases (T3)
+
+`cases/screens.ts` (home, mode select, setup, tournament setup, onboarding, credits), `cases/profile.ts` (profile tabs, delete confirmation, wardrobe, hidden shop) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
+
+- **Registries.** `registry-*` cases render one specimen per live member (colours, balls, items, countries, achievements, devices) tagged `data-registry-member`. `ITEMS` is built by `flatMap`, so the AST reports it as a `*computed` candidate and the committed snapshot in `obligations.ts` carries the runtime list. `t3-contract.test.ts` compares every snapshot list with the live registry.
+- **State acts.** A `StateExpectation` may carry `act`, a native interaction run in the frame before that state is read (a key press that dismisses the account nudge, the delete countdown, opening the buy bar). Acts change the preview, so add `&verify=off` to the catalog URL to get the pristine interactive case; `t3.spec.ts` does this for its interaction tests.
+- **Known inert markup.** `#m-main` and `#m-resume` in match setup, and the `#m-shop1` dock button, are `hidden` and never unhidden by any code path; they are catalogued as exclusions or hidden states, not as visible controls.
+
 Checks and isolated output:
 
 ```sh

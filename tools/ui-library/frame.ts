@@ -51,12 +51,15 @@ async function mount(): Promise<void> {
   const accessibility = Array.from(document.querySelectorAll('[role=tooltip], [role=status], [id^=match-status-], [aria-label], [aria-describedby]'))
     .map(element => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}: ${element.getAttribute('aria-label') ?? element.textContent ?? ''}${element.hasAttribute('hidden') ? ' [hidden]' : ''}`);
   // Each declared state is read back from the rendered DOM; a state without an expectation is reported, never passed.
-  const verification: StateVerification[] = selected.states.map(state => {
+  // `verify=off` keeps the pristine preview for spec-driven interaction (acts would otherwise change its state first).
+  const verification: StateVerification[] = [];
+  for (const state of params.get('verify') === 'off' ? [] : selected.states) {
     const own = (selected.expectations ?? []).filter(item => item.state === state);
-    if (!own.length) return { state, status: 'no-expectation', failures: [] };
+    if (!own.length) { verification.push({ state, status: 'no-expectation', failures: [] }); continue; }
+    for (const item of own) await item.act?.();
     const failures = verifyExpectations(document, own);
-    return { state, status: failures.length ? 'fail' : 'pass', failures };
-  });
+    verification.push({ state, status: failures.length ? 'fail' : 'pass', failures });
+  }
   send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility, verification });
 }
 void mount().catch(failure);

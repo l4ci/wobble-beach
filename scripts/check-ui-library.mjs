@@ -1,10 +1,11 @@
 // Strict by default (exit 1 while any obligation is open); --progress summarizes and exits 0.
 import { fileURLToPath } from 'node:url';
 import { discover } from '../tools/ui-library/discover.ts';
+import { scanCandidates } from '../tools/ui-library/scan.ts';
 import { evaluateCoverage } from '../tools/ui-library/reconcile.ts';
 import { obligations, caseDecls } from '../tools/ui-library/obligations.ts';
 
-const candidates = discover(fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''));
+const candidates = discover(fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), scanCandidates);
 const { gaps, counts } = evaluateCoverage({ candidates, obligations, cases: caseDecls });
 const progress = process.argv.includes('--progress');
 const byKind = new Map();
