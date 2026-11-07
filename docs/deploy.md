@@ -32,6 +32,8 @@ docker compose -f deploy/docker-compose.yml up -d --no-deps web
 
 Die API mit v2-Spielstandunterstützung muss vor dem neuen Client laufen. Ältere Clients erhalten danach an den bisherigen Spielstandrouten `426 save-upgrade-required` und müssen neu laden; ihre lokalen Kopien bleiben erhalten. Sign-in, Geräteregistrierung und Signaling behalten ihre bisherigen Routen. Ein neuer Client an einem alten Server bekommt für v2 `404` und hält Änderungen lokal zurück.
 
+Für die Farb-Kosmetik gilt dieselbe Reihenfolge: Der API-Container muss vor dem Web-Container neu gebaut und gestartet werden. Der neue Client spricht `/v3/sync` und `/v3/account/saves`; die `v2`-Spielstandrouten antworten alten Clients mit `426 save-upgrade-required`, ohne gespeicherte Dokumente oder Revisionen zu ändern. Ein neuer Client an einem alten Server bekommt `404`, hält Änderungen lokal zurück und fällt nicht auf `/v2` zurück.
+
 Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spielstanddecoder zurückgerollt werden. Bei einem Präsentationsfehler nur die Darstellung zurücknehmen; der aktuelle Spielstanddecoder und die v2-Unterstützung in Client und API müssen erhalten bleiben. Alternativ ist eine koordinierte Datenwiederherstellung nötig. Ein altes API-Image könnte Besitz entfernen und verbrauchtes Gold wiederherstellen.
 
 Für Updates ohne solchen Datenformatwechsel gilt der bisherige Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.

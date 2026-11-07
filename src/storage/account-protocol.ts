@@ -21,7 +21,7 @@ export function normalizeCollection(value: unknown): AccountCollection | null {
   return collectionWith(value, validateDoc);
 }
 
-/** Strict boundary for incoming v2 writes; migration is reserved for persisted sources. */
+/** Strict boundary for incoming current writes; migration is reserved for persisted sources. */
 export function normalizeCurrentCollection(value: unknown): AccountCollection | null {
   return collectionWith(value, validateCurrentDoc);
 }

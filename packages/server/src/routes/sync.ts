@@ -1,4 +1,4 @@
-import { validateCurrentDoc } from '@wobble/shared';
+import { SAVE_ROUTE_PREFIX, validateCurrentDoc } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
@@ -30,7 +30,7 @@ export function deviceLookup({ store, hashSecret }: Pick<AppDeps, 'store' | 'has
 
 export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   // No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
-  app.post('/v2/sync', async (req, reply) => {
+  app.post(`${SAVE_ROUTE_PREFIX}/sync`, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) return reply.code(401).send({ error: 'unauthorized' });
     const docs = (req.body as { docs?: unknown[] } | null)?.docs;
@@ -57,7 +57,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
     return out;
   });
 
-  app.get('/v2/sync', async (req, reply) => {
+  app.get(`${SAVE_ROUTE_PREFIX}/sync`, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) return reply.code(401).send({ error: 'unauthorized' });
     const raw = (req.query as { since?: string }).since;

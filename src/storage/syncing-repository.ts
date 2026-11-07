@@ -14,6 +14,9 @@ import {
 import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
+/** A stored profile written before the current inventory format (unversioned or version 1): re-projected once on load. */
+const needsInventoryUpgrade = (old: Record<string, unknown>): boolean => old.ballEquipmentVersion === undefined || old.ballEquipmentVersion === 1;
+
 /** `status` is the HTTP status when the server answered; absent for network errors. */
 export class TransportError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
@@ -125,7 +128,7 @@ export class SyncingRepository implements SaveRepository {
       // Only recognized persisted legacy profiles are upgrade sources; never rewrite a future document.
       const raw = this.rawProfiles();
       if (raw instanceof Map) {
-        const upgrades = r.profiles.filter(p => { const old = raw.get(p.id); return isRecord(old) && old.ballEquipmentVersion === undefined; });
+        const upgrades = r.profiles.filter(p => { const old = raw.get(p.id); return isRecord(old) && needsInventoryUpgrade(old); });
         if (upgrades.length) {
           const changed = upgrades.map(p => ({ key: `profile:${p.id}` as DocKey, h: docHash(`profile:${p.id}`, p) }));
           await this.guarded(changed, () => this.inner.saveProfiles(r.profiles, r.activeId));

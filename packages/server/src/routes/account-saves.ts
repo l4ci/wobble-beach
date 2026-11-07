@@ -1,4 +1,4 @@
-import { normalizeCurrentCollection, type AccountCollection, type AccountSelection } from '@wobble/shared';
+import { SAVE_ROUTE_PREFIX, normalizeCurrentCollection, type AccountCollection, type AccountSelection } from '@wobble/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { AccountSaveError, ACCOUNT_BODY_BYTES, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof } from '../account-save-store';
@@ -24,8 +24,8 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   if(Array.isArray(input)&&input.length>limits.maxDocs)throw new QuotaError('too many collection docs');
   return normalizeCurrentCollection(input);
  }
- app.get('/v2/account/saves',options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,reply,(proof,device)=>deps.store.accounts.read(proof,device));});
- app.post('/v2/account/saves/select',options,async(req,reply)=>run(req,reply,async(proof,device)=>{
+ app.get(`${SAVE_ROUTE_PREFIX}/account/saves`,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,reply,(proof,device)=>deps.store.accounts.read(proof,device));});
+ app.post(`${SAVE_ROUTE_PREFIX}/account/saves/select`,options,async(req,reply)=>run(req,reply,async(proof,device)=>{
   const body=req.body as Partial<AccountSelection>|null;const local=collection(body?.local);
   if(!local||!revision(body?.accountRevision)||!revision(body?.deviceRevision)||!['local','device','account'].includes(body?.choice??''))return reply.code(400).send({error:'collection'});
   if(body.localBackups!==undefined&&(!Array.isArray(body.localBackups)||body.localBackups.length>limits.maxSnapshots))return reply.code(400).send({error:'collection'});
@@ -33,13 +33,13 @@ export function accountSavesRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(re
   if(backups.some(docs=>docs===null))return reply.code(400).send({error:'collection'});
   return deps.store.accounts.select(proof,device,{local,localBackups:backups as AccountCollection[],accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice!},limits);
  }));
- app.put('/v2/account/saves',options,async(req,reply)=>run(req,reply,async(proof,device)=>{
+ app.put(`${SAVE_ROUTE_PREFIX}/account/saves`,options,async(req,reply)=>run(req,reply,async(proof,device)=>{
   const body=req.body as {collection?:unknown;revision?:unknown}|null;const docs=collection(body?.collection);
   if(!docs||!revision(body?.revision))return reply.code(400).send({error:'collection'});
   return deps.store.accounts.write(proof,device,docs,body.revision,limits);
  }));
- app.get('/v2/account/saves/snapshots',options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,reply,async(proof,device)=>({snapshots:await deps.store.accounts.snapshots(proof,device)}));});
- app.post('/v2/account/saves/restore',options,async(req,reply)=>run(req,reply,async(proof,device)=>{
+ app.get(`${SAVE_ROUTE_PREFIX}/account/saves/snapshots`,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,reply,async(proof,device)=>({snapshots:await deps.store.accounts.snapshots(proof,device)}));});
+ app.post(`${SAVE_ROUTE_PREFIX}/account/saves/restore`,options,async(req,reply)=>run(req,reply,async(proof,device)=>{
   const body=req.body as {snapshotId?:unknown;revision?:unknown;local?:unknown}|null;const local=collection(body?.local);
   if(!local||!revision(body?.revision)||typeof body?.snapshotId!=='string'||body.snapshotId.length>128)return reply.code(400).send({error:'collection'});
   return deps.store.accounts.restore(proof,device,body.snapshotId,body.revision,local,limits);

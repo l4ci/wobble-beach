@@ -9,7 +9,7 @@ describe('save protocol capability boundary', () => {
  it('rejects every legacy save route before device lookup, auth or storage, even while cloud is unavailable', async () => {
   const store=memoryStore();const lookup=vi.spyOn(store,'deviceBySecretHash');
   const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>'',cloudReady:()=>false});
-  for(const [method,url] of [['GET','/sync'],['POST','/sync'],['GET','/account/saves'],['PUT','/account/saves'],['POST','/account/saves/select'],['GET','/account/saves/snapshots'],['POST','/account/saves/restore']] as const){
+  for(const [method,url] of [['GET','/sync'],['POST','/sync'],['GET','/v2/sync'],['POST','/v2/sync'],['GET','/v2/account/saves'],['PUT','/v2/account/saves'],['POST','/v2/account/saves/select'],['GET','/v2/account/saves/snapshots'],['POST','/v2/account/saves/restore'],['GET','/account/saves'],['PUT','/account/saves'],['POST','/account/saves/select'],['GET','/account/saves/snapshots'],['POST','/account/saves/restore']] as const){
    const response=await app.inject({method,url,headers:{authorization:'Bearer old'},...(method==='POST'||method==='PUT'?{payload:{docs:[],revision:99}}:{})});
    expect(response.statusCode,`${method} ${url}`).toBe(426);expect(response.json()).toEqual({error:'save-upgrade-required'});
   }
@@ -18,12 +18,12 @@ describe('save protocol capability boundary', () => {
  it('rejects versionless and future profile writes on current guest sync',async()=>{
   const store=memoryStore();const device=await store.createDevice('device');
   const app=await buildApp({store,hashSecret:s=>s,newSecret:()=>''});
-  for(const ballEquipmentVersion of [undefined,2]){
-   const response=await app.inject({method:'POST',url:'/v2/sync',headers:{authorization:'Bearer device'},payload:{docs:[{key:'profile:p',updatedAt:10,body:{id:'p',name:'P',ball:0,ballEquipmentVersion}}]}});
+  for(const ballEquipmentVersion of [undefined,1,3]){
+   const response=await app.inject({method:'POST',url:'/v3/sync',headers:{authorization:'Bearer device'},payload:{docs:[{key:'profile:p',updatedAt:10,body:{id:'p',name:'P',ball:0,ballEquipmentVersion}}]}});
    expect(response.statusCode).toBe(200);expect(response.json()).toEqual({accepted:[],rejected:[],invalid:['profile:p']});
   }
   expect((await store.since(device,0,500)).docs).toEqual([]);
-  const current=await app.inject({method:'POST',url:'/v2/sync',headers:{authorization:'Bearer device'},payload:{docs:[{key:'profile:p',updatedAt:11,body:{id:'p',name:'P',ball:'ball:swirl',ballEquipmentVersion:1,inventory:[]}}]}});
+  const current=await app.inject({method:'POST',url:'/v3/sync',headers:{authorization:'Bearer device'},payload:{docs:[{key:'profile:p',updatedAt:11,body:{id:'p',name:'P',ball:'ball:swirl',ballEquipmentVersion:2,inventory:[]}}]}});
   expect(current.json().accepted).toEqual(['profile:p']);
   const stored=(await store.since(device,0,500)).docs[0].body as Record<string,unknown>;
   expect(stored.ball).toBe('ball:logo');expect(stored.inventory).not.toContain('ball:swirl');

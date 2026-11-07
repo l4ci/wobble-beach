@@ -139,7 +139,7 @@ describe('223 account collection controller', () => {
     expect(c.pause).toHaveBeenCalled(); expect(c.cloud.view.status).toBe('choose');
     expect(c.cloud.view.candidates.map(x => x.source)).toEqual(['local', 'device', 'account']);
     await c.cloud.select('account');
-    expect(s.log.at(-1)).toMatchObject({ path: '/v2/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
+    expect(s.log.at(-1)).toMatchObject({ path: '/v3/account/saves/select', init: { credentials: 'same-origin', headers: { Authorization: 'Bearer device', 'X-CSRF-Token': 'csrf' } }, body: { choice: 'account', accountRevision: 1, deviceRevision: 2 } });
     for (const [key, value] of guestBefore) expect(c.data.get(key)).toBe(value);
     expect(c.cloud.view.scope).toBe('a'); expect(s.snapshots.map(x => x.name)).toEqual(['local', 'device', 'account']);
     expect(c.onCollectionChanged).toHaveBeenCalledWith('explicit');
@@ -401,7 +401,7 @@ describe('request deadline state boundary', () => {
       expect(c.kv.get(KEYS.syncToken)).toBe('device');
     } finally { vi.useRealTimers(); }
   });
-  it.each([[403, 'device-bound'], [409, 'conflict'], [429, 'rate-limited'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
+  it.each([[403, 'device-bound'], [409, 'conflict'], [429, 'rate-limited'], [426, 'error'], [404, 'error'], [500, 'error']] as const)('preserves save HTTP %s as %s', async (code, status) => {
     const s = server(); const c = await linked(s);
     s.fetch.mockResolvedValueOnce(json({}, code));
     await c.cloud.refresh();

@@ -25,13 +25,13 @@ it('routes round trip over Postgres: push, stale push rejected, tombstone pulled
   const stored = await pool.query('SELECT secret_hash FROM devices');
   expect(stored.rows[0].secret_hash).toBe(createHash('sha256').update('int-secret-1').digest('hex'));
 
-  const post = (docs: unknown[]) => app.inject({ method: 'POST', url: '/v2/sync', headers, payload: { docs } });
+  const post = (docs: unknown[]) => app.inject({ method: 'POST', url: '/v3/sync', headers, payload: { docs } });
   const s5 = { key: 'streak:2', body: { cur: 5, best: 5 }, updatedAt: 20 };
   expect((await post([s5])).json()).toEqual({ accepted: ['streak:2'], rejected: [], invalid: [] });
   const stale = await post([{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 10 }, { key: 'streak:1', body: { cur: -1, best: 0 }, updatedAt: 1 }]);
   expect(stale.json()).toEqual({ accepted: [], rejected: [s5], invalid: ['streak:1'] });
   await post([{ key: 'streak:2', body: null, updatedAt: 30 }]);
-  const pull = (await app.inject({ method: 'GET', url: '/v2/sync?since=0', headers })).json<{ docs: unknown[] }>();
+  const pull = (await app.inject({ method: 'GET', url: '/v3/sync?since=0', headers })).json<{ docs: unknown[] }>();
   expect(pull.docs).toEqual([{ key: 'streak:2', body: null, updatedAt: 30 }]);
   await app.close();
 });

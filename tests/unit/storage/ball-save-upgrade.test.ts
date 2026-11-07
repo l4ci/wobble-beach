@@ -63,7 +63,7 @@ describe('273 ball save upgrade', () => {
     for (const snapshot of [restored, account]) {
       const p = decodeProfiles(snapshot['bv.identities'], 'p', () => 'new').profiles[0];
       expect(p).toMatchObject({ ball: 'ball:swirl', ballEquipmentVersion: 2 });
-      expect(p.inventory).toEqual(current.inventory);
+      expect(p.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'cap', 'ball:white', 'ball:swirl']);
       expect(JSON.parse(snapshot['bv.stats.p']).gold).toBe(250);
     }
   });
