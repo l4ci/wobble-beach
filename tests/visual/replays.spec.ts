@@ -5,6 +5,74 @@ import { ReplayStore } from '../../src/storage/replay-store';
 import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 import { waitForBuildBoot } from './wait-for-state';
+import { openReplayListFixture } from './replay-viewer-helpers';
+
+test('replay row confirmation hides browsing actions and restores them on cancel and reset @desktop @mobile', async ({ page }, info) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(preset => { for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value); }, PRESETS.player);
+  await page.addInitScript({ path: 'tests/visual/determinism.js' });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await waitForBuildBoot(page, info.timeout);
+  await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
+  await page.evaluate(() => window.__tick(1));
+  await openReplayListFixture(page);
+  const activate = async (selector: string) => {
+    if (info.project.name.includes('mobile')) await page.locator(selector).tap();
+    else await page.locator(selector).click();
+  };
+  const play = page.locator('[data-replay-open]'), share = page.locator('[data-replay-share]');
+  const idle = page.locator('#rp-del-0'), cancel = page.locator('#rp-del-0-cancel'), go = page.locator('#rp-del-0-go');
+  const assertLayout = async () => {
+    const layout = await page.locator('#replays-list article').evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      return [...row.querySelectorAll('button')].filter(button => button.getClientRects().length).map(button => {
+        const box = button.getBoundingClientRect();
+        return { contained: box.left >= bounds.left && box.right <= bounds.right,
+          textFits: button.scrollWidth <= button.clientWidth, x: box.x, y: box.y, right: box.right, bottom: box.bottom };
+      });
+    });
+    for (const [i, button] of layout.entries()) {
+      expect(button.contained).toBe(true); expect(button.textFits).toBe(true);
+      for (const other of layout.slice(i + 1)) {
+        expect(button.right <= other.x || other.right <= button.x || button.bottom <= other.y || other.bottom <= button.y).toBe(true);
+      }
+    }
+  };
+  const assertIdle = async () => {
+    await expect(play).toBeVisible(); await expect(share).toBeVisible(); await expect(idle).toBeVisible();
+    await expect(cancel).toBeHidden(); await expect(go).toBeHidden(); await expect(go).toBeDisabled();
+  };
+  await assertIdle();
+  await expect(idle).toHaveClass(/\bbtn\b/);
+  for (const property of ['padding', 'border-radius', 'border-width', 'font-size']) {
+    await expect(idle).toHaveCSS(property, await play.evaluate((button, prop) => getComputedStyle(button).getPropertyValue(prop), property));
+  }
+  await expect(idle).toHaveCSS('background-image', 'linear-gradient(rgb(255, 154, 138), rgb(234, 75, 54))');
+  await expect(idle).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await assertLayout();
+  await activate('#rp-del-0');
+  await expect(play).toBeHidden(); await expect(share).toBeHidden(); await expect(idle).toBeHidden();
+  await expect(cancel).toBeVisible(); await expect(go).toBeVisible();
+  await expect(cancel).toHaveClass(/\bbtn\b/); await expect(go).toHaveClass(/\bbtn\b/);
+  await expect(cancel).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(go).toHaveCSS('background-image', 'linear-gradient(rgb(255, 154, 138), rgb(234, 75, 54))');
+  await expect(go).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(go).toHaveText('Wirklich löschen (5)'); await expect(go).toBeDisabled();
+  await assertLayout();
+  await page.evaluate(() => window.__tick(241));
+  await expect(go).toHaveText('Wirklich löschen (1)'); await expect(go).toBeDisabled();
+  await page.evaluate(() => window.__tick(61));
+  await expect(go).toHaveText('Wirklich löschen'); await expect(go).toBeEnabled();
+  await assertLayout();
+  await activate('#rp-del-0-cancel'); await assertIdle();
+  await activate('#rp-del-0');
+  await expect(go).toHaveText('Wirklich löschen (5)'); await expect(go).toBeDisabled();
+  await activate('#m-replays-back'); await activate('#m-replays1'); await assertIdle();
+  // The reset must clear the old interval as well as restoring the visible controls.
+  await page.evaluate(() => window.__tick(301));
+  await expect(go).toBeDisabled();
+  expect(errors).toEqual([]);
+});
 
 test.use({ locale: 'de-DE' });
 
@@ -71,6 +139,13 @@ test('persisted replays open through the dock and survive reload with Back and E
   await expect(page.locator('#m-replays1')).toHaveAccessibleName('Replays');
   await activate('#m-replays1');
   await assertList();
+  // Opening one entry's confirmation leaves its neighbour's actions available.
+  await activate('#rp-del-0');
+  await expect(page.locator('[data-replay-open="newest"]')).toBeHidden();
+  await expect(page.locator('[data-replay-share="newest"]')).toBeHidden();
+  await expect(page.locator('[data-replay-open="oldest"]')).toBeVisible();
+  await expect(page.locator('[data-replay-share="oldest"]')).toBeVisible();
+  await activate('#rp-del-0-cancel');
   await activate('#m-replays-back');
   await expect(page.locator('#m-playbig')).toBeVisible();
   await activate('#m-replays1');
