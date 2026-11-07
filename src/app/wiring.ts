@@ -188,7 +188,7 @@ export function wire(): Wired {
     },
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
-    flashControlHint: humans => { controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(humans); },
+    flashControlHint: showControlHint,
   };
   // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
   const sinks: EffectSinks = {
@@ -239,7 +239,7 @@ export function wire(): Wired {
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
         if (settingsUi.matchStarted()) return;
-        menu.closeMenu(); controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(true); navigation?.changed(true); },
+        menu.closeMenu(); showControlHint(true); navigation?.changed(true); },
       changed: () => {
         if (!onlineStatus.el.hidden) onlineStatus.render();
         // Let an explicit lobby action publish its destination before automatic room/status replacement.
@@ -406,6 +406,8 @@ export function wire(): Wired {
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
+  /** Sets the touch layout from the current settings and flashes the hint; shared by the session and online start paths. */
+  function showControlHint(humans: boolean) { controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(humans); }
   const tiltHud = mountTiltHud(() => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
