@@ -173,6 +173,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
       url.username = ''; url.password = ''; url.search = ''; url.hash = '';
+      // Best effort: the status and body are never read. An older API that rejects the newer report shape (400) is the same no-op as 404, 429 or a network error.
       void requestDeadline(signal => globalThis.fetch(url.href, { method: 'POST', credentials: 'omit',
         referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body, signal }), 5000).catch(() => {});
     } catch { /* Reporting must never change the connection failure or the player's flow. */ }
