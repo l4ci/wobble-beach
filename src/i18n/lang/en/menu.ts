@@ -37,6 +37,7 @@ export const enMenu = {
   'menu.main.credits': 'Credits',
   'menu.main.settings': 'Settings',
   'menu.main.inventory': 'Inventory',
+  'menu.main.wardrobe': 'Wardrobe',
   'menu.main.inventoryLockedTitle': 'Inventory: create a profile first',
   'menu.main.inventoryLockedToast': 'Inventory: create a profile first.',
   'menu.main.replays': 'Replays',

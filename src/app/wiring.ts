@@ -266,6 +266,7 @@ export function wire(): Wired {
     menuBrand?.show(id);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
+    menu.syncButton();   // the X names what it does on the screen now visible
     navigation?.schedule();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
@@ -463,9 +464,9 @@ export function wire(): Wired {
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },
-    onboardingColor: () => onboarding.previewColor,
+    onboardingColor: () => onboarding.previewColor, menuColorPreview: () => inventory.previewColor,
     menuBallPreview: () => inventory.previewBall, menuBallPlacement: menuSceneLayout.ball,
-    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
+    app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); menu.syncButton(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

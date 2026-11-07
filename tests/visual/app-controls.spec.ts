@@ -23,7 +23,7 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
   await boot(page);
   const gear = page.locator('#settings-button');
   await expect(gear).toHaveCount(1);
-  await expect(page.locator('#m-settings1, #m-settings2, #p-settings')).toHaveCount(0);
+  await expect(page.locator('#m-settings1, #m-settings2')).toHaveCount(0);
   await expect(gear).toHaveAccessibleName(/Einstellungen|Settings/);
   const home = await gearBounds(page);
   for (const key of ['Enter', 'Space']) {
@@ -52,7 +52,7 @@ test('shared settings native touch stays in visible viewport and leaves the scen
   await boot(page);
   const gear = page.locator('#settings-button');
   await expect(gear).toHaveCount(1);
-  await expect(page.locator('#m-settings1, #m-settings2, #p-settings')).toHaveCount(0);
+  await expect(page.locator('#m-settings1, #m-settings2')).toHaveCount(0);
   for (const size of [{ width: 393, height: 720 }, { width: 720, height: 393 }]) {
     await page.setViewportSize(size);
     const box = await gearBounds(page);
@@ -89,11 +89,10 @@ test('shared settings reserves the corner beside setup and pause titles in short
   await page.click('[data-quick="bot"]'); await finishAnimations(page);
   await titleClear(page, '#m-vs');
   await page.click('#m-play');
-  const gear = await gearBounds(page), menu = (await page.locator('#menubtn').boundingBox())!;
+  // In a match the toolbar is the single menu button; the cog moved into the pause list.
+  await expect(page.locator('#settings-button')).toBeHidden();
+  const menu = (await page.locator('#menubtn').boundingBox())!;
   expect(menu.width).toBeGreaterThanOrEqual(44); expect(menu.height).toBeGreaterThanOrEqual(44);
-  expect(gear.x - menu.x - menu.width).toBe(8);
-  const gapOwnsInput = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('#app-controls'), { x: menu.x + menu.width + 4, y: menu.y + 22 });
-  expect(gapOwnsInput).toBe(false);
   await page.click('#menubtn'); await finishAnimations(page);
   await titleClear(page, '#m-pause .pausehead');
 });

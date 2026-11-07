@@ -1,4 +1,5 @@
 import { KEYS } from './keys';
+import { BALL_EQUIPMENT_VERSION } from '../config/balls';
 import { decodeProfiles } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import type { SyncDoc } from './sync-protocol';
@@ -98,6 +99,6 @@ export function validateDoc(d: SyncDoc): SyncDoc | null {
 
 /** Current wire writes cannot act as historical entitlement grants. Tombstones and non-profile docs retain their rules. */
 export function validateCurrentDoc(d: SyncDoc): SyncDoc | null {
-  if (d?.key?.startsWith('profile:') && d.body !== null && (!isRecord(d.body) || d.body.ballEquipmentVersion !== 1)) return null;
+  if (d?.key?.startsWith('profile:') && d.body !== null && (!isRecord(d.body) || d.body.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION)) return null;
   return validateDoc(d);
 }

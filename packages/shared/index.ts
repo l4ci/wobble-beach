@@ -8,7 +8,7 @@ export { newProfileStats } from '../../src/profile/model';
 export type { DocKey, SyncDoc, PushResult } from '../../src/storage/sync-protocol';
 export { wins, validateDoc, validateCurrentDoc, toDocs, fromDocs } from '../../src/storage/sync-docs';
 export type { ClientMsg, ServerMsg, SignalMsg, SignalLang, SignalPayload, SignalRole, SignalErrorCode } from '../../src/net/signal-protocol';
-export { RECONNECT_MS } from '../../src/config/net';
+export { RECONNECT_MS, SAVE_ROUTE_PREFIX } from '../../src/config/net';
 export { parseClientMsg, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, SIGNAL_MAX_BYTES } from '../../src/net/signal-protocol';
 export type { ConnectFailureReport } from '../../src/net/connect-failure-protocol';
 export { isConnectFailureReport } from '../../src/net/connect-failure-protocol';

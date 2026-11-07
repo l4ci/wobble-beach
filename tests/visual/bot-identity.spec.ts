@@ -76,7 +76,7 @@ for (const mode of ['bot', 'bots'] as const) {
     expect(await looks()).toEqual(initial);
     await page.click('#p-resume');
     await page.keyboard.press('Escape');
-    await page.click('#settings-button');
+    await page.click('#p-settings');
     await page.locator('#c-purist .chip').nth(1).click();
     for (const bot of (await looks()).filter(b => b.name !== null)) {
       expect(bot.skin).toEqual({ id: 'bumps', parts: [] });

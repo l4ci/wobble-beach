@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_NAMES } from '../../../src/data/colors';
+import { COLOR_NAMES, FREE_COLORS } from '../../../src/data/colors';
 import { seededRng } from '../../../src/sim/rng';
 import type { MatchStats } from '../../../src/sim/types';
 import { nextMatch as peekMatch, podium } from '../../../src/tournament/bracket';
@@ -70,17 +70,17 @@ describe('tournament run', () => {
     const t = lobby(4);
     startRun(t, seededRng(1));
     const cur = nextMatch(t)!;
-    expect(matchParams(t, seededRng(9))).toEqual({ colors: [cur.a.color, cur.b.color], devices: [cur.a.device, cur.b.device] });
+    expect(matchParams(t, seededRng(9), () => COLOR_NAMES)).toEqual({ colors: [cur.a.color, cur.b.color], devices: [cur.a.device, cur.b.device] });
   });
 
   it('matchParams rerolls two different colours when players outnumber colours, and writes them back', () => {
     const t = lobby(COLOR_NAMES.length + 1);
     startRun(t, seededRng(1));
     const cur = nextMatch(t)!;
-    const p = matchParams(t, seededRng(4));
+    const p = matchParams(t, seededRng(4), () => COLOR_NAMES);
     expect(p.colors[0]).not.toBe(p.colors[1]);
     expect([cur.a.color, cur.b.color]).toEqual(p.colors);
-    expect(matchParams(t, seededRng(4))).toEqual(p);   // same seed, same colours
+    expect(matchParams(t, seededRng(4), () => COLOR_NAMES)).toEqual(p);   // same seed, same colours
   });
 
   it('plays a 4-player tournament: results, next match, rematch', () => {
@@ -104,5 +104,16 @@ describe('tournament run', () => {
     expect(t.lastResult).toBeNull();
     expect(t.players.every(p => p.stats.games === 0)).toBe(true);
     expect(nextMatch(t)).not.toBeNull();
+  });
+
+  it('matchParams draws both sides from the free five, distinct, with a fixed rng', () => {
+    const t = lobby(6);
+    t.players.forEach(p => { p.color = 'Rot'; });
+    startRun(t, seededRng(1));
+    nextMatch(t);
+    const p = matchParams(t, { next: () => 0.5 }, () => FREE_COLORS);
+    expect(p.colors).toEqual(['Grün', 'Gelb']);
+    expect(t.cur!.a.color).toBe('Grün');
+    expect(t.cur!.b.color).toBe('Gelb');
   });
 });

@@ -7,8 +7,9 @@ import type { ScreenHandle } from '../ui/screens/types';
 import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
 import type { Menu } from './menu';
 import { createSettingsNavigation } from './settings-navigation';
+import { inMatch } from './in-match';
 
-const TOOLBAR_SCREENS: readonly string[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause'];
+const TOOLBAR_SCREENS: readonly string[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
 const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote', 'reconnecting'];
 
 interface SettingsUiDeps {
@@ -91,7 +92,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
   let pauseBannerHeight = '';
   function update(): void {
     const id = d.router.visible(), containerVisible = menuVisible();
-    const visible = !!s.profile && (tourVisible() || (containerVisible ? TOOLBAR_SCREENS.includes(id ?? '') : !['menu', 'tourney'].includes(s.match.phase)));
+    const visible = !!s.profile && !inMatch(s.match.phase) && (tourVisible() || (containerVisible ? TOOLBAR_SCREENS.includes(id ?? '') : !['menu', 'tourney'].includes(s.match.phase)));
     const disabled = s.mode === 'online' && s.online.phase !== 'idle' && s.online.phase !== 'ended'
       && (s.online.phase === 'reconnecting' || !!s.online.control?.locked);
     d.controls.update({ visible, disabled, disabledReason: disabled ? t('online.status.connecting') : undefined });

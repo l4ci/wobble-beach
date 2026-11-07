@@ -143,7 +143,7 @@ test.describe('tournament permission', () => {
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await page.click('#t-start');
     if (stage === 'paused') {
-      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#settings-button');
+      await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-settings');
       return page.locator('#c-settings-dev1');
     }
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-players > .slot').first().locator(':scope > .chips').last();
@@ -204,7 +204,7 @@ test.describe('tournament permission', () => {
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await page.fill('#ob-name', 'Solo input'); await page.click('#ob-go');
     await page.click('#m-playbig'); await page.locator('.modebtn[data-mode="bot"]').click();
-    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#settings-button');
+    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-settings');
     await tilt(page, 'c-devs').click();
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await page.click('#m-settings-back'); await page.click('#p-resume'); await answer(page, 'granted');

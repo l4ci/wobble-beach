@@ -13,7 +13,7 @@ export interface AppControlsState {
 export function mountAppControls(root: HTMLElement, ctx: UiContext) {
   root.insertAdjacentHTML('beforeend', `<div id="app-controls">
     <button id="settings-button" type="button" hidden data-i18n-aria-label="menu.main.settings">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 3-.6 2.2-2 .9-2-.8-2 3.4 1.6 1.5-.2 2.3-1.6 1.4 2 3.5 2.1-.7 1.9 1L10 21h4l.6-2.3 2-1 2 .8 2-3.5-1.6-1.4-.2-2.3 1.6-1.5-2-3.4-2 .8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="#ffd21f" d="m10 3-.6 2.2-2 .9-2-.8-2 3.4 1.6 1.5-.2 2.3-1.6 1.4 2 3.5 2.1-.7 1.9 1L10 21h4l.6-2.3 2-1 2 .8 2-3.5-1.6-1.4-.2-2.3 1.6-1.5-2-3.4-2 .8-2-.9L14 3z"/><circle fill="currentColor" cx="12" cy="12" r="3"/></svg>
     </button>
     <span id="settings-unavailable" role="status"></span>
   </div>`);

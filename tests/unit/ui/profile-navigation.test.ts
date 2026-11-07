@@ -7,7 +7,6 @@ import { toast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
 vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
-vi.mock('../../../src/ui/components/color-options', () => ({ colorOptions: () => [] }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
@@ -22,7 +21,7 @@ function setup() {
     };
   }
   const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (id.startsWith('pf-reset')) throw new Error('removed profile reset control'); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  const get = (id: string) => { if (id.startsWith('pf-reset') || id === 'pf-color') throw new Error(`removed profile control: ${id}`); if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
   const document = { getElementById: get, querySelectorAll: () => [], activeElement: null as unknown };
   vi.stubGlobal('document', document);
   vi.stubGlobal('window', { addEventListener() {} });

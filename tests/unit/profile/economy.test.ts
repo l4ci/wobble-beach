@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afkAward, awardFor, gameAwards, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
+import { afkAward, awardFor, gameAwards, setExtraFor, levelFor, levelProgress, levelSegments, thresholdFor, tournamentAward, tournamentAwards } from '../../../src/profile/economy';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import { nextMatch, recordResult, startRun } from '../../../src/tournament/run';
@@ -8,24 +8,24 @@ const noSmash: [number, number] = [0, 0];
 
 describe('awardFor', () => {
   it('bot Mittel win 15:9 pays 30 gold and 110 xp', () => {
-    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: noSmash, mode: 'bot', target: 15, botLevel: 1 })).toMatchObject({ gold: 30, xp: 110 });
+    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: noSmash, mode: 'bot', target: 15, pointsToWin: 15, botLevel: 1 })).toMatchObject({ gold: 30, xp: 110 });
   });
   it('bot Leicht loss 9:15 with 2 smashes pays 5 gold and 31 xp', () => {
-    expect(awardFor({ winner: 1, side: 0, sets: [0, 1], setScores: [[9, 15]], smashes: [2, 0], mode: 'bot', target: 15, botLevel: 0 })).toMatchObject({ gold: 5, xp: 31 });
+    expect(awardFor({ winner: 1, side: 0, sets: [0, 1], setScores: [[9, 15]], smashes: [2, 0], mode: 'bot', target: 15, pointsToWin: 15, botLevel: 0 })).toMatchObject({ gold: 5, xp: 31 });
   });
   it('bot Schwer scales by 1.5', () => {
-    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 0]], smashes: noSmash, mode: 'bot', target: 15, botLevel: 2 })).toMatchObject({ gold: 45, xp: 165 });
+    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 0]], smashes: noSmash, mode: 'bot', target: 15, pointsToWin: 15, botLevel: 2 })).toMatchObject({ gold: 45, xp: 165 });
   });
   it('2p pays factor 1 to both sides, gold to both sides', () => {
-    const r = { winner: 1 as const, sets: [0, 1] as [number, number], setScores: [[10, 15]] as [number, number][], smashes: noSmash, mode: '2p' as const, target: 15, botLevel: 2 };
+    const r = { winner: 1 as const, sets: [0, 1] as [number, number], setScores: [[10, 15]] as [number, number][], smashes: noSmash, mode: '2p' as const, target: 15, pointsToWin: 15, botLevel: 2 };
     expect(awardFor({ ...r, side: 0 })).toMatchObject({ gold: 10, xp: 60 });
     expect(awardFor({ ...r, side: 1 })).toMatchObject({ gold: 30, xp: 110 });
   });
   it('bot vs bot pays nothing', () => {
-    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 3]], smashes: [4, 0], mode: 'bots', target: 15, botLevel: 1 })).toEqual({ gold: 0, xp: 0 });
+    expect(awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 3]], smashes: [4, 0], mode: 'bots', target: 15, pointsToWin: 15, botLevel: 1 })).toEqual({ gold: 0, xp: 0 });
   });
   it('rounds to whole numbers', () => {
-    const a = awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[11, 0]], smashes: [1, 0], mode: 'bot', target: 15, botLevel: 0 });
+    const a = awardFor({ winner: 0, side: 0, sets: [1, 0], setScores: [[11, 0]], smashes: [1, 0], mode: 'bot', target: 15, pointsToWin: 15, botLevel: 0 });
     expect(Number.isInteger(a.gold) && Number.isInteger(a.xp)).toBe(true);
   });
 });
@@ -50,7 +50,7 @@ describe('levelFor', () => {
 });
 
 describe('gameAwards', () => {
-  const r = { winner: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 9]] as [number, number][], smashes: [0, 0] as [number, number], mode: '2p' as const, target: 15, botLevel: 1 };
+  const r = { winner: 0 as const, sets: [1, 0] as [number, number], setScores: [[15, 9]] as [number, number][], smashes: [0, 0] as [number, number], mode: '2p' as const, target: 15, pointsToWin: 15, botLevel: 1 };
   it('coop with two profiles: both get xp, both get gold', () => {
     expect(gameAwards(r, [true, true])).toMatchObject([{ gold: 30, xp: 110 }, { gold: 9, xp: 58 }]);
   });
@@ -108,7 +108,7 @@ describe('levelSegments (#73 AC-4: ein Eintrag je durchlaufenem Level)', () => {
 
 // XP-Kurve (#107) und Punktegold (#432)
 type G = Parameters<typeof awardFor>[0];
-const g = (o: Partial<G>): G => ({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: [0, 0], mode: 'bot', target: 15, botLevel: 1, ...o });
+const g = (o: Partial<G>): G => ({ winner: 0, side: 0, sets: [1, 0], setScores: [[15, 9]], smashes: [0, 0], mode: 'bot', target: 15, pointsToWin: 15, botLevel: 1, ...o });
 
 describe('erstes Match eines frischen Profils (#107)', () => {
   const xp = (o: Partial<G>) => awardFor(g(o)).xp;
@@ -151,7 +151,7 @@ describe('points gold (#432)', () => {
     { name: 'Bo3 sweep', result: { sets: [2, 0], setScores: [[15, 8], [15, 11]] }, expected: [50, 19] },
     { name: 'Bo3 close', result: { sets: [2, 1], setScores: [[15, 10], [10, 15], [15, 12]] }, expected: [60, 42] },
     { name: 'Bo5 close', result: { sets: [3, 2], setScores: [[15, 10], [10, 15], [15, 12], [10, 15], [15, 13]] }, expected: [90, 75] },
-    { name: 'Turbo', result: { target: 10, setScores: [[10, 7]] }, expected: [25, 7] },
+    { name: 'Turbo', result: { target: 10, pointsToWin: 10, setScores: [[10, 7]] }, expected: [23, 7] },
     { name: 'easy', result: { botLevel: 0, setScores: [[15, 10]] }, expected: [15, 5] },
     { name: 'hard', result: { botLevel: 2, setScores: [[15, 10]] }, expected: [45, 15] },
     { name: 'round after factor', result: { botLevel: 0, setScores: [[15, 9]] }, expected: [15, 5] },
@@ -178,7 +178,7 @@ describe('points gold (#432)', () => {
 });
 
 describe('afkAward (282)', () => {
-  const base = { target: 15, setsToWin: 2, smashes: [2, 1] as [number, number] };
+  const base = { target: 15, pointsToWin: 15, setsToWin: 2, smashes: [2, 1] as [number, number] };
   it('8-3 before any completed set: 20 gold floor for the winner, XP from the open-set points', () => {
     const r = { ...base, winner: 0 as const, sets: [0, 0] as [number, number], setScores: [] as [number, number][], score: [8, 3] as [number, number] };
     expect(afkAward({ ...r, side: 0 })).toEqual({ gold: 20, xp: 8 * 2 + 2 * 2 + 40 + 40 });
@@ -194,5 +194,19 @@ describe('afkAward (282)', () => {
     expect(afkAward({ ...big, side: 0, sets: [2, 0] })).toMatchObject({ gold: 15 + 15 + 10 + 10 });
     expect(afkAward({ ...big, side: 0, sets: [2, 0], setsToWin: 3 })).toMatchObject({ gold: 40 });
     expect(afkAward({ ...big, side: 0, sets: [2, 0], setsToWin: 3, winner: 0 }).goldGame).toBe(0);
+  });
+});
+
+describe('set extra by points target', () => {
+  it.each([[5, 1], [10, 3], [15, 5], [21, 8], [25, 10]])('target %i pays %i per set', (target, extra) => {
+    expect(setExtraFor(target)).toBe(extra);
+  });
+  it('an unknown target pays the default 5', () => {
+    expect(setExtraFor(7)).toBe(5);
+  });
+  it('custom bot match awards with bot factor', () => {
+    const r = { winner: 0 as const, side: 0 as const, sets: [2, 0] as [number, number], setScores: [[5, 2], [5, 3]] as [number, number][], smashes: noSmash, mode: 'bot' as const, target: 15, pointsToWin: 5, botLevel: 2 };
+    // gold: (5 + 5 points + 2 sets * 1 + 10 win) * 1.5 = 33; xp: (10 points * 2 + 40 game + 40 win) * 1.5 = 150
+    expect(awardFor(r)).toMatchObject({ gold: 33, xp: 150, goldPoints: 10, goldSets: 2, goldGame: 10 });
   });
 });

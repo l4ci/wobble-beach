@@ -11,8 +11,8 @@ import { repositoryContract } from './repository-contract';
 
 const gid = () => 'id1';
 const profile = (id: string, name = id): Profile => ({
-  id, name, color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
-  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
+  id, name, color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 2, country: 'DE',
+  skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'plain', 'cap', 'ball:white'],
 });
 const mapKv = (m = new Map<string, string>()): KeyValueStore & { m: Map<string, string> } =>
   ({ m, get: k => m.get(k) ?? null, set: (k, v) => { m.set(k, v); }, remove: k => { m.delete(k); } });
@@ -758,10 +758,29 @@ describe('SyncingRepository profiles and stats', () => {
     fail.get = k => k === 'bv.identities';
     await repo.flush();
     expect(transport.server.get('profile:a')!.body).toEqual({
-      id: 'a', name: 'a', color: 'Orange', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE',
-      skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'],
+      id: 'a', name: 'a', color: 'Orange', ball: 'ball:white', ballEquipmentVersion: 2, country: 'DE',
+      skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'plain', 'cap', 'ball:white'],
     });
     expect(dirty()).toEqual(['profile:a']);
+  });
+
+  it('re-projects a pending version 1 profile on load through the guarded path, keeping other dirty keys and the cursor', async () => {
+    const v1 = { id: 'a', name: 'a', color: 'Gold', ball: 'ball:white', ballEquipmentVersion: 1, country: 'DE', device: 'auto', skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'plain', 'cap', 'ball:white'] };
+    const meta = mapKv(new Map<string, string>([
+      ['bv.identities', JSON.stringify([v1])],
+      ['bv.sync', JSON.stringify({ seeded: true, cursor: 19, keys: ['profile:a', 'streak:2'], stamps: { 'profile:a': { t: 7, h: 'pre-upgrade', pending: true, prev: 6 } } })],
+    ]));
+    const { repo } = setup({ meta });
+    const { profiles } = await repo.loadProfiles();
+    expect(profiles[0]).toMatchObject({ ballEquipmentVersion: 2, color: 'Gold' });
+    expect(profiles[0].inventory).toEqual(expect.arrayContaining(['color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'color:Gold']));
+    expect(JSON.parse(meta.m.get('bv.identities')!)[0]).toMatchObject({ ballEquipmentVersion: 2 });
+    const outbox = JSON.parse(meta.m.get('bv.sync')!);
+    expect(outbox.cursor).toBe(19);
+    expect(outbox.seeded).toBe(true);
+    expect(outbox.keys).toEqual(expect.arrayContaining(['profile:a', 'streak:2']));
+    expect(outbox.stamps['profile:a'].t).toBeGreaterThan(7);
+    expect(outbox.stamps['profile:a'].h).not.toBe('pre-upgrade');
   });
 
   it('unparseable bv.identities skips profile keys without a tombstone', async () => {

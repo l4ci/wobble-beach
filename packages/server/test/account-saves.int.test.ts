@@ -19,7 +19,7 @@ describe('223 postgres account revision CAS',()=>{
   await app.inject({method:'POST',url:'/account/login',headers:{origin:'https://wobble-beach.gg'},payload:{email:'p@example.com'}});
   const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin:'https://wobble-beach.gg','x-wobble-confirm':'1'},payload:{token}});
   await store.createDevice(hash('device'));
-  const response=await app.inject({method:'POST',url:'/v2/account/saves/select',headers:{origin:'https://wobble-beach.gg',cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken,authorization:'Bearer device'},payload:{local:[],accountRevision:7,deviceRevision:0,choice:'local'}});
+  const response=await app.inject({method:'POST',url:'/v3/account/saves/select',headers:{origin:'https://wobble-beach.gg',cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken,authorization:'Bearer device'},payload:{local:[],accountRevision:7,deviceRevision:0,choice:'local'}});
   expect(response.statusCode).toBe(409);await app.close();
  });
 });

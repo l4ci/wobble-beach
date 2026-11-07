@@ -80,10 +80,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
     const s = getComputedStyle(el), ring = el.querySelector('.lvring')!;
     return { radius: parseFloat(s.borderRadius), padding: parseFloat(s.paddingTop), inner: ring.getBoundingClientRect().height / 2 };
   });
-  const chips = await page.locator('#pf-color .chip').evaluateAll(els => els.map(el => ({ width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height })));
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
-  expect(chips.length).toBeGreaterThan(0);
-  for (const chip of chips) { expect.soft(chip.width).toBeGreaterThanOrEqual(44); expect.soft(chip.height).toBeGreaterThanOrEqual(44); }
   await page.click('#pf-back');
   const quick = await page.locator('.sub button').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   for (const height of quick) expect.soft(height).toBeGreaterThanOrEqual(44);

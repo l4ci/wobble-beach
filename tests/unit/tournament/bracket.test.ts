@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_NAMES } from '../../../src/data/colors';
+import { COLOR_NAMES, FREE_COLORS, type ColorName } from '../../../src/data/colors';
 import { seededRng } from '../../../src/sim/rng';
 import { buildBracket, dedupeTourColors, isEliminated, nextMatch, podium, resolveBracket, roundName, tourRandomColors } from '../../../src/tournament/bracket';
 import { newPlayerStats, newTournament } from '../../../src/tournament/model';
 import type { Match, TourFormat, Tournament } from '../../../src/tournament/model';
-import { nextMatch as beginMatch, recordResult } from '../../../src/tournament/run';
+import { matchParams, nextMatch as beginMatch, recordResult } from '../../../src/tournament/run';
 import type { MatchStats } from '../../../src/sim/types';
 
 const COLS = ['Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß'] as const;
@@ -106,7 +106,6 @@ describe('resolve / next / record', () => {
     const m1 = play(t);
     const final = t.rounds[1][0];
     expect([final.a, final.b]).toContain(m1.winner);
-    resolveBracket(t);
     expect([final.a, final.b].filter(x => x === undefined)).toHaveLength(1);
   });
   it('nextMatch returns null when finished', () => {
@@ -200,13 +199,49 @@ describe('colors', () => {
     const t = make(3, 'single');
     t.players.forEach(p => { p.color = 'Blau'; });
     t.players[2].profileId = 'x';
-    dedupeTourColors(t.players);
+    dedupeTourColors(t.players, () => COLOR_NAMES);
     expect(new Set(t.players.map(p => p.color)).size).toBe(3);
     expect(t.players[2].color).toBe('Blau');
   });
-  it('random colors only when players exceed palette', () => {
-    const n = COLOR_NAMES.length;
-    expect(tourRandomColors(make(n, 'single').players)).toBe(false);
-    expect(tourRandomColors(make(n + 1, 'single').players)).toBe(true);
+  it('random colors only when some entrant has no unique colour', () => {
+    const all = () => COLOR_NAMES;
+    const named = (n: number) => { const t = make(n, 'single'); t.players.forEach((p, i) => { p.color = COLOR_NAMES[i % COLOR_NAMES.length]; }); return t.players; };
+    expect(tourRandomColors(named(COLOR_NAMES.length), all)).toBe(false);
+    expect(tourRandomColors(named(COLOR_NAMES.length + 1), all)).toBe(true);
+  });
+});
+
+describe('pool', () => {
+  const free = () => FREE_COLORS;
+  const players = (n: number, colors: ColorName[]) => { const t = make(n, 'single'); t.players.forEach((p, i) => { p.color = colors[i]; }); return t.players; };
+
+  it('six free-only entrants: five get distinct free colours, the sixth needs per-match draws', () => {
+    const ps = players(6, ['Rot', 'Rot', 'Rot', 'Rot', 'Rot', 'Rot']);
+    dedupeTourColors(ps, free);
+    expect(ps.slice(0, 5).map(p => p.color)).toEqual(['Rot', 'Blau', 'Grün', 'Gelb', 'Orange']);
+    expect(ps[5].color).toBe('Rot');
+    expect(tourRandomColors(ps, free)).toBe(true);
+  });
+  it('an entrant with one extra owned colour keeps it', () => {
+    const poolOf = (p: { name: string }) => p.name === 'P0' ? [...FREE_COLORS, 'Gold' as ColorName] : FREE_COLORS;
+    const ps = players(2, ['Gold', 'Rot']);
+    dedupeTourColors(ps, poolOf);
+    expect(ps.map(p => p.color)).toEqual(['Gold', 'Rot']);
+    expect(tourRandomColors(ps, poolOf)).toBe(false);
+  });
+  it('a detached entrant (host pool, free five) loses a paid colour it held', () => {
+    const ps = players(2, ['Gold', 'Rot']);
+    dedupeTourColors(ps, free);
+    expect(ps.map(p => p.color)).toEqual(['Rot', 'Blau']);
+  });
+  it('an entrant whose pool shrinks before a later match is drawn inside the new pool', () => {
+    const t = make(2, 'single');
+    t.players[0].color = 'Gold'; t.players[1].color = 'Pink';
+    const m = beginMatch(t)!;
+    const rng = { next: () => 0.99 };
+    const params = matchParams(t, rng, free);
+    expect(params.colors).toEqual(['Orange', 'Gelb']);
+    expect(m.a.color).toBe('Orange');
+    expect(m.b.color).toBe('Gelb');
   });
 });

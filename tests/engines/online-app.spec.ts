@@ -61,7 +61,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await page.reload();
   await shown(page, '#m-onboard');
   await page.fill('#ob-name', name);
-  await page.locator('#ob-color .chip').nth(nth).click();
+  await page.locator('#ob-color .chip').nth(nth).click();   // onboarding offers the five free colours only: nth 0..4
   await page.click('#ob-go');
   await shown(page, '#m-step1');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
@@ -122,6 +122,11 @@ test.describe('online duel in the app', () => {
     const stats = JSON.parse(localStorage.getItem(`bv.stats.${id}`) ?? '{}') as Record<string, number>;
     return { games: stats.games ?? 0, wins: stats.wins ?? 0, losses: stats.losses ?? 0, xp: stats.xp ?? 0, gold: stats.gold ?? 0 };
   });
+  // In a match the cog is hidden: pause (Escape) if the pause list is not up, then open Settings from it.
+  async function openSettingsFromPause(page: Page): Promise<void> {
+    if (!(await page.locator('#m-pause').isVisible())) await page.keyboard.press('Escape');
+    await page.click('#p-settings');
+  }
   async function pauseMatch(browser: Browser, kind: 'code' | 'quick', build: Build = 'dist'): Promise<[Side, Side]> {
     // Install before navigation: timers, rAF and performance share one origin from boot.
     const a = await openApp(browser, 'Anna', 0, {}, build, installPauseClock);
@@ -302,11 +307,11 @@ test.describe('online duel in the app', () => {
   test('272 Settings on both peers releases only the local pause and preserves confirmed state', async ({ browser }) => {
     const [a, b] = await runningMatch(browser, true);
     const before = await Promise.all([a.page, b.page].map(storedResult));
-    await a.page.click('#settings-button');
+    await openSettingsFromPause(a.page);
     await shown(a.page, '#m-settings');
     await expect.poll(() => phase(b.page)).toBe('paused-remote');
     // Opening from an opponent's pause must acquire this peer's own pause intent.
-    await b.page.click('#settings-button');
+    await openSettingsFromPause(b.page);
     await advanceBoth([a.page, b.page], 32, 16);
     for (const p of [a.page, b.page]) {
       await shown(p, '#m-settings');
@@ -361,7 +366,7 @@ test.describe('online duel in the app', () => {
           const canvas = document.querySelector<HTMLCanvasElement>('#c')!.getBoundingClientRect();
           return [body, canvas].every(r => Math.abs(r.width - width) < 1 && Math.abs(r.height - height) < 1);
         }, { width: w, height: h })))).every(Boolean));
-      await a.page.click('#settings-button');
+      await openSettingsFromPause(a.page);
       await shown(a.page, '#m-settings');
       await a.page.click('#m-settings-back');
       await shown(a.page, '#m-pause');
@@ -371,7 +376,7 @@ test.describe('online duel in the app', () => {
       for (const p of [a.page, b.page]) {
         await expect.poll(async () => (await noteClearOfPauseMenu(p)).clear, { message: 'one paused' }).toBe(true);
       }
-      await b.page.click('#settings-button');
+      await openSettingsFromPause(b.page);
       await shown(b.page, '#m-settings');
       await b.page.click('#m-settings-back');
       await shown(b.page, '#m-pause');
@@ -400,7 +405,7 @@ test.describe('online duel in the app', () => {
   test('272 Settings reopen consumes the normal deadline and timeout dismisses the editor exactly once', async ({ browser }) => {
     const [a, b] = await pauseMatch(browser, 'code');
     const before = await Promise.all([a.page, b.page].map(storedResult));
-    await b.page.click('#settings-button');
+    await openSettingsFromPause(b.page);
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     await settlePeerDelivery([a.page, b.page]);
@@ -409,14 +414,14 @@ test.describe('online duel in the app', () => {
     await expect(b.page.locator('#op-note')).toContainText(/Dein Pausenkonto: 2[45] s/);
     await b.page.click('#m-settings-back');
     await shown(b.page, '#m-pause');
-    await b.page.click('#settings-button');
+    await b.page.click('#p-settings');
     await shown(b.page, '#m-settings');
     // A duplicate activation cannot capture Settings as its own return destination.
-    await b.page.locator('#settings-button').evaluate(button => (button as HTMLButtonElement).click());
+    await b.page.locator('#p-settings').evaluate(button => (button as HTMLButtonElement).click());
     await b.page.click('#m-settings-back');
     await shown(b.page, '#m-pause');
     await expect.poll(() => phase(b.page)).toBe('paused-local');
-    await b.page.click('#settings-button');
+    await b.page.click('#p-settings');
     await shown(b.page, '#m-settings');
     await advanceBoth([a.page, b.page], 10_100);
     for (const p of [a.page, b.page]) {
@@ -439,7 +444,7 @@ test.describe('online duel in the app', () => {
     expect(room).not.toBeNull();
     for (const p of [a.page, b.page]) await p.evaluate(() => window.__wbDebug!.setScore([1, 0]));
     const before = await Promise.all([a.page, b.page].map(storedResult));
-    await b.page.click('#settings-button');
+    await openSettingsFromPause(b.page);
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
     await b.page.evaluate(() => { location.hash = 'account-token=pending-link'; });
@@ -589,7 +594,7 @@ test.describe('online duel in the app', () => {
   });
 
   test('a code nobody has, a full room, another build', async ({ browser }) => {
-    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 5);
+    const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 4);
 
     await openLobby(b.page);
     await b.page.fill('#ol-code', 'ZZZZ');
@@ -676,28 +681,30 @@ test.describe('online duel in the app', () => {
     const a = await openApp(browser, 'Custom Host', 0), b = await openApp(browser, 'Custom Guest', 3);
     await pair(a, b, async page => {
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-      await expect(page.locator('#ol-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
+      await expect(page.locator('#ol-rewards')).toHaveCount(0);
       await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
       await page.locator('#ol-rules .chip').first().click();
       await page.locator('#ol-rules .chip').last().click();
       await expect(page.locator('#ol-custom .row').nth(2).locator('.on')).toHaveText('bis 5');
     });
-    for (const p of [a.page, b.page]) await expect(p.locator('#os-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
+    for (const p of [a.page, b.page]) await expect(p.locator('#os-rewards')).toHaveCount(0);
     await a.page.click('#os-start');
     keepActive([a.page, b.page]);
     for (let round = 1; round <= 2; round++) {
       // Play real rallies to the custom five-point target: no score injection or mocked recorder.
       for (const p of [a.page, b.page]) {
         await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
-        await expect(p.locator('#oe-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
-        await expect(p.locator('.award')).toHaveCount(0);
-        await expect.poll(() => storedResult(p)).toMatchObject({ games: round, xp: 0, gold: 0 });
+        await expect(p.locator('#oe-rewards')).toHaveCount(0);
+        await expect(p.locator('.award').first()).toBeVisible();
+        const paid = await storedResult(p);
+        expect(paid.games).toBe(round);
+        expect(paid.xp).toBeGreaterThan(0);
         const world = await p.evaluate(() => window.__wbDebug!.online.world());
         expect(Math.max(...world.score)).toBe(5);
         // Reopening the menu and returning to results must not record or pay again.
         await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
-        expect(await storedResult(p)).toMatchObject({ games: round, xp: 0, gold: 0 });
+        expect(await storedResult(p)).toEqual(paid);
       }
       const [host, guest] = await Promise.all([storedResult(a.page), storedResult(b.page)]);
       expect([host.wins + guest.wins, host.losses + guest.losses]).toEqual([round, round]);
@@ -706,12 +713,13 @@ test.describe('online duel in the app', () => {
         for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
       }
     }
+    const finalPaid = await Promise.all([a.page, b.page].map(storedResult));
     await a.page.evaluate(() => window.__wbDebug!.online.dropLink());
-    for (const p of [a.page, b.page]) {
+    for (const [i, p] of [a.page, b.page].entries()) {
       await expect(p.locator('#oe-newroom')).toBeVisible();
       await p.click('#oe-leave');
       await p.reload(); // persisted balances remain unchanged after leaving/reloading
-      expect(await storedResult(p)).toMatchObject({ games: 2, xp: 0, gold: 0 });
+      expect(await storedResult(p)).toEqual(finalPaid[i]);
     }
     expect([...a.errors, ...b.errors]).toEqual([]);
   });
@@ -851,7 +859,7 @@ test.describe('online duel in the app', () => {
     const [a, b] = await runningMatch(browser);
     await b.page.keyboard.press('Escape');
     await shown(b.page, '#m-pause');
-    await b.page.click('#settings-button');
+    await b.page.click('#p-settings');
     await shown(b.page, '#m-settings');
     await expect.poll(() => phase(b.page)).toBe('paused-local');
     await expect.poll(() => phase(a.page)).toBe('paused-remote');
@@ -1369,7 +1377,7 @@ test('URL navigation keeps code rooms through kickoff and pause, then clears the
   await a.page.click('#navigation-stay');
   await expect(a.page).toHaveURL(/#\/match\/online\/pause$/);
   await expect.poll(() => phase(a.page)).toBe('paused-local');
-  await a.page.click('#settings-button');
+  await a.page.click('#p-settings');
   await a.page.goBack();
   await shown(a.page, '#m-pause');
   await expect(a.page.locator('#navigation-leave')).not.toBeVisible();

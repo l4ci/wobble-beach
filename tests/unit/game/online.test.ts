@@ -62,7 +62,7 @@ describe('display metadata after startOnline (#283)', () => {
   it('local profile data never overwrites the remote claim', () => {
     const link = fakeLink({ seed: 3 });
     const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
-    app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
+    app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
     app.session.stats = { me: { ...app.session.stats['me'], xp: 99999 } as never };
     startOnline(app, { result: hs(), side: 1, channel: link.ends[1], build: 'b' });
     expect(app.session.playerLevels).toEqual([4, 9]);

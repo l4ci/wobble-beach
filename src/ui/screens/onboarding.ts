@@ -1,6 +1,6 @@
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import type { ColorName } from '../../data/colors';
+import { FREE_COLORS, type ColorName } from '../../data/colors';
 import { defaultInputs, type InputSelection } from '../../profile/input-selection';
 import { inputSelectionChips } from '../components/input-selection';
 import { randomName } from '../../data/names';
@@ -46,7 +46,7 @@ export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHa
   function renderOnboard(): void {
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: 'DE' });
     ($('ob-name') as HTMLInputElement).value = d.name;
-    chips($('ob-color'), colorOptions(ctx, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random'), d.color, v => d.color = v);
+    chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => d.color = v);
     $('ob-devrow').style.display = '';
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();

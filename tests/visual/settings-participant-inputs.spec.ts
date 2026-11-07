@@ -21,7 +21,7 @@ for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participa
   await page.evaluate(() => window.__tick(250));
   await page.keyboard.press('Escape'); await finishAnimations(page);
   const names = await page.locator('#p-overview strong').allTextContents();
-  await page.click('#settings-button');
+  await page.click('#p-settings');
   await expect(page.locator('#l-settings-dev1')).toHaveText(names[0]);
   await expect(page.locator('#l-settings-dev2')).toHaveText(names[1]);
   await expect(page.locator('#r-settings-device')).toBeHidden();
@@ -44,6 +44,6 @@ for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participa
   const afterP1 = await positions();
   expect(afterP1[0]).toBeLessThan(beforeP1[0] - 10);
   expect(afterP1[1]).toBeCloseTo(beforeP1[1], 1);
-  await page.keyboard.press('Escape'); await page.click('#settings-button');
+  await page.keyboard.press('Escape'); await page.click('#p-settings');
   await expect(page.locator('#c-settings-dev2').getByRole('button', { name: /WASD/ })).toHaveClass(/\bon\b/);
 });

@@ -97,7 +97,7 @@ for (const initial of ['en', 'de']) {
     await page.click('#menubtn');
     await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
     const before = await page.evaluate(() => ({ identity: history.state.wbNav.identity, world: window.__wbDebug!.online.world() }));
-    await page.click('#settings-button');
+    await page.click('#p-settings');
     await page.locator('#c-lang .chip', { hasText: label }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', selected);
     await page.click('#m-settings-back');
@@ -173,7 +173,7 @@ test('URL navigation settings Back restores a paused match and tournament withou
   await page.click('[data-quick="bot"]'); await page.click('#m-play');
   await page.click('#menubtn');
   await expect(page).toHaveURL(/#\/match\/bot\/pause$/);
-  await page.click('#settings-button');
+  await page.click('#p-settings');
   await expect(page).toHaveURL(/#\/settings$/);
   await page.goBack();
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);

@@ -45,7 +45,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   }
   await page.setViewportSize(original);
   await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientWidth; })).toBe(original.width);
-  await page.click('#settings-button');
+  await page.click('#p-settings');
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.click('#m-settings-back');
   await expect(page.locator('#p-resume')).toBeFocused();

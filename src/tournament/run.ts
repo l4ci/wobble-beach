@@ -1,8 +1,8 @@
-import { COLORS, type ColorName } from '../data/colors';
+import type { ColorName } from '../data/colors';
 import type { Rng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import type { Device } from '../config/types';
-import { buildBracket, nextMatch as upcomingMatch, resolveBracket, tourRandomColors } from './bracket';
+import { buildBracket, nextMatch as upcomingMatch, resolveBracket, tourRandomColors, type ColorPoolOf } from './bracket';
 import type { CurrentMatch, Tournament } from './model';
 
 /**
@@ -34,14 +34,16 @@ export function nextMatch(tour: Tournament): CurrentMatch | null {
 }
 
 /**
- * Colours and devices for the game of the current match. With more players than colours each game gets
- * two different random colours (drawn from `rng`), written back so bracket and display agree.
+ * Colours and devices for the game of the current match. When some entrant has no unique colour, each game
+ * draws side a from a's pool and side b from b's pool without a's colour (from `rng`), written back so
+ * bracket and display agree.
  */
-export function matchParams(tour: Tournament, rng: Rng): MatchParams {
+export function matchParams(tour: Tournament, rng: Rng, poolOf: ColorPoolOf): MatchParams {
   const m = tour.cur!;
-  if (tourRandomColors(tour.players)) {
-    const keys = (Object.keys(COLORS) as ColorName[]).sort(() => rng.next() - 0.5);
-    m.a.color = keys[0]; m.b.color = keys[1];
+  if (tourRandomColors(tour.players, poolOf)) {
+    const pick = (pool: readonly ColorName[]) => pool[Math.min(pool.length - 1, Math.floor(rng.next() * pool.length))];
+    m.a.color = pick(poolOf(m.a));
+    m.b.color = pick(poolOf(m.b).filter(k => k !== m.a.color));
   }
   return { colors: [m.a.color, m.b.color], devices: [m.a.device, m.b.device] };
 }

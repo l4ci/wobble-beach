@@ -18,7 +18,7 @@ function fixture(mode = '2p') {
     },
   };
   vi.stubGlobal('document', { getElementById: (id: string) => nodes.get(id) });
-  const actions = { resumeGame: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
+  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
   const ctx = { session: { mode, pausedFrom: 'play' }, actions,
     query: { phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
@@ -29,6 +29,13 @@ function fixture(mode = '2p') {
   return { nodes, markup, screen, ctx, actions };
 }
 afterEach(() => vi.unstubAllGlobals());
+it('lists Settings between Resume and the leave action and opens Settings', () => {
+  const f = fixture();
+  const order = [...f.markup.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
+  expect(order).toEqual(['p-resume', 'p-settings', 'p-main']);
+  f.nodes.get('p-settings')!.click();
+  expect(f.actions.showSettings).toHaveBeenCalledOnce();
+});
 it('replaces setup with a read-only semantic overview', () => {
   const f = fixture();
   expect(f.markup).not.toContain('p-setup');

@@ -6,7 +6,11 @@ export const BALL_IDS = [
 ] as const;
 export type BallId = typeof BALL_IDS[number];
 export const DEFAULT_BALL: BallId = 'ball:logo';
-export const BALL_EQUIPMENT_VERSION = 1;
+/**
+ * Version of the stored inventory format. The wire field is still called `ballEquipmentVersion`; it now versions the whole inventory.
+ * 1 added ball equipment; 2 adds colour ownership (`color:<Name>` inventory ids).
+ */
+export const BALL_EQUIPMENT_VERSION = 2;
 
 export const isBallId = (id: unknown): id is BallId => typeof id === 'string' && (BALL_IDS as readonly string[]).includes(id);
 export const legacyBall = (value: unknown): BallId | undefined => typeof value === 'number' && Number.isInteger(value) && value >= 0 ? BALL_IDS[value] : undefined;

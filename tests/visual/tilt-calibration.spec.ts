@@ -101,7 +101,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     await expect(page.locator('#help')).not.toContainText('⟲');
     await page.locator('#menubtn').tap();
     await page.evaluate(() => window.__tick(1));
-    await page.locator('#settings-button').tap();
+    await page.locator('#p-settings').tap();
     await expect(page.locator('#m-settings')).toBeVisible();
     const paused = await page.evaluate(() => window.__wbDebug!.online.world());
     expect(paused.phase).toBe('paused');

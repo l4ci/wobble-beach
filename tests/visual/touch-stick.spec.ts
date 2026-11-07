@@ -79,7 +79,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   await pointer(page, 'pointerdown', 110, 500);
   await pointer(page, 'pointerup', 110, 500);
   await page.click('#menubtn');
-  await page.click('#settings-button');
+  await page.click('#p-settings');
   await page.locator('#c-tj .chip').first().click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
@@ -164,7 +164,8 @@ test('touch controls: fixed off + auto-hide off keeps stick at touch point @mobi
 
 test('touch controls: settings chips persist across reload @mobile', async ({ page }) => {
   await startMatch(page, 'button', FIXED_DEFAULTS);
-  await page.click('#settings-button');
+  await page.click('#menubtn');
+  await page.click('#p-settings');
   await expect(page.locator('#c-tf .chip.on')).toHaveText(/An/);
   await expect(page.locator('#c-ta .chip.on')).toHaveText(/Aus/);
   await page.locator('#c-tf .chip').nth(1).click();

@@ -170,6 +170,7 @@ export const enScreens = {
   'screens.inv.cat.mouth': 'Mouth',
   'screens.inv.cat.neck': 'Neck',
   'screens.inv.cat.ball': 'Balls',
+  'screens.inv.cat.color': 'Colour',
   'screens.inv.cat.body': 'Body',
   'screens.part.bumps': 'Bumpy',
   'screens.item.spiky': 'Spiky',

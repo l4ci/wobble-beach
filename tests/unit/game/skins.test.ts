@@ -55,7 +55,7 @@ describe('Puristen-Modus (#81)', () => {
 describe('equipSkin', () => {
   it('Profil und Menüfigur tragen den neuen Skin sofort, das gespeicherte Profil danach ebenfalls', async () => {
     const app = mk();
-    const p = { id: 'p1', name: 'A', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 1, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', 'cap'] } as Profile;
+    const p = { id: 'p1', name: 'A', color: 'Blau', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', skin: { id: 'bumps', parts: [] }, inventory: ['bumps', 'ball:logo', 'cap'] } as Profile;
     equipSkin(app, p, { id: 'bumps', parts: ['cap'] });
     expect(app.session.skins[0]).toEqual({ id: 'bumps', parts: ['cap'] });
     expect(p.skin.parts).toEqual(['cap']);

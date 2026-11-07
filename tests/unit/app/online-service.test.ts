@@ -738,7 +738,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     };
     const host = make(1), guest = make(11);
     if (bg.logoBall) {
-      for (const [peer, ball] of [[host, 'ball:earth'], [guest, 'ball:swirl']] as const) peer.app.session.profile = { id: ball, name: ball, ball, ballEquipmentVersion: 1, color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'naked', parts: [] }, inventory: ['ball:logo', ball] };
+      for (const [peer, ball] of [[host, 'ball:earth'], [guest, 'ball:swirl']] as const) peer.app.session.profile = { id: ball, name: ball, ball, ballEquipmentVersion: 2, color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'naked', parts: [] }, inventory: ['ball:logo', ball] };
     }
     const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host') });
     /** Time passes in 100 ms steps; the link delivers once per step. */

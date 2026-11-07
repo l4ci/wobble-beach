@@ -1,16 +1,15 @@
-import type { GameMode, RuleInputs } from '../config/rules';
+import type { GameMode } from '../config/rules';
 import type { ProfileStats } from '../config/types';
-import { matchRewardsAllowed, type Award } from './economy';
+import type { Award } from './economy';
 
 /** Highest multiplier step: a streak of 10 or more pays 2.0x. */
 export const STREAK_CAP = 10;
 
 /**
- * Only bot and online matches take part in the reward streak, and only while their rules still pay rewards.
- * `matchRewardsAllowed` alone is a reward gate: it lets 2p and tournament through.
+ * Only bot and online matches take part in the reward streak; their rules (Custom included) all pay rewards.
  */
-export function streakEligible(mode: GameMode, rules: Pick<RuleInputs, 'mode' | 'custom'>): boolean {
-  return (mode === 'bot' || mode === 'online') && matchRewardsAllowed(rules);
+export function streakEligible(mode: GameMode): boolean {
+  return mode === 'bot' || mode === 'online';
 }
 
 /** Count after one eligible match: a win adds one (saturating at the safe integer bound), a loss resets. */

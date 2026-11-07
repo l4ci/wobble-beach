@@ -30,11 +30,11 @@ describe('profile codec: Hals/Körper ohne Speichermigration', () => {
     const decoded = decodeProfiles(before.profiles, id, () => 'unused');
     const profile = decoded.profiles.find(p => p.id === id)!;
     expect(profile.skin).toEqual(old.skin);
-    expect(profile.inventory).toEqual(['bumps', 'ball:logo', ...old.inventory.filter(id => id !== 'bumps')]);
+    expect(profile.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', ...old.inventory.filter(id => id !== 'bumps')]);
     const slot = itemById(id)!.slot;
     expect(equippedIn(profile.skin, slot)).toBe(id);
     expect(equip(profile, id)).toEqual(old.skin);
-    expect(JSON.parse(encodeProfiles(decoded.profiles))).toEqual(original.map(p => ({ ...p, ball: 'ball:logo', ballEquipmentVersion: 1, inventory: ['bumps', 'ball:logo', ...p.inventory.filter(id => id !== 'bumps')] }))); // frozen source used Random
+    expect(JSON.parse(encodeProfiles(decoded.profiles))).toEqual(original.map(p => ({ ...p, ball: 'ball:logo', ballEquipmentVersion: 2, inventory: ['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', ...p.inventory.filter(id => id !== 'bumps')] }))); // frozen source used Random
     // Keep the captured old save frozen; the new watching counter defaults to zero.
     expect(JSON.parse(encodeStats(decodeStats(before.stats)))).toEqual({ ...JSON.parse(before.stats), botWatchSeconds: 0 });
     expect(decodeStats(before.stats).gold).toBe(713);
@@ -44,7 +44,7 @@ describe('profile codec: Hals/Körper ohne Speichermigration', () => {
       const { inventory: _inventory, ...legacy } = old;
       const p = normProfile(legacy, () => 'unused')!;
       expect(p.skin).toEqual(old.skin);
-      expect(p.inventory).toEqual(['bumps', 'ball:logo', ...old.skin.parts]);
+      expect(p.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', ...old.skin.parts]);
     }
   });
 });

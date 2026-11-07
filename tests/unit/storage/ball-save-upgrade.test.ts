@@ -13,8 +13,8 @@ const doc = (body: unknown, updatedAt = 7): SyncDoc => ({ key: 'profile:p', body
 describe('273 ball save upgrade', () => {
   it('grants only the selected historical ball and remains idempotent through every profile source', () => {
     const p = normProfile(legacy, () => 'new')!;
-    expect(p).toMatchObject({ ballEquipmentVersion: 1, ball: 'ball:white' });
-    expect(p.inventory).toEqual(['bumps', 'ball:logo', 'cap', 'ball:white']);
+    expect(p).toMatchObject({ ballEquipmentVersion: 2, ball: 'ball:white' });
+    expect(p.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'cap', 'ball:white']);
     expect(normProfile(p, () => 'new')).toEqual(p);
     expect(decodeProfiles(encodeProfiles([p]), 'p', () => 'new').profiles).toEqual([p]);
     expect(splitNestedProfiles(JSON.stringify([legacy]), null, () => 'new').profiles).toEqual([p]);
@@ -37,17 +37,17 @@ describe('273 ball save upgrade', () => {
   it('does not grant current unowned equipment, and deduplicates known ownership', () => {
     const p = normProfile({ ...current, inventory: ['ball:white', 'ball:white', 'ball:unknown'] }, () => 'new')!;
     expect(p.ball).toBe('ball:logo');
-    expect(p.inventory).toEqual(['bumps', 'ball:logo', 'ball:white']);
+    expect(p.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'ball:white']);
   });
   it('fails closed for future schemas and never uploads their downgraded profiles', () => {
-    const future = { ...current, ballEquipmentVersion: 2 };
+    const future = { ...current, ballEquipmentVersion: 3 };
     expect(normProfile(future, () => 'new')).toBeNull();
     expect(validateDoc(doc(future))).toBeNull();
     expect(normalizeCollection([doc(future)])).toBeNull();
     expect(toDocs({ 'bv.identities': JSON.stringify([future]) }, 10)).toEqual([]);
   });
   it('retains unsupported local source bytes when a caller tries to save its empty decoded list', async () => {
-    const raw = JSON.stringify([{ ...current, ballEquipmentVersion: 2 }]);
+    const raw = JSON.stringify([{ ...current, ballEquipmentVersion: 3 }]);
     const values = new Map([['bv.identities', raw]]);
     const repo = new KvRepository({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } }, () => 'new');
     const loaded = await repo.loadProfiles();
@@ -62,8 +62,8 @@ describe('273 ball save upgrade', () => {
     const account = fromDocs(collection);
     for (const snapshot of [restored, account]) {
       const p = decodeProfiles(snapshot['bv.identities'], 'p', () => 'new').profiles[0];
-      expect(p).toMatchObject({ ball: 'ball:swirl', ballEquipmentVersion: 1 });
-      expect(p.inventory).toEqual(current.inventory);
+      expect(p).toMatchObject({ ball: 'ball:swirl', ballEquipmentVersion: 2 });
+      expect(p.inventory).toEqual(['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'cap', 'ball:white', 'ball:swirl']);
       expect(JSON.parse(snapshot['bv.stats.p']).gold).toBe(250);
     }
   });
@@ -75,7 +75,7 @@ describe('273 ball save upgrade', () => {
     const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
     const repo = new SyncingRepository(new KvRepository(kv, () => 'new'), kv, { pull: async () => ({ docs: [], cursor: 19 }), push: async () => ({ accepted: [], rejected: [] }) }, { clock: () => 20, schedule: () => {} });
     await repo.loadProfiles();
-    expect(JSON.parse(values.get('bv.identities')!)[0]).toMatchObject({ ballEquipmentVersion: 1, ball: 'ball:white' });
+    expect(JSON.parse(values.get('bv.identities')!)[0]).toMatchObject({ ballEquipmentVersion: 2, ball: 'ball:white' });
     const outbox = JSON.parse(values.get('bv.sync')!);
     expect(outbox.cursor).toBe(19);
     expect(outbox.seeded).toBe(true);
@@ -97,6 +97,6 @@ describe('273 ball save upgrade', () => {
     expect(state.cursor).toBe(19);
     expect(state.keys).toContain('profile:p');
     expect(values.get('bv.sync.token')).toBe('retained');
-    expect((await repo.loadProfiles()).profiles[0]).toMatchObject({ ball: 'ball:white', ballEquipmentVersion: 1 });
+    expect((await repo.loadProfiles()).profiles[0]).toMatchObject({ ball: 'ball:white', ballEquipmentVersion: 2 });
   });
 });

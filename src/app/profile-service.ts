@@ -1,5 +1,7 @@
 import { BOT_FACTOR } from '../data/economy';
-import { DEFAULT_BALL, ballById } from '../data/balls';
+import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
+import { FREE_COLORS } from '../data/colors';
+import { ownedColors } from '../profile/colors';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
@@ -12,7 +14,7 @@ import { achTiers, unlocksBetween } from '../profile/achievements';
 import { addAfkReceipt, bumpSecret, hasAfkReceipt, recordAfkSide, recordForfeitSide, recordLinkJoin as addLinkJoin, recordProfileSide, recordTournament } from '../profile/stats';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
-import { afkAward, applyAward, gameAwards, matchRewardsAllowed, tournamentAwards, type GameAwardView } from '../profile/economy';
+import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
@@ -23,11 +25,12 @@ import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
-import { customOn, effSets, targetScore, type RuleInputs } from '../config/rules';
+import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
 import { equip, equipBall, unequip } from '../profile/inventory';
-import type { ItemSlot } from '../data/items';
+import { colorOfItem, type ItemSlot } from '../data/items';
+import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
 
 // ---------- Profil, Statistiken, Erfolge ----------
@@ -58,7 +61,7 @@ export function refreshProfileButton(): void {
   updateProfileButton(S.profile, S.profile && visibleFeatures(S).progression ? xpOf(S.profile) : null);
 }
 export function newProfile(): Profile {
-  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color)), ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: (S.profile as Profile).country });
+  const np = normProfile({ name: randomName(Math.random), color: freeColor(S.profiles.map(q => q.color), FREE_COLORS), ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: (S.profile as Profile).country });
   S.profiles.push(np); S.stats[np.id] = newProfileStats(); setActiveProfile(np); return np;
 }
 export function switchProfile(id: string): void { setActiveProfile(profileById(id)); }
@@ -73,13 +76,13 @@ export function deleteActiveProfile(): Profile {
 }
 // Onboarding abgeschlossen: Profil anlegen und aktivieren (die Ansicht wechselt der Screen)
 export function createProfile(d: OnboardDraft): Profile {
-  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: d.country });
+  S.profile = normProfile({ name: d.name || randomName(Math.random), color: d.color, ball: DEFAULT_BALL, ballEquipmentVersion: BALL_EQUIPMENT_VERSION, country: d.country });
   S.profiles.push(S.profile); S.stats[S.profile.id] = newProfileStats(); saveProfile();
   if (d.explicitInputs) setInputs(d.inputs, S.profile.id);
   applyProfileToPlayer1(); applyColors(true);
   return S.profile;
 }
-export const freeColor = (exclude: readonly string[]) => pickFreeColor(exclude, mathRng);
+export const freeColor = (exclude: readonly string[], pool?: readonly ColorName[]) => pickFreeColor(exclude, mathRng, pool);
 // Welches Profil spielt auf Seite i? (null = keins → keine Statistik für diese Seite)
 export function profileAt(i: number): Profile | null {
   if (S.mode === 'bot') return i === 0 ? S.profile : null;
@@ -90,12 +93,16 @@ export function profileAt(i: number): Profile | null {
 }
 // Lokal Coop: Name, Farbe (und beim Anheften das Gerät) aus den gewählten Profilen übernehmen
 export function applyCoopProfiles(): void {
+  const pool = ownedColors(S.profile);
   for (let i = 0; i < 2; i++) {
     const p = profileAt(i); if (!p) continue;
     playerNames[i] = p.name;
-    if (i === 0) S.playerColor = p.color; else S.botColorChoice = p.color;
+    // A profile's colour outside the host's pool gives this side a pool colour; the profile keeps its own
+    const other = i === 0 ? S.botColorChoice : S.playerColor;
+    const c = pool.includes(p.color) ? p.color : pool.find(k => k !== other) ?? pool[0];
+    if (i === 0) S.playerColor = c; else S.botColorChoice = c;
   }
-  if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor]);
+  if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor], pool);
 }
 export function applyProfileToPlayer1(): void {
   // Nur im Menü: in einem pausierten Spiel würde das die Skins beider Seiten überschreiben.
@@ -115,7 +122,7 @@ export function setProfileName(name: string): void {
   editProfile(p => { p.name = name; }, () => { if (S.mode !== '2p') applyProfileToPlayer1(); });
 }
 export function setProfileColor(color: Profile['color']): void {
-  editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); });
+  editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); refreshProfileButton(); });   // the wardrobe sets colours too, outside the editor's close refresh
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
@@ -124,6 +131,8 @@ export function setProfileDevice(device: Profile['device']): void {
 /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
 export function equipItem(id: string): void {
   if (!S.profile) return;
+  const color = colorOfItem(id);
+  if (color) { if (S.profile.inventory.includes(id)) setProfileColor(color); return; }
   if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); clearItemPreview(); }
   else equipSkin(app, S.profile, equip(S.profile, id));
   saveProfile();
@@ -142,10 +151,7 @@ function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.
 /** Mutates the profile's stats, persists only that stats document and toasts tiers crossed by the mutation. */
 function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) => void): void {
   const st = statsOf(p), before = achTiers(st);
-  const rewardsAllowed = playedRules().rewardsAllowed, { xp, gold } = st;
   mutate(st);
-  // Keep statistics and achievement eligibility, but fence indirect awards before persisting.
-  if (!rewardsAllowed) { st.xp = xp; st.gold = gold; }
   saveStatsOf(p.id);
   // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`)
   const show = () => visibleFeatures(S).achievements;
@@ -162,6 +168,7 @@ export function buyItem(id: string): boolean {
   }
   buy(p, statsOf(p), id);
   saveProfile(); saveStatsOf(p.id);
+  if (colorOfItem(id)) equipItem(id);
   toast({ ic: '🛍️', title: t('screens.shop.toastBought'), sub: itemLabel(id), show: () => visibleFeatures(S).inventory });
   return true;
 }
@@ -189,14 +196,14 @@ export function recordLinkJoin(hash: string): void {
 }
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
-function playedRules(): { turbo: boolean; setsMode: number; rewardsAllowed: boolean } {
-  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode, rewardsAllowed: true };
+function playedRules(): { turbo: boolean; setsMode: number } {
+  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode };
   const r = S.online.rules;
-  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r), rewardsAllowed: matchRewardsAllowed(r) };
+  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) };
 }
 
 /** The rules as inputs for eligibility checks: online the handshake's, otherwise the local mode and Custom draft. */
-function playedRuleInputs(): Pick<RuleInputs, 'mode' | 'custom'> { return S.mode === 'online' ? S.online.rules : { mode: S.mode, custom: S.custom }; }
+function playedRuleInputs(): RuleInputs { return S.mode === 'online' ? S.online.rules : { mode: S.mode, custom: S.custom, turbo: S.turbo, setsMode: S.setsMode }; }
 
 /** Match identity whose result was already settled in this session; guards both result paths against a second delivery. */
 let settledMatchIdentity = -1;
@@ -213,8 +220,8 @@ export function recordProfileForfeit(winIdx: number): void {
   if (!p || !claimSettlement()) return;
   const st = statsOf(p);
   recordForfeitSide(st, side, winIdx);
-  // A scored forfeit breaks the loser's streak; the winner keeps it. Custom rules freeze it, checked here, not by the xp/gold fence.
-  if (winIdx !== side && streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(0, false));
+  // A scored forfeit breaks the loser's streak; the winner keeps it.
+  if (winIdx !== side && streakEligible(S.mode)) setRewardStreak(st, nextRewardStreak(0, false));
   saveStatsOf(p.id);
 }
 
@@ -241,8 +248,8 @@ function scheduleAfkRetry(pend: PendingAfk): void {
 /**
  * Credits this device's profile for a peer-agreed scored AFK end, exactly once: the statistics, the reward and the receipt
  * of the outcome id go into the stats document together, in one write. A redelivery (receipt present, also after a reload)
- * or a second match result changes nothing. The opponent's profile is theirs to record. Custom rules keep the statistics
- * but pay nothing. Unscored ends never reach here. Awards and toasts appear only once the write succeeded.
+ * or a second match result changes nothing. The opponent's profile is theirs to record.
+ * Unscored ends never reach here. Awards and toasts appear only once the write succeeded.
  */
 export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   if (S.mode !== 'online' || outcome.kind !== 'scored') return false;
@@ -251,16 +258,16 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   const st = statsOf(p);
   if (hasAfkReceipt(st, outcome.id) || !claimSettlement()) return false;
   const { evidence } = outcome, rules = playedRules(), before = achTiers(st), xpBefore = st.xp;
-  const award = rules.rewardsAllowed ? afkAward({
+  const award = afkAward({
     winner: outcome.winner, side, sets: evidence.sets, setScores: evidence.setScores, score: evidence.score,
-    smashes: match.stats.smashes, target: targetScore(rules.turbo), setsToWin: Math.floor(rules.setsMode / 2) + 1,
-  }) : null;
+    smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(playedRuleInputs()), setsToWin: Math.floor(rules.setsMode / 2) + 1,
+  });
   const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
   recordAfkSide(st, side, { winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds });
-  if (award) applyAward(st, award);
-  if (streakEligible(S.mode, playedRuleInputs())) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, outcome.winner === side));
+  applyAward(st, award);
+  if (streakEligible(S.mode)) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, outcome.winner === side));
   addAfkReceipt(st, outcome.id);
-  const view: GameAwardView | null = award ? { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1 } : null;
+  const view: GameAwardView | null = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1 };
   const publish = (): void => {
     S.lastAwards = side === 0 ? [view, null] : [null, view];
     const show = () => visibleFeatures(S).achievements;
@@ -293,9 +300,9 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   if (!claimSettlement()) return;   // a second delivery of the same match pays and counts nothing
   const result = { winner: winIdx as 0 | 1, score: match.score, sets: match.sets, stats: ms, maxDeficit: match.maxDeficit, playSeconds: match.playSeconds, level: S.level, mode: S.mode, ...playedRules() };
   const profiles = [profileAt(0), profileAt(1)] as const;
-  const awards = result.rewardsAllowed ? gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo) }, [!!profiles[0], !!profiles[1]]) : [null, null];
+  const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(playedRuleInputs()) }, [!!profiles[0], !!profiles[1]]);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
-  const streaming = streakEligible(S.mode, playedRuleInputs());
+  const streaming = streakEligible(S.mode);
   for (let i = 0; i < 2; i++) {
     const p = profiles[i], base = awards[i]; if (!p) continue;
     const xpBefore = statsOf(p).xp, won = winIdx === i;

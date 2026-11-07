@@ -14,7 +14,8 @@ const HTML = `<div id="m-pause" hidden>
     <section id="p-overview" data-i18n-aria-label="menu.setup.players"></section>
     <div class="plist">
       <button class="fly d1" id="p-resume" data-i18n="menu.pause.resume"></button>
-      <button class="fly d2 dim" id="p-main"></button>
+      <button class="fly d2" id="p-settings" data-i18n="menu.pause.settings"></button>
+      <button class="fly d3 dim" id="p-main"></button>
     </div>
     </div>
     <div class="phint" data-i18n="menu.pause.hint"></div>
@@ -39,6 +40,7 @@ export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);
+  $('p-settings').addEventListener('click', ctx.actions.showSettings);
   $('p-main').addEventListener('click', () => {
     // Online, giving up tells the other side (`leave`) before the link goes.
     if (ctx.session.mode === 'online') ctx.actions.online.leave();
