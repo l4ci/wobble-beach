@@ -15,7 +15,7 @@ const brandState = (page: Page) => page.evaluate(() => {
   return { hidden: w.hidden, inert: w.inert, box: [r.left, r.top, r.width, r.height], count: document.querySelectorAll('#m-logo-ball').length };
 });
 
-test('logo stays behind the scrim without replaying while home-backed cards open and close @desktop', async ({ page }) => {
+test('logo stays behind the scrim without replaying while home-backed cards open and close @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   await page.evaluate(() => { (window as any).__brandStarts = 0; document.addEventListener('animationstart', e => { if ((e.target as HTMLElement).closest('#m-brand')) (window as any).__brandStarts++; }, true); });
   const home = await brandState(page);
@@ -26,20 +26,33 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     const behind = await brandState(page);
     expect(behind).toMatchObject({ hidden: false, inert: true, count: 1 });
     expect(behind.box).toEqual(home.box);
+    // #menu must not scroll sideways: the rotated logo overflows it by a few px on narrow screens (focus would scroll it)
+    expect(await page.evaluate(() => document.getElementById('menu')!.scrollLeft)).toBe(0);
     // the scrim sits above the logo and below the card; the card keeps the hit-test
     const stack = await page.evaluate(card => {
       const c = document.getElementById(card.slice(1))!.getBoundingClientRect();
-      const top = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)!;
+      const at = (x: number, y: number) => document.elementFromPoint(Math.min(Math.max(x, 1), innerWidth - 1), Math.min(Math.max(y, 1), innerHeight - 1))!;
+      const top = at(c.left + c.width / 2, (Math.max(c.top, 0) + Math.min(c.bottom, innerHeight)) / 2); // tall cards scroll inside: aim at the visible part
       const lg = document.querySelector('#m-brand .logo')!.getBoundingClientRect();
-      const under = document.elementFromPoint(lg.left + lg.width / 2, lg.top + lg.height / 2)!;
-      return { cardOnTop: !!top.closest('#cardwrap'), logoReachable: !!under.closest('#m-brand') };
+      const under = at(lg.left + lg.width / 2, lg.top + lg.height / 2);
+      const sc = getComputedStyle(document.getElementById('menu')!, '::before');
+      return { cardOnTop: !!top.closest('#cardwrap'), underIsLogo: !!under.closest('#m-brand'), underIsMenuOrCard: under.id === 'menu' || !!under.closest('#cardwrap'),
+        scrim: { content: sc.content, bg: sc.backgroundColor, blur: sc.backdropFilter || (sc as any).webkitBackdropFilter, pe: sc.pointerEvents, pos: sc.position } };
     }, card);
-    expect(stack.cardOnTop).toBe(true);
+    expect(stack, card).toMatchObject({ cardOnTop: true });
+    // the logo is covered: nothing in #m-brand receives the hit-test at its centre (the scrim is pointer-events:none, so #menu or the card does)
+    expect(stack.underIsLogo).toBe(false);
+    expect(stack.underIsMenuOrCard).toBe(true);
+    expect(stack.scrim).toMatchObject({ pos: 'absolute', pe: 'none', bg: 'rgba(29, 35, 64, 0.45)' });
+    expect(stack.scrim.content).not.toBe('none');
+    expect(stack.scrim.blur).toBe('blur(4px)');
     await page.click(close);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     expect((await brandState(page)).box).toEqual(home.box);
   }
-  expect(await page.evaluate(() => (window as any).__brandStarts)).toBe(0);
+  // animationstart delivery is delayed after the boot freeze in webkit/mobile, so the counter is only exact on desktop chromium; elsewhere the entry animation must stay finished
+  if (info.project.name === 'desktop') expect(await page.evaluate(() => (window as any).__brandStarts)).toBe(0);
+  else expect(await page.evaluate(() => document.getAnimations().find(a => (a as any).animationName === 'flyL' && (a.effect as any).target.closest('#m-brand'))?.playState)).toBe('finished');
 });
 
 test('Settings → Account keeps the logo; cards from setup have none @desktop', async ({ page }) => {
