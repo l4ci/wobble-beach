@@ -21,7 +21,21 @@ interface Side { page: Page; errors: string[] }
 
 /** Contexts `openApp` made; close them before the test-scoped signaling server shuts down. */
 const opened: BrowserContext[] = [];
-test.afterEach(async () => { await Promise.all(opened.splice(0).map(c => c.close())); });
+const stirring: ReturnType<typeof setInterval>[] = [];
+test.afterEach(async () => {
+  stirring.splice(0).forEach(clearInterval);
+  await Promise.all(opened.splice(0).map(c => c.close()));
+});
+
+/**
+ * 282: a real-time match left to itself would hit the 30 s AFK expiry. A short key press every few seconds is
+ * genuine activity (it resets the clock) yet barely moves the blob, so the points still fall by themselves.
+ */
+function keepActive(pages: Page[]): void {
+  stirring.push(setInterval(() => {
+    for (const p of pages) void p.keyboard.down('d').then(() => p.waitForTimeout(250)).then(() => p.keyboard.up('d')).catch(() => {});
+  }, 4_000));
+}
 
 /** A fresh browser context on the app with a new profile: onboarding, the `nth` colour, back at the main menu. */
 async function openApp(browser: Browser, name: string, nth: number, options: BrowserContextOptions = {}, build: Build = 'dist', beforeLoad?: (page: Page) => Promise<void>): Promise<Side> {
@@ -671,6 +685,7 @@ test.describe('online duel in the app', () => {
     });
     for (const p of [a.page, b.page]) await expect(p.locator('#os-rewards')).toHaveText('Eigener Modus: derzeit keine XP oder Gold.');
     await a.page.click('#os-start');
+    keepActive([a.page, b.page]);
     for (let round = 1; round <= 2; round++) {
       // Play real rallies to the custom five-point target: no score injection or mocked recorder.
       for (const p of [a.page, b.page]) {
@@ -743,6 +758,7 @@ test.describe('online duel in the app', () => {
     });
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    keepActive([a.page, b.page]);
     const logs: Array<InputLog & { side: number; seed: number; end: { reason: string; checksum: number } }> = [];
     const names: string[] = [];
     for (const p of [a.page, b.page]) {
