@@ -49,7 +49,7 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
       </div>
       <div class="actions">
-        <button id="m-settings-back" class="primary" data-i18n="screens.common.back"></button>
+        <button id="m-settings-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 
@@ -76,7 +76,15 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
 
+  /** #455 AC-3: stepping back to the pause list keeps "Back"; leaving the overlay says "Close". */
+  function renderBackLabel(): void {
+    const key = settingsFrom?.kind === 'pause' ? 'screens.common.back' : 'screens.common.close';
+    const back = $('m-settings-back');
+    back.setAttribute('data-i18n', key);
+    back.textContent = t(key);
+  }
   function renderSettings(): void {
+    renderBackLabel();
     if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
@@ -152,7 +160,7 @@ export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle
   $('m-settings-back').addEventListener('click', settingsBack);
   return { el, def: SETTINGS_DEF, render: renderSettings, show,
     target: () => settingsFrom,
-    retarget: from => { settingsFrom = from; },
-    clear: () => { settingsFrom = null; focusOrigin = null; },
+    retarget: from => { settingsFrom = from; renderBackLabel(); },
+    clear: () => { settingsFrom = null; focusOrigin = null; renderBackLabel(); },
   };
 }

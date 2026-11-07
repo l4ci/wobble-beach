@@ -40,7 +40,7 @@ export function roomLink(loc: Pick<Location, 'origin' | 'pathname'>, rawCode: st
   // Preserve custom index.html mounts used by embedded hosts and built-app harnesses.
   const path = loc.pathname === '/' || /^\/(de|en)\/index\.html$/.test(loc.pathname)
     ? `/${getLang()}/` : loc.pathname.replace(/\/(de|en)\/$/, `/${getLang()}/`);
-  return `${loc.origin}${path}?room=${code}#/play/online`;
+  return `${loc.origin}${path}?room=${code}`;
 }
 
 /** The room code in an address like `?room=abcd`, upper-cased; null when it is missing or no complete code. */
@@ -109,7 +109,10 @@ const HTML = `<div id="m-online-status" hidden>
         <div class="ostitle" id="os-title" role="status"></div>
         <div class="osdetail" id="os-detail"></div>
         <div class="oscode" id="os-code" hidden></div>
-        <div class="osurl" id="os-url" hidden></div>
+        <div class="osurl" id="os-url" hidden>
+          <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
+          <button class="btn" id="os-copy" data-i18n="online.status.copy"></button>
+        </div>
         <div class="osplayers" id="os-players" hidden></div>
         <div class="osrules" id="os-rules" hidden></div>
         <div class="oslink" id="os-link" hidden></div>
@@ -143,22 +146,35 @@ export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHand
     $('os-reload').hidden = !m.canReload;
     $('os-share').hidden = !m.canShare;
     $('os-bot').hidden = !m.canBot;
-    if (m.showLink) set('os-url', roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) set('os-url', null);
+    if (m.showLink) showUrl(roomLink(location, ctx.query.online.conn.code)); else if (!m.canShare) showUrl(null);
+  }
+  /** The room link in the read-only box (hidden when null). */
+  function showUrl(url: string | null): void {
+    $('os-url').hidden = !url;
+    ($('os-url-box') as HTMLInputElement).value = url ?? '';
+  }
+  async function copy(url: string): Promise<boolean> {
+    if (!navigator.clipboard?.writeText) return false;
+    try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); return true; } catch { return false; }
   }
   /** `navigator.share`, else the clipboard with a toast, else the address as text under the code. */
   async function share(): Promise<void> {
     const url = roomLink(location, ctx.query.online.conn.code);
     if (!url) return;
-    const showText = (): void => set('os-url', url);
-    if (navigator.share) {
+        if (navigator.share) {
       try { await navigator.share({ title: t('online.status.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }
     }
-    if (navigator.clipboard?.writeText) {
-      try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); return; } catch { /* falls through to the text */ }
-    }
-    showText();
+    if (!await copy(url)) showUrl(url);
   }
   $('os-share').addEventListener('click', () => { void share(); });
+  const box = $('os-url-box') as HTMLInputElement;
+  box.addEventListener('focus', () => box.select());
+  box.addEventListener('click', () => box.select());
+  $('os-copy').addEventListener('click', () => {
+    const url = roomLink(location, ctx.query.online.conn.code);
+    if (!url) return;
+    void copy(url).then(ok => { if (!ok) box.select(); });
+  });
   $('os-bot').addEventListener('click', () => ctx.actions.online.playBotWhileWaiting());
   $('os-start').addEventListener('click', () => ctx.actions.online.start());
   $('os-reload').addEventListener('click', () => location.reload());

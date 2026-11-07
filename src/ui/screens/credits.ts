@@ -14,7 +14,7 @@ const HTML = `<div id="m-credits" class="cv" hidden>
         <h3 data-i18n="screens.credits.devTitle"></h3>
         <p data-i18n-html="screens.credits.dev"></p>
       </div>
-      <div class="actions"><button id="m-credits-back" class="primary" data-i18n="screens.common.back"></button></div>
+      <div class="actions"><button id="m-credits-back" class="primary" data-i18n="screens.common.close"></button></div>
     </div>`;
 
 export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary: 'm-credits-back' };
