@@ -168,6 +168,7 @@ export const deScreens = {
   'screens.inv.cat.mouth': 'Mund',
   'screens.inv.cat.neck': 'Hals',
   'screens.inv.cat.ball': 'Bälle',
+  'screens.inv.cat.color': 'Farbe',
   'screens.inv.cat.body': 'Körper',
   'screens.part.bumps': 'Noppen',
   'screens.item.spiky': 'Stachelig',

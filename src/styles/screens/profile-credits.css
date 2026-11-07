@@ -63,7 +63,8 @@
   .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;text-align:center;position:relative}
   .inv-main canvas,.inv-x{position:static;width:64px;height:64px;display:block}
   .inv-x{display:flex;align-items:center;justify-content:center;font-size:34px;color:#6b7390}
-  .inv-tile.locked .inv-main canvas{opacity:.55}
+  .inv-tile.locked .inv-main canvas,.inv-tile.locked .inv-color{opacity:.55}
+  .inv-color{display:block;box-sizing:border-box;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink)}
   .inv-lock{font-size:12px;font-weight:700;color:#6b7390}
   .inv-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
   /* Separate 44px cells keep 20px swatches; clip overrides the inline background shorthand. */

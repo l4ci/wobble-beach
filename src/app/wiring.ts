@@ -463,7 +463,7 @@ export function wire(): Wired {
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },
-    onboardingColor: () => onboarding.previewColor,
+    onboardingColor: () => onboarding.previewColor, menuColorPreview: () => inventory.previewColor,
     menuBallPreview: () => inventory.previewBall, menuBallPlacement: menuSceneLayout.ball,
     app, visibleScreen: () => router.visible(), input: inputApi, sinks, renderGameOver: () => gameOver.render(), renderOnlineOverlays: () => { settingsUi.syncLifecycle(); menu.syncButton(); onlineEnd.render(); onlinePause.render(); quickBar.render(); updateSettingsUi(); }, ctx: ctx(),
     // Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen (idempotent, schreibt nur bei Änderung)

@@ -2,8 +2,8 @@ import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallId } from '../../data/ball
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
-import { ITEMS, itemById, cosmeticById, type ItemSlot, type Tint } from '../../data/items';
-import { HAIR_BASE, paletteFor } from '../../data/colors';
+import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type ItemSlot, type Tint } from '../../data/items';
+import { COLORS, COLOR_NAMES, FREE_COLORS, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
 import type { SkinRef } from '../../config/types';
@@ -29,7 +29,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
-export type InventoryCategory = ItemSlot | 'ball';
+export type InventoryCategory = ItemSlot | 'ball' | 'color';
 const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'headShape', ic: '🥚' },
   { slot: 'hair', ic: '💇' },
@@ -40,6 +40,7 @@ const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'neck', ic: '🌺' },
   { slot: 'body', ic: '🥋' },
   { slot: 'ball', ic: '🏐' },
+  { slot: 'color', ic: '🎨' },
 ];
 
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
@@ -59,11 +60,16 @@ export interface Tile { part: string; slot: InventoryCategory; id: string; name:
 export type TapTarget = { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number } | { kind: 'clear' };
 
 /** Kacheln eines Slots in `ITEMS`-Reihenfolge. Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
-export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId }): Tile[] {
+export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName }): Tile[] {
   if (slot === 'ball') return BALL_ITEMS.map(ball => ({
     part: ball.id, slot, id: ball.id, name: itemLabel(ball.id), price: ball.price, swatches: [],
     owned: p.inventory.includes(ball.id), worn: ball.id === (p.ball ?? DEFAULT_BALL),
   }));
+  if (slot === 'color') return COLOR_NAMES.map(name => {
+    const id = colorItemId(name);
+    return { part: name, slot, id, name: colorLabel(name), price: cosmeticById(id)!.price, swatches: [],
+      owned: FREE_COLORS.includes(name) || p.inventory.includes(id), worn: name === p.color };
+  });
   const worn = equippedIn(p.skin, slot);
   const parts = [...new Set(ITEMS.filter(i => i.slot === slot).map(i => i.part))];
   return parts.map(part => {
@@ -82,11 +88,11 @@ export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory:
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price };
   if (!t.owned) return t.worn ? { kind: 'clear' } : { kind: 'locked', id: t.id, price: t.price };
-  if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
+  if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' || t.slot === 'color' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
   return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
 }
 
-export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null }
+export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
 /** Umkleide: Kategorien und Kachel-Raster; Anziehen wirkt sofort an der Menü-Figur und wird sofort gespeichert. */
 export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHandle {
@@ -95,6 +101,8 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   let cat: InventoryCategory = 'head-top';   // Screen-lokaler Zustand (D28)
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
+  /** Nur Teile werden an der Figur probeweise getragen; Ball und Farbe haben eigene Vorschauen. */
+  const previewSkin = (skin: SkinRef): SkinRef => preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
   function tileHtml(tile: Tile): string {
@@ -104,9 +112,10 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     }).join('');
     const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
     const ball = ballById(tile.id);
-    const thumbHtml = ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`;
+    const color = colorOfItem(tile.id);
+    const thumbHtml = color ? `<span class="inv-color" style="background:${COLORS[color][0]}"></span>` : ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`;
     return `<div class="inv-tile${tile.worn ? ' on' : ''}${tile.owned ? '' : ' locked'}">` +
-      `<button class="inv-main" data-part="${esc(tile.part)}"${ball ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
+      `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
       `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
       (dots ? `<div class="inv-dots">${dots}</div>` : '') + `</div>`;
   }
@@ -125,7 +134,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     const gridScroll = $('inv-grid').scrollTop;
     title();
     const p = s.profile; if (!p) return;
-    const st = s.stats[p.id], skin = preview && !ballById(preview) ? withItem(p.skin, preview) : p.skin;
+    const st = s.stats[p.id], skin = previewSkin(p.skin);
     $('inv-gold').textContent = String(st?.gold ?? 0);
     const bar = $('inv-buybar'); bar.hidden = !preview;
     if (preview && st) {
@@ -135,12 +144,12 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
-    cats.innerHTML = SLOTS.filter(c => c.slot === 'ball' || ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    cats.innerHTML = SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
-    const none = cat === 'headShape' || cat === 'ball' ? '' :
+    const none = cat === 'headShape' || cat === 'ball' || cat === 'color' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
-    $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball }).map(tileHtml).join('');
+    $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball, color: p.color }).map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
@@ -167,12 +176,12 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
     if (b.dataset.none) { dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
     else {
-      const skin = preview && !ballById(preview) ? withItem(p.skin, preview) : p.skin;
-      const tile = tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball }).find(t => t.part === b.dataset.part); if (!tile) return;
+      const skin = previewSkin(p.skin);
+      const tile = tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball, color: p.color }).find(t => t.part === b.dataset.part); if (!tile) return;
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
       const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
-      if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; ctx.profileActions.preview(t.id); }
+      if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
       else {
         dropPreview();
         if (t.kind === 'equip') ctx.profileActions.equip(t.id);
@@ -185,7 +194,7 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   $('inv-buy').addEventListener('click', () => {
     const id = preview; if (!id) return;
     const bought = a.buyItem(id); preview = null;
-    if (bought) ctx.profileActions.equip(id);   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
+    if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);   // eine gekaufte Farbe zieht buyItem selbst an   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
     else ctx.profileActions.clearPreview();
     render();
     focusTile(previewOrigin);
@@ -193,5 +202,5 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
   $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
   applyI18n(el);
-  return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; } };
+  return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };
 }

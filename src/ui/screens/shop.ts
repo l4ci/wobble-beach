@@ -4,7 +4,8 @@ import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { $, esc, replay } from '../dom';
 import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
-import { cosmeticById } from '../../data/items';
+import { colorOfItem, cosmeticById } from '../../data/items';
+import { colorLabel } from '../../data/colors';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -63,6 +64,8 @@ export const variantName = (v: string): string => known(`screens.variant.${v}`, 
 export function itemLabel(id: string): string {
   const ball = ballById(id);
   if (ball) return t(`ball.${ball.style}` as TextKey);
+  const color = colorOfItem(id);
+  if (color) return colorLabel(color);
   const [part, variant] = id.split(':');
   const base = partName(part), v = variant ? variantName(variant) : null;
   return v ? `${base} (${v})` : base;

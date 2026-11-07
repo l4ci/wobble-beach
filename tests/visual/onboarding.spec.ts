@@ -10,7 +10,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await expect(language.locator('option')).toHaveText(['Deutsch', 'English']);
   await page.fill('#ob-name', '  Draft name  ');
   await page.selectOption('#ob-country', 'FR');
-  await page.locator('#ob-color').getByRole('button', { name: 'Pink', exact: true }).click();
+  await page.locator('#ob-color').getByRole('button', { name: 'Gelb', exact: true }).click();
   const inputs = page.locator('#ob-dev button');
   await inputs.first().click();
   const choices = await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')));
@@ -23,7 +23,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await expect(page.locator('#ob-go')).toHaveText("Let's go");
   await expect(page.locator('#ob-name')).toHaveValue('  Draft name  ');
   await expect(page.locator('#ob-country')).toHaveValue('FR');
-  await expect(page.locator('#ob-color .on')).toHaveAttribute('title', 'Pink');
+  await expect(page.locator('#ob-color .on')).toHaveAttribute('title', 'Yellow');
   expect(await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
   await page.selectOption('#ob-country', 'GB');
   await expect(english).toHaveValue('en');
@@ -41,7 +41,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await expect(page.locator('#m-profile1')).toContainText('Final name');
   await page.click('#settings-button');
   await expect(page.locator('#c-lang .on')).toHaveText('English');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Pink', country: 'GB' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Gelb', country: 'GB' });
   expect(await page.locator('#c-devs button').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
 });
 
@@ -73,7 +73,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   const inputs = page.locator('#ob-dev button');
   await inputs.first().click();
   const choices = await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')));
-  for (const [name, rgb] of [['Pink', [255, 79, 163]], ['Green', [46, 204, 113]], ['Blue', [47, 140, 255]]] as const) {
+  for (const [name, rgb] of [['Yellow', [255, 210, 31]], ['Green', [46, 204, 113]], ['Blue', [47, 140, 255]]] as const) {
     const choice = page.locator('#ob-color').getByRole('button', { name, exact: true });
     await choice.click();
     await expect(choice).toHaveClass(/\bon\b/);
@@ -82,16 +82,16 @@ test('welcome color previews the draft immediately without saving it @desktop @m
     await expect(page.locator('#ob-country')).toHaveValue('FR');
     expect(await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
   }
-  await page.locator('#ob-color').getByRole('button', { name: 'Pink', exact: true }).click();
+  await page.locator('#ob-color').getByRole('button', { name: 'Yellow', exact: true }).click();
   await page.locator('#ob-lang').selectOption('de');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect.poll(() => canvasHasColor(page, [255, 79, 163])).toBe(true);
+  await expect.poll(() => canvasHasColor(page, [255, 210, 31])).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playerColor)).toBe('Blau');
   expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(profilesBefore);
   await page.click('#ob-go');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.color)).toBe('Pink');
-  await expect.poll(() => canvasHasColor(page, [255, 79, 163])).toBe(true);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.color)).toBe('Gelb');
+  await expect.poll(() => canvasHasColor(page, [255, 210, 31])).toBe(true);
 });
 
 test('welcome language and continue control fit a narrow viewport @mobile', async ({ page }) => {

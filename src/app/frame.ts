@@ -41,6 +41,8 @@ export interface FrameDeps {
   visibleScreen(): string | null;
   /** Local onboarding draft, read only while its screen is visible. */
   onboardingColor?(): ColorName | null;
+  /** Locked wardrobe colour tried on the menu figure; render-only, read while the wardrobe is visible. */
+  menuColorPreview?(): ColorName | null;
   menuBallPreview?(): BallId | null;
   menuBallPlacement?(screen: string, blobX: number): MenuBallPlacement;
   input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
@@ -101,10 +103,11 @@ export function createFrame(d: FrameDeps) {
   }
   function buildScene(): Scene {
     let shownMatch = S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match;
-    const preview = match.phase === 'menu' && d.visibleScreen() === 'm-onboard' ? d.onboardingColor?.() : null;
+    const menuScreen = match.phase === 'menu' ? d.visibleScreen() : null;
+    const preview = menuScreen === 'm-onboard' ? d.onboardingColor?.() : menuScreen === 'm-inventory' ? d.menuColorPreview?.() : null;
     if (preview) {
       const [color, light] = COLORS[preview];
-      // Copy presentation data only: language/chip saves must never persist the draft color.
+      // Copy presentation data only: language/chip saves and wardrobe previews must never persist the color.
       shownMatch = { ...shownMatch, blobs: [{ ...shownMatch.blobs[0], color, light }, shownMatch.blobs[1]] };
     }
     const player = S.replayPlayer, doc = player?.doc;

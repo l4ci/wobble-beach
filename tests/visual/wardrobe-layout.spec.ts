@@ -4,7 +4,7 @@ import { PRESETS } from './presets';
 for (const locale of ['de-DE', 'en-US']) {
   test.describe(locale, () => {
     test.use({ locale });
-    for (const [width, height, mobile, rows] of [[1280, 800, false, 9], [1024, 768, false, 9], [1024, 1366, false, 1], [393, 851, true, 1], [320, 568, true, 1], [844, 390, true, 1]] as const) {
+    for (const [width, height, mobile, rows] of [[1280, 800, false, 10], [1024, 768, false, 10], [1024, 1366, false, 1], [393, 851, true, 1], [320, 568, true, 1], [844, 390, true, 1]] as const) {
       test(`wardrobe layout ${width}x${height} @desktop`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -28,7 +28,7 @@ for (const locale of ['de-DE', 'en-US']) {
         });
         console.log(`category rows ${locale} ${width}x${height}: ${layout.rows}; categories: ${layout.count}`);
         expect(layout.rows).toBe(rows);
-        expect(layout.count).toBe(9);
+        expect(layout.count).toBe(10);
         await expect(page.locator(mobile ? '#inv-title' : '#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.titleOutside).toBe(mobile);
         expect(layout.titleTop).toBeGreaterThanOrEqual(0);

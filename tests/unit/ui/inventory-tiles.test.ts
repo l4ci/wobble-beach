@@ -1,8 +1,11 @@
 import { setLang, t } from '../../../src/i18n';
-import { describe, expect, it } from 'vitest';
-import { tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountInventory, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { COLOR_NAMES } from '../../../src/data/colors';
+import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
 
+vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const bare: SkinRef = { id: 'bumps', parts: [] };
 const tile = (slot: Parameters<typeof tilesFor>[0], p: ReturnType<typeof prof>, part: string) => tilesFor(slot, p).find(t => t.part === part)!;
@@ -105,5 +108,65 @@ describe('ball inventory', () => {
       expect(t('screens.inv.cat.ball')).toBe(label);
       expect(tilesFor('ball', { ...prof(bare, ['ball:logo']), ball: 'ball:logo' }).find(b => b.id === 'ball:logo')!.name).toBe(t('ball.14'));
     } finally { setLang('de'); }
+  });
+});
+
+describe('colour', () => {
+  const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
+  const owned = ['bumps', ...FREE.map(n => `color:${n}`), 'color:Gold'];
+
+  it('lists all 21 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
+    const tiles = tilesFor('color', { ...prof(bare, owned), color: 'Gold' });
+    expect(tiles.map(t => t.part)).toEqual(COLOR_NAMES);
+    expect(tiles).toHaveLength(21);
+    expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
+    expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
+    expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });
+  });
+
+  function mount(state: { color: string; inventory: string[] }) {
+    const node = () => {
+      const own = new Map<string, (event: unknown) => void>();
+      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {},
+        addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
+        contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
+    };
+    const nodes = new Map<string, ReturnType<typeof node>>();
+    const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+    vi.stubGlobal('document', { getElementById: get, activeElement: null });
+    vi.stubGlobal('devicePixelRatio', 1);
+    vi.stubGlobal('HTMLElement', class {});
+    const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
+    const equip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
+    const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+      actions: { focusMenuFigure() {}, buyItem },
+      profileActions: { equip, unequip() {}, preview, clearPreview, setColor } } as unknown as UiContext;
+    const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
+    const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
+    get('inv-cats').fire(target({ cat: 'color' }));
+    return { screen, grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('equips an owned colour tile and leaves the preview empty', () => {
+    const m = mount({ color: 'Orange', inventory: owned });
+    m.tap('Gold');
+    expect(m.equip).toHaveBeenCalledExactlyOnceWith('color:Gold');
+    expect(m.screen.previewColor).toBeNull();
+  });
+
+  it('previews a locked colour only: no equip, colour or skin preview call; tapping it again or No clears it', () => {
+    const m = mount({ color: 'Orange', inventory: owned });
+    m.tap('Pink');
+    expect(m.screen.previewColor).toBe('Pink');
+    expect(m.equip).not.toHaveBeenCalled();
+    expect(m.setColor).not.toHaveBeenCalled();
+    expect(m.preview).not.toHaveBeenCalled();
+    m.tap('Pink');
+    expect(m.screen.previewColor).toBeNull();
+    m.tap('Pink');
+    expect(m.screen.previewColor).toBe('Pink');
+    m.no();
+    expect(m.screen.previewColor).toBeNull();
   });
 });
