@@ -4,7 +4,7 @@ import { GROUND, W } from '../config/constants';
 import type { GameMode } from '../config/rules';
 import type { HudState, ZoomFx } from '../game/hud-state';
 import { t } from '../i18n';
-import { participantLabel, type Participant } from '../profile/participant-label';
+import { participantLabel, showLocalIdentity, type Participant } from '../profile/participant-label';
 import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
@@ -21,17 +21,19 @@ export interface HudScene {
   resultMatch?: MatchState;
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
   hudObstruction?: { x: number; y: number; right: number; bottom: number };
-  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; streak: Streak | undefined; rng: Rng;
+  view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; /** Wiedergabe: Aufzeichnungen tragen keine Profile, das Gast-Verbergen (#467) gilt nur live; #283-Verhalten bleibt. */ replay?: boolean; streak: Streak | undefined; rng: Rng;
   /** Desktop mit Maus: Score und Namen kompakter (#280). Fehlt der Wert, gilt die volle Größe (mobil). */
   compactDesktop?: boolean;
 }
 
 /** HUD-Beschriftung je Seite: `🇩🇪 Name (Lv 4)` für Menschen, `🤖 Name (Schwer)` für Bots (Namen unverändert). */
-export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean): [string, string] {
+export function hudLabels(names: [string, string], levels: [number | null, number | null], countries: [string | null, string | null], rules: Pick<HudRules, 'mode' | 'twoHumans' | 'level'>, showLevel: boolean, replay = false): [string, string] {
+  const humans = ([0, 1] as const).filter(i => !(rules.mode === 'bots' || (i === 1 && !rules.twoHumans)));
+  const showIdentity = replay || showLocalIdentity(rules.mode, humans.map(i => levels[i] !== null));
   const side = (i: 0 | 1): string => {
     const bot = rules.mode === 'bots' || (i === 1 && !rules.twoHumans);
     const p: Participant = bot ? { kind: 'bot', name: names[i], difficulty: rules.level } : { kind: 'human', name: names[i], country: countries[i], level: levels[i] };
-    return participantLabel(p, { showLevel });
+    return participantLabel(p, { showLevel, showIdentity });
   };
   return [side(0), side(1)];
 }
@@ -85,7 +87,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
     drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s, sameColor(result.blobs[0].color, result.blobs[1].color));
   }
   // Namen: in die Spalte einpassen – erst Schrift verkleinern, bei Bedarf zweizeilig umbrechen
-  const labels = hudLabels(names, s.levels, s.countries, rules, s.showLevel);
+  const labels = hudLabels(names, s.levels, s.countries, rules, s.showLevel, s.replay);
   let labelH = m.lineH;
   const badges = rules.sets > 1 && sameColor(result.blobs[0].color, result.blobs[1].color);
   for (let i = 0; i < 2; i++) {

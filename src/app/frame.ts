@@ -117,7 +117,7 @@ export function createFrame(d: FrameDeps) {
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(`menu.diff.${cfg.level}` as TextKey), level: cfg.level },
         hud: player.hud, compactDesktop: d.compactDesktop?.() ?? false,
         // Aufzeichnungen tragen weder Level noch Land: neutrale Flagge, kein Level-Suffix (#283).
-        names: doc.names, levels: [null, null], countries: [null, null], showLevel: false, streak: { cur: 0, best: 0 },
+        names: doc.names, levels: [null, null], countries: [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
         decor: { particles, confetti, puffs, ripples, flagFlapT, sunFlash: fxState.sunFlash, gimmicks, clouds: CLOUDS, glitter: GLITTER, sandTex },
       };
     }
