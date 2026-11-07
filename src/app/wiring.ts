@@ -194,6 +194,7 @@ export function wire(): Wired {
   const sinks: EffectSinks = {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
     ...gameSounds, buzz,
+    pointSound: () => gameSounds.pointSound(S.pointSound), matchEndSound: () => gameSounds.matchEndSound(S.pointSound),   // Stil gerätweit aus den Einstellungen
     spawnParticles: (x, y, color, n) => fxSpawnParticles(fxState, fxRng, fx.particles, x, y, color, n),
     sandSpray: (x, n, big) => fxSandSpray(fxState, fxRng, fx.particles, x, n, big),
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
