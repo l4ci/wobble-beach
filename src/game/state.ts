@@ -24,7 +24,8 @@ import type { Settings, SkinRef, Profile, ProfileStats, Streak } from '../config
 import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import type { PauseControl } from './online-control';
-import { createAfk, type AfkSideView, type AfkState } from './online-afk';
+import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './online-afk';
+import { createOnlineTerminal, type OnlineTerminal } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
 
@@ -35,7 +36,7 @@ import type { ReplayRecorder } from './replay-recorder';
  */
 export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
 /** Forfeits count W/L only; scoreless, simultaneous and ambiguous disconnects have no result. */
-export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'desync' | 'abandoned' | 'disconnected' | 'left';
+export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
 export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
 /** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
@@ -110,6 +111,12 @@ export interface OnlineState {
   /** Inactivity clock (`online-afk.ts`) and what the screen shows of it, per side `[host, guest]`. */
   afkState: AfkState;
   afk: [AfkSideView, AfkSideView];
+  /** The one gate every end passes (`online-terminal.ts`), and the AFK settlement in flight. */
+  terminal: OnlineTerminal;
+  afkRun: AfkRun | null;
+  afkEpoch: number;
+  /** Guest: the tick its own clock ran out and when it was last reported; resent until the host proposes. */
+  afkCross: { tick: number; at: number } | null;
   forfeitWinner: Side | null;
   forfeitRecorded: boolean;
   pauseLocal: PauseReason | null;
@@ -133,7 +140,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
-    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
   };
 }

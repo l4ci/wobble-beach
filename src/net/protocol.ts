@@ -40,10 +40,54 @@ export function parseAfkWire(raw: unknown): AfkWire | null {
   return { t: 'afk-state', v: AFK_WIRE_VERSION, match: m.match as number, serial: m.serial as number, elapsed: [e[0] as number, e[1] as number] };
 }
 
+/** The real score both peers read at the agreed cutoff tick: sets won, points of the running set, points of each finished set. */
+export interface AfkEvidence { sets: [number, number]; score: [number, number]; setScores: [number, number][] }
+/** AFK settlement, control plane: the idle side reports its crossing tick, the host proposes a future cutoff, both read the score there, the host commits. */
+export type AfkSettleWire = { match: number } & (
+  | { t: 'afk-cross'; tick: number }
+  | { t: 'afk-prepare'; epoch: number; cutoff: number; deadlines: [number | null, number | null] }
+  | { t: 'afk-evidence'; epoch: number; evidence: AfkEvidence }
+  | { t: 'afk-commit'; epoch: number; evidence: AfkEvidence }
+  | { t: 'afk-cancel'; epoch: number }
+);
+const isCount = (n: unknown, max = 1_000_000): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
+const pairOf = (v: unknown, ok: (n: unknown) => boolean): v is [unknown, unknown] => Array.isArray(v) && v.length === 2 && ok(v[0]) && ok(v[1]);
+function parseEvidence(raw: unknown): AfkEvidence | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const e = raw as Record<string, unknown>;
+  if (!pairOf(e.sets, n => isCount(n, 100)) || !pairOf(e.score, n => isCount(n, 1000))) return null;
+  if (!Array.isArray(e.setScores) || e.setScores.length > 100 || !e.setScores.every(p => pairOf(p, n => isCount(n, 1000)))) return null;
+  const sets = e.sets as [number, number], score = e.score as [number, number];
+  return { sets: [sets[0], sets[1]], score: [score[0], score[1]], setScores: (e.setScores as [number, number][]).map(p => [p[0], p[1]]) };
+}
+/** Shape-checks an untrusted settlement message; null = not one. The match binding is the caller's to compare. */
+export function parseAfkSettle(raw: unknown): AfkSettleWire | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const m = raw as Record<string, unknown>;
+  if (!isCount(m.match, Number.MAX_SAFE_INTEGER)) return null;
+  const match = m.match;
+  switch (m.t) {
+    case 'afk-cross': return isCount(m.tick, Number.MAX_SAFE_INTEGER) ? { t: 'afk-cross', match, tick: m.tick } : null;
+    case 'afk-cancel': return isCount(m.epoch, Number.MAX_SAFE_INTEGER) ? { t: 'afk-cancel', match, epoch: m.epoch } : null;
+    case 'afk-prepare': {
+      const ok = (n: unknown) => n === null || isCount(n, 3_600_000);
+      if (!isCount(m.epoch, Number.MAX_SAFE_INTEGER) || !isCount(m.cutoff, Number.MAX_SAFE_INTEGER) || !pairOf(m.deadlines, ok)) return null;
+      const d = m.deadlines as [number | null, number | null];
+      return { t: 'afk-prepare', match, epoch: m.epoch, cutoff: m.cutoff, deadlines: [d[0], d[1]] };
+    }
+    case 'afk-evidence': case 'afk-commit': {
+      const evidence = parseEvidence(m.evidence);
+      return evidence && isCount(m.epoch, Number.MAX_SAFE_INTEGER) ? { t: m.t, match, epoch: m.epoch, evidence } : null;
+    }
+    default: return null;
+  }
+}
+
 /** Everything two lockstep peers say to each other: plain, structured-cloneable objects. */
 export type NetMsg =
   | PauseWire
   | AfkWire
+  | AfkSettleWire
   | { t: 'input'; tick: number; frame: InputFrame }
   /** At the end of `tick`: `sum` = `checksumMatch` then, `inputs` = hash of the frames run since the previous checkpoint. */
   | { t: 'checksum'; tick: number; sum: number; inputs: number }

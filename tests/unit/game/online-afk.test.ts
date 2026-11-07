@@ -3,7 +3,8 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { startOnline } from '../../../src/game/online';
-import { AFK_EXPIRE_MS, AFK_WARN_MS, advanceAfk, adoptAfk, afkSide, createAfk, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
+import { AFK_EXPIRE_MS, AFK_WARN_MS, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
+import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -111,23 +112,24 @@ const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { 
 const HS: HandshakeResult = { rules: RULES, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 const FRAME_MS = 1000 / 60;
 
-interface Peer { app: AppState; deps: TickDeps; samples: { n: number }; busy: { on: boolean } }
-function duel(seed = 3, origins: [number, number] = [0, 0]) {
+interface Peer { app: AppState; deps: TickDeps; samples: { n: number }; busy: { on: boolean }; scored: AfkOutcome[] }
+function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
   const clock = { ms: 0 };
-  const link = fakeLink({ seed, minLatency: 1, maxLatency: 3 });
+  const link = fakeLink({ seed, minLatency: 1, maxLatency: 3, duplicate });
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
+    const scored: AfkOutcome[] = [];
     const sinks = {
       hud: createHud(), faces: app.session.faces, mode: () => app.session.mode, rand: () => 0.5,
       blobColor: (i: number) => app.session.match.blobs[i].color, nameOf: (i: number) => nameOf(app, i),
-      onOnlineForfeit() {}, onGameOver() {},
+      onOnlineForfeit() {}, onGameOver() {}, onOnlineAfk: (o: AfkOutcome) => scored.push(o),
       hitSound() {}, wallSound() {}, netSound() {}, pointSound() {}, matchEndSound() {}, countdownSound() {}, serveSound() {},
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;
     const samples = { n: 0 }, busy = { on: side === 1 };
     const deps: TickDeps = { rng: seededRng(99), controls: () => { samples.n++; return [busy.on && samples.n % 40 < 20 ? RIGHT : IDLE, IDLE]; }, updateDecor() {}, sinks };
     startOnline(app, { result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
-    return { app, deps, samples, busy };
+    return { app, deps, samples, busy, scored };
   }) as [Peer, Peer];
   return {
     peers, clock,
@@ -177,3 +179,120 @@ describe('two peers: idle host side, active guest side (AC-1, AC-2)', () => {
   });
 });
 
+
+describe('AFK expiry bookkeeping (pure)', () => {
+  const expired = (): ReturnType<typeof createAfk> => { const s = createAfk(); advanceAfk(s, 0, true); advanceAfk(s, AFK_EXPIRE_MS + 40, true); return s; };
+
+  it('records the eligible-time deadline of each side, unaffected by overshoot', () => {
+    const s = createAfk();
+    advanceAfk(s, 0, true); advanceAfk(s, 10_000, true);
+    observeActivity(s, 1, 5, RIGHT);
+    advanceAfk(s, 41_000, true);
+    expect(s.deadline).toEqual([30_000, 40_000]);
+  });
+
+  it('activity at or after the latched cutoff tick cannot rescue; earlier activity delivered late does', () => {
+    const late = expired(); noteCross(late, 0, 100);
+    observeActivity(late, 0, 100, RIGHT);
+    expect(late.elapsed[0]).toBe(AFK_EXPIRE_MS);
+    const early = expired(); noteCross(early, 0, 100);
+    observeActivity(early, 0, 90, RIGHT);
+    expect(early.elapsed[0]).toBe(0);
+    expect(early.cross[0]).toBeNull();
+  });
+
+  it('activity seen before the remote side reports its crossing counts only if it came before that tick', () => {
+    const a = expired(); observeActivity(a, 1, 150, RIGHT);
+    expect(a.elapsed[1]).toBe(AFK_EXPIRE_MS);
+    expect(noteCross(a, 1, 160)).toBe(true);
+    expect(a.elapsed[1]).toBe(0);
+    const b = expired(); observeActivity(b, 1, 150, RIGHT);
+    noteCross(b, 1, 150);
+    expect(b.elapsed[1]).toBe(AFK_EXPIRE_MS);
+    expect(b.cross[1]).toBe(150);
+  });
+
+  it('ignores a crossing report while the side has not expired', () => {
+    const s = createAfk(); advanceAfk(s, 0, true); advanceAfk(s, 10_000, true);
+    expect(noteCross(s, 1, 50)).toBe(false);
+    expect(s.cross[1]).toBeNull();
+  });
+});
+
+describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)', () => {
+  const settled = (d: ReturnType<typeof duel>) => d.peers.map(p => p.app.session.online.terminal.outcome);
+
+  it('does not end before 30 s and ends within 2 s after it, agreeing on score and winner', () => {
+    const d = duel();
+    for (const p of d.peers) p.app.session.match.sets = [0, 1];   // the idle host trails in sets
+    d.runTo(29_900);
+    expect(d.peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
+    d.runTo(32_100);
+    expect(d.peers.map(p => [p.app.session.online.phase, p.app.session.online.endReason])).toEqual([['ended', 'afk'], ['ended', 'afk']]);
+    const [h, g] = settled(d);
+    expect(h).toEqual(g);
+    expect(h).toMatchObject({ kind: 'scored', winner: 1, basis: 'sets' });
+    d.runTo(34_000);
+    for (const p of d.peers) {
+      expect(h!.evidence.score).toEqual(p.app.session.match.score);   // no scoring tick after the agreed cutoff
+      expect(p.scored).toHaveLength(1);
+    }
+    expect(d.peers[0].scored[0]).toEqual(d.peers[1].scored[0]);
+  });
+
+  it('settles identically with skewed clock origins, duplicated and reordered messages; each outcome is consumed once', () => {
+    const d = duel(5, [800_000, 2_000], 1);
+    for (const p of d.peers) { p.app.session.match.sets = [0, 1]; }
+    d.runTo(33_000);
+    const [h, g] = settled(d);
+    expect(h).not.toBeNull();
+    expect(h).toEqual(g);
+    d.runTo(36_000);
+    expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('both idle (simultaneous expiry): won sets still decide; the same winner on both sides', () => {
+    const d = duel();
+    for (const p of d.peers) { p.busy.on = false; p.app.session.match.sets = [1, 0]; }
+    d.runTo(32_100);
+    expect(settled(d).map(o => o && o.kind === 'scored' ? o.winner : null)).toEqual([0, 0]);
+    expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
+  });
+
+  it('both idle with whatever score the play produced: both peers reach decideAfk of that evidence', () => {
+    const d = duel(9);
+    for (const p of d.peers) p.busy.on = false;
+    d.runTo(32_100);
+    const [h, g] = settled(d);
+    expect(h).not.toBeNull();
+    expect(h).toEqual(g);
+    expect(h).toEqual(decideAfk(h!.id, h!.evidence, [AFK_EXPIRE_MS, AFK_EXPIRE_MS]));
+    expect(d.peers.map(p => p.scored.length)).toEqual(h!.kind === 'scored' ? [1, 1] : [0, 0]);
+  });
+
+  it('activity first generated after the deadline cannot cancel the expiry, even while the cutoff is negotiated', () => {
+    const d = duel();
+    for (const p of d.peers) p.app.session.match.sets = [0, 1];
+    d.runTo(30_100);
+    d.peers[0].busy.on = true;
+    d.runTo(33_000);
+    expect(settled(d).map(o => o?.kind)).toEqual(['scored', 'scored']);
+  });
+
+  it('meaningful input shortly before the deadline restarts the clock: no settlement', () => {
+    const d = duel();
+    d.runTo(29_500);
+    d.peers[0].busy.on = true;
+    d.runTo(36_000);
+    expect(d.peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
+    expect(settled(d)).toEqual([null, null]);
+  });
+
+  it('a pause before expiry holds the AFK clock: nothing settles while paused', () => {
+    const d = duel();
+    d.runTo(10_000);
+    d.peers[0].app.session.online.control?.change('menu');
+    d.runTo(60_000);
+    expect(settled(d)).toEqual([null, null]);
+  });
+});

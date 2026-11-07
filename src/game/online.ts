@@ -3,7 +3,7 @@ import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/n
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
-import { AFK_WIRE_VERSION, parseAfkWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
+import { AFK_WIRE_VERSION, parseAfkSettle, parseAfkWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
@@ -18,7 +18,8 @@ import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
-import { adoptAfk, advanceAfk, afkSide, createAfk, observeActivity, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from './online-afk';
+import { createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
 
@@ -68,6 +69,7 @@ export interface OnlineStart { result: HandshakeResult; side: Side; channel: Cha
 export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
 
 const END_MESSAGES: Partial<Record<OnlineEnd, () => string>> = {
+  afk: () => t('online.msg.afkNone'),
   abandoned: () => t('online.msg.abandoned'),
   disconnected: () => t('online.msg.disconnected'),
   left: () => t('online.msg.left'),
@@ -84,6 +86,7 @@ function refreshPhase(o: Session['online']): void {
 function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, message = END_MESSAGES[reason]?.() ?? ''): void {
   if (!isLive(o.phase)) return;
   o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
+  if (reason !== 'afk') { o.terminal.cancelAfk(); o.afkRun = null; }
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
 }
 
@@ -138,13 +141,14 @@ function onControl(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   const deadline = reconnectDeadline(app);
   if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
-  if (!isLive(o.phase) && !(o.phase === 'ended' && o.control?.result && msg.t === 'pause-sync')) return;
+  if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-'))))) return;
   if (msg.t === 'afk-state') {
     const wire = parseAfkWire(msg);
     // The host measures, the guest adopts; a message of another match is no news.
     if (wire && wire.match === o.seed && o.side === 1 && adoptAfk(o.afkState, wire, o.now())) syncAfkView(o);
     return;
   }
+  if (msg.t.startsWith('afk-')) { onAfkSettle(app, msg); return; }
   if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
   switch (msg.t) {
     case 'leave':
@@ -168,14 +172,109 @@ function syncAfkView(o: Session['online']): void {
   o.afk = [afkSide(o.afkState, 0), afkSide(o.afkState, 1)];
 }
 
+/** The runner stands at the agreed cutoff: the score is read there, no tick runs past it. */
+const afkHold = (o: Session['online']): boolean => !!o.afkRun && !!o.runner && o.runner.confirmedTicks >= o.afkRun.cutoff;
+
 /** Moves the inactivity clock; only a running, unpaused, connected match counts. The host tells the guest what it measured. */
 function tickAfk(app: AppState): void {
-  const o = app.session.online, now = o.now();
-  advanceAfk(o.afkState, now, o.phase === 'playing' && !!o.control?.playing && app.session.match.phase !== 'over');
+  const o = app.session.online, now = o.now(), st = o.afkState;
+  // A gap this long is a hidden tab or a stalled frame loop: no input could have been seen, so it is not inactivity.
+  const gap = st.lastNow === null ? 0 : now - st.lastNow;
+  advanceAfk(st, now, o.phase === 'playing' && !!o.control?.playing && app.session.match.phase !== 'over' && !afkHold(o) && gap <= AFK_MAX_STEP_MS);
   syncAfkView(o);
-  if (o.side !== 0) return;
-  const snap = takeSnapshot(o.afkState, now);
-  if (snap) o.channel?.send({ t: 'afk-state', v: AFK_WIRE_VERSION, match: o.seed, serial: snap.serial, elapsed: snap.elapsed });
+  if (o.side === 0) {
+    const snap = takeSnapshot(st, now);
+    if (snap) o.channel?.send({ t: 'afk-state', v: AFK_WIRE_VERSION, match: o.seed, serial: snap.serial, elapsed: snap.elapsed });
+    if (st.elapsed[0] >= AFK_EXPIRE_MS && st.cross[0] === null && o.runner) noteCross(st, 0, o.runner.ticks);
+  } else if (st.elapsed[1] < AFK_EXPIRE_MS) o.afkCross = null;
+  else if (o.runner && !o.afkRun && !o.terminal.closed) {
+    // Only the idle side numbers its own inputs, so it says at which tick its clock ran out; resent until the host proposes.
+    o.afkCross ??= { tick: o.runner.ticks, at: -Infinity };
+    if (now - o.afkCross.at >= 500) { o.afkCross.at = now; o.channel?.send({ t: 'afk-cross', match: o.seed, tick: o.afkCross.tick }); }
+  }
+  settleAfk(app);
+}
+
+function dropAfk(o: Session['online'], tell: boolean): void {
+  if (!o.afkRun) return;
+  if (tell && o.side === 0) o.channel?.send({ t: 'afk-cancel', match: o.seed, epoch: o.afkRun.epoch });
+  o.terminal.cancelAfk(); o.afkRun = null;
+}
+
+const sameEvidence = (a: AfkEvidence, b: AfkEvidence): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** Both peers agreed on the outcome: the match ends here, and a scored one reaches the rewards seam once (`tickOnline`). */
+function finishAfk(o: Session['online'], outcome: AfkOutcome): void {
+  endOnline(o, 'afk', outcome.kind === 'scored' ? t('online.msg.afkWin', { name: o.cosmetics[outcome.winner].name }) : t('online.msg.afkNone'));
+}
+
+/**
+ * Host: once every expired side's crossing is known and all earlier input is confirmed, propose a cutoff beyond both
+ * frontiers. Both hold the runner there, read the real score, and the host commits when the readings are equal.
+ */
+function settleAfk(app: AppState): void {
+  const o = app.session.online, r = o.runner, now = o.now(), st = o.afkState, run = o.afkRun;
+  if (!r || !isLive(o.phase)) return;
+  if (run) {
+    if (o.settleAt !== null || o.terminal.pending !== run.epoch) { dropAfk(o, true); return; }   // a natural result reached by the cutoff comes first
+    if (o.side === 0 && now - run.at > AFK_SETTLE_MS) { dropAfk(o, true); return; }
+    if (r.confirmedTicks < run.cutoff) { if (o.side === 0 && afkResendDue(run, now)) { run.sentAt = now; o.channel?.send({ t: 'afk-prepare', match: o.seed, epoch: run.epoch, cutoff: run.cutoff, deadlines: run.deadlines }); } return; }
+    run.mine ??= evidenceOf(app.session.match);
+    if (o.side === 0) {
+      if (run.theirs && !sameEvidence(run.theirs, run.mine)) { dropAfk(o, true); endOnline(o, 'desync', t('online.msg.desync', { tick: run.cutoff })); return; }
+      if (run.theirs) commitAfk(o, run.epoch);
+      else if (afkResendDue(run, now)) { run.sentAt = now; o.channel?.send({ t: 'afk-prepare', match: o.seed, epoch: run.epoch, cutoff: run.cutoff, deadlines: run.deadlines }); }
+    } else if (afkResendDue(run, now)) { run.sentAt = now; o.channel?.send({ t: 'afk-evidence', match: o.seed, epoch: run.epoch, evidence: run.mine }); }
+    return;
+  }
+  if (o.side !== 0 || o.terminal.closed || o.settleAt !== null || o.phase !== 'playing') return;
+  const out = ([0, 1] as const).filter(i => st.elapsed[i] >= AFK_EXPIRE_MS);
+  if (!out.length || !out.every(i => st.cross[i] !== null)) return;
+  if (r.confirmedTicks < Math.max(...out.map(i => st.cross[i]!))) return;   // earlier input still on its way: it may yet cancel
+  const epoch = ++o.afkEpoch;
+  if (!o.terminal.beginAfk(epoch)) return;
+  const deadlines: [number | null, number | null] = [out.includes(0) ? st.deadline[0] : null, out.includes(1) ? st.deadline[1] : null];
+  o.afkRun = { epoch, cutoff: r.ticks + o.delay + AFK_CUTOFF_MARGIN, deadlines, at: now, sentAt: now, mine: null, theirs: null };
+  o.channel?.send({ t: 'afk-prepare', match: o.seed, epoch, cutoff: o.afkRun.cutoff, deadlines });
+}
+
+function commitAfk(o: Session['online'], epoch: number): void {
+  const run = o.afkRun;
+  if (!run || run.epoch !== epoch || !run.mine) return;
+  const outcome = decideAfk(`${o.seed}:${epoch}`, run.mine, run.deadlines);
+  if (!o.terminal.commitAfk(epoch, outcome)) return;
+  o.channel?.send({ t: 'afk-commit', match: o.seed, epoch, evidence: run.mine });
+  finishAfk(o, outcome);
+}
+
+function onAfkSettle(app: AppState, raw: NetMsg): void {
+  const o = app.session.online, wire: AfkSettleWire | null = parseAfkSettle(raw), r = o.runner;
+  if (!wire || wire.match !== o.seed) return;   // another match's or a malformed message is no news
+  const run = o.afkRun;
+  switch (wire.t) {
+    case 'afk-cross':
+      if (o.side === 0) noteCross(o.afkState, 1, wire.tick);
+      break;
+    case 'afk-prepare':
+      if (o.side !== 1 || !r || !isLive(o.phase) || run?.epoch === wire.epoch || r.confirmedTicks > wire.cutoff || !o.terminal.beginAfk(wire.epoch)) break;
+      o.afkRun = { epoch: wire.epoch, cutoff: wire.cutoff, deadlines: wire.deadlines, at: o.now(), sentAt: -Infinity, mine: null, theirs: null };
+      break;
+    case 'afk-evidence':
+      if (o.side !== 0 || run?.epoch !== wire.epoch) break;
+      if (o.terminal.outcome) o.channel?.send({ t: 'afk-commit', match: o.seed, epoch: wire.epoch, evidence: run.mine! });   // the commit was lost: replay it
+      else run.theirs = wire.evidence;
+      break;
+    case 'afk-commit': {
+      if (o.side !== 1 || run?.epoch !== wire.epoch || !run.mine || o.terminal.closed) break;
+      if (!sameEvidence(wire.evidence, run.mine)) { dropAfk(o, false); endOnline(o, 'desync', t('online.msg.desync', { tick: run.cutoff })); break; }
+      const outcome = decideAfk(`${o.seed}:${wire.epoch}`, run.mine, run.deadlines);
+      if (o.terminal.commitAfk(wire.epoch, outcome)) finishAfk(o, outcome);
+      break;
+    }
+    case 'afk-cancel':
+      if (o.side === 1 && run?.epoch === wire.epoch && !o.terminal.closed) dropAfk(o, false);
+      break;
+  }
 }
 
 /** Judges the pause and reconnect deadlines against `now()`; called every tick, also while nothing else runs. */
@@ -222,6 +321,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.checkpoints.clear();
   o.now = now;
   o.afkState = createAfk(); syncAfkView(o);
+  o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEpoch = 0; o.afkCross = null;
   o.delay = result.delay; o.seed = result.seed; o.build = build;
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
@@ -243,6 +343,8 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
       refreshPhase(o);
     },
     ended: result => {
+      if (!o.terminal.settle('pause')) return;   // an agreed AFK end is final
+      o.afkRun = null;
       o.forfeitWinner = result.winner;
       endOnline(o, result.reason, result.winner === null ? t(`online.msg.${result.reason === 'scoreless' ? 'scoreless' : 'simultaneous'}`) : t('online.msg.forfeit', { name: o.cosmetics[result.winner].name }));
     },
@@ -268,7 +370,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.runner = createRunner({
     match: s.match, cfg, rng: o.rng, channel: o.channel,
     lockstep: o.lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
-    held: () => o.phase !== 'playing' || !o.control?.playing,
+    held: () => o.phase !== 'playing' || !o.control?.playing || afkHold(o),
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
     // Only the host measures; both sides' confirmed frames are identical, so the guest's would add nothing.
@@ -290,6 +392,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
     onDesync: tick => {
       if (!isLive(o.phase)) return;   // a late checksum after the result was settled is no news
       o.phase = 'ended'; o.endReason = 'desync'; o.held = [];
+      o.terminal.cancelAfk(); o.afkRun = null;
       o.message = t('online.msg.desync', { tick });
     },
   });

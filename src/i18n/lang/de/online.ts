@@ -75,6 +75,8 @@ export const deOnline = {
   'online.end.waiting': 'Warte auf Gegner …',
   'online.end.newRoom': 'Neuen Raum erstellen',
   'online.end.leave': 'Verlassen',
+  'online.msg.afkWin': 'Der Gegner war zu lange inaktiv. {name} gewinnt das Spiel.',
+  'online.msg.afkNone': 'Es war zu lange keine Eingabe da und es gab nichts zu werten. Das Spiel endet ohne Ergebnis.',
   'online.msg.abandoned': 'Die Pause war zu lang. Das Match wurde ohne Wertung beendet.',
   'online.msg.disconnected': 'Die Verbindung ist abgebrochen. Das Match wurde ohne Wertung beendet.',
   'online.msg.left': 'Der Gegner hat aufgegeben. Das Match wurde ohne Wertung beendet.',

@@ -77,6 +77,8 @@ export const enOnline = {
   'online.end.waiting': 'Waiting for opponent …',
   'online.end.newRoom': 'Create new room',
   'online.end.leave': 'Leave',
+  'online.msg.afkWin': 'The other player was away too long. {name} wins the match.',
+  'online.msg.afkNone': 'The other player was away too long, with nothing to score. The match ends without a result.',
   'online.msg.abandoned': 'The pause ran too long. The match ended without a result.',
   'online.msg.disconnected': 'The connection dropped. The match ended without a result.',
   'online.msg.left': 'Your opponent gave up. The match ended without a result.',
