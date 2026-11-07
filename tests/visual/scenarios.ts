@@ -27,6 +27,8 @@ export interface Scenario {
   locale?: string;
   /** Run against the build with the account API (`dist-cloud`); API calls answer as a guest. */
   cloud?: boolean;
+  /** With `cloud`: `/api/account` answers with a signed-in session instead of 401. */
+  signedIn?: boolean;
   run(page: Page): Promise<void>;
 }
 
@@ -227,6 +229,8 @@ export const SCENARIOS: Scenario[] = [
   })),
   { name: 'onboarding', preset: 'empty', viewport: 'desktop', compare: 'ref', run: async () => {} },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
+  { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'stats-stats-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, 'stats') },
   { name: 'profile-settings-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
