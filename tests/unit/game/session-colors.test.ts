@@ -55,4 +55,14 @@ describe('applyColors: Farbpool des Hosts', () => {
     expect([...seen].some(c => !FREE.includes(c))).toBe(true);
     expect(seen.size).toBeGreaterThan(15);
   });
+
+  it('Farbwechsel im Modus bots, danach Wechsel zu bot: die Profilfarbe gilt (#511)', () => {
+    const rng = seededRng(11), app = createAppState({ rng, ballStyleCount: 3 }), s = app.session;
+    s.profile = profile(); s.mode = 'bots'; s.playerColor = 'Rot';
+    applyColors(app, false, rng);   // bots rolls both sides; the pick stays stored
+    s.mode = 'bot';
+    applyColors(app, false, rng);
+    expect(s.resolvedColor[0]).toBe('Rot');
+    expect(s.resolvedColor[1]).not.toBe('Rot');
+  });
 });
