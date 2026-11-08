@@ -1,5 +1,5 @@
 import type { Channel } from '../../../src/net/channel';
-import type { NetMsg } from '../../../src/net/protocol';
+import { parseNetMsg, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 
 export interface LinkOptions {
@@ -16,7 +16,7 @@ export interface LinkOptions {
 
 export interface FakeLink { ends: [Channel, Channel]; /** One tick of network time: delivers what is due. */ advance(): void }
 
-/** Two connected channels with seeded latency. Messages cross as JSON: what cannot survive that cannot go on the wire. */
+/** Two connected channels with seeded latency. Messages cross as JSON and through `parseNetMsg`: what cannot survive that, or fails the guard, never arrives. */
 export function fakeLink({ seed, minLatency = 1, maxLatency = 3, jitter = 0.1, duplicate = 0, tamper }: LinkOptions): FakeLink {
   const rng = seededRng(seed);
   const listeners: [Array<(m: NetMsg) => void>, Array<(m: NetMsg) => void>] = [[], []];
@@ -43,7 +43,10 @@ export function fakeLink({ seed, minLatency = 1, maxLatency = 3, jitter = 0.1, d
       now++;
       const due = inFlight.filter(m => m.due <= now);
       inFlight = inFlight.filter(m => m.due > now);
-      for (const m of due) for (const cb of [...listeners[m.to]]) cb(JSON.parse(m.wire) as NetMsg);
+      for (const m of due) {
+        const parsed = parseNetMsg(JSON.parse(m.wire));   // the receiver's guard, as in production: a message it drops never arrives
+        if (parsed) for (const cb of [...listeners[m.to]]) cb(parsed);
+      }
     },
   };
 }
@@ -56,6 +59,9 @@ export function handChannel(): Channel & { sent: NetMsg[]; deliver(msg: NetMsg):
     sent,
     send(msg) { sent.push(msg); },
     onMessage(cb) { listeners.push(cb); return () => { listeners.splice(listeners.indexOf(cb), 1); }; },
-    deliver(msg) { for (const cb of [...listeners]) cb(msg); },
+    deliver(msg) {
+      const parsed = parseNetMsg(JSON.parse(JSON.stringify(msg)));   // wire round trip plus the receiver's guard
+      if (parsed) for (const cb of [...listeners]) cb(parsed);
+    },
   };
 }

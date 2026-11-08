@@ -21,6 +21,8 @@ export const obj = <T extends object>(shape: { [K in keyof T]-?: Check<T[K]> }):
   (v): v is T => isObj(v) && (Object.keys(shape) as (keyof T & string)[]).every(k => shape[k](v[k]));
 /** Only that it is an object: for payloads whose deeper checks belong to a later step with its own answer (the handshake's `reject`). */
 export const loose = <T extends object>(): Check<T> => (v): v is T => isObj(v);
+/** Accepts anything: the field is validated by a later step that has its own answer. */
+export const unchecked = <T>(): Check<T> => (_v): _v is T => true;
 
 /** One check per variant of a union that is told apart by `key`. A variant without an entry does not compile. */
 export const tagged = <T extends Record<K, string>, K extends string>(

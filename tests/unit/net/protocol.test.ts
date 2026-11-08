@@ -28,15 +28,15 @@ const TABLE: Record<string, { ok: object; bad: object[] }> = {
   'afk-cancel': { ok: { ...m, epoch: 1 }, bad: [{ ...m }] },
   input: { ok: { tick: 4, frame }, bad: [{ tick: 4.5, frame }, { tick: -1, frame }, { tick: 4, frame: { ...frame, axis: '0.5' } }, { tick: 4, frame: { ...frame, axis: 7 } }, { tick: 4, frame: { ...frame, dragX: NaN } }, { tick: 4, frame: { ...frame, left: 1 } }, { tick: 4 }] },
   checksum: { ok: { tick: 59, sum: 123, inputs: 0xffffffff }, bad: [{ tick: 59, sum: 1.5, inputs: 0 }, { tick: 59, sum: 0, inputs: -1 }] },
-  hello: { ok: { build: 'b', rules: {}, seed: 5, cosmetics: cos }, bad: [{ build: 1, rules: {}, seed: 5, cosmetics: cos }, { build: 'b', rules: 'x', seed: 5, cosmetics: cos }] },
-  welcome: { ok: { cosmetics: cos, linkJoin: { id: 'h' } }, bad: [{ cosmetics: 'x' }] },
-  reject: { ok: { reason: 'version' }, bad: [{ reason: 'nope' }] },
+  hello: { ok: { build: 'b', rules: {}, seed: 5, cosmetics: cos }, bad: [{ build: 1, rules: {}, seed: 5, cosmetics: cos }] },   // body shape is the handshake's call (reject), not the guard's
+  welcome: { ok: { cosmetics: cos, linkJoin: { id: 'h' } }, bad: [] },   // the handshake validates the body
+  reject: { ok: { reason: 'version' }, bad: [{ reason: 7 }] },   // any string passes: the handshake maps an unknown one to invalid
   ping: { ok: { n: 0 }, bad: [{ n: '0' }] },
   pong: { ok: { n: 3 }, bad: [{ n: 0.5 }] },
   netPing: { ok: { n: 1, match: 7 }, bad: [{ n: 1, match: 'x' }] },
   netPong: { ok: { n: 1 }, bad: [{ n: null }] },
   accept: { ok: {}, bad: [] },
-  start: { ok: { delay: 3, maxPredictionTicks: 8 }, bad: [{ delay: 3.5, maxPredictionTicks: 8 }, { delay: 3 }] },
+  start: { ok: { delay: 3, maxPredictionTicks: 8 }, bad: [] },   // the handshake checks delay and prediction
   pause: { ok: { reason: 'menu' }, bad: [{ reason: 'x' }] },
   resume: { ok: {}, bad: [] },
   leave: { ok: { match: 7, lapsed: true }, bad: [{ match: 7, lapsed: 'yes' }] },

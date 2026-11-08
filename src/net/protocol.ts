@@ -2,7 +2,7 @@ import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
-import { bool, int, list, loose, lit, nullable, num, opt, obj, pair, str, tagged, variant, type Check } from '../../packages/shared/src/protocol/check';
+import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '../../packages/shared/src/protocol/check';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
 /** `country` (`XX` = unknown) and `level` (null = unknown) are display-only peer claims: never part of the checksum, rules, rewards or accounts. */
@@ -91,8 +91,9 @@ const afkMatch = count();
 
 /**
  * One check per `NetMsg` variant. Every value range a current build can send is in here, so a handler gets a
- * message it need not shape-check. `hello` and `welcome` are the exception: the handshake validates their bodies
- * because a bad body is answered with `reject`, and a version mismatch must win over a changed shape.
+ * message it need not shape-check. The handshake messages (`hello`, `welcome`, `start`, `reject`'s reason) are the
+ * exception: the handshake validates their bodies because a bad body is answered with `reject`, and a version
+ * mismatch must win over a changed shape. A guard that drops them would turn a clear reject into a timeout.
  */
 const NET_MSG = tagged<NetMsg, 't'>('t', {
   'pause-intent': variant({ match: pauseMatch, seq: count(), reason: nullable(reason), point: bool }),
@@ -113,15 +114,15 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   'afk-cancel': variant({ match: afkMatch, epoch: count() }),
   input: variant({ tick: count(), frame: isFrame }),
   checksum: variant({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) }),
-  hello: variant({ build: str(), rules: loose(), seed: num(), cosmetics: loose(), invite: opt(str()) }),
-  welcome: variant({ cosmetics: loose(), linkJoin: opt(loose()) }),
-  reject: variant({ reason: lit<RejectReason>('version', 'invalid') }),
+  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), cosmetics: unchecked(), invite: unchecked() }),
+  welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),
+  reject: variant({ reason: str() as Check<RejectReason> }),
   ping: variant({ n: count() }),
   pong: variant({ n: count() }),
   netPing: variant({ n: count(), match: opt(count()) }),
   netPong: variant({ n: count(), match: opt(count()) }),
   accept: variant({}),
-  start: variant({ delay: int(), maxPredictionTicks: int() }),
+  start: variant({ delay: unchecked(), maxPredictionTicks: unchecked() }),
   pause: variant({ reason }),
   resume: variant({}),
   leave: variant({ match: opt(int()), lapsed: opt(bool) }),

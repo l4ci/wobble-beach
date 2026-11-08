@@ -1,5 +1,6 @@
 import { isBallId } from '../config/balls';
 import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
+import { isObj } from '../../packages/shared/src/protocol/check';
 import type { Channel } from './channel';
 import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
@@ -22,7 +23,8 @@ export function delayFor(rttMs: number, tickMs: number): number {
   return Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.ceil((rttMs / 2 + 8) / tickMs)));
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** The wire carries any string; an unknown reason counts as `invalid`. */
+const rejectReason = (v: unknown): RejectReason => (v === 'version' ? 'version' : 'invalid');
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
 function parseRules(v: unknown): RuleInputs | null {
@@ -109,7 +111,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   const ping = () => { const n = sentAt.size; sentAt.set(n, o.now()); o.channel.send({ t: 'ping', n }); };
   const off = o.channel.onMessage((msg: NetMsg) => {
     if (failed || ready) return;
-    if (msg.t === 'reject') { failed = true; result.reject(new HandshakeError(msg.reason)); return; }
+    if (msg.t === 'reject') { failed = true; result.reject(new HandshakeError(rejectReason(msg.reason))); return; }
     if (msg.t === 'welcome' && !guest) {
       const cos = parseCosmetics(msg.cosmetics);
       if (!cos) { failed = true; o.channel.send({ t: 'reject', reason: 'invalid' }); result.reject(new HandshakeError('invalid')); return; }
@@ -175,7 +177,7 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
       done = true;
       started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, delay: msg.delay, maxPredictionTicks: msg.maxPredictionTicks, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
     } else if (msg.t === 'reject') {
-      fail(msg.reason);
+      fail(rejectReason(msg.reason));
     }
   });
   return {
