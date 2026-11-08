@@ -46,6 +46,10 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | leatherbelt | body | 125 | ![leatherbelt](../item-images/leatherbelt.png) | schwarz ![leatherbelt:schwarz](../item-images/leatherbelt%253Aschwarz.png), braun ![leatherbelt:braun](../item-images/leatherbelt%253Abraun.png) | 90 |
 | nerdglasses | eye-line | 125 | ![nerdglasses](../item-images/nerdglasses.png) | rot ![nerdglasses:rot](../item-images/nerdglasses%253Arot.png), blau ![nerdglasses:blau](../item-images/nerdglasses%253Ablau.png), grün ![nerdglasses:grün](../item-images/nerdglasses%253Agr%25C3%25BCn.png) | 90 |
 | monocle | eye-line | 125 | ![monocle](../item-images/monocle.png) | silber ![monocle:silber](../item-images/monocle%253Asilber.png), roségold ![monocle:roségold](../item-images/monocle%253Aros%25C3%25A9gold.png) | 90 |
+| scarf | neck | 125 | ![scarf](../item-images/scarf.png) | rot ![scarf:rot](../item-images/scarf%253Arot.png), blau ![scarf:blau](../item-images/scarf%253Ablau.png), grün ![scarf:grün](../item-images/scarf%253Agr%25C3%25BCn.png) | 90 |
+| bandana | neck | 125 | ![bandana](../item-images/bandana.png) | rot ![bandana:rot](../item-images/bandana%253Arot.png), gelb ![bandana:gelb](../item-images/bandana%253Agelb.png), grün ![bandana:grün](../item-images/bandana%253Agr%25C3%25BCn.png) | 90 |
+| spacesuit | body | 125 | ![spacesuit](../item-images/spacesuit.png) | blau ![spacesuit:blau](../item-images/spacesuit%253Ablau.png), gelb ![spacesuit:gelb](../item-images/spacesuit%253Agelb.png) | 90 |
+| jumpsuit | body | 125 | ![jumpsuit](../item-images/jumpsuit.png) | lila ![jumpsuit:lila](../item-images/jumpsuit%253Alila.png), rot ![jumpsuit:rot](../item-images/jumpsuit%253Arot.png) | 90 |
 
 ## Bälle
 
