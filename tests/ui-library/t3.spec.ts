@@ -60,7 +60,7 @@ test('home: guest locks the wardrobe tile, a profile unlocks it, 2p lock follows
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'false');
   await expect(frame.locator('#m-inv1')).toBeVisible();
   frame = await openCase(page, 'home-two-player-locked');
-  await expect(frame.locator('[data-quick="2p"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(frame.locator('[data-quick="2p"]')).toBeHidden();   // locked: the quick button drops out (#547)
   frame = await openCase(page, 'home-admin');
   await expect(frame.locator('#m-admin1')).toBeVisible();
   // The separate shop dock button is hidden by design in every state (#243).

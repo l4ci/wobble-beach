@@ -43,8 +43,8 @@ const homeCases: LibraryCase[] = [
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed'], [
       { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'purist-dock-reduced', selector: '#m-wardrobe[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
     ]),
-  home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) locks the local two-player quick start.',
-    { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"].locked[aria-disabled="true"]' }]),
+  home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) hides the local two-player quick start; the Play card shows the lock (#547).',
+    { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"][hidden]' }]),
   home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
@@ -202,4 +202,17 @@ const creditsCase: LibraryCase = {
   },
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase];
+// ---------------------------------------------------------------- News
+const newsCase: LibraryCase = {
+  id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the newest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
+  sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default'], obligations: ['Long headlines and the Markdown body wrap at the narrow viewport; older/newer disabled states follow the entry list and are not asserted here.'],
+  capabilities: 'Real news factory.', expectations: [{ state: 'default', selector: '#m-news-article a[href]', role: 'link' }],
+  async mount(fixture) {
+    const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
+    const news = mountNews(cardRoot(), model.ctx);
+    model.ctx.router.register(news.def, news.el);
+    news.open();
+  },
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, newsCase];
