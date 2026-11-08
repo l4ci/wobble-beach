@@ -1,0 +1,71 @@
+import type { LibraryCase } from '../types';
+import { specimen } from '../scaffold';
+import { click, fastConfirm, until } from '../acts';
+
+export const feedback: LibraryCase[] = [
+  {
+    id: 'feedback-toast', presentation: 'atom', title: 'Toast · text and achievement queue', group: 'Feedback',
+    description: 'Real toast() writing into the production #toast element, including its queue and the achievement variant.',
+    sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .achtoast' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
+    owners: ['global'], states: ['text-toast', 'achievement-toast'],
+    capabilities: 'Production timers (2.8 s visible); no sound.',
+    obligations: ['Toast and achievement queues over real screens, purist suppression and the award presenter are not exercised here.'],
+    expectations: [
+      { state: 'text-toast', selector: '#toast.show:not(.achtoast)', text: 'Wobble Beach', also: '#library-specimen button[data-toast="text"]', act: () => click('button[data-toast="text"]') },
+      { state: 'achievement-toast', selector: '#toast.show.achtoast .tt', text: 'Achievement', also: '#library-specimen button[data-toast="achievement"]', act: async () => { click('button[data-toast="achievement"]'); await until('#toast.show.achtoast'); } },
+    ],
+    async mount({ card }) {
+      const { toast } = await import('../../../src/ui/components/toast');
+      const root = specimen(card, 'toast()');
+      const row = document.createElement('div'); row.className = 'row'; root.append(row);
+      for (const [kind, label, msg] of [['text', 'Show toast', 'Wobble Beach'], ['achievement', 'Show achievement toast', { ic: '🏆', title: 'Achievement', sub: 'Fixture' }]] as const) {
+        const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
+        button.addEventListener('click', () => toast(msg)); row.append(button);
+      }
+    },
+  },
+  {
+    id: 'feedback-confirm', presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
+    description: 'Real setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
+    sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-delgrp' }],
+    owners: ['m-profile', 'm-replays'], states: ['idle', 'armed-countdown', 'confirm-ready'],
+    capabilities: 'Production five second timer; the confirmed action only emits a fixture event.',
+    obligations: ['Profile deletion in the real Profile screen is shown by profile-delete-confirm.', 'Replay deletion confirmation is shown by replays-list.'],
+    expectations: [
+      { state: 'idle', selector: '#fb-delete', absent: '#fb-delete[hidden]' },
+      { state: 'armed-countdown', selector: '#fb-delete-go:disabled:not([hidden])', act: () => click('#fb-delete'), also: '#fb-delete-cancel' },
+      { state: 'confirm-ready', selector: '#fb-delete-go:not(:disabled):not([hidden])', act: async () => { click('#fb-delete-cancel'); await fastConfirm('#fb-delete'); } },
+    ],
+    async mount({ card, emit }) {
+      const { setupConfirm } = await import('../../../src/ui/components/confirm');
+      const root = specimen(card, 'setupConfirm()');
+      const actions = document.createElement('div'); actions.className = 'actions';
+      actions.innerHTML = `<span class="left"><button id="fb-delete" class="danger" data-i18n="screens.profile.delete"></button><button id="fb-delete-cancel" hidden data-i18n="screens.common.cancel"></button><button id="fb-delete-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>`;
+      root.append(actions);
+      setupConfirm('fb-delete', 'screens.profile.deleteGo', () => emit({ name: 'confirm.go' }));
+    },
+  },
+  {
+    id: 'feedback-danger-link', presentation: 'atom', title: 'Danger link · expandable confirmation box', group: 'Feedback',
+    description: 'Real dangerLink() markup wired with setupConfirm({ box }): the red text link expands to one sentence plus Cancel and the disabled final button; the final button turns active after the countdown, Cancel collapses the box and returns focus to the link.',
+    sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm', selector: '.dz / .dzbox' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-del-box' }, { file: 'src/ui/screens/account.ts', symbol: 'account-del', selector: '#account-del-box' }],
+    owners: ['m-profile'], states: ['link', 'box-open', 'final-ready', 'cancelled'],
+    capabilities: 'Production five second timer, fast-forwarded 50x during state verification; the confirmed action only emits a fixture event.',
+    obligations: ['The same component inside the Profil and Konto tabs is shown by profile-delete-confirm and account-deletion.'],
+    expectations: [
+      { state: 'link', selector: '#fb-danger.dz:not([hidden])', absent: '#fb-danger-box:not([hidden])' },
+      { state: 'box-open', selector: '#fb-danger-box:not([hidden]) #fb-danger-go:disabled', act: () => click('#fb-danger') },
+      { state: 'box-open', selector: '#fb-danger-box #fb-danger-cancel', focused: true },
+      { state: 'final-ready', selector: '#fb-danger-box:not([hidden]) #fb-danger-go.danger:not(:disabled)', act: async () => { click('#fb-danger-cancel'); await fastConfirm('#fb-danger'); } },
+      { state: 'cancelled', selector: '#fb-danger:not([hidden])', absent: '#fb-danger-box:not([hidden])', act: () => click('#fb-danger-cancel') },
+    ],
+    async mount({ card, emit }) {
+      const [{ dangerLink, setupConfirm }] = await Promise.all([import('../../../src/ui/components/confirm')]);
+      const root = specimen(card, 'dangerLink()');
+      const actions = document.createElement('div'); actions.className = 'actions';
+      actions.innerHTML = `<span class="left">${dangerLink('fb-danger', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>`;
+      root.append(actions);
+      setupConfirm('fb-danger', 'screens.profile.deleteGo', () => emit({ name: 'confirm.go' }), { box: 'fb-danger-box' });
+    },
+  },
+];

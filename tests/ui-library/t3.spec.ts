@@ -1,0 +1,269 @@
+import { expect, test, type Page } from '@playwright/test';
+import { REGISTRY_CASES, REQUIRED_CASES } from './t3-contract';
+
+const route = '/tools/ui-library/index.html';
+const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
+/** The catalog silently falls back to the first case for an unknown id, so assert the id actually stuck. */
+async function openCase(page: Page, id: string, extra = '') {
+  await page.goto(`${route}?case=${id}${extra}`);
+  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return preview(page);
+}
+
+test('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', async ({ page }) => {
+  for (const [id, states] of Object.entries(REQUIRED_CASES)) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
+    }
+    await expect(page.locator('#diagnostics')).toHaveText('');
+  }
+});
+
+test('registry selectors enumerate every live member', async ({ page }) => {
+  const counts: Record<string, string> = {
+    'registry-colors': '/src/data/colors.ts', 'registry-balls': '/src/data/balls.ts', 'registry-items': '/src/data/items.ts',
+    'registry-countries': '/src/data/countries.ts', 'registry-achievements': '/src/data/achievements.ts', 'registry-devices': '/src/profile/input-selection.ts',
+  };
+  await openCase(page, 'registry-colors');
+  // computed-producers + hair-tint:base + one state per live hair tint
+  const hairTints = await page.evaluate(async path => Object.keys((await import(/* @vite-ignore */ path) as { HAIR_TINTS: object }).HAIR_TINTS).length, '/src/data/colors.ts');
+  for (const id of REGISTRY_CASES) {
+    await openCase(page, id);
+    const live = await page.evaluate(async ([kind, path]) => {
+      const mod = await import(/* @vite-ignore */ path) as Record<string, unknown>;
+      const pick: Record<string, () => number> = {
+        'registry-colors': () => (mod.COLOR_NAMES as string[]).length, 'registry-balls': () => (mod.BALL_IDS as string[]).length,
+        'registry-items': () => (mod.ITEMS as unknown[]).length, 'registry-countries': () => (mod.COUNTRY_FLAGS as unknown[]).length,
+        'registry-achievements': () => (mod.ACH as unknown[]).length, 'registry-devices': () => (mod.INPUT_ORDER as unknown[]).length,
+      };
+      return pick[kind]();
+    }, [id, counts[id]] as const);
+    // Exact: live members plus only the explicitly named extra states, so an extra state can never mask a missing member.
+    const extras = id === 'registry-items' ? 2 + hairTints : 0;
+    await expect(page.locator('#variants li'), id).toHaveCount(live + extras);
+    await expect(preview(page).locator('[data-registry-member]'), id).toHaveCount(live);
+  }
+});
+
+test('home: guest locks the wardrobe tile, a profile unlocks it, 2p lock follows the device', async ({ page }) => {
+  let frame = await openCase(page, 'home-guest');
+  // #m-step1 is a zero-height container in production (its children are positioned), so Playwright reports it hidden.
+  await expect(frame.locator('#m-step1')).not.toHaveAttribute('hidden');
+  await expect(frame.locator('#m-playbig')).toBeVisible();
+  await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'true');
+  await expect(frame.locator('#m-inv1')).toHaveClass(/\blocked\b/);
+  await expect(frame.locator('#m-shop1')).toBeHidden();
+  await expect(frame.locator('#m-admin1')).toBeHidden();
+  frame = await openCase(page, 'home-profile');
+  await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'false');
+  await expect(frame.locator('#m-inv1')).toBeVisible();
+  frame = await openCase(page, 'home-two-player-locked');
+  await expect(frame.locator('[data-quick="2p"]')).toBeHidden();   // locked: the quick button drops out (#547)
+  frame = await openCase(page, 'home-admin');
+  await expect(frame.locator('#m-admin1')).toBeVisible();
+  // The separate shop dock button is hidden by design in every state (#243).
+  await expect(frame.locator('#m-shop1')).toBeHidden();
+});
+
+test('home: Purist hides the inventory, replays and achievements docks and the account nudge', async ({ page }) => {
+  const frame = await openCase(page, 'home-purist');
+  for (const id of ['m-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
+  await expect(frame.locator('#m-account-nudge')).toBeHidden();
+  await expect(frame.locator('#m-playbig')).toBeVisible();
+});
+
+test('home: account nudge shows and dismisses on a keystroke without leaving focus behind', async ({ page }) => {
+  const frame = await openCase(page, 'home-account-signed-out', '&verify=off');
+  await expect(frame.locator('#m-account-nudge')).toBeVisible();
+  await expect(frame.locator('#m-profile1')).toHaveClass(/account-signed-out/);
+  await frame.locator('#m-playbig').focus();
+  await page.keyboard.press('x');
+  await expect(frame.locator('#m-account-nudge')).toBeHidden();
+  const signedIn = await openCase(page, 'home-account-signed-in');
+  await expect(signedIn.locator('#m-profile1')).toHaveClass(/account-signed-in/);
+  await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
+});
+
+test('mode select: every card is a native button and emits its mode', async ({ page }) => {
+  const frame = await openCase(page, 'mode-select');
+  for (const mode of ['bot', 'bots', '2p', 'tournament', 'online']) {
+    await expect(frame.locator(`button.modebtn[data-mode="${mode}"]`)).toBeVisible();
+  }
+  await frame.locator('button.modebtn[data-mode="bots"]').click();
+  await expect(page.locator('#events')).toContainText('mode.pick: "bots"');
+  const locked = await openCase(page, 'mode-select-two-player-locked');
+  await expect(locked.locator('button.modebtn[data-mode="2p"]')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('setup: a valid native input choice is accepted, a conflicting one is rejected inline', async ({ page }) => {
+  let frame = await openCase(page, 'setup-local-two');
+  await expect(frame.locator('#m-input-conflict')).toBeHidden();
+  await expect(frame.locator('#m-play')).toBeEnabled();
+  frame = await openCase(page, 'setup-local-two-conflict');
+  await expect(frame.locator('#m-input-conflict')).toBeVisible();
+  await expect(frame.locator('#m-input-conflict')).not.toHaveText('');
+  await expect(frame.locator('#m-play')).toBeDisabled();
+  await expect(frame.locator('#m-slots')).toHaveAttribute('aria-describedby', 'm-input-conflict');
+  // A native click on a disabled button must not reach the production handler.
+  await frame.locator('#m-play').evaluate((button: HTMLButtonElement) => button.click());
+  // Mount-time ports (coop.apply) may already be listed; only the start action must be absent.
+  await expect(page.locator('#events li', { hasText: 'match.start' })).toHaveCount(0);
+  frame = await openCase(page, 'setup-bot', '&verify=off');
+  // PR484: the setup content is wrapped in .setup-flow.
+  await expect(frame.locator('#m-step2 .setup-flow #m-vs')).toBeVisible();
+  await expect(frame.locator('#m-step2 .setup-flow #m-play')).toBeVisible();
+  await frame.locator('#m-play').click();
+  await expect(page.locator('#events')).toContainText('match.start');
+});
+
+test('setup: tournament long names stay inside a narrow viewport', async ({ page }) => {
+  const frame = await openCase(page, 'tournament-setup', '&viewport=390x844');
+  await expect(frame.locator('#m-tour')).toBeVisible();
+  await expect(frame.locator('#m-tour .setup-flow #t-start')).toBeVisible();
+  const overflow = await frame.locator('html').evaluate(node => node.scrollWidth - node.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('profile: Profil and Konto tabs, stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
+  let frame = await openCase(page, 'profile-tabs', '&verify=off');
+  await expect(frame.locator('#pf-tabs')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="account"]')).toBeHidden();
+  await frame.locator('#pf-tab-account').click();
+  await expect(frame.locator('.sect[data-sec="account"]')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="settings"]')).toBeHidden();
+  await expect(frame.locator('#pf-delgrp')).toBeHidden();
+  await frame.locator('#pf-tab-settings').click();
+  await expect(frame.locator('#pf-delgrp')).toBeVisible();
+  await frame.locator('#pf-stats-open').click();
+  await expect(page.locator('#events')).toContainText('stats.show');
+  frame = await openCase(page, 'profile-settings');
+  await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
+  await expect(frame.locator('#pf-name')).toBeVisible();
+  await expect(frame.locator('#pf-tabs')).toBeHidden();
+  await expect(frame.locator('#pf-delgrp')).toBeVisible();
+  frame = await openCase(page, 'profile-purist');
+  await expect(frame.locator('#pf-head')).toBeHidden();
+  await expect(frame.locator('#pf-stats-open')).toHaveText(/^(Statistik|Stats)$/);
+  frame = await openCase(page, 'profile-delete-confirm', '&verify=off');
+  await frame.locator('#pf-del').click();
+  await expect(frame.locator('#pf-del-box')).toBeVisible();
+  await expect(frame.locator('#pf-del-go')).toBeDisabled();
+  await frame.locator('#pf-del-cancel').click();
+  await expect(frame.locator('#pf-del')).toBeVisible();
+  await expect(frame.locator('#pf-del-box')).toBeHidden();
+  await expect(page.locator('#events li')).toHaveCount(0);
+  await frame.locator('#pf-del').click();
+  await expect(frame.locator('#pf-del-go')).toBeEnabled({ timeout: 7000 });
+  await frame.locator('#pf-del-go').click();
+  await expect(page.locator('#events')).toContainText('profile.deleteActive');
+});
+
+test('onboarding: draft fields, random name and localized selects', async ({ page }) => {
+  const frame = await openCase(page, 'onboarding', '&verify=off');
+  await expect(frame.locator('#m-onboard')).toBeVisible();
+  await expect(frame.locator('#ob-name')).toBeVisible();
+  await expect(frame.locator('#ob-country')).toBeVisible();
+  await expect(frame.locator('#ob-lang')).toBeVisible();
+  await expect(frame.locator('#ob-go.primary')).toBeVisible();
+  await frame.locator('#ob-name').fill('');
+  await frame.locator('#ob-rnd').click();
+  await expect(frame.locator('#ob-name')).not.toHaveValue('');
+});
+
+test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return and cancel', async ({ page }) => {
+  let frame = await openCase(page, 'wardrobe-owned', '&verify=off');
+  // PR484: the back button is a top-level .back.btn above the grid, no longer in .actions.
+  await expect(frame.locator('#m-inventory > #inv-back.back.btn')).toHaveCount(1);
+  await expect(frame.locator('#m-inventory .actions')).toHaveCount(0);
+  expect(await frame.locator('#m-inventory').evaluate(card => {
+    const back = card.querySelector('#inv-back')!, grid = card.querySelector('#inv-grid')!;
+    return !!(back.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+  await expect(frame.locator('#inv-grid .inv-tile.on').first()).toBeVisible();
+  // PR484: a re-render keeps the grid scroll position (only meaningful when the grid actually scrolls).
+  const scrolled = await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; return grid.scrollTop; });
+  await frame.locator('#inv-grid .inv-tile:not(.on):not(.locked) .inv-main[data-part]').first().click();
+  if (scrolled > 0) expect(await frame.locator('#inv-grid').evaluate(grid => grid.scrollTop)).toBe(scrolled);
+  await expect(page.locator('#events')).toContainText('profile.equip');
+  frame = await openCase(page, 'wardrobe-preview-purchase', '&verify=off');
+  const lockedTile = frame.locator('#inv-grid .inv-tile:has(.inv-lock) .inv-main').first();
+  await lockedTile.click();
+  await expect(frame.locator('#inv-buybar')).toBeVisible();
+  await expect(page.locator('#events')).toContainText('profile.preview');
+  await frame.locator('#inv-no').click();
+  await expect(frame.locator('#inv-buybar')).toBeHidden();
+  await expect(page.locator('#events')).toContainText('profile.clearPreview');
+  // PR484: focus returns to the tile that opened the preview.
+  await expect(lockedTile).toBeFocused();
+  await lockedTile.click();
+  await frame.locator('#inv-buy').click();
+  await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
+});
+
+test('shop stays catalogued although hidden in navigation', async ({ page }) => {
+  const frame = await openCase(page, 'shop-hidden');
+  await expect(frame.locator('#m-shop')).toBeVisible();
+});
+
+test('credits: shared title and native anchors', async ({ page }) => {
+  const frame = await openCase(page, 'credits');
+  await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
+  await expect(frame.locator('#m-title')).not.toHaveText('');
+});
+
+test('stats: tabs switch sections, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
+  let frame = await openCase(page, 'stats-achievements', '&verify=off');
+  await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
+  await frame.locator('#st-tabs button[data-tab="stats"]').click();
+  await expect(frame.locator('#pf-stats')).toBeVisible();
+  await frame.locator('#st-tab-ach').click();
+  await expect(frame.locator('#pf-ach')).toBeVisible();
+  await frame.locator('#st-back').click();
+  await expect(page.locator('#events')).toContainText('stats.back');
+  frame = await openCase(page, 'stats-purist', '&verify=off');
+  await expect(frame.locator('#st-tab-ach')).toBeHidden();
+  await expect(frame.locator('#pf-stats')).toBeVisible();
+});
+
+test('wardrobe: the colour category shows five free colours and a gold price on every other tile', async ({ page }) => {
+  const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
+  await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(5);
+  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(16);
+});
+
+test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
+  const frame = await openCase(page, 'feedback-danger-link', '&verify=off&view=whole');
+  await expect(frame.locator('#fb-danger-box')).toBeHidden();
+  await frame.locator('#fb-danger').click();
+  await expect(frame.locator('#fb-danger-box')).toBeVisible();
+  await expect(frame.locator('#fb-danger-go')).toBeDisabled();
+  await frame.locator('#fb-danger-cancel').click();
+  await expect(frame.locator('#fb-danger')).toBeVisible();
+  await frame.locator('#fb-danger').click();
+  await expect(frame.locator('#fb-danger-go')).toBeEnabled({ timeout: 7000 });
+  await frame.locator('#fb-danger-go').click();
+  await expect(page.locator('#events')).toContainText('confirm.go');
+});
+
+test('news: desktop shows the panel, a phone viewport swaps it for the round icon with the unread badge', async ({ page }) => {
+  let frame = await openCase(page, 'home-news', '&verify=off');
+  await expect(frame.locator('#m-news-panel')).toBeVisible();
+  await expect(frame.locator('#m-news-list .news-item')).toHaveCount(1);
+  await expect(frame.locator('#m-news-icon')).toBeHidden();
+  frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
+  await expect(frame.locator('#m-news-panel')).toBeHidden();
+  await expect(frame.locator('#m-news-icon')).toBeVisible();
+  await expect(frame.locator('#m-news-badge')).toHaveText('1');
+});
+
+test('news: overlay shows the entry, both step buttons are disabled at the ends and the leave pill returns', async ({ page }) => {
+  const frame = await openCase(page, 'news', '&verify=off');
+  await expect(frame.locator('#m-news-headline')).not.toBeEmpty();
+  await expect(frame.locator('#m-news-prev')).toBeDisabled();
+  await expect(frame.locator('#m-news-next')).toBeDisabled();
+  await expect(frame.locator('#m-news-back')).toBeVisible();
+});

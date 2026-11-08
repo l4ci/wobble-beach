@@ -1,0 +1,142 @@
+import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { REQUIRED_CHROME_CASES } from './t5-contract';
+
+const route = '/tools/ui-library/index.html';
+const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
+/** The catalog falls back silently to the first case for an unknown id, so assert the id stuck. */
+async function openCase(page: Page, id: string, extra = '') {
+  await page.goto(`${route}?case=${id}${extra}`);
+  expect(new URL(page.url()).searchParams.get('case'), `case ${id} exists`).toBe(id);
+  await expect(page.locator('#preview-state')).toHaveText('Rendered');
+  return preview(page);
+}
+/** Pristine previews hold the whole atom case in one frame, so interaction specs find every specimen. */
+const pristine = '&verify=off&view=whole';
+const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
+/** Stable fingerprint of a frame canvas: 32-bit FNV over its pixels. */
+const fingerprint = (frame: FrameLocator, selector: string) => frame.locator(selector).evaluate((canvas: HTMLCanvasElement) => {
+  const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+  let hash = 2166136261, ink = 0;
+  for (let i = 0; i < data.length; i += 4) { hash = Math.imul(hash ^ (data[i] | data[i + 1] << 8 | data[i + 2] << 16 | data[i + 3] << 24), 16777619) >>> 0; if (data[i + 3]) ink++; }
+  return { hash, ink };
+});
+
+test('every chrome, online AFK and canvas case renders and every declared state is verified from the frame DOM', async ({ page }) => {
+  for (const [id, states] of Object.entries(REQUIRED_CHROME_CASES)) {
+    await openCase(page, id);
+    for (const state of states) {
+      await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
+    }
+    await expect(page.locator('#diagnostics')).toHaveText('');
+  }
+});
+
+test('pause: resume and settings emit their ports; leaving an offline match does not tell the other side', async ({ page }) => {
+  let frame = await openCase(page, 'pause-actions', pristine);
+  await frame.locator('#p-resume').click();
+  await event(page, 'match.resume');
+  await frame.locator('#p-settings').click();
+  await event(page, 'settings.open');
+  await frame.locator('#p-main').click();
+  await event(page, 'match.toMainMenu');
+  await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);
+  frame = await openCase(page, 'pause-overview', pristine);
+  await expect(frame.locator('#p-overview .pause-participant')).toHaveCount(2);
+});
+
+test('pause: giving up an online match tells the other side before the link goes', async ({ page }) => {
+  const frame = await openCase(page, 'pause-online', pristine);
+  await frame.locator('#p-main').click();
+  await event(page, 'online.leave');
+  await event(page, 'match.toMainMenu');
+});
+
+test('tournament: start is disabled by an input conflict; abort and start emit their ports', async ({ page }) => {
+  let frame = await openCase(page, 'tournament-conflict', pristine);
+  await expect(frame.locator('#t-go')).toBeDisabled();
+  await expect(frame.locator('#t-input-conflict')).not.toHaveText('');
+  frame = await openCase(page, 'tournament-running', pristine);
+  await expect(frame.locator('#t-go')).toBeEnabled();
+  await expect(frame.locator('.match.next')).toHaveCount(1);
+  await frame.locator('#t-go').click();
+  await event(page, 'match.newGame');
+  frame = await openCase(page, 'tournament-running', pristine);
+  await frame.locator('#t-abort').click();
+  await event(page, 'tournament.leave');
+});
+
+test('tournament: a finished run offers a rematch that rebuilds the bracket', async ({ page }) => {
+  const frame = await openCase(page, 'tournament-finished', pristine);
+  await expect(frame.locator('.podium .pod')).toHaveCount(3);
+  await expect(frame.locator('#t-go')).toBeEnabled();
+  await frame.locator('#t-go').click();
+  await expect(frame.locator('.match.next')).toHaveCount(1);
+  await expect(frame.locator('.podium')).toHaveCount(0);
+});
+
+test('tilt HUD: the permission prompt is hidden until needed and emits the request', async ({ page }) => {
+  const frame = await openCase(page, 'tilt-hud', pristine);
+  await expect(frame.locator('#tiltperm')).toBeVisible();
+  await frame.locator('#tiltperm').click();
+  await event(page, 'tilt.request');
+  await openCase(page, 'tilt-hud');
+  for (const state of ['hidden', 'granted-hidden']) await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+});
+
+test('game over: each button emits its port and the awards show a streak card', async ({ page }) => {
+  let frame = await openCase(page, 'game-over-buttons', pristine);
+  await frame.locator('#go-new').click();
+  await event(page, 'round.new');
+  await frame.locator('#go-exit').click();
+  await event(page, 'match.exitToMenu');
+  frame = await openCase(page, 'game-over-awards', pristine);
+  await expect(frame.locator('.award')).toHaveCount(2);
+  await expect(frame.locator('.award .streak').first()).toBeVisible();
+});
+
+test('navigation leave: stay and leave resolve the pending decision', async ({ page }) => {
+  let frame = await openCase(page, 'navigation-leave', pristine);
+  await frame.locator('#navigation-stay').click();
+  await event(page, 'navigation.answer: false');
+  frame = await openCase(page, 'navigation-leave', pristine);
+  await frame.locator('#navigation-confirm-leave').click();
+  await event(page, 'navigation.answer: true');
+});
+
+test('menu button: one real button switches its glyph with the in-match and close classes', async ({ page }) => {
+  const frame = await openCase(page, 'menu-button', '&view=whole');
+  await expect(page.locator('#expectations li[data-state="close"]')).toHaveAttribute('data-status', 'pass');
+  await expect(frame.locator('#menubtn')).toHaveCount(1);
+});
+
+test('online AFK: the live region holds words only; the ticking count is silent', async ({ page }) => {
+  const frame = await openCase(page, 'online-afk-warning', pristine);
+  await expect(frame.locator('#op-afk-text')).toHaveAttribute('role', 'status');
+  await expect(frame.locator('#op-afk-count')).toHaveAttribute('aria-hidden', 'true');
+});
+
+test('canvas: every daytime, season and face is a distinct real render', async ({ page }) => {
+  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', REQUIRED_CHROME_CASES['canvas-daytimes']], ['canvas-seasons', 'data-season', REQUIRED_CHROME_CASES['canvas-seasons']], ['canvas-faces', 'data-face', REQUIRED_CHROME_CASES['canvas-faces']]] as const) {
+    const frame = await openCase(page, id, pristine);
+    const prints = new Map<string, number>();
+    for (const member of ids) {
+      const { hash, ink } = await fingerprint(frame, `canvas[${attr}="${member}"]`);
+      expect(ink, `${id}/${member} painted`).toBeGreaterThan(0);
+      prints.set(member, hash);
+    }
+    expect(new Set(prints.values()).size, `${id} members render differently: ${JSON.stringify([...prints])}`).toBe(ids.length);
+  }
+});
+
+test('canvas: the live HUD states paint distinct frames', async ({ page }) => {
+  const frame = await openCase(page, 'canvas-hud-live', pristine);
+  const prints = new Set<number>();
+  for (const member of REQUIRED_CHROME_CASES['canvas-hud-live']) prints.add((await fingerprint(frame, `canvas[data-hud="${member}"]`)).hash);
+  expect(prints.size).toBe(REQUIRED_CHROME_CASES['canvas-hud-live'].length);
+});
+
+test('the Node-readable case mirror matches the manifest (no drift) once the chrome cases are mapped', async ({ page }) => {
+  await openCase(page, 'pause-overview');
+  await expect(page.locator('#coverage-summary')).toHaveAttribute('data-drift', '0');
+  await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]')).toHaveCount(0);
+});
