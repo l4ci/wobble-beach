@@ -43,6 +43,9 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
     color: colorOwned ? o.color : 'Orange',
     device: (o.device || 'auto') as Device,
     ball: historicalBall ?? equippedBall({ ball: version !== undefined ? o.ball : DEFAULT_BALL, inventory }),
+    // Random flags (#577) stay absent until first used, so existing saves encode to the same bytes.
+    ...(o.ballRandom === true ? { ballRandom: true as const } : {}),
+    ...(o.colorRandom === true ? { colorRandom: true as const } : {}),
     ballEquipmentVersion: BALL_EQUIPMENT_VERSION,
     country: countryCode(o.country),
     skin,

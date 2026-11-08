@@ -1,9 +1,9 @@
-import { GROUND } from '../config/constants';
+import { BALL_R0, GROUND } from '../config/constants';
 import type { FxFlags, Profile } from '../config/types';
 import type { Daytime } from '../data/daytime';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { daytimeLook, sunPosition } from '../render/daytime';
-import { hitTestScene } from '../fx/scene';
+import { hitTestBlob, hitTestMenuBall, hitTestScene } from '../fx/scene';
 import { sceneFx } from '../fx/scene-fx';
 import type { Cloud } from '../fx/clouds';
 import type { Gimmick } from '../fx/gimmicks';
@@ -24,6 +24,10 @@ export interface SceneInteractionDeps {
   gimmicks: readonly Gimmick[];
   clouds: readonly Cloud[];
   menuOpen(): boolean;
+  /** Main menu (#577): placement of the resting menu ball (with its own transform), or undefined when the free menu is not showing it. */
+  menuBallAt?(): { ball: { x: number; y: number }; transform?: { s: number; ox: number; oy: number } } | undefined;
+  /** Rerolls the flagged Random picks among `kinds`; true when a pick changed. */
+  rerollPicks?(kinds: readonly ('ball' | 'color')[]): boolean;
   /** Geheimnis-Zähler des Profils (Erfolge). */
   secret(key: string): void;
 }
@@ -33,6 +37,8 @@ export interface SceneInteraction {
   sceneClick(canvasX: number, canvasY: number): void;
   /** Klick-Effekte (Sand staubt, Wasser spritzt). */
   sceneFxAt(canvasX: number, canvasY: number, ground: boolean, pointerType?: string): void;
+  /** Free main menu (#577): a click on the menu ball rerolls the Random ball, a click on blob 0 the Random colour. */
+  menuSceneClick(canvasX: number, canvasY: number): void;
 }
 
 export function createSceneInteraction(d: SceneInteractionDeps): SceneInteraction {
@@ -47,6 +53,13 @@ export function createSceneInteraction(d: SceneInteractionDeps): SceneInteractio
       const hit = hitTestScene(wx, wy, { sunOn: d.fx.sun, sunPos: sun, viewY0: d.view.y0, phase: d.match.phase, ball: d.match.ball, ballR: d.session.ballR, gimmicks: d.gimmicks });
       if (!hit) return;
       d.secret(hit.target === 'ball' ? 'deadball' : hit.target);   // Klopf-Sound des Netzmasts kommt aus sceneFx
+    },
+    menuSceneClick(canvasX, canvasY) {
+      const placement = d.menuBallAt?.(); if (!placement || !d.rerollPicks) return;
+      const t = placement.transform ?? d.view;
+      if (hitTestMenuBall((canvasX - t.ox) / t.s, (canvasY - t.oy) / t.s, placement.ball, BALL_R0)) { d.rerollPicks(['ball']); return; }
+      const [wx, wy] = world(canvasX, canvasY);
+      if (d.blobs[0] && hitTestBlob(wx, wy, d.blobs[0])) d.rerollPicks(['color']);
     },
     sceneFxAt(canvasX, canvasY, ground, pointerType = 'mouse') {
       const [wx, wy] = world(canvasX, canvasY), sun = sunHit();

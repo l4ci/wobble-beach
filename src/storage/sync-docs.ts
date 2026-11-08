@@ -8,7 +8,9 @@ import type { Profile, ProfileStats } from '../config/types';
 /** Input preferences belong to this device's settings, never to a synced identity. */
 export function projectProfile(profile: Profile): Omit<Profile, 'device'> {
   return {
-    id: profile.id, name: profile.name, color: profile.color, ball: profile.ball, ballEquipmentVersion: profile.ballEquipmentVersion,
+    id: profile.id, name: profile.name, color: profile.color, ball: profile.ball,
+    ...(profile.ballRandom ? { ballRandom: true as const } : {}), ...(profile.colorRandom ? { colorRandom: true as const } : {}),
+    ballEquipmentVersion: profile.ballEquipmentVersion,
     country: profile.country, skin: profile.skin, inventory: profile.inventory,
   };
 }

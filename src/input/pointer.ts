@@ -38,7 +38,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     const point = clientToCanvas(canvas, e.clientX, e.clientY);
     if (tg.closest(UI_AREAS) || host.menuOpen()) {
       // Freies Menü: Klick auf die Szene (nicht auf ein Bedienelement) löst die kleinen Effekte aus
-      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) host.sceneFxAt(point.x, point.y, true, e.pointerType);
+      if (e.button !== 2 && host.tourHidden() && !tg.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip, .setup .row')) { host.menuSceneClick?.(point.x, point.y); host.sceneFxAt(point.x, point.y, true, e.pointerType); }
       return;
     }
     e.preventDefault();

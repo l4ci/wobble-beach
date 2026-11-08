@@ -28,7 +28,8 @@ import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/s
 import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
-import { equip, equipBall, unequip } from '../profile/inventory';
+import { createFxRng } from './fx-rng';
+import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
 import { reportSave, saveProfile, saveStatsOf } from './persistence';
@@ -122,8 +123,40 @@ function editProfile(mutate: (p: Profile) => void, follow?: () => void): void {
 export function setProfileName(name: string): void {
   editProfile(p => { p.name = name; }, () => { if (S.mode !== '2p') applyProfileToPlayer1(); });
 }
-export function setProfileColor(color: Profile['color']): void {
-  editProfile(p => { p.color = color; }, () => { applyProfileToPlayer1(); applyColors(false); refreshProfileButton(); });   // the wardrobe sets colours too, outside the editor's close refresh
+/** Writes the colour; `random` keeps (true) or clears (false) the Random flag. Runs the follow-ups: the wardrobe sets colours too, outside the editor's close refresh. */
+function writeColor(color: Profile['color'], random: boolean): void {
+  editProfile(p => { p.color = color; if (random) p.colorRandom = true; else delete p.colorRandom; }, () => { applyProfileToPlayer1(); applyColors(false); refreshProfileButton(); });
+}
+/** A concrete colour turns Random off. */
+export function setProfileColor(color: Profile['color']): void { writeColor(color, false); }
+/** Cosmetic draws (#577) use the cosmetics stream, never Math.random (see fx-rng.ts). */
+// A fixed debug seed keeps harness runs repeatable, like botRng in wiring.ts.
+const pickRng = createFxRng(typeof location !== 'undefined' && new URLSearchParams(location.search).get('wbdebug') === '1' ? 281 : undefined);
+const pickSource = (): number => pickRng.next();
+/** Equips Random for the ball or colour (also rerolls while it is already worn). Draws only owned items; `ball`/`color` keep the concrete pick. */
+export function equipRandom(kind: 'ball' | 'color'): void {
+  const p = S.profile; if (!p) return;
+  if (kind === 'ball') { p.ballRandom = true; p.ball = rerollPick(p, 'ball', pickSource); clearItemPreview(); saveProfile(); }
+  else writeColor(rerollPick(p, 'color', pickSource), true);
+}
+/**
+ * Draws a new pick for every flagged field in `kinds` (when a match ends, or when the menu ball or blob is clicked). Returns true when something changed hands.
+ * `matchOver`: the finished match stays on screen, so its blob colours are not touched; the next match start applies the new colour.
+ */
+export function rerollRandomPicks(kinds: readonly ('ball' | 'color')[] = ['ball', 'color'], opts: { matchOver?: boolean } = {}): boolean {
+  const p = S.profile; if (!p) return false;
+  const ball = kinds.includes('ball') && !!p.ballRandom, color = kinds.includes('color') && !!p.colorRandom;
+  if (!ball && !color) return false;
+  if (ball) p.ball = rerollPick(p, 'ball', pickSource);
+  if (color) p.color = rerollPick(p, 'color', pickSource);
+  saveProfile();
+  if (color) {
+    // Local 2P: side 0 may be another profile; only the active profile's own side takes its pick.
+    if (opts.matchOver) { if (profileAt(0) === p) S.playerColor = p.color; }
+    else { applyProfileToPlayer1(); applyColors(false); }
+    refreshProfileButton();
+  }
+  return true;
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
@@ -134,7 +167,7 @@ export function equipItem(id: string): void {
   if (!S.profile) return;
   const color = colorOfItem(id);
   if (color) { if (S.profile.inventory.includes(id)) setProfileColor(color); return; }
-  if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); clearItemPreview(); }
+  if (ballById(id)) { S.profile.ball = equipBall(S.profile, id); delete S.profile.ballRandom; clearItemPreview(); }
   else equipSkin(app, S.profile, equip(S.profile, id));
   saveProfile();
 }
@@ -340,5 +373,5 @@ export function tourRecord(winIdx: number, ms: MatchStats): void {
 export const profileActions: ProfileActions = {
   setInputs, setName: setProfileName, setColor: setProfileColor, setCountry: setProfileCountry, setDevice: setProfileDevice,
   create: newProfile, switchTo: switchProfile, deleteActive: deleteActiveProfile, createFromDraft: createProfile,
-  equip: equipItem, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
+  equip: equipItem, equipRandom, unequip: unequipSlot, preview: previewItem, clearPreview: clearItemPreview, refreshButton: refreshProfileButton,
 };

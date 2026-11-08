@@ -30,6 +30,7 @@ import * as G from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
 import { mathRng } from '../sim/rng';
+import { createGameOverHandler } from './match-end';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '../fx/particles';
 import { burstConfetti as fxBurstConfetti } from '../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../fx/gimmicks';
@@ -89,7 +90,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks,
 } from './profile-service';
 import { createFrame } from './frame';
 import { activeSeasons, type SeasonId } from '../data/seasons';
@@ -168,8 +169,14 @@ export function wire(): Wired {
   const resumeGame = () => { G.resumeGame(app, deps); navigation?.changed(true); };
   const startOrRestart = () => { G.startOrRestart(app, deps); navigation?.changed(true); };
   const startMatch = () => { G.startMatch(app, deps); navigation?.changed(); };
-  const toMainMenu = () => G.toMainMenu(app, deps);
-  const showTournament = () => { G.showTournament(app, deps); navigation?.changed(true); };
+  /** A match that ends by quitting (not by game over, which already drew the next pick) used the profile's Random pick: draw the next one before the menu or bracket shows it (#577). Phases that never ran a match are listed; a new phase rerolls. */
+  const rerollAfterQuit = (): void => { if (S.mode !== 'bots' && !['menu', 'tourney', 'over'].includes(match.phase)) rerollRandomPicks(); };
+  const toMainMenu = () => {
+    rerollAfterQuit(); G.toMainMenu(app, deps);
+    // A pick drawn at game over left the menu blob in the finished match's colour: show the pick the next match uses.
+    if (S.profile?.colorRandom && profileAt(0) === S.profile) { applyProfileToPlayer1(); applyColors(false); }
+  };
+  const showTournament = () => { rerollAfterQuit(); G.showTournament(app, deps); navigation?.changed(true); };
   const leaveTournament = () => G.leaveTournament(app, deps);
   // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
   const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
@@ -202,7 +209,7 @@ export function wire(): Wired {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
-    onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
+    onGameOver: createGameOverHandler({ finish: winner => G.gameOver(app, winner, app.session.match.stats, deps), mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock }),
     onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
@@ -274,7 +281,8 @@ export function wire(): Wired {
   };
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
-  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
+  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret,
+    menuBallAt: () => match.phase === 'menu' && router.visible() === 'm-step1' ? menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
   const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
@@ -455,6 +463,7 @@ export function wire(): Wired {
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(tiltDenied)(state); },
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
+    menuSceneClick: scene.menuSceneClick,
   });
   const settingsUi = createSettingsUi({
     app, router, menu, menuEl, menuButton: menuBtn, settings: settingsScreen, mainMenu,

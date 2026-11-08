@@ -793,6 +793,14 @@ export const SCENARIOS: Scenario[] = [
       await click(page, '.inv-main[data-part="ball:donut"]'); await tick(page, 2);
     },
   })),
+  ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({
+    name: `inventory-colors-${viewport}`, preset: 'playerGold', viewport, compare: 'ref',
+    run: async page => {
+      await click(page, '#m-inv1'); await settleMenuScene(page);
+      await click(page, '[data-cat="color"]');
+      await click(page, '.inv-main[data-part="Pink"]'); await tick(page, 2);   // a locked swatch: caption with price, Buy/No dock
+    },
+  })),
   { name: 'inventory-compact-landscape', preset: 'playerHats', viewport: 'desktop', compare: 'ref', run: async page => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });

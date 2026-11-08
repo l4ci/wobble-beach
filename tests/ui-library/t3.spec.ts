@@ -229,10 +229,10 @@ test('stats: tabs switch sections, Purist drops the achievements tab, Close repo
   await expect(frame.locator('#pf-stats')).toBeVisible();
 });
 
-test('wardrobe: the colour category shows five free colours and a gold price on every other tile', async ({ page }) => {
+test('wardrobe: the colour category shows five free colours, the Random swatch and a lock on every other swatch', async ({ page }) => {
   const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
-  await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(5);
-  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(16);
+  await expect(frame.locator('#inv-grid .inv-swatch:not(.locked)')).toHaveCount(6);   // Random + five free colours
+  await expect(frame.locator('#inv-grid .inv-swatch.locked .inv-lock')).toHaveCount(16);
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {

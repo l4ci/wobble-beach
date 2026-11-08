@@ -52,7 +52,7 @@ for (const locale of ['de-DE', 'en-US']) {
       const openColours = async (page: Page) => { await act(page, '#m-inv1'); await act(page, '[data-cat="color"]'); };
       const tile = (page: Page, name: string) => page.locator(`.inv-main[data-part="${name}"]`);
 
-      test(`${width}x${height} colour category: 21 labelled swatches, no clipping ${tag}`, async ({ page }) => {
+      test(`${width}x${height} colour category: 22 compact swatches, one row count, no scrolling ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
         await expect(page.locator('.inv-cat')).toHaveCount(10);
@@ -62,16 +62,23 @@ for (const locale of ['de-DE', 'en-US']) {
           expect(await cat.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         }
         await act(page, '[data-cat="color"]');
-        await expect(page.locator('#inv-grid .inv-main')).toHaveCount(21);
-        await expect(page.locator('#inv-grid .inv-color')).toHaveCount(21);
+        await expect(page.locator('#inv-grid .inv-main')).toHaveCount(22);   // Random + 21 colours (#577)
+        await expect(page.locator('#inv-grid .inv-color')).toHaveCount(22);
         await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(16);
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'false');
-        for (const main of await page.locator('#inv-grid .inv-main').all()) {
-          await expect(main.locator('b')).not.toHaveText('');
-          expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-        }
-        expect(await page.locator('#inv-grid').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        // Compact swatch grid (#565): no per-swatch label, whole palette visible without scrolling.
+        await expect(page.locator('#inv-grid .inv-main b')).toHaveCount(0);
+        const boxes = await page.locator('#inv-grid .inv-main').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: r.bottom, w: r.width, h: r.height, label: el.getAttribute('aria-label') }; }));
+        const perRow = new Map<number, number>();
+        for (const b of boxes) perRow.set(b.top, (perRow.get(b.top) ?? 0) + 1);
+        expect(Math.max(...perRow.values())).toBeGreaterThanOrEqual(mobile ? 5 : 8);
+        for (const b of boxes) { expect(b.w).toBeGreaterThanOrEqual(mobile ? 44 : 38); expect(b.h).toBeGreaterThanOrEqual(mobile ? 44 : 38); expect(b.label).toMatch(/\S, \S/); expect(b.bottom).toBeLessThanOrEqual(height); }
+        expect(await page.locator('#inv-grid').evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth)).toBe(true);
+        // Name and price show for the focused swatch only.
+        await tile(page, 'Pink').focus();
+        await expect(page.locator('#inv-caption')).toContainText('Pink');
+        await expect(page.locator('#inv-caption')).toContainText('75');
       });
 
       test(`${width}x${height} owned colour equips immediately and survives reload ${tag}`, async ({ page }) => {

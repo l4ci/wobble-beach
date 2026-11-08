@@ -31,7 +31,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, equipItem, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -995,6 +995,58 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     await profileService.recordProfileAfk(outcome({ id: '77:3' }));
     expect(save).not.toHaveBeenCalled();
     expect(S.stats[mine.id]).toEqual(before);
+    S.mode = 'bot';
+  });
+});
+
+describe('Random ball and colour (#577)', () => {
+  const owner = () => {
+    const p = createProfile({ name: 'Rae', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    p.inventory.push('ball:white', 'ball:donut', 'color:Pink');
+    return p;
+  };
+  const stored = async () => (await repo.loadProfiles()).profiles.find(x => x.id === S.profile!.id)!;
+
+  it('equipRandom sets the flag and an owned pick, persists, and a concrete pick clears it', async () => {
+    const p = owner();
+    equipRandom('ball'); equipRandom('color');
+    expect(p).toMatchObject({ ballRandom: true, colorRandom: true });
+    expect(['ball:logo', 'ball:white', 'ball:donut']).toContain(p.ball);
+    expect(['Rot', 'Blau', 'Grün', 'Gelb', 'Orange', 'Pink']).toContain(p.color);
+    expect(await stored()).toMatchObject({ ballRandom: true, colorRandom: true });
+    equipItem('ball:white'); setProfileColor('Rot');
+    expect(p).not.toHaveProperty('ballRandom'); expect(p).not.toHaveProperty('colorRandom');
+    expect(p).toMatchObject({ ball: 'ball:white', color: 'Rot' });
+    expect(await stored()).not.toHaveProperty('ballRandom');
+  });
+  it('rerollRandomPicks changes only flagged fields', () => {
+    const p = owner();
+    p.ball = 'ball:white'; p.color = 'Rot';
+    expect(rerollRandomPicks()).toBe(false);
+    expect(p).toMatchObject({ ball: 'ball:white', color: 'Rot' });
+    p.colorRandom = true;
+    expect(rerollRandomPicks()).toBe(true);
+    expect(p.ball).toBe('ball:white'); expect(p.color).not.toBe('Rot'); expect(p.colorRandom).toBe(true);
+    const before = p.color;
+    expect(rerollRandomPicks(['ball'])).toBe(false);
+    expect(p.color).toBe(before);
+  });
+  it('a match-over reroll draws the next pick before any new round, tournament match or rematch, and leaves the finished match colours alone', () => {
+    const p = owner();
+    p.ball = 'ball:white'; p.color = 'Rot'; p.ballRandom = true; p.colorRandom = true;
+    S.playerColor = 'Rot'; vi.mocked(applyColors).mockClear();
+    expect(rerollRandomPicks(['ball', 'color'], { matchOver: true })).toBe(true);
+    expect(p.ball).not.toBe('ball:white'); expect(p.color).not.toBe('Rot');
+    expect(S.playerColor).toBe(p.color);   // newGame/startMatch read this for the next match
+    expect(applyColors).not.toHaveBeenCalled();   // blobs of the finished match keep their colours
+    expect(p).toMatchObject({ ballRandom: true, colorRandom: true });
+  });
+  it('in local 2P a match-over reroll leaves side 0 alone when it is another profile', () => {
+    const p = owner(), other = createProfile({ name: 'Other', color: 'Gelb', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.profile = p; S.mode = '2p'; S.coopProf = [other.id, p.id] as never;
+    p.colorRandom = true; S.playerColor = 'Gelb';
+    rerollRandomPicks(['color'], { matchOver: true });
+    expect(S.playerColor).toBe('Gelb');
     S.mode = 'bot';
   });
 });

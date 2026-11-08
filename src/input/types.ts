@@ -43,6 +43,8 @@ export interface InputHost {
   /** Scene callbacks receive canvas-local CSS pixels. */
   sceneClick(x: number, y: number): void;
   sceneFxAt(x: number, y: number, ground: boolean, pointerType?: string): void;
+  /** Free main menu: click on the menu ball or blob 0 (Random reroll, #577). */
+  menuSceneClick?(x: number, y: number): void;
 }
 
 export interface Side { stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; moved: boolean; dragId: number | null }
