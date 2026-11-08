@@ -176,6 +176,7 @@ export const enScreens = {
   'screens.part.plain': 'Smooth',
   'screens.item.plain': 'Baldie',
   'screens.item.sunglasses': 'Sunglasses',
+  'screens.item.nerdglasses': 'Nerd glasses',
   'screens.item.roundeyes': 'Round eyes',
   'screens.item.cateyes': 'Cat eyes',
   'screens.item.buttoneyes': 'Button eyes',

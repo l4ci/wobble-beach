@@ -21,7 +21,7 @@ describe('PARTS', () => {
   } as unknown as PartFrame;
 
   it('enthält alle Accessoires mit gültigem Anker', () => {
-    expect(Object.keys(PARTS).sort()).toEqual(['bikehelmet', 'bun', 'cap', 'chevron', 'crown', 'curls', 'fumanchu', 'goldchain', 'handlebar', 'headband', 'leatherbelt', 'lei', 'longhair', 'mohawk', 'napoleon', 'overalls', 'pencil', 'pirate', 'piratebelt', 'shorthair', 'sidepart', 'soldierhelmet', 'sunglasses', 'tutu', 'vampirecape', 'walrus', 'wizard']);
+    expect(Object.keys(PARTS).sort()).toEqual(['bikehelmet', 'bun', 'cap', 'chevron', 'crown', 'curls', 'fumanchu', 'goldchain', 'handlebar', 'headband', 'leatherbelt', 'lei', 'longhair', 'mohawk', 'napoleon', 'nerdglasses', 'overalls', 'pencil', 'pirate', 'piratebelt', 'shorthair', 'sidepart', 'soldierhelmet', 'sunglasses', 'tutu', 'vampirecape', 'walrus', 'wizard']);
     for (const [id, part] of Object.entries(PARTS)) {
       expect(part.id).toBe(id);
       expect(['hair', 'head-top', 'eye-line', 'mouth', 'neck', 'body']).toContain(part.anchor);
