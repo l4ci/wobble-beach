@@ -78,8 +78,8 @@ export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, e
   ctx.save();
   ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
   if (eyes) {
-    for (const s of [-1, 1]) {
-      ctx.save(); ctx.translate(s * EYE_X, 0);
+    for (const s of eyes.single ? [1] : [-1, 1]) {
+      ctx.save(); ctx.translate(eyes.single ? 0 : s * EYE_X, 0);
       eyes.draw(ctx, kind, s, gx, gy, { ...f, tint: eyes.tint });
       ctx.restore();
     }
