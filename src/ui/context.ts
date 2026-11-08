@@ -4,6 +4,7 @@ import type { ScreenRouter } from './router';
 import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
 import { $ } from './dom';
+import type { CustomRules } from '../config/rules';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
@@ -65,6 +66,8 @@ export interface MatchOverview {
   readonly maxSets: number;
   readonly speedFactor: number;
   readonly custom: boolean;
+  /** Effective custom rules, null while the standard rules apply. */
+  readonly customRules: CustomRules | null;
 }
 export interface MatchParticipant {
   readonly name: string;
