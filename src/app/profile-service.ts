@@ -258,16 +258,21 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   const st = statsOf(p);
   if (hasAfkReceipt(st, outcome.id) || !claimSettlement()) return false;
   const { evidence } = outcome, rules = playedRules(), before = achTiers(st), xpBefore = st.xp;
-  const award = afkAward({
+  const base = afkAward({
     winner: outcome.winner, side, sets: evidence.sets, setScores: evidence.setScores, score: evidence.score,
     smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(playedRuleInputs()), setsToWin: Math.floor(rules.setsMode / 2) + 1,
   });
   const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
   recordAfkSide(st, side, { winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds });
+  const won = outcome.winner === side, streaming = streakEligible(S.mode);
+  const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
+  const boosted = streaming && won ? streakAward(base, next) : null, award = boosted?.award ?? base;
   applyAward(st, award);
-  if (streakEligible(S.mode)) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, outcome.winner === side));
+  if (streaming) setRewardStreak(st, next);
   addAfkReceipt(st, outcome.id);
-  const view: GameAwardView | null = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1 };
+  const view: GameAwardView | null = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1,
+    ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
+  };
   const publish = (): void => {
     S.lastAwards = side === 0 ? [view, null] : [null, view];
     const show = () => visibleFeatures(S).achievements;

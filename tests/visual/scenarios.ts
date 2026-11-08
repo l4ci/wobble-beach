@@ -142,7 +142,7 @@ const openAccountTab = async (page: Page) => {
   await tick(page, 1);
 };
 /** Konto tab states behind a signed-in session; each answers the account API the way the state needs. */
-type KontoApi = 'choose' | 'ready' | 'error' | 'device';
+type KontoApi = 'choose' | 'ready' | 'error' | 'device' | 'delete-unavailable';
 const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   await context.route('**/api/**', (route) => {
@@ -152,6 +152,7 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
       if (state === 'error') return route.fulfill({ status: 503, json: {} });
       return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 } } });
     }
+    if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
     if (path === '/api/v3/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
     return route.fulfill({ status: 401, json: {} });
   });
@@ -178,6 +179,14 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The sync request fails: the line turns red and offers the one retry (a real paused state needs a second tab).
   { name: 'error', preset: 'playerSynced', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/) },
+  // The deletion request fails: the box opens on its own with the failure text, a retry and Ausblenden (#534).
+  { name: 'delete-error', preset: 'playerAccount', api: 'delete-unavailable', run: openKonto(/Spielstand synchronisiert/, async (page) => {
+    await click(page, '#account-del');
+    await click(page, '#account-del-go');
+    await expect(page.locator('#account-del-text')).toContainText('nicht verfügbar');
+    await expect(page.locator('#account-del-cancel')).toHaveText('Ausblenden');
+    await expect(page.locator('#account-del-go')).toBeEnabled();
+  }) },
 ];
 /** The stats screen, opened from the profile on the requested chip. */
 const openStats = async (page: Page, tab: 'stats' | 'ach') => {
