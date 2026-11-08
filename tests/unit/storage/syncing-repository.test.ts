@@ -122,6 +122,23 @@ describe('SyncingRepository outbox', () => {
     expect(dirty()).toEqual([]);
   });
 
+  it('#600 a first save whose document write failed sends nothing: no tombstone at 0, and the mark is gone', async () => {
+    const { kv, fail } = brittleKv();
+    const { repo, transport, dirty } = setup({ meta: kv });
+    fail.set = k => k === 'bv.streak.0';
+    expect(await repo.saveStreak(0, { cur: 4, best: 4 })).toEqual({ ok: false, reason: 'local' });
+    await repo.start();
+    await repo.flush();
+    expect(transport.pushes.flat().filter(d => d.key === 'streak:0')).toEqual([]);
+    expect(transport.server.has('streak:0')).toBe(false);
+    expect(dirty()).toEqual([]);
+    fail.set = () => false;
+    await repo.saveStreak(0, { cur: 5, best: 5 }); // the key still syncs normally afterwards
+    await repo.flush();
+    expect(transport.server.get('streak:0')).toMatchObject({ body: { cur: 5, best: 5 } });
+    expect(transport.server.get('streak:0')!.updatedAt).toBeGreaterThan(0);
+  });
+
   it('deleteStats marks, removes the document and pushes a tombstone', async () => {
     const { repo, inner, transport, env, dirty } = setup();
     await repo.saveStats('p', { ...newProfileStats(), games: 3 });

@@ -519,6 +519,9 @@ export class SyncingRepository implements SaveRepository {
       this.blocked.delete(key);
       const h = docHash(key, body);
       const s = this.stamps.get(key);
+      // Absent without a proven version: the write behind the mark never landed (a failed first save), so there is no
+      // document and no deletion to send. Never a tombstone at 0; the mark has nothing left to say.
+      if (body === null && provenVersion(s, h) === undefined) { this.dropIfUnchanged(key, sent.get(key)); stampsChanged = true; continue; }
       let t = body === null || !isPresync(s, h) ? pushTime(s, h) : undefined;
       if (t === undefined) {
         // Pre-sync data never goes out at 0. Unseeded: it waits for the seed. Seeded: it was never versioned here, so it
