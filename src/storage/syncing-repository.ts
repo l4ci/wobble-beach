@@ -1,6 +1,7 @@
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
 import { docKey, localKeyOf, parseDocKey } from './doc-keys';
+import { decodeStreak } from './streak-codec';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
@@ -8,8 +9,8 @@ import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
 import {
-  carry, DEL, docHash, isPresync, mergeOutbox, order, provenT, provenVersion, pushTime, rebase, resolve, snapshot, split,
-  stampText, syncedOf, type Synced,
+  carry, DEL, docHash, isPresync, mergeOutbox, order, provenT, provenVersion, pushTime, rebase, resolve, snapshot,
+  initialFlow, reduce, stampText, syncedOf, type SyncEvent, type SyncFlow, type SyncStatus, type Synced,
 } from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import {
@@ -43,7 +44,7 @@ export interface SyncEnv {
    */
   exclusive?<T>(fn: () => Promise<T>): Promise<T>;
 }
-export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
+export type { SyncStatus };
 
 /** `h`: hash of the intended stored body, `'del'` for a deletion. */
 interface Change { key: DocKey; h: string }
@@ -58,9 +59,6 @@ interface Local { raw: Raw; list?: Map<string, unknown> | 'corrupt'; active?: st
 const unusable = (r: Raw | undefined): r is 'error' | 'corrupt' | undefined => r === undefined || r === 'error' || r === 'corrupt';
 
 const BATCH_MS = 250;
-const BACKOFF_BASE_MS = 1000;
-const BACKOFF_MAX_MS = 5 * 60 * 1000;
-const FAILING_AFTER = 5;
 const MAX_PROOFS = 8;
 /** Hard bound on pull pages per boot, against a server whose cursor keeps moving. */
 const MAX_PAGES = 1000;
@@ -84,18 +82,13 @@ export class SyncingRepository implements SaveRepository {
   private running: Promise<void> | null = null;
   private rerun = false;
   private armed = false;
-  private failures = 0;
-  private failing = false; // last status reported
-  private netFailing = false;
-  private outboxFailing = false;
+  private flow: SyncFlow = initialFlow(); // pause, failure count and reported status; see `reduce`
   private lastT = -Infinity;
   private needsReload = false;
   private lock: Promise<unknown> = Promise.resolve();
   private starting: Promise<void> | null = null;
   private seeded = false;
   private cursor = 0;
-  /** False while another page owns the network (see `pause`): saves still mark and stamp, nothing is sent or pulled. */
-  private active = true;
   /** What memory and the store agreed on at the last read or write of `bv.sync`: the diff against memory is what this instance changed. */
   private synced: Synced = { stamps: new Map(), keys: new Map() };
 
@@ -107,7 +100,7 @@ export class SyncingRepository implements SaveRepository {
     private readonly onStatus: (s: SyncStatus) => void = () => {},
   ) {
     this.readOutbox();
-    this.report();
+    this.dispatch({ type: 'check' });
   }
 
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
@@ -182,7 +175,7 @@ export class SyncingRepository implements SaveRepository {
    * state at the next boot.
    */
   start(): Promise<void> {
-    if (!this.active) return Promise.resolve();
+    if (!this.flow.active) return Promise.resolve();
     this.starting ??= (async () => {
       try {
         // No pull and no push over unseeded local documents: they would compete at 0. The next boot retries the seed.
@@ -196,7 +189,7 @@ export class SyncingRepository implements SaveRepository {
 
   /** Push everything marked now. Never rejects; concurrent calls share the running push. */
   flush(): Promise<void> {
-    if (!this.active) return Promise.resolve();
+    if (!this.flow.active) return Promise.resolve();
     if (this.running) { this.rerun = true; return this.running; }
     const run = this.drain().finally(() => { this.running = null; });
     this.running = run;
@@ -208,7 +201,7 @@ export class SyncingRepository implements SaveRepository {
    * seeded or retried until `resume`. One page per origin owns the network, so tabs cannot interleave pushes,
    * adoptions, acknowledgements or the registration of a device.
    */
-  pause(): void { this.active = false; }
+  pause(): void { this.dispatch({ type: 'pause' }); }
 
   /** Account handover waits until any old guest response has finished adopting. */
   async quiesce(): Promise<void> { await this.starting; await this.running; await this.lock; }
@@ -217,14 +210,14 @@ export class SyncingRepository implements SaveRepository {
   resume(): Promise<void> {
     return this.serial(async () => {
       this.reloadFromStore();
-      this.active = true;
+      this.dispatch({ type: 'resume' });
       if (this.dirty.size > 0) this.arm(BATCH_MS);
     });
   }
 
   /** `bv.sync` changed in another page: pick up its marks and push them. No-op while paused. */
   async refresh(): Promise<void> {
-    if (!this.active) return;
+    if (!this.flow.active) return;
     await this.serial(async () => { this.writeOutbox(); }); // merges the store's marks and stamps into memory
     await this.flush();
   }
@@ -235,7 +228,7 @@ export class SyncingRepository implements SaveRepository {
    */
   reset(): Promise<void> {
     return this.serial(async () => {
-      try { this.meta.remove(KEYS.sync); } catch { this.outboxFailing = true; this.report(); return; }
+      try { this.meta.remove(KEYS.sync); } catch { this.dispatch({ type: 'outbox', ok: false }); return; }
       this.reloadFromStore();
       this.starting = null;
     });
@@ -352,7 +345,7 @@ export class SyncingRepository implements SaveRepository {
         if (!this.record(new Map([[server.key, { t, h }]]), true)) return false; // not durable: nothing changed, page replays
       }
       const local: SyncDoc = { key: server.key, body, updatedAt: t };
-      if (server.key.startsWith('profile:')) local.body = validateDoc(local)?.body ?? body;
+      if (parseDocKey(server.key)?.kind === 'profile') local.body = validateDoc(local)?.body ?? body;
       const serverWins = wins(server, local);
       const union = this.unionedStats(server, raw, serverWins);
       if (union) return this.saveUnion(server, union);
@@ -452,7 +445,7 @@ export class SyncingRepository implements SaveRepository {
   }
 
   private arm(ms: number): void {
-    if (this.armed || !this.active) return;
+    if (this.armed || !this.flow.active) return;
     this.armed = true;
     this.env.schedule(ms, () => { this.armed = false; void this.flush(); });
   }
@@ -533,7 +526,7 @@ export class SyncingRepository implements SaveRepository {
       }
       this.deferred.delete(key);
       if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
-      docs.push({ key, body: key.startsWith('profile:') ? normalized.body : body, updatedAt: t });
+      docs.push({ key, body: parseDocKey(key)?.kind === 'profile' ? normalized.body : body, updatedAt: t });
     }
     if (stampsChanged) this.writeOutbox();
     return { sent, docs };
@@ -570,12 +563,13 @@ export class SyncingRepository implements SaveRepository {
    * id, so an adoption rewrites the list from exactly this read; any read error makes the whole state an error.
    */
   private readLocal(key: DocKey): Local {
-    if (!key.startsWith('profile:')) { const r = this.readRaw([key]).get(key); return { raw: r === undefined ? 'error' : r }; } // null = absent
+    const parsed = parseDocKey(key);
+    if (parsed?.kind !== 'profile') { const r = this.readRaw([key]).get(key); return { raw: r === undefined ? 'error' : r }; } // null = absent
     const list = this.rawProfiles();
     if (list === 'error') return { raw: 'error' };
     let active: string | null;
     try { active = this.meta.get(KEYS.activeProfile); } catch { return { raw: 'error' }; }
-    const id = split(key)[1];
+    const { id } = parsed;
     const raw: Raw = list === 'corrupt' ? 'corrupt' : list.has(id) ? { body: list.get(id) } : null;
     return { raw, list, active };
   }
@@ -673,7 +667,7 @@ export class SyncingRepository implements SaveRepository {
    * survive. Returns the winner's body with the unioned set when the loser holds a hash the winner lacks, else null (plain LWW; order alone never writes).
    */
   private unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
-    if (!server.key.startsWith('stats:') || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
+    if (parseDocKey(server.key)?.kind !== 'stats' || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
     const theirs = normStats(server.body), mine = normStats(local.body);
     const [winner, loser] = serverWins ? [theirs, mine] : [mine, theirs];
     const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
@@ -689,8 +683,9 @@ export class SyncingRepository implements SaveRepository {
   private async saveUnion(server: SyncDoc, body: ProfileStats): Promise<boolean> {
     if (this.env.canAdopt?.() === false) return false;
     this.lastT = Math.max(this.lastT, server.updatedAt); // bump() then lands after the version it merges
-    const [, id] = split(server.key);
-    return (await this.guarded([{ key: server.key, h: docHash(server.key, body) }], () => this.inner.saveStats(id, body))).ok;
+    const parsed = parseDocKey(server.key);
+    if (parsed?.kind !== 'stats') return false;
+    return (await this.guarded([{ key: server.key, h: docHash(server.key, body) }], () => this.inner.saveStats(parsed.id, body))).ok;
   }
 
   /** The local document of a key whose pending stamp is proven by the stored body, as a versioned doc; else null. */
@@ -721,8 +716,9 @@ export class SyncingRepository implements SaveRepository {
     if (this.env.canAdopt?.() === false) return false;
     const current = local.raw;
     if (current === 'error') return false;
-    const [kind, id] = split(doc.key);
-    const stored = kind === 'streak' && doc.body === null ? { cur: 0, best: 0 } : doc.body; // streaks have no removal
+    const parsed = parseDocKey(doc.key);
+    if (!parsed) return false; // callers pass validated documents
+    const stored = parsed.kind === 'streak' && doc.body === null ? decodeStreak(null) : doc.body; // streaks have no removal
     const h = docHash(doc.key, stored);
     const old = this.stamps.get(doc.key);
     const prev = current === 'corrupt' ? undefined : provenVersion(old, docHash(doc.key, current === null ? null : current.body));
@@ -730,13 +726,14 @@ export class SyncingRepository implements SaveRepository {
     const ahead: Stamp = { t: doc.updatedAt, h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(presync ? { presync: true as const } : {}) };
     if (!this.record(new Map([[doc.key, ahead]]), false)) return false; // write-ahead failed: memory restored, nothing adopted
     let ok: boolean;
-    if (kind === 'stats') ok = (await (doc.body === null ? this.inner.deleteStats(id) : this.inner.saveStats(id, doc.body as ProfileStats))).ok;
-    else if (kind === 'streak') ok = (await this.inner.saveStreak(Number(id), doc.body === null ? { cur: 0, best: 0 } : doc.body as Streak)).ok;
+    if (parsed.kind === 'stats') ok = (await (doc.body === null ? this.inner.deleteStats(parsed.id) : this.inner.saveStats(parsed.id, doc.body as ProfileStats))).ok;
+    else if (parsed.kind === 'streak') ok = (await this.inner.saveStreak(parsed.level, decodeStreak(doc.body))).ok;
     else {
       // The write set comes from the raw list read under the same lock, never from a second load (which turns a read
       // error into an empty list and would drop every other profile without a tombstone).
       const profiles = (local.list instanceof Map ? [...local.list.values()] : []) as Profile[]; // corrupt list: replaced
       const activeId = profiles.find(p => p.id === local.active)?.id ?? profiles[0]?.id ?? null;
+      const { id } = parsed;
       const rest = profiles.filter(p => p.id !== id);
       const next = doc.body === null ? rest : [...rest, doc.body as Profile];
       if (doc.body !== null) next.sort((a, b) => order(profiles, a.id) - order(profiles, b.id));
@@ -747,38 +744,24 @@ export class SyncingRepository implements SaveRepository {
     return ok;
   }
 
-  private succeed(): void {
-    this.failures = 0;
-    this.netFailing = false;
-    this.report();
+  /** Run one step of the run state and perform what it asks for. */
+  private dispatch(event: SyncEvent): void {
+    const { flow, effects } = reduce(this.flow, event);
+    this.flow = flow;
+    for (const e of effects) { if (e.type === 'notify') this.onStatus(e.status); else this.arm(e.ms); }
   }
 
-  /**
-   * Every failure counts; it backs off unless only invalid keys failed (`backoff` false). 401 and a single document over
-   * the size limit also report `failing` at once.
-   */
+  private succeed(): void { this.dispatch({ type: 'pushed' }); }
+
+  /** Every failure counts; it backs off unless only invalid keys failed (`backoff` false). 401 and a single document over the size limit also report `failing` at once. */
   private fail(e: unknown, backoff = true): void {
-    this.failures++;
-    const status = e instanceof TransportError ? e.status : undefined;
-    if (this.failures >= FAILING_AFTER || status === 401 || status === 413) this.netFailing = true;
-    this.report();
-    // 401: the server does not know this device. Nothing here can fix that; the host starts over with a new device on
-    // the next boot (reset + seed), so no timer keeps knocking.
-    if (backoff && status !== 401) this.arm(Math.min(BACKOFF_BASE_MS * 2 ** (this.failures - 1), BACKOFF_MAX_MS));
-  }
-
-  /** Emit on transitions only: failing once, ok once on recovery. */
-  private report(): void {
-    const want = this.netFailing || this.outboxFailing;
-    if (want === this.failing) return;
-    this.failing = want;
-    this.onStatus({ kind: want ? 'failing' : 'ok' });
+    this.dispatch({ type: 'failed', status: e instanceof TransportError ? e.status : undefined, backoff });
   }
 
   /** Merge the persisted outbox into memory. An unreadable store (throws) is retried on the next write; corrupt JSON is ignored. */
   private readOutbox(): void {
     let raw: string | null;
-    try { raw = this.meta.get(KEYS.sync); } catch { this.needsReload = true; this.outboxFailing = true; return; }
+    try { raw = this.meta.get(KEYS.sync); } catch { this.needsReload = true; this.dispatch({ type: 'outboxUnreadable' }); return; }
     this.needsReload = false;
     if (raw === null) return;
     const state = decodeSyncState(raw);
@@ -846,9 +829,8 @@ export class SyncingRepository implements SaveRepository {
       change(rest);
       if (Object.keys(rest).length === 0) this.meta.remove(KEYS.sync);
       else this.meta.set(KEYS.sync, JSON.stringify(rest));
-      this.outboxFailing = false;
-    } catch { this.outboxFailing = true; }
-    this.report();
-    return !this.outboxFailing;
+    } catch { this.dispatch({ type: 'outbox', ok: false }); return false; }
+    this.dispatch({ type: 'outbox', ok: true });
+    return true;
   }
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEL, carry, docHash, isPresync, mergeOutbox, provenVersion, pushTime, rebase, resolve, syncedOf } from '../../../src/storage/sync-core';
+import {
+  DEL, carry, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
+  type SyncEffect, type SyncEvent, type SyncFlow,
+} from '../../../src/storage/sync-core';
 import type { Outbox, Stamp } from '../../../src/storage/sync-state-codec';
 import type { DocKey } from '../../../packages/shared/src/protocol';
 import type { Profile } from '../../../src/config/types';
@@ -71,5 +74,50 @@ describe('rebase: a stale caller list onto the stored list', () => {
     const mineList = [p('a', 'A2'), p('d')]; // edits a, adds d, removes b, never saw c
     const before = snap([p('a'), p('b')]);
     expect(rebase(stored, mineList, before, snap(mineList)).map(x => x.name)).toEqual(['A2', 'c', 'd']);
+  });
+});
+
+describe('reduce: run state', () => {
+  const run = (events: SyncEvent[], from: SyncFlow = initialFlow()) => {
+    let flow = from; const effects: SyncEffect[] = [];
+    for (const e of events) { const r = reduce(flow, e); flow = r.flow; effects.push(...r.effects); }
+    return { flow, effects };
+  };
+  const failed = (status?: number, backoff = true): SyncEvent => ({ type: 'failed', status, backoff });
+  const fails = (n: number, status?: number) => Array.from({ length: n }, () => failed(status));
+
+  it('backs off exponentially, capped, and reports failing only from the 5th failure', () => {
+    const { effects } = run(fails(5));
+    expect(effects.filter(e => e.type === 'arm').map(e => (e as { ms: number }).ms)).toEqual([1000, 2000, 4000, 8000, 16000]);
+    expect(effects.filter(e => e.type === 'notify')).toEqual([{ type: 'notify', status: { kind: 'failing' } }]);
+    expect(effects.findIndex(e => e.type === 'notify')).toBe(4); // right before the 5th arm
+    expect((run(fails(20)).effects.at(-1) as { ms: number }).ms).toBe(300000);
+  });
+  it('reports failing at once on 413, and on 401 without a timer', () => {
+    expect(run([failed(413)]).effects.map(e => e.type)).toEqual(['notify', 'arm']);
+    expect(run([failed(401)]).effects).toEqual([{ type: 'notify', status: { kind: 'failing' } }]);
+  });
+  it('without backoff counts but sets no timer', () => {
+    const r = run([failed(undefined, false)]);
+    expect(r.effects).toEqual([]);
+    expect(r.flow.failures).toBe(1);
+  });
+  it('recovers with one ok report; repeated pushes are silent', () => {
+    const r = run([...fails(5), { type: 'pushed' }, { type: 'pushed' }]);
+    expect(r.effects.filter(e => e.type === 'notify').map(e => (e as { status: { kind: string } }).status.kind)).toEqual(['failing', 'ok']);
+    expect(r.flow).toMatchObject({ failures: 0, net: false });
+  });
+  it('an unreadable outbox keeps failing after a push succeeded until it is written again', () => {
+    const r = run([{ type: 'outbox', ok: false }, { type: 'pushed' }, { type: 'outbox', ok: true }]);
+    expect(r.effects.map(e => e.type === 'notify' ? e.status.kind : e.type)).toEqual(['failing', 'ok']);
+  });
+  it('an unreadable read is reported only with the next event', () => {
+    expect(run([{ type: 'outboxUnreadable' }]).effects).toEqual([]);
+    expect(run([{ type: 'outboxUnreadable' }, { type: 'check' }]).effects).toEqual([{ type: 'notify', status: { kind: 'failing' } }]);
+  });
+  it('pause and resume toggle ownership; suspend is final', () => {
+    expect(run([{ type: 'pause' }]).flow.active).toBe(false);
+    expect(run([{ type: 'pause' }, { type: 'resume' }]).flow.active).toBe(true);
+    expect(run([{ type: 'suspend' }, { type: 'resume' }]).flow).toMatchObject({ active: false, suspended: true });
   });
 });

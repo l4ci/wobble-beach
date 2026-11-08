@@ -12,10 +12,6 @@ import type { Profile } from '../config/types';
 export const DEL = 'del';
 
 export const snapshot = (profiles: Profile[]): Map<string, string> => new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
-export const split = (key: DocKey): ['profile' | 'stats' | 'streak', string] => {
-  const i = key.indexOf(':');
-  return [key.slice(0, i) as 'profile' | 'stats' | 'streak', key.slice(i + 1)];
-};
 
 /**
  * `updatedAt` from the stamp alone; it never reads the clock. Confirmed: its `t` (a hash mismatch can only come from a
@@ -164,4 +160,70 @@ export function hash(body: unknown): string {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+}
+
+/* ---- Run state: pause, failure counting and the status the host sees ---- */
+
+export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
+export const BACKOFF_BASE_MS = 1000;
+export const BACKOFF_MAX_MS = 5 * 60 * 1000;
+export const FAILING_AFTER = 5;
+
+/**
+ * `active`: this page owns the network. `suspended`: the cloud was switched off for this page's lifetime (the server
+ * answered 410 or the account handover paused it); nothing re-activates it. `net` and `outbox` are the two causes of
+ * `failing` (pushes keep failing; `bv.sync` cannot be read or written); `reported` is the status last emitted.
+ */
+export interface SyncFlow { active: boolean; suspended: boolean; failures: number; net: boolean; outbox: boolean; reported: boolean }
+export type SyncEvent =
+  | { type: 'check' }
+  | { type: 'pushed' }
+  /** A push or pull round failed. `status` is the HTTP status if the server answered; `backoff` false: no retry timer. */
+  | { type: 'failed'; status?: number; backoff: boolean }
+  | { type: 'outbox'; ok: boolean }
+  /** `bv.sync` could not be read for a merge: failing, but only reported with the next event. */
+  | { type: 'outboxUnreadable' }
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'suspend' };
+export type SyncEffect = { type: 'notify'; status: SyncStatus } | { type: 'arm'; ms: number };
+
+export const initialFlow = (): SyncFlow => ({ active: true, suspended: false, failures: 0, net: false, outbox: false, reported: false });
+
+/** One step of the run state: the next state and what the shell has to do. Pure. */
+export function reduce(flow: SyncFlow, event: SyncEvent): { flow: SyncFlow; effects: SyncEffect[] } {
+  const next = { ...flow };
+  const effects: SyncEffect[] = [];
+  let report = true;
+  switch (event.type) {
+    case 'check': break;
+    case 'pushed': next.failures = 0; next.net = false; break;
+    case 'failed': {
+      next.failures++;
+      if (next.failures >= FAILING_AFTER || event.status === 401 || event.status === 413) next.net = true;
+      // 401: the server does not know this device. Nothing here can fix that; the host starts over with a new device
+      // on the next boot (reset + seed), so no timer keeps knocking.
+      if (event.backoff && event.status !== 401) {
+        notifyOf(next, effects);
+        effects.push({ type: 'arm', ms: Math.min(BACKOFF_BASE_MS * 2 ** (next.failures - 1), BACKOFF_MAX_MS) });
+        return { flow: next, effects };
+      }
+      break;
+    }
+    case 'outbox': next.outbox = !event.ok; break;
+    case 'outboxUnreadable': next.outbox = true; report = false; break;
+    case 'pause': next.active = false; report = false; break;
+    case 'resume': if (!next.suspended) next.active = true; report = false; break;
+    case 'suspend': next.active = false; next.suspended = true; report = false; break;
+  }
+  if (report) notifyOf(next, effects);
+  return { flow: next, effects };
+}
+
+/** Emit on transitions only: failing once, ok once on recovery. */
+function notifyOf(flow: SyncFlow, effects: SyncEffect[]): void {
+  const want = flow.net || flow.outbox;
+  if (want === flow.reported) return;
+  flow.reported = want;
+  effects.push({ type: 'notify', status: { kind: want ? 'failing' : 'ok' } });
 }
