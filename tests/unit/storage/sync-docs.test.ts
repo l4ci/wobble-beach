@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromDocs, toDocs, validateDoc, wins } from '../../../src/storage/sync-docs';
+import { fromDocs, projectProfile, toDocs, validateDoc, wins } from '../../../src/storage/sync-docs';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
 import type { DocKey, SyncDoc } from '../../../packages/shared/src/protocol';
@@ -12,6 +12,12 @@ const identity = {
   id: 'p', name: 'Player', color: 'Orange', ball: 'ball:white', ballEquipmentVersion: 2, country: 'DE',
   skin: { id: 'plain', parts: ['cap'] }, inventory: ['bumps', 'ball:logo', 'color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange', 'plain', 'cap', 'ball:white'],
 };
+describe('projectProfile', () => {
+  it('projects an allow-list: no device, no runtime-only field, same bytes as the stored identity', () => {
+    const projected = projectProfile({ ...profile, runtimeOnly: 1 } as Profile);
+    expect(JSON.stringify(projected)).toBe(JSON.stringify(identity));
+  });
+});
 const doc = (body: unknown, key: DocKey = 'profile:p', updatedAt = 10): SyncDoc => ({ key, body, updatedAt });
 
 describe('sync documents', () => {

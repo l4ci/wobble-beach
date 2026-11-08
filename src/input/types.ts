@@ -1,12 +1,13 @@
 import type { DeviceEnv } from './devices';
 import type { TouchJump } from '../config/types';
 import type { InputFrame } from '../sim/types';
+import { IDLE } from '../sim/input-frame';
 
 export type TiltPermission = 'needed' | 'granted' | 'denied';
 
 // Mutierbarer Sammler je Spieler: die Listener schreiben hinein, `sample()` macht daraus pro Tick einen InputFrame
 export type PlayerInput = { -readonly [K in keyof InputFrame]: InputFrame[K] };
-export function newPlayerInput(): PlayerInput { return { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }; }
+export function newPlayerInput(): PlayerInput { return { ...IDLE }; }
 
 export type InputSource = 'wasd' | 'arrows' | 'mouse' | 'gamepad' | 'touch' | 'tilt';
 export type SourceInputs = Record<InputSource, [PlayerInput, PlayerInput]>;
