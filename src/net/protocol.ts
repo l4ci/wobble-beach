@@ -107,7 +107,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   'pause-commit': variant({ match: pauseMatch, result: terminal }),
   'afk-state': variant({ v: lit(AFK_WIRE_VERSION), match: afkMatch, serial: count(), elapsed: pair(num(0, ELAPSED_MAX)) }),
   'afk-cross': variant({ match: afkMatch, tick: count() }),
-  'afk-prepare': variant({ match: afkMatch, epoch: count(), cutoff: count(), deadlines: pair(nullable(count(ELAPSED_MAX))) }),
+  'afk-prepare': variant({ match: afkMatch, epoch: count(), cutoff: count(), deadlines: pair(nullable(num(0))) }),
   'afk-evidence': variant({ match: afkMatch, epoch: count(), evidence }),
   'afk-commit': variant({ match: afkMatch, epoch: count(), evidence }),
   'afk-cancel': variant({ match: afkMatch, epoch: count() }),

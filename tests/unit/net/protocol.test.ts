@@ -50,6 +50,13 @@ describe('parseNetMsg', () => {
       for (const b of bad) expect(parseNetMsg({ t, ...b }), JSON.stringify(b)).toBeNull();
     });
   }
+  it('afk-prepare: fractional and over-an-hour deadlines (performance.now clocks) pass the real guard', () => {
+    for (const deadlines of [[16.67, null], [null, 3_600_000.5], [7_200_000.25, 0.1]]) {
+      const msg = { t: 'afk-prepare', ...m, epoch: 1, cutoff: 9, deadlines };
+      expect(parseNetMsg(JSON.parse(JSON.stringify(msg)))).toEqual(msg);
+    }
+    for (const deadlines of [[-1, null], [NaN, null], [null, Infinity]]) expect(parseNetMsg({ t: 'afk-prepare', ...m, epoch: 1, cutoff: 9, deadlines })).toBeNull();
+  });
   it('rejects anything that is no known message', () => {
     for (const v of [null, undefined, 7, 'input', [], {}, { t: 7 }, { t: 'nope' }, { t: 'constructor' }, { t: '__proto__' }]) expect(parseNetMsg(v)).toBeNull();
   });
