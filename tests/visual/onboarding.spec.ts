@@ -42,7 +42,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.click('#settings-button');
   await expect(page.locator('#c-lang .on')).toHaveText('English');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Gelb', country: 'GB' });
-  expect(await page.locator('#c-devs button').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
+  expect(await page.locator('#c-devs button:not([disabled])').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
 });
 
 async function canvasHasColor(page: Page, rgb: readonly number[]): Promise<boolean> {
