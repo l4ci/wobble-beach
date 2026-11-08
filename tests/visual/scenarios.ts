@@ -202,6 +202,19 @@ const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
   await tick(page, 1);
 };
 
+/** Pause overview of a custom game listing every changed rule, at the three pause layouts. */
+const pauseCustomScenarios: Scenario[] = (['desktop', 'compact', 'portrait'] as const).map(layout => ({
+  name: `pause-custom-${layout}`, preset: 'twoPlayersCustom', viewport: layout === 'portrait' ? 'mobile' : 'desktop', compare: 'ref', query: '?wbdebug=1',
+  run: async (page: Page) => {
+    await startMatch(page, '2p');
+    await tick(page, 10);
+    await page.keyboard.press('Escape');
+    await tick(page, 2);
+    if (layout !== 'desktop') await resizeTo(page, layout);
+    await finishAnimations(page);
+  },
+}));
+
 const setup = (name: string, mode: string, viewport: 'desktop' | 'mobile' = 'desktop'): Scenario => ({
   name,
   preset: mode === '2p' ? 'twoPlayers' : mode === 'tournament' ? 'tournament' : 'player',
@@ -258,6 +271,7 @@ const HAIR_SCENARIOS: { name: string; skins: [SkinSel, SkinSel] }[] = [
 
 export const SCENARIOS: Scenario[] = [
   ...headerScenarios,
+  ...pauseCustomScenarios,
   ...(['desktop', 'mobile'] as const).flatMap(viewport => ([false, true].map((confirm): Scenario => ({
     name: `replay-list${confirm ? '-confirm' : ''}-${viewport}`, preset: 'player', viewport, compare: 'ref',
     async run(page) {

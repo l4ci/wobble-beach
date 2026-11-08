@@ -56,6 +56,8 @@ export interface SessionDeps {
 /** Online: the handshake rules, never the local settings (they survive the match untouched). */
 function rules(s: Session): R.RuleInputs { return s.mode === 'online' ? s.online.rules : { mode: s.mode, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }; }
 export function customOn(app: AppState): boolean { return R.customOn(rules(app.session)); }
+/** Effective custom rules, null while the standard rules apply. */
+export function effCustom(app: AppState): R.CustomRules | null { const r = rules(app.session); return R.customOn(r) ? r.custom : null; }
 export function speedFactor(app: AppState): number { return R.speedFactor(rules(app.session)); }
 export function effTarget(app: AppState): number { return R.effTarget(rules(app.session)); }
 export function effSets(app: AppState): number { return R.effSets(rules(app.session)); }

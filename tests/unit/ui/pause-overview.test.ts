@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { TOUCHES_UNLIMITED } from '../../../src/config/constants';
 import { setLang } from '../../../src/i18n';
 import { overviewHtml, mountPause } from '../../../src/ui/screens/pause';
 import type { UiContext } from '../../../src/ui/context';
@@ -22,7 +23,7 @@ function fixture(mode = '2p') {
   const ctx = { session: { mode, pausedFrom: 'play' }, actions,
     query: { phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
-      maxSets: 5, speedFactor: 1.25, custom: true,
+      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null,
     } },
   } as unknown as UiContext;
   const screen = mountPause(root as unknown as HTMLElement, ctx);
@@ -62,9 +63,33 @@ it('translates facts each render without changing names or labelling Custom as T
   setLang('en');
   const html = overviewHtml(f.ctx.query.matchOverview);
   expect(html).toContain('Hard');
-  expect(html).toContain('Custom');
-  expect(html).not.toContain('Turbo');
+  expect(html).toContain('Turbo');
+  expect(html).not.toContain('Custom');
   expect(html).toContain('Long Bot');
   setLang('de');
   expect(overviewHtml({ ...f.ctx.query.matchOverview, maxSets: 7 })).toContain('Best of 7');
+});
+
+const RULES = { on: true, speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 1_000 };
+const rows = (html: string) => [...html.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)].map(m => [m[1], m[2]]);
+it('lists every changed custom rule with the setup labels', () => {
+  const f = fixture();
+  const base = { ...f.ctx.query.matchOverview, speedFactor: 1.5 };
+  setLang('en');
+  const r = rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2 } }));
+  expect(r).toEqual([['Sets', 'Best of 5'], ['Speed', '🚀 Hyper · 1.5×'], ['Points', 'to 21'], ['Lead', 'Any'], ['Gravity', '🌙 Moon'], ['Ball size', '🏀 Huge'], ['Touches', '2']]);
+  setLang('de');
+  expect(rows(overviewHtml({ ...base, customRules: { ...RULES, touches: 2 } })).map(x => x[0])).toContain('Berührungen');
+});
+it('shows unlimited touches as infinity', () => {
+  const f = fixture();
+  setLang('en');
+  expect(rows(overviewHtml({ ...f.ctx.query.matchOverview, customRules: { ...RULES, touches: TOUCHES_UNLIMITED } })).at(-1)).toEqual(['Touches', '∞']);
+});
+it('adds no row for rules left at their default', () => {
+  const f = fixture();
+  const base = { ...f.ctx.query.matchOverview, speedFactor: 1 };
+  setLang('en');
+  expect(rows(overviewHtml({ ...base, customRules: { ...RULES, speed: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } })).map(x => x[0])).toEqual(['Sets', 'Speed']);
+  expect(rows(overviewHtml({ ...base, custom: false, customRules: null })).map(x => x[0])).toEqual(['Sets', 'Speed']);
 });
