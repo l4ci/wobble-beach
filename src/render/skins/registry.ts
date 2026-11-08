@@ -21,6 +21,7 @@ import { tutu } from './parts/tutu';
 import { overalls } from './parts/overalls';
 import { vampirecape } from './parts/vampirecape';
 import { wizard } from './parts/wizard';
+import { scarf } from './parts/scarf';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -29,6 +30,7 @@ export const PARTS: Record<string, SkinPart> = {
   piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu,
   shorthair, sidepart, curls, mohawk, longhair, bun,
   walrus, handlebar, pencil, chevron, fumanchu,
+  scarf,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
