@@ -3,7 +3,7 @@ import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/n
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
-import { AFK_WIRE_VERSION, parseAfkSettle, parseAfkWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
+import { AFK_WIRE_VERSION, isAfkSettle, isPauseWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
@@ -148,13 +148,12 @@ function onControl(app: AppState, msg: NetMsg): void {
   if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
   if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-'))))) return;
   if (msg.t === 'afk-state') {
-    const wire = parseAfkWire(msg);
     // The host measures, the guest adopts; a message of another match is no news.
-    if (wire && wire.match === o.seed && o.side === 1 && adoptAfk(o.afkState, wire, o.now())) syncAfkView(o);
+    if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) syncAfkView(o);
     return;
   }
-  if (msg.t.startsWith('afk-')) { onAfkSettle(app, msg); return; }
-  if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
+  if (isAfkSettle(msg)) { onAfkSettle(app, msg); return; }
+  if (isPauseWire(msg)) { o.control?.receive(msg); return; }
   switch (msg.t) {
     case 'leave':
       if (msg.match !== o.seed) break;
@@ -162,9 +161,8 @@ function onControl(app: AppState, msg: NetMsg): void {
       break;
     case 'sync':
       if (msg.match !== o.seed) break;
-      if (Number.isInteger(msg.next) && o.lockstep) {
+      if (o.lockstep) {
         const from = msg.remoteNext ?? Math.max(0, msg.next - o.delay);
-        if (!Number.isInteger(from) || from < 0) break;
         o.lockstep.resendFrom(from, (msg.verified ?? -1) + 1);
         o.runner?.flush();
       }
@@ -260,9 +258,9 @@ function commitAfk(o: Session['online'], epoch: number): void {
   finishAfk(o, outcome);
 }
 
-function onAfkSettle(app: AppState, raw: NetMsg): void {
-  const o = app.session.online, wire: AfkSettleWire | null = parseAfkSettle(raw), r = o.runner;
-  if (!wire || wire.match !== o.seed) return;   // another match's or a malformed message is no news
+function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
+  const o = app.session.online, r = o.runner;
+  if (wire.match !== o.seed) return;   // another match's message is no news
   const run = o.afkRun;
   switch (wire.t) {
     case 'afk-cross':

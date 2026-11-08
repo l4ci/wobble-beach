@@ -4,7 +4,7 @@ import { createOnlineService, type OnlineService } from '../../../src/app/online
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { checkDeadlines } from '../../../src/game/online';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { parseClientMsg, parseServerMsg, type ServerMsg } from '../../../src/net/signal-protocol';
+import { parseClientMsg, parseServerMsg, type ServerMsg } from '../../../packages/shared/src/protocol/signal';
 import type { Signaling } from '../../../src/net/signaling';
 import { connectPeer } from '../../../src/net/webrtc';
 import { seededRng } from '../../../src/sim/rng';

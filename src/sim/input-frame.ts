@@ -26,3 +26,15 @@ export const FLAGS_MAX = 15;
 
 export const fromFlags = (flags: number, axis: number, dragX: number | null): InputFrame =>
   ({ left: !!(flags & 1), right: !!(flags & 2), axis, jump: !!(flags & 4), jumpPressed: !!(flags & 8), dragX });
+
+/** A pointer far outside the 800 px view is still a valid drag; this only bounds what a forged frame can inject. */
+const DRAG_LIMIT = 10_000;
+
+/** Whether untrusted data is a frame a current build could have sampled: `axis` within -1..1, `dragX` a finite view position. */
+export const isFrame = (v: unknown): v is InputFrame => {
+  if (typeof v !== 'object' || v === null) return false;
+  const f = v as Record<string, unknown>;
+  return typeof f.left === 'boolean' && typeof f.right === 'boolean' && typeof f.jump === 'boolean' && typeof f.jumpPressed === 'boolean'
+    && typeof f.axis === 'number' && f.axis >= -1 && f.axis <= 1
+    && (f.dragX === null || (typeof f.dragX === 'number' && Number.isFinite(f.dragX) && Math.abs(f.dragX) <= DRAG_LIMIT));
+};

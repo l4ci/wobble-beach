@@ -1,8 +1,8 @@
 import type { IceServer } from '../config/net';
 import type { Channel } from './channel';
-import type { NetMsg } from './protocol';
+import { parseNetMsg, type NetMsg } from './protocol';
 import type { Signaling } from './signaling';
-import type { SignalLang, SignalPayload } from './signal-protocol';
+import type { SignalLang, SignalPayload } from '../../packages/shared/src/protocol/signal';
 import { candidateTypeOf, logConnectFailure, newDiagnostics, type ConnectDiagnostics } from './connect-diagnostics';
 
 export type ConnectErrorReason = 'timeout' | 'ice-failed' | 'not-found' | 'full' | 'signaling-closed' | 'peer-left' | 'queue-full';
@@ -63,12 +63,9 @@ const CHANNEL_LABEL = 'wobble';
 /** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
 let nextListener = 1;
 
-function parseNetMsg(raw: unknown): NetMsg | null {
+function decodeNetMsg(raw: unknown): NetMsg | null {
   if (typeof raw !== 'string') return null;
-  try {
-    const v: unknown = JSON.parse(raw);
-    return typeof v === 'object' && v !== null && typeof (v as { t?: unknown }).t === 'string' ? (v as NetMsg) : null;
-  } catch { return null; }
+  try { return parseNetMsg(JSON.parse(raw)); } catch { return null; }
 }
 
 const CANDIDATE_TYPES = ['host', 'srflx', 'prflx', 'relay'] as const;
@@ -111,7 +108,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     for (const cb of [...closeCbs]) cb();
   };
   dc.addEventListener('message', e => {
-    const msg = parseNetMsg(e.data);
+    const msg = decodeNetMsg(e.data);
     if (!msg) return;
     if (listeners.size === 0) backlog.push(msg);
     else for (const cb of [...listeners]) cb(msg);

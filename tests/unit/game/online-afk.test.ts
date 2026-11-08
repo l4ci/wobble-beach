@@ -8,7 +8,7 @@ import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
-import { parseAfkWire, type Cosmetics, type NetMsg } from '../../../src/net/protocol';
+import { type Cosmetics, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, Side } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
@@ -135,21 +135,6 @@ describe('AFK reducer (pure, injected time)', () => {
     expect(adoptAfk(guest, first, 70_100)).toBe(false);
     expect(afkSide(guest, 1).warning).toBe(true);
   });
-});
-
-describe('AfkWire validation', () => {
-  const ok = { t: 'afk-state', v: 1, match: 7, serial: 3, elapsed: [100, 15_000] };
-  it('accepts a well-formed current-version message', () => expect(parseAfkWire(ok)).toEqual(ok));
-  it.each([
-    ['unknown version', { ...ok, v: 2 }],
-    ['negative elapsed', { ...ok, elapsed: [-1, 0] }],
-    ['NaN elapsed', { ...ok, elapsed: [Number.NaN, 0] }],
-    ['wrong arity', { ...ok, elapsed: [1] }],
-    ['fractional serial', { ...ok, serial: 1.5 }],
-    ['string match', { ...ok, match: '7' }],
-    ['huge elapsed', { ...ok, elapsed: [0, 1e12] }],
-    ['not an object', 'afk-state'],
-  ])('rejects %s', (_, bad) => expect(parseAfkWire(bad)).toBeNull());
 });
 
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };

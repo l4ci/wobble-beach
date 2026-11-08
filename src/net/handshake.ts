@@ -117,7 +117,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
       const id = isObj(msg.linkJoin) && typeof msg.linkJoin.id === 'string' && msg.linkJoin.id.length >= 1 && msg.linkJoin.id.length <= MAX_INVITE ? msg.linkJoin.id : null;
       guestLink = o.invite !== undefined ? id : null;   // a guest cannot claim a link join for a host that offered no token
       ping();
-    } else if (msg.t === 'pong' && guest && Number.isInteger(msg.n) && sentAt.has(msg.n) && msg.n === rtts.length) {
+    } else if (msg.t === 'pong' && guest && sentAt.has(msg.n) && msg.n === rtts.length) {
       rtts.push(o.now() - sentAt.get(msg.n)!);
       if (rtts.length < PING_COUNT) { ping(); return; }
       const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;

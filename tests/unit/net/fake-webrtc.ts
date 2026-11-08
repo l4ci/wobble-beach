@@ -1,4 +1,4 @@
-import type { ClientMsg, ServerMsg } from '../../../src/net/signal-protocol';
+import type { ClientMsg, ServerMsg } from '../../../packages/shared/src/protocol/signal';
 import type { Signaling } from '../../../src/net/signaling';
 
 export class FakeDataChannel extends EventTarget {
