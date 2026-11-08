@@ -16,8 +16,15 @@ const COMPACT: HudMetrics = {
   label: { start: 15, min: 11, wrapStart: 14, wrapMin: 10, lineH: 15 }, reasonGap: 9,
 };
 
-/** Unbekannt oder mobil: unveränderte Maße. */
-export function hudMetrics(compactDesktop: boolean | undefined): HudMetrics { return compactDesktop ? COMPACT : FULL; }
+/** Nur Handys (#579): Score etwa 15 % kleiner, Namen etwa 20 % größer; Anker rücken mit, Spalten bleiben. */
+const PHONE: HudMetrics = {
+  scoreSize: 42, pulseY: 20, nameY: 46, nameMaxW: 104, lineH: 20,
+  label: { start: 20, min: 14, wrapStart: 18, wrapMin: 12, lineH: 20 }, reasonGap: 9,
+};
+
+/** Größenklasse des HUD: `full` (Legacy, Tablets, Touch-Laptops, unbekannt), `compact` (Desktop, #280), `phone` (#579). */
+export type HudSize = 'compact' | 'phone' | 'full';
+export function hudMetrics(size: HudSize | undefined): HudMetrics { return size === 'compact' ? COMPACT : size === 'phone' ? PHONE : FULL; }
 
 /** Geräte-Fakten für die Desktop-Erkennung; fehlende Angaben zählen als „nicht Desktop“. */
 export interface HudCapabilities {
@@ -27,3 +34,9 @@ export interface HudCapabilities {
 export function isCompactDesktop(c: Partial<HudCapabilities>): boolean {
   return (c.width ?? 0) >= 1024 && (c.height ?? 0) >= 600 && c.finePointer === true && c.hover === true && c.anyCoarsePointer === false && c.maxTouchPoints === 0;
 }
+/** Handy: Touch und kurze Fensterseite unter 600 px (Hoch- und Querformat); Tablets ab 600 px, Maus-Fenster und Unbekanntes nicht. */
+export function isPhone(c: Partial<HudCapabilities>): boolean {
+  if (c.width === undefined || c.height === undefined) return false;
+  return Math.min(c.width, c.height) < 600 && (c.anyCoarsePointer === true || (c.maxTouchPoints ?? 0) > 0);
+}
+export function hudSize(c: Partial<HudCapabilities>): HudSize { return isCompactDesktop(c) ? 'compact' : isPhone(c) ? 'phone' : 'full'; }
