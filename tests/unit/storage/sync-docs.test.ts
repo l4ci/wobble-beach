@@ -152,4 +152,14 @@ describe('sync documents', () => {
       'bv.stats.': '{}', 'bv.streak.NaN': '{"cur":1,"best":2}',
     }, 10)).toEqual([]);
   });
+
+  it('lets the lenient path fall back to Orange for a version-2 unowned paid colour, without a grant', () => {
+    const inventory = profile.inventory.filter(i => i !== 'color:Gold');
+    const body = { ...profile, color: 'Gold', inventory };
+    const checked = validateDoc(doc(body))!.body as Profile;
+    expect(checked.color).toBe('Orange');
+    expect(checked.inventory).toEqual(inventory);
+    const stored = JSON.parse(fromDocs([doc(body)])['bv.identities'])[0];
+    expect([stored.color, stored.inventory]).toEqual(['Orange', inventory]);
+  });
 });

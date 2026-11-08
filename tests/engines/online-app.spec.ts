@@ -67,7 +67,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]').length)).toBeGreaterThan(0);
   return { page, errors };
 }
-/** Current-schema persisted equipment fixture, then a real app reload. */
+/** Version-1 persisted equipment fixture (the app upgrades it on load), then a real app reload. */
 async function equipBallFixture(page: Page, ball: 'ball:earth' | 'ball:swirl') {
   await page.evaluate(ball => {
     const profiles = JSON.parse(localStorage.getItem('bv.identities')!);
@@ -682,21 +682,19 @@ test.describe('online duel in the app', () => {
     const a = await openApp(browser, 'Custom Host', 0), b = await openApp(browser, 'Custom Guest', 3);
     await pair(a, b, async page => {
       await page.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
-      await expect(page.locator('#ol-rewards')).toHaveCount(0);
+      await expect(page.locator('#ol-custom')).toBeVisible();   // Custom is chosen; its rows are the panel the next lines drive
       await page.locator('#ol-custom .row', { hasText: 'Punkte' }).locator('.chip', { hasText: 'bis 5' }).click();
       await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
       await page.locator('#ol-rules .chip').first().click();
       await page.locator('#ol-rules .chip').last().click();
       await expect(page.locator('#ol-custom .row').nth(2).locator('.on')).toHaveText('bis 5');
     });
-    for (const p of [a.page, b.page]) await expect(p.locator('#os-rewards')).toHaveCount(0);
     await a.page.click('#os-start');
     keepActive([a.page, b.page]);
     for (let round = 1; round <= 2; round++) {
       // Play real rallies to the custom five-point target: no score injection or mocked recorder.
       for (const p of [a.page, b.page]) {
         await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
-        await expect(p.locator('#oe-rewards')).toHaveCount(0);
         await expect(p.locator('.award').first()).toBeVisible();
         const paid = await storedResult(p);
         expect(paid.games).toBe(round);

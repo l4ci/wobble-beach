@@ -48,4 +48,13 @@ describe('471 Wardrobe text entry on the main menu', () => {
     expect(d.get('m-wardrobe').style.display).toBe('none');
     expect(d.get('m-inv1').style.display).toBe('none');
   });
+  it('follows the purist toggle without a reload, hiding and restoring the entry with the icon', () => {
+    const d = dom(), c = context({ id: 'p' }); const handle = mountMainMenu(d.root, c.ctx);
+    const features = c.ctx.query.features as { inventory: boolean };
+    handle.render(); expect([d.get('m-wardrobe').style.display, d.get('m-inv1').style.display]).toEqual(['', '']);
+    features.inventory = false; handle.render();
+    expect([d.get('m-wardrobe').style.display, d.get('m-inv1').style.display]).toEqual(['none', 'none']);
+    features.inventory = true; handle.render();
+    expect([d.get('m-wardrobe').style.display, d.get('m-inv1').style.display]).toEqual(['', '']);
+  });
 });

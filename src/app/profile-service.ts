@@ -198,9 +198,8 @@ export function recordLinkJoin(hash: string): void {
 
 /** The rules a game was played under: online the handshake's (as effective values), otherwise the local settings. */
 function playedRules(): { turbo: boolean; setsMode: number } {
-  if (S.mode !== 'online') return { turbo: S.turbo, setsMode: S.setsMode };
-  const r = S.online.rules;
-  return { turbo: !customOn(r) && r.turbo, setsMode: effSets(r) };
+  const r = playedRuleInputs();
+  return { turbo: !customOn(r) && r.turbo, setsMode: S.mode === 'online' ? effSets(r) : r.setsMode };   // Custom hides the speed row, so a stale Turbo choice never counts, local or online
 }
 
 /** The rules as inputs for eligibility checks: online the handshake's, otherwise the local mode and Custom draft. */

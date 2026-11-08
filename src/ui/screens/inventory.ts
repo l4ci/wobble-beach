@@ -194,7 +194,9 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   $('inv-buy').addEventListener('click', () => {
     const id = preview; if (!id) return;
     const bought = a.buyItem(id); preview = null;
-    if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);   // eine gekaufte Farbe zieht buyItem selbst an   // nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin)
+    // Nur anziehen, wenn der Kauf geklappt hat (equip setzt auch die Figur zurück auf den gespeicherten Skin).
+    // Eine gekaufte Farbe zieht buyItem selbst an.
+    if (bought && !colorOfItem(id)) ctx.profileActions.equip(id);
     else ctx.profileActions.clearPreview();
     render();
     focusTile(previewOrigin);
