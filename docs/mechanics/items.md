@@ -43,6 +43,7 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | vampirecape | body | 125 | ![vampirecape](../item-images/vampirecape.png) | rot ![vampirecape:rot](../item-images/vampirecape%253Arot.png), lila ![vampirecape:lila](../item-images/vampirecape%253Alila.png) | 90 |
 | leatherbelt | body | 125 | ![leatherbelt](../item-images/leatherbelt.png) | schwarz ![leatherbelt:schwarz](../item-images/leatherbelt%253Aschwarz.png), braun ![leatherbelt:braun](../item-images/leatherbelt%253Abraun.png) | 90 |
 | scarf | neck | 125 | ![scarf](../item-images/scarf.png) | rot ![scarf:rot](../item-images/scarf%253Arot.png), blau ![scarf:blau](../item-images/scarf%253Ablau.png), grün ![scarf:grün](../item-images/scarf%253Agr%25C3%25BCn.png) | 90 |
+| bandana | neck | 125 | ![bandana](../item-images/bandana.png) | rot ![bandana:rot](../item-images/bandana%253Arot.png), gelb ![bandana:gelb](../item-images/bandana%253Agelb.png), grün ![bandana:grün](../item-images/bandana%253Agr%25C3%25BCn.png) | 90 |
 
 ## Bälle
 

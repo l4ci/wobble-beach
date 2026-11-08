@@ -4,7 +4,7 @@ import { itemById } from '../../../src/data/items';
 import { PARTS } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 
-const NECKWEAR = ['scarf'] as const;
+const NECKWEAR = ['scarf', 'bandana'] as const;
 
 /** Zeichnet das Teil und liefert die Kurzform der Zeichenaufrufe samt Skalierungen. */
 function calls(id: string, facing: 1 | -1, tint?: PartFrame['tint']) {
