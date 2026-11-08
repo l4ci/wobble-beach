@@ -9,8 +9,8 @@ const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
 
 export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
-  // No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
-  app.post(ROUTES.syncPush.path, async (req, reply) => {
+  // `surface: 'device'` names the status table of the linked-guest denial (409 account-linked). No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
+  app.post(ROUTES.syncPush.path, { config: { surface: 'device' as const } }, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) throw new AuthError(401, 'unauthorized');
     if (!ROUTES.syncPush.req(req.body)) return reply.code(400).send({ error: 'docs required' });
@@ -31,7 +31,7 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
     return out;
   });
 
-  app.get(ROUTES.syncPull.path, async (req, reply) => {
+  app.get(ROUTES.syncPull.path, { config: { surface: 'device' as const } }, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) throw new AuthError(401, 'unauthorized');
     const raw = (req.query as { since?: string }).since;

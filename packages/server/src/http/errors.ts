@@ -22,22 +22,22 @@ const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorR
 const CHECKS_REVOKED: ReadonlySet<Surface> = new Set(['saves', 'deletion']);
 
 /** The HTTP reply of a domain error, or null for anything else (Fastify's own handling applies). */
-export function errorReply(error: unknown, surface: Surface = 'device'): ErrorReply | null {
+export function errorReply(error: unknown, surface: Surface | null = null): ErrorReply | null {
   if (error instanceof AuthError) return { status: error.status, body: { error: error.code }, ...(error.headers ? { headers: error.headers } : {}) };
   if (error instanceof CloudDeletedError) return { status: 410, body: { error: 'cloud-deleted' } };
   if (error instanceof CloudUnavailableError) return { status: 503, body: { error: 'cloud-unavailable' } };
   if (error instanceof QuotaError) return { status: error.code === 'replay-too-large' ? 413 : 507, body: { error: error.code } };
-  if (error instanceof AccountSaveError) return ACCOUNT_STATUS[surface](error.code);
+  if (error instanceof AccountSaveError && surface) return ACCOUNT_STATUS[surface](error.code);
   return null;
 }
 
 /** The app's single error handler. Routes throw domain errors and name their family in `config.surface`. */
 export function errorHandler(deps: Pick<AppDeps, 'store' | 'hashSecret'>) {
   return async (error: unknown, req: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    const surface = req.routeOptions.config?.surface ?? 'device';
+    const surface = req.routeOptions.config?.surface ?? null;
     let out: ErrorReply | null;
     try {
-      if (error instanceof AccountSaveError && error.code === 'unauthorized' && CHECKS_REVOKED.has(surface)) await revokedBearerCheck(req, deps);
+      if (error instanceof AccountSaveError && error.code === 'unauthorized' && surface !== null && CHECKS_REVOKED.has(surface)) await revokedBearerCheck(req, deps);
       out = errorReply(error, surface);
     } catch (e) { out = errorReply(e, surface); if (!out) throw e; } // the revoked-device lookup itself found a deleted or unavailable cloud
     if (!out) return reply.send(error);

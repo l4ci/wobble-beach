@@ -1,7 +1,9 @@
+import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { AccountSaveError } from '../src/account-save-store';
 import { AuthError, type Surface } from '../src/http/auth';
-import { errorReply } from '../src/http/errors';
+import { errorHandler, errorReply } from '../src/http/errors';
+import { memoryStore } from '../src/memory-store';
 import { CloudDeletedError, CloudUnavailableError, QuotaError } from '../src/store';
 
 type Code = AccountSaveError['code'];
@@ -19,6 +21,15 @@ describe('errorReply', () => {
   it('leaves other errors to Fastify', () => {
     expect(errorReply(new Error('boom'))).toBeNull();
     expect(errorReply('x')).toBeNull();
+  });
+  it('leaves an AccountSaveError on a route without a surface to Fastify (500, as before the table)', () => {
+    expect(errorReply(new AccountSaveError('conflict'))).toBeNull();
+  });
+  it('the error handler passes it on: no surface, no 409', async () => {
+    const app = Fastify();
+    app.setErrorHandler(errorHandler({ store: memoryStore(), hashSecret: s => s }));
+    app.get('/x', async () => { throw new AccountSaveError('conflict'); });
+    expect((await app.inject({ url: '/x' })).statusCode).toBe(500);
   });
   const expected: Record<Surface, Record<Code, [number, string]>> = {
     device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'not-found': [409, 'not-found'], 'invalid-choice': [409, 'invalid-choice'] },
