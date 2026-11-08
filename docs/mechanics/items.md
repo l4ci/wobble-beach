@@ -42,6 +42,8 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | overalls | body | 125 | ![overalls](../item-images/overalls.png) | grün ![overalls:grün](../item-images/overalls%253Agr%25C3%25BCn.png), braun ![overalls:braun](../item-images/overalls%253Abraun.png) | 90 |
 | vampirecape | body | 125 | ![vampirecape](../item-images/vampirecape.png) | rot ![vampirecape:rot](../item-images/vampirecape%253Arot.png), lila ![vampirecape:lila](../item-images/vampirecape%253Alila.png) | 90 |
 | leatherbelt | body | 125 | ![leatherbelt](../item-images/leatherbelt.png) | schwarz ![leatherbelt:schwarz](../item-images/leatherbelt%253Aschwarz.png), braun ![leatherbelt:braun](../item-images/leatherbelt%253Abraun.png) | 90 |
+| nerdglasses | eye-line | 125 | ![nerdglasses](../item-images/nerdglasses.png) | rot ![nerdglasses:rot](../item-images/nerdglasses%253Arot.png), blau ![nerdglasses:blau](../item-images/nerdglasses%253Ablau.png), grün ![nerdglasses:grün](../item-images/nerdglasses%253Agr%25C3%25BCn.png) | 90 |
+| monocle | eye-line | 125 | ![monocle](../item-images/monocle.png) | silber ![monocle:silber](../item-images/monocle%253Asilber.png), roségold ![monocle:roségold](../item-images/monocle%253Aros%25C3%25A9gold.png) | 90 |
 | scarf | neck | 125 | ![scarf](../item-images/scarf.png) | rot ![scarf:rot](../item-images/scarf%253Arot.png), blau ![scarf:blau](../item-images/scarf%253Ablau.png), grün ![scarf:grün](../item-images/scarf%253Agr%25C3%25BCn.png) | 90 |
 | bandana | neck | 125 | ![bandana](../item-images/bandana.png) | rot ![bandana:rot](../item-images/bandana%253Arot.png), gelb ![bandana:gelb](../item-images/bandana%253Agelb.png), grün ![bandana:grün](../item-images/bandana%253Agr%25C3%25BCn.png) | 90 |
 

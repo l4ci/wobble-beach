@@ -41,3 +41,12 @@ it('keeps Custom at 1.25 distinct from regular Turbo', () => {
   s.mode = '2p'; s.custom = { ...s.custom, on: true, sets: 3, speed: 1.25 };
   expect(matchOverview(app)).toMatchObject({ maxSets: 3, speedFactor: 1.25, custom: true });
 });
+it('exposes the effective custom rules only while custom applies', () => {
+  const app = fixture(), s = app.session;
+  s.mode = '2p'; s.custom = { ...s.custom, on: true, points: 21, touches: 2 };
+  expect(matchOverview(app).customRules).toEqual(s.custom);
+  s.custom = { ...s.custom, on: false };
+  expect(matchOverview(app).customRules).toBeNull();
+  s.mode = 'online'; s.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...s.custom, on: true, gravity: 0.55 } };
+  expect(matchOverview(app).customRules?.gravity).toBe(0.55);
+});
