@@ -39,6 +39,8 @@ const PART_ICON: Record<string, string> = {
   goldchain: '📿',
   piratebelt: '🏴‍☠️',
   tutu: '🩰',
+  spacesuit: '🧑‍🚀',
+  jumpsuit: '🕺',
   overalls: '👖',
   vampirecape: '🧛',
   leatherbelt: '🥋',

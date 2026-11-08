@@ -66,6 +66,8 @@ export const ITEMS: readonly Item[] = [
   ...partItems('overalls', 'body', ['grün', 'braun']),
   ...partItems('vampirecape', 'body', ['rot', 'lila']),
   ...partItems('leatherbelt', 'body', ['schwarz', 'braun'], LEATHER_TINTS),
+  ...partItems('spacesuit', 'body', ['blau', 'gelb']),
+  ...partItems('jumpsuit', 'body', ['lila', 'rot']),
 ];
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));

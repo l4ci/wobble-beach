@@ -19,6 +19,8 @@ import { soldierhelmet } from './parts/soldierhelmet';
 import { sunglasses } from './parts/sunglasses';
 import { tutu } from './parts/tutu';
 import { overalls } from './parts/overalls';
+import { spacesuit } from './parts/spacesuit';
+import { jumpsuit } from './parts/jumpsuit';
 import { vampirecape } from './parts/vampirecape';
 import { wizard } from './parts/wizard';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
@@ -26,7 +28,7 @@ import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 /** Teile-Katalog nach id. */
 export const PARTS: Record<string, SkinPart> = {
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
-  piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu,
+  piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu, spacesuit, jumpsuit,
   shorthair, sidepart, curls, mohawk, longhair, bun,
   walrus, handlebar, pencil, chevron, fumanchu,
 };
