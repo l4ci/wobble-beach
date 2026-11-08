@@ -13,7 +13,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { sceneFx } from '../../../src/fx/scene-fx';
 import { kiteGeometry, quadraticPoint } from '../../../src/fx/gimmick-geometry';
-import { IDLE_FRAME } from '../../../src/net/lockstep';
+import { IDLE } from '../../../src/sim/input-frame';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { handChannel } from '../net/fake-channel';
 import type { ColorName } from '../../../src/data/colors';
@@ -32,7 +32,7 @@ it('reads live injected seasons for cosmetic spawns without changing the match R
     let seasons: readonly ('halloween')[] = [];
     const frame = createFrame({ app, rng, fxRng: { next: () => 19.5 / 21 },
       seasons: () => seasons, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-      input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+      input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
       sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
     });
     s.fxState.nextGimmick = 0; frame.step();
@@ -57,7 +57,7 @@ it.each([
   let reduce = false;
   const frame = createFrame({ app, fxRng: { next: () => (index + 0.5) / 21 }, seasons: () => [season], reducedMotion: () => reduce,
     ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   for (const [preference, expected] of [[false, ordinary], [true, reduced]] as const) {
@@ -74,7 +74,7 @@ it('uses the effective daytime for subsequent automatic decorations without rese
   s.fx.gimmicks = true; s.fx.sea = true;
   const fxRng = { next: () => 0 }; // explicit fixture source: gulls by day, bats at night
   const frame = createFrame({ app, fxRng, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   s.fxState.nextGimmick = 0; frame.step();
@@ -106,7 +106,7 @@ it.each(['bot', '2p', 'bots', 'tournament', 'online'] as const)('uses live local
     },
   }) as unknown as CanvasRenderingContext2D;
   const frame = createFrame({ app, ctx, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   for (const phase of ['menu', 'play', 'paused'] as const) {
@@ -150,7 +150,7 @@ it('previews onboarding color through the renderer without changing an existing 
   let preview: ColorName | null = 'Orange';
   const deps = {
     app, ctx, visibleScreen: () => screen, onboardingColor: () => preview,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME] as const, look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE] as const, look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   };
   const frame = createFrame(deps);
@@ -190,7 +190,7 @@ it('draws the online preview world and the confirmed score through the real rend
   }) as unknown as CanvasRenderingContext2D;
   const sinks = new Proxy({ hud: app.session.hud, faces: app.session.faces }, { get: (t, k) => Reflect.get(t, k) ?? (() => {}) }) as unknown as EffectSinks;
   const poll = vi.fn(); let now = 0;
-  const frame = createFrame({ app, ctx, now: () => now, visibleScreen: () => null, input: { poll, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
+  const frame = createFrame({ app, ctx, now: () => now, visibleScreen: () => null, input: { poll, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } }, sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
   frame.step(); frame.step();
   const before = match.ball.x;
   frame.step(); frame.draw();
@@ -252,7 +252,7 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
       get: (target, key) => Reflect.get(target, key) ?? (() => {}),
     }) as unknown as EffectSinks;
     const deps = { app, ctx, rng: sim, fxRng: cosmetic, visibleScreen: () => null,
-      input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME] as const, look: { x: 0, y: 0 } },
+      input: { poll() {}, sample: () => [IDLE, IDLE] as const, look: { x: 0, y: 0 } },
       sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
     };
     const frame = createFrame(deps);
@@ -291,7 +291,7 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
       return () => {};
     },
   }) as unknown as CanvasRenderingContext2D;
-  const frame = createFrame({ app, ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+  const frame = createFrame({ app, ctx, visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {} });
   frame.draw();
   return texts;
@@ -332,7 +332,7 @@ it('presents the isolated replay with recorded names, skins, faces, ball and HUD
     if (String(key).includes('Gradient')) return () => ({ addColorStop() {} });
     return (...args: unknown[]) => calls.push({ method: String(key), args });
   } }) as unknown as CanvasRenderingContext2D;
-  const forbidden = vi.fn(), sound = vi.fn(), sample = vi.fn(() => [IDLE_FRAME, IDLE_FRAME] as const);
+  const forbidden = vi.fn(), sound = vi.fn(), sample = vi.fn(() => [IDLE, IDLE] as const);
   const sinks = new Proxy({ hitSound: sound, wallSound: sound, netSound: sound, pointSound: sound, matchEndSound: sound, countdownSound: sound, serveSound: sound, spawnParticles() {}, sandSpray() {} }, {
     get: (t, k) => Reflect.get(t, k) ?? forbidden,
   }) as unknown as EffectSinks;
@@ -362,7 +362,7 @@ it('273 ball uses the displayed rollback server, while contacts and confirmed st
   const preview = snapshotMatch(s.match);
   s.online.runner = { preview } as typeof s.online.runner;
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   s.match.server = 0; preview.server = 1;
@@ -383,7 +383,7 @@ it('273/529 an actual opponent collision preserves serving equipment through the
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play';
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   Object.assign(m.ball, { x: m.blobs[1].x, y: m.blobs[1].y - 60 });
@@ -403,7 +403,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   s.profile = normProfile({ id: 'menu', name: 'Menu', ball: 'ball:donut', inventory: ['ball:donut', 'ball:earth'], ballEquipmentVersion: 1 }, () => 'menu')!;
   let screen = 'm-step1';
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   const before = snapshotMatch(s.match), checksum = checksumMatch(s.match);
@@ -426,7 +426,7 @@ it('451 locked ball previews are live and local to the wardrobe', () => {
   s.profile = normProfile({ name: 'Menu', ball: 11 }, () => 'menu')!;
   let screen = 'm-inventory', preview: import('../../../src/data/balls').BallId | null = 'ball:donut';
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, menuBallPreview: () => preview,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   const before = structuredClone(s.profile);
@@ -444,7 +444,7 @@ it('529 ball keeps the finished rally server skin through point, set break and o
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play'; m.frame = 100;
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
@@ -469,7 +469,7 @@ it('529 online preview and confirmed match keep the same ball skin through the h
   const preview = structuredClone(confirmed);
   s.online.runner = { preview } as typeof s.online.runner;
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
-    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   preview.frame = 110;

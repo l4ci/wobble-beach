@@ -1,3 +1,4 @@
+import { equal } from '../sim/input-frame';
 import { newMatchState, stepMatch } from '../sim/match';
 import { seededRng, type SeededRng } from '../sim/rng';
 import { restoreMatch, snapshotMatch } from '../sim/snapshot';
@@ -9,7 +10,6 @@ export function createPrediction(match: MatchState, cfg: MatchConfig, rng: Seede
   const preview = newMatchState([[match.blobs[0].color, match.blobs[0].light], [match.blobs[1].color, match.blobs[1].light]], [match.blobs[0].name, match.blobs[1].name]);
   const previewRng = seededRng(0);
   let previous = new Map<number, [InputFrame, InputFrame]>();
-  const equal = (a: InputFrame, b: InputFrame) => a.left === b.left && a.right === b.right && a.axis === b.axis && a.jump === b.jump && a.jumpPressed === b.jumpPressed && a.dragX === b.dragX;
   function reconcile() {
     let corrections = 0;
     for (const [tick, old] of previous) {

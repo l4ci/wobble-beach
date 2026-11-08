@@ -4,7 +4,7 @@ import { newMatchState, restartMatch, stepMatch } from '../../../src/sim/match';
 import { pointFor } from '../../../src/sim/rules';
 import { seededRng } from '../../../src/sim/rng';
 import { cfgFrom } from './helpers';
-import { IDLE_FRAME } from '../../../src/net/lockstep';
+import { IDLE } from '../../../src/sim/input-frame';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 
 describe('ordered set history', () => {
@@ -23,7 +23,7 @@ describe('ordered set history', () => {
     const win = (who: 0 | 1) => { m.phase = 'play'; m.score[who] = 1; pointFor(m, who, cfg, [], 'ground'); };
     win(1);
     expect(setHistory(cfg.sets, m.setScores)).toEqual([1, null, null]);
-    while (m.phase === 'setend') stepMatch(m, cfg, [IDLE_FRAME, IDLE_FRAME], rng);
+    while (m.phase === 'setend') stepMatch(m, cfg, [IDLE, IDLE], rng);
     expect(m.score).toEqual([0, 0]);
     m.blobs[0].x = 600; m.blobs[1].x = 200;
     expect(setHistory(cfg.sets, m.setScores)).toEqual([1, null, null]);

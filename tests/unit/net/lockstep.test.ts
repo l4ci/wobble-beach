@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createLockstep, IDLE_FRAME, type Lockstep } from '../../../src/net/lockstep';
+import { createLockstep, type Lockstep } from '../../../src/net/lockstep';
+import { IDLE } from '../../../src/sim/input-frame';
 import type { NetMsg } from '../../../src/net/protocol';
 import type { InputFrame } from '../../../src/sim/types';
 
-const frame = (axis: number): InputFrame => ({ ...IDLE_FRAME, axis });
+const frame = (axis: number): InputFrame => ({ ...IDLE, axis });
 const input = (tick: number, axis: number): NetMsg => ({ t: 'input', tick, frame: frame(axis) });
 const lockstep = (side: 0 | 1 = 0, delay = 2, checksumEvery = 30) => createLockstep({ side, delay, checksumEvery });
 
@@ -13,8 +14,8 @@ const checkpoints = (l: Lockstep) => l.outbox().filter((m): m is Checkpoint => m
 describe('inputsFor', () => {
   it('plays idle for both sides before the delay has passed, whatever has arrived', () => {
     const l = lockstep(0, 2);
-    expect(l.inputsFor(0)).toEqual([IDLE_FRAME, IDLE_FRAME]);
-    expect(l.inputsFor(1)).toEqual([IDLE_FRAME, IDLE_FRAME]);
+    expect(l.inputsFor(0)).toEqual([IDLE, IDLE]);
+    expect(l.inputsFor(1)).toEqual([IDLE, IDLE]);
   });
   it('tick t needs both frames sampled at t - delay, not earlier and not later ones', () => {
     const l = lockstep(0, 2);
@@ -154,8 +155,8 @@ describe('checkpoints', () => {
     };
     const honest = [frame(0), frame(0)];
     for (const forged of [{ left: true }, { right: true }, { jump: true }, { jumpPressed: true }, { axis: 0.5 }, { dragX: 0 }]) {
-      expect(inputsOf([{ ...IDLE_FRAME, ...forged }, frame(0)]), JSON.stringify(forged)).not.toBe(inputsOf(honest));
-      expect(inputsOf([frame(0), { ...IDLE_FRAME, ...forged }]), JSON.stringify(forged)).not.toBe(inputsOf(honest));
+      expect(inputsOf([{ ...IDLE, ...forged }, frame(0)]), JSON.stringify(forged)).not.toBe(inputsOf(honest));
+      expect(inputsOf([frame(0), { ...IDLE, ...forged }]), JSON.stringify(forged)).not.toBe(inputsOf(honest));
     }
   });
   it('-0 and 0 are the same input: a JSON wire loses the sign, which is no forgery', () => {
@@ -281,10 +282,10 @@ describe('immutable actual ledger and chronological prediction (#260)', () => {
   it('repeats held fields but never a predicted edge or a future actual input', () => {
     const l = lockstep(0, 0);
     for (let t = 0; t < 6; t++) l.pushLocal(t, frame(0));
-    const held = { ...IDLE_FRAME, left: true, right: true, axis: .7, dragX: 640, jump: true, jumpPressed: true };
+    const held = { ...IDLE, left: true, right: true, axis: .7, dragX: 640, jump: true, jumpPressed: true };
     l.pushRemote({ t: 'input', tick: 2, frame: held });
     l.pushRemote({ t: 'input', tick: 5, frame: frame(-1) });
-    expect(l.predictedInputsFor(1)?.[1]).toEqual(IDLE_FRAME);
+    expect(l.predictedInputsFor(1)?.[1]).toEqual(IDLE);
     expect(l.predictedInputsFor(2)?.[1]).toEqual(held);
     expect(l.predictedInputsFor(4)?.[1]).toEqual({ ...held, jumpPressed: false });
     expect(l.inputsFor(4)).toBeNull();

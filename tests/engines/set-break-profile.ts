@@ -3,7 +3,7 @@ import { checksumMatch } from '../../src/sim/checksum';
 import { newMatchState, stepMatch } from '../../src/sim/match';
 import { configFromRules } from '../../src/sim/replay';
 import { seededRng } from '../../src/sim/rng';
-import { IDLE_FRAME } from '../../src/net/lockstep';
+import { IDLE } from '../../src/sim/input-frame';
 
 /** Seed before the first tick, then use real point/set transitions; shared by Node and browser. */
 export function setBreakProfile(speed: number) {
@@ -12,7 +12,7 @@ export function setBreakProfile(speed: number) {
   m.phase = 'play'; m.score = [4, 0]; Object.assign(m.ball, { x: 500, y: 599, vx: 0, vy: 5 });
   const sums: number[] = [], events: string[] = [];
   const step = () => {
-    for (const e of stepMatch(m, cfg, [IDLE_FRAME, IDLE_FRAME], rng)) if (e.kind === 'setEnd' || e.kind === 'nextSet') events.push(`${m.frame}:${JSON.stringify(e)}`);
+    for (const e of stepMatch(m, cfg, [IDLE, IDLE], rng)) if (e.kind === 'setEnd' || e.kind === 'nextSet') events.push(`${m.frame}:${JSON.stringify(e)}`);
     sums.push(checksumMatch(m));
   };
   step(); const initial = m.timer;

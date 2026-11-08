@@ -1,5 +1,6 @@
 import { isBallId, type BallId } from '../data/balls';
 import { axisUnits, dragUnits, AXIS_STEPS, DRAG_STEP } from '../sim/input-grid';
+import { FLAGS_MAX, flagsOf, fromFlags } from '../sim/input-frame';
 import type { SkinRef } from '../config/types';
 import type { InputLog, ReplayRules } from '../sim/replay';
 import type { InputFrame, Side } from '../sim/types';
@@ -88,7 +89,6 @@ const MAX_UNITS = 1 << 24;
 interface Track { flags: number; axis: number; drag: number | null }
 const FIELD = /([FAD])(-?[0-9a-z]+)|(N)/gy;
 const fresh = (): [Track, Track] => [{ flags: 0, axis: 0, drag: null }, { flags: 0, axis: 0, drag: null }];
-const flagsOf = (f: InputFrame): number => (f.left ? 1 : 0) | (f.right ? 2 : 0) | (f.jump ? 4 : 0) | (f.jumpPressed ? 8 : 0);
 
 function diff(prev: Track, f: InputFrame): string {
   const flags = flagsOf(f), axis = axisUnits(f.axis);
@@ -149,7 +149,7 @@ function parseSide(text: string): { flags?: number; axis?: number; drag?: number
     if (m[3]) { if (out.release || out.drag !== undefined) return null; out.release = true; continue; }
     const n = parseInt(m[2]!, 36);
     if (!Number.isSafeInteger(n) || m[2] === '-0') return null;
-    if (m[1] === 'F') { if (out.flags !== undefined || n < 0 || n > 15) return null; out.flags = n; }
+    if (m[1] === 'F') { if (out.flags !== undefined || n < 0 || n > FLAGS_MAX) return null; out.flags = n; }
     else if (m[1] === 'A') { if (out.axis !== undefined) return null; out.axis = n; }
     else { if (out.drag !== undefined || out.release) return null; out.drag = n; }
   }
@@ -193,8 +193,7 @@ export function decodeReplay(doc: ReplayDoc): InputLog {
         if (c.release) s.drag = null;
         s.axis += c.axis ?? 0;
         if (c.drag !== undefined) s.drag = (s.drag ?? 0) + c.drag;
-        return { left: !!(s.flags & 1), right: !!(s.flags & 2), axis: s.axis / AXIS_STEPS, jump: !!(s.flags & 4), jumpPressed: !!(s.flags & 8),
-          dragX: s.drag === null ? null : s.drag * DRAG_STEP };
+        return fromFlags(s.flags, s.axis / AXIS_STEPS, s.drag === null ? null : s.drag * DRAG_STEP);
       }) as [InputFrame, InputFrame];
       frames.push(pair);
     }
