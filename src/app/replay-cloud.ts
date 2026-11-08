@@ -1,4 +1,4 @@
-import { ACCOUNT_REPLAYS_PATH, SHARED_REPLAYS_PATH, type ReplaySummary } from '../../packages/shared/src/protocol';
+import { ROUTES, routePath, type ReplaySummary } from '../../packages/shared/src/protocol';
 import type { ReplayDoc } from '../storage/replay-codec';
 import { requestDeadline } from './request-deadline';
 
@@ -22,12 +22,12 @@ export class ReplayCloud implements ReplayCloudPort {
   private generation = 0;
   constructor(private readonly deps: Deps) {}
   connect(identity: ReplayIdentity | null): void { this.identity = identity; this.generation++; }
-  private async call(path: string, method = 'GET', body?: ReplayDoc, scope: 'account' | 'share' | 'public' = 'account'): Promise<unknown> {
+  private async call(route: { method: string; path: string }, params: Record<string, string> = {}, body?: ReplayDoc, scope: 'account' | 'share' | 'public' = 'account'): Promise<unknown> {
     const identity = this.identity, device = scope === 'public' ? null : this.deps.deviceToken(), generation = this.generation;
     if ((scope === 'account' && !identity) || (scope !== 'public' && !device)) throw new Error('no account device');
-    const prefix = scope === 'account' ? ACCOUNT_REPLAYS_PATH : SHARED_REPLAYS_PATH;
+    const method = route.method;
     const result = await requestDeadline(async signal => {
-      const res = await this.deps.fetch(`${this.deps.origin}${prefix}${path}`, {
+      const res = await this.deps.fetch(`${this.deps.origin}${routePath(route.path, params)}`, {
         method, credentials: scope === 'public' ? 'omit' : 'same-origin', cache: 'no-store', signal,
         headers: { ...(scope !== 'public' ? { Authorization: `Bearer ${device}` } : {}), ...(method !== 'GET' ? { 'Content-Type': 'application/json', ...(identity ? { 'X-CSRF-Token': identity.csrfToken } : {}) } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -39,17 +39,17 @@ export class ReplayCloud implements ReplayCloudPort {
     return result;
   }
   async share(doc: ReplayDoc): Promise<string> {
-    const reply = await this.call('/share', 'POST', doc, 'share') as { shareId?: unknown };
-    if (typeof reply?.shareId !== 'string' || !reply.shareId) throw new Error('invalid replay share');
+    const reply = await this.call(ROUTES.replayShare, {}, doc, 'share');
+    if (!ROUTES.replayShare.res(reply)) throw new Error('invalid replay share');
     return reply.shareId;
   }
-  loadShared(shareId: string): Promise<unknown> { return this.call(`/${encodeURIComponent(shareId)}`, 'GET', undefined, 'public'); }
+  loadShared(shareId: string): Promise<unknown> { return this.call(ROUTES.replayShared, { shareId }, undefined, 'public'); }
   async list(): Promise<ReplaySummary[]> {
-    const data = await this.call('') as { replays?: unknown };
-    if (!Array.isArray(data?.replays) || !data.replays.every(row => row && typeof row.id === 'string' && Number.isSafeInteger(row.createdAt) && row.createdAt >= 0)) throw new Error('invalid replay list');
-    return data.replays.slice(0, 20) as ReplaySummary[];
+    const data = await this.call(ROUTES.accountReplays);
+    if (!ROUTES.accountReplays.res(data)) throw new Error('invalid replay list');
+    return data.replays.slice(0, 20);
   }
-  async upload(doc: ReplayDoc): Promise<void> { await this.call(`/${encodeURIComponent(doc.id)}`, 'PUT', doc); }
-  load(id: string): Promise<unknown> { return this.call(`/${encodeURIComponent(id)}`); }
-  async remove(id: string): Promise<void> { await this.call(`/${encodeURIComponent(id)}`, 'DELETE'); }
+  async upload(doc: ReplayDoc): Promise<void> { await this.call(ROUTES.accountReplayPut, { id: doc.id }, doc); }
+  load(id: string): Promise<unknown> { return this.call(ROUTES.accountReplayRead, { id }); }
+  async remove(id: string): Promise<void> { await this.call(ROUTES.accountReplayDelete, { id }); }
 }

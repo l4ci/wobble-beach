@@ -15,7 +15,7 @@ import type { Cosmetics } from '../net/protocol';
 import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
-  isConnectFailureReport, type ConnectFailureReport } from '../../packages/shared/src/protocol';
+  isConnectFailureReport, ROUTES, type ConnectFailureReport } from '../../packages/shared/src/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
@@ -169,12 +169,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         ...(diag ? { iceServers: iceServersReport(diag) } : {}) };
       if (!isConnectFailureReport(report)) return;
       const body = JSON.stringify(report);
-      const url = new URL('connect-failures', d.signalUrl);
+      const url = new URL(ROUTES.connectFailure.path.slice(1), d.signalUrl);
       if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
       url.username = ''; url.password = ''; url.search = ''; url.hash = '';
       // Best effort: the status and body are never read. An older API that rejects the newer report shape (400) is the same no-op as 404, 429 or a network error.
-      void requestDeadline(signal => globalThis.fetch(url.href, { method: 'POST', credentials: 'omit',
+      void requestDeadline(signal => globalThis.fetch(url.href, { method: ROUTES.connectFailure.method, credentials: 'omit',
         referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body, signal }), 5000).catch(() => {});
     } catch { /* Reporting must never change the connection failure or the player's flow. */ }
   }

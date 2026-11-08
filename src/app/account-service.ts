@@ -1,3 +1,4 @@
+import { ROUTES } from '../../packages/shared/src/protocol';
 import type { AccountSession, AccountView, AccountActions } from '../ui/context';
 import { requestDeadline } from './request-deadline';
 
@@ -59,11 +60,11 @@ export interface AccountService extends AccountActions {
   dismissDeletion(): void;
 }
 
+const ACCOUNT_ROUTE = { refresh: ROUTES.accountSession, login: ROUTES.accountLogin, confirm: ROUTES.accountConfirm, logout: ROUTES.accountLogout, 'delete-link': ROUTES.accountDeleteLink, delete: ROUTES.accountDelete } as const;
+
 function sessionOf(value: unknown): AccountSession {
-  if (!value || typeof value !== 'object') throw new Error('bad reply');
-  const v = value as Record<string, unknown>;
-  if (typeof v.accountId !== 'string' || !v.accountId || typeof v.isAdmin !== 'boolean' || typeof v.csrfToken !== 'string' || !v.csrfToken) throw new Error('bad reply');
-  return { accountId: v.accountId, isAdmin: v.isAdmin, email: typeof v.email === 'string' && v.email ? v.email : undefined, csrfToken: v.csrfToken };
+  if (!ROUTES.accountSession.res(value)) throw new Error('bad reply');
+  return { accountId: value.accountId, isAdmin: value.isAdmin, email: typeof value.email === 'string' && value.email ? value.email : undefined, csrfToken: value.csrfToken };
 }
 
 /** Identity only: this service has no repository or device-token dependency. */
@@ -96,8 +97,9 @@ export function createAccountService(d: AccountDeps): AccountService {
       if (device && ((kind === 'refresh' && !token) || deleting)) headers.Authorization = `Bearer ${device}`;
       // Bound both headers and response parsing; failed logout never pretends the cookie was revoked.
       const { res, data } = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}/account${kind === 'refresh' ? '' : `/${kind}`}`, {
-          method: kind === 'refresh' ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store', signal,
+        const route = ACCOUNT_ROUTE[kind];
+        const res = await d.fetch(`${d.origin}${route.path}`, {
+          method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
           headers, ...(kind === 'login' ? { body: JSON.stringify({ email }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
         });
         const data: unknown = res.ok && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json() : null;
@@ -125,7 +127,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; }
       else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; await d.onSignedOut?.(); }
       else if (kind === 'login' || kind === 'delete-link') {
-        if (res.status !== 202 || (data as { status?: unknown })?.status !== 'sent') throw new Error('bad reply');
+        if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
       } else { session = sessionOf(data); if (status !== 'invalid-link' || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }

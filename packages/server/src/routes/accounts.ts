@@ -1,3 +1,4 @@
+import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
@@ -73,10 +74,10 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.decorate('accountGuard',guard);
   // T2/T3 routes use app.accountGuard.requireSession; successful preHandler checks are cached per request.
   app.addHook('preHandler',async(req,reply)=>{
-    if (!auth || ['GET','HEAD','OPTIONS'].includes(req.method) || req.url.startsWith('/account/confirm') || req.url.startsWith('/account/login')) return;
+    if (!auth || ['GET','HEAD','OPTIONS'].includes(req.method) || req.url.startsWith(ROUTES.accountConfirm.path) || req.url.startsWith(ROUTES.accountLogin.path)) return;
     if (cookieSecret(req)) await guard.requireSession(req);
   });
-  app.post('/account/login', { config:{rateLimit:false} }, async (req,reply) => {
+  app.post(ROUTES.accountLogin.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
     const body = req.body as {email?: unknown} | null;
     const email=normalizedEmail(body?.email);
@@ -89,7 +90,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     catch { return reply.code(503).send({error:'account-unavailable'}); }
     return reply.code(202).send({status:'sent'});
   });
-  app.post('/account/confirm', { config:{rateLimit:false} }, async (req,reply) => {
+  app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
     if (req.headers['x-wobble-confirm']!=='1') return reply.code(403).send({error:'confirmation-required'});
     const token=(req.body as {token?: unknown}|null)?.token;
@@ -103,12 +104,12 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!account) return reply.code(401).send({error:'invalid-link'});
     return reply.header('Set-Cookie',cookie(secret)).send({...account,csrfToken});
   });
-  app.get('/account', { config:{rateLimit:false} }, async(req,reply) => {
+  app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
     const s=await guard.requireSession(req);
     return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!)};
   });
-  app.post('/account/logout', { config:{rateLimit:false} }, async(req,reply) => {
+  app.post(ROUTES.accountLogout.path, { config:{rateLimit:false} }, async(req,reply) => {
     await guard.requireSession(req);
     const secret=cookieSecret(req)!;
     await auth!.store.revoke(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
