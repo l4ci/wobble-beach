@@ -6,7 +6,11 @@ import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
 import type { KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
-import { projectProfile, validateDoc, wins } from './sync-docs';
+import { validateDoc, wins } from './sync-docs';
+import {
+  carry, DEL, docHash, isPresync, mergeOutbox, order, provenT, provenVersion, pushTime, rebase, resolve, snapshot, split,
+  stampText, syncedOf, type Synced,
+} from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
 import {
   decodeOutbox, decodeSyncState, encodeOutbox, isRecord, parseProfileList, parseRecord, parseSyncRest, readCursor,
@@ -57,7 +61,6 @@ const BATCH_MS = 250;
 const BACKOFF_BASE_MS = 1000;
 const BACKOFF_MAX_MS = 5 * 60 * 1000;
 const FAILING_AFTER = 5;
-const DEL = 'del';
 const MAX_PROOFS = 8;
 /** Hard bound on pull pages per boot, against a server whose cursor keeps moving. */
 const MAX_PAGES = 1000;
@@ -848,159 +851,4 @@ export class SyncingRepository implements SaveRepository {
     this.report();
     return !this.outboxFailing;
   }
-}
-
-const snapshot = (profiles: Profile[]): Map<string, string> => new Map(profiles.map(p => [p.id, JSON.stringify(projectProfile(p))]));
-const split = (key: DocKey): ['profile' | 'stats' | 'streak', string] => {
-  const i = key.indexOf(':');
-  return [key.slice(0, i) as 'profile' | 'stats' | 'streak', key.slice(i + 1)];
-};
-
-/**
- * `updatedAt` from the stamp alone; it never reads the clock. Confirmed: its `t` (a hash mismatch can only come from a
- * write outside this layer, and `t` is still the last confirmed time). Pending and the stored body matches the intended
- * hash (absence for a deletion): the write happened, so its own `t`. Pending without a match: the write never happened
- * (crash or failed write after the mark), so the previous confirmed `t`; the stored body is the old one and keeps the
- * time it already had. Without any proven version: 0, which only an absent body (a tombstone) ever goes out with:
- * callers give a present pre-sync body (`isPresync`) the seed's clock version instead.
- */
-function pushTime(s: Stamp | undefined, h: string): number {
-  return provenVersion(s, h) ?? 0;
-}
-
-/**
- * Pre-sync data: a body with no proven version whose stamp is absent or records that the body under it was pre-sync. It
- * gets the seed's semantics (a clock reading). Every pending stamp this version writes carries `prev` or `presync`, and
- * one loaded without either is pre-T5 metadata that `readStamp` migrates to `presync`.
- */
-function isPresync(s: Stamp | undefined, h: string): boolean {
-  return provenVersion(s, h) === undefined && (!s || !!s.presync);
-}
-
-/**
- * The version proven for a stored body with hash `h`: a confirmed stamp's `t`, a pending stamp's own or carried proof
- * that matches, else its `prev` (the stored body is the previously confirmed one). `undefined` when there is none: no
- * stamp, or a pending stamp with neither a matching proof nor a `prev`, so the body was never versioned here.
- */
-function provenVersion(s: Stamp | undefined, h: string): number | undefined {
-  if (!s) return undefined;
-  if (!s.pending) return s.t;
-  return provenT(s, h) ?? s.prev;
-}
-
-/**
- * Proofs a replacement stamp with intended hash `h` must carry from `old` (unresolved, newest first). Lossless dedupe:
- * proofs with the new `h` are shadowed by the new stamp (same body, later time), and per hash only the newest is ever
- * matched, so older duplicates are dropped.
- */
-function carry(old: Stamp, h: string): Proof[] {
-  const seen = new Set([h]);
-  const out: Proof[] = [];
-  for (const p of [{ t: old.t, h: old.h }, ...(old.proofs ?? [])]) if (!seen.has(p.h)) { seen.add(p.h); out.push(p); }
-  return out;
-}
-
-/** `t` of the newest pending write (own, then unresolved older proofs) whose body hash is `h`. */
-function provenT(s: Stamp, h: string): number | undefined {
-  if (s.h === h) return s.t;
-  return s.proofs?.find(p => p.h === h)?.t;
-}
-
-/** A pending stamp resolved against a readable stored body: confirmed if it proves its own write, else proofs dropped. */
-function resolve(key: DocKey, s: Stamp, r: { body: unknown } | null): Stamp {
-  const h = docHash(key, r === null ? null : r.body);
-  if (s.h === h) return { t: s.t, h };
-  const prev = provenT(s, h) ?? s.prev;
-  return { t: s.t, h: s.h, pending: true, ...(prev !== undefined ? { prev } : {}), ...(prev === undefined && s.presync ? { presync: true as const } : {}) };
-}
-
-/**
- * Proof hash of a document body, independent of serialisation details: the body is normalised the way the codecs load
- * it (`validateDoc`: profile defaults, stats over defaults, streak fields) and hashed with sorted keys. A body that does
- * not validate is hashed as is, canonically. `null` (absent) is `'del'`.
- */
-function docHash(key: DocKey, body: unknown): string {
-  if (body === null) return DEL;
-  return hash(canonical(validateDoc({ key, body, updatedAt: 0 })?.body ?? body));
-}
-
-
-/** JSON value with object keys sorted recursively, so property order never changes the hash. */
-function canonical(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(canonical);
-  if (!isRecord(v)) return v;
-  return Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])]));
-}
-
-/** This instance's outbox in memory: marks with their versions, and stamps. */
-type Mine = { keys: Map<DocKey, number>; stamps: Map<DocKey, Stamp> };
-/**
- * What this instance last read from or wrote to `bv.sync`, the baseline of its own changes: stamps serialized, and the
- * marks with this instance's mark version at that time.
- */
-type Synced = { stamps: Map<DocKey, string>; keys: Map<DocKey, number> };
-
-/** Stamps compare by their serialized form; `undefined` stands for no stamp. */
-const stampText = (s: Stamp | undefined): string | undefined => (s === undefined ? undefined : JSON.stringify(s));
-
-const syncedOf = (stamps: Map<DocKey, Stamp>, marks: Map<DocKey, number>): Synced => ({
-  stamps: new Map([...stamps].map(([key, stamp]) => [key, JSON.stringify(stamp)])),
-  keys: new Map(marks),
-});
-
-/** Nobody wrote `key` since the baseline: its stored stamp is still the one this instance last synced (or both absent). */
-function stampUnchanged(stored: Outbox, key: DocKey, synced: Synced): boolean {
-  return stampText(stored.stamps.get(key)) === synced.stamps.get(key);
-}
-
-/**
- * Apply what `mine` changed since `synced` on top of the freshly read `stored` outbox, so another instance's marks and
- * stamps survive. A mark is set whenever this instance changed the key since the baseline (new mark version or new
- * stamp): the baseline listing the key does not mean the store still does, since another instance's ack may have
- * removed it, and the newer local document then has to stay marked. A mark is removed only if this instance dropped
- * it and the key's stored stamp is still the one it synced: a different stamp means another instance wrote the key
- * meanwhile (for example re-set the mark during this instance's push), and that write still has to go out. An entry
- * this instance did not change stays as stored.
- */
-function mergeOutbox(stored: Outbox, mine: Mine, synced: Synced): Outbox {
-  const keys = new Set(stored.keys), stamps = new Map(stored.stamps);
-  const changed = (key: DocKey): boolean => stampText(mine.stamps.get(key)) !== synced.stamps.get(key);
-  for (const [key, stamp] of mine.stamps) if (changed(key)) stamps.set(key, stamp);
-  for (const key of synced.stamps.keys()) if (!mine.stamps.has(key)) stamps.delete(key);
-  for (const [key, version] of mine.keys) if (synced.keys.get(key) !== version || changed(key)) keys.add(key);
-  for (const key of synced.keys.keys()) {
-    if (mine.keys.has(key)) continue;
-    if (stampUnchanged(stored, key, synced)) keys.delete(key);
-  }
-  return { keys, stamps };
-}
-
-/**
- * The caller's profile changes (`before` -> `after`: edits, additions, removals) applied to the stored list. Stored order
- * stays, additions go last; everything the caller did not touch stays as stored.
- */
-function rebase(stored: Profile[], mine: Profile[], before: Map<string, string>, after: Map<string, string>): Profile[] {
-  const out = [...stored];
-  for (const p of mine) {
-    if (before.get(p.id) === after.get(p.id)) continue;
-    const i = out.findIndex(q => q.id === p.id);
-    if (i < 0) out.push(p); else out[i] = p;
-  }
-  return out.filter(p => !(before.has(p.id) && !after.has(p.id)));
-}
-
-const order = (list: Profile[], id: string): number => { const i = list.findIndex(p => p.id === id); return i < 0 ? list.length : i; };
-
-/** Non-cryptographic 53-bit string hash (cyrb53): detects "body changed since it was stamped". */
-function hash(body: unknown): string {
-  const str = JSON.stringify(body);
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
 }
