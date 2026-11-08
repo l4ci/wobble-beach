@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wobble Beach UI library</title></head>
+<body>
+<header><h1>Wobble Beach UI library</h1><p>Current production UI · source/family/state coverage · production view + fixture ports</p></header>
+<div class="library-layout">
+<nav aria-label="Catalog cases"><label for="search">Search cases</label><input id="search" type="search" placeholder="Name, source, owner, state…"><div id="case-list"></div><p id="no-results" hidden>No matching cases.</p></nav>
+<main>
+<h2 id="case-title"></h2><p id="case-description"></p>
+<div class="toolbar">
+<label for="locale">Locale</label> <select id="locale"><option value="de">Deutsch</option><option value="en">English</option></select>
+<label for="viewport">Viewport</label> <select id="viewport"><option value="1280x800">Desktop 1280×800</option><option value="844x390">Landscape 844×390</option><option value="390x844">Portrait 390×844</option><option value="320x568">Narrow 320×568</option></select>
+<button id="reset" type="button">Reset preview</button><span id="preview-state" role="status">Loading</span>
+</div>
+<div id="preview" aria-label="Preview viewport"></div>
+<p id="capabilities"></p><p id="frame-facts"></p><p>Motion: production CSS runs; the HUD fixture is a settled frozen scene. Hover, press and focus use actual browser interactions.</p>
+<section aria-labelledby="sources-title"><h3 id="sources-title">Production sources and context</h3><ul id="sources"></ul><p id="owners"></p><p id="states"></p></section>
+<section aria-labelledby="variants-title"><h3 id="variants-title">Mapped variants</h3><ul id="variants"></ul><h3 id="expectations-title">Runtime expectations read from this frame</h3><ul id="expectations"></ul><h3 id="obligations-title">Contextual obligations for later tasks</h3><ul id="obligations"></ul></section>
+<section aria-labelledby="actions-title"><h3 id="actions-title">Emitted fixture actions</h3><ol id="events" aria-live="polite"></ol><p id="diagnostics" role="alert"></p></section>
+<details><summary>Accessible names, descriptions and hidden/live text at mount</summary><ul id="accessibility"></ul><p>Use browser accessibility tools for live focus and state changes. This mount snapshot is not an accessibility audit.</p></details>
+<section aria-labelledby="coverage-title"><h3 id="coverage-title">Coverage and known gaps</h3><p id="coverage-summary" role="status"></p><p id="coverage"></p><details><summary>Open gaps</summary><ul id="coverage-gaps"></ul></details></section>
+</main>
+</div>
+<script type="module" src="./main.ts"></script>
+</body></html>

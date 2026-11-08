@@ -1,0 +1,40 @@
+/**
+ * T3 contract: case id -> named states the menu/profile/setup/wardrobe catalog must declare.
+ * Derived from the screens' real conditionals (main-menu.ts render(), match-setup.ts renderStep2(),
+ * profile.ts tabs/delete group, inventory.ts buy bar). Registry cases are checked separately against
+ * the live registries so a new colour/item/ball/country/achievement cannot be omitted.
+ */
+export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
+  'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'],
+  'home-profile': ['profile-active', 'inventory-unlocked'],
+  // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
+  'home-purist': ['purist-dock-reduced', 'account-nudge-suppressed'],
+  'home-two-player-locked': ['quick-2p-locked'],
+  // #m-shop1 stays `hidden` in every state (main-menu.ts, #243); the m-shop screen itself is catalogued as shop-hidden
+  'home-admin': ['admin-visible'],
+  'home-account-signed-out': ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'],
+  'home-account-signed-in': ['account-signed-in'],
+  'mode-select': ['bot', 'bots', '2p', 'tournament', 'online'],
+  'mode-select-two-player-locked': ['2p-locked'],
+  'setup-bot': ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'],
+  'setup-bots': ['bots'],
+  'setup-local-two': ['local-two', 'slots', 'input-free'],
+  'setup-local-two-conflict': ['input-conflict', 'play-disabled'],
+  'setup-tournament-match': ['tournament-match'],
+  'setup-custom-rules': ['custom-rules', 'locked-controls'],
+  'tournament-setup': ['default', 'populated', 'long-names', 'setup-flow'],
+  'onboarding': ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
+  'profile-stats': ['stats', 'tabs-visible'],
+  'profile-achievements': ['achievements', 'tabs-visible'],
+  'profile-settings': ['settings', 'tabs-hidden', 'delete-group'],
+  'profile-purist': ['no-level-head', 'no-achievements-tab'],
+  'profile-delete-confirm': ['idle', 'armed', 'ready', 'cancelled'],
+  'credits': ['default'],
+  // PR484: back button is a top .back.btn outside .actions
+  'wardrobe-owned': ['owned', 'equipped', 'back-above-grid'],
+  'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
+  'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'],
+  'shop-hidden': ['shop'],
+};
+/** Registry case id -> the live registry whose every member must be a declared state of that case. */
+export const REGISTRY_CASES = ['registry-colors', 'registry-balls', 'registry-items', 'registry-countries', 'registry-achievements', 'registry-devices'] as const;

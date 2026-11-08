@@ -1,0 +1,65 @@
+import '../../src/styles/index.css';
+import 'virtual:ui-library-fonts.css';
+import { mountScaffold } from './scaffold';
+import { isolateFixture } from './isolation';
+import { verifyExpectations } from './verify';
+import type { FixtureEvent, FrameMessage, StateVerification } from './types';
+
+const params = new URLSearchParams(location.search);
+const generation = params.get('generation') ?? '';
+function send(message: FrameMessage): void { parent.postMessage(message, location.origin); }
+const emit = (event: FixtureEvent) => send({ channel: 'wb-ui-library', generation, type: 'event', event });
+const failure = (error: unknown) => send({ channel: 'wb-ui-library', generation, type: 'error', error: String(error) });
+window.addEventListener('error', event => failure(event.error ?? event.message));
+window.addEventListener('unhandledrejection', event => failure(event.reason));
+isolateFixture(emit);
+
+async function mount(): Promise<void> {
+  const card = mountScaffold();
+  document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
+  const [{ setLang }, { applyI18n }, { findCase }] = await Promise.all([
+    import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'),
+  ]);
+  const locale = params.get('locale') === 'en' ? 'en' : 'de';
+  setLang(locale); document.documentElement.lang = locale; applyI18n(document);
+  const selected = findCase(params.get('case'));
+  if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);
+  // Canvas-only fonts are not necessarily requested by document.fonts.ready, so load explicitly.
+  await Promise.all([document.fonts.load('16px Fredoka'), document.fonts.load('32px "Luckiest Guy"')]);
+  if (selected.group !== 'Canvas') {
+    const [{ drawBackground, createSandTexture }, { resize, view }, { seededRng }] = await Promise.all([
+      import('../../src/render/background'), import('../../src/render/view'), import('../../src/sim/rng'),
+    ]);
+    const canvas = document.getElementById('c');
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Production scaffold is missing canvas #c');
+    const paint = canvas.getContext('2d');
+    if (!paint) throw new Error('2D canvas is unavailable');
+    const sandTex = createSandTexture(seededRng(490));
+    const render = () => {
+      resize(canvas);
+      paint.setTransform(view.dpr * view.s, 0, 0, view.dpr * view.s, view.ox * view.dpr, view.oy * view.dpr);
+      drawBackground(paint, { view, fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: false, particles: false, fps: false },
+        frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], sandTex, rng: seededRng(490), daytime: 'noon' });
+    };
+    render(); window.addEventListener('resize', render);
+  }
+  await selected.mount({ locale, card, emit });
+  applyI18n(document);
+  await document.fonts.ready;
+  await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const facts = `${innerWidth}×${innerHeight} CSS px · DPR ${devicePixelRatio} · actual fine=${matchMedia('(any-pointer:fine)').matches}, coarse=${matchMedia('(any-pointer:coarse)').matches}, hover=${matchMedia('(any-hover:hover)').matches} · locale=${locale}`;
+  const accessibility = Array.from(document.querySelectorAll('[role=tooltip], [role=status], [id^=match-status-], [aria-label], [aria-describedby]'))
+    .map(element => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}: ${element.getAttribute('aria-label') ?? element.textContent ?? ''}${element.hasAttribute('hidden') ? ' [hidden]' : ''}`);
+  // Each declared state is read back from the rendered DOM; a state without an expectation is reported, never passed.
+  // `verify=off` keeps the pristine preview for spec-driven interaction (acts would otherwise change its state first).
+  const verification: StateVerification[] = [];
+  for (const state of params.get('verify') === 'off' ? [] : selected.states) {
+    const own = (selected.expectations ?? []).filter(item => item.state === state);
+    if (!own.length) { verification.push({ state, status: 'no-expectation', failures: [] }); continue; }
+    for (const item of own) await item.act?.();
+    const failures = verifyExpectations(document, own);
+    verification.push({ state, status: failures.length ? 'fail' : 'pass', failures });
+  }
+  send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility, verification });
+}
+void mount().catch(failure);

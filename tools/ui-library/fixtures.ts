@@ -1,0 +1,72 @@
+import type { UiContext, SessionView, SessionQuery, UiActions, ProfileActions, ScreenRegistry } from '../../src/ui/context';
+import { ScreenRouter } from '../../src/ui/router';
+import { newTournament } from '../../src/tournament/model';
+import { emptyInputPreferences, type InputSelection } from '../../src/profile/input-selection';
+import { visibleFeatures } from '../../src/profile/features';
+import { CUSTOM_DEFAULT } from '../../src/config/rules';
+import { setLang } from '../../src/i18n';
+import { applyI18n } from '../../src/ui/i18n-dom';
+import type { FixtureContext } from './types';
+
+type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants';
+
+export function settingsFixture(fixture: FixtureContext, variant: SettingsVariant): { ctx: UiContext; rerender(render: () => void): void } {
+  const emit = (name: string, value?: unknown) => fixture.emit({ name, value });
+  const unsupported = (name: string) => (..._args: unknown[]): never => {
+    emit('unsupported', name); throw new Error(`Unsupported fixture port: ${name}`);
+  };
+  // An unused port fails at access rather than silently pretending a service/screen exists.
+  const unavailable = <T extends object>(name: string): T => new Proxy({} as T, { get: (_target, key) => unsupported(`${name}.${String(key)}`)() });
+  const paused = variant === 'paused-participants', tilt = variant === 'tilt-permission';
+  let selection: InputSelection = tilt ? ['tilt'] : ['mouse', 'wasd', 'arrows'];
+  let render = () => {};
+  const router = new ScreenRouter();
+  const session: SessionView = {
+    profile: null, profiles: [], stats: {}, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
+    playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
+    inputPreferences: emptyInputPreferences(), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
+    fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
+    vibration: true, touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
+    purist: false, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
+  };
+  const query: SessionQuery = {
+    phase: paused ? 'paused' : 'menu', menuMode: paused ? 'pause' : 'start',
+    matchOverview: { participants: [{ name: 'Ada', color: '#ff7a1a', difficulty: null }, { name: 'Bo', color: '#2f8cff', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false },
+    get features() { return visibleFeatures(session); },
+    tiltDenied: false, tiltReady: false, inputSelection: () => selection,
+    twoHumans: () => paused, profileById: () => null, profileAt: () => null,
+    blobColor: i => i ? '#2f8cff' : '#ff7a1a', botName: () => 'Bo',
+    online: unavailable<SessionQuery['online']>('query.online'),
+  };
+  const actions: UiActions = {
+    requestTilt: async () => { emit('settings.requestTilt', false); return false; },
+    recalibrateTilt: () => emit('settings.recalibrateTilt'), saveSettings: () => emit('settings.save'),
+    setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
+    setLanguage: value => { session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); },
+    returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
+    showSettings: () => emit('settings.open'),
+    applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
+    showProfile: unsupported('showProfile'), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
+    openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), focusMenuFigure: unsupported('focusMenuFigure'),
+    buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
+    toMainMenu: unsupported('toMainMenu'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),
+    secret: unsupported('secret'), newGame: unsupported('newGame'), newRound: unsupported('newRound'),
+    exitToMenu: unsupported('exitToMenu'), leaveTournament: unsupported('leaveTournament'), online: unavailable<UiActions['online']>('actions.online'),
+  };
+  const profileActions: ProfileActions = {
+    setInputs: value => { selection = [...value]; emit('profile.inputs', value); },
+    setName: unsupported('profile.setName'), setColor: unsupported('profile.setColor'), setCountry: unsupported('profile.setCountry'),
+    setDevice: unsupported('profile.setDevice'), create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
+    deleteActive: unsupported('profile.deleteActive'), createFromDraft: unsupported('profile.createFromDraft'),
+    refreshButton: unsupported('profile.refreshButton'), equip: unsupported('profile.equip'), preview: unsupported('profile.preview'),
+    clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'),
+  };
+  return {
+    ctx: { session, query, actions, profileActions, router,
+      screens: unavailable<ScreenRegistry>('screens'), replays: unavailable<UiContext['replays']>('replays'),
+      hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt,
+      deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
+    },
+    rerender: next => { render = next; },
+  };
+}

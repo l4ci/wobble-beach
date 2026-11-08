@@ -1,0 +1,122 @@
+import type { AccountSaveCandidate, AccountSaveSnapshot, AccountSaveView, AccountView, AdminView, OnlineView, UiContext } from '../../src/ui/context';
+import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
+import type { AdminStats } from '../../packages/shared/admin';
+import { CUSTOM_DEFAULT } from '../../src/config/rules';
+import { screenModel, type ScreenOptions } from './screen-fixture';
+import type { FixtureContext } from './types';
+
+export type OnlineOverride = Omit<Partial<Writable<OnlineView>>, 'conn'> & { conn?: Partial<Writable<OnlineView['conn']>> };
+export type Writable<T> = { -readonly [K in keyof T]: Writable<T[K]> };
+
+export interface ServiceOptions extends Omit<ScreenOptions, 'account' | 'admin'> {
+  account?: 'signed-out' | 'signed-in' | 'admin';
+  accountView?: Partial<Writable<AccountView>>;
+  saves?: Partial<AccountSaveView> | null;
+  admin?: Partial<Writable<AdminView>>;
+  docs?: readonly ReplayDoc[];
+  verdicts?: Readonly<Record<string, ReplayVerdict>>;
+  replayFlags?: { refused?: boolean; offline?: boolean; share?: 'ok' | 'denied' | 'too-large' | 'try-later' | 'failed' };
+  online?: OnlineOverride;
+  sessionMode?: 'online' | 'bot';
+  length?: number;
+}
+
+/** The model of the case currently mounted in this frame, so state acts can mutate it and re-render. */
+let current: (Awaited<ReturnType<typeof serviceModel>> & { render(): void }) | null = null;
+export const setCurrent = (value: NonNullable<typeof current>): void => { current = value; };
+export const cur = (): NonNullable<typeof current> => { if (!current) throw new Error('No service model is mounted'); return current; };
+
+export const demoStatsAdmin = (): AdminStats => ({
+  asOf: '2026-11-07T10:00:00.000Z',
+  accounts: { total: 1234, new7Days: 21, new30Days: 88, unknownCreatedAt: 0 },
+  devices: { guests: 4096, new7Days: 150, new30Days: 612 },
+  storage: { databaseBytes: null, documents: 9876, tombstones: 12, documentBytes: 5_000_000, accountDocuments: 321, accountDocumentBytes: 750_000, snapshots: 40, snapshotBytes: 120_000 },
+  rooms: { current: 3, scope: 'instance', since: '2026-11-01T00:00:00.000Z', coverage: 'incomplete', days: [
+    { day: '2026-11-06', code: 12, quick: 30, coverage: 'complete' }, { day: '2026-11-05', code: null, quick: null, coverage: 'unavailable' },
+  ] },
+});
+
+export const collection = (name: string, games: number): AccountSaveCandidate['collection'] => [
+  { key: 'profile:p1', body: { name }, updatedAt: 1 }, { key: 'stats:p1', body: { games, wins: Math.floor(games / 2), xp: games * 10 }, updatedAt: 2 },
+  { key: 'streak:p1', body: { best: 4 }, updatedAt: 3 },
+];
+
+export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
+  const base: Writable<OnlineView> = {
+    side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
+    cosmetics: [{ name: 'Ada', color: 'Orange', country: 'DE', level: 4 }, { name: 'Bo', color: 'Blau', country: 'GB', level: 7 }],
+    phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], canEndPause: false,
+    connectionAlive: true, message: '',
+    conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
+  };
+  const { conn, ...rest } = over;
+  Object.assign(base, rest); Object.assign(base.conn, conn);
+  return base;
+};
+
+/**
+ * Screen model plus controllable account, admin, replay and online services. Every port emits a visible event and
+ * changes only the fixture view; nothing reaches a service. Deferred operations resolve immediately and are listed.
+ */
+export async function serviceModel(fixture: FixtureContext, options: ServiceOptions = {}) {
+  const { account: accountMode, admin: _admin, accountView: _view, saves: _saves, docs: _docs, verdicts: _verdicts, replayFlags: _flags, online: _online, sessionMode: _mode, length: _length, ...screenOptions } = options;
+  const model = await screenModel(fixture, screenOptions);
+  const { ctx } = model;
+  const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
+  const signedIn = accountMode === 'signed-in' || accountMode === 'admin';
+  const accountView: Writable<AccountView> = {
+    enabled: true, session: signedIn ? { accountId: 'acct-7', isAdmin: accountMode === 'admin', csrfToken: 'fixture' } : null,
+    pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out', ...options.accountView,
+  };
+  const saves: Writable<AccountSaveView> | null = options.saves === null ? null : {
+    scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, status: signedIn ? 'ready' : 'signed-out', candidates: [], snapshots: [], ...(options.saves as object),
+  };
+  const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
+  ctx.account = {
+    get view() { return accountView; },
+    actions: {
+      refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), logout: note('account.logout'),
+      requestDeletion: note('account.requestDeletion'), confirmDeletion: note('account.confirmDeletion'),
+    },
+    saves: saves ? { get view() { return saves; }, actions: {
+      refresh: note('saves.refresh'), select: note('saves.select'), restore: note('saves.restore'), loadSnapshots: note('saves.loadSnapshots'),
+      newDevice: note('saves.newDevice'), playAsGuest: note('saves.playAsGuest'), reactivate: note('saves.reactivate'),
+    } } : undefined,
+    open: () => emit('account.open'),
+  };
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), ...options.admin };
+  ctx.admin = { get view() { return adminView; }, refresh: async () => emit('admin.refresh'), open: () => emit('admin.open') };
+
+  let docs = [...(options.docs ?? [])];
+  const flags = options.replayFlags ?? {};
+  ctx.replays = {
+    list: () => docs, verify: doc => options.verdicts?.[doc.id] ?? 'ok',
+    remove: id => { emit('replays.remove', id); docs = docs.filter(doc => doc.id !== id); return true; },
+    refresh: async () => emit('replays.refresh'), source: () => (flags.offline ? 'local' : 'account'), signedIn: () => !!flags.offline,
+    open: doc => emit('replays.open', doc.id), refused: () => !!flags.refused,
+    share: async id => {
+      emit('replays.share', id);
+      if (flags.share === 'too-large') throw Object.assign(new Error('too large'), { status: 413 });
+      if (flags.share === 'try-later') throw Object.assign(new Error('rate limited'), { status: 429 });
+      if (flags.share === 'failed') throw new Error('share failed');
+      return `${location.origin}/replay/${id}`;
+    },
+  };
+
+  const online = onlineView(options.online);
+  (ctx.query as { online: OnlineView }).online = online;
+  if (options.sessionMode) ctx.session.mode = options.sessionMode;
+  let rerender = (): void => {};
+  const action = (name: string, effect?: () => void) => (...args: unknown[]): void => { emit(name, args.length > 1 ? args : args[0]); effect?.(); rerender(); };
+  // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.
+  (ctx.actions as { online: UiContext['actions']['online'] }).online = {
+    host: action('online.host'), join: action('online.join'), quick: action('online.quick'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
+    start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
+    endPause: action('online.endPause'), leave: action('online.leave'),
+  };
+  Object.assign(ctx.actions, { exitToMenu: () => emit('match.exitToMenu') });
+  return {
+    ctx: ctx as UiContext, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
+    flags, emit, setDocs: (next: readonly ReplayDoc[]) => { docs = [...next]; }, setShare: (mode: NonNullable<ServiceOptions['replayFlags']>['share']) => { flags.share = mode; },
+  };
+}

@@ -20,7 +20,11 @@
     "gen:golden": "node tests/fixtures/make-legacy-harness.mjs && node tests/fixtures/gen-golden.mjs",
     "check": "pnpm typecheck && pnpm gen:docs --check && pnpm test && pnpm build && pnpm -F @wobble/server typecheck && pnpm -F @wobble/server test",
     "asset:sheet": "node scripts/asset-sheet.mjs",
-    "asset:item": "node scripts/asset-item.mjs"
+    "asset:item": "node scripts/asset-item.mjs",
+    "ui:library": "vite --config tools/ui-library/vite.config.ts",
+    "build:ui-library": "vite build --config tools/ui-library/vite.config.ts",
+    "check:ui-library": "node scripts/check-ui-library.mjs",
+    "test:ui-library": "playwright test -c tests/ui-library/playwright.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.0",
