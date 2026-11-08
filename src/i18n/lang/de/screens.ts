@@ -208,6 +208,8 @@ export const deScreens = {
   'screens.item.pencil': 'Menjoubärtchen',
   'screens.item.chevron': 'Oberlippenbart',
   'screens.item.fumanchu': 'Fu-Manchu',
+  'screens.item.scarf': 'Schal',
+  'screens.item.bandana': 'Halstuch',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
