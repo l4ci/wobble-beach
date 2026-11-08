@@ -5,7 +5,7 @@ import { finishAnimations } from './scenarios';
 for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wraps long names and returns through Settings (${lang}) @desktop @mobile`, async ({ page }) => {
   const first = 'Alexandria'.repeat(2).slice(0,18), second = 'Maximilian'.repeat(2).slice(0,18);
   const settings = { ...JSON.parse(PRESETS.twoPlayers['bv.settings']), lang, playerNames: [first, second], coopProf: [null, null],
-    custom: { on: true, speed: 1.25, sets: 5, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } };
+    custom: { on: true, speed: 1.25, sets: 5, points: 21, deuce: false, gravity: 0.55, ball: 1.6, touches: 99 } };
   await page.addInitScript(preset => { (window as unknown as { __preset: object }).__preset = preset;
     const native = window.matchMedia.bind(window);
     window.matchMedia = query => { const result = native(query); if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true }); return result; };
@@ -23,7 +23,9 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   await expect(overview.locator('strong')).toHaveText([first, second]);
   await expect(overview).toContainText('Best of 5');
   await expect(overview).toContainText('1.25×');
-  await expect(overview).toContainText(lang === 'de' ? 'Eigener' : 'Custom');
+  await expect(overview).toContainText('Turbo');
+  await expect(overview).not.toContainText(lang === 'de' ? 'Eigener' : 'Custom');
+  for (const text of lang === 'de' ? ['bis 21', 'Egal', 'Mond', 'Riesig', '∞'] : ['to 21', 'Any', 'Moon', 'Huge', '∞']) await expect(overview).toContainText(text);
   await expect(overview.locator('input,select,button,a,[contenteditable]')).toHaveCount(0);
   await expect(page.locator('#p-setup')).toHaveCount(0);
   await expect(overview.locator('.pause-bot')).toHaveCount(0);
