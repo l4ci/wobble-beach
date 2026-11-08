@@ -30,6 +30,7 @@ import * as G from '../game/session';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
 import { mathRng } from '../sim/rng';
+import { createGameOverHandler } from './match-end';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '../fx/particles';
 import { burstConfetti as fxBurstConfetti } from '../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../fx/gimmicks';
@@ -170,7 +171,11 @@ export function wire(): Wired {
   const startMatch = () => { G.startMatch(app, deps); navigation?.changed(); };
   /** A match that ends by quitting (not by game over, which already drew the next pick) used the profile's Random pick: draw the next one before the menu or bracket shows it (#577). Phases that never ran a match are listed; a new phase rerolls. */
   const rerollAfterQuit = (): void => { if (S.mode !== 'bots' && !['menu', 'tourney', 'over'].includes(match.phase)) rerollRandomPicks(); };
-  const toMainMenu = () => { rerollAfterQuit(); G.toMainMenu(app, deps); };
+  const toMainMenu = () => {
+    rerollAfterQuit(); G.toMainMenu(app, deps);
+    // A pick drawn at game over left the menu blob in the finished match's colour: show the pick the next match uses.
+    if (S.profile?.colorRandom && profileAt(0) === S.profile) { applyProfileToPlayer1(); applyColors(false); }
+  };
   const showTournament = () => { rerollAfterQuit(); G.showTournament(app, deps); navigation?.changed(true); };
   const leaveTournament = () => G.leaveTournament(app, deps);
   // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
@@ -204,7 +209,7 @@ export function wire(): Wired {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
-    onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') rerollRandomPicks(['ball', 'color'], { matchOver: true }); if (S.mode !== 'bots') releasePointerLock(); },
+    onGameOver: createGameOverHandler({ finish: winner => G.gameOver(app, winner, app.session.match.stats, deps), mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock }),
     onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),

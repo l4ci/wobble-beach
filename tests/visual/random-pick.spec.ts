@@ -83,7 +83,11 @@ test.describe('wardrobe Random tiles @desktop', () => {
     await expect(random).toHaveAttribute('aria-pressed', 'true');
     const ownedColors = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange', 'Pink', 'Gold'];
     const seen = new Set<string>();
-    for (let i = 0; i < 12; i++) { await random.click(); await page.waitForTimeout(60); const c = (await stored(page)).color; expect(ownedColors).toContain(c); seen.add(c); }
+    for (let i = 0; i < 8; i++) {
+      const prev = (await stored(page)).color;
+      await random.click();
+      await expect.poll(async () => (await stored(page)).color).not.toBe(prev);
+      const c = (await stored(page)).color; expect(ownedColors).toContain(c); seen.add(c); }
     expect(seen.size).toBeGreaterThan(1);
     await page.click('.inv-main[data-part="Rot"]');
     await expect.poll(async () => (await stored(page)).colorRandom).toBeUndefined();

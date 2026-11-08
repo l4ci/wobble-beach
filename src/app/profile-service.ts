@@ -130,7 +130,8 @@ function writeColor(color: Profile['color'], random: boolean): void {
 /** A concrete colour turns Random off. */
 export function setProfileColor(color: Profile['color']): void { writeColor(color, false); }
 /** Cosmetic draws (#577) use the cosmetics stream, never Math.random (see fx-rng.ts). */
-const pickRng = createFxRng();
+// A fixed debug seed keeps harness runs repeatable, like botRng in wiring.ts.
+const pickRng = createFxRng(typeof location !== 'undefined' && new URLSearchParams(location.search).get('wbdebug') === '1' ? 281 : undefined);
 const pickSource = (): number => pickRng.next();
 /** Equips Random for the ball or colour (also rerolls while it is already worn). Draws only owned items; `ball`/`color` keep the concrete pick. */
 export function equipRandom(kind: 'ball' | 'color'): void {
@@ -145,13 +146,17 @@ export function equipRandom(kind: 'ball' | 'color'): void {
 export function rerollRandomPicks(kinds: readonly ('ball' | 'color')[] = ['ball', 'color'], opts: { matchOver?: boolean } = {}): boolean {
   const p = S.profile; if (!p) return false;
   const ball = kinds.includes('ball') && !!p.ballRandom, color = kinds.includes('color') && !!p.colorRandom;
-  if (ball) { p.ball = rerollPick(p, 'ball', pickSource); saveProfile(); }
+  if (!ball && !color) return false;
+  if (ball) p.ball = rerollPick(p, 'ball', pickSource);
+  if (color) p.color = rerollPick(p, 'color', pickSource);
+  saveProfile();
   if (color) {
-    const pick = rerollPick(p, 'color', pickSource);
-    if (opts.matchOver) { p.color = pick; saveProfile(); S.playerColor = pick; refreshProfileButton(); }
-    else writeColor(pick, true);
+    // Local 2P: side 0 may be another profile; only the active profile's own side takes its pick.
+    if (opts.matchOver) { if (profileAt(0) === p) S.playerColor = p.color; }
+    else { applyProfileToPlayer1(); applyColors(false); }
+    refreshProfileButton();
   }
-  return ball || color;
+  return true;
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {

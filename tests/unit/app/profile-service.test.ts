@@ -1041,4 +1041,12 @@ describe('Random ball and colour (#577)', () => {
     expect(applyColors).not.toHaveBeenCalled();   // blobs of the finished match keep their colours
     expect(p).toMatchObject({ ballRandom: true, colorRandom: true });
   });
+  it('in local 2P a match-over reroll leaves side 0 alone when it is another profile', () => {
+    const p = owner(), other = createProfile({ name: 'Other', color: 'Gelb', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.profile = p; S.mode = '2p'; S.coopProf = [other.id, p.id] as never;
+    p.colorRandom = true; S.playerColor = 'Gelb';
+    rerollRandomPicks(['color'], { matchOver: true });
+    expect(S.playerColor).toBe('Gelb');
+    S.mode = 'bot';
+  });
 });
