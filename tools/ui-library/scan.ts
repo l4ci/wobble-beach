@@ -72,6 +72,7 @@ export function scanCandidates(file: string, text: string): Candidate[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const visit = (node: ts.Node): void => {
     if (ts.isTemplateLiteral(node)) markupControls(file, templateText(node), out);
+    else if (ts.isStringLiteral(node) && node.text.includes('<')) markupControls(file, node.text, out);
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'createElement') {
       const arg = node.arguments[0];
       if (arg && ts.isStringLiteralLike(arg) && CONTROL_TAGS.has(arg.text)) add('control', `control:create:${arg.text}@${enclosingFunction(node)}`, `create:${arg.text}@${enclosingFunction(node)}`);

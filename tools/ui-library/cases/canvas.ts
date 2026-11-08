@@ -1,6 +1,40 @@
-import type { LibraryCase } from '../types';
+import type { LibraryCase, StateExpectation } from '../types';
+import type { Daytime } from '../../../src/data/daytime';
+import type { SeasonId } from '../../../src/data/seasons';
+import type { FaceKind } from '../../../src/game/faces';
+import type { Scene } from '../../../src/render/draw';
+import type { View } from '../../../src/render/view';
+import { W, H } from '../../../src/config/constants';
 
-export const canvas: LibraryCase[] = [{
+/** White specimen sheet over the page: canvas atoms are isolated and labelled, never placed inside a game scene. */
+function sheet(title: string): HTMLElement {
+  document.getElementById('menu')?.classList.add('hidden');
+  const root = document.createElement('div');
+  root.id = 'canvas-specimens';
+  Object.assign(root.style, { position: 'fixed', inset: '0', zIndex: '50', overflow: 'auto', background: '#fff', color: '#1d2340', padding: '16px', font: '600 14px Fredoka, system-ui, sans-serif' });
+  root.innerHTML = `<h2 style="margin:0 0 12px">${title}</h2><div class="grid" style="display:flex;flex-wrap:wrap;gap:16px"></div>`;
+  document.body.append(root);
+  return root.querySelector('.grid')!;
+}
+/** One labelled canvas whose CSS size equals its pixel size (DPR 1), so the render does not depend on the display. */
+function figure(grid: HTMLElement, attr: string, id: string, width: number, height: number): { canvas: HTMLCanvasElement; paint: CanvasRenderingContext2D } {
+  const box = document.createElement('figure'); box.style.margin = '0';
+  const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+  canvas.style.cssText = `position:static;inset:auto;width:${width}px;height:${height}px;display:block;border:1px solid #1d2340`;
+  canvas.dataset[attr] = id; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${attr}: ${id}`);
+  const caption = document.createElement('figcaption'); caption.textContent = id;
+  box.append(canvas, caption); grid.append(box);
+  const paint = canvas.getContext('2d');
+  if (!paint) throw new Error('2D canvas is unavailable');
+  return { canvas, paint };
+}
+const drawn = (canvas: HTMLCanvasElement): void => { canvas.dataset.drawn = 'true'; };
+/** A View covering the whole court at one fixed scale. */
+const fullView = (scale: number): View => ({ s: scale, ox: 0, oy: 0, x0: 0, y0: 0, x1: W, y1: H, dpr: 1 });
+const BACKDROP_FX = { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false } as const;
+
+
+const hudBase: LibraryCase[] = [{
   id: 'canvas-hud', title: 'Canvas · settled HUD / set diamonds / accessible mirror', group: 'Canvas',
   description: 'A settled production drawFrame() scene with drawHUD(), its drawSetDiamonds() row and mountMatchStatus() accessibility mirror. Score shake and announcement timers are absent. No simulation or network session runs.',
   sources: [
@@ -48,3 +82,133 @@ export const canvas: LibraryCase[] = [{
     requestAnimationFrame(render);
   },
 }];
+
+// ---------------------------------------------------------------- Live HUD states
+const hudMember = (state: string): StateExpectation => ({ state, selector: `canvas[data-hud="${state}"][data-drawn="true"]` });
+const HUD_STATES = ['zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'] as const;
+export const canvasHudLive: LibraryCase = {
+  id: 'canvas-hud-live', title: 'Canvas · HUD announcements, messages, streak line', group: 'Canvas',
+  description: 'The HUD states that exist only on the canvas, one frozen real drawFrame()/drawHUD() per state on a white sheet: the zoom announcement, the set announcement, the centre message, the point reason, the bot streak line and the score pulse.',
+  sources: [
+    { file: 'src/render/hud.ts', symbol: 'drawHUD', selector: 'zoomFx / message / reason / streak' }, { file: 'src/game/hud-state.ts', symbol: 'showZoom / showReason / showScoreFx' },
+    { file: 'src/render/draw.ts', symbol: 'drawFrame' },
+  ],
+  owners: ['gameplay'], states: [...HUD_STATES],
+  obligations: ['The animation over time (tick, entrance easing, shake) is not frozen here; each state is one settled frame.', 'The HUD obstruction by the toolbar is shown by canvas-hud.'],
+  capabilities: 'Real renderer with seeded decor; no simulation runs and no timers advance.',
+  expectations: HUD_STATES.map(hudMember),
+  async mount() {
+    const [{ drawFrame }, { createSandTexture }, hudState, { newMatchState }, { seededRng }, { resolveSkin, DEFAULT_SKIN_REF }, { BALL_STYLES }] = await Promise.all([
+      import('../../../src/render/draw'), import('../../../src/render/background'), import('../../../src/game/hud-state'), import('../../../src/sim/match'),
+      import('../../../src/sim/rng'), import('../../../src/render/skins/registry'), import('../../../src/render/ball-styles'),
+    ]);
+    const grid = sheet('HUD states'), skin = resolveSkin(DEFAULT_SKIN_REF);
+    const build = (state: (typeof HUD_STATES)[number]): Scene => {
+      const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
+      match.phase = 'play'; match.frame = 240; match.score = [8, 6]; match.sets = [1, 0]; match.setScores = [[15, 9]];
+      if (state === 'streak-line') match.phase = 'over';   // the end-of-match stats block carries the streak line
+      const hud = hudState.createHud();
+      if (state === 'zoom-announcement') hudState.showZoom(hud, 'MATCH POINT', '#ffd21f');
+      if (state === 'set-announcement') hud.zoomFx = { text: '', color: '#2f8cff', t: 40, name: 'Bo', setAnnouncement: { name: 'Bo', setNumber: 2 } };
+      if (state === 'message') { hud.message = 'Serve!'; hud.msgTimer = 60; }
+      if (state === 'reason') hudState.showReason(hud, 'Ball im Aus');
+      if (state === 'score-pulse') hudState.showScoreFx(hud, 0);
+      return {
+        match, view: fullView(0.5), hud, names: ['Ada', 'Bot'], levels: [4, null], countries: ['DE', null], showLevel: true,
+        streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), compactDesktop: false,
+        rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3 }, fx: { ...BACKDROP_FX },
+        decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
+        ballStyle: BALL_STYLES[14], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
+      };
+    };
+    for (const state of HUD_STATES) {
+      const { canvas, paint } = figure(grid, 'hud', state, 400, 300);
+      const view = fullView(0.5), scene = build(state); scene.view = view;
+      drawFrame(paint, scene); drawn(canvas);
+    }
+  },
+};
+
+// ---------------------------------------------------------------- Daytime, season and face atoms
+const DAYTIME_IDS: readonly Daytime[] = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
+export const canvasDaytimes: LibraryCase = {
+  id: 'canvas-daytimes', title: 'Canvas · every daytime backdrop', group: 'Canvas',
+  description: 'The six time-of-day backdrops (sky, sun or moon, stars, shadow vector, sea) drawn by the real drawBackground() with the matching daytimeLook(), one per daytime on a white sheet.',
+  sources: [{ file: 'src/data/daytime.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
+  owners: ['backdrop'], states: [...DAYTIME_IDS], obligations: ['Which daytime a set gets is a weighted random pick (pickDaytime) and is covered by unit tests.'],
+  capabilities: 'Real background renderer with seeded decor; no clouds, gimmicks or motion.',
+  expectations: DAYTIME_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-daytime="${id}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBackground, createSandTexture }, { seededRng }] = await Promise.all([import('../../../src/render/background'), import('../../../src/sim/rng')]);
+    const grid = sheet('Daytimes'), sandTex = createSandTexture(seededRng(490)), scale = 0.4;
+    for (const daytime of DAYTIME_IDS) {
+      const { canvas, paint } = figure(grid, 'daytime', daytime, W * scale, H * scale);
+      paint.setTransform(scale, 0, 0, scale, 0, 0);
+      drawBackground(paint, { view: fullView(scale), fx: { ...BACKDROP_FX }, frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: [], sandTex, rng: seededRng(490), daytime });
+      drawn(canvas);
+    }
+  },
+};
+
+const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
+export const canvasSeasons: LibraryCase = {
+  id: 'canvas-seasons', title: 'Canvas · every festive season decoration', group: 'Canvas',
+  description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
+  sources: [{ file: 'src/data/seasons.ts', symbol: 'SeasonId / activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
+  owners: ['backdrop'], states: [...SEASON_IDS], obligations: ['The calendar windows that activate each season (activeSeasons) are covered by unit tests; the app clock is not used here.'],
+  capabilities: 'Real gimmick spawner and renderer with seeded randomness; the gimmick is placed mid-screen and not animated.',
+  expectations: SEASON_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
+  async mount() {
+    const [{ drawBackground, createSandTexture }, { seededRng }, gimmicks, { createFxState }, { isNight }, sand] = await Promise.all([
+      import('../../../src/render/background'), import('../../../src/sim/rng'), import('../../../src/fx/gimmicks'), import('../../../src/fx/state'), import('../../../src/data/daytime'), import('../../../src/render/gimmicks'),
+    ]);
+    const grid = sheet('Seasons'), sandTex = createSandTexture(seededRng(490)), scale = 0.4;
+    const night = (season: SeasonId): Daytime => (season === 'newYear' || season === 'midsummer' ? 'night' : 'noon');
+    for (const season of SEASON_IDS) {
+      const wanted = new Set(Object.values(gimmicks.SEASON_SWAP[season])), daytime = night(season);
+      const state = createFxState();
+      // The first seed whose natural draw is this season's festive gimmick; the search is deterministic.
+      for (let seed = 1; seed < 4000 && !state.gimmicks.length; seed++) {
+        const trial = createFxState();
+        gimmicks.spawnGimmick(trial, seededRng(seed), { fx: { gimmicks: true, sea: true, particles: false }, view: { x0: 0, x1: W, y0: 0 }, night: isNight(daytime), seasons: [season] });
+        if (trial.gimmicks[0] && wanted.has(trial.gimmicks[0].type)) state.gimmicks.push(trial.gimmicks[0]);
+      }
+      const gimmick = state.gimmicks[0];
+      if (!gimmick) throw new Error(`No natural spawn produced the ${season} gimmick`);
+      gimmick.t = 300;   // mid-life: past every fade-in, before every fade-out
+      if ('v' in gimmick) gimmick.x = W / 2;
+      const { canvas, paint } = figure(grid, 'season', season, W * scale, H * scale);
+      canvas.dataset.gimmick = gimmick.type;
+      paint.setTransform(scale, 0, 0, scale, 0, 0);
+      drawBackground(paint, { view: fullView(scale), fx: { ...BACKDROP_FX }, frame: 240, sunFlash: 0, flagFlapT: [0, 0], clouds: [], glitter: [], gimmicks: state.gimmicks, sandTex, rng: seededRng(490), daytime });
+      sand.drawSandGimmicks(paint, state.gimmicks, { frame: 240 });   // sand-layer decor is drawn by drawFrame, after the backdrop
+      drawn(canvas);
+    }
+  },
+};
+
+const FACE_IDS: readonly FaceKind[] = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
+export const canvasFaces: LibraryCase = {
+  id: 'canvas-faces', title: 'Canvas · every face expression', group: 'Canvas',
+  description: 'The five face expressions recorded per frame in replays (neutral, jump, smash, lost, cheer), drawn by the real drawBlob() and face renderer on the default skin, one per kind on a white sheet.',
+  sources: [{ file: 'src/storage/replay-codec.ts', symbol: 'ReplayFace.kind' }, { file: 'src/game/faces.ts', symbol: 'FaceKind' }, { file: 'src/render/skins/face.ts', symbol: 'drawFace' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
+  owners: ['blob'], states: [...FACE_IDS], obligations: ['Which expression a frame gets (priority and duration) is decided by game/faces and covered by unit tests.'],
+  capabilities: 'Real blob renderer, default skin and an orange palette, looking at a static ball.',
+  expectations: FACE_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-face="${id}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { newMatchState }, { paletteFor }, { resolveSkin, DEFAULT_SKIN_REF }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/sim/match'), import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
+    ]);
+    const grid = sheet('Faces'), skin = resolveSkin(DEFAULT_SKIN_REF), zoom = 1.6;
+    for (const face of FACE_IDS) {
+      const match = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#82bfff']], ['Ada', 'Bo']);
+      const blob = match.blobs[0], { canvas, paint } = figure(grid, 'face', face, 170, 190);
+      paint.fillStyle = '#eaf4ff'; paint.fillRect(0, 0, 170, 190);
+      paint.setTransform(zoom, 0, 0, zoom, 85 - zoom * blob.x, 165 - zoom * blob.y);
+      drawBlob(paint, blob, 0, { shadow: null, frame: 240, phase: 'play', ball: { ...match.ball, x: blob.x + 120, y: blob.y - 60 }, look: { x: 400, y: 250 }, palette: paletteFor(blob.color), skin, face });
+      drawn(canvas);
+    }
+  },
+};
+
+export const canvas: LibraryCase[] = [...hudBase, canvasHudLive, canvasDaytimes, canvasSeasons, canvasFaces];

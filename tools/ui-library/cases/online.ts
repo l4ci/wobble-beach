@@ -152,6 +152,30 @@ const overlayCases: LibraryCase[] = [
       { state: 'found', selector: '#oq-text', text: key('online.bar.found', { name: 'Bo', n: 12 }) },
     ], 'online-quick-bar.ts'),
 ];
+const afkSide = (warning: boolean, left: number) => ({ warning, left });
+const afk = (self: boolean, other: boolean, rest: Record<string, unknown> = {}) => () => patchOnline({ phase: 'playing', pauseLeft: 0, pauseHeld: false, pauseRemote: null, afkEnd: null, ...rest, afk: [afkSide(self, 20), afkSide(other, 12)] });
+const afkOverlays: LibraryCase[] = [
+  overlay('online-afk-warning', 'Online AFK · inactivity warnings', 'The warning line over a running match: you are inactive, the other side is inactive, both, and a pause that the sooner AFK countdown owns. The words sit in a live region, the ticking count is silent.', ['pause'],
+    { ...base, online: { phase: 'playing', afk: [afkSide(true, 20), afkSide(false, 0)] } }, ['self', 'other', 'both', 'paused-owned', 'hidden'], [
+      { state: 'self', selector: '#op-afk:not([hidden]) #op-afk-text', text: key('online.afk.self') },
+      { state: 'self', selector: '#op-afk-count', text: key('online.afk.count', { n: 20 }) },
+      { state: 'other', selector: '#op-afk-text', text: key('online.afk.other', { name: 'Bo' }), act: afk(false, true) },
+      { state: 'both', selector: '#op-afk-text', text: key('online.afk.self'), act: afk(true, true) },
+      { state: 'both', selector: '#op-afk-text', text: key('online.afk.other', { name: 'Bo' }) },
+      { state: 'paused-owned', selector: '#op-afk:not([hidden])', act: afk(true, false, { phase: 'paused-local', pauseLeft: 45 }) },
+      { state: 'paused-owned', selector: '#op-note', text: key('online.pause.local') },
+      { state: 'hidden', selector: '#op-afk[hidden]', act: afk(false, false) },
+    ], 'online-pause.ts'),
+  overlay('online-end-afk', 'Online end · agreed AFK result', 'The end overlay after an inactivity end: a scored win or loss with the agreed sets and points, and the two unscored endings (nothing played, simultaneous).', ['end'],
+    { ...base, online: { phase: 'ended', connectionAlive: true, afkEnd: { kind: 'scored', winner: 0, basis: 'sets', sets: [2, 0], score: [15, 8] } } },
+    ['scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'], [
+      { state: 'scored-win', selector: '#oe-note:not([hidden])', text: key('online.end.afk.win') },
+      { state: 'scored-win', selector: '#oe-note', text: key('online.end.afk.score', { sets: '2:0', score: '15:8' }) },
+      { state: 'scored-loss', selector: '#oe-note', text: key('online.end.afk.lose', { name: 'Bo' }), act: () => patchOnline({ afkEnd: { kind: 'scored', winner: 1, basis: 'points', sets: [0, 2], score: [6, 15] } }) },
+      { state: 'unscored-untouched', selector: '#oe-note', text: key('online.end.afk.untouched'), act: () => patchOnline({ afkEnd: { kind: 'unscored', reason: 'untouched' } }) },
+      { state: 'unscored-simultaneous', selector: '#oe-note', text: key('online.end.afk.tie'), act: () => patchOnline({ afkEnd: { kind: 'unscored', reason: 'simultaneous' } }) },
+    ], 'online-end.ts'),
+];
 function patchOnline(rest: Record<string, unknown>, conn: Record<string, unknown> = {}): void {
   const { online, render } = cur();
   Object.assign(online, rest); Object.assign(online.conn, conn);
@@ -159,4 +183,4 @@ function patchOnline(rest: Record<string, unknown>, conn: Record<string, unknown
 }
 void click;
 
-export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases];
+export const online: LibraryCase[] = [lobby, ...statusCases, ...overlayCases, ...afkOverlays];

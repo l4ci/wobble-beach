@@ -1,6 +1,6 @@
 # Living UI library
 
-The catalog is incomplete by design: T1 is the runnable tracer, T2 adds the source/family/state coverage contract and the foundation and feedback families. Screens, accounts, replays, online, global chrome and canvas catalogs follow in T3–T5. It preserves the current game appearance and differences. The remaining source/family/state coverage, exhaustive screen and asset cases, final-main reconciliation, and joint consistency review remain pending. The library-first rule is also pending that joint review.
+The catalog is incomplete by design: T1 is the runnable tracer, T2 adds the source/family/state coverage contract and the foundation and feedback families. Screens, accounts, replays and online (T3–T4) and the in-match chrome, pause, tournament overlay, online AFK and canvas catalogs (T5) are cataloged below. It preserves the current game appearance and differences. The remaining source/family/state coverage, exhaustive screen and asset cases, final-main reconciliation, and joint consistency review remain pending. The library-first rule is also pending that joint review.
 
 Run from the repository root:
 
@@ -26,7 +26,7 @@ The HUD consumes a real `Scene` and `drawFrame()`/`drawHUD()`/`drawSetDiamonds()
 
 Coverage connects current source to executable evidence, not files to badges:
 
-1. **Discovered.** `tools/ui-library/scan.ts` parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**` (`discover.ts`). Render, data and style roots are added with T3–T5.
+1. **Discovered.** `tools/ui-library/scan.ts` parses the actual source with the TypeScript AST and lists candidates: screen ids (`ScreenDef`), controls in HTML templates and `createElement` calls, exported string-union members (state types) and exported registry members. Roots: `index.html`, `src/app/boot-error.ts`, `src/input/stick.ts`, `src/ui/**`, `src/data`, `src/config/balls.ts`, `src/profile/input-selection.ts` and `src/storage/replay-codec.ts` (`discover.ts`). Controls are read from template literals and from plain string literals that hold markup (`innerHTML = '<button ...>'`, as the navigation dialog does).
 2. **Declared.** `tools/ui-library/obligations.ts` maps each candidate to a family occurrence, the named states it needs and the case ids that show them. `reconcile.ts` fails an obligation when the case is unknown, when a listed case no longer declares a required state, or when the source candidate vanished (stale). A candidate without an obligation is an `unmapped-candidate` gap, even inside an otherwise mapped screen. Narrow `alias` and `exclusion` entries need a specific nonvisual reason; blanket reasons (`n/a`, `default covered`, `todo`, …) are rejected.
 3. **Rendered.** The catalog counts a case only after its fresh frame mounted in the current visit.
 4. **Behavior verified.** Each case may declare `expectations`: per state a selector plus optional role, text, attribute and an `absent` selector. `verify.ts` reads them from the rendered DOM, so a `loading` case that renders ready fails. A case counts as verified only when every declared state has a passing expectation; states without one are shown as `no-expectation`.
@@ -36,7 +36,7 @@ Coverage connects current source to executable evidence, not files to badges:
 
 ```sh
 pnpm check:ui-library -- --progress   # counts and remaining gaps; exit 0
-pnpm check:ui-library                 # strict; exits 1 until T3–T6 close the obligations
+pnpm check:ui-library                 # strict; exits 1 while any candidate is unmapped or any mapping is stale
 ```
 
 The catalog shows the same four counters in "Coverage and known gaps", links every gap to its source, lists each case's mapped variants, the runtime expectation results and the contextual obligations that belong to later tasks. Foundations (headings, text, links, buttons, tabs, icons, fields, selection, layout, motion) use the production stylesheet, `chips()`/`mkChip()`, the app-controls factory and a live crop of the real Credits screen. Class specimens are not the owning compositions, so each foundation case records what T3–T5 must still show in context. Feedback cases use the real `toast()` and `setupConfirm()`.
@@ -70,3 +70,17 @@ pnpm build:ui-library
 Playwright starts the dedicated server without opening a desktop browser. Results and representative screenshots are ignored under `tests/visual/__out__/ui-library/`; catalog build output is below that directory too, leaving normal `dist/` intact. Catalog files live outside `src/`, so they do not enter the production multiplayer build hash (the package version remains unchanged). Run `pnpm check` and the project's visual/engine gates serially with other repository verification. This tracer does not regenerate production references.
 
 To add a subsequent case, declare it under `tools/ui-library/cases/` with its real source/owner/state and a typed production mount. Put service effects behind explicit fixture ports; use a fresh frame for globals/listeners. Prefer the real owning screen for one-off markup. Add native interaction/state assertions in `tests/ui-library/catalog.spec.ts`. Then map the new source candidates in `obligations.ts` and mirror the case in `caseDecls`; `pnpm check:ui-library` names whatever is still unmapped.
+
+## Chrome, pause, tournament, online AFK and canvas cases (T5)
+
+`cases/chrome.ts` mounts the real factories for the pause screen, the tournament overlay, game over, the tilt HUD, the root menu button, touch sticks, the control hint, the navigation dialog, the menu brand/logo, the boot error and the level ring. `cases/online.ts` adds the AFK warning and AFK end views. `cases/canvas.ts` adds the live HUD states and the daytime, season and face atoms. `t5-contract.ts` lists every case with its states; `t5-contract.test.ts` fails when a case, a state or an owner mapping is missing.
+
+- **Pause.** `pause-overview` changes the fixture `MatchOverview` per state (bot, 2p, bots, online, custom rules, Bo1/Bo3/Bo5, other set counts); `pause-actions` shows the three `pauseMainLabel` variants (give up, leave, end game) and the resume/settings buttons; `pause-online` shows that giving up an online match first emits `online.leave`.
+- **Tournament overlay.** The fixture builds a real bracket with `startRun()` and records results with `recordResult()`, then calls the real `mountTournamentOverlay()`: running (pending, next, done, winner/loser, last result, eliminated), input conflict (Start disabled), finished (podium, stats box, rematch, back to menu) and double elimination.
+- **In-match chrome.** Game over uses `awardFor()`/`streakAward()` to build real award views (one or two cards, streak, level-up, progression off, none) and every mode of `gameOverButtons()`/`gameOverVisible()`. The tilt HUD shows the permission prompt, hidden and granted states. `#menubtn`, the touch sticks and the control hint switch the production classes on one real node each, because the production CSS keys them by id or as one fixed layer.
+- **Online AFK.** `online-afk-warning` (self, other, both, pause owned by the sooner countdown, hidden) and `online-end-afk` (scored win and loss, unscored untouched and simultaneous).
+- **Canvas.** `canvas-hud-live` freezes six real `drawFrame()` HUD states (zoom and set announcement, message, reason, streak line, score pulse). `canvas-daytimes`, `canvas-seasons` and `canvas-faces` replace the earlier canvas-only exclusions: every `Daytime`, `SeasonId` (the real `spawnGimmick()` picks the festive gimmick with the season active) and `ReplayFace.kind` is drawn by its real renderer on a white specimen sheet. `t5.spec.ts` fingerprints each canvas and requires every member to render differently.
+
+**Verified limitations.** Canvas HUD turbo and streak multiplier are not separate HUD states: turbo only changes the points target, and the streak multiplier appears on the game-over award card. Touch glyphs of the control hint need a coarse pointer, which this desktop frame does not have. The menu button, touch controls and control hint cannot be shown side by side because the production CSS addresses them by id. The animated award bar and the boot-error English fallback (language layer throws) are not exercised. Which navigations raise the leave dialog, and the calendar windows of the seasons, belong to coordinator and unit tests.
+
+Still pending, unchanged: the AC-8 parity run against the live game, the consistency review of families across screens, and the library-first rule for new UI.

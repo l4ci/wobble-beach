@@ -56,9 +56,9 @@ describe('AST candidate scan reads producers, not file names', () => {
     const found = scanCandidates(SCREEN, `export function mountThing() { const b = document.createElement('button'); b.className = 'x'; }`);
     expect(keys(found)).toEqual([`${SCREEN}#control:create:button@mountThing`]);
   });
-  it('ignores tags in comments and non-template strings', () => {
-    const text = `// <button id="ghost"></button>\nconst x = 'a <button id="ghost2"></button>';\nconst T = \`<button id="real"></button>\`;`;
-    expect(keys(scanCandidates(SCREEN, text))).toEqual([`${SCREEN}#control:button#real`]);
+  it('ignores tags in comments and strings without markup; reads markup held in plain strings', () => {
+    const text = `// <button id="ghost"></button>\nconst x = 'plain text, a < b';\nconst y = 'a <button id="held"></button>';\nconst T = \`<button id="real"></button>\`;`;
+    expect(keys(scanCandidates(SCREEN, text)).sort()).toEqual([`${SCREEN}#control:button#held`, `${SCREEN}#control:button#real`]);
   });
   it('scans the real credits screen: its screen id and back button', () => {
     const file = 'src/ui/screens/credits.ts';
@@ -145,10 +145,12 @@ describe('declared, rendered and verified are separate evidence', () => {
 
 describe('CLI checker', () => {
   const run = (...args: string[]) => spawnSync(process.execPath, ['scripts/check-ui-library.mjs', ...args], { encoding: 'utf8', cwd: process.cwd() });
-  it('strict mode fails now because T3-T6 obligations are unmapped, and names them', () => {
+  it('strict mode exits 0 exactly when no gap remains, and otherwise names every gap', () => {
     const r = run();
-    expect(r.status).not.toBe(0);
-    expect(r.stdout + r.stderr).toMatch(/unmapped-candidate/);
+    const open = /remaining gaps\s+(\d+)/i.exec(r.stdout)?.[1];
+    expect(open).toBeDefined();
+    expect(r.status).toBe(Number(open) === 0 ? 0 : 1);
+    if (Number(open) > 0) expect(r.stdout + r.stderr).toMatch(/unmapped-candidate|missing-state|stale-obligation/);
   });
   it('--progress exits 0 and prints four distinct counters plus the remaining gap total', () => {
     const r = run('--progress');
@@ -157,7 +159,7 @@ describe('CLI checker', () => {
     expect(r.stdout).toMatch(/declared\s+\d+/);
     expect(r.stdout).toMatch(/rendered\s+0\b.*not run/i);
     expect(r.stdout).toMatch(/verified\s+0\b.*not run/i);
-    expect(r.stdout).toMatch(/remaining gaps\s+[1-9]\d*/i);
+    expect(r.stdout).toMatch(/remaining gaps\s+\d+/i);
     expect(r.stdout).not.toMatch(/complete|100%/i);
   });
 });

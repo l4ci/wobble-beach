@@ -25,7 +25,9 @@ test('coverage summary keeps discovered, declared, rendered and verified apart a
   const first = page.locator('#coverage-gaps li').first();
   await expect(first).toHaveAttribute('data-kind', /^(unmapped-candidate|unrendered|unverified|missing-state)$/);
   await expect(first.locator('a')).toHaveAttribute('href', /\/(src|index\.html)/);
-  await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]').first()).toContainText('#');
+  // Static mapping is complete after T5; the runtime gaps of a single visit are cases that did not render yet.
+  await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]')).toHaveCount(0);
+  await expect(page.locator('#coverage-gaps li[data-kind="unrendered"]').first()).toContainText('#');
 });
 
 test('case expectations are read from the rendered frame and shown per state', async ({ page }) => {

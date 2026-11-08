@@ -31,6 +31,31 @@ const members = (file: string, ids: readonly string[], names: readonly string[],
 
 
 const same = (file: string, domain: string, names: readonly string[], family: string, kase: string): Obligation[] => names.map(n => at(file, `state:${domain}.${n}`, family, [n], [kase]));
+/** T5 occurrences: pause, tournament overlay, in-match chrome, dialogs and the canvas backdrops. */
+function t5(): Obligation[] {
+  const P = `${U}pause.ts`, O = `${U}tournament-overlay.ts`, G = `${U}game-over.ts`, DAYS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
+  const SEASONS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'], FACES = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
+  const nav = `${C}navigation-leave.ts`;
+  return [
+    at(P, 'screen:m-pause', 'pause screen', ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'], ['pause-overview']),
+    at(P, 'control:button#p-resume', 'primary button', ['resume'], ['pause-actions']),
+    at(P, 'control:button#p-settings', 'button', ['settings'], ['pause-actions']),
+    at(P, 'control:button#p-main', 'leave button', ['give-up', 'leave', 'end-game', 'online-leave'], ['pause-actions', 'pause-online']),
+    at(O, 'screen:tour', 'tournament overlay', ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'input-conflict', 'finished', 'podium', 'stats-box', 'losers-bracket', 'grand-final'],
+      ['tournament-running', 'tournament-conflict', 'tournament-finished', 'tournament-double']),
+    at(O, 'control:button#t-abort', 'back button', ['abort', 'to-menu'], ['tournament-running', 'tournament-finished']),
+    at(O, 'control:button#t-go', 'primary button', ['start', 'start-disabled', 'again'], ['tournament-running', 'tournament-conflict', 'tournament-finished']),
+    at(`${U}tilt-hud.ts`, 'control:button#tiltperm', 'permission prompt', ['permission-visible', 'hidden', 'granted-hidden'], ['tilt-hud']),
+    at(G, 'control:create:button@render', 'game over button', ['bot', '2p', 'tournament'], ['game-over-buttons']),
+    at('index.html', 'control:button#menubtn', 'menu button', ['menu', 'in-match', 'close', 'hidden'], ['menu-button']),
+    at(nav, 'control:button#navigation-stay', 'primary button', ['open', 'stay'], ['navigation-leave']),
+    at(nav, 'control:button#navigation-confirm-leave', 'button', ['open', 'leave'], ['navigation-leave']),
+    ...DAYS.flatMap(d => [at('src/data/daytime.ts', `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at('src/data/daytime.ts', `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
+    ...SEASONS.map(id => at('src/data/seasons.ts', `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons'])),
+    ...FACES.map(kind => at('src/storage/replay-codec.ts', `state:ReplayFace.kind.${kind}`, 'face expression', [kind], ['canvas-faces'])),
+  ];
+}
+
 /** T4 occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
@@ -219,6 +244,7 @@ export const obligations: readonly Obligation[] = [
 
   // --- T4: account, admin, replays, online ---
   ...account4(),
+  ...t5(),
   exclusion('src/ui/components/logo.ts#registry:SPIN.kick', 'Logo spin physics constant (kick impulse); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.max', 'Logo spin physics constant (angular speed cap); changes motion speed only, no distinct visual state.'),
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
@@ -247,14 +273,8 @@ export const obligations: readonly Obligation[] = [
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
   ...['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'].map(origin => exclusion(`src/ui/settings-return.ts#state:SettingsOriginScreen.${origin}`, 'Presentation origin stored in the Settings return target; it only decides which screen Back reopens. The Settings markup is identical for every origin.')),
   ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
-  ...['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'].flatMap(d => [
-    exclusion(`src/data/daytime.ts#state:Daytime.${d}`, 'Backdrop time-of-day palette consumed only by render/daytime.ts and drawBackground on the canvas; there is no DOM state. The catalog freezes noon, per-daytime canvas parity belongs to the canvas catalog.'),
-    exclusion(`src/data/daytime.ts#registry:DAYTIMES.${d}`, 'Weighted pick list for the backdrop time of day (pickDaytime); it feeds only the canvas background and has no DOM state. Per-daytime canvas parity belongs to the canvas catalog.'),
-  ]),
-  ...['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'].map(id => exclusion(`src/data/seasons.ts#state:SeasonId.${id}`, 'Festive window chosen from the app clock by activeSeasons() and consumed by fx and render on the canvas only; there is no DOM state. Festive canvas decor belongs to the canvas catalog.')),
   ...['5', '10', '15', '21', '25'].map(target => exclusion(`src/data/economy.ts#registry:SET_EXTRA_BY_TARGET.${target}`, 'Gold bonus per set target read by profile/economy.ts setExtraFor(); the UI renders only the computed award totals of the game-over screen, never this table.')),
   exclusion('src/data/economy.ts#registry:BOT_FACTOR.*computed', 'Gold multiplier per bot level read by profile/economy.ts; the UI renders only the computed award totals of the game-over screen, never this table.'),
-  ...['neutral', 'jump', 'smash', 'lost', 'cheer'].map(kind => exclusion(`src/storage/replay-codec.ts#state:ReplayFace.kind.${kind}`, 'Serialized per-frame face expression of a recorded blob; it is drawn only on the match canvas by render/skins/face.ts and has no DOM state. Canvas faces belong to the canvas catalog.')),
   exclusion('src/ui/components/logo.ts#registry:SPIN.stop', 'Logo spin physics constant (rest threshold); changes motion speed only, no distinct visual state.'),
 ];
 
@@ -327,6 +347,25 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
   kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'),
   kase('online-quick-bar', 'searching', 'found'),
+  // T5 chrome, online AFK and canvas
+  kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
+  kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'settings'), kase('pause-online', 'online-leave'),
+  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'),
+  kase('tournament-conflict', 'input-conflict', 'start-disabled'), kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
+  kase('tournament-double', 'losers-bracket', 'grand-final'),
+  kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
+  kase('game-over-buttons', 'bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'),
+  kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'progression-off', 'no-awards'),
+  kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'),
+  kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),
+  kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
+  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'),
+  kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
+  kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
+  kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'),
+  kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
+  kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
+  kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
   // T3 registry selectors: one state per live member
   kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
   kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),

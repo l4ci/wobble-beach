@@ -1,0 +1,445 @@
+import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { GameAwardView } from '../../../src/profile/economy';
+import type { UiContext } from '../../../src/ui/context';
+import { serviceModel, type ServiceOptions } from '../net-fixture';
+import { screenModel, tourPlayers } from '../screen-fixture';
+import { settingsFixture } from '../fixtures';
+import { click } from '../acts';
+import { specimen } from '../scaffold';
+import { t, type TextKey } from '../../../src/i18n';
+
+/**
+ * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, menu button, touch controls,
+ * control hint, navigation dialog, brand, boot error and level ring. Every case mounts the production factory
+ * through the same ports as the menu cases; ports emit visible events and never reach a service.
+ */
+const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
+const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file, symbol, selector });
+const U = 'src/ui/screens/', C = 'src/ui/components/';
+const menuRoot = (): HTMLElement => document.getElementById('menu')!;
+const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+/** The mounted case's context and re-render hook, so a state act can mutate the fixture view and repaint. */
+let live: { ctx: UiContext; render(): void } | null = null;
+const cur = (): NonNullable<typeof live> => { if (!live) throw new Error('No chrome case is mounted'); return live; };
+/** During a match the production menu layer carries `.hidden`; without it #menu would sit over the overlays. */
+const hideMenu = (): void => menuRoot().classList.add('hidden');
+const emitter = (fixture: FixtureContext) => (name: string, value?: unknown): void => fixture.emit({ name, value });
+/** Ports that the base fixtures leave unsupported but these overlays call. */
+function wire(ctx: UiContext, fixture: FixtureContext): void {
+  const emit = emitter(fixture);
+  Object.assign(ctx.actions as Mutable<UiContext['actions']>, {
+    leaveTournament: () => emit('tournament.leave'), newGame: () => emit('match.newGame'),
+    newRound: () => emit('round.new'), exitToMenu: () => emit('match.exitToMenu'), resumeGame: () => emit('match.resume'),
+  });
+}
+
+// ---------------------------------------------------------------- Pause
+type Participant = UiContext['query']['matchOverview']['participants'][number];
+const human = (name: string, color: string): Participant => ({ name, color, difficulty: null });
+const bot = (difficulty: number): Participant => ({ name: 'Bot', color: '#2ecc71', difficulty });
+interface OverviewPatch { participants: [Participant, Participant]; maxSets?: number; custom?: boolean; speedFactor?: number; mode?: 'bot' | 'bots' | '2p' | 'online' }
+/** Replaces the whole overview so a state never inherits a field from the previous one. */
+const overview = (patch: OverviewPatch) => (): void => {
+  const { ctx, render } = cur();
+  (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false };
+  ctx.session.mode = patch.mode ?? 'bot';
+  render();
+};
+const phaseAndMode = (pausedFrom: string | null, mode: 'bot' | 'bots'): StateExpectation['act'] => () => {
+  const { ctx, render } = cur(); (ctx.session as Mutable<UiContext['session']>).pausedFrom = pausedFrom; ctx.session.mode = mode; render();
+};
+async function mountPauseCase(fixture: FixtureContext, options: ServiceOptions): Promise<void> {
+  const [{ mountPause }, svc] = await Promise.all([import('../../../src/ui/screens/pause'), serviceModel(fixture, { paused: true, ...options })]);
+  wire(svc.ctx, fixture);
+  const handle = mountPause(menuRoot(), svc.ctx);
+  svc.ctx.router.register(handle.def, handle.el);
+  svc.ctx.router.show('m-pause');
+  handle.render();
+  svc.setRender(() => handle.render());
+  live = { ctx: svc.ctx, render: () => handle.render() };
+}
+const pauseMeta = { group: 'Screens', owners: ['m-pause'], sources: [src(`${U}pause.ts`, 'mountPause / overviewHtml / pauseMainLabel', '#m-pause')] } as const;
+const rule = (nth: 1 | 2) => `#p-overview .pause-rules > div:nth-child(${nth}) dd`;
+
+const pauseOverview: LibraryCase = {
+  ...pauseMeta, id: 'pause-overview', title: 'Pause · match overview',
+  description: `The effective match shown while paused: participants (humans, bot difficulty), sets rule (Bo1/Bo3/Bo5/other) and speed (custom or factor). ${NOTE}`,
+  states: ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'],
+  obligations: ['The overview is the same markup for online matches; only the participant names come from the online lobby rules.'],
+  capabilities: 'Real pause factory; the fixture replaces the MatchOverview and re-renders.',
+  expectations: [
+    { state: 'bot', selector: '#p-overview .pause-participants .pause-bot', text: key('menu.setup.bot'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)] }) },
+    { state: '2p', selector: '#p-overview .pause-participants', text: 'Bo', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: '2p' }) },
+    { state: 'bots', selector: '#p-overview .pause-participants > :nth-child(3) .pause-bot', act: overview({ participants: [bot(0), bot(2)], mode: 'bots' }) },
+    { state: 'online', selector: '#p-overview .pause-participants', text: 'Ada', absent: '.pause-bot', act: overview({ participants: [human('Ada', '#ff7a1a'), human('Bo', '#2f8cff')], mode: 'online' }) },
+    { state: 'custom-rules', selector: rule(2), text: key('menu.setup.custom'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], custom: true, speedFactor: 1.5 }) },
+    { state: 'bo1', selector: rule(1), text: key('menu.setup.oneSet'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 1 }) },
+    { state: 'bo3', selector: rule(1), text: key('menu.setup.bo3'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 3 }) },
+    { state: 'bo5', selector: rule(1), text: key('menu.setup.bo5'), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 5 }) },
+    { state: 'other-sets', selector: rule(1), text: key('online.rule.bestOf', { n: 7 }), act: overview({ participants: [human('Ada', '#ff7a1a'), bot(1)], maxSets: 7 }) },
+  ],
+  mount: fixture => mountPauseCase(fixture, {}),
+};
+const pauseActions: LibraryCase = {
+  ...pauseMeta, id: 'pause-actions', title: 'Pause · resume, settings and leave labels',
+  description: `The three pause buttons. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
+  states: ['give-up', 'leave', 'end-game', 'resume', 'settings'], obligations: [],
+  capabilities: 'Real pause factory; clicks emit match.resume, settings.open and match.toMainMenu.',
+  expectations: [
+    { state: 'give-up', selector: '#p-main', text: key('menu.pause.giveUp') },
+    { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
+    { state: 'end-game', selector: '#p-main', text: key('menu.pause.endGame'), act: phaseAndMode(null, 'bots') },
+    { state: 'resume', selector: '#p-resume', role: 'button', text: key('menu.pause.resume') },
+    { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
+  ],
+  mount: fixture => mountPauseCase(fixture, {}),
+};
+const pauseOnline: LibraryCase = {
+  ...pauseMeta, id: 'pause-online', title: 'Pause · online match',
+  description: `Giving up an online match first tells the other side (online.leave), then returns to the menu. ${NOTE}`,
+  states: ['online-leave'], obligations: ['The transport that carries the leave message is covered by the net tests.'],
+  capabilities: 'Real pause factory with the online action port captured as events.',
+  expectations: [{ state: 'online-leave', selector: '#p-main', text: key('menu.pause.giveUp') }],
+  mount: fixture => mountPauseCase(fixture, { mode: 'online', sessionMode: 'online' }),
+};
+
+// ---------------------------------------------------------------- Tournament overlay
+interface TourSpec { format?: 'single' | 'double'; names: readonly string[]; played: number; shared?: boolean }
+async function mountTourCase(fixture: FixtureContext, spec: TourSpec): Promise<void> {
+  const [{ mountTournamentOverlay }, { startRun, nextMatch, recordResult }, { seededRng }, model] = await Promise.all([
+    import('../../../src/ui/screens/tournament-overlay'), import('../../../src/tournament/run'), import('../../../src/sim/rng'),
+    screenModel(fixture, { profile: true }),
+  ]);
+  const { ctx } = model;
+  wire(ctx, fixture);
+  const tour = ctx.session.tour;
+  tour.format = spec.format ?? 'single';
+  tour.players = tourPlayers(spec.names, 'p-ada');
+  if (!spec.shared) tour.players.forEach((p, i) => { p.device = i % 2 ? 'arrows' : 'wasd'; });
+  tour.stage = 'running';
+  startRun(tour, seededRng(490));
+  // Real run lifecycle: each recorded result updates stats, lastResult and the bracket exactly as a played match does.
+  for (let i = 0; i < spec.played; i++) {
+    if (!nextMatch(tour)) break;
+    const bo3 = i % 2 === 1;
+    recordResult(tour, { winIdx: (i % 2) as 0 | 1, score: [15, 9 + i], sets: bo3 ? [2, 1] : [1, 0], setsMode: bo3 ? 3 : 1, stats: { longest: 6, rally: 4, smashes: [2, 1], faults: [1, 3], touches: [22, 19] } });
+  }
+  tour.cur = null;
+  hideMenu();
+  const overlay = mountTournamentOverlay(ctx);
+  ctx.router.register(overlay.def, overlay.host);
+  overlay.show();
+  live = { ctx, render: () => overlay.render() };
+}
+const tourMeta = { group: 'Screens', owners: ['tour'], sources: [src(`${U}tournament-overlay.ts`, 'mountTournamentOverlay / renderTournament', '#tour')] } as const;
+const FOUR = ['Ada', 'Bo', 'Cy', 'Di'];
+const tourRunning: LibraryCase = {
+  ...tourMeta, id: 'tournament-running', title: 'Tournament overlay · running bracket',
+  description: `A four-player single-elimination bracket after the first semi-final, built by the real bracket and run modules: a finished match with winner and loser, the next match with the device chips, a pending final slot, the last result and the eliminated list. ${NOTE}`,
+  states: ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'],
+  obligations: ['The play loop that records each real result is covered by the tournament unit tests; the overlay is shown with a recorded bracket.'],
+  capabilities: 'Real overlay and tournament modules with a seeded bracket; Start emits match.newGame, Abort emits tournament.leave.',
+  expectations: [
+    { state: 'title', selector: '#t-title small' },
+    { state: 'pending', selector: '#t-bracket .match .p.tbd' },
+    { state: 'next', selector: '#t-bracket .match.next' },
+    { state: 'done', selector: '#t-bracket .match.done .match-score' },
+    { state: 'winner-loser', selector: '#t-bracket .match.done .p.win' },
+    { state: 'winner-loser', selector: '#t-bracket .match.done .p.lose' },
+    { state: 'last-result', selector: '#t-next > .elims:nth-child(1) .elim' },
+    { state: 'eliminated', selector: '#t-next > .elims:nth-child(2) .elim' },
+    { state: 'abort', selector: '#t-abort', role: 'button', text: key('menu.tour.abort') },
+    { state: 'start', selector: '#t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
+  ],
+  mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),
+};
+const tourConflict: LibraryCase = {
+  ...tourMeta, id: 'tournament-conflict', title: 'Tournament overlay · input conflict',
+  description: `Both sides of the next match use the mouse: the polite status names the conflict and Start stays disabled until a side changes its input. ${NOTE}`,
+  states: ['input-conflict', 'start-disabled'], obligations: [],
+  capabilities: 'Real overlay; the conflict comes from the real input-conflict rules over the fixture device capabilities.',
+  expectations: [
+    { state: 'input-conflict', selector: '#t-input-conflict[role="status"]', text: key('screens.input.conflict.shared') },
+    { state: 'start-disabled', selector: '#t-go:disabled' },
+  ],
+  mount: fixture => mountTourCase(fixture, { names: FOUR, played: 0, shared: true }),
+};
+const tourFinished: LibraryCase = {
+  ...tourMeta, id: 'tournament-finished', title: 'Tournament overlay · finished with podium and stats',
+  description: `A completed run: title, podium, the stats table and the rematch / back-to-menu buttons. Rematch rebuilds the bracket through the real run module. ${NOTE}`,
+  states: ['finished', 'podium', 'stats-box', 'again', 'to-menu'], obligations: [],
+  capabilities: 'Real overlay with a fully recorded bracket.',
+  expectations: [
+    { state: 'finished', selector: '#t-title', text: key('menu.tour.done') },
+    { state: 'podium', selector: '#t-podium .podium .pod.p1' },
+    { state: 'stats-box', selector: '#t-statsbox table.stats tr' },
+    { state: 'again', selector: '#t-go:not(:disabled)', text: key('menu.tour.again') },
+    { state: 'to-menu', selector: '#t-abort', text: key('menu.tour.toMenu') },
+  ],
+  mount: fixture => mountTourCase(fixture, { names: FOUR, played: 99 }),
+};
+const tourDouble: LibraryCase = {
+  ...tourMeta, id: 'tournament-double', title: 'Tournament overlay · double elimination',
+  description: `The double-elimination layout: winners and losers brackets and the grand final / decider rounds. ${NOTE}`,
+  states: ['losers-bracket', 'grand-final'], obligations: [],
+  capabilities: 'Real overlay and bracket for the double format.',
+  expectations: [
+    { state: 'losers-bracket', selector: '#t-bracket', text: key('menu.tour.losersBracket') },
+    { state: 'grand-final', selector: '#t-bracket', text: key('menu.tour.grandFinal') },
+  ],
+  mount: fixture => mountTourCase(fixture, { format: 'double', names: FOUR, played: 2 }),
+};
+
+// ---------------------------------------------------------------- Tilt HUD
+const tiltHud: LibraryCase = {
+  id: 'tilt-hud', title: 'Tilt HUD · sensor permission prompt', group: 'Screens',
+  description: 'The in-match prompt that asks for the iOS motion-sensor permission. It is shown only while a side is steered by tilt and the permission is still pending. The click emits tilt.request.',
+  sources: [src(`${U}tilt-hud.ts`, 'mountTiltHud', '#tilthud / #tiltperm')], owners: ['tilthud'],
+  states: ['permission-visible', 'hidden', 'granted-hidden'], obligations: ['The real sensor permission dialog is a browser feature and is not exercised.'],
+  capabilities: 'Real HUD factory; update(show, needsPermission) is driven directly.',
+  expectations: [
+    { state: 'permission-visible', selector: '#tilthud:not([hidden]) #tiltperm:not([hidden])', role: 'button', text: key('menu.tilt.enable') },
+    { state: 'hidden', selector: '#tilthud[hidden]', act: () => hud?.update(false, false) },
+    { state: 'granted-hidden', selector: '#tiltperm[hidden]', act: () => hud?.update(true, false) },
+  ],
+  async mount(fixture) {
+    const { mountTiltHud } = await import('../../../src/ui/screens/tilt-hud');
+    hideMenu();
+    hud = mountTiltHud(() => fixture.emit({ name: 'tilt.request' }));
+    hud.update(true, true);
+  },
+};
+let hud: import('../../../src/ui/screens/tilt-hud').TiltHudHandle | null = null;
+
+// ---------------------------------------------------------------- Game over
+/** A real GameAwardView: awardFor() prices the result, streakAward() adds the streak extra, exactly like the profile service. */
+async function awardView(name: string, xpBefore: number, won: boolean, streak?: number): Promise<GameAwardView> {
+  const { awardFor } = await import('../../../src/profile/economy');
+  const { streakAward } = await import('../../../src/profile/reward-streak');
+  const base = awardFor({
+    winner: won ? 0 : 1, side: 0, sets: won ? [2, 1] : [1, 2], setScores: [[15, 9], [11, 15], [15, 12]], smashes: [3, 1], target: 15, pointsToWin: 15, mode: 'bot', botLevel: 1,
+  });
+  const boosted = streak ? streakAward(base, streak) : null, award = boosted?.award ?? base;
+  return {
+    name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: xpBefore + award.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1,
+    ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
+  };
+}
+interface GameOverSpec { mode?: 'bot' | '2p' | 'tournament' | 'bots' | 'online'; phase?: string; awards?: readonly (GameAwardView | null)[]; purist?: boolean }
+const setGameOver = (spec: GameOverSpec) => (): void => {
+  const { ctx, render } = cur();
+  ctx.session.mode = spec.mode ?? 'bot';
+  (ctx.query as Mutable<UiContext['query']>).phase = spec.phase ?? 'over';
+  ctx.session.purist = !!spec.purist;
+  if (spec.awards) (ctx.session as Mutable<UiContext['session']>).lastAwards = [spec.awards[0] ?? null, spec.awards[1] ?? null];
+  render();
+};
+async function mountGameOverCase(fixture: FixtureContext, spec: GameOverSpec): Promise<void> {
+  const [{ mountGameOver }, model] = await Promise.all([import('../../../src/ui/screens/game-over'), screenModel(fixture, { profile: true })]);
+  wire(model.ctx, fixture);
+  hideMenu();
+  const handle = mountGameOver(model.ctx);
+  live = { ctx: model.ctx, render: () => handle.render() };
+  setGameOver(spec)();
+}
+const overMeta = { group: 'Screens', owners: ['gameover'], sources: [src(`${U}game-over.ts`, 'mountGameOver / gameOverButtons / gameOverVisible', '#gameover'), src(`${C}award-presenter.ts`, 'createAwardPresenter / cardHtml', '.award')] } as const;
+const gameOverButtons: LibraryCase = {
+  ...overMeta, id: 'game-over-buttons', title: 'Game over · buttons per mode',
+  description: `The overlay after a match: new round and exit for bot and local 2p, only "to the plan" for a tournament, and no overlay for bot-vs-bot, online (online-end owns it) or while the game still runs. ${NOTE}`,
+  states: ['bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'],
+  obligations: ['The award cards over these buttons are shown by game-over-awards.'], capabilities: 'Real overlay factory; clicks emit round.new, match.exitToMenu and tournament.show.',
+  expectations: [
+    { state: 'bot', selector: '#gameover:not([hidden]) #go-new', role: 'button', text: key('screens.go.new'), act: setGameOver({ mode: 'bot' }) },
+    { state: 'bot', selector: '#go-exit.dim', text: key('screens.go.exit') },
+    { state: '2p', selector: '#gameover:not([hidden]) #go-new', act: setGameOver({ mode: '2p' }) },
+    { state: 'tournament', selector: '#go-plan', text: key('screens.go.plan'), absent: '#go-new', act: setGameOver({ mode: 'tournament' }) },
+    { state: 'hidden-bots', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bots' }) },
+    { state: 'hidden-online', selector: '#gameover[hidden]', act: setGameOver({ mode: 'online' }) },
+    { state: 'hidden-running', selector: '#gameover[hidden]', act: setGameOver({ mode: 'bot', phase: 'play' }) },
+  ],
+  mount: fixture => mountGameOverCase(fixture, {}),
+};
+const gameOverAwards: LibraryCase = {
+  ...overMeta, id: 'game-over-awards', title: 'Game over · award cards',
+  description: `XP and gold cards from real awardFor()/streakAward() results: one or two sides, a win streak, a level-up (old and new level), progression hidden (Purist) and no profile. ${NOTE}`,
+  states: ['one-award', 'two-awards', 'streak', 'level-up', 'progression-off', 'no-awards'],
+  obligations: ['The animated bar fill is a Web Animations timeline; the catalog asserts its end state, not the motion.'], capabilities: 'Real award presenter over the Game over overlay.',
+  expectations: [
+    { state: 'one-award', selector: '#gameover.hasawards:not(.twoawards) .award .xpbar', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true)] })() },
+    { state: 'two-awards', selector: '#gameover.twoawards .award:nth-child(2)', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), await awardView('Bo', 100, false)] })() },
+    { state: 'streak', selector: '.award .streak .streakm', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true, 3), await awardView('Bo', 100, false)] })() },
+    { state: 'level-up', selector: '.award .lvnum .old', act: async () => {
+      const { thresholdFor } = await import('../../../src/profile/economy');
+      setGameOver({ awards: [await awardView('Ada', thresholdFor(3) - 5, true), null] })();
+    } },
+    { state: 'progression-off', selector: '#gameover:not([hidden])', absent: '.award', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), null], purist: true })() },
+    { state: 'no-awards', selector: '#gameover:not(.hasawards)', act: setGameOver({ awards: [null, null] }) },
+  ],
+  async mount(fixture) {
+    await mountGameOverCase(fixture, {});
+    setGameOver({ awards: [await awardView('Ada', 100, true, 3), await awardView('Bo', 100, false)] })();
+  },
+};
+
+// ---------------------------------------------------------------- Menu button, touch controls, control hint
+const menuButton: LibraryCase = {
+  id: 'menu-button', title: 'Menu button · text, in-match burger, close, hidden', group: 'Controls',
+  description: 'The root #menubtn inside the shared toolbar. CSS keys the button by its id, so it is one real node whose states are switched by the production classes: the "Menu" pill, the in-match burger, the close glyph while the menu is open, and hidden.',
+  sources: [{ file: 'index.html', symbol: '#menubtn', selector: '#menubtn' }, src(`${C}app-controls.ts`, 'mountAppControls', '#app-controls')],
+  owners: ['menubtn'], states: ['menu', 'in-match', 'close', 'hidden'],
+  obligations: ['The class switches are applied by the app menu adapter (ui/menu-nav), which needs the whole game; here the production classes are set directly.'],
+  capabilities: 'Real toolbar factory; the button emits fixture.menu-request when clicked.',
+  expectations: [
+    { state: 'menu', selector: '#app-controls #menubtn:not(.in-match):not(.hidden) .mb-text', act: () => buttonClasses() },
+    { state: 'in-match', selector: '#menubtn.in-match:not(.is-close):not(.hidden) .mb-burger', act: () => buttonClasses('in-match') },
+    { state: 'close', selector: '#menubtn.in-match.is-close .mb-x', act: () => buttonClasses('in-match', 'is-close') },
+    { state: 'hidden', selector: '#menubtn.hidden', act: () => buttonClasses('hidden') },
+  ],
+  async mount(fixture) {
+    const [{ mountAppControls }] = await Promise.all([import('../../../src/ui/components/app-controls')]);
+    const { ctx } = settingsFixture(fixture, 'default');
+    mountAppControls(document.body, ctx).update({ visible: true });
+    hideMenu();
+  },
+};
+function buttonClasses(...classes: string[]): void {
+  const button = document.getElementById('menubtn')!;
+  button.classList.remove('in-match', 'is-close', 'hidden');
+  button.classList.add(...classes);
+}
+
+const touchSticks: LibraryCase = {
+  id: 'touch-sticks', title: 'Touch controls · sticks and jump button', group: 'Controls',
+  description: 'The two floating stick boxes and the jump button as the input layer shows them while idle.',
+  sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#stick / #stick2 / #jumpbtn'), { file: 'src/input/stick.ts', symbol: 'attachStick (idle / active / pressed classes)' }],
+  owners: ['touch-sticks'], states: ['sticks', 'jump-button'], obligations: ['Pointer tracking and knob movement belong to the input layer; only the idle visuals are catalogued.'],
+  capabilities: 'Real mount; the idle / pressed classes are the ones src/input/stick.ts toggles.',
+  expectations: [
+    { state: 'sticks', selector: '#stick.stickbox.idle .knob' }, { state: 'sticks', selector: '#stick2.stickbox.idle .knob' },
+    { state: 'jump-button', selector: '#jumpbtn.jumpbtn.idle' },
+    { state: 'jump-button', selector: '#jumpbtn.pressed', act: () => document.getElementById('jumpbtn')!.classList.add('pressed') },
+  ],
+  async mount() {
+    const { mountTouchSticks } = await import('../../../src/ui/screens/touch-sticks');
+    mountTouchSticks(); hideMenu();
+    for (const id of ['stick', 'stick2', 'jumpbtn']) document.getElementById(id)!.classList.add('idle');
+  },
+};
+
+let hint: import('../../../src/ui/screens/control-hint').ControlHintHandle | null = null;
+const hintState = (state: { pad?: boolean; tilt?: boolean; stick?: boolean; fixed?: boolean; off?: boolean } = {}) => (): void => {
+  const h = hint!;
+  h.setGamepad(!!state.pad); h.setTilt(!!state.tilt); h.setTouchJump(state.stick ? 'stick' : 'button'); h.setTouchLayout(!!state.fixed);
+  h.el.classList.toggle('off', !!state.off);
+};
+const controlHint: LibraryCase = {
+  id: 'control-hint', title: 'Control hint · start-of-match overlay', group: 'Screens',
+  description: 'The hint shown for three seconds after a match starts: keyboard keys, gamepad, tilt, the stick-up jump variant, the fixed touch layout and the faded-out state. It is one fixed layer, so the states switch the production classes.',
+  sources: [src(`${U}control-hint.ts`, 'mountControlHint', '#ctrlhint')], owners: ['ctrlhint'],
+  states: ['keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'],
+  obligations: ['The 3 s auto fade is a timer in flash(); the catalog shows the resulting classes. Touch glyphs need a coarse pointer, which this desktop frame does not have.'],
+  capabilities: 'Real hint factory without the flash timer.',
+  expectations: [
+    { state: 'keyboard', selector: '#ctrlhint:not(.off):not(.pad):not(.tilt) .kbonly .key', act: hintState() },
+    { state: 'gamepad', selector: '#ctrlhint.pad .padonly', act: hintState({ pad: true }) },
+    { state: 'tilt', selector: '#ctrlhint.tilt .tiltonly', act: hintState({ tilt: true }) },
+    { state: 'stick-jump', selector: '#ctrlhint.tj-stick .tjs', act: hintState({ stick: true }) },
+    { state: 'fixed-layout', selector: '#ctrlhint.fixedctl', act: hintState({ fixed: true }) },
+    { state: 'off', selector: '#ctrlhint.off', act: hintState({ off: true }) },
+  ],
+  async mount() {
+    const { mountControlHint } = await import('../../../src/ui/screens/control-hint');
+    hint = mountControlHint(); hideMenu();
+    hint.el.classList.remove('off');
+  },
+};
+
+// ---------------------------------------------------------------- Dialogs and boot chrome
+let reopen: () => void = () => {};
+const navigationLeave: LibraryCase = {
+  id: 'navigation-leave', title: 'Navigation leave · confirmation dialog', group: 'Feedback',
+  description: 'The modal that asks whether to leave the running match when navigating away. Stay keeps the match and returns focus; Leave confirms. Escape counts as Stay.',
+  sources: [src(`${C}navigation-leave.ts`, 'mountNavigationLeave', '#navigation-leave')], owners: ['navigation-leave'],
+  states: ['open', 'stay', 'leave', 'closed'], obligations: ['Which navigations ask is decided by the navigation coordinator, not by the dialog.'],
+  capabilities: 'Real dialog; the decision is emitted as navigation.answer.',
+  expectations: [
+    { state: 'open', selector: '#navigation-leave[open] #navigation-stay', role: 'button', text: key('screens.navigation.stay'), focused: true },
+    { state: 'open', selector: '#navigation-leave[open] #navigation-confirm-leave', text: key('screens.navigation.leave') },
+    { state: 'stay', selector: '#navigation-leave:not([open])', act: () => click('#navigation-stay') },
+    { state: 'leave', selector: '#navigation-leave:not([open])', act: () => { reopen(); click('#navigation-confirm-leave'); } },
+    { state: 'closed', selector: '#navigation-leave:not([open])' },
+  ],
+  async mount(fixture) {
+    const { mountNavigationLeave } = await import('../../../src/ui/components/navigation-leave');
+    hideMenu();
+    const dialog = mountNavigationLeave(document.body);
+    reopen = () => dialog(leave => fixture.emit({ name: 'navigation.answer', value: leave }));
+    reopen();
+  },
+};
+
+const bootError: LibraryCase = {
+  id: 'boot-error', title: 'Boot error · visible failure notice', group: 'Feedback',
+  description: 'The full-screen alert shown when the app fails to start, so the page never stands without a menu and without a message. The fixture triggers the production reportBootFailure(); the console error is expected.',
+  sources: [src('src/app/boot-error.ts', 'reportBootFailure / bootMessage', '#boot-error')], owners: ['boot-error'],
+  states: ['alert'], obligations: ['The English fallback text applies only when the language layer itself throws; it is unit-tested, not shown.'],
+  capabilities: 'Real boot-error function in the frame; console.error is silenced for this call.',
+  expectations: [{ state: 'alert', selector: '#boot-error[role="alert"]', text: key('boot.error', { detail: 'fixture failure' }) }],
+  async mount() {
+    const { reportBootFailure } = await import('../../../src/app/boot-error');
+    const real = console.error; console.error = () => {};
+    try { reportBootFailure(new Error('fixture failure')); } finally { console.error = real; }
+  },
+};
+
+const levelRing: LibraryCase = {
+  id: 'level-ring', title: 'Level ring · empty, partial and large', group: 'Controls',
+  description: 'The SVG ring around the level number: a fresh level (0 XP), partial progress and the large size used on the profile card.',
+  sources: [src(`${C}level-ring.ts`, 'levelRing', '.lvring')], owners: ['level-ring'],
+  states: ['empty', 'partial', 'large'], obligations: ['The ring colour follows the --p colour of the owning card.'],
+  capabilities: 'Production levelRing() over real XP values.',
+  expectations: [
+    { state: 'empty', selector: '[data-ring="empty"] .lvring b', text: '1' },
+    { state: 'partial', selector: '[data-ring="partial"] .lvring svg circle:nth-child(2)' },
+    { state: 'large', selector: '[data-ring="large"] .lvring.lg' },
+  ],
+  async mount({ card }) {
+    const [{ levelRing: ring }] = await Promise.all([import('../../../src/ui/components/level-ring')]);
+    const root = specimen(card, 'levelRing');
+    const row = document.createElement('div'); row.className = 'row'; row.style.gap = '24px'; root.append(row);
+    for (const [name, xp, size] of [['empty', 0, 34], ['partial', 1450, 34], ['large', 1450, 56]] as const) {
+      const cell = document.createElement('span'); cell.dataset.ring = name; cell.innerHTML = ring(xp, size); row.append(cell);
+    }
+  },
+};
+
+const menuBrand: LibraryCase = {
+  id: 'menu-brand', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
+  description: 'The persistent logo (LOGO_HTML wordmark with the spinning ball and tagline) outside the routed home screen: visible on home, kept inert behind home-backed cards, hidden on every other screen.',
+  sources: [src(`${C}menu-brand.ts`, 'createMenuBrand / brandAfterShow', '#m-brand'), src(`${C}logo.ts`, 'LOGO_HTML / logoWord / bindLogoSpin', '.logo')], owners: ['m-brand'],
+  states: ['home', 'behind-card', 'hidden'], obligations: ['The idle scene behind the logo is a canvas composition (see the canvas cases).'],
+  capabilities: 'Real main-menu factory (which owns #m-brand and the logo) driven through createMenuBrand().',
+  expectations: [
+    { state: 'home', selector: '#m-brand:not([hidden]):not([inert]) .logo[role="img"]', attribute: ['aria-label', 'Wobble Beach'], act: () => brandCtl!.show('m-step1') },
+    { state: 'behind-card', selector: '#m-brand:not([hidden])[inert]', act: () => brandCtl!.show('m-settings') },
+    { state: 'hidden', selector: '#m-brand[hidden]', act: () => brandCtl!.show('m-pause') },
+  ],
+  async mount(fixture) {
+    const [{ mountMainMenu }, { createMenuBrand }, model] = await Promise.all([
+      import('../../../src/ui/screens/main-menu'), import('../../../src/ui/components/menu-brand'), screenModel(fixture, {}),
+    ]);
+    const menu = mountMainMenu(menuRoot(), model.ctx);
+    model.ctx.router.register(menu.def, menu.el);
+    model.ctx.router.show('m-step1');
+    menu.render();
+    brandCtl = createMenuBrand(document.getElementById('m-brand')!, menuRoot());
+    brandCtl.show('m-step1');
+  },
+};
+let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').createMenuBrand> | null = null;
+
+export const chrome: LibraryCase[] = [
+  pauseOverview, pauseActions, pauseOnline, tourRunning, tourConflict, tourFinished, tourDouble, tiltHud, gameOverButtons, gameOverAwards,
+  menuButton, touchSticks, controlHint, navigationLeave, bootError, levelRing, menuBrand,
+];
