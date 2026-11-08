@@ -61,6 +61,8 @@ const PART_ICON: Record<string, string> = {
   fumanchu: '🧔',
   scarf: '🧣',
   bandana: '🏴',
+  lipstick: '💄',
+  biggrin: '😁',
 };
 
 /** Übersetzter Text zum Schlüssel, falls es ihn gibt (sonst der Rohwert: unbekannte Teile/Varianten zeigen ihre ID). */
