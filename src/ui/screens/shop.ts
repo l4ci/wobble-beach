@@ -23,6 +23,8 @@ const PART_ICON: Record<string, string> = {
   plain: '🥚',
   spiky: '🌵',
   sunglasses: '🕶️',
+  nerdglasses: '🤓',
+  monocle: '🧐',
   roundeyes: '👀',
   cateyes: '🐈',
   buttoneyes: '🔘',
@@ -55,6 +57,8 @@ const PART_ICON: Record<string, string> = {
   pencil: '🎬',
   chevron: '👨',
   fumanchu: '🧔',
+  scarf: '🧣',
+  bandana: '🏴',
 };
 
 /** Übersetzter Text zum Schlüssel, falls es ihn gibt (sonst der Rohwert: unbekannte Teile/Varianten zeigen ihre ID). */

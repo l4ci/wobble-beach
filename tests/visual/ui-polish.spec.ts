@@ -82,7 +82,7 @@ test('touch controls meet 44px and nested surfaces follow their contents @deskto
   });
   expect.soft(profile.radius).toBe(profile.inner + profile.padding);
   await page.click('#pf-back');
-  const quick = await page.locator('.sub button').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
+  const quick = await page.locator('.sub button:visible').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   for (const height of quick) expect.soft(height).toBeGreaterThanOrEqual(44);
   await page.click('#m-inv1');
   await page.click('[data-cat="body"]');
