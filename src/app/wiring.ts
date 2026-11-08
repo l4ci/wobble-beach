@@ -14,7 +14,7 @@ import { newId } from '../profile/model';
 import { mountReplays } from '../ui/screens/replays';
 import { createSettingsUi } from './settings-ui';
 import { createAccountNudge } from './account-nudge';
-import { readCompactDesktop } from './hud-presentation';
+import { readHudSize } from './hud-presentation';
 import { mountAppControls } from '../ui/components/app-controls';
 import { createBotIdentity } from '../profile/bot-identity';
 import { mountMatchStatus } from '../ui/components/match-status';
@@ -469,7 +469,7 @@ export function wire(): Wired {
   updateSettingsUi();
   const frame = createFrame({
     seasons, reducedMotion,
-    hudObstruction: appControls.bounds, compactDesktop: readCompactDesktop,
+    hudObstruction: appControls.bounds, hudSize: readHudSize,
     fxRng,
     renderMatchStatus: () => matchStatus.render(),
     renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },

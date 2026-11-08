@@ -40,32 +40,35 @@
   #gameover .plist{pointer-events:auto;position:static;transform:none;align-items:center}
   :is(#gameover,#online-end) .awards{display:flex;flex-direction:column;gap:12px;width:min(300px,90vw)}
   :is(#gameover,#online-end).hasawards{padding-bottom:5vh}
-  .award{background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 16px;box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:5px}
-  .award .row{display:flex;justify-content:space-between;align-items:center;font-size:15px}
-  .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:24px;color:#fff;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  /* Belohnungsblock (#581): ohne Karte, wie die Buttons frei über der Szene; Kontur der Schrift trägt die Lesbarkeit */
+  .award{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .award .awtotals{display:flex;justify-content:center;align-items:baseline;gap:18px}
+  .award .plus{font-family:"Luckiest Guy",Impact,sans-serif;font-size:34px;line-height:1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .plus.gold{color:#f2a900}
-  .award .streak{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-  .award .streakn{font-family:"Luckiest Guy",Impact,sans-serif;font-size:22px;color:#ff7a00;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-  .award .streakm{font-size:13px;font-weight:700;color:#6b7390}
-  .award .streakbonus{font-size:13px;font-weight:700;color:#c25e00;text-align:right}
-  .award .goldparts{font-size:13px;font-weight:600;color:#6b7390;text-align:right}
+  .award .lvpill{display:flex;align-items:center;gap:8px;align-self:stretch;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:3px 10px 3px 3px;box-shadow:0 4px 0 var(--ink),0 8px 16px rgba(0,0,0,.25)}
+  .award .lvbadge{flex:none;background:var(--ink);color:#fff;border-radius:999px;padding:3px 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-size:15px;line-height:1.1}
+  .award .lvpill .xpbar{flex:1;min-width:0}
+  .award .awline{font-family:"Luckiest Guy",Impact,sans-serif;font-size:20px;line-height:1.1;color:#ff7a00;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .award .awline.levelup{color:#7dff8a}
   /* Kompakte Karten und Button-Zeilen lassen beide Canvas-Statistikzeilen frei, auch mit gedrehten Aktionen. */
   @media (max-width:600px){
     :is(#gameover,#online-end).hasawards{padding-bottom:4px;gap:14px}
     :is(#gameover,#online-end).hasawards .awards{gap:8px}
-    .award{padding:1px 12px;gap:1px;border-radius:14px;box-shadow:0 4px 0 var(--ink),0 8px 16px rgba(0,0,0,.25)}
-    .award .row{font-size:12px}
-    .award .row,.award .xpline{line-height:1}
-    .award .plus{font-size:16px}
-    .award .goldparts{font-size:12px;line-height:1.2}
+    .award{gap:3px}
+    .award .awtotals{gap:12px}
+    .award .plus{font-size:26px}
+    .award .lvpill{padding:2px 8px 2px 2px;box-shadow:0 3px 0 var(--ink),0 6px 12px rgba(0,0,0,.25)}
+    .award .lvbadge{font-size:13px;padding:2px 8px}
+    .award .awline{font-size:16px}
     :is(#gameover,#online-end).hasawards .plist button{line-height:1}
     /* Zwei Karten nebeneinander: die Stapelhöhe wächst nicht mit der zweiten Karte */
     :is(#gameover,#online-end).twoawards .awards{flex-direction:row;gap:6px;width:min(420px,96vw)}
-    :is(#gameover,#online-end).twoawards .award{flex:1 1 0;min-width:0;padding:1px 8px}
-    :is(#gameover,#online-end).twoawards .award .plus{font-size:14px}
-    :is(#gameover,#online-end).twoawards .award .xpline>span:last-child{display:none}
+    :is(#gameover,#online-end).twoawards .award{flex:1 1 0;min-width:0}
+    :is(#gameover,#online-end).twoawards .award .awtotals{gap:6px}
+    :is(#gameover,#online-end).twoawards .award .plus{font-size:17px}
+    :is(#gameover,#online-end).twoawards .award .awline{font-size:13px}
   }
-  .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid;color:var(--ink)}
+  .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
   .award .lvnum b{grid-area:1/1;display:inline-block}
   .award .lvnum .old{opacity:0}
 

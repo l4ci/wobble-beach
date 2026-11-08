@@ -840,11 +840,14 @@ describe('297 win-streak reward multiplier', () => {
     expect(S.stats[p.id]).toEqual(f);
   });
 
-  it('shows streak, separate multiplier and the extra amounts on the reward card, and nothing extra for win 1', () => {
-    setLang('en'); mk(); play(0); const first = cardHtml(S.lastAwards[0]!, levelSegments(S.lastAwards[0]!.xpBefore, S.lastAwards[0]!.xpAfter));
-    expect(first).toContain('Streak ×1'); expect(first).toContain('×1.0'); expect(first).not.toContain('Streak bonus');
-    play(0); const second = cardHtml(S.lastAwards[0]!, levelSegments(S.lastAwards[0]!.xpBefore, S.lastAwards[0]!.xpAfter));
-    expect(second).toContain('Streak ×2'); expect(second).toContain('×1.2'); expect(second).toContain('+22 XP'); expect(second).toContain('+6 gold'); setLang('de');
+  it('keeps the streak count in the award but the reward card shows no multiplier or bonus lines (#581)', () => {
+    setLang('en'); mk(); play(0); const award = () => S.lastAwards[0]!;
+    const card = () => cardHtml(award(), levelSegments(award().xpBefore, award().xpAfter));
+    expect(award().streakCount).toBe(1); expect(card()).not.toMatch(/Streak bonus|×1\.|Rewards/);
+    play(0);
+    expect(award().streakCount).toBe(2); expect(award().streakExtraXp).toBe(22); expect(award().streakExtraGold).toBe(6);
+    expect(card()).not.toMatch(/Streak bonus|×1\.|Rewards/);
+    expect(card()).toMatch(/Streak ×2|Level up!/); setLang('de');
   });
 });
 

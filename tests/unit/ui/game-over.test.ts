@@ -47,20 +47,33 @@ describe('awardCards (#73 AC-5)', () => {
   });
 });
 
-describe('cardHtml: gold composition (#432)', () => {
+describe('cardHtml: slim reward block (#581)', () => {
   afterEach(() => setLang('de'));
-  it.each(['de', 'en'] as const)('shows winner and loser parts in %s', lang => {
+  const base = { name: 'Anna', xp: 110, gold: 45, xpBefore: 0, xpAfter: 110, goldPoints: 15, goldSets: 5, goldGame: 10, goldFactor: 1.5 };
+  const lines = (html: string) => html.match(/class="awline[^"]*"/g) ?? [];
+  it.each(['de', 'en'] as const)('shows XP, gold and the level pill, no calculation text, in %s', lang => {
     setLang(lang);
-    const a = { name: 'Anna', xp: 110, gold: 45, xpBefore: 0, xpAfter: 110, goldPoints: 15, goldSets: 5, goldGame: 10, goldFactor: 1.5 };
-    const winner = cardHtml(a, levelSegments(0, 110));
-    expect(winner).toContain(lang === 'de' ? '15 Punkte · 5 Satz · 10 Sieg · × 1.5' : '15 points · 5 set · 10 win · × 1.5');
-    expect(winner).not.toMatch(/Serienbonus|series bonus/);
-    const loser = cardHtml({ ...a, gold: 10, goldPoints: 10, goldSets: 0, goldGame: 0, goldFactor: 1 }, levelSegments(0, 110));
-    expect(loser).toContain(`<div class="goldparts">10 ${lang === 'de' ? 'Punkte' : 'points'}</div>`);
-    expect(loser).not.toContain('×');
+    const html = cardHtml({ ...base, streakCount: 3, streakTenths: 12, streakExtraXp: 5, streakExtraGold: 6 }, levelSegments(110, 130));
+    expect(html).toContain('+110 XP');
+    expect(html).toContain(lang === 'de' ? '+45 Gold' : '+45 gold');
+    expect(html).toMatch(/class="lvpill"[^]*class="xpbar"/);
+    expect(html).toContain('role="group"');
+    for (const gone of ['goldparts', 'streakbonus', 'streakm', 'xpline', 'Punkte', 'points', '×1.2', '× 1.5', 'Siegesbonus', 'Streak bonus', 'to go', 'noch']) expect(html, gone).not.toContain(gone);
   });
-  it('omits empty composition for a zero-point loss', () => {
-    expect(cardHtml({ name: 'Zero', xp: 40, gold: 0, goldPoints: 0, goldSets: 0, goldGame: 0, goldFactor: 1, xpBefore: 0, xpAfter: 40 }, levelSegments(0, 40))).not.toContain('goldparts');
+  it('shows one streak line when a streak is active and none otherwise', () => {
+    setLang('en');
+    expect(lines(cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30)))).toEqual(['class="awline streak"']);
+    expect(cardHtml({ ...base, streakCount: 4 }, levelSegments(0, 30))).toContain('Streak ×4');
+    expect(lines(cardHtml(base, levelSegments(0, 30)))).toEqual([]);
+  });
+  it('a level-up shows only "Level up!", also when a streak is active', () => {
+    setLang('en');
+    const up = cardHtml({ ...base, xpBefore: 0, xpAfter: 5000, streakCount: 4 }, levelSegments(0, 5000));
+    expect(lines(up)).toEqual(['class="awline levelup"']);
+    expect(up).toContain('Level up!');
+    expect(up).not.toContain('Streak');
+    setLang('de');
+    expect(cardHtml({ ...base, xpAfter: 5000 }, levelSegments(0, 5000))).toContain('Level-Up!');
   });
 });
 

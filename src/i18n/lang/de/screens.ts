@@ -246,15 +246,9 @@ export const deScreens = {
   'screens.go.exit': 'Exit',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} Gold',
-  'screens.go.goldPoints': '{n} Punkte',
-  'screens.go.goldSets': '{n} Satz',
-  'screens.go.goldGame': '{n} Sieg',
-  'screens.go.goldFactor': '× {f}',
   'screens.go.streak': 'Siegesserie ×{n}',
-  'screens.go.streakMult': 'Belohnung ×{m}',
-  'screens.go.streakBonus': 'Siegesbonus (enthalten): +{xp} XP · +{gold} Gold',
   'screens.go.lv': 'LV',
-  'screens.go.left': 'noch <b>{left}</b> bis LV {next}',
+  'screens.go.levelUp': 'Level-Up!',
 
   // ----- Meldungen -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',

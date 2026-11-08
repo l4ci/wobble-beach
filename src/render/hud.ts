@@ -9,7 +9,7 @@ import type { Rng } from '../sim/rng';
 import type { MatchState } from '../sim/types';
 import type { Streak } from '../config/types';
 import { drawFittedLabel, inkText, uiK } from './text';
-import { hudMetrics, type HudMetrics } from './hud-layout';
+import { hudMetrics, type HudMetrics, type HudSize } from './hud-layout';
 import type { View } from './view';
 
 export interface HudRules {
@@ -23,7 +23,7 @@ export interface HudScene {
   hudObstruction?: { x: number; y: number; right: number; bottom: number };
   view: View; match: MatchState; rules: HudRules; hud: HudState; names: [string, string]; /** Spielerlevel je Seite; null = Gast oder Bot. */ levels: [number | null, number | null]; /** Ländercode je Seite; null = Gast oder Bot (neutrale Flagge). */ countries: [string | null, string | null]; /** Lokale Fortschrittssicht (false im Purist-Modus): blendet das Level aus. */ showLevel: boolean; /** Wiedergabe: Aufzeichnungen tragen keine Profile, das Gast-Verbergen (#467) gilt nur live; #283-Verhalten bleibt. */ replay?: boolean; streak: Streak | undefined; rng: Rng;
   /** Desktop mit Maus: Score und Namen kompakter (#280). Fehlt der Wert, gilt die volle Größe (mobil). */
-  compactDesktop?: boolean;
+  hudSize?: HudSize;
 }
 
 /** HUD-Beschriftung je Seite: `🇩🇪 Name (Lv 4)` für Menschen, `🤖 Name (Schwer)` für Bots (Namen unverändert). */
@@ -39,11 +39,11 @@ export function hudLabels(names: [string, string], levels: [number | null, numbe
 }
 
 /** Y der Hinweiszeile: fester Abstand unter dem belegten Namensblock (einzeilig 80, zweizeilig weiter unten). */
-export function reasonY(labelH: number, m: HudMetrics = hudMetrics(false)): number { return m.nameY + labelH + m.reasonGap; }
+export function reasonY(labelH: number, m: HudMetrics = hudMetrics('full')): number { return m.nameY + labelH + m.reasonGap; }
 
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { view, match, rules, hud, names, rng } = s;
-  const result = s.resultMatch ?? match, m = hudMetrics(s.compactDesktop);
+  const result = s.resultMatch ?? match, m = hudMetrics(s.hudSize);
   const { ball, blobs } = match;
   const { stats } = result;
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
