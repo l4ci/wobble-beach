@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.10.0 — 2026-11-08
+
+Profile and account merge into one Spieler overlay with a Konto tab, stats get their own screen, and every overlay closes with the same button.
+
+### New
+
+- **One player overlay.** Profile and account are two tabs, Profil and Konto, under the same pill header. Close works from either tab through one rule set. `/profile/account` is the tab's route; `/account` stays as an alias for e-mail links and bookmarks. Without an account service the tab row is hidden and the profile looks as before.
+- **Konto tab rebuilt.** One identity line, one status line and at most one action per state, picked by a single selector. Pending confirmation comes first, then account status, then save status. Candidate cards appear only when there is a choice, backups are a sub-view with their own Back, and the guest-save link needs a session plus a held guest save. The status line is one live region that announces only when its text changes.
+- **Stats screen.** Stats and achievements leave the profile and open as their own screen with a yellow title and two chips. Close returns to wherever it was opened from, and the profile with its pending edits stays open underneath.
+- **Account state on the profile pill.** The pill shows a check when signed in and a dot when not, and its accessible name carries the state. The dock button that duplicated this is gone, and the account nudge bubble now hangs above the pill on every layout.
+- **Deletion as a link and a box.** Profile and account deletion share one pattern: a red text link that expands to a box with one sentence, Cancel and a countdown on the go button. Targets are 44 px high, and the box opens by itself when a deletion e-mail link arrives.
+- **Signed-in e-mail.** `GET /account` and `POST /account/confirm` return the account e-mail, so the Konto tab can show which account is signed in. A client that meets an older API during a deploy treats the missing field as optional.
+- **Copyable room link.** The online room link drops the `#/play/online` hash and sits in a read-only field with a copy button.
+
+### Changed
+
+- Only the button that leaves an overlay says "Close". Buttons that step back inside an overlay keep "Back": Stats to profile, and Settings opened from the pause list. Closing the profile still saves and toasts when a field changed.
+- The pause headline is yellow like other highlights, and the "Esc = Resume" hint is gone; Esc still resumes.
+- Unhashed public files (og-image, favicons, touch icon) get `Cache-Control: max-age=86400, must-revalidate` on the edge Caddy. Reload the Caddy config on deploy.
+- Removed i18n keys: the per-state `account.*` status texts and `account.save.*` labels the old Konto overlay used, the profile `save`, `saveClose`, `close` and `pick` keys, and `account.dock.*` (now `account.pill.*`).
+
+### Fixed
+
+- Escape dismisses the account nudge and focus returns to the pill.
+- The Konto tab no longer shows up to five action buttons at once.
+
+### Design records
+
+- Mockups under `docs/design/`: the profile-and-account merge (#475), and the on/off switch and tab atoms (#532) for a later release.
+
+## Stats
+50 commits, 160 files changed, +2261 −662 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.9.0...v0.10.0
+
 ## v0.9.0 — 2026-11-07
 
 Colours become wardrobe cosmetics, Custom rules reach bot matches and pay out, and the in-match toolbar shrinks to a burger.
