@@ -162,3 +162,18 @@ describe('account nudge timestamp', () => {
     expect(decodeSettings(encodeSettings(settings), D)).toHaveProperty('accountNudgeLastShown', 1793880000000);
   });
 });
+
+describe('newsRead', () => {
+  it('defaults to an empty list and survives old data', () => {
+    expect(D.newsRead).toEqual([]);
+    expect(dec({ level: 1 }).newsRead).toEqual([]);
+  });
+  it('round-trips ids and drops invalid entries, duplicates and overflow', () => {
+    expect(decodeSettings(encodeSettings({ ...D, newsRead: ['a', 'b'] }), D).newsRead).toEqual(['a', 'b']);
+    expect(dec({ newsRead: ['a', 3, null, '', 'a', 'x'.repeat(100), 'b'] }).newsRead).toEqual(['a', 'b']);
+    expect(dec({ newsRead: 'a' }).newsRead).toEqual([]);
+    const many = Array.from({ length: 400 }, (_, i) => `id${i}`);
+    expect(dec({ newsRead: many }).newsRead).toEqual(many.slice(-200));
+  });
+});
+

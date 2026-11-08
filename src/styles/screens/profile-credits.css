@@ -118,3 +118,17 @@
     #m-inventory .inv-cats{padding-bottom:3px}
     #m-inventory .inv-buybar{padding-bottom:max(8px,env(safe-area-inset-bottom))}
   }
+  /* News overlay (#509): leave pill top-left, article, older/newer row. */
+  .news-top{position:sticky;top:0;z-index:2;background:#fff;padding:16px 0 8px}
+  .news-top .btn{font-size:16px;padding:8px 18px;min-height:44px}
+  .news-article{padding:4px 0 8px}
+  .news-date{margin:0 0 6px;font-size:13px;font-weight:600;color:#6b7390;letter-spacing:.06em}
+  .news-article h2{margin:0 0 10px;font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:34px;line-height:1.05;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);text-wrap:balance}
+  .news-article h2:focus{outline:none}
+  .news-body{font-size:16px;line-height:1.55;color:var(--ink);overflow-wrap:anywhere}
+  .news-body p,.news-body ul,.news-body ol{margin:0 0 10px}
+  .news-body h3,.news-body h4{margin:14px 0 4px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6b7390}
+  .news-body ul,.news-body ol{padding-left:1.3em}
+  .news-body a{color:#0b63c5;font-weight:600}
+  .news-nav{align-items:center;justify-content:space-between}
+  .news-pos{font-size:14px;font-weight:600;color:#6b7390;font-variant-numeric:tabular-nums}

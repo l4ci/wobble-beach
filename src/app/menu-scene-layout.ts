@@ -45,9 +45,10 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       const animations = root.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity);
       const clocks = animations.map(a => a.currentTime);
       animations.forEach(a => { a.currentTime = Number(a.effect!.getComputedTiming().endTime); });
-      const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink'].flatMap(selector => {
+      const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink', '.news-panel', '.news-icon'].flatMap(selector => {
         const el = element(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`);
-        return el ? [rect(el, m)] : [];
+        const r = el && rect(el, m);
+        return r && r.right > r.left && r.bottom > r.top ? [r] : [];   // the panel or the icon is display:none on the other layout
       });
       animations.forEach((a, i) => { a.currentTime = clocks[i]; });
       const placement = homeBallPlacement(m.width, m.height, blobX, obstacles);

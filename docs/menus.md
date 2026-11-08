@@ -23,3 +23,9 @@ Unter dem Logo steht pro Seitenbesuch ein zufälliger Spruch. Beim Wechsel zwisc
 Das Zahnrad oben rechts öffnet die Einstellungen aus Hauptmenü, Spielauswahl, Match- und Turniervorbereitung, Spielplan und Online-Raum. Zurück oder Escape stellt dieselbe Ansicht wieder her; Entwürfe, Raum und Turnier bleiben erhalten. Während eines Matches öffnet es zuerst die normale Pause. Zurück führt in das Pausenmenü; erst „Fortsetzen“ setzt das Spiel fort. Online laufen Pausenfristen und das Pausenkonto während der Einstellungen weiter. Startet der Raum währenddessen, bleibt der Editor geöffnet und das neue Match wird regulär pausiert.
 
 Im pausierten lokalen Zweispieler- oder Turniermatch lässt sich das Eingabegerät für jeden Teilnehmer einzeln wählen. Bereits exklusiv belegte Geräte sind gesperrt. Die Wahl gilt für die Match-Plätze; gespeicherte Profilpräferenzen bleiben erhalten.
+
+## News
+
+Links unter dem Logo zeigt das Hauptmenü die drei neuesten Meldungen (Titel, Datum, Auszug). Ein Klick öffnet den Artikel als Overlay mit „Schließen“ oben links sowie „Älter“ und „Neuer“ unten; die Adresse lautet `#/news/<id>`. Auf Telefonen und niedrigen Querformat-Ansichten (Breite bis 700 px oder Höhe bis 500 px) ersetzt ein rundes News-Symbol oben links die Liste. Die Zahl am Symbol zählt Meldungen der letzten 7 Tage, die auf diesem Gerät noch nicht geöffnet wurden; der Lesestand liegt in den lokalen Einstellungen (`newsRead`) und wird nicht synchronisiert.
+
+Die Meldungen stehen als statischer Inhalt in `src/data/news.ts` (Deutsch und Englisch, Text im Markdown-Teilsatz aus `src/ui/markdown.ts`). Neue Meldungen entstehen im [Release-Ablauf](release.md) aus dem Changelog.
