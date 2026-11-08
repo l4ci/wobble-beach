@@ -41,3 +41,11 @@ it('keeps Custom at 1.25 distinct from regular Turbo', () => {
   s.mode = '2p'; s.custom = { ...s.custom, on: true, sets: 3, speed: 1.25 };
   expect(matchOverview(app)).toMatchObject({ maxSets: 3, speedFactor: 1.25, custom: true });
 });
+it('shows the Custom rules and the bot difficulty in a local Custom bot match', () => {
+  const app = fixture(), s = app.session;
+  s.mode = 'bot'; s.level = 2; s.playerNames = ['Human', 'Draft']; s.turbo = true; s.setsMode = 1;
+  s.botIdentities[1] = { name: 'Actual Robot', skin: { id: 'bumps', parts: [] } };
+  s.custom = { ...s.custom, on: true, sets: 5, speed: 0.75 };
+  expect(matchOverview(app)).toMatchObject({ maxSets: 5, speedFactor: 0.75, custom: true,
+    participants: [{ name: 'Human', difficulty: null }, { name: 'Actual Robot', difficulty: 2 }] });
+});

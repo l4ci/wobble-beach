@@ -13,6 +13,12 @@ async function startBotMatch(page: Page) {
   await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
 }
+/*
+ * Browser projects (playwright.config.ts): @desktop tests run on the desktop and webkit projects,
+ * @mobile on mobile and webkit-mobile. Only the in-match burger also runs on mobile: it overlays the
+ * court, where a narrow viewport is the case that could hide it. The menu, pause-list and Settings
+ * flows are pointer and keyboard flows and run on desktop only.
+ */
 const menuName = (page: Page, name: string) => page.locator('#menubtn').and(page.getByRole('button', { name }));
 
 test.use({ locale: 'en-US' });

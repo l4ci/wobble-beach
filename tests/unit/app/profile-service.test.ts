@@ -327,6 +327,35 @@ describe('online statistics count the played rules, not the local settings', () 
     S.custom.on = false; S.mode = 'bot';
   });
 
+  it('513 a local Custom bot match ignores a stale Turbo choice for the per-point gold cap, like online', () => {
+    const mine = createProfile({ name: 'Stale', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const paidPoints = (turbo: boolean) => {
+      S.mode = 'bot'; S.level = 1; S.turbo = turbo; S.coopProf = [mine.id, null];
+      S.custom = { ...CUSTOM_DEFAULT, on: true, points: 15, sets: 1 };
+      S.match.score = [15, 0]; S.match.sets = [1, 0]; S.match.setScores = [[15, 0]];
+      S.lastAwards = [null, null]; S.matchIdentity++;
+      recordProfileGame(0, { ...ST, smashes: [0, 0] });
+      return S.lastAwards[0]!.goldPoints;   // the streak bonus of the second match would mask a gold difference
+    };
+    const standard = paidPoints(false), stale = paidPoints(true);
+    expect([standard, stale]).toEqual([15, 15]);
+    S.custom.on = false; S.turbo = false; S.mode = 'bot';
+  });
+
+  it('513 a local Custom bot win pays gold and XP by the Custom target of 5, whatever the draft Turbo says', async () => {
+    const mine = createProfile({ name: 'CustomBot', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = 'bot'; S.level = 1; S.turbo = true; S.coopProf = [mine.id, null];
+    S.custom = { ...CUSTOM_DEFAULT, on: true, sets: 3, points: 5 };
+    Object.assign(S.stats[mine.id], { xp: 99, gold: 111 });
+    S.match.score = [5, 0]; S.match.sets = [2, 0]; S.match.setScores = [[5, 0], [5, 0]];
+    S.lastAwards = [null, null];
+    recordProfileGame(0, ST);
+    // 10 points * 2 + 40 game + 40 win + 2 smashes * 2 = 104 xp; 10 points + 2 sets * 1 + 10 win = 22 gold (as the online Custom test).
+    expect(S.lastAwards[0]).toMatchObject({ xp: 104, gold: 22, goldPoints: 10, goldSets: 2 });
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 203, gold: 133, wins: 1, turboWins: 0 });
+    S.custom.on = false; S.turbo = false; S.mode = 'bot';
+  });
+
   it('a turbo best-of-three win with local turbo off and setsMode 1 counts as turbo and bo3, not as a shutout; the loser gets neither', async () => {
     const mine = createProfile({ name: 'Mine', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
     S.profile = mine;
