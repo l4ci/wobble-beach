@@ -1,0 +1,157 @@
+import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { AccountView } from '../../../src/ui/context';
+import { cur, collection, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
+import { click } from '../acts';
+import { t, type TextKey } from '../../../src/i18n';
+
+const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
+const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
+const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
+const NOTE = 'View fixture: the real profile screen shows its Konto tab for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
+const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/context.ts', symbol: 'AccountView / AccountSaveView' }];
+const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.'];
+
+interface KontoOptions extends ServiceOptions { /** Open the backup list after mounting, as a click on its status link does. */ backups?: boolean }
+
+/** The Konto tab lives inside the production profile card, so markup and CSS are the shipped ones. */
+async function mountKonto(fixture: FixtureContext, options: KontoOptions): Promise<void> {
+  const [{ mountProfile }, svc] = await Promise.all([import('../../../src/ui/screens/profile'), serviceModel(fixture, { profile: true, ...options })]);
+  const profile = mountProfile(cardRoot(), svc.ctx);
+  svc.ctx.router.register(profile.def, profile.el);
+  profile.show('step1', 'account');
+  setCurrent({ ...svc, render: () => profile.render() });
+  if (options.backups) click('#pf-account [data-link="backups"]');
+}
+const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.assign(cur().accountView, patch); cur().render(); };
+const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
+const account = (id: string, title: string, description: string, options: KontoOptions, states: string[], expectations: StateExpectation[]): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-profile'], states, expectations, obligations: kontoObligations,
+  capabilities: 'Real profile + Konto tab factories; email validity is the native input behavior; no network.', mount: fixture => mountKonto(fixture, options),
+});
+
+const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
+const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'] as const;
+const SAVE_STATUSES = ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
+/** The status line the Konto model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */
+const SAVE_TEXT: Record<(typeof SAVE_STATUSES)[number], TextKey> = {
+  disabled: 'account.status.disabled', 'signed-out': 'account.status.synced', choose: 'account.status.choose', conflict: 'account.status.choose', ready: 'account.status.synced',
+  pending: 'account.status.synced', paused: 'account.status.paused', 'device-bound': 'account.status.device-bound', 'rate-limited': 'account.status.saveRateLimited',
+  error: 'account.status.saveError', 'local-error': 'account.status.local-error',
+};
+const EMAIL = 'ada@example.test';
+const PLAYER = { accountId: 'acct-7', isAdmin: false, email: EMAIL, csrfToken: 'fixture' };
+const DELETE_TEXT: Record<(typeof DELETE_STATUSES)[number], TextKey> = {
+  idle: 'account.delete.text', sent: 'account.delete.sentText', error: 'account.delete.error', unavailable: 'account.delete.unavailable', 'rate-limited': 'account.delete.rate-limited', deleted: 'account.delete.deleted',
+};
+
+const accountCases: LibraryCase[] = [
+  account('account-status', 'Konto · every AccountView status', 'Each status line of the signed-out Konto tab, selected by changing the controlled view; idle is the guest line.', { account: 'signed-out' },
+    [...VIEW_STATUSES], VIEW_STATUSES.map((status): StateExpectation => ({
+      state: status, selector: '#account-status', text: key(status === 'idle' ? 'account.status.guest' : `account.status.${status}` as TextKey),
+      act: setView({ status, busy: false }),
+    }))),
+  account('account-session', 'Konto · identity and invalid-link retry', 'Guest, player, admin, service disabled and the invalid-link retry form.', { account: 'signed-out' },
+    ['anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'], [
+      { state: 'anonymous', selector: '#account-identity', text: key('account.identity.guest'), act: setView({ session: null, status: 'signed-out', enabled: true }) },
+      { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
+      { state: 'admin', selector: '#account-identity', text: () => t('account.identity.signedIn', { email: EMAIL }) + t('account.identity.adminSuffix'), act: setView({ session: { ...PLAYER, isAdmin: true }, status: 'idle' }) },
+      { state: 'disabled', selector: '#account-email:disabled', act: setView({ session: null, enabled: false, status: 'unavailable' }) },
+      { state: 'invalid-link-form', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ session: PLAYER, enabled: true, status: 'invalid-link' }) },
+    ]),
+  account('account-form', 'Konto · e-mail form modes', 'KontoModel.form: send for a guest, resend after a request, hidden once signed in.', { account: 'signed-out' },
+    ['send', 'resend', 'hidden'], [
+      { state: 'send', selector: '#account-form:not([hidden]) #account-send', text: key('account.send') },
+      { state: 'resend', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ status: 'sent' }) },
+      { state: 'hidden', selector: '#account-form[hidden]', act: setView({ session: PLAYER, status: 'idle' }) },
+    ]),
+  account('account-confirmation', 'Konto · pending confirmation', 'A link was opened: the status line offers the explicit confirm action; reading the session never consumes the link.',
+    { account: 'signed-out', accountView: { pendingConfirmation: true } }, ['pending-confirmation'], [
+      { state: 'pending-confirmation', selector: '#account-status [data-action="confirm"]', text: key('account.action.confirm') },
+      { state: 'pending-confirmation', selector: '#account-status', text: key('account.status.pending') },
+    ]),
+  account('account-busy', 'Konto · busy', 'A request is in flight: the form, logout and status actions are disabled.',
+    { account: 'signed-out', accountView: { busy: true } }, ['busy'], [{ state: 'busy', selector: '#account-send:disabled' }, { state: 'busy', selector: '#account-email:disabled' }, { state: 'busy', selector: '#account-logout:disabled' }]),
+  account('account-deletion', 'Konto · deletion box stages', 'AccountDeleteModel stages: request (red link), sent, final confirmation, error, deleted; busy lock and hidden for a signed-out card.',
+    { account: 'signed-in' }, ['request', 'sent', 'final', 'error', 'deleted', 'busy', 'hidden-signed-out'], [
+      { state: 'request', selector: '#account-del:not([hidden]):not(:disabled)', absent: '#account-del-box:not([hidden])' },
+      { state: 'sent', selector: '#account-del-text', text: key('account.delete.sentText'), act: setView({ deletionStatus: 'sent' }) },
+      { state: 'sent', selector: '#account-del-cancel', text: key('account.delete.hide'), absent: '#account-del-go:not([hidden])' },
+      { state: 'final', selector: '#account-del-go:not([hidden]):not(:disabled)', text: key('account.delete.final'), act: setView({ deletionStatus: 'idle', pendingDeletion: true }) },
+      { state: 'final', selector: '#account-del-text', text: key('account.delete.finalText') },
+      { state: 'error', selector: '#account-del-text', text: key('account.delete.error'), act: setView({ pendingDeletion: false, deletionStatus: 'error' }) },
+      { state: 'error', selector: '#account-del-go:not([hidden])', text: key('account.delete.request') },
+      { state: 'deleted', selector: '#account-del-text', text: key('account.delete.deleted'), act: setView({ deletionStatus: 'deleted' }) },
+      { state: 'deleted', selector: '#account-del-cancel[hidden]' },
+      { state: 'busy', selector: '#account-del-go:disabled', act: setView({ busy: true, deletionStatus: 'idle', pendingDeletion: true }) },
+      { state: 'hidden-signed-out', selector: '#account-deletion[hidden]', act: setView({ busy: false, pendingDeletion: false, session: null, deletionStatus: 'idle', status: 'signed-out' }) },
+    ]),
+  account('account-deletion-status', 'Konto · deletion status', 'Every deletionStatus text inside the deletion box.', { account: 'signed-in' },
+    [...DELETE_STATUSES], DELETE_STATUSES.map((status): StateExpectation => ({
+      state: status, selector: '#account-del-text', text: key(DELETE_TEXT[status]), act: setView({ deletionStatus: status }),
+    }))),
+  account('account-save-status', 'Konto · cloud save status', 'Every AccountSaveView status line; device-bound, disabled and the failure states expose their one action, ready offers the backups link.', { account: 'signed-in' },
+    [...SAVE_STATUSES], SAVE_STATUSES.flatMap((status): StateExpectation[] => [
+      { state: status, selector: '#account-status', text: key(SAVE_TEXT[status]), act: setSaves({ status }) },
+      ...(status === 'device-bound' ? [{ state: status, selector: '#account-status [data-action="connect"]', text: key('account.action.connect') }] : []),
+      ...(status === 'disabled' ? [{ state: status, selector: '#account-status [data-action="reactivate"]', text: key('account.action.reactivate') }] : []),
+      ...(status === 'paused' ? [{ state: status, selector: '#account-status [data-action="refresh"]', text: key('account.action.refresh') }] : []),
+      ...(status === 'ready' ? [{ state: status, selector: '#account-status button.link[data-link="backups"]', text: key('account.link.backups') }] : []),
+    ])),
+  account('account-guest-held', 'Konto · original guest save held back', 'A signed-in player whose guest save is held can play it again explicitly.',
+    { account: 'signed-in', saves: { status: 'ready', guestHeld: true } }, ['guest-held'], [
+      { state: 'guest-held', selector: '#account-guest-link:not([hidden]) button[data-link="guest"]', text: key('account.link.guest') },
+    ]),
+  account('account-save-choose', 'Konto · cloud save conflict', 'Local, device and account candidates plus another tab\'s local save, each with its summary and choose action.',
+    { account: 'signed-in', saves: { status: 'conflict', candidates: [
+      { source: 'local', collection: collection('Ada', 12) }, { source: 'device', collection: collection('Bo', 30) },
+      { source: 'account', collection: collection('Cy', 7) }, { source: 'local', localId: 'tab-2', collection: collection('Di', 2) },
+    ] } }, ['local', 'device', 'account', 'other-tab'], [
+      { state: 'local', selector: '#account-use-local[data-source="local"]' }, { state: 'device', selector: '#account-use-device' },
+      { state: 'account', selector: '#account-use-account' }, { state: 'other-tab', selector: '[data-local-id="tab-2"]' },
+    ]),
+  account('account-save-snapshots', 'Konto · backups sub-view', 'The status link opens the backup list (server snapshots with localized generated titles and a restore action); Back returns to the main view.',
+    { account: 'signed-in', backups: true, saves: { status: 'ready', snapshots: [
+      { id: 's1', name: 'local before revision 3', revision: 3, collection: collection('Ada', 12) },
+      { id: 's2', name: 'Weekend', revision: 2, collection: collection('Ada', 5) },
+    ] } }, ['snapshots-listed', 'generated-title', 'back-to-main'], [
+      { state: 'snapshots-listed', selector: '[data-snapshot-id="s2"] [data-restore-id]' },
+      { state: 'generated-title', selector: '[data-snapshot-id="s1"] b', text: () => t('account.save.beforeRevision', { source: t('account.save.source.local'), revision: 3 }) },
+      { state: 'back-to-main', selector: '#account-backups[hidden]', act: () => click('#account-backups-back') },
+    ]),
+];
+
+// ---------------------------------------------------------------- Admin
+const adminSources = [src('admin.ts', 'mountAdmin / adminFigures', '#m-admin'), { file: 'src/ui/context.ts', symbol: 'AdminView' }];
+async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
+  const [{ mountAdmin }, svc] = await Promise.all([import('../../../src/ui/screens/admin'), serviceModel(fixture, options)]);
+  const handle = mountAdmin(cardRoot(), svc.ctx, () => svc.emit('admin.back'));
+  svc.ctx.router.register(handle.def, handle.el);
+  svc.ctx.router.show('m-admin');
+  handle.render();
+  setCurrent({ ...svc, render: () => handle.render() });
+}
+const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
+const adminCase = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[]): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: adminSources, owners: ['m-admin'], states, expectations,
+  obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
+  capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}),
+});
+const adminCases: LibraryCase[] = [
+  adminCase('admin-status', 'Admin · every AdminView status', 'idle, loading (busy figures), ready, error and denied (role loss).', ['idle', 'loading', 'ready', 'error', 'denied'], [
+    { state: 'idle', selector: '#admin-status', text: key('admin.idle'), act: setAdmin({ allowed: true, status: 'idle', stats: null }) },
+    { state: 'loading', selector: '#admin-figures[aria-busy="true"]', act: setAdmin({ allowed: true, status: 'loading' }) },
+    { state: 'loading', selector: '#admin-refresh:disabled' },
+    { state: 'ready', selector: '#admin-status:empty', act: setAdmin({ allowed: true, status: 'ready', stats: demoStatsAdmin() }) },
+    { state: 'error', selector: '#admin-status', text: key('admin.error'), act: setAdmin({ allowed: true, status: 'error' }) },
+    { state: 'denied', selector: '#admin-status', text: key('admin.denied'), act: setAdmin({ allowed: false }) },
+  ]),
+  adminCase('admin-figures', 'Admin · aggregates', 'Accounts, devices, storage and rooms sections; an unknown storage value renders as unavailable.', ['accounts', 'devices', 'storage', 'rooms', 'unavailable-value'], [
+    { state: 'accounts', selector: '#admin-figures section:nth-child(1) h3', text: key('admin.accounts') },
+    { state: 'devices', selector: '#admin-figures section:nth-child(2) h3', text: key('admin.devices') },
+    { state: 'storage', selector: '#admin-figures section:nth-child(3) h3', text: key('admin.storage') },
+    { state: 'rooms', selector: '#admin-figures section:nth-child(4) h3', text: key('admin.rooms') },
+    { state: 'unavailable-value', selector: '#admin-figures section:nth-child(3) div:first-child dd', text: key('admin.unavailable') },
+  ]),
+];
+
+export const accountAdmin: LibraryCase[] = [...accountCases, ...adminCases];

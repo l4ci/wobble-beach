@@ -1,0 +1,103 @@
+import type { LibraryCase, SourceRef, StateExpectation } from '../types';
+import type { ReplayDoc, ReplayVerdict } from '../../../src/storage/replay-codec';
+import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
+import { click, fastConfirm, wait } from '../acts';
+import { replayFixture } from '../../../tests/support/replay-fixture';
+import { t, type TextKey } from '../../../src/i18n';
+
+const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
+const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
+const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
+const menuRoot = (): HTMLElement => document.getElementById('menu')!;
+const NOTE = 'View fixture: valid in-memory replay documents; list, delete, open and share are controlled ports whose actions are captured as events. Playback itself is a controlled view, not a re-simulation.';
+
+/** Three real, valid ReplayDocs differing only in id and age; verdicts are assigned by id so the list shows each outcome. */
+function docs(count = 3): ReplayDoc[] {
+  const { doc } = replayFixture(240);
+  const marks = [{ tick: 60, side: 0 as const, score: [1, 0] as [number, number] }, { tick: 150, side: 1 as const, score: [1, 1] as [number, number] }];
+  return ['r-ok', 'r-checksum', 'r-invalid'].slice(0, count).map((id, i) => ({ ...doc, id, createdAt: doc.createdAt - i * 3_600_000, marks, names: [['Sunny', 'Ocean'], ['Ada', 'Bo'], ['Cy', 'Di']][i] as [string, string] }));
+}
+const VERDICTS: Record<string, ReplayVerdict> = { 'r-ok': 'ok', 'r-checksum': 'checksum', 'r-invalid': 'invalid' };
+
+async function mountReplays(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
+  const [{ mountReplays }, svc] = await Promise.all([import('../../../src/ui/screens/replays'), serviceModel(fixture, options)]);
+  const handle = mountReplays(cardRoot(), svc.ctx);
+  svc.ctx.router.register(handle.def, handle.el);
+  svc.ctx.router.show('m-replays');
+  handle.render();
+  setCurrent({ ...svc, render: () => handle.render() });
+}
+const sources = [src('replays.ts', 'mountReplays / replayList', '#replays-list'), { file: 'src/storage/replay-codec.ts', symbol: 'ReplayVerdict' }];
+const listCase = (id: string, title: string, description: string, options: ServiceOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${NOTE}`, sources, owners: ['m-replays'], states, expectations,
+  obligations: ['Account-synced replay lists and server-side sharing are not exercised.', ...obligations],
+  capabilities: 'Real replays factory; no network, clipboard or download.', mount: fixture => mountReplays(fixture, options),
+});
+const flag = (patch: { refused?: boolean; offline?: boolean }) => (): void => { Object.assign(cur().flags, patch); cur().render(); };
+
+const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', state: string, text: TextKey, extra: string): LibraryCase => listCase(id, `Replays · share ${state}`, `Share outcome: ${extra}`,
+  { docs: docs(1), verdicts: VERDICTS, replayFlags: { share: mode } }, [state], [{ state, selector: '#toast.show', text: key(text), act: async () => { click('[data-replay-share]'); await wait(150); } }],
+  ['A successful copy toast is unreachable by design: the fixture denies the real clipboard, so the production share handler reports the failure.']);
+
+const replayCases: LibraryCase[] = [
+  listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, ['empty'], [{ state: 'empty', selector: '#replays-list p' }]),
+  listCase('replays-list', 'Replays · list, notices and delete confirmation', 'Playable entries with open, share and a delete that arms a countdown.', { docs: docs(2), verdicts: VERDICTS },
+    ['playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'], [
+      { state: 'playable', selector: '[data-replay-open]:not(:disabled)' },
+      { state: 'offline-notice', selector: '#replays-offline:not([hidden])', act: flag({ offline: true }) },
+      { state: 'refused-notice', selector: '#replays-notice:not([hidden])', act: flag({ refused: true }) },
+      { state: 'delete-armed', selector: '#rp-del-0-go:disabled:not([hidden])', act: () => click('#rp-del-0') },
+      { state: 'delete-ready', selector: '#rp-del-0-go:not(:disabled):not([hidden])', act: async () => { click('#rp-del-0-cancel'); await fastConfirm('#rp-del-0'); } },
+      { state: 'delete-cancelled', selector: '#rp-del-0:not([hidden])', absent: '#rp-del-0-go:not([hidden])', act: () => click('#rp-del-0-cancel') },
+    ], ['The five second delete countdown is fast-forwarded 50x only while a state is verified; t4.spec.ts exercises the real timer.']),
+  listCase('replays-verdict', 'Replays · verdicts', 'Re-simulation verdicts ok, checksum (sim changed) and invalid: unplayable entries get a notice and disabled open/share.', { docs: docs(3), verdicts: VERDICTS },
+    ['ok', 'checksum', 'invalid'], [
+      { state: 'ok', selector: '#replays-list article:nth-child(1):not([data-unplayable])' },
+      { state: 'checksum', selector: '#replays-list article:nth-child(2)[data-unplayable] [data-replay-open]:disabled' },
+      { state: 'invalid', selector: '#replays-list article:nth-child(3)[data-unplayable] [data-replay-share]:disabled' },
+    ]),
+  shareCase('replays-share-denied', 'ok', 'clipboard-denied', 'screens.replays.shareFailed', 'the link resolves but the real clipboard is denied by the frame, so the production handler shows the failure toast.'),
+  shareCase('replays-share-too-large', 'too-large', 'too-large', 'screens.replays.tooLarge', 'the server answers 413.'),
+  shareCase('replays-share-try-later', 'try-later', 'try-later', 'screens.replays.tryLater', 'the server answers 429.'),
+];
+
+// ---------------------------------------------------------------- Viewer
+interface ViewerView { tick: number; length: number; playing: boolean; loading: boolean; doc: ReplayDoc | null }
+const viewerCase: LibraryCase = {
+  id: 'replay-viewer', title: 'Replay viewer · transport, marks and seek', group: 'Screens',
+  description: `Real viewer controls over a controlled playback view: timeline pointer and keyboard seek, point marks, play/pause and loading. ${NOTE}`,
+  sources: [src('replay-viewer.ts', 'mountReplayViewer', '#m-replay-viewer')], owners: ['m-replay-viewer'],
+  states: ['paused', 'playing', 'loading', 'seeked', 'marks'],
+  obligations: ['The replayed canvas scene behind the controls is not part of this frame.', 'A real re-simulation seek is covered by the existing replay-viewer visual spec, not by this view fixture.'],
+  capabilities: 'Real viewer factory; playback port updates tick locally.',
+  expectations: [
+    { state: 'paused', selector: '#replay-toggle[aria-pressed="false"]' },
+    { state: 'playing', selector: '#replay-toggle[aria-pressed="true"]', act: () => click('#replay-toggle') },
+    { state: 'loading', selector: '#replay-loading:not([hidden])', act: () => viewer().patch({ loading: true }) },
+    { state: 'loading', selector: '#replay-toggle:disabled' },
+    { state: 'seeked', selector: '#replay-time', text: '0:15 / 1:00', act: () => viewer().patch({ loading: false, tick: 900 }) },
+    { state: 'marks', selector: '#replay-marks .replay-mark[data-side="1"]' },
+  ],
+  async mount(fixture) {
+    const [{ mountReplayViewer }, svc] = await Promise.all([import('../../../src/ui/screens/replay-viewer'), serviceModel(fixture, { docs: docs(1) })]);
+    const view: ViewerView = { tick: 0, length: 3600, playing: false, loading: false, doc: docs(1)[0] };
+    const clamp = (tick: number) => Math.max(0, Math.min(view.length, Math.round(tick)));
+    let render = (): void => {};
+    svc.ctx.replayViewer = {
+      get view() { return view; },
+      toggle: () => { view.playing = !view.playing; svc.emit('replay.toggle'); }, pause: () => { view.playing = false; },
+      seek: tick => { view.tick = clamp(tick); svc.emit('replay.seek', view.tick); }, step: n => { view.tick = clamp(view.tick + n); svc.emit('replay.step', n); },
+      close: () => svc.emit('replay.close'),
+    };
+    const handle = mountReplayViewer(menuRoot(), svc.ctx);
+    render = () => handle.render();
+    svc.ctx.router.register(handle.def, handle.el);
+    svc.ctx.router.show('m-replay-viewer');
+    handle.render();
+    viewerApi = { patch: patch => { Object.assign(view, patch); render(); } };
+  },
+};
+let viewerApi: { patch(patch: Partial<ViewerView>): void } | null = null;
+const viewer = () => { if (!viewerApi) throw new Error('Replay viewer is not mounted'); return viewerApi; };
+
+export const replays: LibraryCase[] = [...replayCases, viewerCase];

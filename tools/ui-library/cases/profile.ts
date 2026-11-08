@@ -1,0 +1,131 @@
+import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
+import { click, fastConfirm } from '../acts';
+import { t } from '../../../src/i18n';
+import { COLOR_PRICES, FREE_COLORS, COLOR_NAMES } from '../../../src/data/colors';
+import { screenModel, type ScreenOptions } from '../screen-fixture';
+
+const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
+const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
+const NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
+
+// ---------------------------------------------------------------- Profile
+async function mountProfileScreen(fixture: FixtureContext, tab: 'settings' | 'account', options: ScreenOptions = {}): Promise<void> {
+  const [{ mountProfile }, model] = await Promise.all([import('../../../src/ui/screens/profile'), screenModel(fixture, { profile: true, ...options })]);
+  const profile = mountProfile(cardRoot(), model.ctx);
+  model.ctx.router.register(profile.def, profile.el);
+  profile.show('step1', tab);
+}
+const profileMeta = { group: 'Screens', owners: ['m-profile'], capabilities: 'Real profile factory, chips, tabs and confirm helper; the profile lives in the fixture session.' } as const;
+const profileSources = [src('profile.ts', 'mountProfile / setProfileTab', '#m-profile [data-sec]'), { file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm' }];
+const profileObligations = ['The setup, tournament and paused origins of the profile screen and the floating profile widget are not shown here.'];
+
+/** Runs the five-second delete countdown fast, so `ready` is reached without a five second load. */
+const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
+
+export const profile: LibraryCase[] = [
+  {
+    ...profileMeta, id: 'profile-settings', title: 'Profile · settings', description: `Name, colour and country editing with the stats button and the delete link. Without the account service there is no tab row. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+    states: ['settings', 'tabs-hidden', 'delete-group', 'stats-button'], expectations: [
+      { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name' }, { state: 'tabs-hidden', selector: '#pf-tabs[hidden]' },
+      { state: 'delete-group', selector: '#pf-delgrp:not([style*="display: none"]) #pf-del' },
+      { state: 'stats-button', selector: '#pf-statsgrp:not([style*="display: none"]) #pf-stats-open', text: () => t('screens.profile.statsAch') },
+    ], mount: fixture => mountProfileScreen(fixture, 'settings'),
+  },
+  {
+    ...profileMeta, id: 'profile-tabs', title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the stats button and the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
+    states: ['tabs-visible', 'settings', 'account'], expectations: [
+      { state: 'tabs-visible', selector: '#pf-tabs:not([hidden]) #pf-tab-settings.on' },
+      { state: 'tabs-visible', selector: '#pf-tabs #pf-tab-account', text: () => t('account.title') },
+      { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name', absent: '.sect[data-sec="account"]:not([hidden])' },
+      { state: 'account', selector: '.sect[data-sec="account"]:not([hidden]) #account-identity', act: () => click('#pf-tab-account') },
+      { state: 'account', selector: '#pf-tab-account.on', absent: '#pf-delgrp:not([style*="display: none"])' },
+    ], mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-out' }),
+  },
+  {
+    ...profileMeta, id: 'profile-purist', title: 'Profile · Purist', description: `Purist drops the level header and shortens the stats button (no achievements). ${NOTE}`, sources: profileSources, obligations: profileObligations,
+    states: ['no-level-head', 'stats-button-without-achievements'], expectations: [
+      { state: 'no-level-head', selector: '#pf-head[style*="display: none"]' },
+      { state: 'stats-button-without-achievements', selector: '#pf-stats-open', text: () => t('screens.profile.tabStats') },
+    ], mount: fixture => mountProfileScreen(fixture, 'settings', { purist: true }),
+  },
+  {
+    ...profileMeta, id: 'profile-delete-confirm', title: 'Profile · delete confirmation', sources: profileSources, obligations: [...profileObligations, 'The real five second countdown is exercised by t3.spec.ts; state verification fast-forwards the interval 50x.'],
+    description: `Destructive confirmation (dangerLink): idle link, armed box (final button disabled), ready (countdown over) and cancelled. ${NOTE}`,
+    states: ['idle', 'armed', 'ready', 'cancelled'], expectations: [
+      { state: 'idle', selector: '#pf-del.dz:not([hidden])', absent: '#pf-del-box:not([hidden])' },
+      { state: 'armed', selector: '#pf-del-box:not([hidden]) #pf-del-go:disabled', act: () => click('#pf-del') },
+      { state: 'armed', selector: '#pf-del-box:not([hidden]) #pf-del-cancel' },
+      { state: 'ready', selector: '#pf-del-box:not([hidden]) #pf-del-go:not(:disabled)', act: async () => { click('#pf-del-cancel'); await fastCountdown(); } },
+      { state: 'cancelled', selector: '#pf-del:not([hidden])', absent: '#pf-del-box:not([hidden])', act: () => click('#pf-del-cancel') },
+    ], mount: fixture => mountProfileScreen(fixture, 'settings'),
+  },
+];
+
+// ---------------------------------------------------------------- Wardrobe
+const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }];
+const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile.' } as const;
+async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions): Promise<void> {
+  const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, ...options })]);
+  const inventory = mountInventory(cardRoot(), model.ctx);
+  model.ctx.router.register(inventory.def, inventory.el);
+  inventory.show();
+}
+const OWNED = ['bumps', 'plain', 'cap', 'cap:rot', 'headband', 'sunglasses', 'ball:white'] as const;
+const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
+const wardrobe: LibraryCase[] = [
+  {
+    ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). ${NOTE}`,
+    states: ['owned', 'equipped', 'back-above-grid'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
+    expectations: [
+      { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
+      { state: 'back-above-grid', selector: '#m-inventory > #inv-back.back.btn', absent: '#m-inventory .actions' },
+    ],
+    mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
+  },
+  {
+    ...invMeta, id: 'wardrobe-preview-purchase', title: 'Wardrobe · preview, buy bar, cancel', description: `Locked tile previews on the figure and opens the buy bar; affordable versus unaffordable price; cancel returns focus to the tile (PR484). ${NOTE}`,
+    states: ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
+    obligations: ['The preview itself appears on the menu figure outside this frame.', 'The PR484/PR486 gold and focus behaviour is not compared with the running game yet (parity run).'],
+    expectations: [
+      { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
+      { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
+      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); click('#inv-cats [data-cat="headShape"]'); click(firstLocked); } },
+      { state: 'purchase-confirm', selector: '#inv-buybar:not([hidden])' },
+      { state: 'cancel', selector: '#inv-buybar[hidden]', act: () => click('#inv-no') },
+      { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },
+    ],
+    async mount(fixture) {
+      // Between the cheapest locked part and a head shape, so one is affordable and the other is not, whatever the current prices are.
+      const { itemById } = await import('../../../src/data/items');
+      const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
+      await mountWardrobe(fixture, { inventory: ['bumps'], gold });
+    },
+  },
+  {
+    ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One category chip per item slot plus balls. ${NOTE}`,
+    states: ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
+    expectations: (['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
+    mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
+  },
+  {
+    ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category: the five free colours are owned from the start, every other colour is a locked tile with its gold price (COLOR_PRICES). ${NOTE}`,
+    states: COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)), obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
+    expectations: COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
+      ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"] .inv-lock` }
+      : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock`, text: `🔒 ${COLOR_PRICES[name]}` }),
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
+  },
+  {
+    group: 'Screens', owners: ['m-shop'], id: 'shop-hidden', title: 'Shop · hidden in navigation', description: `The existing shop card stays catalogued although the dock button is hidden (#243). ${NOTE}`,
+    sources: [src('shop.ts', 'mountShop', '#shop-grid'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }], states: ['shop'], obligations: ['Shop redesign is out of scope; this is the current factory.'],
+    capabilities: 'Real shop factory.', expectations: [{ state: 'shop', selector: '#m-shop #shop-grid .shopitem button[data-buy]' }],
+    async mount(fixture) {
+      const [{ mountShop }, model] = await Promise.all([import('../../../src/ui/screens/shop'), screenModel(fixture, { profile: true, gold: 120 })]);
+      const shop = mountShop(cardRoot(), model.ctx);
+      model.ctx.router.register(shop.def, shop.el);
+      shop.open();
+    },
+  },
+];
+
+export const profileCases: LibraryCase[] = [...profile, ...wardrobe];

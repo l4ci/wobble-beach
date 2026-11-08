@@ -1,0 +1,382 @@
+import type { CaseDecl, Obligation } from './types';
+
+/**
+ * Snapshot of the live registries the catalog enumerates (colours, balls, items, item slots, countries,
+ * achievements, input devices). Node scripts cannot import src/ (extensionless specifiers), so the
+ * snapshot is committed here and tests/unit/ui-library/t3-contract.test.ts compares every list with the
+ * live registry: adding or removing a member fails that test until this file and the registry cases follow.
+ * ITEMS is built by flatMap/spread, so its full list is only available at runtime; that is why it lives here.
+ */
+export const COLORS: readonly string[] = ['Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß', 'Hellblau', 'Mint', 'Rosa', 'Koralle', 'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz'];
+export const BALLS: readonly string[] = ['ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather', 'ball:sunset', 'ball:football', 'ball:basketball', 'ball:tennis', 'ball:watermelon', 'ball:rainbow', 'ball:earth', 'ball:smiley', 'ball:donut', 'ball:logo'];
+export const HAIR_TINTS: readonly string[] = ['schwarz', 'blond', 'rot', 'grau', 'blau', 'rosa'];
+export const ITEMS: readonly string[] = ['bumps', 'plain', 'spiky', 'roundeyes', 'roundeyes:blau', 'roundeyes:grün', 'roundeyes:braun', 'roundeyes:lila', 'cateyes', 'cateyes:blau', 'cateyes:grün', 'cateyes:braun', 'cateyes:lila', 'buttoneyes', 'buttoneyes:blau', 'buttoneyes:grün', 'buttoneyes:braun', 'buttoneyes:lila', 'sleepyeyes', 'sleepyeyes:blau', 'sleepyeyes:grün', 'sleepyeyes:braun', 'sleepyeyes:lila', 'cyclops', 'cyclops:blau', 'cyclops:grün', 'cyclops:braun', 'cyclops:lila', 'sunglasses', 'sunglasses:gelb', 'sunglasses:weiß', 'sunglasses:rosa', 'cap', 'cap:rot', 'cap:gelb', 'cap:lila', 'headband', 'headband:rot', 'headband:gelb', 'headband:lila', 'napoleon', 'napoleon:rot', 'napoleon:blau', 'napoleon:weiß', 'crown', 'crown:weiß', 'crown:rosa', 'pirate', 'pirate:rot', 'pirate:blau', 'pirate:lila', 'bikehelmet', 'bikehelmet:rot', 'bikehelmet:gelb', 'bikehelmet:lila', 'soldierhelmet', 'soldierhelmet:grau', 'soldierhelmet:braun', 'wizard', 'wizard:blau', 'wizard:rot', 'wizard:gelb', 'shorthair', 'shorthair:schwarz', 'shorthair:blond', 'shorthair:rot', 'shorthair:grau', 'shorthair:blau', 'shorthair:rosa', 'sidepart', 'sidepart:schwarz', 'sidepart:blond', 'sidepart:rot', 'sidepart:grau', 'sidepart:blau', 'sidepart:rosa', 'curls', 'curls:schwarz', 'curls:blond', 'curls:rot', 'curls:grau', 'curls:blau', 'curls:rosa', 'mohawk', 'mohawk:schwarz', 'mohawk:blond', 'mohawk:rot', 'mohawk:grau', 'mohawk:blau', 'mohawk:rosa', 'longhair', 'longhair:schwarz', 'longhair:blond', 'longhair:rot', 'longhair:grau', 'longhair:blau', 'longhair:rosa', 'bun', 'bun:schwarz', 'bun:blond', 'bun:rot', 'bun:grau', 'bun:blau', 'bun:rosa', 'pompadour', 'pompadour:schwarz', 'pompadour:blond', 'pompadour:rot', 'pompadour:grau', 'pompadour:blau', 'pompadour:rosa', 'walrus', 'walrus:schwarz', 'walrus:blond', 'walrus:rot', 'walrus:grau', 'walrus:blau', 'walrus:rosa', 'handlebar', 'handlebar:schwarz', 'handlebar:blond', 'handlebar:rot', 'handlebar:grau', 'handlebar:blau', 'handlebar:rosa', 'pencil', 'pencil:schwarz', 'pencil:blond', 'pencil:rot', 'pencil:grau', 'pencil:blau', 'pencil:rosa', 'chevron', 'chevron:schwarz', 'chevron:blond', 'chevron:rot', 'chevron:grau', 'chevron:blau', 'chevron:rosa', 'fumanchu', 'fumanchu:schwarz', 'fumanchu:blond', 'fumanchu:rot', 'fumanchu:grau', 'fumanchu:blau', 'fumanchu:rosa', 'lipstick', 'lipstick:rosa', 'lipstick:lila', 'lipstick:schwarz', 'lipstick:braun', 'biggrin', 'biggrin:rosa', 'biggrin:lila', 'biggrin:schwarz', 'biggrin:braun', 'lei', 'lei:rot', 'lei:gelb', 'lei:lila', 'goldchain', 'goldchain:silber', 'goldchain:roségold', 'piratebelt', 'piratebelt:blau', 'piratebelt:lila', 'piratebelt:gelb', 'tutu', 'tutu:weiß', 'tutu:lila', 'overalls', 'overalls:grün', 'overalls:braun', 'vampirecape', 'vampirecape:rot', 'vampirecape:lila', 'leatherbelt', 'leatherbelt:schwarz', 'leatherbelt:braun', 'nerdglasses', 'nerdglasses:rot', 'nerdglasses:blau', 'nerdglasses:grün', 'monocle', 'monocle:silber', 'monocle:roségold', 'scarf', 'scarf:rot', 'scarf:blau', 'scarf:grün', 'bandana', 'bandana:rot', 'bandana:gelb', 'bandana:grün', 'spacesuit', 'spacesuit:blau', 'spacesuit:gelb', 'jumpsuit', 'jumpsuit:lila', 'jumpsuit:rot'];
+export const SLOTS: readonly string[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
+export const COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
+export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touches', 'smashes', 'smashgame', 'rally', 'streak', 'bothard', 'shutouts', 'comebacks', 'turbo', 'bo3', 'clean', 'tours', 'invites', 'sun', 'turtle', 'fish', 'post', 'deadball', 'owl', 'zero', 'credits', 'time', 'screensaver'];
+/** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced wardrobe tile. */
+export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
+export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
+
+
+const U = 'src/ui/screens/', C = 'src/ui/components/';
+const chip = `${C}chips.ts`, tip = `${C}help-tip.ts`;
+/** One reviewed occurrence: candidate id (relative to its file) -> family -> required states -> cases that show them. */
+const at = (file: string, id: string, family: string, states: readonly string[], cases: readonly string[]): Obligation =>
+  ({ key: `${file}#${id}`, family, states, cases });
+const tipCase = (member: string, state: string): Obligation => at(tip, `state:TipEvent.${member}`, 'help-tip event', [state], ['help-tip']);
+/** Registry members map one-to-one onto the same-named state of their registry case. */
+const members = (file: string, ids: readonly string[], names: readonly string[], family: string, kase: string): Obligation[] =>
+  names.flatMap(name => ids.map(id => at(file, id.replace('*', name), family, [name], [kase])));
+
+
+const same = (file: string, domain: string, names: readonly string[], family: string, kase: string): Obligation[] => names.map(n => at(file, `state:${domain}.${n}`, family, [n], [kase]));
+/** Chrome occurrences: pause, tournament overlay, in-match chrome, dialogs and the canvas backdrops. */
+function t5(): Obligation[] {
+  const P = `${U}pause.ts`, O = `${U}tournament-overlay.ts`, G = `${U}game-over.ts`, DAYS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
+  const SEASONS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'], FACES = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
+  const nav = `${C}navigation-leave.ts`;
+  return [
+    at(P, 'screen:m-pause', 'pause screen', ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'], ['pause-overview']),
+    at(P, 'control:button#p-resume', 'primary button', ['resume'], ['pause-actions']),
+    at(P, 'control:button#p-settings', 'button', ['settings'], ['pause-actions']),
+    at(P, 'control:button#p-main', 'leave button', ['give-up', 'leave', 'end-game', 'online-leave'], ['pause-actions', 'pause-online']),
+    at(O, 'screen:tour', 'tournament overlay', ['title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'input-conflict', 'finished', 'podium', 'stats-box', 'losers-bracket', 'grand-final'],
+      ['tournament-running', 'tournament-conflict', 'tournament-finished', 'tournament-double']),
+    at(O, 'control:button#t-abort', 'back button', ['abort', 'to-menu'], ['tournament-running', 'tournament-finished']),
+    at(O, 'control:button#t-go', 'primary button', ['start', 'start-disabled', 'again'], ['tournament-running', 'tournament-conflict', 'tournament-finished']),
+    at(`${U}tilt-hud.ts`, 'control:button#tiltperm', 'permission prompt', ['permission-visible', 'hidden', 'granted-hidden'], ['tilt-hud']),
+    at(G, 'control:create:button@render', 'game over button', ['bot', '2p', 'tournament'], ['game-over-buttons']),
+    at('index.html', 'control:button#menubtn', 'menu button', ['menu', 'in-match', 'close', 'hidden'], ['menu-button']),
+    at(nav, 'control:button#navigation-stay', 'primary button', ['open', 'stay'], ['navigation-leave']),
+    at(nav, 'control:button#navigation-confirm-leave', 'button', ['open', 'leave'], ['navigation-leave']),
+    ...DAYS.flatMap(d => [at('src/data/daytime.ts', `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at('src/data/daytime.ts', `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
+    ...SEASONS.map(id => at('src/data/seasons.ts', `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons'])),
+    ...FACES.map(kind => at('src/storage/replay-codec.ts', `state:ReplayFace.kind.${kind}`, 'face expression', [kind], ['canvas-faces'])),
+  ];
+}
+
+/** Account, replay and online occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
+function account4(): Obligation[] {
+  const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
+  const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, X = 'src/ui/context.ts';
+  const saveChoose = ['account-save-choose'];
+  return [
+    at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button#account-logout', 'button', ['player', 'admin', 'busy'], ['account-session', 'account-busy']),
+    at(A, 'control:button[data-link=guest]', 'text link button', ['guest-held'], ['account-guest-held']),
+    at(A, 'control:button#account-backups-back', 'back button', ['back-to-main'], ['account-save-snapshots']),
+    at(A, 'control:button.btn', 'status action button', ['pending-confirmation', 'device-bound', 'disabled', 'paused'], ['account-confirmation', 'account-save-status']),
+    at(A, 'control:button.link', 'text link button', ['ready'], ['account-save-status']),
+    at(A, 'control:button#account-use-', 'cloud choice button', ['local', 'device', 'account', 'other-tab'], saveChoose),
+    at(A, 'control:button.btn@2', 'snapshot restore button', ['snapshots-listed'], ['account-save-snapshots']),
+    ...[['confirm', 'pending-confirmation', 'account-confirmation'], ['connect', 'device-bound', 'account-save-status'], ['reactivate', 'disabled', 'account-save-status'], ['refresh', 'paused', 'account-save-status']]
+      .map(([action, state, kase]) => at(A, `state:KontoAction.${action}`, 'status action', [state], [kase])),
+    ...same(A, 'KontoModel.form', ['hidden', 'send', 'resend'], 'e-mail form mode', 'account-form'),
+    ...same(A, 'AccountDeleteModel.stage', ['request', 'sent', 'final', 'deleted', 'error'], 'deletion stage', 'account-deletion'),
+    at(M, 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied'], ['admin-status']),
+    at(M, 'control:button#admin-refresh', 'button', ['ready', 'loading', 'denied'], ['admin-status']),
+    at(M, 'control:button#admin-back', 'back button', ['ready'], ['admin-status']),
+    at(R, 'screen:m-replays', 'replays screen', ['empty', 'playable'], ['replays-empty', 'replays-list']),
+    at(R, 'control:button#m-replays-back', 'back button', ['empty'], ['replays-empty']),
+    at(R, 'control:button.btn', 'replay open button', ['playable', 'ok', 'checksum', 'invalid'], ['replays-list', 'replays-verdict']),
+    at(R, 'control:button.btn@2', 'replay share button', ['ok', 'checksum', 'invalid', 'clipboard-denied', 'too-large', 'try-later'], ['replays-verdict', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
+    at(R, 'control:button.btn@3', 'replay delete button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
+    at(R, 'control:button.btn@4', 'replay delete cancel button', ['delete-armed', 'delete-cancelled'], ['replays-list']),
+    at(R, 'control:button.btn@5', 'replay delete confirm button', ['delete-armed', 'delete-ready'], ['replays-list']),
+    at(V, 'screen:m-replay-viewer', 'replay viewer', ['paused', 'playing'], ['replay-viewer']),
+    at(V, 'control:button#replay-backward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
+    at(V, 'control:button#replay-toggle', 'transport button', ['paused', 'playing', 'loading'], ['replay-viewer']),
+    at(V, 'control:button#replay-forward', 'transport button', ['paused', 'loading', 'seeked'], ['replay-viewer']),
+    at(V, 'control:button#replay-close', 'back button', ['paused'], ['replay-viewer']),
+    at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:button#ol-back', 'back button', ['default'], ['online-lobby']),
+    at(L, 'control:button#ol-quick', 'primary button', ['default'], ['online-lobby']),
+    at(L, 'control:button.chip', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:button.chip@2', 'rules chip', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:button#ol-create', 'primary button', ['default', 'custom-rules'], ['online-lobby']),
+    at(L, 'control:input#ol-code', 'code field', ['join-disabled', 'join-ready'], ['online-lobby']),
+    at(L, 'control:button#ol-join', 'primary button', ['join-disabled', 'join-ready'], ['online-lobby']),
+    at(S, 'screen:m-online-status', 'online status', ['idle', 'waiting', 'connecting', 'found', 'failed'], ['online-status-phases']),
+    at(S, 'control:button#os-back', 'back button', ['waiting'], ['online-status-phases']),
+    at(S, 'control:button#os-start', 'primary button', ['found-host', 'found-guest'], ['online-status-views']),
+    at(S, 'control:button#os-share', 'primary button', ['quick-alternatives', 'host-waiting'], ['online-status-views']),
+    at(S, 'control:button#os-bot', 'primary button', ['quick-alternatives'], ['online-status-views']),
+    at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
+    at(P, 'control:button#op-end', 'overlay button', ['can-end'], ['online-pause-remote']),
+    at(Q, 'control:button#oq-play', 'overlay button', ['found'], ['online-quick-bar']),
+    at(Q, 'control:button#oq-cancel', 'overlay button', ['searching', 'found'], ['online-quick-bar']),
+    at(E, 'control:button#oe-rematch', 'overlay button', ['rematch-available', 'rematch-requested', 'connection-lost'], ['online-end']),
+    at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
+    at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
+    ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
+    ...same(X, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
+    ...same(X, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
+    ...same(X, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
+    ...same(X, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
+    ...same(X, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+    ...same(X, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
+    ...same(X, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
+    ...same(X, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
+    ...same(X, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
+    ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
+  ];
+}
+
+const HOME = ['home-guest', 'home-profile'];
+const exclusion = (key: string, reason: string): Obligation => ({ key, states: [], cases: [], exclusion: { reason } });
+
+/**
+ * Reviewed source -> family occurrence -> state -> case mapping. Everything not listed here is a visible
+ * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
+ */
+export const obligations: readonly Obligation[] = [
+  // --- foundations and controls ---
+  at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
+  at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
+  at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
+  tipCase('hover-in', 'hover'), tipCase('hover-out', 'closed'), tipCase('click', 'sticky'),
+  tipCase('outside-click', 'outside-click'), tipCase('escape', 'escape'), tipCase('key-enter-space', 'keyboard-activate'),
+  at(`${C}tilt-sensitivity.ts`, 'control:create:input@mountTiltSensitivity', 'range field', ['tilt-permission'], ['settings-tilt-permission']),
+  at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
+
+  // --- Home (main-menu.ts) ---
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
+  at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
+  ...['bot', 'tournament', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
+  at(`${U}main-menu.ts`, 'control:button[data-quick=2p]', 'quick start', ['profile-guest', 'quick-2p-locked'], ['home-guest', 'home-two-player-locked']),
+  at(`${U}main-menu.ts`, 'control:button#m-credits1', 'text link button', ['profile-guest'], ['home-guest']),
+  at(`${U}main-menu.ts`, 'control:button#m-admin1', 'dock icon', ['admin-hidden', 'admin-visible'], ['home-guest', 'home-admin']),
+  at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden'], ['home-guest']),
+  at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-wardrobe', 'menu tile', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
+
+  // --- Mode select ---
+  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes'], ['mode-select']),
+  at(`${U}mode-select.ts`, 'control:button#m-sub-back', 'back button', ['all-modes'], ['mode-select']),
+  ...['bot', 'bots', 'tournament', 'online'].map(m => at(`${U}mode-select.ts`, `control:button[data-mode=${m}]`, 'mode card', [m], ['mode-select'])),
+  at(`${U}mode-select.ts`, 'control:button[data-mode=2p]', 'mode card', ['2p', '2p-locked'], ['mode-select', 'mode-select-two-player-locked']),
+
+  // --- Match setup ---
+  at(`${U}match-setup.ts`, 'screen:m-step2', 'setup screen', ['bot', 'bots', 'local-two', 'tournament-match', 'custom-rules'], ['setup-bot', 'setup-bots', 'setup-local-two', 'setup-tournament-match', 'setup-custom-rules']),
+  at(`${U}match-setup.ts`, 'control:button#m-back', 'back button', ['regular-rules'], ['setup-bot']),
+  ...[1, 2].flatMap(i => [
+    at(`${U}match-setup.ts`, `control:button#pf-edit${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
+    at(`${U}match-setup.ts`, `control:button#pf-detach${i}`, 'profile slot button', ['profile-slot'], ['setup-bot']),
+    at(`${U}match-setup.ts`, `control:input#n-name${i}`, 'name field', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
+    at(`${U}match-setup.ts`, `control:button#n-rnd${i}`, 'random-name button', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
+  ]),
+  at(`${U}match-setup.ts`, 'control:button#m-play', 'primary play button', ['regular-rules', 'input-free', 'play-disabled', 'paused-resume'], ['setup-bot', 'setup-local-two', 'setup-local-two-conflict', 'setup-paused']),
+  exclusion(`${U}match-setup.ts#control:button#m-main`, 'Always `hidden` in the markup and no source ever unhides it; only its click handler exists, so it renders nothing.'),
+  exclusion(`${U}match-setup.ts#control:button#m-resume`, 'Always `hidden` in the markup and no source ever unhides it; paused resume is the primary #m-play button.'),
+  at(`${C}input-selection.ts`, 'control:create:button@deviceSelectionChips', 'device chips', ['default'], ['onboarding']),
+  at(`${C}input-selection.ts`, 'control:create:button@inputSelectionChips', 'device chips', ['regular-rules', 'local-two'], ['setup-bot', 'setup-local-two']),
+  at(`${C}slot.ts`, 'control:create:input@renderSlot', 'slot name field', ['slots'], ['setup-local-two']),
+
+  // --- Tournament setup ---
+  at(`${U}tournament-setup.ts`, 'screen:m-tour', 'tournament setup screen', ['default', 'populated', 'long-names', 'setup-flow'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-back', 'back button', ['default'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:button#t-start', 'primary play button', ['default', 'populated'], ['tournament-setup']),
+  at(`${U}tournament-setup.ts`, 'control:create:button@renderTourSetup', 'player row button', ['populated'], ['tournament-setup']),
+
+  // --- Onboarding ---
+  at(`${U}onboarding.ts`, 'screen:m-onboard', 'onboarding screen', ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:input#ob-name', 'name field', ['default', 'editing-draft'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-rnd', 'random-name button', ['editing-draft'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:select#ob-country', 'country select', ['default'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:select#ob-lang', 'language select', ['default'], ['onboarding']),
+  at(`${U}onboarding.ts`, 'control:button#ob-go', 'primary button', ['default'], ['onboarding']),
+
+  // --- Profile ---
+  at(`${U}profile.ts`, 'screen:m-profile', 'profile screen', ['settings', 'account', 'tabs-visible', 'no-level-head'], ['profile-settings', 'profile-tabs', 'profile-purist']),
+  at(`${U}profile.ts`, 'control:button#pf-tab-settings', 'tab chip', ['tabs-visible', 'settings'], ['profile-tabs']),
+  at(`${U}profile.ts`, 'control:button#pf-tab-account', 'tab chip', ['tabs-visible', 'account'], ['profile-tabs']),
+  ...same(`${U}profile.ts`, 'ProfileTab', ['settings', 'account'], 'profile tab', 'profile-tabs'),
+  at(`${U}profile.ts`, 'control:input#pf-name', 'name field', ['settings'], ['profile-settings']),
+  at(`${U}profile.ts`, 'control:button#pf-rnd', 'random-name button', ['settings'], ['profile-settings']),
+  at(`${U}profile.ts`, 'control:select#pf-country', 'country select', ['settings'], ['profile-settings']),
+  at(`${U}profile.ts`, 'control:button#pf-stats-open', 'link button', ['stats-button', 'stats-button-without-achievements'], ['profile-settings', 'profile-purist']),
+  at(`${U}profile.ts`, 'control:button#pf-back', 'primary button', ['settings'], ['profile-settings']),
+
+  // --- Settings ---
+  at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
+  at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
+  at(`${U}settings.ts`, 'control:button#m-settings-back', 'back button', ['default', 'paused-participants'], ['settings-default', 'settings-paused-participants']),
+  at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
+
+  // --- Credits ---
+  at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
+  at(`${U}credits.ts`, 'control:button#m-credits-back', 'back button', ['default'], ['credits']),
+
+  // --- News (menu panel, icon, overlay) ---
+  at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge'], ['home-news']),
+  at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['news-panel'], ['home-news']),
+  at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default'], ['news']),
+  at(`${U}news.ts`, 'control:button#m-news-back', 'back button', ['default'], ['news']),
+  at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled'], ['news']),
+  at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['entry-hello-world'], ['news']),
+  at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
+
+  // --- Wardrobe and hidden shop ---
+  at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview'], ['wardrobe-owned', 'wardrobe-preview-purchase']),
+  at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
+  at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
+  at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
+  at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant swatch', ['owned'], ['wardrobe-owned']),
+  at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview'], ['wardrobe-owned', 'wardrobe-preview-purchase']),
+  at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['equipped'], ['wardrobe-owned']),
+  at(`${U}inventory.ts`, 'control:button.inv-cat', 'category chip', [...SLOTS, 'ball'], ['wardrobe-categories']),
+  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['shop'], ['shop-hidden']),
+  at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['shop'], ['shop-hidden']),
+  at(`${U}shop.ts`, 'control:button', 'shop tile', ['shop'], ['shop-hidden']),
+
+  // --- Registries: one state per member in the registry case ---
+  ...members('src/data/colors.ts', ['registry:COLORS.*', 'registry:PALETTES.*', 'state:ColorName.*'], COLORS, 'colour', 'registry-colors'),
+  ...members('src/config/balls.ts', ['registry:BALL_IDS.*'], BALLS, 'ball', 'registry-balls'),
+  ...members('src/data/countries.ts', ['registry:COUNTRY_FLAGS.*'], COUNTRIES, 'country', 'registry-countries'),
+  ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),
+  ...members('src/profile/input-selection.ts', ['registry:INPUT_ORDER.*'], DEVICES, 'input device', 'registry-devices'),
+  ...members('src/data/items.ts', ['registry:ITEM_SLOT_ORDER.*', 'state:ItemSlot.*'], SLOTS, 'item category', 'wardrobe-categories'),
+  // ITEMS/FREE_ITEMS are literal heads plus flatMap/spread producers: literals map by id, producers by the runtime-enumerated list.
+  ...['bumps', 'plain', 'spiky'].map(id => at('src/data/items.ts', `registry:ITEMS.${id}`, 'item', [id], ['registry-items'])),
+  at('src/data/items.ts', 'registry:ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
+  at('src/data/items.ts', 'registry:FREE_ITEMS.bumps', 'item', ['bumps'], ['registry-items']),
+  at('src/data/items.ts', 'registry:FREE_ITEMS.*computed', 'item producer', ['computed-producers'], ['registry-items']),
+  // Hair tint variants shared by hair and moustache items (colors.ts): shown as registry-items tint states.
+  ...['fill', 'edge'].map(k => at('src/data/colors.ts', `registry:HAIR_BASE.${k}`, 'hair tint', ['hair-tint:base'], ['registry-items'])),
+  ...HAIR_TINTS.map(tint => at('src/data/colors.ts', `registry:HAIR_TINTS.${tint}`, 'hair tint', [`hair-tint:${tint}`], ['registry-items'])),
+
+  // --- account, admin, replays, online ---
+  ...account4(),
+  ...t5(),
+  exclusion('src/ui/components/logo.ts#registry:SPIN.kick', 'Logo spin physics constant (kick impulse); changes motion speed only, no distinct visual state.'),
+  exclusion('src/ui/components/logo.ts#registry:SPIN.max', 'Logo spin physics constant (angular speed cap); changes motion speed only, no distinct visual state.'),
+  exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
+  // --- Phase A: reconciliation with the Konto tab, the stats screen and the danger link ---
+  at(`${U}stats.ts`, 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
+  at(`${U}stats.ts`, 'control:button[data-tab=stats]', 'tab chip', ['tabs-visible'], ['stats-stats']),
+  at(`${U}stats.ts`, 'control:button#st-tab-ach', 'tab chip', ['tabs-visible', 'achievements', 'no-achievements-tab'], ['stats-stats', 'stats-achievements', 'stats-purist']),
+  at(`${U}stats.ts`, 'control:button#st-back', 'primary button', ['from-menu', 'from-profile'], ['stats-origin']),
+  at(`${U}stats.ts`, 'state:StatsTab.stats', 'stats tab', ['stats'], ['stats-stats']),
+  at(`${U}stats.ts`, 'state:StatsTab.ach', 'stats tab', ['achievements'], ['stats-achievements']),
+  at(`${U}stats.ts`, 'state:StatsFrom.menu', 'stats origin', ['from-menu'], ['stats-origin']),
+  at(`${U}stats.ts`, 'state:StatsFrom.profile', 'stats origin', ['from-profile'], ['stats-origin']),
+  at(`${C}confirm.ts`, 'control:button~ ', 'danger link', ['link', 'cancelled'], ['feedback-danger-link']),
+  at(`${C}confirm.ts`, 'control:button~screens.common.cancel', 'danger cancel button', ['box-open', 'cancelled'], ['feedback-danger-link']),
+  at(`${C}confirm.ts`, 'control:button~ @2', 'danger final button', ['box-open', 'final-ready'], ['feedback-danger-link']),
+  at(`${U}online-status.ts`, 'control:input#os-url-box', 'readonly field', ['host-waiting'], ['online-status-views']),
+  at(`${U}online-status.ts`, 'control:button#os-copy', 'button', ['host-waiting'], ['online-status-views']),
+  at('src/ui/context.ts', 'state:SessionQuery.menuMode.start', 'menu mode', ['account-nudge-shown', 'regular-rules'], ['home-account-signed-out', 'setup-bot']),
+  at('src/ui/context.ts', 'state:SessionQuery.menuMode.pause', 'menu mode', ['paused-resume'], ['setup-paused']),
+  at('src/ui/labels.ts', 'registry:DEV_LABEL.wasd', 'device label', ['wasd'], ['registry-devices']),
+  at('src/ui/labels.ts', 'registry:DEV_LABEL.arrows', 'device label', ['arrows'], ['registry-devices']),
+  // Colour tiers are the locked/owned wardrobe tiles of the colour category.
+  ...COLORS.map(name => at('src/data/colors.ts', `registry:COLOR_PRICES.${name}`, 'colour tier', [FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`], ['wardrobe-colors'])),
+  ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
+  ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
+  ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
+  ...['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'].map(origin => exclusion(`src/ui/settings-return.ts#state:SettingsOriginScreen.${origin}`, 'Presentation origin stored in the Settings return target; it only decides which screen Back reopens. The Settings markup is identical for every origin.')),
+  ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
+  ...['5', '10', '15', '21', '25'].map(target => exclusion(`src/data/economy.ts#registry:SET_EXTRA_BY_TARGET.${target}`, 'Gold bonus per set target read by profile/economy.ts setExtraFor(); the UI renders only the computed award totals of the game-over screen, never this table.')),
+  exclusion('src/data/economy.ts#registry:BOT_FACTOR.*computed', 'Gold multiplier per bot level read by profile/economy.ts; the UI renders only the computed award totals of the game-over screen, never this table.'),
+  exclusion('src/ui/components/logo.ts#registry:SPIN.stop', 'Logo spin physics constant (rest threshold); changes motion speed only, no distinct visual state.'),
+];
+
+const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
+/**
+ * Node-readable mirror of the browser manifest's cases (case modules import browser-only code).
+ * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
+ */
+export const caseDecls: readonly CaseDecl[] = [
+  // foundations, controls and Settings
+  kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
+  kase('chips-colors', 'color', 'random', 'native-disabled'),
+  kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
+  kase('settings-default', 'default'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'),
+  kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),
+  kase('foundation-headings', 'page-title', 'display-head', 'section-label', 'credits-live'),
+  kase('foundation-text', 'row-label', 'body-paragraph'), kase('foundation-links', 'external-anchor', 'keyboard-focus'),
+  kase('foundation-buttons', 'primary', 'chip', 'native-disabled', 'aria-disabled'), kase('foundation-tabs', 'tab-on', 'tab-off'),
+  kase('foundation-icons', 'settings-cog', 'emoji-icon'), kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),
+  kase('foundation-selection', 'selected', 'unselected', 'locked-group'), kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
+  kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast'),
+  kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
+  kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
+  // home
+  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'),
+  kase('home-profile', 'profile-active', 'inventory-unlocked'),
+  kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
+  kase('home-two-player-locked', 'quick-2p-locked'), kase('home-admin', 'admin-visible'),
+  kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
+  kase('home-account-signed-in', 'account-signed-in'),
+  // mode select and setup
+  kase('mode-select', 'all-modes', 'bot', 'bots', '2p', 'tournament', 'online'), kase('mode-select-two-player-locked', '2p-locked'),
+  kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
+  kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
+  kase('setup-tournament-match', 'tournament-match'), kase('setup-custom-rules', 'custom-rules', 'locked-controls'),
+  kase('setup-paused', 'paused-resume'),
+  kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
+  kase('onboarding', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
+  // profile, credits, wardrobe, shop
+    kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
+  kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),
+  kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
+  kase('stats-origin', 'from-menu', 'from-profile'),
+  kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
+  kase('credits', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
+  kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid'),
+  kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
+  kase('wardrobe-categories', 'ball', ...SLOTS),
+  kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
+  kase('shop-hidden', 'shop'),
+  // account, admin, replays, online
+  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'),
+  kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
+  kase('account-form', 'send', 'resend', 'hidden'), kase('account-guest-held', 'guest-held'),
+  kase('account-confirmation', 'pending-confirmation'), kase('account-busy', 'busy'),
+  kase('account-deletion', 'request', 'sent', 'final', 'error', 'deleted', 'busy', 'hidden-signed-out'),
+  kase('account-deletion-status', 'idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'),
+  kase('account-save-status', 'disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'),
+  kase('account-save-choose', 'local', 'device', 'account', 'other-tab'), kase('account-save-snapshots', 'snapshots-listed', 'generated-title', 'back-to-main'),
+  kase('admin-status', 'idle', 'loading', 'ready', 'error', 'denied'), kase('admin-figures', 'accounts', 'devices', 'storage', 'rooms', 'unavailable-value'),
+  kase('replays-empty', 'empty'), kase('replays-list', 'playable', 'offline-notice', 'refused-notice', 'delete-armed', 'delete-ready', 'delete-cancelled'),
+  kase('replays-verdict', 'ok', 'checksum', 'invalid'), kase('replays-share-denied', 'clipboard-denied'),
+  kase('replays-share-too-large', 'too-large'), kase('replays-share-try-later', 'try-later'),
+  kase('replay-viewer', 'paused', 'playing', 'loading', 'seeked', 'marks'),
+  kase('online-lobby', 'default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'),
+  kase('online-status-phases', 'idle', 'waiting', 'connecting', 'found', 'failed'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'),
+  kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'found-host', 'found-guest'),
+  kase('online-match-phases', 'idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'),
+  kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
+  kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'),
+  kase('online-quick-bar', 'searching', 'found'),
+  // chrome, online AFK and canvas
+  kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
+  kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'settings'), kase('pause-online', 'online-leave'),
+  kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'),
+  kase('tournament-conflict', 'input-conflict', 'start-disabled'), kase('tournament-finished', 'finished', 'podium', 'stats-box', 'again', 'to-menu'),
+  kase('tournament-double', 'losers-bracket', 'grand-final'),
+  kase('tilt-hud', 'permission-visible', 'hidden', 'granted-hidden'),
+  kase('game-over-buttons', 'bot', '2p', 'tournament', 'hidden-bots', 'hidden-online', 'hidden-running'),
+  kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'progression-off', 'no-awards'),
+  kase('menu-button', 'menu', 'in-match', 'close', 'hidden'), kase('touch-sticks', 'sticks', 'jump-button'),
+  kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'off'),
+  kase('navigation-leave', 'open', 'stay', 'leave', 'closed'), kase('menu-brand', 'home', 'behind-card', 'hidden'),
+  kase('boot-error', 'alert'), kase('level-ring', 'empty', 'partial', 'large'),
+  kase('online-afk-warning', 'self', 'other', 'both', 'paused-owned', 'hidden'),
+  kase('online-end-afk', 'scored-win', 'scored-loss', 'unscored-untouched', 'unscored-simultaneous'),
+  kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse'),
+  kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
+  kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
+  kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
+  // registry selectors: one state per live member
+  kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
+  kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),
+];

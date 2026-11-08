@@ -1,0 +1,242 @@
+import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
+import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import { getLang, t } from '../../../src/i18n';
+import { NEWS } from '../../../src/data/news';
+
+const U = 'src/ui/screens/';
+const menuRoot = (): HTMLElement => document.getElementById('menu')!;
+const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
+const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `${U}${file}`, symbol, selector });
+const key = (target: EventTarget, name: string): void => { target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); };
+const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
+
+// ---------------------------------------------------------------- Home
+/** Day after the newest post: the unread window (7 days) is measured from here, not from the real clock, so the badge never ages out of the catalog. */
+const NEWS_CLOCK = Date.parse(`${NEWS[NEWS.length - 1].date}T12:00:00Z`) + 86_400_000;
+const newestHeadline = (): string => NEWS[NEWS.length - 1][getLang()].headline;
+async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<void> {
+  const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
+    import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
+  ]);
+  const menu = mountMainMenu(menuRoot(), model.ctx);
+  model.ctx.router.register(menu.def, menu.el);
+  model.ctx.router.show('m-step1');
+  if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
+  const now = Date.now;
+  if (newsClock) Date.now = () => NEWS_CLOCK;
+  try { menu.render(); } finally { Date.now = now; }
+}
+const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
+  sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .dock / .sub / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
+  owners: ['m-step1'], states, expectations,
+  obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
+  capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
+  mount: fixture => mountHome(fixture, options, newsClock),
+});
+
+const homeCases: LibraryCase[] = [
+  home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin docks hidden, no account state on the profile pill.', {},
+    ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'], [
+      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' }, { state: 'inventory-locked', selector: '#m-wardrobe.locked[aria-disabled="true"]' },
+      { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'admin-hidden', selector: '#m-admin1[hidden]' },
+      { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
+    ]),
+  home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked.', { profile: true },
+    ['profile-active', 'inventory-unlocked'], [
+      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' }, { state: 'inventory-unlocked', selector: '#m-wardrobe[aria-disabled="false"]' },
+    ]),
+  home('home-purist', 'Home · Purist', 'Purist hides inventory, replays and achievements docks and suppresses the signed-out account nudge.',
+    { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed'], [
+      { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'purist-dock-reduced', selector: '#m-wardrobe[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
+    ]),
+  home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) hides the local two-player quick start; the Play card shows the lock (#547).',
+    { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"][hidden]' }]),
+  home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
+    ['news-panel', 'news-icon-badge'], [
+      { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
+      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="hello-world"]', text: newestHeadline },
+      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '1' },
+    ], true),
+  home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
+    { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
+  home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
+    { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [
+      { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
+      { state: 'account-nudge-dismissed', selector: '#m-account-nudge[hidden]', act: () => key(document.body, 'x') },
+    ]),
+  home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
+    ['account-signed-in'], [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
+];
+
+// ---------------------------------------------------------------- Mode select
+async function mountModes(fixture: FixtureContext, options: ScreenOptions): Promise<void> {
+  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), screenModel(fixture, options)]);
+  const modes = mountModeSelect(menuRoot(), model.ctx);
+  model.ctx.router.register(modes.def, modes.el);
+  model.ctx.router.show('m-sub');
+  modes.render();
+}
+const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
+const modeCases: LibraryCase[] = [
+  {
+    id: 'mode-select', title: 'Mode select · all cards', group: 'Screens', description: `Every mode card with its painted players. Click emits mode.pick. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'bot', 'bots', '2p', 'tournament', 'online'],
+    obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; compact and portrait geometry is selectable via the viewport control.'],
+    capabilities: 'Real mode-select factory; cards paint with the production blob renderer.',
+    expectations: [
+      { state: 'all-modes', selector: '#m-sub .cards' },
+      ...(['bot', 'bots', '2p', 'tournament', 'online'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
+    ],
+    mount: fixture => mountModes(fixture, {}),
+  },
+  {
+    id: 'mode-select-two-player-locked', title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player card (aria-disabled + .locked). ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], states: ['2p-locked'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
+    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }],
+    mount: fixture => mountModes(fixture, { phone: true }),
+  },
+];
+
+// ---------------------------------------------------------------- Match setup
+async function mountSetup(fixture: FixtureContext, options: ScreenOptions, after?: (api: SetupApi) => void): Promise<void> {
+  const [{ mountMatchSetup }, model] = await Promise.all([import('../../../src/ui/screens/match-setup'), screenModel(fixture, options)]);
+  if (options.mode === 'tournament') {
+    const players = tourPlayers(['Ada', 'Bo', 'Cy']);
+    Object.assign(model.ctx.session.tour, { players, stage: 'running', cur: { a: players[0], b: players[1], m: { a: 0, b: 1, srcA: null, srcB: null, winner: null, done: false, score: '', label: 'Final' } } });
+  }
+  const setup = mountMatchSetup(menuRoot(), model.ctx);
+  model.ctx.router.register(setup.def, setup.el);
+  model.ctx.router.show('m-step2');
+  setup.render();
+  window.__wbSetup = { ctx: model.ctx, render: () => setup.render() };
+  after?.(window.__wbSetup);
+}
+interface SetupApi { ctx: Awaited<ReturnType<typeof screenModel>>['ctx']; render(): void }
+declare global { interface Window { __wbSetup?: SetupApi } }
+const setupApi = (): SetupApi => window.__wbSetup!;
+const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m-step2 .setup-flow'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips' }];
+const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof typeof api.ctx.query]: (typeof api.ctx.query)[K] };
+const setup = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
+  id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], states, expectations,
+  obligations: ['The card/backdrop composition behind setup is not part of this frame.', ...obligations], capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
+  mount: fixture => mountSetup(fixture, options),
+});
+const setupCases: LibraryCase[] = [
+  setup('setup-bot', 'Setup · vs bot', 'Single player: profile slot first, then the same screen with a guest name field.', { mode: 'bot', profile: true },
+    ['bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'], [
+      { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' },
+      { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 .setup-flow #m-play' },
+    ]),
+  setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, ['bots'], [{ state: 'bots', selector: '#m-vs.bot-vs' }]),
+  setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
+    ['local-two', 'slots', 'input-free'], [
+      { state: 'local-two', selector: '#m-slots:not([hidden])' }, { state: 'slots', selector: '#m-slots input' }, { state: 'input-free', selector: '#m-input-conflict[hidden]' },
+    ]),
+  setup('setup-local-two-conflict', 'Setup · local two, input conflict', 'Both players on WASD: the explanation appears and Play is disabled.', { mode: '2p', devs: ['wasd', 'wasd'] },
+    ['input-conflict', 'play-disabled'], [
+      { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])' }, { state: 'play-disabled', selector: '#m-play:disabled' },
+    ]),
+  setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' }, ['tournament-match'],
+    [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
+  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom rules; a paused match locks the rule chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
+    ['custom-rules', 'locked-controls'], [
+      { state: 'custom-rules', selector: '#cu-points .chip.on' },
+      { state: 'locked-controls', selector: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); } },
+    ]),
+  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume and the rule chips are locked.', { mode: 'bot', paused: true, profile: true },
+    ['paused-resume'], [{ state: 'paused-resume', selector: '#c-sets.locked' }]),
+];
+
+// ---------------------------------------------------------------- Tournament setup
+const LONG = '123456789012345678';
+const tourSetup = async (fixture: FixtureContext): Promise<void> => {
+  const [{ mountTournamentSetup }, model] = await Promise.all([import('../../../src/ui/screens/tournament-setup'), screenModel(fixture, { mode: 'tournament', profile: true })]);
+  model.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di'], model.ctx.session.profile?.id ?? null);
+  const handle = mountTournamentSetup(menuRoot(), model.ctx);
+  model.ctx.router.register(handle.def, handle.el);
+  model.ctx.router.show('m-tour');
+  handle.render();
+  window.__wbSetup = { ctx: model.ctx, render: () => handle.render() };
+};
+const tournamentCases: LibraryCase[] = [{
+  id: 'tournament-setup', title: 'Tournament setup · default, populated, long names', group: 'Screens',
+  description: `Four players, then eight players (profile slot first), then eight 18-character names; scroll and wrap are the production layout. ${FIXTURE_NOTE}`,
+  sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#m-tour .setup-flow'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
+  owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow'],
+  obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
+  expectations: [
+    { state: 'default', selector: '#t-start' },
+    { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
+    { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
+    { state: 'setup-flow', selector: '#m-tour .setup-flow #t-start' },
+  ],
+  mount: tourSetup,
+}];
+
+// ---------------------------------------------------------------- Onboarding
+const onboardingCase: LibraryCase = {
+  id: 'onboarding', title: 'Onboarding · draft, random name, tilt permission', group: 'Screens',
+  description: `First-run profile draft on a tilt-capable touch device. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
+  sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
+  owners: ['m-onboard'], states: ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
+  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.'],
+  capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
+  expectations: [
+    { state: 'default', selector: '#m-onboard #ob-go.primary' },
+    { state: 'editing-draft', selector: '#ob-name', value: 'Ada', act: () => { const input = document.getElementById('ob-name') as HTMLInputElement; input.value = 'Ada'; input.dispatchEvent(new Event('input', { bubbles: true })); } },
+    { state: 'tilt-pending', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { (document.querySelector('#ob-dev button:last-child') as HTMLButtonElement).click(); } },
+    { state: 'tilt-denied', selector: '#ob-dev button:last-child[aria-pressed="false"]', act: () => { const api = setupApi(); mutableQuery(api).tiltDenied = true; api.render(); } },
+  ],
+  async mount(fixture) {
+    const [{ mountOnboarding }, model] = await Promise.all([import('../../../src/ui/screens/onboarding'), screenModel(fixture, { tilt: true })]);
+    // Permission stays pending until the denied step; the draft selection must not change meanwhile.
+    model.ctx.actions.requestTilt = () => { fixture.emit({ name: 'onboarding.requestTilt' }); return new Promise<boolean>(() => {}); };
+    const onboarding = mountOnboarding(cardRoot(), model.ctx);
+    model.ctx.router.register(onboarding.def, onboarding.el);
+    model.ctx.router.show('m-onboard');
+    onboarding.render();
+    window.__wbSetup = { ctx: model.ctx, render: () => onboarding.render() };
+  },
+};
+
+// ---------------------------------------------------------------- Credits
+const creditsCase: LibraryCase = {
+  id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
+  sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
+  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') }],
+  async mount(fixture) {
+    const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);
+    const credits = mountCredits(cardRoot(), model.ctx);
+    model.ctx.router.register(credits.def, credits.el);
+    model.ctx.router.show('m-credits');
+    credits.render();
+  },
+};
+
+// ---------------------------------------------------------------- News
+const newsCase: LibraryCase = {
+  id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the newest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
+  sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
+  obligations: ['The catalog has one post, so older and newer are both disabled; the enabled state and stepping are covered by unit tests of the data helpers, not shown here.'],
+  capabilities: 'Real news factory.',
+  expectations: [
+    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
+    { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
+    { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
+    { state: 'entry-hello-world', selector: '#m-news-headline', text: newestHeadline },
+    { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-08"]' },
+    { state: 'prev-disabled', selector: '#m-news-prev:disabled', text: () => t('menu.news.prev') },
+    { state: 'next-disabled', selector: '#m-news-next:disabled', text: () => t('menu.news.next') },
+  ],
+  async mount(fixture) {
+    const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
+    model.ctx.session.newsRead.push(...NEWS.map(e => e.id));   // already read: opening would otherwise re-render the home badge through a port this frame does not mount
+    const news = mountNews(cardRoot(), model.ctx);
+    model.ctx.router.register(news.def, news.el);
+    news.open();
+  },
+};
+
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, newsCase];

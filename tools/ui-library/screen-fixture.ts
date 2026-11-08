@@ -1,0 +1,121 @@
+import type { AccountUi, UiContext } from '../../src/ui/context';
+import type { GameMode } from '../../src/config/rules';
+import type { Device, Profile, ProfileStats } from '../../src/config/types';
+import type { ColorName } from '../../src/data/colors';
+import { defaultSkinRef } from '../../src/config/skin';
+import { DEFAULT_BALL } from '../../src/data/balls';
+import { newPlayerStats, type TourPlayer } from '../../src/tournament/model';
+import { settingsFixture } from './fixtures';
+import type { FixtureContext } from './types';
+
+export interface ScreenOptions {
+  profile?: boolean;
+  purist?: boolean;
+  mode?: GameMode;
+  /** Paused match menu instead of the start menu. */
+  paused?: boolean;
+  account?: 'signed-out' | 'signed-in';
+  nudgeDue?: boolean;
+  admin?: boolean;
+  /** Phone-like environment: coarse pointer only, short side below the 2p lock threshold. */
+  phone?: boolean;
+  /** Touch device with a tilt sensor. */
+  tilt?: boolean;
+  gold?: number;
+  inventory?: readonly string[];
+  skinParts?: readonly string[];
+  devs?: [Device, Device];
+  names?: [string, string];
+  tourNames?: readonly string[];
+  tourProfile?: boolean;
+  custom?: boolean;
+}
+
+export const demoProfile = (inventory: readonly string[] = ['bumps']): Profile => ({
+  id: 'p-ada', name: 'Ada', color: 'Orange', device: 'mouse', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE',
+  skin: defaultSkinRef(), inventory: [...inventory],
+});
+export const demoStats = (gold: number): ProfileStats => ({
+  games: 42, wins: 25, losses: 17, points: 612, pointsAgainst: 540, touches: 1830, smashes: 96, faults: 21, longestRally: 17,
+  botWins: [9, 6, 3], tournaments: 3, tournamentWins: 1, seconds: 5400, bestStreak: 6, streak: 2, botWatchSeconds: 30,
+  shutouts: 2, comebacks: 3, turboWins: 4, bo3Wins: 8, cleanWins: 5, maxSmashGame: 7, secret: {}, gold, xp: 1450,
+});
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/**
+ * A full UiContext for the menu-family screens, layered over the Settings fixture. Every port either mutates
+ * the fixture session or emits a visible event; none reaches a service. Screens the catalog does not mount
+ * are stub handles that emit `screens.<name>.<call>` so a click never throws or navigates for real.
+ */
+export async function screenModel(fixture: FixtureContext, options: ScreenOptions = {}): Promise<{ ctx: UiContext; rerender(render: () => void): void }> {
+  const model = settingsFixture(fixture, options.tilt ? 'tilt-permission' : 'default');
+  const { ctx } = model;
+  const { session, query } = ctx;
+  const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
+  const profile = options.profile ? demoProfile(options.inventory) : null;
+  Object.assign(session, {
+    profile, profiles: profile ? [profile] : [], stats: profile ? { [profile.id]: demoStats(options.gold ?? 120) } : {},
+    purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
+    coopProf: [null, null], newsRead: [],
+  });
+  if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
+  if (options.custom) session.custom = { ...session.custom, on: true };
+  const q = query as Mutable<typeof query>;
+  q.phase = options.paused ? 'paused' : 'menu'; q.menuMode = options.paused ? 'pause' : 'start';
+  q.twoHumans = () => session.mode === '2p' || (session.mode === 'tournament' && !!session.tour.cur);
+  q.profileById = id => session.profiles.find(p => p.id === id) ?? null;
+  q.profileAt = i => (i === 0 ? session.profile : null);
+  const actions = ctx.actions as Mutable<typeof ctx.actions>;
+  const event = (name: string) => (...args: unknown[]): void => emit(name, args.length > 1 ? args : args[0]);
+  Object.assign(actions, {
+    showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'), openShop: event('shop.open'),
+    openInventory: event('inventory.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
+    applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
+    resumeGame: event('match.resume'), toMainMenu: event('match.toMainMenu'), showTournament: event('tournament.show'), secret: event('secret'),
+    applyModeDefaults: () => emit('mode.pick', session.mode),
+    buyItem: (id: string): boolean => {
+      const p = session.profile, st = p ? session.stats[p.id] : null;
+      emit('profile.buy', id);
+      return !!p && !!st && !p.inventory.includes(id) && st.gold > 0;
+    },
+  });
+  const profileActions = ctx.profileActions as Mutable<typeof ctx.profileActions>;
+  Object.assign(profileActions, {
+    equip: event('profile.equip'), preview: event('profile.preview'), clearPreview: event('profile.clearPreview'), unequip: event('profile.unequip'),
+    refreshButton: () => {}, create: () => { emit('profile.create'); return profile ?? demoProfile(); },
+    createFromDraft: (draft: unknown) => { emit('profile.createFromDraft', draft); return demoProfile(); },
+    deleteActive: () => { emit('profile.deleteActive'); return demoProfile(); }, switchTo: event('profile.switchTo'),
+    setName: (name: string) => { if (session.profile) session.profile.name = name; emit('profile.setName', name); },
+    setCountry: (code: string) => { if (session.profile) session.profile.country = code; emit('profile.setCountry', code); },
+    setColor: event('profile.setColor'), setDevice: event('profile.setDevice'),
+  });
+  const handle = (name: string) => new Proxy({}, {
+    get: (_target, key) => typeof key === 'symbol' || key === 'then' ? undefined : (..._args: unknown[]) => { emit(`screens.${name}.${key}`); return undefined; },
+  });
+  const screens = ctx.screens as Mutable<typeof ctx.screens>;
+  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'shop', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) {
+    (screens as unknown as Record<string, unknown>)[name] = handle(name);
+  }
+  if (options.phone) {
+    Object.assign(ctx, { hasFine: false, hasCoarse: true });
+    ctx.deviceEnv = () => ({ coarseOnly: true, shortSide: 390, gamepads: 0 });
+  }
+  if (options.account) {
+    const signedIn = options.account === 'signed-in';
+    const ui: AccountUi = {
+      view: { enabled: true, session: signedIn ? { accountId: 'a-1', isAdmin: false, csrfToken: 'fixture' } : null, pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out' },
+      actions: { refresh: async () => {}, requestLink: async email => emit('account.requestLink', email), confirm: async () => {}, logout: async () => emit('account.logout') },
+      open: () => emit('account.open'),
+    };
+    ctx.account = ui;
+    ctx.accountNudge = { due: !!options.nudgeDue, shown: () => emit('account.nudge.shown') };
+  }
+  if (options.admin) ctx.admin = { view: { allowed: true, status: 'idle', stats: null }, refresh: async () => {}, open: () => emit('admin.open') };
+  return model;
+}
+
+export function tourPlayers(names: readonly string[], profileId: string | null = null): TourPlayer[] {
+  const colors: ColorName[] = ['Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis'];
+  return names.map((name, i): TourPlayer => ({ name, color: colors[i % colors.length], device: 'mouse', profileId: i === 0 ? profileId : null, stats: newPlayerStats() }));
+}

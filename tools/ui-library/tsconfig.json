@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["./**/*.ts", "../../tests/ui-library/**/*.ts"],
+  "exclude": [],
+  "compilerOptions": { "allowImportingTsExtensions": true }
+}
