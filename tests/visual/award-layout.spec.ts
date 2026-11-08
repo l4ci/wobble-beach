@@ -58,14 +58,14 @@ for (const profiles of [1, 2]) for (const lang of ['de', 'en'] as const) {
       expect(line.top).toBeGreaterThanOrEqual(0);
     }
     await expect(page.locator('#gameover .award')).toHaveCount(profiles);
-    await expect(page.locator('#gameover .goldparts').first()).toHaveText(lang === 'de' ? '15 Punkte · 5 Satz · 10 Sieg' : '15 points · 5 set · 10 win');
-    if (profiles === 2) await expect(page.locator('#gameover .goldparts').nth(1)).toHaveText(lang === 'de' ? '1 Punkte' : '1 points');
+    await expect(page.locator('#gameover .goldparts, #gameover .streakbonus, #gameover .xpline')).toHaveCount(0);
+    await expect(page.locator('#gameover .award .lvpill .xpbar')).toHaveCount(profiles);
     for (const button of painted.buttons) {
       expect(button.top - painted.cardBottom).toBeGreaterThanOrEqual(8);
       expect(button.bottom).toBeLessThanOrEqual(664); expect(button.reachable).toBe(true);
     }
-    const clipped = await page.locator('#gameover .goldparts').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));
-    expect(clipped, 'complete translated breakdowns fit their cards').toBe(false);
+    const clipped = await page.locator('#gameover .award').evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth));
+    expect(clipped, 'reward blocks fit their columns').toBe(false);
     await page.screenshot({ path: info.outputPath('result-layout.png') });
     await page.locator('#go-exit').tap();
     await page.evaluate(() => window.__tick(2));

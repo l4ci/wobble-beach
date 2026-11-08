@@ -1,10 +1,10 @@
-import { isCompactDesktop } from '../render/hud-layout';
+import { hudSize, type HudSize } from '../render/hud-layout';
 import { readViewportMetrics } from '../render/view';
 
-/** Live-Abfrage, ob das HUD die kompakte Desktop-Größe nutzt (#280). Liest Gerätefakten nur hier, nie in render. */
-export function readCompactDesktop(): boolean {
+/** Live-Abfrage der HUD-Größenklasse (#280 Desktop, #579 Handy). Liest Gerätefakten nur hier, nie in render. */
+export function readHudSize(): HudSize {
   const vp = readViewportMetrics();
-  return isCompactDesktop({
+  return hudSize({
     width: vp?.width, height: vp?.height,
     finePointer: matchMedia('(pointer:fine)').matches, hover: matchMedia('(hover:hover)').matches,
     anyCoarsePointer: matchMedia('(any-pointer:coarse)').matches, maxTouchPoints: navigator.maxTouchPoints ?? 0,

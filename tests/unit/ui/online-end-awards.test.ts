@@ -27,11 +27,11 @@ it.each([true, false])('presents online awards, refreshes language and hides pro
   screen.render(); screen.render();
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(1);
   expect(awards.insertAdjacentHTML.mock.calls[0][1]).toContain(`+${won ? 70 : 37} Gold`);
-  expect(awards.insertAdjacentHTML.mock.calls[0][1]).toContain(won ? '45 Punkte · 15 Satz · 10 Sieg' : '37 Punkte');
+  expect(awards.insertAdjacentHTML.mock.calls[0][1]).not.toContain('goldparts');
   expect(animate).toHaveBeenCalledTimes(1);
   setLang('en'); screen.render();
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(2);
-  expect(awards.insertAdjacentHTML.mock.calls[1][1]).toContain(won ? '45 points · 15 set · 10 win' : '37 points');
+  expect(awards.insertAdjacentHTML.mock.calls[1][1]).toContain(`+${won ? 70 : 37} gold`);
   ctx.query.features.progression = false; screen.render();
   expect(awards.replaceChildren).toHaveBeenCalledTimes(3);
   expect(awards.insertAdjacentHTML).toHaveBeenCalledTimes(2);
