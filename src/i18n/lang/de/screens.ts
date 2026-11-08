@@ -174,6 +174,8 @@ export const deScreens = {
   'screens.part.plain': 'Glatt',
   'screens.item.plain': 'Glatzkopf',
   'screens.item.sunglasses': 'Sonnenbrille',
+  'screens.item.nerdglasses': 'Nerd-Brille',
+  'screens.item.monocle': 'Monokel',
   'screens.item.roundeyes': 'Kulleraugen',
   'screens.item.cateyes': 'Katzenaugen',
   'screens.item.buttoneyes': 'Knopfaugen',
