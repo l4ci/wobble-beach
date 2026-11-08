@@ -1,9 +1,7 @@
-import { FNV_OFFSET, mix } from '../sim/checksum';
+import { FNV_OFFSET } from '../sim/checksum';
+import { canonical, IDLE, mixHash } from '../sim/input-frame';
 import type { InputFrame, Side } from '../sim/types';
 import type { NetMsg } from './protocol';
-
-/** What both sides play for the ticks before the first sampled frame arrives. */
-export const IDLE_FRAME: InputFrame = Object.freeze({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
 
 export type LockstepState = 'running' | 'waiting' | 'desync';
 
@@ -51,14 +49,6 @@ export interface Lockstep {
 
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
 
-/** `+ 0` makes -0 a 0: a JSON wire loses that sign, which is no forgery. NaN stands for a null `dragX`, `mix` writes it canonically. */
-function mixFrame(hash: number, f: InputFrame): number {
-  return [f.left ? 1 : 0, f.right ? 1 : 0, f.axis + 0, f.jump ? 1 : 0, f.jumpPressed ? 1 : 0, f.dragX === null ? NaN : f.dragX + 0].reduce(mix, hash);
-}
-
-/** A copy that a JSON round trip leaves equal: `-0` becomes `0`. */
-const plain = (f: InputFrame): InputFrame => ({ ...f, axis: f.axis + 0, dragX: f.dragX === null ? null : f.dragX + 0 });
-
 export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
   if (!Number.isInteger(delay) || delay < 0) throw new RangeError(`delay ${delay}`);
   if (!Number.isInteger(checksumEvery) || checksumEvery < 1) throw new RangeError(`checksumEvery ${checksumEvery}`);
@@ -93,7 +83,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   }
 
   function framesFor(tick: number): [InputFrame, InputFrame] | null {
-    if (tick < delay) return [IDLE_FRAME, IDLE_FRAME];
+    if (tick < delay) return [IDLE, IDLE];
     const own = local.get(tick - delay), other = remote.get(tick - delay);
     if (!own || !other) return null;
     return side === 0 ? [own, other] : [other, own];
@@ -102,14 +92,14 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
   return {
     pushLocal(tick, frame) {
       if (local.has(tick)) return;
-      const actual = Object.freeze(plain(frame));
+      const actual = Object.freeze(canonical(frame));
       local.set(tick, actual);
       queue.push({ t: 'input', tick, frame: actual });
     },
     pushRemote(msg) {
       if (msg.t === 'input') {
         if (!remote.has(msg.tick)) {
-          remote.set(msg.tick, Object.freeze(plain(msg.frame)));
+          remote.set(msg.tick, Object.freeze(canonical(msg.frame)));
           remoteTicks.splice(upperBound(msg.tick), 0, msg.tick);
           while (remote.has(remoteNext)) remoteNext++;
         }
@@ -126,20 +116,20 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
     },
     predictedInputsFor(tick) {
       if (desyncAt !== null) return null;
-      if (tick < delay) return [IDLE_FRAME, IDLE_FRAME];
+      if (tick < delay) return [IDLE, IDLE];
       const at = tick - delay, own = local.get(at);
       if (!own) return null;
       let other = remote.get(at);
       if (!other) {
         const predecessor = remoteTicks[upperBound(at) - 1] ?? -1;
-        other = { ...(remote.get(predecessor) ?? IDLE_FRAME), jumpPressed: false };
+        other = { ...(remote.get(predecessor) ?? IDLE), jumpPressed: false };
       }
       return side === 0 ? [own, other] : [other, own];
     },
     executed(tick, checksum) {
       const frames = framesFor(tick);
       if (!frames) throw new Error(`tick ${tick} ran without its frames`);
-      inputHash = frames.reduce(mixFrame, inputHash);
+      inputHash = frames.reduce(mixHash, inputHash);
       if ((tick + 1) % checksumEvery !== 0) return;
       const checkpoint: Checkpoint = { t: 'checksum', tick, sum: checksum(), inputs: inputHash >>> 0 };
       inputHash = FNV_OFFSET;
@@ -156,7 +146,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       for (let t = 0; t < ticks; t++) {
         const frames = framesFor(t);
         if (!frames) throw new Error(`tick ${t} has no frames`);
-        out.push([plain(frames[0]), plain(frames[1])]);
+        out.push([canonical(frames[0]), canonical(frames[1])]);
       }
       return out;
     },

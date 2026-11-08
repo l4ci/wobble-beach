@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 import { profileChannel, type ChannelProfile } from '../../../src/net/channel-profile';
-import { IDLE_FRAME } from '../../../src/net/lockstep';
+import { IDLE } from '../../../src/sim/input-frame';
 import { handChannel } from './fake-channel';
 it('blocks later reliable messages behind a delayed packet and cancels all scheduled work', () => {
   let now = 0, profile: ChannelProfile = { delayMs: 10, stallMs: 100, every: 2 };
   const jobs = new Set<{ at: number; fn(): void }>(), wire = handChannel();
   const d = profileChannel(wire, { now: () => now, profile: () => profile, schedule(ms, fn) { const job = { at: now + ms, fn }; jobs.add(job); return () => { jobs.delete(job); }; } });
   const advance = (ms: number) => { now = ms; for (const j of [...jobs]) if (j.at <= now) { jobs.delete(j); j.fn(); } };
-  d.channel.send({ t: 'input', tick: 2, frame: IDLE_FRAME });
+  d.channel.send({ t: 'input', tick: 2, frame: IDLE });
   profile = { delayMs: 0, stallMs: 0, every: 0 };
-  d.channel.send({ t: 'input', tick: 3, frame: IDLE_FRAME }); d.channel.send({ t: 'netPing', n: 1 });
+  d.channel.send({ t: 'input', tick: 3, frame: IDLE }); d.channel.send({ t: 'netPing', n: 1 });
   advance(109); expect(wire.sent).toEqual([]);
   advance(110); expect(wire.sent.map(m => m.t === 'input' ? m.tick : m.t)).toEqual([2, 3, 'netPing']);
   profile.delayMs = 100;
