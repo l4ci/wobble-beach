@@ -178,6 +178,7 @@ export const deScreens = {
   'screens.item.cateyes': 'Katzenaugen',
   'screens.item.buttoneyes': 'Knopfaugen',
   'screens.item.sleepyeyes': 'Schlafaugen',
+  'screens.item.cyclops': 'Zyklopenauge',
   'screens.item.cap': 'Kappe',
   'screens.item.headband': 'Stirnband',
   'screens.item.napoleon': 'Zweispitz',

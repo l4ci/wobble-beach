@@ -37,6 +37,8 @@ export interface HeadShape {
 export interface EyeStyle {
   id: string;
   tint?: Tint;
+  /** Ein einziges Auge in der Gesichtsmitte (x = 0) statt eines Paars bei ±EYE_X; `draw` bekommt dann side = 1. */
+  single?: boolean;
   /** Lokale Koordinaten eines Auges; Blickversatz wie beim Standardgesicht. */
   draw(ctx: CanvasRenderingContext2D, kind: FaceKind, side: number, gx: number, gy: number, f: PartFrame): void;
 }

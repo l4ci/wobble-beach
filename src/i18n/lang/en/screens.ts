@@ -180,6 +180,7 @@ export const enScreens = {
   'screens.item.cateyes': 'Cat eyes',
   'screens.item.buttoneyes': 'Button eyes',
   'screens.item.sleepyeyes': 'Sleepy eyes',
+  'screens.item.cyclops': 'Cyclops eye',
   'screens.item.cap': 'Cap',
   'screens.item.headband': 'Headband',
   'screens.item.napoleon': 'Bicorne',

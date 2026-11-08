@@ -27,6 +27,7 @@ const PART_ICON: Record<string, string> = {
   cateyes: '🐈',
   buttoneyes: '🔘',
   sleepyeyes: '😴',
+  cyclops: '🧿',
   cap: '🧢',
   headband: '🎀',
   napoleon: '🎩',
