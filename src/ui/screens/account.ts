@@ -157,7 +157,7 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
   const open = opened || !!view.pendingDeletion || status !== 'idle';
   if (status === 'deleted') return { visible, open, stage: 'deleted', text: t('account.delete.deleted'), goLabel: null };
   if (view.pendingDeletion) return { visible, open, stage: 'final', text: failed ? t(`account.delete.${status}`) : t('account.delete.finalText'), goLabel: t('account.delete.final') };
-  if (failed) return { visible, open, stage: 'error', text: t(`account.delete.${status}`), goLabel: null };
+  if (failed) return { visible, open, stage: 'error', text: t(`account.delete.${status}`), goLabel: t('account.delete.request') };
   if (status === 'sent') return { visible, open, stage: 'sent', text: t('account.delete.sentText'), goLabel: null };
   return { visible, open, stage: 'request', text: t('account.delete.text'), goLabel: t('account.delete.request') };
 }
@@ -197,8 +197,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHa
     $('account-del-text').textContent = del.text;
     $('account-del-go').hidden = del.goLabel === null;
     if (del.goLabel !== null) $('account-del-go').textContent = del.goLabel;
-    $('account-del-cancel').textContent = t(del.stage === 'sent' ? 'account.delete.hide' : 'screens.common.cancel');
-    $('account-del-cancel').hidden = del.stage === 'deleted' || del.stage === 'error';
+    $('account-del-cancel').textContent = t(del.stage === 'sent' || del.stage === 'error' ? 'account.delete.hide' : 'screens.common.cancel');
+    $('account-del-cancel').hidden = del.stage === 'deleted';
     if (del.open) { if ($('account-del-box').hidden) openConfirm('account-del'); }
     else if (!$('account-del-box').hidden) resetConfirmIdle('account-del');
     else $('account-del').hidden = false;
@@ -225,7 +225,9 @@ export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHa
     const pending = ctx.account?.view.pendingDeletion;
     openConfirm('account-del');
     void (pending ? ctx.account?.actions.confirmDeletion?.() : ctx.account?.actions.requestDeletion?.());
-  }, { box: 'account-del-box', countdown: 0, onToggle: open => { deleteOpened = open; } });
+  }, { box: 'account-del-box', countdown: 0, onToggle: open => { deleteOpened = open; },
+    // A failed stage stays open while its status lasts, so Ausblenden also clears the status.
+    onCancel: () => { ctx.account?.actions.dismissDeletion?.(); } });
   // The status line and the lists are rebuilt on render, so their buttons are handled by delegation.
   pane.addEventListener('click', event => {
     const el = (event.target as Element | null)?.closest?.<HTMLElement>('[data-action],[data-link],[data-source],[data-restore-id],[data-back]');
