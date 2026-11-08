@@ -1,0 +1,95 @@
+/** Static news and changelog posts (#509). Edited by commit; texts are Markdown-subset (rendered by `ui/markdown`). */
+export interface NewsText { headline: string; extract: string; body: string }
+export interface NewsEntry {
+  /** Stable slug (`[a-z0-9-]`): the URL fragment `#/news/<id>` and the per-device read state key. */
+  id: string;
+  /** Day of the post, `YYYY-MM-DD` (UTC). */
+  date: string;
+  de: NewsText;
+  en: NewsText;
+}
+
+/**
+ * Append new posts at the end (oldest first). `pnpm news:draft --write` inserts before the marker.
+ * Entries of the same day: the later-listed one counts as newer.
+ */
+export const NEWS: readonly NewsEntry[] = [
+  {
+    id: 'hello-world',
+    date: '2026-11-08',
+    de: {
+      headline: 'Hallo Welt, hallo Strand',
+      extract: 'Wobble Beach ist ein Beachvolleyball-Spiel mit wabbeligen Blobs, direkt im Browser. Hier steht, was es ist und warum es es gibt.',
+      body: [
+        'Willkommen am Strand!',
+        '',
+        '**Wobble Beach** ist ein Beachvolleyball-Spiel mit wabbeligen Blobs: zwei Blobs, ein Netz, ein Ball und ziemlich viel Wackeln. Es läuft direkt im Browser, ohne Download und ohne Anmeldung.',
+        '',
+        '## Warum es das gibt',
+        '',
+        'Weil ein guter Ballwechsel keine große Technik braucht. Das Spiel ist eine Verbeugung vor [Arcade Volleyball](https://dos.zone/arcade-volleyball-1987/) (DOS, 1987) und vor dem Klassiker Blobby Volley. Wobble Beach ist ein unabhängiges Projekt: Es verwendet weder Code noch Grafiken, Sounds oder Namen der Originale.',
+        '',
+        '## Was drinsteckt',
+        '',
+        '- Gegen einen Bot, einen Freund am selben Gerät, im Turnier oder online spielen',
+        '- Den eigenen Blob in der Umkleide einkleiden: Hüte, Frisuren, Brillen und mehr',
+        '- Ein Profil mit Statistiken und Erfolgen',
+        '',
+        'Neuigkeiten und Änderungen erscheinen ab jetzt hier. Viel Spaß, und bis gleich im Sand!',
+      ].join('\n'),
+    },
+    en: {
+      headline: 'Hello world, hello beach',
+      extract: 'Wobble Beach is a beach volleyball game with wobbly blobs, right in your browser. Here is what it is and why it exists.',
+      body: [
+        'Welcome to the beach!',
+        '',
+        '**Wobble Beach** is a beach volleyball game with wobbly blobs: two blobs, one net, one ball and a lot of wobble. It runs right in your browser, with no download and no sign-up.',
+        '',
+        '## Why it exists',
+        '',
+        'Because a good rally does not need fancy tech. The game is a tip of the hat to [Arcade Volleyball](https://dos.zone/arcade-volleyball-1987/) (DOS, 1987) and to the classic Blobby Volley. Wobble Beach is an independent project: it uses no code, graphics, sounds or names from the originals.',
+        '',
+        '## What is inside',
+        '',
+        '- Play against a bot, a friend on the same device, in a tournament or online',
+        '- Dress your blob in the wardrobe: hats, hair, glasses and more',
+        '- A profile with stats and achievements',
+        '',
+        'News and changes will show up here from now on. Have fun, and see you on the sand!',
+      ].join('\n'),
+    },
+  },
+  /* news:draft-insert */
+];
+
+export const UNREAD_WINDOW_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+/** Newest first; entries of the same day keep "later listed = newer". Pure copy. */
+export function newestFirst(entries: readonly NewsEntry[]): NewsEntry[] {
+  return entries.map((entry, index) => ({ entry, index }))
+    .sort((a, b) => (a.entry.date === b.entry.date ? b.index - a.index : a.entry.date < b.entry.date ? 1 : -1))
+    .map(x => x.entry);
+}
+
+/** Posted within the last 7 whole days (UTC days) of `now` (epoch ms, injected: this module has no clock). */
+const isRecent = (entry: NewsEntry, now: number): boolean => now - Date.parse(`${entry.date}T00:00:00Z`) < UNREAD_WINDOW_DAYS * DAY_MS;
+
+/** Number of recent entries that were not opened on this device yet. */
+export function unreadCount(entries: readonly NewsEntry[], read: readonly string[], now: number): number {
+  const seen = new Set(read);
+  return entries.filter(e => !seen.has(e.id) && isRecent(e, now)).length;
+}
+
+/** Date order: `prev` is the next older entry, `next` the next newer one; `null` at the ends or for an unknown id. */
+export function neighbours(entries: readonly NewsEntry[], id: string): { prev: NewsEntry | null; next: NewsEntry | null } {
+  const order = newestFirst(entries), i = order.findIndex(e => e.id === id);
+  return i < 0 ? { prev: null, next: null } : { prev: order[i + 1] ?? null, next: order[i - 1] ?? null };
+}
+
+/** `/news/<id>` (the URL fragment `#/news/<id>`) → id, or `null` for every other shape. */
+export function newsIdFromPath(path: string): string | null {
+  const m = /^\/news\/([a-z0-9-]+)$/.exec(path);
+  return m ? m[1] : null;
+}

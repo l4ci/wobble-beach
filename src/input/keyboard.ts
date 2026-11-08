@@ -1,7 +1,7 @@
 import { usesKeys } from './devices';
 import { sourceInputs, type InputCore, type PlayerInput } from './types';
 
-// Solo: Pfeile, WASD und Leertaste steuern dich. 2 Spieler: P1 = A/D/W (+ Leertaste), P2 = Pfeiltasten
+// Solo: nur der gewählte Tastensatz (WASD oder Pfeile) steuert dich. 2 Spieler: P1 = A/D/W (+ Leertaste), P2 = Pfeiltasten
 const KEYS1: Record<string, 'left' | 'right' | 'jump'> = { KeyA: 'left', KeyD: 'right', KeyW: 'jump', Space: 'jump' };
 const KEYS2: Record<string, 'left' | 'right' | 'jump'> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump' };
 

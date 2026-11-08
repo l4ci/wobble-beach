@@ -14,10 +14,17 @@ export function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, with
 }
 
 /** Profil-Geräteauswahl: Desktop-Geräte nur mit Maus/Tastatur, Touch/Neigung nur wo vorhanden (Handys haben keinen feinen Zeiger). */
-export function profileDeviceOptions(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'>): ChipOption<Device>[] {
+export function profileDeviceOptions(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'> & Partial<Pick<UiContext, 'hasGamepadApi' | 'deviceEnv'>>, selected: Device | null = null): ChipOption<Device>[] {
   const o: ChipOption<Device>[] = [];
   if (ctx.hasFine) o.push({ value: 'mouse', label: t('screens.device.mouse') }, { value: 'wasd', label: '⌨ WASD' }, { value: 'arrows', label: '⌨ ← ↑ →' });
-  return [...o, { value: 'gamepad', label: t('screens.device.gamepad') }, ...touchOptions(ctx)];
+  if (ctx.hasGamepadApi !== false) o.push(gamepadOption(ctx.deviceEnv?.().gamepads ?? 1, selected === 'gamepad'));
+  return [...o, ...touchOptions(ctx)];
+}
+/** The gamepad is listed wherever the browser supports it; it stays disabled (with a visible hint) until a pad is connected. A selected pad stays selectable. */
+export function gamepadOption(connected: number, selected: boolean): ChipOption<Device> {
+  const label = t('screens.device.gamepad');
+  if (connected > 0) return { value: 'gamepad', label };
+  return { value: 'gamepad', label: `${label} ${t('screens.device.gamepad.missing')}`, title: t('screens.device.gamepad.hint'), disabled: !selected };
 }
 /** Gibt es auf diesem Gerät überhaupt eine Wahl (Maus/Tastatur oder Touch+Neigung)? */
 export function hasDeviceChoice(ctx: Pick<UiContext, 'hasFine' | 'hasTilt'>): boolean { return ctx.hasFine || ctx.hasTilt; }
@@ -31,7 +38,7 @@ export function deviceOptions(ctx: UiContext, _i: number): ChipOption<Device>[] 
   const opts: ChipOption<Device>[] = [];
 
   if (ctx.hasFine) { opts.push({ value: 'mouse', label: t('screens.device.mouse') }); opts.push({ value: 'wasd', label: '⌨ WASD' }); opts.push({ value: 'arrows', label: '⌨ ← ↑ →' }); }
-  opts.push({ value: 'gamepad', label: t('screens.device.gamepad') });
+  if (ctx.hasGamepadApi !== false) opts.push(gamepadOption(ctx.deviceEnv().gamepads, ctx.session.devs[_i] === 'gamepad'));
   opts.push(...touchOptions(ctx, ctx.session.mode !== '2p'));
   const selected = ctx.session.devs[_i];
   if (selected !== 'auto' && !opts.some(o => o.value === selected)) opts.push({ value: selected, label: DEV_LABEL[selected], disabled: true });

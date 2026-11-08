@@ -1,4 +1,5 @@
 import type { BallId } from '../data/balls';
+import type { NewsEntry } from '../data/news';
 import type { Scene } from '../render/draw';
 import { BALL_STYLES } from '../render/ball-styles';
 import type { ChannelProfile } from '../net/channel-profile';
@@ -72,6 +73,8 @@ export interface DebugApi {
   pinSeason(id: SeasonId | null): void;
   /** Gimmick erzwingen (Typ, optional feste x-Position), z. B. Fledermaus oder Igel bei Nacht. */
   spawnGimmick(type: GimmickType, x?: number): void;
+  /** News posts for the home panel specs; set by wiring once the main menu exists. */
+  addNews?(entry: NewsEntry): void;
 }
 
 export function createDebugApi(

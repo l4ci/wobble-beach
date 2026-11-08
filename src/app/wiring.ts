@@ -48,7 +48,7 @@ import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { createMenuBrand } from '../ui/components/menu-brand';
 import { fpsOverlayVisible } from './fps-overlay';
@@ -69,6 +69,8 @@ import { mountStats } from '../ui/screens/stats';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { assignMenuSkins, assignSkins } from '../game/skins';
 import { mountCredits } from '../ui/screens/credits';
+import { mountNews } from '../ui/screens/news';
+import { NEWS, type NewsEntry } from '../data/news';
 import { mountInventory } from '../ui/screens/inventory';
 import { mountShop } from '../ui/screens/shop';
 import { mountSettings } from '../ui/screens/settings';
@@ -179,7 +181,7 @@ export function wire(): Wired {
       if (S.mode === 'online') onlineService?.recordReplay();
       recordProfileGame(winner, stats);
     }, recordBotWatchTime,
-    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
+    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt, hasGamepadApi }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
       if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
@@ -280,7 +282,7 @@ export function wire(): Wired {
     refreshProfileButton, renderMainMenu: () => mainMenu.render(),
   });
   const tourHidden = () => $('tour').classList.contains('hidden');
-  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
+  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return tournamentSetup.el; }, render: () => tournamentSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
@@ -292,7 +294,7 @@ export function wire(): Wired {
       { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
       { get el() { return statsScreen.el; }, render: () => statsScreen.render() },
       { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
-      { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
+      { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return news.el; }, render: () => news.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
       { get el() { return replayViewer.el; }, render: () => replayViewer.render() },
       { get el() { return replays.el; }, render: () => replays.render() }, { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
     ],
@@ -319,6 +321,7 @@ export function wire(): Wired {
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
+    hasGamepadApi,
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: accountService.view,
@@ -353,7 +356,7 @@ export function wire(): Wired {
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom) => profileScreen.show(from), showStats: (from, tab) => statsScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
-      openCredits: () => credits.open(), openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openCredits: () => credits.open(), openNews: id => { news.open(id); }, openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
@@ -362,6 +365,7 @@ export function wire(): Wired {
   mountTouchSticks();
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
   const mainMenu = mountMainMenu(menuEl, uiCtx);
+  if (window.__wbDebug) window.__wbDebug.addNews = entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); };
   menuBrand = createMenuBrand($('m-brand'), menuEl);
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);
@@ -378,6 +382,8 @@ export function wire(): Wired {
     else { router.show('m-step1'); mainMenu.render(); replay($('m-step1'), true); }
   });
   const credits = mountCredits(cardwrap, uiCtx);
+  const news = mountNews(cardwrap, uiCtx);
+  news.onChange = () => navigation?.schedule();
   const inventory = mountInventory(cardwrap, uiCtx);
   const replays = mountReplays(cardwrap, uiCtx);
   const replayViewer = mountReplayViewer(menuEl, uiCtx);
@@ -407,7 +413,7 @@ export function wire(): Wired {
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
   /** Sets the touch layout from the current settings and flashes the hint; shared by the session and online start paths. */
-  function showControlHint(humans: boolean) { controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(humans); }
+  function showControlHint(humans: boolean) { controlHint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null); controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(humans); }
   const tiltHud = mountTiltHud(() => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
@@ -420,7 +426,7 @@ export function wire(): Wired {
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
+  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, news, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
   const menu = createMenu({
     router,
@@ -430,7 +436,7 @@ export function wire(): Wired {
   });
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu, pauseGame });
   const inputApi = attachInput({
-    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt }, app.ui.tiltDenied) },
+    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt, hasGamepadApi }, app.ui.tiltDenied) },
     touchJump: () => S.touchJump,
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,
@@ -490,6 +496,7 @@ export function wire(): Wired {
     closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
     notice: text => toast(text), pause: () => pauseGame('menu'),
     entryIdentity: () => history.state?.wbNav?.identity,
+    news: { current: () => news.current(), open: id => { news.open(id); } },
   });
   type PendingDestination = { url: string; source: NavigationSource; returnToOrigin?: boolean };
   let pendingDestination: PendingDestination | null = null;
@@ -612,7 +619,7 @@ export function wire(): Wired {
   statsScreen.onTabChange = () => navigation?.schedule();
   addEventListener('popstate', () => navigation?.intake());
   addEventListener('hashchange', () => navigation?.intake());
-  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #inv-back, #m-replays-back, #replay-close, #admin-back';
+  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #m-news-back, #inv-back, #m-replays-back, #replay-close, #admin-back';
   document.addEventListener('click', event => {
     const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
     if (!button || navigation?.applying) return;
@@ -626,7 +633,7 @@ export function wire(): Wired {
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
     // Stats opened from the profile return to its entry instead of a sibling chip.
-    const parent = button.id === 'st-back' && statsScreen.from() === 'profile' ? '/profile' : undefined;
+    const parent = button.id === 'st-back' && statsScreen.from() === 'profile' ? '/profile' : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
     navigation?.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.

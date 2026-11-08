@@ -33,7 +33,7 @@ describe('tournament profile input projection', () => {
     const first = setup(false, selection).profilePlayer(player);
     const second = setup(false, selection).profilePlayer({ ...player, id: 'p2' });
     expect(first.device).toBe('mouse');
-    expect(second.device).toBe('mouse');
+    expect(second.device).toBe('wasd'); // a profile without a saved choice gets the one-device default
     expect(selection.choices['profile:p1']).toEqual(['mouse', 'wasd', 'gamepad']);
   });
   it('keeps unavailable stored choices for conscious correction', () => {

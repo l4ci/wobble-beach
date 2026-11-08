@@ -112,9 +112,46 @@ function sleepy(ctx: Ctx, kind: FaceKind, side: number, gx: number, gy: number, 
   brow(ctx, kind, side, f.palette.line);
 }
 
+/** Zyklop: ein großes Auge in der Mitte (`single`), Augenbraue als durchgehender Bogen. */
+function cyclops(ctx: Ctx, kind: FaceKind, _side: number, gx: number, gy: number, f: PartFrame): void {
+  // Wie beim runden Auge: Kontur und Blick an facing registrieren (Raster-Spiegelsymmetrie).
+  ctx.save(); ctx.scale(f.facing, 1); gx *= f.facing;
+  const c = colors(f), rx = 10.5, ry = kind === 'jump' ? 7.8 : kind === 'lost' ? 5.6 : 6.9, ink = f.palette.line;
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = '#fff8ee'; ctx.fill();
+  stroke(ctx, c.edge, 1.2);
+  ctx.save(); ctx.clip();
+  if (kind === 'cheer') {
+    // Geschlossenes, lachendes Auge: breiter Farbbogen mit Lidlinie, die Form bleibt ein großes Auge.
+    ctx.beginPath(); ctx.moveTo(-7.5, 3); ctx.quadraticCurveTo(0, -5, 7.5, 3); stroke(ctx, c.fill, 4);
+    ctx.beginPath(); ctx.moveTo(-7, 4); ctx.quadraticCurveTo(0, -3, 7, 4); stroke(ctx, INK, 1.4);
+  } else {
+    const iy = gy + (kind === 'lost' ? 1 : 0), ir = kind === 'jump' ? 6.2 : 5.2;
+    ctx.beginPath(); ctx.ellipse(gx, iy, ir, ir, 0, 0, TAU); ctx.fillStyle = c.fill; ctx.fill(); stroke(ctx, c.edge, 0.9);
+    ctx.beginPath(); ctx.ellipse(gx, gy, 2.4, kind === 'jump' ? 3.8 : 2.9, 0, 0, TAU); ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(gx + 1.4, gy - 2, 1.3, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+    if (kind === 'smash') {
+      ctx.beginPath(); ctx.moveTo(-11, -8); ctx.lineTo(11, -8); ctx.lineTo(11, -2); ctx.lineTo(-11, 0); ctx.closePath();
+      ctx.fillStyle = f.palette.patch; ctx.fill();
+    }
+  }
+  ctx.restore();
+  // Eine einzige Braue über dem Auge; beim Jubel entfällt sie wie bei den anderen Stilen.
+  ctx.beginPath();
+  switch (kind) {
+    case 'neutral': ctx.moveTo(-8, -7); ctx.quadraticCurveTo(0, -11, 8, -7); break;
+    case 'jump': ctx.moveTo(-8, -8); ctx.quadraticCurveTo(0, -11.5, 8, -8); break;
+    case 'smash': ctx.moveTo(-9, -6); ctx.lineTo(0, -4); ctx.lineTo(9, -6); break;
+    case 'lost': ctx.moveTo(-8, -5); ctx.quadraticCurveTo(0, -10, 8, -6); break;
+    case 'cheer': ctx.restore(); return;
+  }
+  stroke(ctx, ink, 1.6);
+  ctx.restore();
+}
+
 export const EYE_STYLES: Record<string, EyeStyle> = {
   roundeyes: { id: 'roundeyes', draw: round },
   cateyes: { id: 'cateyes', draw: cat },
   buttoneyes: { id: 'buttoneyes', draw: button },
   sleepyeyes: { id: 'sleepyeyes', draw: sleepy },
+  cyclops: { id: 'cyclops', single: true, draw: cyclops },
 };

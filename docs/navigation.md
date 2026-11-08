@@ -29,6 +29,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile/achievements` | Achievements when enabled |
 | `#/inventory` | Inventory when enabled and a profile exists |
 | `#/credits` | Credits |
+| `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/replays` | Replay library when enabled |
 | `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |
 | `#/account` | Account screen when the account service is enabled |

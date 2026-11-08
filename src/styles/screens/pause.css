@@ -15,6 +15,13 @@
   #m-pause .plist button{overflow-wrap:anywhere;max-width:100%;text-align:right}
   .viewport-constrained #m-pause .pausehead{top:9%;font-size:clamp(28px,calc(var(--app-height,100vh)*.13),116px)}
   @media(max-height:500px){#m-pause .pausehead{font-size:clamp(28px,calc(var(--app-height,100vh)*.13),70px)}}
+  /* Short landscape: both players on one line and tighter rules, so a custom game's extra rows fit without scrolling. */
+  @media(max-height:500px) and (min-width:761px){
+    #m-pause .pause-participants{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+    #m-pause .pause-vs{display:inline;margin:0}
+    #m-pause .pause-rules{margin-top:12px;gap:8px 20px;font-size:15px}
+    #m-pause .pause-rules dd{margin-top:0}
+  }
   @media(max-width:760px){
     #m-pause .pause-content{top:27%;bottom:5%;flex-direction:column;gap:28px}
     #m-pause #p-overview{flex:none;width:100%}

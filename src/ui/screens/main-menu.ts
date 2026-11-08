@@ -5,11 +5,17 @@ import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { LOGO_HTML, bindLogoSpin } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
+import { NEWS, newestFirst, unreadCount } from '../../data/news';
+import { newsDate } from '../news-format';
+import { escapeHtml as esc } from '../markdown';
+
+/** Entries shown in the desktop panel; older ones are reached through prev/next in the overlay (#509). */
+const PANEL_ENTRIES = 3;
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -48,6 +54,11 @@ const HTML = `<div id="m-brand" hidden>
       <button id="m-replays1" data-i18n-title="menu.main.replays" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
     </div>
+    <section class="news-panel fly d2" id="m-news-panel" aria-labelledby="m-news-heading">
+      <h2 class="news-heading" id="m-news-heading" data-i18n="menu.news.title"></h2>
+      <ul class="news-list" id="m-news-list"></ul>
+    </section>
+    <button class="news-icon fly d2" id="m-news-icon" data-i18n-title="menu.news.icon"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
   </div>`;
 
 export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary: 'm-playbig' };
@@ -103,8 +114,28 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
   $('m-admin1').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin?.open(); });
   $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
+  $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
+  $('m-news-list').addEventListener('click', e => {
+    const item = (e.target as Element).closest<HTMLElement>('[data-news-id]');
+    if (item) ctx.actions.openNews(item.dataset.newsId);
+  });
+  let newsKey = '';
+  /** Panel entries (rebuilt only when language or the newest ids change, so focus survives other re-renders) and the unread badge. */
+  function renderNews(): void {
+    const lang = getLang(), latest = newestFirst(NEWS).slice(0, PANEL_ENTRIES);
+    const key = `${lang}|${latest.map(e => e.id).join()}`;
+    if (key !== newsKey) {
+      newsKey = key;
+      $('m-news-list').innerHTML = latest.map(e => `<li><button class="news-item" data-news-id="${esc(e.id)}"><time datetime="${e.date}">${esc(newsDate(e.date, lang))}</time><b>${esc(e[lang].headline)}</b><span>${esc(e[lang].extract)}</span></button></li>`).join('');
+    }
+    const unread = unreadCount(NEWS, ctx.session.newsRead, Date.now());
+    const badge = $('m-news-badge'), icon = $('m-news-icon');
+    badge.hidden = unread === 0; badge.textContent = unread > 99 ? '99+' : String(unread);
+    icon.setAttribute('aria-label', unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon'));
+  }
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
+    renderNews();
     $('m-admin1').hidden = !ctx.admin?.view.allowed;
     const { locked, title } = inventoryTile(ctx.session.profile);
     for (const b of [$('m-inv1'), $('m-wardrobe')]) {
@@ -112,8 +143,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
       b.title = title;
     }
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
-    q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
-    if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
+    q.hidden = lock.locked;   // gesperrt: Schnellknopf entfällt; die Play-Karte zeigt die Sperre (#547)
     const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Replays und Erfolge
     const enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;
     pill.classList.toggle('account-signed-in', enabled && signedIn);
