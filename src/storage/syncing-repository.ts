@@ -4,12 +4,11 @@ import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeStreak } from './streak-codec';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { normStats } from './stats-codec';
-import { mergeLinkJoins } from '../profile/stats';
-import type { KeyValueStore } from './kv-repository';
+import type { KeyValueStore, KvRepository } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
 import {
-  carry, DEL, docHash, isPresync, mergeOutbox, order, provenT, provenVersion, pushTime, rebase, resolve, snapshot,
+  ackedMarks, carry, decideServerDoc, DEL, docHash, isPresync, mergeOutbox, order, provenT, provenVersion, pushTime, rebase, resolve, snapshot, unionedStats, type Raw,
   initialFlow, reduce, stampText, syncedOf, type SyncEvent, type SyncFlow, type SyncStatus, type Synced,
 } from './sync-core';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
@@ -48,12 +47,6 @@ export type { SyncStatus };
 
 /** `h`: hash of the intended stored body, `'del'` for a deletion. */
 interface Change { key: DocKey; h: string }
-/**
- * Raw local state of a document, classified by a single read: a parsed body, absent (tombstone), `'error'` (the read
- * threw or a migration is uncommitted: content unknown, transient) or `'corrupt'` (read fine, unparseable or of the
- * wrong shape: final). Push skips both; seed and merge treat them differently.
- */
-type Raw = { body: unknown } | null | 'error' | 'corrupt';
 /** One key's raw state; for profiles also the raw list (by id) and the raw active id from the same read. */
 interface Local { raw: Raw; list?: Map<string, unknown> | 'corrupt'; active?: string | null }
 const unusable = (r: Raw | undefined): r is 'error' | 'corrupt' | undefined => r === undefined || r === 'error' || r === 'corrupt';
@@ -93,7 +86,7 @@ export class SyncingRepository implements SaveRepository {
   private synced: Synced = { stamps: new Map(), keys: new Map() };
 
   constructor(
-    private readonly inner: SaveRepository,
+    private readonly inner: KvRepository,
     private readonly meta: KeyValueStore,
     private readonly transport: SyncTransport,
     private readonly env: SyncEnv,
@@ -350,11 +343,10 @@ export class SyncingRepository implements SaveRepository {
       }
       const local: SyncDoc = { key: server.key, body, updatedAt: t };
       if (parseDocKey(server.key)?.kind === 'profile') local.body = validateDoc(local)?.body ?? body;
-      const serverWins = wins(server, local);
-      const union = this.unionedStats(server, raw, serverWins);
-      if (union) return this.saveUnion(server, union);
-      if (!serverWins) return true; // the local version stays; if marked, it is pushed
-      if (body === null && server.body === null) { // nothing to delete, keep the version
+      const decision = decideServerDoc(server, local, raw);
+      if (decision.kind === 'union') return this.saveUnion(server, decision.body);
+      if (decision.kind === 'keepLocal') return true; // the local version stays; if marked, it is pushed
+      if (decision.kind === 'skip') { // nothing to delete, keep the version
         if (!this.record(new Map([[server.key, { t: server.updatedAt, h: DEL }]]), false)) return false;
       } else if (!(await this.adopt(server, local0))) return false;
       this.dropIfUnchanged(server.key, this.dirty.get(server.key)); // the server version supersedes the marked local one
@@ -519,6 +511,9 @@ export class SyncingRepository implements SaveRepository {
       this.blocked.delete(key);
       const h = docHash(key, body);
       const s = this.stamps.get(key);
+      // Absent without a proven version: the write behind the mark never landed (a failed first save), so there is no
+      // document and no deletion to send. Never a tombstone at 0; the mark has nothing left to say.
+      if (body === null && provenVersion(s, h) === undefined) { this.dropIfUnchanged(key, sent.get(key)); stampsChanged = true; continue; }
       let t = body === null || !isPresync(s, h) ? pushTime(s, h) : undefined;
       if (t === undefined) {
         // Pre-sync data never goes out at 0. Unseeded: it waits for the seed. Seeded: it was never versioned here, so it
@@ -637,7 +632,7 @@ export class SyncingRepository implements SaveRepository {
     // meanwhile has a new stamp, hence a new mark version, and stays marked. An acknowledged tombstone keeps its confirmed
     // 'del' stamp: it is the deletion version a delayed pull is compared to.
     await this.serial(async () => {
-      for (const key of reply.accepted) this.dropIfUnchanged(key, sent.get(key));
+      for (const key of ackedMarks(reply.accepted, sent, this.dirty)) { this.dirty.delete(key); this.blocked.delete(key); }
       this.writeOutbox();
     });
     for (const candidate of reply.rejected) {
@@ -652,7 +647,7 @@ export class SyncingRepository implements SaveRepository {
         if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
         const current = this.readLocal(server.key);
         if (current.raw === 'error') return false; // unknown local state: retry later
-        const union = this.unionedStats(server, current.raw, true);
+        const union = unionedStats(server, current.raw, true);
         if (union) return this.saveUnion(server, union); // a newer marked write of the union, not a drop of the mark
         if (!(await this.adopt(server, current))) return false;
         this.dropIfUnchanged(server.key, version);
@@ -664,20 +659,6 @@ export class SyncingRepository implements SaveRepository {
     if (!adoptedAll) return false;
     for (const [key, v] of sent) if (!answered.has(key) && !this.blocked.has(key) && !this.deferred.has(key) && this.dirty.get(key) === v) return false;
     return true;
-  }
-
-  /**
-   * Stats documents merge last-write-wins except `linkJoins`, a set the invite achievement counts: both devices' hashes
-   * survive. Returns the winner's body with the unioned set when the loser holds a hash the winner lacks, else null (plain LWW; order alone never writes).
-   */
-  private unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
-    if (parseDocKey(server.key)?.kind !== 'stats' || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
-    const theirs = normStats(server.body), mine = normStats(local.body);
-    const [winner, loser] = serverWins ? [theirs, mine] : [mine, theirs];
-    const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
-    const known = new Set(winner.linkJoins);
-    if (!merged.some(h => !known.has(h))) return null; // same set in any order, or a subset: plain last write wins, no write
-    return { ...winner, linkJoins: merged };
   }
 
   /**

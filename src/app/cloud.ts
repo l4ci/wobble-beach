@@ -1,6 +1,6 @@
 import { guestCloudHeld, markCloudDisabled, readAccountRoot } from '../storage/account-repository';
 import { KEYS } from '../storage/keys';
-import type { KeyValueStore } from '../storage/kv-repository';
+import type { KeyValueStore, KvRepository } from '../storage/kv-repository';
 import type { SaveRepository } from '../storage/repository';
 import { SyncingRepository } from '../storage/syncing-repository';
 import { createTokenSource, fetchTransport } from './cloud-transport';
@@ -32,11 +32,13 @@ export interface Cloud { repo: SaveRepository; start(): Promise<void>; pause(): 
  * of the shared storage (saves, adoption, acknowledgement, seed, reset) runs under one browser-wide lock, so no two tabs
  * interleave them.
  */
-export function setupCloud(local: SaveRepository, deps: CloudDeps | null): Cloud {
+export function setupCloud(local: KvRepository, deps: CloudDeps | null): Cloud {
   if (!deps) return { repo: local, start: async () => {}, pause: async () => {} };
   const { origin, kv, tabs } = deps;
+  /** Set once below: the repository needs the transport, which needs `paused`, so `paused` reads it through this. */
+  let created: SyncingRepository | undefined;
   /** Suspended for this page, or a guest hold in the shared storage: no request leaves, no response is adopted. */
-  const paused = (): boolean => repo.suspended || guestCloudHeld(kv);
+  const paused = (): boolean => created?.suspended === true || guestCloudHeld(kv);
   const guardedFetch: typeof fetch = (...args) => {
     if (paused()) return Promise.reject(new Error('guest cloud paused'));
     const requestScope = readAccountRoot(kv);
@@ -51,7 +53,7 @@ export function setupCloud(local: SaveRepository, deps: CloudDeps | null): Cloud
     });
   };
   const transport = fetchTransport(origin, createTokenSource(origin, kv, guardedFetch), guardedFetch);
-  const repo = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive, canAdopt: () => !guestCloudHeld(kv) }, s => { if (s.kind === 'failing') deps.onFailing(); });
+  const repo = created = new SyncingRepository(local, kv, transport, { clock: deps.clock, schedule: deps.schedule, exclusive: tabs.exclusive, canAdopt: () => !guestCloudHeld(kv) }, s => { if (s.kind === 'failing') deps.onFailing(); });
   repo.pause();
   tabs.onForeignWrite(() => { void repo.refresh(); });
   const takeOver = async (): Promise<void> => {

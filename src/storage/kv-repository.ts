@@ -137,6 +137,7 @@ export class KvRepository implements SaveRepository {
     } catch { return false; }
   }
 
+  /** `previousIds` comes from a read under the caller's exclusive lock, avoiding a second fallible read during sync adoption: only SyncingRepository, which wraps a KvRepository, passes it. */
   saveProfiles(profiles: Profile[], activeId: string | null, previousIds?: readonly string[]): Promise<SaveResult> {
     return this.exclusive(async () => {
     try {

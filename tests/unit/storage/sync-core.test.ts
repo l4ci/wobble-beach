@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEL, carry, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
+  DEL, ackedMarks, carry, decideServerDoc, docHash, initialFlow, isPresync, mergeOutbox, provenVersion, pushTime, rebase, reduce, resolve, syncedOf,
   type SyncEffect, type SyncEvent, type SyncFlow,
 } from '../../../src/storage/sync-core';
 import type { Outbox, Stamp } from '../../../src/storage/sync-state-codec';
-import type { DocKey } from '../../../packages/shared/src/protocol';
+import { newProfileStats } from '../../../src/profile/model';
+import type { DocKey, SyncDoc } from '../../../packages/shared/src/protocol';
 import type { Profile } from '../../../src/config/types';
 
 const K = 'streak:1' as DocKey, K2 = 'streak:2' as DocKey;
@@ -120,4 +121,42 @@ describe('reduce: run state', () => {
     expect(run([{ type: 'pause' }, { type: 'resume' }]).flow.active).toBe(true);
     expect(run([{ type: 'suspend' }, { type: 'resume' }]).flow).toMatchObject({ active: false, suspended: true });
   });
+});
+
+describe('decideServerDoc', () => {
+  const stats = (games: number, linkJoins: string[] = []) => ({ ...newProfileStats(), games, linkJoins });
+  const S = 'stats:p1' as DocKey;
+  const doc = (key: DocKey, b: unknown, updatedAt: number): SyncDoc => ({ key, body: b, updatedAt });
+  const table: { name: string; server: SyncDoc; local: SyncDoc; kind: string; joins?: string[] }[] = [
+    { name: 'newer server doc replaces the local one', server: doc(K, { cur: 3, best: 3 }, 9), local: doc(K, body, 5), kind: 'adopt' },
+    { name: 'older server doc leaves the local one', server: doc(K, { cur: 3, best: 3 }, 4), local: doc(K, body, 5), kind: 'keepLocal' },
+    { name: 'server tombstone over a live local doc', server: doc(K, null, 9), local: doc(K, body, 5), kind: 'adopt' },
+    { name: 'local tombstone over an older server doc', server: doc(K, body, 4), local: doc(K, null, 5), kind: 'keepLocal' },
+    { name: 'both absent: only the version is kept', server: doc(K, null, 9), local: doc(K, null, 5), kind: 'skip' },
+    { name: 'newer server stats, local-only joins: union', server: doc(S, stats(7, ['c', 'd']), 9), local: doc(S, stats(1, ['a', 'c']), 5), kind: 'union', joins: ['a', 'c', 'd'] },
+    { name: 'older server stats bring joins: union on the local body', server: doc(S, stats(2, ['x']), 4), local: doc(S, stats(9, ['y']), 5), kind: 'union', joins: ['x', 'y'] },
+    { name: 'local joins are a subset: plain last write wins', server: doc(S, stats(7, ['a', 'b']), 9), local: doc(S, stats(1, ['a']), 5), kind: 'adopt' },
+    { name: 'same joins, local newer: keep', server: doc(S, stats(7, ['a']), 4), local: doc(S, stats(1, ['a']), 5), kind: 'keepLocal' },
+    { name: 'stats tombstone never unions', server: doc(S, null, 9), local: doc(S, stats(1, ['a']), 5), kind: 'adopt' },
+  ];
+  for (const c of table) it(c.name, () => {
+    const d = decideServerDoc(c.server, c.local, c.local.body === null ? null : { body: c.local.body });
+    expect(d.kind).toBe(c.kind);
+    if (d.kind === 'union') expect(d.body.linkJoins).toEqual(c.joins);
+  });
+  it('union keeps the winner\'s other fields', () => {
+    const d = decideServerDoc(doc(S, stats(7, ['c']), 9), doc(S, stats(1, ['a']), 5), { body: stats(1, ['a']) });
+    expect(d).toMatchObject({ kind: 'union', body: { games: 7 } });
+  });
+});
+
+describe('ackedMarks', () => {
+  const table: { name: string; accepted: DocKey[]; sent: [DocKey, number][]; marks: [DocKey, number][]; out: DocKey[] }[] = [
+    { name: 'mark unchanged: taken back', accepted: [K], sent: [[K, 3]], marks: [[K, 3]], out: [K] },
+    { name: 'saved again meanwhile: stays', accepted: [K], sent: [[K, 3]], marks: [[K, 4]], out: [] },
+    { name: 'mark already gone: nothing to take', accepted: [K], sent: [[K, 3]], marks: [], out: [] },
+    { name: 'accepted but never sent by this push: stays', accepted: [K2], sent: [[K, 3]], marks: [[K2, 1]], out: [] },
+    { name: 'only the accepted keys', accepted: [K], sent: [[K, 3], [K2, 5]], marks: [[K, 3], [K2, 5]], out: [K] },
+  ];
+  for (const c of table) it(c.name, () => expect(ackedMarks(c.accepted, new Map(c.sent), new Map(c.marks))).toEqual(c.out));
 });
