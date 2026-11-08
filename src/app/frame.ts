@@ -25,6 +25,8 @@ import { drawFrame, type Scene } from '../render/draw';
 import { resolveSkin } from '../render/skins/registry';
 import { cameraForScreen } from './camera-policy';
 import { CLOUDS, GLITTER, sandTex, nameOf } from './host';
+import { createBallServerTracker } from './ball-server';
+import type { Side } from '../sim/types';
 
 const TICK_MS = 1000 / 60;
 
@@ -67,6 +69,13 @@ export function createFrame(d: FrameDeps) {
   const rng = d.rng ?? mathRng, fxRng = d.fxRng ?? createFxRng();
   const { app } = d, S = app.session, { fx, match, hud, fxState } = S;
   const { particles, confetti, puffs, ripples, flagFlapT, gimmicks } = fxState;
+  const liveBallServer = createBallServerTracker();
+  let replayBallServer = createBallServerTracker(true), replayTracked: unknown = null;
+  /** One seekable tracker per replay player, so a new replay never inherits the previous one's live frame. */
+  const replayServer = (player: NonNullable<typeof S.replayPlayer>): Side => {
+    if (replayTracked !== player) { replayTracked = player; replayBallServer = createBallServerTracker(true); }
+    return replayBallServer(player.match);
+  };
 
   function stepGame(): void {
     if (S.replayPlayer) {
@@ -115,7 +124,7 @@ export function createFrame(d: FrameDeps) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
         view, match: player.match, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)),
-        ballStyle: BALL_STYLES[doc.ballBySide ? ballStyleIndex(doc.ballBySide[player.match.server]) : doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
+        ballStyle: BALL_STYLES[doc.ballBySide ? ballStyleIndex(doc.ballBySide[replayServer(player)]) : doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(`menu.diff.${cfg.level}` as TextKey), level: cfg.level },
         hud: player.hud, compactDesktop: d.compactDesktop?.() ?? false,
@@ -131,7 +140,7 @@ export function createFrame(d: FrameDeps) {
       : undefined;
     return {
       view, match: shownMatch, menuBall,
-      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[shownMatch.server])], look: d.input.look,
+      resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey), level: S.level },
       hud, hudObstruction: d.hudObstruction?.(), compactDesktop: d.compactDesktop?.() ?? false,
