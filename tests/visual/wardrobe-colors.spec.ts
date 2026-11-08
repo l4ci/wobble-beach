@@ -52,7 +52,7 @@ for (const locale of ['de-DE', 'en-US']) {
       const openColours = async (page: Page) => { await act(page, '#m-inv1'); await act(page, '[data-cat="color"]'); };
       const tile = (page: Page, name: string) => page.locator(`.inv-main[data-part="${name}"]`);
 
-      test(`${width}x${height} colour category: 21 compact swatches, one row count, no scrolling ${tag}`, async ({ page }) => {
+      test(`${width}x${height} colour category: 22 compact swatches, one row count, no scrolling ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
         await expect(page.locator('.inv-cat')).toHaveCount(10);
@@ -62,8 +62,8 @@ for (const locale of ['de-DE', 'en-US']) {
           expect(await cat.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
         }
         await act(page, '[data-cat="color"]');
-        await expect(page.locator('#inv-grid .inv-main')).toHaveCount(21);
-        await expect(page.locator('#inv-grid .inv-color')).toHaveCount(21);
+        await expect(page.locator('#inv-grid .inv-main')).toHaveCount(22);   // Random + 21 colours (#577)
+        await expect(page.locator('#inv-grid .inv-color')).toHaveCount(22);
         await expect(page.locator('#inv-grid .inv-lock')).toHaveCount(16);
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'false');

@@ -70,10 +70,10 @@
   .inv-sw.dim{opacity:.35}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
   /* Colour category (#565): compact swatch grid, name and price only in the caption row. */
-  .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px 6px;align-content:start}
+  .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,44px);justify-content:space-between;gap:4px;align-content:start}
   .inv-caption{grid-column:1/-1;min-height:1.4em;font-weight:700;font-size:14px;text-align:center;color:var(--ink)}
-  @media (pointer:fine){.inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}}
-  .inv-swatches .inv-swatch{display:flex;align-items:center;justify-content:center;aspect-ratio:1;min-width:38px;min-height:38px;padding:4px;border-radius:50%;position:relative}
+  @media (pointer:fine){.inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,38px);justify-content:start;gap:8px 6px}}
+  .inv-swatches .inv-swatch{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;min-width:38px;min-height:38px;padding:4px;border-radius:50%;position:relative}
   .inv-swatches .inv-color{width:100%;height:100%}
   .inv-swatch.owned .inv-color{border-width:2px}
   .inv-swatch.worn{box-shadow:0 0 0 3px var(--o)}
