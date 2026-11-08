@@ -4,6 +4,20 @@
 
 Im Cloud-Build gibt es im Hauptmenü keinen eigenen Konto-Knopf. Das Profil-Pill öffnet das Profil; der Reiter **Konto** dort führt zur Anmeldung per E-Mail-Link. Am Pill zeigt ein gelber Punkt eine fehlende Anmeldung, ein grünes Häkchen eine aktive Sitzung; der zugängliche Name des Pills nennt den Zustand („… · angemeldet“ bzw. „… · nicht angemeldet“). Im Puristenmodus entfällt nur der gelbe Punkt. Ohne konfigurierten Kontodienst trägt das Pill weder Zeichen noch Zusatz.
 
+## Profil und Konto
+
+Profil und Konto liegen auf einem Bildschirm mit zwei Reitern: **Profil** (Name, Land, Profilwechsel, Profil löschen, Knopf **Statistik & Erfolge**) und **Konto**. Ohne konfigurierten Kontodienst entfällt die Reiterzeile; ohne Profil (Link vor der Begrüßung) gibt es nur den Reiter Konto. Statistik und Erfolge sind ein eigener Bildschirm mit zwei Chips; sein Zurück führt zum Profil. Adressen: `/profile`, `/profile/account`, `/profile/stats`, `/profile/achievements`; `/account` ist ein Alias für `/profile/account` und wird dorthin umgeschrieben.
+
+Der Reiter Konto zeigt von oben nach unten:
+
+1. die Identität: „Du spielst als Gast.“ oder „Angemeldet als {E-Mail}“ (mit Zusatz für Admins), dazu **Abmelden** bei bestehender Sitzung. Die E-Mail-Adresse stammt aus der Sitzungsantwort und liegt nur im Speicher; hat die Sitzung keine, steht dort nur „Angemeldet“;
+2. das E-Mail-Feld für den Anmeldelink, solange keine Sitzung besteht, auch nach einem gesendeten Link (dann als erneutes Senden) und bei einem abgelehnten Link. Mit Sitzung ist das Feld ausgeblendet;
+3. eine Statuszeile mit höchstens einer Aktion: Gast, Link empfangen (**Anmeldung bestätigen**), Spielstand synchronisiert (Verweis auf die Backups), Spielstand wählen, Gerät noch nicht verbunden (**Gerät verbinden**), Konto deaktiviert (**Cloud wieder verbinden**), Synchronisation pausiert, fehlgeschlagen oder begrenzt (**Erneut prüfen**) und abgemeldet. Ein empfangener Link hat Vorrang vor jedem anderen Zustand;
+4. bei einer Auswahl die Kandidaten, bei gehaltenem Gaststand den Link zum ursprünglichen Gaststand und die Backup-Liste als Unteransicht mit eigenem Zurück;
+5. die Kontolöschung hinter einem Link. Das Feld öffnet in den Stufen Anfordern, Gesendet (Knopf **Ausblenden**), Endgültig und Gelöscht; bei einem Fehler zeigt es den Grund mit erneutem Versuch und **Ausblenden**.
+
+**Schließen** (und Escape) gilt für beide Reiter und folgt dieser Reihenfolge: Ist nach einem Link ein Ziel vorgemerkt, öffnet es dieses Ziel. Gibt es kein Profil, folgt die Begrüßung. Wurde das Profil aus den Einstellungen geöffnet oder läuft ein Match, kehrt es dorthin zurück. Sonst geht es zum Aufrufer des Profils: Moduswahl, Turnier oder Hauptmenü. Es führt also nicht immer ins Hauptmenü.
+
 Gäste mit Fortschritt (ab Level 2 oder nach einem abgeschlossenen Match) sehen beim ersten geeigneten Hauptmenübesuch eine kleine Sprechblase über dem Profil-Pill. Sie erinnert daran, den Fortschritt mit einem Konto zu bewahren, und öffnet den Reiter Konto im Profil. Im Hochformat darf sie die Tagline überdecken, nie die Knopfreihen oder das Dock. Der Hinweis erscheint höchstens einmal pro Kalendertag und einmal pro geladener Seite; die letzte Anzeige wird in den lokalen Einstellungen gespeichert. Nach sechs Sekunden, bei einer Interaktion oder beim Verlassen des Hauptmenüs verschwindet er. Tab-Navigation erhält den Hinweis, damit er per Enter oder Leertaste geöffnet werden kann. Angemeldete Spieler und der Puristenmodus sehen keine Sprechblase. Sie wird höflich vorgelesen und übernimmt nicht den Tastaturfokus.
 
 Ohne Konto bleibt das Spiel spielbar. Ein Link wird erst durch den Bestätigungsknopf verbraucht; der Browser, der ihn bestätigt, erhält die Sitzung. Ein anderer Browser, der den Link angefordert hat, wird dadurch nicht angemeldet. Der Client entfernt das Token sofort aus der Adresszeile. Sitzungen liegen in einem HttpOnly-/Secure-/SameSite-Cookie; Browser und API müssen dieselbe öffentliche Origin verwenden.
