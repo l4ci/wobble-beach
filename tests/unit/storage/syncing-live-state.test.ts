@@ -152,3 +152,19 @@ describe('401 means: no retry in this session', () => {
     expect(env.timers).toHaveLength(0); // no backoff retry
   });
 });
+
+describe('suspend: the cloud is off for the rest of the page', () => {
+  it('resume does not re-activate, nothing is pushed and no server document is adopted', async () => {
+    const { repo, inner, transport, env } = setup();
+    await repo.saveProfiles([profile('p1')], 'p1');
+    repo.suspend();
+    expect(repo.suspended).toBe(true);
+    await repo.resume();
+    transport.put({ key: 'profile:p2', body: profile('p2'), updatedAt: 5000 });
+    env.now = 9000;
+    await repo.start();
+    await repo.flush();
+    expect(transport.server.has('profile:p1')).toBe(false);
+    expect(await stored(inner)).toEqual(['p1:p1']);
+  });
+});

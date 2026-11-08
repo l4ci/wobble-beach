@@ -203,6 +203,10 @@ export class SyncingRepository implements SaveRepository {
    */
   pause(): void { this.dispatch({ type: 'pause' }); }
 
+  /** Pause for the lifetime of this page: `resume` no longer activates, and nothing adopts a server document. */
+  suspend(): void { this.dispatch({ type: 'suspend' }); }
+  get suspended(): boolean { return this.flow.suspended; }
+
   /** Account handover waits until any old guest response has finished adopting. */
   async quiesce(): Promise<void> { await this.starting; await this.running; await this.lock; }
 
@@ -681,7 +685,7 @@ export class SyncingRepository implements SaveRepository {
    * the push carries the union to every device. Stamp and hash proofs are the ordinary save path's.
    */
   private async saveUnion(server: SyncDoc, body: ProfileStats): Promise<boolean> {
-    if (this.env.canAdopt?.() === false) return false;
+    if (this.flow.suspended || this.env.canAdopt?.() === false) return false;
     this.lastT = Math.max(this.lastT, server.updatedAt); // bump() then lands after the version it merges
     const parsed = parseDocKey(server.key);
     if (parsed?.kind !== 'stats') return false;
@@ -713,7 +717,7 @@ export class SyncingRepository implements SaveRepository {
    * document is not marked. Without a proven version of the current body the stamp is marked `presync` instead.
    */
   private async adopt(doc: SyncDoc, local: Local): Promise<boolean> {
-    if (this.env.canAdopt?.() === false) return false;
+    if (this.flow.suspended || this.env.canAdopt?.() === false) return false;
     const current = local.raw;
     if (current === 'error') return false;
     const parsed = parseDocKey(doc.key);
