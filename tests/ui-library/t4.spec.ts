@@ -38,8 +38,8 @@ test('account: native email validity gates the request and a valid address is em
 
 test('account: pending confirmation shows its own confirm action; busy locks every control', async ({ page }) => {
   let frame = await openCase(page, 'account-confirmation', pristine);
-  await expect(frame.locator('#account-confirmation')).toBeVisible();
-  await frame.locator('#account-confirm').click();
+  await expect(frame.locator('#account-status [data-action="confirm"]')).toBeVisible();
+  await frame.locator('#account-status [data-action="confirm"]').click();
   await event(page, 'account.confirm');
   frame = await openCase(page, 'account-busy', pristine);
   for (const id of ['account-email', 'account-send', 'account-logout']) await expect(frame.locator(`#${id}`), id).toBeDisabled();
@@ -57,14 +57,34 @@ test('account: cloud choice and conflict candidates emit the chosen source', asy
 
 test('account: deletion request is a real action; snapshots list and restore', async ({ page }) => {
   let frame = await openCase(page, 'account-deletion', pristine);
-  await expect(frame.locator('#account-delete-link')).toBeVisible();
-  await expect(frame.locator('#account-delete-final')).toBeHidden();
-  await frame.locator('#account-delete-link').click();
+  await expect(frame.locator('#account-del')).toBeVisible();
+  await expect(frame.locator('#account-del-box')).toBeHidden();
+  await frame.locator('#account-del').click();
+  await expect(frame.locator('#account-del-box')).toBeVisible();
+  await frame.locator('#account-del-go').click();
   await event(page, 'account.requestDeletion');
   frame = await openCase(page, 'account-save-snapshots', pristine);
   await expect(frame.locator('[data-snapshot-id]')).toHaveCount(2);
   await frame.locator('[data-restore-id]').first().click();
   await event(page, 'saves.restore');
+  await frame.locator('#account-backups-back').click();
+  await expect(frame.locator('#account-backups')).toBeHidden();
+});
+
+test('account: status actions and the held guest save emit their ports', async ({ page }) => {
+  let frame = await openCase(page, 'account-save-status', pristine);
+  await frame.locator('#account-status [data-link="backups"]').click();
+  await event(page, 'saves.loadSnapshots');
+  frame = await openCase(page, 'account-guest-held', pristine);
+  await frame.locator('[data-link="guest"]').click();
+  await event(page, 'saves.playAsGuest');
+});
+
+test('account: the Konto tab lives in the production profile card', async ({ page }) => {
+  const frame = await openCase(page, 'account-form', pristine);
+  await expect(frame.locator('#m-profile #pf-account #account-form')).toBeVisible();
+  await expect(frame.locator('#pf-tab-account')).toHaveClass(/on/);
+  await expect(frame.locator('#pf-delgrp')).toBeHidden();
 });
 
 test('admin: refresh emits, loading is busy, denied locks refresh', async ({ page }) => {

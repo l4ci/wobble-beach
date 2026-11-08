@@ -46,14 +46,13 @@ export const controls: LibraryCase[] = [
     sources: [...chipsSource, { file: 'src/ui/components/color-options.ts', symbol: 'colorOptions', selector: '.sw .chip.rnd' }],
     description: 'Production colorOptions() enumerates the current COLORS registry, including random and the already-taken blue option.',
     async mount(fixture) {
-      const [{ chips }, { colorOptions }, { settingsFixture }] = await Promise.all([
-        import('../../../src/ui/components/chips'), import('../../../src/ui/components/color-options'), import('../fixtures'),
+      const [{ chips }, { colorOptions }, { COLORS }] = await Promise.all([
+        import('../../../src/ui/components/chips'), import('../../../src/ui/components/color-options'), import('../../../src/data/colors'),
       ]);
       const root = specimen(fixture.card, 'colorOptions()');
       const host = document.createElement('div'); host.className = 'chips sw'; root.append(host);
-      const { ctx } = settingsFixture(fixture, 'default');
       let selected: string = 'random';
-      const render = () => chips(host, colorOptions(ctx, 'Blau'), selected, value => { selected = value; fixture.emit({ name: 'color.pick', value }); render(); });
+      const render = () => chips(host, colorOptions(Object.keys(COLORS) as (keyof typeof COLORS)[], 'Blau'), selected, value => { selected = value; fixture.emit({ name: 'color.pick', value }); render(); });
       render();
     },
   },

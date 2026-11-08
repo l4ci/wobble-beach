@@ -5,13 +5,14 @@ import { foundations } from './cases/foundations';
 import { feedback } from './cases/feedback';
 import { screens } from './cases/screens';
 import { profileCases } from './cases/profile';
+import { stats } from './cases/stats';
 import { registry } from './cases/registry';
 import { accountAdmin } from './cases/account';
 import { replays } from './cases/replays';
 import { online } from './cases/online';
 
 /** A declared case is an executable example, never a completeness badge for its source owner. */
-export const cases = [...foundations, ...controls, ...registry, ...feedback, ...screens, ...profileCases, ...accountAdmin, ...replays, ...online, ...menu, ...canvas];
+export const cases = [...foundations, ...controls, ...registry, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...replays, ...online, ...menu, ...canvas];
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
 /** This protects only the approved T1 tracer, not exhaustive production source coverage. */

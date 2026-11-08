@@ -77,12 +77,12 @@ test('home: Purist hides the inventory, replays and achievements docks and the a
 test('home: account nudge shows and dismisses on a keystroke without leaving focus behind', async ({ page }) => {
   const frame = await openCase(page, 'home-account-signed-out', '&verify=off');
   await expect(frame.locator('#m-account-nudge')).toBeVisible();
-  await expect(frame.locator('#m-account1')).toHaveClass(/account-signed-out/);
+  await expect(frame.locator('#m-profile1')).toHaveClass(/account-signed-out/);
   await frame.locator('#m-playbig').focus();
   await page.keyboard.press('x');
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   const signedIn = await openCase(page, 'home-account-signed-in');
-  await expect(signedIn.locator('#m-account1')).toHaveClass(/account-signed-in/);
+  await expect(signedIn.locator('#m-profile1')).toHaveClass(/account-signed-in/);
   await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
 });
 
@@ -126,16 +126,19 @@ test('setup: tournament long names stay inside a narrow viewport', async ({ page
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test('profile: Stats, Achievements and Settings are distinct sections; delete confirmation arms, cancels and releases', async ({ page }) => {
-  let frame = await openCase(page, 'profile-stats');
-  await expect(frame.locator('.sect[data-sec="stats"]')).toBeVisible();
-  await expect(frame.locator('#pf-stats')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="settings"]')).toBeHidden();
+test('profile: Profil and Konto tabs, stats button, purist; delete confirmation arms, cancels and releases', async ({ page }) => {
+  let frame = await openCase(page, 'profile-tabs', '&verify=off');
   await expect(frame.locator('#pf-tabs')).toBeVisible();
-  frame = await openCase(page, 'profile-achievements');
-  await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
-  await expect(frame.locator('#pf-ach')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
+  await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="account"]')).toBeHidden();
+  await frame.locator('#pf-tab-account').click();
+  await expect(frame.locator('.sect[data-sec="account"]')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="settings"]')).toBeHidden();
+  await expect(frame.locator('#pf-delgrp')).toBeHidden();
+  await frame.locator('#pf-tab-settings').click();
+  await expect(frame.locator('#pf-delgrp')).toBeVisible();
+  await frame.locator('#pf-stats-open').click();
+  await expect(page.locator('#events')).toContainText('stats.show');
   frame = await openCase(page, 'profile-settings');
   await expect(frame.locator('.sect[data-sec="settings"]')).toBeVisible();
   await expect(frame.locator('#pf-name')).toBeVisible();
@@ -143,12 +146,14 @@ test('profile: Stats, Achievements and Settings are distinct sections; delete co
   await expect(frame.locator('#pf-delgrp')).toBeVisible();
   frame = await openCase(page, 'profile-purist');
   await expect(frame.locator('#pf-head')).toBeHidden();
-  await expect(frame.locator('#pf-tab-ach')).toBeHidden();
+  await expect(frame.locator('#pf-stats-open')).toHaveText(/^(Statistik|Stats)$/);
   frame = await openCase(page, 'profile-delete-confirm', '&verify=off');
   await frame.locator('#pf-del').click();
+  await expect(frame.locator('#pf-del-box')).toBeVisible();
   await expect(frame.locator('#pf-del-go')).toBeDisabled();
   await frame.locator('#pf-del-cancel').click();
   await expect(frame.locator('#pf-del')).toBeVisible();
+  await expect(frame.locator('#pf-del-box')).toBeHidden();
   await expect(page.locator('#events li')).toHaveCount(0);
   await frame.locator('#pf-del').click();
   await expect(frame.locator('#pf-del-go')).toBeEnabled({ timeout: 7000 });
@@ -207,4 +212,39 @@ test('credits: shared title and native anchors', async ({ page }) => {
   const frame = await openCase(page, 'credits');
   await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
   await expect(frame.locator('#m-title')).not.toHaveText('');
+});
+
+test('stats: tabs switch sections, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
+  let frame = await openCase(page, 'stats-achievements', '&verify=off');
+  await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
+  await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
+  await frame.locator('#st-tabs button[data-tab="stats"]').click();
+  await expect(frame.locator('#pf-stats')).toBeVisible();
+  await frame.locator('#st-tab-ach').click();
+  await expect(frame.locator('#pf-ach')).toBeVisible();
+  await frame.locator('#st-back').click();
+  await expect(page.locator('#events')).toContainText('stats.back');
+  frame = await openCase(page, 'stats-purist', '&verify=off');
+  await expect(frame.locator('#st-tab-ach')).toBeHidden();
+  await expect(frame.locator('#pf-stats')).toBeVisible();
+});
+
+test('wardrobe: the colour category shows five free colours and a gold price on every other tile', async ({ page }) => {
+  const frame = await openCase(page, 'wardrobe-colors', '&verify=off');
+  await expect(frame.locator('#inv-grid .inv-tile:not(.locked)')).toHaveCount(5);
+  await expect(frame.locator('#inv-grid .inv-tile.locked .inv-lock')).toHaveCount(16);
+});
+
+test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
+  const frame = await openCase(page, 'feedback-danger-link', '&verify=off');
+  await expect(frame.locator('#fb-danger-box')).toBeHidden();
+  await frame.locator('#fb-danger').click();
+  await expect(frame.locator('#fb-danger-box')).toBeVisible();
+  await expect(frame.locator('#fb-danger-go')).toBeDisabled();
+  await frame.locator('#fb-danger-cancel').click();
+  await expect(frame.locator('#fb-danger')).toBeVisible();
+  await frame.locator('#fb-danger').click();
+  await expect(frame.locator('#fb-danger-go')).toBeEnabled({ timeout: 7000 });
+  await frame.locator('#fb-danger-go').click();
+  await expect(page.locator('#events')).toContainText('confirm.go');
 });

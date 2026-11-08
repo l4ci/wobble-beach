@@ -45,7 +45,7 @@ export const onlineView = (over: OnlineOverride = {}): Writable<OnlineView> => {
   const base: Writable<OnlineView> = {
     side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 },
     cosmetics: [{ name: 'Ada', color: 'Orange', country: 'DE', level: 4 }, { name: 'Bo', color: 'Blau', country: 'GB', level: 7 }],
-    phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], canEndPause: false,
+    phase: 'idle', pauseRemote: null, reconnectLeft: 0, pauseLeft: 0, pauseHeld: false, pauseBudgetLeft: [120, 120], afk: [{ warning: false, left: 0 }, { warning: false, left: 0 }], canEndPause: false,
     connectionAlive: true, message: '',
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
   };
@@ -69,7 +69,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     pendingConfirmation: false, busy: false, status: signedIn ? 'idle' : 'signed-out', ...options.accountView,
   };
   const saves: Writable<AccountSaveView> | null = options.saves === null ? null : {
-    scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, status: signedIn ? 'ready' : 'signed-out', candidates: [], snapshots: [], ...(options.saves as object),
+    scope: signedIn ? 'acct-7' : null, epoch: 1, busy: false, guestHeld: false, status: signedIn ? 'ready' : 'signed-out', candidates: [], snapshots: [], ...(options.saves as object),
   };
   const note = (name: string) => async (...args: unknown[]): Promise<void> => { emit(name, args.length > 1 ? args : args[0]); };
   ctx.account = {

@@ -32,7 +32,7 @@ export interface ScreenOptions {
 }
 
 export const demoProfile = (inventory: readonly string[] = ['bumps']): Profile => ({
-  id: 'p-ada', name: 'Ada', color: 'Orange', device: 'mouse', ball: DEFAULT_BALL, ballEquipmentVersion: 1, country: 'DE',
+  id: 'p-ada', name: 'Ada', color: 'Orange', device: 'mouse', ball: DEFAULT_BALL, ballEquipmentVersion: 2, country: 'DE',
   skin: defaultSkinRef(), inventory: [...inventory],
 });
 export const demoStats = (gold: number): ProfileStats => ({
@@ -70,7 +70,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const event = (name: string) => (...args: unknown[]): void => emit(name, args.length > 1 ? args : args[0]);
   Object.assign(actions, {
     showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'), openShop: event('shop.open'),
-    openInventory: event('inventory.open'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
+    openInventory: event('inventory.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
     applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
     resumeGame: event('match.resume'), toMainMenu: event('match.toMainMenu'), showTournament: event('tournament.show'), secret: event('secret'),
     applyModeDefaults: () => emit('mode.pick', session.mode),

@@ -1,5 +1,6 @@
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
+import { click, fastConfirm } from '../acts';
 
 export const feedback: LibraryCase[] = [
   {
@@ -35,6 +36,29 @@ export const feedback: LibraryCase[] = [
       actions.innerHTML = `<span class="left"><button id="fb-delete" class="danger" data-i18n="screens.profile.delete"></button><button id="fb-delete-cancel" hidden data-i18n="screens.common.cancel"></button><button id="fb-delete-go" class="danger" hidden disabled data-i18n="screens.profile.deleteGo"></button></span>`;
       root.append(actions);
       setupConfirm('fb-delete', 'screens.profile.deleteGo', () => emit({ name: 'confirm.go' }));
+    },
+  },
+  {
+    id: 'feedback-danger-link', title: 'Danger link · expandable confirmation box', group: 'Feedback',
+    description: 'Real dangerLink() markup wired with setupConfirm({ box }): the red text link expands to one sentence plus Cancel and the disabled final button; the final button turns active after the countdown, Cancel collapses the box and returns focus to the link.',
+    sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm', selector: '.dz / .dzbox' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-del-box' }, { file: 'src/ui/screens/account.ts', symbol: 'account-del', selector: '#account-del-box' }],
+    owners: ['m-profile'], states: ['link', 'box-open', 'final-ready', 'cancelled'],
+    capabilities: 'Production five second timer, fast-forwarded 50x during state verification; the confirmed action only emits a fixture event.',
+    obligations: ['The same component inside the Profil and Konto tabs is shown by profile-delete-confirm and account-deletion.'],
+    expectations: [
+      { state: 'link', selector: '#fb-danger.dz:not([hidden])', absent: '#fb-danger-box:not([hidden])' },
+      { state: 'box-open', selector: '#fb-danger-box:not([hidden]) #fb-danger-go:disabled', act: () => click('#fb-danger') },
+      { state: 'box-open', selector: '#fb-danger-box #fb-danger-cancel', focused: true },
+      { state: 'final-ready', selector: '#fb-danger-box:not([hidden]) #fb-danger-go.danger:not(:disabled)', act: async () => { click('#fb-danger-cancel'); await fastConfirm('#fb-danger'); } },
+      { state: 'cancelled', selector: '#fb-danger:not([hidden])', absent: '#fb-danger-box:not([hidden])', act: () => click('#fb-danger-cancel') },
+    ],
+    async mount({ card, emit }) {
+      const [{ dangerLink, setupConfirm }] = await Promise.all([import('../../../src/ui/components/confirm')]);
+      const root = specimen(card, 'dangerLink()');
+      const actions = document.createElement('div'); actions.className = 'actions';
+      actions.innerHTML = `<span class="left">${dangerLink('fb-danger', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>`;
+      root.append(actions);
+      setupConfirm('fb-danger', 'screens.profile.deleteGo', () => emit({ name: 'confirm.go' }), { box: 'fb-danger-box' });
     },
   },
 ];

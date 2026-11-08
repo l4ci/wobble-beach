@@ -26,7 +26,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
     inputPreferences: emptyInputPreferences(), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
-    vibration: true, touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
+    vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
     purist: false, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
   };
   const query: SessionQuery = {
@@ -46,7 +46,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
     showSettings: () => emit('settings.open'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
-    showProfile: unsupported('showProfile'), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
+    showProfile: unsupported('showProfile'), showStats: unsupported('showStats'), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),

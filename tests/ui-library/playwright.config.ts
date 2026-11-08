@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
@@ -5,7 +6,7 @@ export default defineConfig({
   outputDir: '../visual/__out__/ui-library/results', reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:57961', viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 },
   webServer: {
-    cwd: new URL('../..', import.meta.url).pathname,
+    cwd: fileURLToPath(new URL('../..', import.meta.url)),
     command: 'pnpm exec vite --config tools/ui-library/vite.config.ts',
     env: { UI_LIBRARY_TEST: '1' },
     url: 'http://127.0.0.1:57961/tools/ui-library/index.html', reuseExistingServer: false,

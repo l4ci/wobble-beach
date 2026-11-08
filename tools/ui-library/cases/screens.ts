@@ -23,37 +23,37 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
   sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .dock / .sub / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
   owners: ['m-step1'], states, expectations,
-  obligations: ['T5: menu scene, logo spin and idle-scene backdrop behind the home screen.', 'T4: the account screen the dock opens.'],
+  obligations: ['T5: menu scene, logo spin and idle-scene backdrop behind the home screen.', 'T4: the Konto tab the profile pill leads to (see account-* cases).'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
   mount: fixture => mountHome(fixture, options),
 });
 
 const homeCases: LibraryCase[] = [
-  home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin/account docks hidden.', {},
+  home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin docks hidden, no account state on the profile pill.', {},
     ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'], [
-      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
+      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' }, { state: 'inventory-locked', selector: '#m-wardrobe.locked[aria-disabled="true"]' },
       { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'admin-hidden', selector: '#m-admin1[hidden]' },
-      { state: 'account-hidden', selector: '#m-account1[hidden]' },
+      { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
   home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked.', { profile: true },
     ['profile-active', 'inventory-unlocked'], [
-      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
+      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' }, { state: 'inventory-unlocked', selector: '#m-wardrobe[aria-disabled="false"]' },
     ]),
   home('home-purist', 'Home · Purist', 'Purist hides inventory, replays and achievements docks and suppresses the signed-out account nudge.',
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, ['purist-dock-reduced', 'account-nudge-suppressed'], [
-      { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
+      { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'purist-dock-reduced', selector: '#m-wardrobe[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
     ]),
   home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) locks the local two-player quick start.',
     { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"].locked[aria-disabled="true"]' }]),
   home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
-  home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out account dock with the save-progress nudge; any key dismisses it.',
+  home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [
-      { state: 'account-signed-out', selector: '#m-account1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
+      { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
       { state: 'account-nudge-dismissed', selector: '#m-account-nudge[hidden]', act: () => key(document.body, 'x') },
     ]),
-  home('home-account-signed-in', 'Home · account signed in', 'Signed-in account dock: no nudge.', { account: 'signed-in', nudgeDue: true },
-    ['account-signed-in'], [{ state: 'account-signed-in', selector: '#m-account1.account-signed-in' }]),
+  home('home-account-signed-in', 'Home · account signed in', 'Signed-in profile pill: no nudge.', { account: 'signed-in', nudgeDue: true },
+    ['account-signed-in'], [{ state: 'account-signed-in', selector: '#m-profile1.account-signed-in' }]),
 ];
 
 // ---------------------------------------------------------------- Mode select

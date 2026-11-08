@@ -25,16 +25,16 @@ const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => 
 
 // ---------------------------------------------------------------- Lobby
 const lobby: LibraryCase = {
-  id: 'online-lobby', title: 'Online lobby · rules, rewards notice and join code', group: 'Screens',
-  description: `Quick match, create-with-rules and join-by-code cards; custom rules reveal the editor and the no-rewards notice; the join button needs a complete code. ${NOTE}`,
+  id: 'online-lobby', title: 'Online lobby · rules and join code', group: 'Screens',
+  description: `Quick match, create-with-rules and join-by-code cards; custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
   sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online')], owners: ['m-online'],
-  states: ['default', 'custom-rules', 'rewards-notice', 'join-disabled', 'join-ready'], obligations,
+  states: ['default', 'custom-rules', 'no-rewards-notice', 'join-disabled', 'join-ready'], obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [
     { state: 'default', selector: '#ol-quick' },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row', act: customOn },
-    { state: 'rewards-notice', selector: '#ol-rewards:not([hidden])', act: customOn },
+    { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
     { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
   ],
   async mount(fixture) {
@@ -87,6 +87,8 @@ const statusCases: LibraryCase[] = [
       { state: 'quick-alternatives', selector: '#os-bot:not([hidden])' },
       { state: 'host-waiting', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
       { state: 'host-waiting', selector: '#os-url:not([hidden])' },
+      { state: 'host-waiting', selector: '#os-url:not([hidden]) input#os-url-box[readonly]' },
+      { state: 'host-waiting', selector: '#os-url:not([hidden]) button#os-copy' },
       { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
       { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }) },
       { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },
@@ -135,13 +137,13 @@ const overlayCases: LibraryCase[] = [
       { state: 'held', selector: '#op-note', text: key('online.pause.held', { n: 45 }), act: () => patchOnline({ pauseHeld: true }) },
       { state: 'can-end', selector: '#op-end:not([hidden]):not(:disabled)' },
     ], 'online-pause.ts'),
-  overlay('online-end', 'Online end · rematch, lost link, error and rewards', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note and the no-rewards notice.', ['end'],
-    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'rewards-notice'], [
+  overlay('online-end', 'Online end · rematch, lost link, error and custom rules', 'The end-of-match overlay: rematch available, requested (waiting), connection lost (new room), an error note; custom rules show no no-rewards notice.', ['end'],
+    { ...base, online: { phase: 'ended', connectionAlive: true } }, ['rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'], [
       { state: 'rematch-available', selector: '#oe-rematch:not(:disabled):not([hidden])' },
       { state: 'rematch-requested', selector: '#oe-rematch:disabled', text: key('online.end.waiting'), act: () => patchOnline({}, { rematch: { mine: true } }) },
       { state: 'connection-lost', selector: '#oe-newroom:not([hidden])', act: () => patchOnline({ connectionAlive: false }, { rematch: { mine: false } }) },
       { state: 'error-note', selector: '#oe-note', text: key('online.err.room-gone'), act: () => patchOnline({ connectionAlive: true }, { error: 'room-gone' }) },
-      { state: 'rewards-notice', selector: '#oe-rewards:not([hidden])', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
+      { state: 'no-rewards-notice', selector: '#oe-rematch', absent: '#oe-rewards', act: () => patchOnline({ connectionAlive: true, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { on: true, speed: 1, sets: 1, points: 15, deuce: true, gravity: 1, ball: 1, touches: 3 } } }, { error: null }) },
     ], 'online-end.ts'),
   overlay('online-quick-bar', 'Online quick bar · searching and match found', 'A quick-match search running behind a bot match: the searching bar, then the found bar with Play and the seconds left.', ['bar'],
     { sessionMode: 'bot', online: { conn: { quick: true, background: true, acceptLeft: 12, role: 'host' } } }, ['searching', 'found'], [

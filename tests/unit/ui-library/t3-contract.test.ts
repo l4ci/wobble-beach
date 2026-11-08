@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { discover, SOURCE_ROOTS } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
-import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, DEVICES, HAIR_TINTS, ITEMS, SLOTS, caseDecls, obligations } from '../../../tools/ui-library/obligations';
+import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, DEVICES, FREE_COLOR_NAMES, HAIR_TINTS, ITEMS, SLOTS, caseDecls, obligations } from '../../../tools/ui-library/obligations';
 import { REGISTRY_CASES, REQUIRED_CASES } from '../../ui-library/t3-contract';
-import { COLOR_NAMES, HAIR_TINTS as LIVE_HAIR_TINTS } from '../../../src/data/colors';
+import { COLOR_NAMES, FREE_COLORS, HAIR_TINTS as LIVE_HAIR_TINTS } from '../../../src/data/colors';
 import { BALL_IDS } from '../../../src/data/balls';
 import { ITEMS as ITEMS_RUNTIME, ITEM_SLOT_ORDER } from '../../../src/data/items';
 import { COUNTRY_FLAGS } from '../../../src/data/countries';
@@ -49,7 +49,7 @@ describe('T3 discovery roots', () => {
 describe('T3 owners are mapped source -> family -> state -> case with no gaps', () => {
   const owners = [
     'src/ui/screens/main-menu.ts', 'src/ui/screens/mode-select.ts', 'src/ui/screens/match-setup.ts', 'src/ui/screens/tournament-setup.ts',
-    'src/ui/screens/onboarding.ts', 'src/ui/screens/profile.ts', 'src/ui/screens/settings.ts', 'src/ui/screens/credits.ts',
+    'src/ui/screens/onboarding.ts', 'src/ui/screens/profile.ts', 'src/ui/screens/stats.ts', 'src/ui/components/confirm.ts', 'src/ui/screens/settings.ts', 'src/ui/screens/credits.ts',
     'src/ui/screens/inventory.ts', 'src/ui/screens/shop.ts', 'src/ui/components/input-selection.ts', 'src/ui/components/slot.ts',
     'src/ui/components/logo.ts', 'src/data/colors.ts', 'src/data/items.ts', 'src/data/countries.ts', 'src/data/achievements.ts',
     'src/config/balls.ts', 'src/profile/input-selection.ts',
@@ -86,6 +86,9 @@ describe('T3 registry selectors enumerate every live member (computed producers 
     expect(statesOf(id)).toEqual(expect.arrayContaining([...live[id]]));
     expect(new Set(statesOf(id)).size, 'no duplicate or invented state').toBe(statesOf(id).length);
   });
+  it('wardrobe colour tiers declare one state per colour, free or priced', () => {
+    expect(statesOf('wardrobe-colors')).toEqual(COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)));
+  });
   it('wardrobe categories cover every item slot plus balls', () => {
     expect(statesOf('wardrobe-categories')).toEqual(expect.arrayContaining([...ITEM_SLOT_ORDER, 'ball']));
   });
@@ -95,7 +98,7 @@ describe('committed registry snapshot (used by the Node checker) equals the live
   it.each([
     ['colours', COLORS, COLOR_NAMES], ['balls', BALLS, BALL_IDS], ['items', ITEMS, ITEMS_LIVE()], ['slots', SLOTS, ITEM_SLOT_ORDER],
     ['countries', COUNTRIES, COUNTRY_FLAGS.map(([code]) => code)], ['achievements', ACHIEVEMENTS, ACH.map(a => a.id)],
-    ['devices', DEVICES, INPUT_ORDER], ['hair tints', HAIR_TINTS, Object.keys(LIVE_HAIR_TINTS)],
+    ['devices', DEVICES, INPUT_ORDER], ['free colours', FREE_COLOR_NAMES, FREE_COLORS], ['hair tints', HAIR_TINTS, Object.keys(LIVE_HAIR_TINTS)],
   ] as const)('%s', (_name, snapshot, live) => { expect([...snapshot]).toEqual([...live]); });
 });
 function ITEMS_LIVE(): string[] { return ITEMS_RUNTIME.map(item => item.id); }
