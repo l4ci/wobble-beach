@@ -56,6 +56,7 @@ export interface AccountService extends AccountActions {
   receiveDeletionToken(token: string): void;
   requestDeletion(): Promise<void>;
   confirmDeletion(): Promise<void>;
+  dismissDeletion(): void;
 }
 
 function sessionOf(value: unknown): AccountSession {
@@ -136,7 +137,12 @@ export function createAccountService(d: AccountDeps): AccountService {
     void task.finally(() => { if (active === task) active = null; });
     return task;
   }
-  return { view, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next) {
+  /** Drops a failed request's status so the box can close; the final stage (token present) and a request in flight keep theirs. */
+  function dismissDeletion(): void {
+    if (busy || deletionToken || (deletionStatus !== 'error' && deletionStatus !== 'unavailable' && deletionStatus !== 'rate-limited')) return;
+    deletionStatus = 'idle'; d.changed();
+  }
+  return { view, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next) {
     if (!next || d.origin === null) return;
     token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
   }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), logout: () => launch('logout') };
