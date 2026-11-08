@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Gimmick, type GimmickEnv, SEASON_SWAP, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
@@ -220,7 +220,7 @@ describe('seasonal spawn invariants', () => {
     expect(st.gimmicks).toHaveLength(0);
   });
   it('does not read dates in fx or rendering', () => {
-    for (const file of ['src/fx/gimmicks.ts', 'src/render/gimmicks.ts']) {
+    for (const file of ['src/fx/gimmicks', 'src/render/gimmicks'].flatMap(d => readdirSync(d).map(f => `${d}/${f}`))) {
       expect(readFileSync(file, 'utf8')).not.toMatch(/\bDate\b/);
     }
   });
