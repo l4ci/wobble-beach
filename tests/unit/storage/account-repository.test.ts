@@ -209,6 +209,26 @@ describe('223 recovery of another collection identity', () => {
   });
 });
 
+describe('single-device account preference migration', () => {
+  it('reads an account saved with version 1 preferences, withholds readiness, and converts on initialization', async () => {
+    const f = fixture(); await activate(f);
+    const root = JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!);
+    root.accounts.a.preferences = { version: 1, choices: { 'profile:p': ['gamepad', 'arrows', 'mouse'] }, recovery: {}, deleted: [] };
+    f.data.set(ACCOUNT_STORE_KEY, JSON.stringify(root));
+    const boot = f.make();
+    expect(boot.inputsReady()).toBe(false);
+    expect(await boot.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true })).toEqual({ ok: true });
+    expect(boot.inputsReady()).toBe(true);
+    const prefs = (await boot.loadSettings())!.inputPreferences;
+    expect(prefs.version).toBe(2);
+    expect(prefs.choices['profile:p']).toEqual(['mouse']);
+    expect(prefs.recovery['profile:p']).toEqual(['mouse', 'arrows', 'gamepad']);
+    const saved = JSON.parse(f.data.get(ACCOUNT_STORE_KEY)!);
+    expect(saved.accounts.a.dirty).toBe(root.accounts.a.dirty);
+    expect(saved.accounts.a.collection).toEqual(root.accounts.a.collection);
+  });
+});
+
 describe('223 deletion boundary repository', () => {
   it('only a new device selected explicitly can clear disabled ownership metadata', async () => {
     const f = fixture(); await activate(f); expect(await f.repo.disableCloud()).toBe(true);

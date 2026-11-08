@@ -11,7 +11,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.fill('#ob-name', '  Draft name  ');
   await page.selectOption('#ob-country', 'FR');
   await page.locator('#ob-color').getByRole('button', { name: 'Gelb', exact: true }).click();
-  const inputs = page.locator('#ob-dev button');
+  const inputs = page.locator('#ob-dev button:not([disabled])');
   await inputs.first().click();
   const choices = await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')));
   await language.focus();
@@ -42,7 +42,7 @@ test('welcome language preserves the draft and persists into Settings @desktop @
   await page.click('#settings-button');
   await expect(page.locator('#c-lang .on')).toHaveText('English');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0])).toMatchObject({ name: 'Final name', color: 'Gelb', country: 'GB' });
-  expect(await page.locator('#c-devs button').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
+  expect(await page.locator('#c-devs button:not([disabled])').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')))).toEqual(choices);
 });
 
 async function canvasHasColor(page: Page, rgb: readonly number[]): Promise<boolean> {
@@ -70,7 +70,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   await expect.poll(() => canvasHasColor(page, [255, 122, 26])).toBe(true);
   await page.fill('#ob-name', 'Color draft');
   await page.selectOption('#ob-country', 'FR');
-  const inputs = page.locator('#ob-dev button');
+  const inputs = page.locator('#ob-dev button:not([disabled])');
   await inputs.first().click();
   const choices = await inputs.evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-pressed')));
   for (const [name, rgb] of [['Yellow', [255, 210, 31]], ['Green', [46, 204, 113]], ['Blue', [47, 140, 255]]] as const) {

@@ -38,7 +38,7 @@ describe('applyModeDefaults (#162 AC-2)', () => {
     const { e, calls, session } = env({ mode: '2p', two: true, hasFine: true, devs: ['auto', 'auto'] });
     applyModeDefaults(e);
     expect(calls).toEqual(['coop', 'colors']);
-    expect(session.devs).toEqual(['mouse', 'wasd']);
+    expect(session.devs).toEqual(['wasd', 'mouse']);
     expect(session.inputPreferences.choices).toEqual({});
   });
   it('keeps a valid session split and saved preferences across local entry', () => {

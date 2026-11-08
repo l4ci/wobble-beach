@@ -255,9 +255,10 @@ test.describe('online duel in the app', () => {
     const counts = await Promise.all(pages.map(p => p.locator('#op-afk-count').textContent()));
     expect(counts[0]).toBe(counts[1]);
     // Meaningful input clears the warning on both peers.
-    await b.page.keyboard.down('ArrowLeft');
+    // #463: each player has one active device (WASD by default), so peer B clears it with an A press.
+    await b.page.keyboard.down('a');
     await advanceBoth(pages, 1_000);
-    await b.page.keyboard.up('ArrowLeft');
+    await b.page.keyboard.up('a');
     for (const p of pages) await expect(p.locator('#op-afk')).toBeHidden();
     // A fresh 30 s of silence ends it: Anna (1:0 up, still active) wins on both sides.
     await advanceBoth(pages, 15_600);

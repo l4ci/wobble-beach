@@ -40,7 +40,7 @@ function render(inputs: string[], caps: { hasTilt: boolean; hasCoarse: boolean }
 
 describe('Settings input-dependent rows', () => {
   it.each([
-    [['tilt'], true, true], [['mouse'], true, false], [['tilt', 'touch'], true, true],
+    [['tilt'], true, true], [['mouse'], true, false],
   ])('tilt rows for %j: visible=%s', (inputs, hasTilt, visible) => {
     const d = render(inputs, { hasTilt, hasCoarse: true });
     expect(d.get('settings-tilt').hidden).toBe(!visible);

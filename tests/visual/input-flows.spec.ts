@@ -43,11 +43,11 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       await tilt.tap(); await expect(tilt).toHaveAttribute('aria-pressed', 'true');
       await touch(draft).tap();
     }
-    await gamepad(draft).click(); await active(draft, 2);
+    await expect(gamepad(draft)).toBeDisabled(); await active(draft, 1); // listed, but no pad is connected
     await page.fill('#ob-name', 'Flow profile'); await page.click('#ob-go');
     await page.click('#settings-button');
     const settings = page.locator('#c-devs');
-    await active(settings, 2); await sensitivity(page, 'settings-tilt', false);
+    await active(settings, 1); await sensitivity(page, 'settings-tilt', false);
     if (hasTilt) {
       await settings.getByRole('button', { name: /Neigung|Tilt/ }).tap();
       await page.locator('#settings-tilt input[type=number]').fill('8');
@@ -65,14 +65,13 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await page.click('#m-settings-back'); await page.click('#m-profile1');
     await page.locator('#pf-switch').getByRole('button', { name: '👤 Flow profile', exact: true }).click();
     await page.click('#pf-back'); await page.click('#settings-button');
-    await active(settings, 2); await sensitivity(page, 'settings-tilt', false);
+    await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true'); await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');
     // vs Bot offers no input or player row: the device comes from the profile settings.
     for (const sel of ['#m-input', '#m-names']) await expect(page.locator(sel)).toBeHidden();
-    await page.click('#settings-button'); await active(settings, 2);
-    await expect(settings.getByRole('button', { name: /Gamepad/ })).toHaveCount(1);
-    await gamepad(settings).click(); await active(settings, 1);
+    await page.click('#settings-button'); await active(settings, 1);
+    await expect(gamepad(settings)).toBeDisabled();
     await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true');
     await page.click('#m-settings-back'); await shown(page, '#m-step2');
     await page.click('#settings-button'); await active(settings, 1);
@@ -107,14 +106,9 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
       await touch(left).tap();
     }
     await expect(page.locator('#t-go')).toBeEnabled();
-    await gamepad(left).click();
-    await expect(page.locator('#t-go')).toBeDisabled();
-    await expect(page.locator('#tour').getByRole('status')).toContainText(/gamepad/i);
-    await expect(gamepad(left)).toHaveClass(/\bon\b/);
-    await expect(touch(right)).toHaveClass(/\bon\b/);
-    await touch(left).click();
-    await expect(page.locator('#t-go')).toBeEnabled();
-    await expect(touch(right)).toHaveClass(/\bon\b/);
+    // No pad is connected: the option is listed but cannot be chosen, so no gamepad conflict can arise.
+    await expect(gamepad(left)).toBeDisabled(); await expect(gamepad(right)).toBeDisabled();
+    await expect(touch(left)).toHaveClass(/\bon\b/); await expect(touch(right)).toHaveClass(/\bon\b/);
     await expect(page.locator('#tour').getByRole('status')).toBeEmpty();
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').tiltSensitivity)).toBe(hasTilt ? 8 : 5);
     await expect(page.locator('.tilt-sensitivity')).toHaveCount(1);
