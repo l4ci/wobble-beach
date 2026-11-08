@@ -242,6 +242,22 @@ describe('223 explicit account deletion', () => {
     const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
     await service.refresh(); await service.confirmDeletion(); expect(service.view.deletionStatus).toBe(status); expect(service.view.pendingDeletion).toBe(true);
   });
+  it.each([[429, 'rate-limited'], [503, 'unavailable']])('dismissDeletion clears a failed request (%s) so the box can close and the next request starts fresh', async (code, status) => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, code as number));
+    const changed = vi.fn();
+    const service = createAccountService({ origin: '/api', fetch, changed });
+    await service.refresh(); await service.requestDeletion();
+    expect(service.view.deletionStatus).toBe(status);
+    changed.mockClear(); service.dismissDeletion();
+    expect(service.view.deletionStatus).toBe('idle'); expect(changed).toHaveBeenCalledOnce();
+  });
+  it('dismissDeletion leaves the final stage alone', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, 403));
+    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
+    await service.refresh(); await service.confirmDeletion();
+    service.dismissDeletion();
+    expect(service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true });
+  });
   it('a stale browser grant needs a current session and cannot trigger a request while signed out', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });

@@ -9,6 +9,8 @@ export interface ConfirmOptions {
   countdown?: number;
   /** Called whenever the confirm row opens or collapses, whatever caused it. */
   onToggle?: (open: boolean) => void;
+  /** Runs after the cancel button closes the box (not after go). */
+  onCancel?: () => void;
 }
 
 // Gefährliche Aktionen: Auslöser → „Abbrechen" + „Wirklich …" (erst nach dem Countdown aktiv)
@@ -57,6 +59,6 @@ export function setupConfirm(id: string, labelKey: TextKey, onConfirm: () => voi
   const go = $(id + '-go') as HTMLButtonElement;
   confirmLabels[id] = labelKey; confirmOpts[id] = opts;
   $(id).addEventListener('click', () => openConfirm(id));
-  $(id + '-cancel').addEventListener('click', () => { resetConfirmIdle(id); if (opts.box) $(id).focus(); });
+  $(id + '-cancel').addEventListener('click', () => { resetConfirmIdle(id); if (opts.box) $(id).focus(); opts.onCancel?.(); });
   go.addEventListener('click', () => { if (go.disabled) return; resetConfirmIdle(id); onConfirm(); });
 }

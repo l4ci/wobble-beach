@@ -879,6 +879,32 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(await repo.loadStats(idle.id)).toMatchObject({ streak: 0, bestStreak: 6, rewardStreak: 0 });
   });
 
+  it('508 an AFK win pays the streak award on top of the base (20-gold floor inside the base) and shows it in the view', async () => {
+    const mine = online(0);
+    S.stats[mine.id].rewardStreak = 3;   // this win is the 4th: 1.4x
+    await profileService.recordProfileAfk(outcome());
+    expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28, rewardStreak: 4 });
+    expect(S.lastAwards[0]).toMatchObject({ xp: 140, gold: 28, xpBefore: 0, xpAfter: 140, streakCount: 4, streakTenths: 14, streakExtraXp: 40, streakExtraGold: 8 });
+  });
+
+  it('508 the first AFK win pays no extra and shows no extra fields beyond the count', async () => {
+    const mine = online(0);
+    await profileService.recordProfileAfk(outcome());
+    expect(S.stats[mine.id]).toMatchObject({ xp: 100, gold: 20, rewardStreak: 1 });
+    expect(S.lastAwards[0]).toMatchObject({ streakCount: 1, streakTenths: 10 });
+    expect(S.lastAwards[0]!.streakExtraXp).toBeUndefined();
+  });
+
+  it('508 an AFK loss pays no streak award and resets the reward streak; an unscored end changes nothing', async () => {
+    const mine = online(1);
+    S.stats[mine.id].rewardStreak = 5;
+    await profileService.recordProfileAfk(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));
+    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
+    expect(S.lastAwards[1]!.streakCount).toBeUndefined();
+    await profileService.recordProfileAfk({ kind: 'unscored', id: '77:2', reason: 'untouched', evidence: { sets: [0, 0], score: [0, 0], setScores: [] } } as unknown as Afk);
+    expect(S.stats[mine.id]).toMatchObject({ xp: 76, gold: 9, rewardStreak: 0 });
+  });
+
   it('the idle side keeps completed-set gold only and still records the loss', async () => {
     const mine = online(1);
     await profileService.recordProfileAfk(outcome({ winner: 0, evidence: { sets: [1, 0], score: [3, 8], setScores: [[15, 9]] } }));

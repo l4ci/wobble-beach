@@ -269,10 +269,10 @@ describe('223 account deletion UI', () => {
   const signedIn = { accountId: 'a', isAdmin: false, email: 'p@example.com', csrfToken: 'c' };
   function withDeletion(view: AccountView) {
     const d = dom(), c = context(view);
-    const requestDeletion = vi.fn(async () => {}), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
-    c.ctx.account = { ...c.ctx.account!, view, actions: { ...c.actions, requestDeletion, confirmDeletion }, saves: { view: saveView('disabled', { scope: 'a' }), actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
+    const requestDeletion = vi.fn(async () => {}), dismissDeletion = vi.fn(), confirmDeletion = vi.fn(async () => {}), reactivate = vi.fn(async () => {});
+    c.ctx.account = { ...c.ctx.account!, view, actions: { ...c.actions, requestDeletion, confirmDeletion, dismissDeletion }, saves: { view: saveView('disabled', { scope: 'a' }), actions: { refresh: async () => {}, select: async () => {}, restore: async () => {}, loadSnapshots: async () => {}, newDevice: async () => {}, playAsGuest: async () => {}, reactivate } } };
     const tab = mountAccountTab(d.root, c.ctx);
-    return { d, c, tab, requestDeletion, confirmDeletion, reactivate };
+    return { d, c, tab, requestDeletion, dismissDeletion, confirmDeletion, reactivate };
   }
   it('requests the email from the box behind the link and confirms only from the final stage', () => {
     const x = withDeletion({ ...guest, session: signedIn, deletionStatus: 'idle' });
@@ -305,6 +305,23 @@ describe('223 account deletion UI', () => {
     expect(x.d.get('account-del-box').hidden).toBe(true); expect(x.d.get('account-del').hidden).toBe(false);
     x.tab.render(); expect(x.d.get('account-del-box').hidden, 'a render keeps the closed box closed').toBe(true);
   });
+  it.each(['error', 'unavailable', 'rate-limited'] as const)('%s stage offers a retry and an Ausblenden that dismisses the failure', status => {
+    const x = withDeletion({ ...guest, session: signedIn, deletionStatus: status });
+    x.tab.render();
+    expect(x.d.get('account-del-box').hidden).toBe(false);
+    expect(x.d.get('account-del-cancel').hidden).toBe(false);
+    expect(x.d.get('account-del-cancel').textContent).toBe('Ausblenden');
+    expect(x.d.get('account-del-go').hidden).toBe(false);
+    x.d.get('account-del-go').fire('click');
+    expect(x.requestDeletion).toHaveBeenCalledOnce();
+    x.d.get('account-del-cancel').fire('click');
+    expect(x.dismissDeletion).toHaveBeenCalledOnce();
+  });
+  it('deleted stage keeps no button', () => {
+    const x = withDeletion({ ...guest, deletionStatus: 'deleted' });
+    x.tab.render();
+    expect(x.d.get('account-del-go').hidden).toBe(true); expect(x.d.get('account-del-cancel').hidden).toBe(true);
+  });
   it('requires an authenticated session for the final button even with a deletion token', () => {
     const x = withDeletion({ ...guest, pendingDeletion: true, deletionStatus: 'error' });
     x.tab.render();
@@ -330,8 +347,9 @@ describe('223 accountDeleteModel', () => {
     [{ session, deletionStatus: 'sent' }, true, true, true, 'sent', null],
     [{ session, pendingDeletion: true }, false, true, true, 'final', 'Endgültig löschen'],
     [{ pendingDeletion: true, deletionStatus: 'error' }, false, true, true, 'final', 'Endgültig löschen'],
-    [{ session, deletionStatus: 'error' }, false, true, true, 'error', null],
-    [{ session, deletionStatus: 'rate-limited' }, false, true, true, 'error', null],
+    [{ session, deletionStatus: 'error' }, false, true, true, 'error', 'E-Mail anfordern'],
+    [{ session, deletionStatus: 'unavailable' }, false, true, true, 'error', 'E-Mail anfordern'],
+    [{ session, deletionStatus: 'rate-limited' }, false, true, true, 'error', 'E-Mail anfordern'],
     [{ deletionStatus: 'deleted' }, false, true, true, 'deleted', null],
     [{ deletionStatus: 'idle' }, true, false, true, 'request', 'E-Mail anfordern'],
   ] as const)('%j opened=%s', (v, opened, visible, open, stage, goLabel) => {

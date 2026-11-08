@@ -245,6 +245,8 @@ export interface AccountView {
 export interface AccountActions {
   requestDeletion?(): Promise<void>;
   confirmDeletion?(): Promise<void>;
+  /** Clears a failed deletion request so the box can close; the final stage keeps its status. */
+  dismissDeletion?(): void;
   refresh(): Promise<void>;
   requestLink(email: string): Promise<void>;
   confirm(): Promise<void>;
