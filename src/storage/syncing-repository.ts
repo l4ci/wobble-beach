@@ -4,7 +4,7 @@ import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeStreak } from './streak-codec';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { normStats } from './stats-codec';
-import type { KeyValueStore } from './kv-repository';
+import type { KeyValueStore, KvRepository } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { validateDoc, wins } from './sync-docs';
 import {
@@ -86,7 +86,7 @@ export class SyncingRepository implements SaveRepository {
   private synced: Synced = { stamps: new Map(), keys: new Map() };
 
   constructor(
-    private readonly inner: SaveRepository,
+    private readonly inner: KvRepository,
     private readonly meta: KeyValueStore,
     private readonly transport: SyncTransport,
     private readonly env: SyncEnv,

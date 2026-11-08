@@ -14,8 +14,7 @@ export interface SaveRepository {
   loadTourPlayers(): Promise<TourPlayerSeed[] | null>;
   saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult>;
   loadProfiles(): Promise<{ profiles: Profile[]; activeId: string | null }>;
-  /** previousIds comes from a read under the caller's exclusive lock, avoiding a second fallible read during sync adoption. */
-  saveProfiles(profiles: Profile[], activeId: string | null, previousIds?: readonly string[]): Promise<SaveResult>;
+  saveProfiles(profiles: Profile[], activeId: string | null): Promise<SaveResult>;
   /** Defaults when absent or corrupt. */
   loadStats(profileId: string): Promise<ProfileStats>;
   saveStats(profileId: string, s: ProfileStats): Promise<SaveResult>;
