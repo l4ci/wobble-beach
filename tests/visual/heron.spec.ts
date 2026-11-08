@@ -9,7 +9,7 @@ test.beforeAll(async () => {
   // Bundle the real renderer in memory: no test hook or alternate artwork in the app.
   const result = await build({ configFile: false, logLevel: 'silent', build: {
     write: false, minify: false,
-    lib: { entry: resolve('src/render/gimmicks.ts'), name: 'HeronRenderer', formats: ['iife'] },
+    lib: { entry: resolve('src/render/gimmicks/index.ts'), name: 'HeronRenderer', formats: ['iife'] },
   } });
   const output = Array.isArray(result) ? result[0] : result;
   if (!('output' in output)) throw new Error('expected renderer bundle');

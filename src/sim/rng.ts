@@ -2,6 +2,13 @@ export interface Rng { next(): number }
 
 export const mathRng: Rng = { next: () => Math.random() };
 
+/** Fisher-Yates: a uniform permutation of a copy, drawing exactly n-1 numbers (none for n < 2), independent of the engine. */
+export function shuffle<T>(arr: readonly T[], rng: Rng): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng.next() * (i + 1)); const x = a[i]!; a[i] = a[j]!; a[j] = x; }
+  return a;
+}
+
 /** `state()` is a plain integer: it belongs next to a `MatchSnapshot`, because a restore does not rewind the rng. */
 export interface SeededRng extends Rng { state(): number; seek(state: number): void }
 

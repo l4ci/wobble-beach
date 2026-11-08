@@ -41,9 +41,10 @@ export function nextMatch(tour: Tournament): CurrentMatch | null {
 export function matchParams(tour: Tournament, rng: Rng, poolOf: ColorPoolOf): MatchParams {
   const m = tour.cur!;
   if (tourRandomColors(tour.players, poolOf)) {
-    const pick = (pool: readonly ColorName[]) => pool[Math.min(pool.length - 1, Math.floor(rng.next() * pool.length))];
-    m.a.color = pick(poolOf(m.a));
-    m.b.color = pick(poolOf(m.b).filter(k => k !== m.a.color));
+    // Leerer Pool (Gegner hält die einzige Farbe): die Farbe der Seite bleibt, statt `undefined` zu setzen.
+    const pick = (pool: readonly ColorName[], keep: ColorName) => pool.length ? pool[Math.min(pool.length - 1, Math.floor(rng.next() * pool.length))] : keep;
+    m.a.color = pick(poolOf(m.a), m.a.color);
+    m.b.color = pick(poolOf(m.b).filter(k => k !== m.a.color), m.b.color);
   }
   return { colors: [m.a.color, m.b.color], devices: [m.a.device, m.b.device] };
 }
