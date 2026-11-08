@@ -72,8 +72,13 @@ export const bun = hair('bun', true, (ctx, fill, edge) => {
   cap(ctx, 5); fillStroke(ctx, fill, edge);
 });
 
-/** Pompadour: Seiten und Hinterkopf liegen an, vorne rollt eine hohe Tolle über die Stirn (+x). */
+/** Pompadour: Seiten mit Koteletten und Hinterkopf liegen an, vorne rollt eine hohe Tolle über die Stirn (+x). */
 export const pompadour = hair('pompadour', true, (ctx, fill, edge) => {
+  for (const s of [-1, 1]) { // Koteletten: schmale Streifen an beiden Schläfen; `directed` dreht sie mit der Blickrichtung
+    ctx.beginPath(); ctx.moveTo(s * 25.0, 10); ctx.lineTo(s * 22.5, 10); ctx.lineTo(s * 22.0, 15.0);
+    ctx.quadraticCurveTo(s * 23.5, 18.0, s * 25.0, 14.0); ctx.closePath();
+    fillStroke(ctx, fill, edge);
+  }
   cap(ctx, 1); fillStroke(ctx, fill, edge);
   ctx.beginPath(); ctx.moveTo(-9, 2);
   ctx.bezierCurveTo(-13, -8, 2, -11, 12, -11); ctx.bezierCurveTo(24, -11, 31, -5, 29, 3);
