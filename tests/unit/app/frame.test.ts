@@ -460,3 +460,40 @@ it('529 ball keeps the finished rally server skin through point, set break and o
   m.phase = 'point'; m.server = 0; m.frame++;
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
 });
+
+it('529 online preview and confirmed match keep the same ball skin through the handover at ended', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
+  const s = app.session, confirmed = s.match;
+  s.mode = 'online'; s.online.phase = 'playing'; s.ballBySide = ['ball:earth', 'ball:swirl'];
+  confirmed.server = 0; confirmed.phase = 'play'; confirmed.frame = 100;
+  const preview = structuredClone(confirmed);
+  s.online.runner = { preview } as typeof s.online.runner;
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  preview.frame = 110;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  pointFor(preview, 1, matchConfig(app), [], 'ground');
+  preview.frame = 112;
+  expect(preview.server).toBe(1);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  // The confirmed match lags behind (lower frame) and awards the same point.
+  pointFor(confirmed, 1, matchConfig(app), [], 'ground');
+  confirmed.frame = 105;
+  expect(confirmed.server).toBe(1);
+  s.online.phase = 'ended';
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+});
+
+it('529 ball server tracker: live holds regardless of frame, seekable falls back on a seek back', async () => {
+  const { createBallServerTracker } = await import('../../../src/app/ball-server');
+  const live = createBallServerTracker();
+  expect(live({ phase: 'point', server: 1, frame: 5 })).toBe(1);   // no live frame seen yet
+  expect(live({ phase: 'play', server: 0, frame: 50 })).toBe(0);
+  expect(live({ phase: 'point', server: 1, frame: 10 })).toBe(0);  // lower frame, still held
+  const replay = createBallServerTracker(true);
+  replay({ phase: 'play', server: 0, frame: 50 });
+  expect(replay({ phase: 'point', server: 1, frame: 60 })).toBe(0);
+  expect(replay({ phase: 'point', server: 1, frame: 10 })).toBe(1); // seek back
+});
