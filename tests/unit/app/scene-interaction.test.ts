@@ -173,3 +173,31 @@ describe('painted kite string interaction', () => {
     setFit(800, 600, 1);
   });
 });
+
+describe('menuSceneClick (#577)', () => {
+  const mkMenu = (placement: { ball: { x: number; y: number }; transform?: { s: number; ox: number; oy: number } } | undefined) => {
+    const rerollPicks = vi.fn(() => true);
+    const s = createSceneInteraction({
+      view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false } as never, fxState: createFxState(), rng: seededRng(1),
+      session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false },
+      match: { phase: 'menu', ball: { x: 0, y: 0 } }, blobs: [{ x: 300, y: 400 }], gimmicks: [], clouds: [],
+      menuOpen: () => true, secret: vi.fn(), menuBallAt: () => placement, rerollPicks,
+    });
+    return { s, rerollPicks };
+  };
+  it('rerolls the ball when the menu ball is hit, in the ball placement transform', () => {
+    const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 }, transform: { s: 2, ox: 10, oy: 20 } });
+    s.menuSceneClick(10 + 100 * 2, 20 + 350 * 2);
+    expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['ball']);
+  });
+  it('rerolls the colour when blob 0 is hit', () => {
+    const { s, rerollPicks } = mkMenu({ ball: { x: 100, y: 350 } });
+    s.menuSceneClick(300, 400 - 31);
+    expect(rerollPicks).toHaveBeenCalledExactlyOnceWith(['color']);
+  });
+  it('does nothing on empty sand or when the menu shows no ball', () => {
+    const a = mkMenu({ ball: { x: 100, y: 350 } }); a.s.menuSceneClick(700, 100);
+    const b = mkMenu(undefined); b.s.menuSceneClick(100, 350);
+    expect(a.rerollPicks).not.toHaveBeenCalled(); expect(b.rerollPicks).not.toHaveBeenCalled();
+  });
+});

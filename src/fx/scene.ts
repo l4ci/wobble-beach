@@ -1,4 +1,4 @@
-import { GROUND, NET_TOP, NET_X } from '../config/constants';
+import { BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, NET_TOP, NET_X } from '../config/constants';
 import type { Gimmick } from './gimmicks';
 
 export type SceneTarget = 'sun' | 'post' | 'ball' | 'turtle' | 'fish';
@@ -31,4 +31,14 @@ export function hitTestScene(wx: number, wy: number, env: SceneEnv): { target: S
     if (g.type === 'fish' && near(g.x, g.y - 30, 40)) return { target: 'fish', ref: g };
   }
   return null;
+}
+
+/** Main-menu click target (#577): the resting ball, in world coordinates of the view it is drawn in. */
+export function hitTestMenuBall(wx: number, wy: number, ball: { x: number; y: number }, radius: number): boolean {
+  return Math.hypot(wx - ball.x, wy - ball.y) < radius + 8;
+}
+
+/** Main-menu click target (#577): a blob's body (lower and upper circle, same shape the click effects skip). */
+export function hitTestBlob(wx: number, wy: number, blob: { x: number; y: number }): boolean {
+  return Math.hypot(wx - blob.x, wy - (blob.y - BLOB_LOW_Y)) < BLOB_R_LOW + 4 || Math.hypot(wx - blob.x, wy - (blob.y - BLOB_UP_Y)) < BLOB_R_UP + 4;
 }

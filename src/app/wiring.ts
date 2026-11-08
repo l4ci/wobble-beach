@@ -276,7 +276,8 @@ export function wire(): Wired {
   };
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
-  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
+  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret,
+    menuBallAt: () => match.phase === 'menu' && router.visible() === 'm-step1' ? menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
   const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
@@ -457,6 +458,7 @@ export function wire(): Wired {
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(tiltDenied)(state); },
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
+    menuSceneClick: scene.menuSceneClick,
   });
   const settingsUi = createSettingsUi({
     app, router, menu, menuEl, menuButton: menuBtn, settings: settingsScreen, mainMenu,
