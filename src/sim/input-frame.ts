@@ -6,19 +6,38 @@ import type { InputFrame } from './types';
  * so a new field has one place to land (and `InputFrame` itself in `types.ts`).
  */
 
+/** One field: its idle value, its number in the hash, its JSON-stable copy. */
+type Field<V> = { idle: V; num: (v: V) => number; canon: (v: V) => V };
+const flag: Field<boolean> = { idle: false, num: v => v ? 1 : 0, canon: v => v };
+/**
+ * Every `InputFrame` field, in hash order. `satisfies` makes a missing (or extra) field a compile error.
+ * `+ 0` makes -0 a 0: a JSON wire loses that sign, which is no forgery. NaN stands for a null `dragX`, `mix` writes it canonically.
+ */
+const FIELDS = {
+  left: flag,
+  right: flag,
+  axis: { idle: 0, num: v => v + 0, canon: v => v + 0 } as Field<number>,
+  jump: flag,
+  jumpPressed: flag,
+  dragX: { idle: null, num: v => v === null ? NaN : v + 0, canon: v => v === null ? null : v + 0 } as Field<number | null>,
+} satisfies { [K in keyof InputFrame]: Field<InputFrame[K]> };
+const KEYS = Object.keys(FIELDS) as (keyof InputFrame)[];
+const field = <K extends keyof InputFrame>(k: K): Field<InputFrame[K]> => FIELDS[k] as unknown as Field<InputFrame[K]>;
+
 /** What both sides play for the ticks before the first sampled frame arrives. */
-export const IDLE: Readonly<InputFrame> = Object.freeze({ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null });
+export const IDLE: Readonly<InputFrame> = Object.freeze(Object.fromEntries(KEYS.map(k => [k, FIELDS[k].idle]))) as InputFrame;
 
-export const equal = (a: InputFrame, b: InputFrame): boolean =>
-  a.left === b.left && a.right === b.right && a.axis === b.axis && a.jump === b.jump && a.jumpPressed === b.jumpPressed && a.dragX === b.dragX;
+export const equal = (a: InputFrame, b: InputFrame): boolean => KEYS.every(k => a[k] === b[k]);
 
-/** `+ 0` makes -0 a 0: a JSON wire loses that sign, which is no forgery. NaN stands for a null `dragX`, `mix` writes it canonically. */
 export function mixHash(hash: number, f: InputFrame): number {
-  return [f.left ? 1 : 0, f.right ? 1 : 0, f.axis + 0, f.jump ? 1 : 0, f.jumpPressed ? 1 : 0, f.dragX === null ? NaN : f.dragX + 0].reduce(mix, hash);
+  let h = hash;
+  for (const k of KEYS) h = mix(h, field(k).num(f[k]));
+  return h;
 }
 
 /** A copy that a JSON round trip leaves equal: `-0` becomes `0`. */
-export const canonical = (f: InputFrame): InputFrame => ({ ...f, axis: f.axis + 0, dragX: f.dragX === null ? null : f.dragX + 0 });
+export const canonical = (f: InputFrame): InputFrame =>
+  ({ ...f, ...Object.fromEntries(KEYS.map(k => [k, field(k).canon(f[k])])) });
 
 /** The boolean fields as bits for the replay codec: left 1, right 2, jump 4, jumpPressed 8. */
 export const flagsOf = (f: InputFrame): number => (f.left ? 1 : 0) | (f.right ? 2 : 0) | (f.jump ? 4 : 0) | (f.jumpPressed ? 8 : 0);
