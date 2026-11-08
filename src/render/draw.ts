@@ -28,6 +28,8 @@ export interface Scene extends HudScene {
   /** Tageszeit des Satzes (Mittag im Menü). */
   daytime: Daytime;
   menuBall?: MenuBall;
+  /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
+  trailIntensity: number;
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
@@ -61,11 +63,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
       }
     }
   }
-  // Bewegungsschweif bei schnellen Bällen
-  if (fx.particles && match.phase === 'play' && Math.hypot(ball.vx, ball.vy) > 10.5 && trail.length > 2) {
-    for (let i = 0; i < trail.length - 1; i++) {
+  // Bewegungsschweif: Deckkraft folgt der Ballgeschwindigkeit (weich, vom Host geglättet); der Schweif endet am gezeichneten Ball
+  if (fx.particles && scene.trailIntensity > 0.005 && trail.length > 2) {
+    for (let i = 0; i < trail.length; i++) {
       const f = i / trail.length;
-      ctx.globalAlpha = 0.28 * f; ctx.fillStyle = '#fff';
+      ctx.globalAlpha = 0.28 * f * scene.trailIntensity; ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, rules.ballR * (0.45 + 0.5 * f), 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
