@@ -56,6 +56,8 @@ const accountRoot = JSON.stringify({
   accounts: { acc1: { collection: kontoDocs('Volker', 80, 41, 900), base: kontoDocs('Volker', 80, 41, 900), revision: 3, dirty: false, generation: 1, preferences: { version: 1, choices: {}, recovery: {}, deleted: [] }, activeId: 'p1', deviceToken: 'device-token', conflicts: [] } },
 });
 
+const signedOutRoot = JSON.stringify({ version: 1, scope: null, epoch: 2, holdGuest: false, guestLinked: true, disabled: false, accounts: {}, signedOut: true });
+
 export const PRESETS: Record<string, Record<string, string>> = {
   empty: {},
   player: withProfile('bot'),
@@ -79,6 +81,8 @@ export const PRESETS: Record<string, Record<string, string>> = {
   playerSynced: { ...withProfile('bot'), 'bv.sync.token': 'device-token' },
   /** Already linked to the account acc1: the Konto tab opens in the synced state. */
   playerAccount: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': accountRoot },
+  /** The session ended in an earlier visit: the device keeps only the sign-out mark of the account root. */
+  playerSignedOut: { ...withProfile('bot'), 'bv.sync.token': 'device-token', 'bv.accounts.v1': signedOutRoot },
   playerPurist: withProfile('bot', { ...profile, stats: { gold: 130, xp: 400 } }, 2, true),
   twoPlayers: withProfile('2p'),
   /** Custom game with every rule changed from its default (#458 pause overview). */
