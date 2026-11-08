@@ -126,11 +126,11 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
     chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, label: t('menu.setup.speedTurbo') }], s.turbo, v => s.turbo = v, locked);
     $('r-diff').style.display = two ? 'none' : '';
     chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(`menu.diff.${i}` as TextKey) })), s.level, v => s.level = v, locked);
-    // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, im Singleplayer in den Einstellungen)
-    const inputChoice = !botsM && (!two || !!(s.mode === 'tournament' && s.tour.cur));
+    // Eingabe-Zeilen: nur im Turnier-Match (im Coop stecken sie in den Slots, vs Bot in den Profil-Einstellungen)
+    const inputChoice = s.mode !== 'bot' && !botsM && (!two || !!(s.mode === 'tournament' && s.tour.cur));
     $('m-input').style.display = inputChoice ? '' : 'none';
     const tn = s.mode === 'tournament' && s.tour.cur;
-    $('m-names').style.display = (botsM || tn || two) ? 'none' : '';
+    $('m-names').style.display = (s.mode === 'bot' || botsM || tn || two) ? 'none' : '';   // vs Bot: Gerät und Spieler kommen aus Profil/Einstellungen
     const coop = two && !tn;
     const pr = [s.mode === 'bot' ? s.profile : null, null];
     if (s.mode === 'bot' && s.profile) { s.playerNames[0] = s.profile.name; s.playerColor = s.profile.color; }   // Gerät nur beim Moduswechsel/Profiländerung übernehmen

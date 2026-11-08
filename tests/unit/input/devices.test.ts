@@ -134,4 +134,13 @@ describe('independent input selection', () => {
     expect(devOf({ ...e, tiltDenied: () => true }, 1)).toBe('touch');
   });
 
+  it('counts only the active device as the solo player input, so a key set outside it is ignored', () => {
+    const wasd = { ...env(['wasd', 'wasd'], [false, true], false), selection: () => ['wasd'] as const };
+    expect(usesKeys(wasd, 0, 'wasd')).toBe(true);
+    expect(usesKeys(wasd, 0, 'arrows')).toBe(false);
+    const arrows = { ...wasd, selection: () => ['arrows'] as const };
+    expect(usesKeys(arrows, 0, 'arrows')).toBe(true);
+    expect(usesKeys(arrows, 0, 'wasd')).toBe(false);
+  });
+
 });

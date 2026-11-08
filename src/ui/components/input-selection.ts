@@ -44,11 +44,13 @@ export function inputSelectionChips(el: HTMLElement, ctx: UiContext, selected: I
   intents.set(el, (intents.get(el) ?? 0) + 1);
   el.innerHTML = '';
   const effective = effectiveInputs(selected, ctx, ctx.query.tiltDenied);
-  for (const option of profileDeviceOptions(ctx)) {
+  for (const option of profileDeviceOptions(ctx, effective[0])) {
     const device = option.value as InputDevice;
     const b = document.createElement('button');
     const active = effective.includes(device);
     b.className = 'chip' + (active ? ' on' : ''); b.textContent = option.label;
+    if (option.title) b.title = option.title;
+    b.disabled = !!option.disabled;
     if (device === 'wasd' || device === 'arrows') {
       b.setAttribute('aria-label', option.label);
       b.innerHTML = KEYBOARD_ICON;
@@ -60,6 +62,8 @@ export function inputSelectionChips(el: HTMLElement, ctx: UiContext, selected: I
       intents.set(el, intent);
       const stillCurrent = () => current() && visiblePicker(el) && el.contains(b) && intents.get(el) === intent;
       if (!stillCurrent()) return;
+      // A pad can vanish between render and click; the disabled state alone is not enough.
+      if (device === 'gamepad' && !active && (ctx.deviceEnv().gamepads ?? 0) < 1) { b.disabled = true; return; }
       const latest = () => effectiveInputs(getSelected(), ctx, ctx.query.tiltDenied);
       const commit = () => { if (stillCurrent()) set(toggleInput(latest(), device)); };
       if (device === 'tilt' && !latest().includes('tilt')) {

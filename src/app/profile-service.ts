@@ -2,7 +2,7 @@ import { BOT_FACTOR } from '../data/economy';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS } from '../data/colors';
 import { ownedColors } from '../profile/colors';
-import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, type InputSelection } from '../profile/input-selection';
+import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
 import { recordResult } from '../tournament/run';
 import { randomName } from '../data/names';
@@ -19,7 +19,7 @@ import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
-import { hasFine, hasCoarse, hasTilt, type ProfileActions } from '../ui/context';
+import { hasFine, hasCoarse, hasTilt, hasGamepadApi, type ProfileActions } from '../ui/context';
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
@@ -37,18 +37,19 @@ import { reportSave, saveProfile, saveStatsOf } from './persistence';
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
 // legacy: decodeProfile returns null for garbage, but every caller here passes a well-formed object
 const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRng)) as Profile;
-const inputCaps = { hasFine, hasCoarse, hasTilt };
+const inputCaps = { hasFine, hasCoarse, hasTilt, hasGamepadApi };
 export function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
   const prefs = S.inputPreferences;
   if (prefs.version === 0 && !prefs.choices[inputKey(id)] && !prefs.deleted.includes(inputKey(id))) {
     const legacy = legacyInputs(profileById(id)?.device, inputCaps);
-    if (legacy) return legacy;
+    if (legacy) return reduceInputs(legacy, inputCaps);
   }
   return preferredInputs(prefs, id, inputCaps);
 }
 export function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
-  S.inputPreferences.choices[inputKey(id)] = [...selection];
-  reportSave(repo.setInputSelection!(id, selection));
+  const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, inputCaps); // one device per identity, whatever the caller passes
+  S.inputPreferences.choices[inputKey(id)] = choice;
+  reportSave(repo.setInputSelection!(id, choice));
   if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];
 }
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }

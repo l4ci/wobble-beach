@@ -13,8 +13,7 @@ import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
 import { renderSlot } from '../components/slot';
-import { DEV_LABEL } from '../labels';
-import { devListTour } from '../tournament-devices';
+import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
@@ -83,8 +82,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
       const p = ctx.query.profileById(pl.profileId);
       if (!pl.device || pl.device === 'auto') pl.device = effectiveDevice(ctx.query.inputSelection(pl.profileId)[0], ctx.query.tiltDenied);
       const selected = effectiveDevice(pl.device, ctx.query.tiltDenied);
-      const devl = devListTour(ctx, selected);
-      const devOpts = devl.map(d => ({ value: d, label: DEV_LABEL[d] }));
+      const devOpts = tourDeviceOptions(ctx, selected);
       const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
       const colors = rnd ? [{ value: pl.color, label: '🎲', title: t('menu.tsetup.colorsRandom') }]
         : poolOf(pl).map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));

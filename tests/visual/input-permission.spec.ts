@@ -24,6 +24,10 @@ async function boot(page: Page, mode: 'deferred' | 'throw' | 'absent' = 'deferre
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
+/** One connected pad, so the otherwise disabled Gamepad option is selectable. */
+const connectPad = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ index: 0, connected: true, id: 'Permission pad', mapping: 'standard', timestamp: 0, axes: [0, 0], buttons: [] }] });
+});
 const touch = (page: Page, id = 'ob-dev') => page.locator(`#${id}`).getByRole('button', { name: /Touch/ });
 const tilt = (page: Page, id = 'ob-dev') => page.locator(`#${id}`).getByRole('button', { name: /Neigung|Tilt/ });
 async function answer(page: Page, value: 'granted' | 'denied'): Promise<void> {
@@ -92,6 +96,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
   });
 
   for (const result of ['granted', 'denied'] as const) test(`late ${result} after a profile switch preserves the new profile choice @mobile`, async ({ page }) => {
+    await connectPad(page);
     await boot(page, 'deferred', lang);
     await page.fill('#ob-name', 'First'); await page.click('#ob-go');
     await page.click('#settings-button'); await tilt(page, 'c-devs').click();
@@ -99,28 +104,30 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await page.locator('#pf-switch').getByRole('button', { name: /^\+ (Neu|New)$/ }).click();
     await page.click('#pf-back'); await page.click('#settings-button');
     await page.locator('#c-devs').getByRole('button', { name: /Gamepad/ }).click();
-    await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
+    await expect.poll(() => saved(page)).toEqual(['gamepad']);
     await answer(page, result);
-    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
+    await expect.poll(() => saved(page)).toEqual(['gamepad']);
   });
 
-  test('without tilt, onboarding defaults independently of the guest and saves Gamepad plus Touch @mobile', async ({ page }) => {
-    await page.addInitScript(() => { if (!localStorage.getItem('bv.settings')) localStorage.setItem('bv.settings', JSON.stringify({ inputPreferences: { version: 1, choices: { guest: ['gamepad'] }, recovery: {}, deleted: [] } })); });
+  test('without tilt, onboarding defaults independently of the guest and saves the one chosen Gamepad @mobile', async ({ page }) => {
+    await page.addInitScript(() => { if (!localStorage.getItem('bv.settings')) localStorage.setItem('bv.settings', JSON.stringify({ inputPreferences: { version: 2, choices: { guest: ['gamepad'] }, recovery: {}, deleted: [] } })); });
+    await connectPad(page);
     await boot(page, 'absent', lang);
     await expect(tilt(page)).toHaveCount(0);
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
     const gamepad = page.locator('#ob-dev').getByRole('button', { name: /Gamepad/ });
     await expect(gamepad).toHaveAttribute('aria-pressed', 'false');
     await gamepad.click();
-    await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(gamepad).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#ob-dev')).not.toContainText(/Alle Geräte|All devices/);
-    await page.fill('#ob-name', 'Both sources'); await page.click('#ob-go');
-    await expect.poll(() => saved(page)).toEqual(['gamepad', 'touch']);
+    await page.fill('#ob-name', 'Pad choice'); await page.click('#ob-go');
+    await expect.poll(() => saved(page)).toEqual(['gamepad']);
     await page.reload(); await page.click('#settings-button');
-    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
   });
 

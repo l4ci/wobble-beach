@@ -56,12 +56,12 @@ describe('local input preference migration', () => {
     const repo = s.repository();
     expect(await repo.initializeInputs(desktop)).toEqual({ ok: true });
     const prefs = await preferences(repo);
-    expect(prefs.version).toBe(1);
+    expect(prefs.version).toBe(2);
     expect(prefs.choices).toEqual({
-      'profile:a': ['mouse', 'wasd', 'arrows', 'gamepad'], 'profile:b': ['arrows'],
+      'profile:a': ['mouse'], 'profile:b': ['arrows'],
       'profile:c': ['tilt'], guest: ['wasd'],
     });
-    expect(prefs.recovery).toEqual(prefs.choices);
+    expect(prefs.recovery).toEqual({ ...prefs.choices, 'profile:a': ['mouse', 'wasd', 'arrows', 'gamepad'] });
     const saved = JSON.parse(s.data.get('bv.identities')!);
     expect(saved.map((p: Record<string, unknown>) => p.id)).toEqual(['a', 'b', 'c']);
     expect(saved.every((p: Record<string, unknown>) => !Object.hasOwn(p, 'device'))).toBe(true);
@@ -101,7 +101,7 @@ describe('local input preference migration', () => {
     const prefs = await preferences(recovered);
     expect(prefs.choices['profile:a']).toEqual(['arrows']);
     expect(prefs.choices.guest).toEqual(['wasd']);
-    expect(prefs.version).toBe(1);
+    expect(prefs.version).toBe(2);
     expect(JSON.parse(s.data.get('bv.identities')!)[0]).not.toHaveProperty('device');
   });
 
@@ -153,12 +153,12 @@ describe('local input preference migration', () => {
     let prefs = await preferences(repo);
     expect(preferredInputs(prefs, null, desktop)).toEqual(['mouse']);
     expect(preferredInputs(prefs, 'existing', desktop)).toEqual(['arrows']);
-    expect(preferredInputs(prefs, 'new', desktop)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
+    expect(preferredInputs(prefs, 'new', desktop)).toEqual(['wasd']);
     await repo.setInputSelection('new', ['gamepad']);
     await repo.saveProfiles([profile('existing')], 'existing');
     await repo.saveProfiles([profile('existing'), profile('replacement')], 'replacement');
     prefs = await preferences(s.repository());
-    expect(preferredInputs(prefs, 'replacement', desktop)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
+    expect(preferredInputs(prefs, 'replacement', desktop)).toEqual(['wasd']);
     expect(prefs.choices).not.toHaveProperty('profile:new');
   });
 
@@ -190,7 +190,36 @@ describe('local input preference migration', () => {
     const first = new KvRepository(s.kv, () => 'first-id', exclusive);
     const second = new KvRepository(s.kv, () => 'second-id', exclusive);
     expect(await Promise.all([first.initializeInputs(desktop), second.initializeInputs(mobile)])).toEqual([{ ok: true }, { ok: true }]);
-    expect((await preferences(second)).choices['profile:a']).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
+    expect((await preferences(second)).choices['profile:a']).toEqual(['mouse']);
     expect(JSON.parse(s.data.get('bv.identities')!)[0]).not.toHaveProperty('device');
+  });
+
+  it('re-encodes an old version-1 fixture as version 2 and keeps the removed alternatives locally', async () => {
+    const v1 = { version: 1, choices: { guest: ['gamepad', 'arrows', 'mouse'], 'profile:a': ['wasd', 'touch'], 'profile:b': ['arrows'] }, recovery: {}, deleted: [] };
+    const s = store([profile('a'), profile('b')], { tiltSensitivity: 8, inputPreferences: v1 });
+    const repo = s.repository();
+    expect(await repo.initializeInputs({ ...desktop, hasGamepadApi: true })).toEqual({ ok: true });
+    const stored = JSON.parse(s.data.get('bv.settings')!);
+    expect(stored.inputPreferences).toEqual({
+      version: 2,
+      choices: { guest: ['mouse'], 'profile:a': ['wasd'], 'profile:b': ['arrows'] },
+      recovery: { guest: ['mouse', 'arrows', 'gamepad'], 'profile:a': ['wasd', 'touch'] },
+      deleted: [],
+    });
+    expect(stored.tiltSensitivity).toBe(8);
+    const before = new Map(s.data);
+    expect(await s.repository().initializeInputs(mobile)).toEqual({ ok: true });
+    expect(s.data).toEqual(before);
+  });
+
+  it('keeps the version-1 source when the migration write fails and converts on retry', async () => {
+    const v1 = { version: 1, choices: { guest: ['wasd', 'mouse'] }, recovery: {}, deleted: [] };
+    const s = store([], { inputPreferences: v1 });
+    s.failWrite(1);
+    expect(await s.repository().initializeInputs(desktop)).toEqual({ ok: false, reason: 'local' });
+    expect((await preferences(s.repository())).choices.guest).toEqual(['mouse', 'wasd']);
+    s.failWrite(0);
+    expect(await s.repository().initializeInputs(desktop)).toEqual({ ok: true });
+    expect((await preferences(s.repository())).choices.guest).toEqual(['mouse']);
   });
 });

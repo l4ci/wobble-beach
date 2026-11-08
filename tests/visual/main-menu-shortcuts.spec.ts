@@ -136,10 +136,7 @@ test('other quick shortcuts still open their setup screens @desktop @mobile', as
   await shown(page, '#m-step1');
   const twoPlayer = page.locator('[data-quick="2p"]');
   if (info.project.use.hasTouch) {
-    await expect(twoPlayer).toHaveAttribute('aria-disabled', 'true');
-    await twoPlayer.click({ force: true }); // aria-disabled advertises the lock; the handler explains it
-    await shown(page, '#m-step1');
-    await expect(page.locator('#toast')).toBeVisible();
+    await expect(twoPlayer).toBeHidden(); // locked on phones: no quick button (#547); the play screen keeps the locked card
   } else {
     await twoPlayer.click();
     await shown(page, '#m-step2');
