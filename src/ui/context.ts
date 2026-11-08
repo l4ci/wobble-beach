@@ -27,7 +27,7 @@ import type { RuleInputs } from '../config/rules';
  * (Zielpunkte aus `turbo`: config/rules `targetScore`) werden nirgends mitgeschrieben, sondern bei Bedarf berechnet.
  */
 export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo' | 'level' | 'playerColor' | 'botColorChoice'
-  | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang'> {
+  | 'inputPreferences' | 'custom' | 'devs' | 'playerNames' | 'coopProf' | 'fx' | 'vibration' | 'touchJump' | 'touchFixed' | 'touchAutoHide' | 'pointSound' | 'tiltSensitivity' | 'purist' | 'lang' | 'newsRead'> {
   profile: Profile | null;
   profiles: Profile[];
   /** Statistik je Profil-ID (live). */
@@ -163,6 +163,8 @@ export interface UiActions {
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;
+  /** News overlay on `id`, the newest entry when omitted. */
+  openNews(id?: string): void;
   openReplays(): void;
   openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */

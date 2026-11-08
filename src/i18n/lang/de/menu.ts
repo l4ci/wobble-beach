@@ -33,6 +33,17 @@ export const deMenu = {
   'menu.main.quickTour': '🏆 Turnier',
   'menu.main.online': '🌐 Online',
   'menu.main.credits': 'Credits',
+
+  // News (#509)
+  'menu.news.title': 'News',
+  'menu.news.panelLabel': 'Neueste Meldungen',
+  'menu.news.icon': 'News',
+  'menu.news.iconUnread': 'News, {n} ungelesen',
+  'menu.news.article': 'News-Artikel',
+  'menu.news.prev': '← Älter',
+  'menu.news.next': 'Neuer →',
+  'menu.news.position': '{n} von {total}',
+  'menu.news.dateLabel': 'Veröffentlicht am {date}',
   'menu.main.settings': 'Einstellungen',
   'menu.main.inventory': 'Inventar',
   'menu.main.wardrobe': 'Garderobe',

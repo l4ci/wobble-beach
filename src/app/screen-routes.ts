@@ -8,6 +8,7 @@ import type { StatsHandle } from '../ui/screens/stats';
 import type { SettingsHandle } from '../ui/screens/settings';
 import type { NavigationSource } from './url-navigation';
 import type { Menu } from './menu';
+import { NEWS, newsIdFromPath } from '../data/news';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
@@ -39,6 +40,8 @@ interface RouteDeps {
   notice(text: string): void;
   pause(): void;
   entryIdentity(): unknown;
+  /** News overlay: the entry shown now (null when closed) and the opener. */
+  news: { current(): string | null; open(id: string): void };
 }
 
 /** Screen guards and presentation only. Neither traversal nor reload can start a game or a connection. */
@@ -58,6 +61,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (id === 'm-profile') return d.profile.tab() === 'account' ? '/profile/account' : '/profile';
       if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
+      if (id === 'm-news') { const news = d.news.current(); return news ? `/news/${news}` : ''; }
       if (id && id in SCREENS) return SCREENS[id];
     }
     if (hasMatch()) return `${matchRoute()}${paused() ? '/pause' : ''}`;
@@ -133,6 +137,13 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === '/credits') { show('m-credits'); return; }
+    if (path.startsWith('/news/')) {
+      // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
+      const news = newsIdFromPath(path);
+      if (news && NEWS.some(e => e.id === news)) { show('m-step1'); d.news.open(news); }
+      else unavailable();
+      return;
+    }
     if (path === '/admin' && d.adminAllowed()) { d.menu.showContainer(); d.openAdmin(); return; }
     if (path === '/tournament') {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); d.render('tour'); }

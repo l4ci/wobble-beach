@@ -43,6 +43,8 @@ export interface Settings {
   purist: boolean;
   /** Last main-menu account reminder, milliseconds since epoch; 0 = never shown. */
   accountNudgeLastShown: number;
+  /** News entry ids opened on this device (#509); never synced. */
+  newsRead: string[];
   /** Gewählte Sprache; `null` = der Browser entscheidet (Erkennung in app/). */
   lang: Lang | null;
   fx: FxFlags;

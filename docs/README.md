@@ -13,6 +13,7 @@
 - [Kosmetik und Stranddekoration](cosmetics.md)
 - [Optionale Spielerkonten](accounts.md)
 - [Deploy](deploy.md)
+- [Release-Checkliste inkl. News-Entwurf](release.md)
 - [Kontobetrieb, Mailversand und Wiederherstellung](account-operations.md)
 - [Admin-Kennzahlen](admin.md)
 - [Entwicklung und Ordnerstruktur](development.md)

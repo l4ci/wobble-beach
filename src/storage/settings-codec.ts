@@ -25,6 +25,7 @@ export function defaultSettings(): Settings {
     coopProf: ['__active', null],
     custom: { ...CUSTOM_DEFAULT },
     accountNudgeLastShown: 0,
+    newsRead: [],
   };
 }
 
@@ -35,11 +36,19 @@ function parse(raw: string | null): unknown {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
+const NEWS_READ_MAX = 200;
+/** Read ids of the news panel: short unique strings, newest kept when a device collected more than the cap. */
+function decodeNewsRead(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const ids = [...new Set(v.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64))];
+  return ids.slice(-NEWS_READ_MAX);
+}
+
 /** Field-by-field validation as the legacy loadSettings did; invalid JSON or fields yield `defaults`. */
 export function decodeSettings(raw: string | null, defaults: Settings): Settings {
   // legacy: stored settings are untyped JSON; every field is validated below
   const st = parse(raw) as Record<string, any> | null;
-  const out: Settings = { ...defaults, devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
+  const out: Settings = { ...defaults, newsRead: [...defaults.newsRead], devs: [...defaults.devs], playerNames: [...defaults.playerNames], fx: { ...defaults.fx }, coopProf: [...defaults.coopProf], custom: { ...defaults.custom } };
   out.inputPreferences = decodeInputPreferences(st?.inputPreferences);
   if (!st || typeof st !== 'object') return out;
   if (typeof st.level === 'number' && DIFF[st.level]) out.level = st.level;
@@ -57,6 +66,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   out.tiltSensitivity = Number.isInteger(st.tiltSensitivity) && st.tiltSensitivity >= 1 && st.tiltSensitivity <= 10 ? st.tiltSensitivity : DEFAULT_TILT_SENSITIVITY;
   out.purist = st.purist === true;
   out.accountNudgeLastShown = Number.isSafeInteger(st.accountNudgeLastShown) && st.accountNudgeLastShown >= 0 && st.accountNudgeLastShown <= 8.64e15 ? st.accountNudgeLastShown : 0;
+  out.newsRead = decodeNewsRead(st.newsRead);
   out.lang = isLang(st.lang) ? st.lang : null;
   if (st.fx) for (const k of Object.keys(out.fx) as (keyof FxFlags)[]) if (typeof st.fx[k] === 'boolean') out.fx[k] = st.fx[k];
   if (MODES.includes(st.mode)) out.mode = st.mode;
