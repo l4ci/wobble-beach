@@ -75,10 +75,11 @@ const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
 const wardrobe: LibraryCase[] = [
   {
     ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). ${NOTE}`,
-    states: ['owned', 'equipped', 'back-above-grid'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
+    states: ['owned', 'equipped', 'back-above-grid', 'none-tile'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
       { state: 'back-above-grid', selector: '#m-inventory > #inv-back.back.btn', absent: '#m-inventory .actions' },
+      { state: 'none-tile', selector: '#inv-grid .inv-main[data-none]' },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
@@ -107,7 +108,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       ...(['ball', 'color', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
       // #550: Color and Ball lead the row.
-      { state: 'chip-order', selector: '#inv-cats .inv-cat:nth-child(1)[data-cat="color"] + .inv-cat[data-cat="ball"] + .inv-cat[data-cat="headShape"]' },
+      { state: 'chip-order', selector: ['color', 'ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map((cat, i) => `.inv-cat[data-cat="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
@@ -122,12 +123,19 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
   },
   {
+    ...invMeta, id: 'wardrobe-random-ball', title: 'Wardrobe · Random ball tile', description: `Ball category (#577): the leading Random tile shows the current ball with a dice on top; it is always owned and free. ${NOTE}`,
+    states: ['random-ball'], obligations: ['Equipping and rerolling Random is covered by tests/visual/random-pick.spec.ts.'],
+    expectations: [{ state: 'random-ball', selector: '#inv-grid .inv-tile .inv-main[data-part="random"][aria-pressed] .inv-dice' }],
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, gold: 500 }); click('#inv-cats [data-cat="ball"]'); },
+  },
+  {
     ...invMeta, id: 'wardrobe-swatches', title: 'Wardrobe · colour swatch states', description: `Colour swatch states (#565, #577): worn (ring), owned, locked (dimmed with a lock mark) and the leading Random swatch with a dice. ${NOTE}`,
     states: ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], obligations: ['The caption row reacting to hover and focus is covered by the browser spec wardrobe-colors.spec.ts.'],
     expectations: [
-      { state: 'swatch-worn', selector: '#inv-grid .inv-swatch.worn' }, { state: 'swatch-owned', selector: '#inv-grid .inv-swatch.owned' },
-      { state: 'swatch-locked', selector: '#inv-grid .inv-swatch.locked' },
-      { state: 'swatch-random', selector: '#inv-grid .inv-swatch[data-part="random"] .inv-dice' },
+      { state: 'swatch-worn', selector: '#inv-grid .inv-swatch.worn[aria-pressed="true"][aria-label]' },
+      { state: 'swatch-owned', selector: '#inv-grid .inv-swatch.owned[aria-pressed="false"][aria-label]' },
+      { state: 'swatch-locked', selector: '#inv-grid .inv-swatch.locked[aria-pressed="false"][aria-label] .inv-lock' },
+      { state: 'swatch-random', selector: '#inv-grid .inv-swatch[data-part="random"][aria-label] .inv-dice' },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
   },

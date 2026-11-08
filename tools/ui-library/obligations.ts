@@ -14,7 +14,7 @@ export const ITEMS: readonly string[] = ['bumps', 'plain', 'spiky', 'roundeyes',
 export const SLOTS: readonly string[] = ['headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 export const COUNTRIES: readonly string[] = ['DE', 'AT', 'CH', 'NL', 'BE', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'HU', 'GR', 'TR', 'UA', 'US', 'CA', 'MX', 'BR', 'AR', 'JP', 'KR', 'CN', 'IN', 'AU', 'NZ', 'ZA', 'XX'];
 export const ACHIEVEMENTS: readonly string[] = ['games', 'wins', 'points', 'touches', 'smashes', 'smashgame', 'rally', 'streak', 'bothard', 'shutouts', 'comebacks', 'turbo', 'bo3', 'clean', 'tours', 'invites', 'sun', 'turtle', 'fish', 'post', 'deadball', 'owl', 'zero', 'credits', 'time', 'screensaver'];
-/** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced wardrobe tile. */
+/** Colours owned from the start (FREE_COLORS); every other colour is a locked, priced colour swatch. */
 export const FREE_COLOR_NAMES: readonly string[] = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
 export const DEVICES: readonly string[] = ['mouse', 'wasd', 'arrows', 'gamepad', 'touch', 'tilt'];
 
@@ -229,11 +229,12 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant swatch', ['owned'], ['wardrobe-owned']),
-  at(`${U}inventory.ts`, 'control:button.inv-main', 'item tile', ['owned', 'equipped', 'locked-preview'], ['wardrobe-owned', 'wardrobe-preview-purchase']),
-  at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile (none)', ['equipped'], ['wardrobe-owned']),
+  // The scanner numbers same-class buttons in source order: bare = colour swatch, @2 = item tile (incl. the Random ball tile), @3 = the none tile.
+  at(`${U}inventory.ts`, 'control:button.inv-main', 'colour swatch', ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], ['wardrobe-swatches']),
+  at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball']),
+  at(`${U}inventory.ts`, 'control:button.inv-main@3', 'item tile (none)', ['none-tile'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button.inv-cat', 'category chip', [...SLOTS, 'ball', 'color'], ['wardrobe-categories']),
   at(`${U}inventory.ts`, 'registry:SLOTS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
-  at(`${U}inventory.ts`, 'control:button.inv-main@3', 'colour swatch', ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], ['wardrobe-swatches']),
   ...(['worn', 'owned', 'locked'] as const).map(state => at(`${U}inventory.ts`, `state:SwatchState.${state}`, 'swatch state', [`swatch-${state}`], ['wardrobe-swatches'])),
   at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['shop'], ['shop-hidden']),
   at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['shop'], ['shop-hidden']),
@@ -333,7 +334,8 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('stats-origin', 'from-menu', 'from-profile'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
   kase('credits', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
-  kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid'),
+  kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
+  kase('wardrobe-random-ball', 'random-ball'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
