@@ -81,6 +81,8 @@
   .inv-swatch.locked .inv-color{opacity:.45}
   .inv-swatch .inv-lock{position:absolute;right:-2px;bottom:-2px;font-size:13px;line-height:1;color:var(--ink)}
   @media (pointer:coarse){.inv-swatches .inv-swatch{min-width:44px;min-height:44px}}
+  .inv-dice{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:28px;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 0 #fff)}
+  .inv-swatches .inv-dice{top:50%;transform:translate(-50%,-50%);font-size:22px}
   .inv-swatch:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
   @media (orientation:portrait){
     .inv-body{flex-direction:column;gap:10px}

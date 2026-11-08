@@ -31,7 +31,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, equipItem, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -993,5 +993,39 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     expect(save).not.toHaveBeenCalled();
     expect(S.stats[mine.id]).toEqual(before);
     S.mode = 'bot';
+  });
+});
+
+describe('Random ball and colour (#577)', () => {
+  const owner = () => {
+    const p = createProfile({ name: 'Rae', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    p.inventory.push('ball:white', 'ball:donut', 'color:Pink');
+    return p;
+  };
+  const stored = async () => (await repo.loadProfiles()).profiles.find(x => x.id === S.profile!.id)!;
+
+  it('equipRandom sets the flag and an owned pick, persists, and a concrete pick clears it', async () => {
+    const p = owner();
+    equipRandom('ball'); equipRandom('color');
+    expect(p).toMatchObject({ ballRandom: true, colorRandom: true });
+    expect(['ball:logo', 'ball:white', 'ball:donut']).toContain(p.ball);
+    expect(['Rot', 'Blau', 'Grün', 'Gelb', 'Orange', 'Pink']).toContain(p.color);
+    expect(await stored()).toMatchObject({ ballRandom: true, colorRandom: true });
+    equipItem('ball:white'); setProfileColor('Rot');
+    expect(p).not.toHaveProperty('ballRandom'); expect(p).not.toHaveProperty('colorRandom');
+    expect(p).toMatchObject({ ball: 'ball:white', color: 'Rot' });
+    expect(await stored()).not.toHaveProperty('ballRandom');
+  });
+  it('rerollRandomPicks changes only flagged fields', () => {
+    const p = owner();
+    p.ball = 'ball:white'; p.color = 'Rot';
+    expect(rerollRandomPicks()).toBe(false);
+    expect(p).toMatchObject({ ball: 'ball:white', color: 'Rot' });
+    p.colorRandom = true;
+    expect(rerollRandomPicks()).toBe(true);
+    expect(p.ball).toBe('ball:white'); expect(p.color).not.toBe('Rot'); expect(p.colorRandom).toBe(true);
+    const before = p.color;
+    expect(rerollRandomPicks(['ball'])).toBe(false);
+    expect(p.color).toBe(before);
   });
 });

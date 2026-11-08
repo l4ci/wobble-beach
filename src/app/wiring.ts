@@ -89,7 +89,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks,
 } from './profile-service';
 import { createFrame } from './frame';
 import { activeSeasons, type SeasonId } from '../data/seasons';
@@ -168,8 +168,10 @@ export function wire(): Wired {
   const resumeGame = () => { G.resumeGame(app, deps); navigation?.changed(true); };
   const startOrRestart = () => { G.startOrRestart(app, deps); navigation?.changed(true); };
   const startMatch = () => { G.startMatch(app, deps); navigation?.changed(); };
-  const toMainMenu = () => G.toMainMenu(app, deps);
-  const showTournament = () => { G.showTournament(app, deps); navigation?.changed(true); };
+  /** A match with kickoff (not bot vs bot) used the profile's Random pick: draw the next one before the menu or bracket shows it (#577). */
+  const rerollAfterMatch = (): void => { if (S.mode !== 'bots' && ['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(match.phase)) rerollRandomPicks(); };
+  const toMainMenu = () => { rerollAfterMatch(); G.toMainMenu(app, deps); };
+  const showTournament = () => { rerollAfterMatch(); G.showTournament(app, deps); navigation?.changed(true); };
   const leaveTournament = () => G.leaveTournament(app, deps);
   // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
   const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
