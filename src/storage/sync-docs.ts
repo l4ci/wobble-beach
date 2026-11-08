@@ -2,13 +2,16 @@ import { KEYS } from './keys';
 import { docKey, formatDocKey, localKeyOf, parseDocKey, parseLocalKey } from './doc-keys';
 import { parseStreak } from './streak-codec';
 import { BALL_EQUIPMENT_VERSION } from '../config/balls';
-import { decodeProfiles, omitDevice } from './profile-codec';
+import { decodeProfiles } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import type { SyncDoc } from '../../packages/shared/src/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
-/** Input preferences belong to this device's settings, never to a synced identity. */
-export const projectProfile = omitDevice<Profile>;
+/** Die einzige Liste synchronisierter Profilfelder. `device` gehört den Geräteeinstellungen; ein künftiges Laufzeitfeld bleibt lokal, bis es hier steht. */
+const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballEquipmentVersion', 'country', 'skin', 'inventory'] as const satisfies readonly (keyof Profile)[];
+export type SyncedProfile = Pick<Profile, typeof SYNCED_PROFILE_FIELDS[number]>;
+export const projectProfile = (p: Profile): SyncedProfile =>
+  Object.fromEntries(SYNCED_PROFILE_FIELDS.map(k => [k, p[k]])) as SyncedProfile;
 
 /** Compare versions of the same key. Callers pass validated JSON documents. */
 export function wins(incoming: SyncDoc, stored: SyncDoc): boolean {
@@ -92,6 +95,6 @@ export function validateDoc(d: SyncDoc): SyncDoc | null {
 
 /** Current wire writes cannot act as historical entitlement grants. Tombstones and non-profile docs retain their rules. */
 export function validateCurrentDoc(d: SyncDoc): SyncDoc | null {
-  if (d?.key?.startsWith('profile:') && d.body !== null && (!isRecord(d.body) || d.body.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION)) return null;
+  if (parseDocKey(d?.key ?? '')?.kind === 'profile' && d.body !== null && (!isRecord(d.body) || d.body.ballEquipmentVersion !== BALL_EQUIPMENT_VERSION)) return null;
   return validateDoc(d);
 }

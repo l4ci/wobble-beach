@@ -54,7 +54,7 @@ async function client(s: ReturnType<typeof server>, name = 'Local', secret = 'de
   const exclusive = <T>(fn: () => Promise<T>): Promise<T> => { const run = tail.then(fn); tail = run.then(() => {}, () => {}); return run; };
   const guest = new MemoryRepository(() => 'p', kv); const timers: (() => void)[] = [], delays: number[] = [];
   const remote = collection(name); await guest.saveProfiles(remote.filter(d => d.key.startsWith('profile:')).map(d => ({ ...(d.body as object), device: 'auto' })) as never, 'p');
-  await guest.saveStats('p', { ...newProfileStats(), games: 1 }); await guest.initializeInputs!({ hasFine: true, hasCoarse: false, hasTilt: false });
+  await guest.saveStats('p', { ...newProfileStats(), games: 1 }); await guest.initializeInputs({ hasFine: true, hasCoarse: false, hasTilt: false });
   s.devices.set(secret, { collection: collection('Device cloud'), revision: 2, linked: false });
   let apply = true;
   const onCollectionChanged = vi.fn(async (reason: string) => reason === 'incoming');

@@ -72,7 +72,7 @@ describe('boot error boundary (#13 AC-3)', () => {
     const incoming: Profile = { id: 'remote', name: 'Other device', color: 'Orange', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'DE', device: 'auto', skin: { id: 'plain', parts: [] }, inventory: ['bumps', 'ball:logo', 'plain'] };
     await repo.saveProfiles([incoming], incoming.id);
     await repo.saveStats(incoming.id, { ...newProfileStats(), games: 7 });
-    await repo.setInputSelection!(incoming.id, ['wasd']);
+    await repo.setInputSelection(incoming.id, ['wasd']);
     const savesBefore = vi.mocked(saveProfile).mock.calls.length;
     const handler = vi.mocked(onAccountCollectionChange).mock.lastCall![0];
     expect(await handler('incoming')).toBe(true);

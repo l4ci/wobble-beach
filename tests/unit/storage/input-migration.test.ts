@@ -51,6 +51,17 @@ describe('local input preference migration', () => {
     expect((await preferences(recovered)).choices['profile:legacy']).toEqual(['arrows']);
   });
 
+  it('drops `device` from stored bv.identities and a second initializeInputs leaves storage byte-identical', async () => {
+    const s = store([profile('a'), profile('b', 'arrows'), profile('c', 'tilt')], { devs: ['wasd', 'arrows'] });
+    expect(await s.repository().initializeInputs(desktop)).toEqual({ ok: true });
+    const saved = JSON.parse(s.data.get('bv.identities')!);
+    expect(saved.map((p: Record<string, unknown>) => p.id)).toEqual(['a', 'b', 'c']);
+    expect(saved.every((p: Record<string, unknown>) => !Object.hasOwn(p, 'device'))).toBe(true);
+    const before = new Map(s.data);
+    expect(await s.repository().initializeInputs(mobile)).toEqual({ ok: true });
+    expect(s.data).toEqual(before);
+  });
+
   it.each([1, 2, 3])('recovers on a fresh repository after migration write %i fails', async failedWrite => {
     const s = store([profile('a', 'arrows')], { devs: ['wasd', 'arrows'] });
     s.failWrite(failedWrite);
