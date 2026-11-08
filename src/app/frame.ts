@@ -22,7 +22,7 @@ import { updateGimmicks } from '../fx/gimmicks';
 import { view, applyCamera } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
-import { interpolateMatch, snapshotPositions, type PositionSnapshot } from '../render/interpolate';
+import { createInterpolator } from '../render/interpolate';
 import { smoothTrail, trailTarget } from '../render/trail';
 import type { MatchState } from '../sim/types';
 import { resolveSkin } from '../render/skins/registry';
@@ -120,11 +120,12 @@ export function createFrame(d: FrameDeps) {
     return S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match;
   }
   /** Ball/blob/trail positions at the start of the newest tick; the draw blends from here to the live ones. Render-side only. */
-  let prevSnap: PositionSnapshot | null = null;
+  const interp = createInterpolator();
+  const corrections = (): number => S.mode === 'online' ? S.online.runner?.netStats().corrections ?? 0 : 0;
   /** Trail opacity 0..1, smoothed once per tick from the ball speed (render-side, never fed back into the sim). */
   let trailIntensity = 0;
   function buildScene(alpha = 1): Scene {
-    let shownMatch = interpolateMatch(shownSource(), prevSnap, alpha);
+    let shownMatch = interp.view(shownSource(), alpha);
     const menuScreen = match.phase === 'menu' ? d.visibleScreen() : null;
     const preview = menuScreen === 'm-onboard' ? d.onboardingColor?.() : menuScreen === 'm-inventory' ? d.menuColorPreview?.() : null;
     if (preview) {
@@ -170,8 +171,9 @@ export function createFrame(d: FrameDeps) {
       const screen = d.visibleScreen();
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
-      prevSnap = snapshotPositions(shownSource());
+      interp.beginTick(shownSource(), corrections());
       stepGame();
+      interp.endTick(corrections());
       const shown = shownSource();
       trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       if (S.replayPlayer) d.renderReplayViewer?.();

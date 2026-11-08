@@ -1230,7 +1230,7 @@ test('260 rendered free flight and local input stay responsive through short ord
     CanvasRenderingContext2D.prototype.translate = function(x, y) {
       const w = api.world();
       // The draw blends previous -> current tick, so the ball is the translate within one tick's travel of the sim ball.
-      if (api.phase === 'playing' && Math.hypot(x - w.ball.x, y - w.ball.y) < 30 && Math.abs(x - w.ball.x) < 30) state.rendered.push({ frame: w.frame, x, y, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
+      if (api.phase === 'playing' && Math.hypot(x - w.ball.x, y - w.ball.y) < 30 ) state.rendered.push({ frame: w.frame, x, y, at: performance.now(), blobX: w.blobs[0]!.x, predicted: api.netStats()!.predictedTicks });
       original.call(this, x, y);
     };
   });
@@ -1295,12 +1295,15 @@ test('260 rendered free flight and local input stay responsive through short ord
   const free = rendered.filter(r => r.frame <= 35);
   expect(free.length).toBeGreaterThan(10);
   // Drawn positions blend the previous and the current tick (#575): each lies on the segment between them.
+  let blended = 0;
   for (const r of free) {
     const prev = trajectory[Math.max(0, r.frame - 1)]!, cur = trajectory[r.frame]!;
     const t = cur.x === prev.x ? (cur.y === prev.y ? 0 : (r.y - prev.y) / (cur.y - prev.y)) : (r.x - prev.x) / (cur.x - prev.x);
     expect(t).toBeGreaterThanOrEqual(-1e-6); expect(t).toBeLessThanOrEqual(1 + 1e-6);
     expect(r.x).toBeCloseTo(prev.x + (cur.x - prev.x) * t, 6); expect(r.y).toBeCloseTo(prev.y + (cur.y - prev.y) * t, 6);
+    if (t > 1e-6 && t < 1 - 1e-6) blended++;
   }
+  expect(blended).toBeGreaterThan(0);   // a build without blending draws only exact tick positions and fails here
   console.log(`260 app input response ${reaction.at - input.at} ms, budget ${(stats.delay + 2) * 1000 / 60} ms, ${free.length} canvas flight samples, waits ${peerStats.map(peer => peer.waitPhases).join('/')}, checkpoint ${checkpoints[0]}`);
   expect([...a.errors, ...b.errors]).toEqual([]);
 });

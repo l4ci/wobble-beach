@@ -37,11 +37,26 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
   const blob = (i: 0 | 1) => ({ ...m.blobs[i], x: lerp(prev.blobs[i].x, m.blobs[i].x, a), y: lerp(prev.blobs[i].y, m.blobs[i].y, a) });
   const n = m.trail.length, k = prev.trail.length;
   // Trail points slide one tick per tick: blend each with the point of the same age one tick earlier.
-  const trail = m.trail.map((p, i) => {
+  // Only a live rally extends the trail buffer; after it the trail fades where it ended while the ball rolls on.
+  const trail = m.phase !== 'play' ? m.trail : m.trail.map((p, i) => {
     const j = k - (n - i);   // same age in the previous snapshot (when it grew, the oldest has no predecessor)
     const q = j >= 0 && j < k ? prev.trail[j] : null;
     return q ? { x: lerp(q.x, p.x, a), y: lerp(q.y, p.y, a) } : p;
   });
-  if (n > 0) trail[n - 1] = { x: ball.x, y: ball.y };
+  if (n > 0 && m.phase === 'play') trail[n - 1] = { x: ball.x, y: ball.y };
   return { ...m, ball, blobs: [blob(0), blob(1)], trail };
+}
+
+/**
+ * Render-side holder of the previous-tick snapshot. `corrections` is the online prediction's correction counter
+ * (0 offline): a correction rebuilds the preview in place with the frame counter still +1, so a rise across a tick
+ * drops the snapshot and the corrected position is drawn unblended, however small the jump.
+ */
+export function createInterpolator() {
+  let snap: PositionSnapshot | null = null, mark = 0;
+  return {
+    beginTick(m: MatchState, corrections = 0): void { snap = snapshotPositions(m); mark = corrections; },
+    endTick(corrections = 0): void { if (corrections !== mark) snap = null; },
+    view(m: MatchState, alpha: number): MatchState { return interpolateMatch(m, snap, alpha); },
+  };
 }

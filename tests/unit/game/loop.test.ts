@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { advanceClock } from '../../../src/game/loop';
+import { afterEach, expect, it, vi } from 'vitest';
+import { advanceClock, startLoop } from '../../../src/game/loop';
 
 /** Runs `advanceClock` over display timestamps; returns ticks per frame and alpha per frame. */
 function run(frameMs: number, dt: number, frames: number) {
@@ -42,3 +42,18 @@ it('clamps a long stall to 100 ms of simulation', () => {
   expect(r.alpha).toBeGreaterThanOrEqual(0);
   expect(r.alpha).toBeLessThan(1);
 });
+
+it('startLoop hands draw the alpha, or exactly 1 when interpolate() is false (frozen test clock)', () => {
+  const run = (interpolate: boolean) => {
+    const frames: ((t: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => { frames.push(cb); return 1; });
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    const alphas: number[] = [];
+    startLoop(() => {}, a => alphas.push(a), () => 1, () => {}, () => interpolate);
+    frames.shift()!(1000 / 120);   // 120 Hz frame: no tick yet, alpha 0.5
+    return alphas[0];
+  };
+  expect(run(true)).toBeCloseTo(0.5, 5);
+  expect(run(false)).toBe(1);
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });

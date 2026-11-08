@@ -58,7 +58,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   resetPositions();
   if (document.fonts && document.fonts.load) document.fonts.load('64px "Luckiest Guy"').catch(() => {});
   startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
-    // The visual harness freezes the clock at exactly one tick per frame; it shows the newest tick (alpha 1) so references stay put.
+    // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock);
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.

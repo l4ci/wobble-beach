@@ -3,10 +3,6 @@ import { TICK_HZ } from '../config/constants';
 export interface FpsInfo { fpsShown: number; frameMs: number }
 
 /**
- * Fixed-step loop: `tick` runs at 60 Hz * speedFactor (accumulator, clamped to 100 ms per frame), `draw(alpha)` once per frame (alpha = share of the next tick already elapsed; 1 when `interpolate()` is false).
- * `afterFrame` runs after the FPS bookkeeping (outside the measured frame time) with the current numbers; the caller draws the overlay there.
- */
-/**
  * One frame of the fixed-step accumulator: `elapsed` ms (clamped to 100) are added, whole `dt` steps become ticks.
  * `alpha` (0..1) is the remainder as a fraction of a tick: the draw blends previous -> current tick by it.
  */
@@ -16,6 +12,10 @@ export function advanceClock(acc: number, elapsed: number, dt: number): { ticks:
   return { ticks, acc, alpha: acc / dt };
 }
 
+/**
+ * Fixed-step loop: `tick` runs at 60 Hz * speedFactor (accumulator, clamped to 100 ms per frame), `draw(alpha)` once per frame (alpha = share of the next tick already elapsed; 1 when `interpolate()` is false).
+ * `afterFrame` runs after the FPS bookkeeping (outside the measured frame time) with the current numbers; the caller draws the overlay there.
+ */
 export function startLoop(tick: () => void, draw: (alpha: number) => void, speedFactor: () => number, afterFrame: (fps: FpsInfo) => void = () => {}, interpolate: () => boolean = () => true): void {
   let fpsShown = 0, fpsCount = 0, fpsLast = performance.now(), frameMs = 0, frameMsAcc = 0;
   let last = performance.now(), acc = 0;
