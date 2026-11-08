@@ -83,6 +83,18 @@ describe('tournament run', () => {
     expect(matchParams(t, seededRng(4), () => COLOR_NAMES)).toEqual(p);   // same seed, same colours
   });
 
+  it('matchParams keeps a defined colour when a side pool is empty', () => {
+    const t = lobby(3);
+    startRun(t, seededRng(1));
+    const cur = nextMatch(t)!;
+    const only = cur.a.color;
+    // b's pool ohne a's Farbe ist leer; a's Pool ist leer
+    const p = matchParams(t, seededRng(4), pl => pl === cur.a ? [] : [only]);
+    expect(p.colors[0]).toBe(cur.a.color);
+    expect(p.colors[1]).toBe(cur.b.color);
+    expect(p.colors.every(c => c !== undefined)).toBe(true);
+  });
+
   it('plays a 4-player tournament: results, next match, rematch', () => {
     const t = lobby(4);
     startRun(t, seededRng(2));
