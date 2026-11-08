@@ -68,19 +68,12 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true'); await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-playbig');
     await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');
-    const solo = page.locator('#c-dev1');
-    await active(solo, 1);
-    await expect(page.locator('#m-step2 .tilt-sensitivity')).toHaveCount(0);
-    if (hasTilt) {
-      const tilt = solo.getByRole('button', { name: /Neigung|Tilt/ });
-      await tilt.tap(); await expect(tilt).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('#m-step2 .tilt-sensitivity')).toHaveCount(0);
-      await touch(solo).tap();
-    }
-    await page.click('#pf-edit1'); await shown(page, '#m-profile'); await page.click('#pf-back');
-    await shown(page, '#m-step2'); await active(solo, 1);
-    await expect(gamepad(solo)).toBeDisabled(); await active(solo, 1);
-    await expect(touch(solo)).toHaveAttribute('aria-pressed', 'true');
+    // vs Bot offers no input or player row: the device comes from the profile settings.
+    for (const sel of ['#m-input', '#m-names']) await expect(page.locator(sel)).toBeHidden();
+    await page.click('#settings-button'); await active(settings, 1);
+    await expect(gamepad(settings)).toBeDisabled();
+    await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true');
+    await page.click('#m-settings-back'); await shown(page, '#m-step2');
     await page.click('#settings-button'); await active(settings, 1);
     await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-back');

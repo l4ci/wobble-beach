@@ -511,8 +511,9 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await page.click('#m-settings-back');
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
-  await expect(page.locator('#c-dev1')).toBeVisible();
-  await expect(page.locator('#c-dev1 .chip.on')).toHaveCount(1);
+  await expect(page.locator('#m-input')).toBeHidden();
+  await page.click('#m-back'); await page.click('#settings-button');
+  await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
 });
 
 for (const available of [true, false]) {

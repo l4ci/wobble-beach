@@ -142,7 +142,7 @@ const openAccountTab = async (page: Page) => {
   await tick(page, 1);
 };
 /** Konto tab states behind a signed-in session; each answers the account API the way the state needs. */
-type KontoApi = 'choose' | 'ready' | 'error' | 'device' | 'delete-unavailable';
+type KontoApi = 'choose' | 'ready' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
 const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   await context.route('**/api/**', (route) => {
@@ -153,6 +153,7 @@ const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
       return route.fulfill({ json: { device: { collection: kontoDocs('Volker', 14, 5, 120), revision: 1, linked: true }, account: { collection: kontoDocs('Volker', 80, 41, 900), revision: 3 } } });
     }
     if (path === '/api/account/delete-link' && state === 'delete-unavailable') return route.fulfill({ status: 503, json: {} });
+    if (path === '/api/account/delete-link' && state === 'delete-sent') return route.fulfill({ status: 202, json: { status: 'sent' } });
     if (path === '/api/v3/account/saves/select') return route.fulfill({ json: { collection: kontoDocs('Volker', 80, 41, 900), revision: 4 } });
     return route.fulfill({ status: 401, json: {} });
   });
@@ -177,8 +178,33 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   { name: 'ready', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/) },
   { name: 'choose', preset: 'playerSynced', api: 'choose', run: openKonto(/Welcher Spielstand soll gelten/) },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
-  // The sync request fails: the line turns red and offers the one retry (a real paused state needs a second tab).
+  // The session ended earlier: every account call answers 401 and the line asks for a new login.
+  { name: 'signed-out', preset: 'playerSignedOut', run: openKonto(/Abgemeldet · Gaststand aktiv/) },
+  // Another tab changed the account root while the sync failed: the retry sees the new epoch and pauses.
+  // The app reloads right after (bootstrap.ts, reason 'scope'); the aborted reload keeps the paused line on screen.
+  { name: 'paused', preset: 'playerAccount', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/, async (page) => {
+    await page.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      localStorage.setItem('bv.accounts.v1', JSON.stringify({ ...root, epoch: root.epoch + 1 }));
+    });
+    await page.route((url) => url.pathname.endsWith('/index.html'), (route) => route.abort('aborted'));
+    await click(page, '#account-status [data-action="refresh"]');
+    await expect(page.locator('#account-status')).toContainText(/Synchronisation pausiert/);
+    await expect(page.locator('#account-status [data-action="refresh"]')).toHaveText('Erneut prüfen');
+  }) },
+  // The sync request fails: the line turns red and offers the one retry.
   { name: 'error', preset: 'playerSynced', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/) },
+  // The deletion box in its request stage (e-mail proof still to ask for) and after the link was sent.
+  { name: 'delete-request', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/, async (page) => {
+    await click(page, '#account-del');
+    await expect(page.locator('#account-del-go')).toBeVisible();
+  }) },
+  { name: 'delete-sent', preset: 'playerAccount', api: 'delete-sent', run: openKonto(/Spielstand synchronisiert/, async (page) => {
+    await click(page, '#account-del');
+    await click(page, '#account-del-go');
+    await expect(page.locator('#account-del-cancel')).toHaveText('Ausblenden');
+    await expect(page.locator('#account-del-go')).toBeHidden();
+  }) },
   // The deletion request fails: the box opens on its own with the failure text, a retry and Ausblenden (#534).
   { name: 'delete-error', preset: 'playerAccount', api: 'delete-unavailable', run: openKonto(/Spielstand synchronisiert/, async (page) => {
     await click(page, '#account-del');
@@ -347,12 +373,28 @@ export const SCENARIOS: Scenario[] = [
     name: `profile-account-${k.name}${viewport === 'mobile' ? '-mobile' : ''}`, preset: k.preset, viewport, compare: 'ref', cloud: true,
     ...(k.api ? { routes: kontoApi(k.api) } : {}), run: k.run,
   }))),
+  // The Konto states at the compact landscape size; the mobile scenarios above are the portrait size.
+  ...KONTO_STATES.map((k): Scenario => ({
+    name: `profile-account-${k.name}-compact`, preset: k.preset, viewport: 'desktop', compare: 'ref', cloud: true,
+    ...(k.api ? { routes: kontoApi(k.api) } : {}), run: async (page) => { await k.run(page); await resizeTo(page, 'compact'); },
+  })),
+  // A device with several profiles shows the profile switch row in the Profil tab.
+  { name: 'profile-settings-multi', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
+  { name: 'profile-settings-multi-compact', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, 'compact'); } },
+  { name: 'profile-settings-multi-mobile', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page) },
+  // The account badge of the profile pill in the main menu: a guest's dot and a session's tick, at all three sizes.
+  ...([false, true] as const).flatMap((signedIn): Scenario[] => (['desktop', 'compact', 'portrait'] as const).map((layout): Scenario => ({
+    name: `main-menu-pill-${signedIn ? 'signed-in' : 'guest'}-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn,
+    // The harness has no device cloud; its failure toast is not the subject of these scenarios.
+    run: async (page) => { await page.addStyleTag({ content: '#toast{visibility:hidden}' }); if (layout !== 'desktop') await resizeTo(page, layout); await settleMenuScene(page); },
+  }))),
   // 'ach' overflowed 800px and was clipped; now fits (#55)
   ...(['stats', 'ach'] as const).map((tab): Scenario => ({ name: `stats-${tab}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: (page) => openStats(page, tab) })),
   // The player overlay and the stats screen at the compact landscape and portrait sizes of the header scenarios.
   ...(['compact', 'portrait'] as const).flatMap((layout): Scenario[] => [
     { name: `profile-settings-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, layout); } },
     { name: `profile-account-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, run: async (page) => { await openAccountTab(page); await resizeTo(page, layout); } },
+    { name: `stats-stats-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'stats'); await resizeTo(page, layout); } },
     { name: `stats-ach-${layout}`, preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await openStats(page, 'ach'); await resizeTo(page, layout); } },
   ]),
   {
