@@ -15,7 +15,7 @@ export interface ReplayStore {
   purgeExpired(now:number):Promise<void>;
 }
 export function checkReplaySize(body:unknown):void {
-  if(Buffer.byteLength(JSON.stringify(body))>REPLAY_BODY_BYTES)throw new QuotaError('replay too large');
+  if(Buffer.byteLength(JSON.stringify(body))>REPLAY_BODY_BYTES)throw new QuotaError('replay too large','replay-too-large');
 }
 /** Project only list metadata, without validating or rewriting the stored document. */
 export function replaySummary(body:unknown):Record<string,unknown> {

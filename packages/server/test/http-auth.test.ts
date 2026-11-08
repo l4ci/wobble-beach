@@ -1,0 +1,54 @@
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { buildApp, type AppDeps } from '../src/app';
+import { memoryStore } from '../src/memory-store';
+import { memoryAuthStore } from '../src/auth-store';
+import { loadAuthPolicy } from '../src/auth-config';
+import { AuthError, authenticate, bearer, deviceLookup } from '../src/http/auth';
+
+const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+const req = (headers: Record<string, string | undefined>) => ({ headers, ip: '1.2.3.4', method: 'GET' }) as unknown as FastifyRequest;
+const apps: FastifyInstance[] = [];
+afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); });
+
+describe('bearer', () => {
+  it('reads the secret of a Bearer header only', () => {
+    expect(bearer(req({ authorization: 'Bearer abc' }))).toBe('abc');
+    for (const h of [{}, { authorization: 'Basic abc' }, { authorization: 'Bearer ' }, { authorization: 'bearer abc' }]) expect(bearer(req(h))).toBeNull();
+  });
+});
+
+describe('authenticate', () => {
+  async function fixture() {
+    const store = memoryStore(), auth = memoryAuthStore(), now = Date.UTC(2026, 10, 3);
+    const deps: AppDeps = { store, hashSecret: hash, newSecret: () => 'unused', auth: { store: auth, policy: loadAuthPolicy({}), now: () => now } };
+    const app = await buildApp(deps);
+    apps.push(app);
+    const deviceId = await store.createDevice(hash('dev'));
+    await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000 }, now);
+    const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000 }))!;
+    return { app, deps, deviceId, accountId: account.accountId, deviceOf: deviceLookup(deps) };
+  }
+  const refusal = async (p: Promise<unknown>) => (await p.then(() => null, e => e)) as AuthError;
+
+  it('returns the device and the proof of a valid bearer plus session', async () => {
+    const f = await fixture();
+    const out = await authenticate(f.app, req({ authorization: 'Bearer dev', cookie: 'wobble_session=sess' }), f.deps, f.deviceOf);
+    expect(out.device).toBe(f.deviceId);
+    expect(out.proof).toMatchObject({ accountId: f.accountId, sessionHash: hash('sess') });
+  });
+  it('refuses a missing or unknown session with 401', async () => {
+    const f = await fixture();
+    for (const cookie of [{}, { cookie: 'wobble_session=nope' }]) {
+      const e = await refusal(authenticate(f.app, req({ authorization: 'Bearer dev', ...cookie }), f.deps, f.deviceOf));
+      expect(e).toBeInstanceOf(AuthError);
+      expect([e.status, e.code]).toEqual([401, 'unauthorized']);
+    }
+  });
+  it('refuses an unknown device with 401 even under a live session', async () => {
+    const f = await fixture();
+    const e = await refusal(authenticate(f.app, req({ authorization: 'Bearer other', cookie: 'wobble_session=sess' }), f.deps, f.deviceOf));
+    expect([e.status, e.code]).toEqual([401, 'unauthorized']);
+  });
+});

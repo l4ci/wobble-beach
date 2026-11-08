@@ -10,7 +10,10 @@ export type { DocKey, StoreResult, SyncDoc };
 export interface DeviceQuota { maxDocs: number; maxBytes: number }
 
 /** A push or registration would exceed a storage bound. Nothing of the request is stored. */
-export class QuotaError extends Error {}
+export class QuotaError extends Error {
+  /** The reply code: `quota` (HTTP 507) or `replay-too-large` (HTTP 413). */
+  constructor(message: string, readonly code: 'quota' | 'replay-too-large' = 'quota') { super(message); }
+}
 
 /** Stored size of a document: key plus body text (a tombstone has no body). */
 export const docBytes = (d: SyncDoc): number => Buffer.byteLength(d.key) + (d.body === null ? 0 : Buffer.byteLength(JSON.stringify(d.body)));

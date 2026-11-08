@@ -7,12 +7,13 @@ import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
 import { signalRoutes } from './routes/signal';
-import { deviceLookup, syncRoutes } from './routes/sync';
+import { syncRoutes } from './routes/sync';
+import { deviceLookup } from './http/auth';
+import { errorHandler } from './http/errors';
 import type { DocStore } from './store';
 import { accountsRoutes, type AuthDeps } from './routes/accounts';
 import { accountSavesRoutes } from './routes/account-saves';
 import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/account-deletion';
-import { CloudDeletedError, CloudUnavailableError } from './store';
 import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
 import { adminRoutes } from './routes/admin';
@@ -42,11 +43,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ bodyLimit: limits.bodyBytes, trustProxy: deps.trustProxy ?? false });
   let runtimeReady=true;
   const deviceOf = deviceLookup(deps);
-  app.setErrorHandler((error,_req,reply)=>{
-    if(error instanceof CloudDeletedError)return reply.code(410).send({error:'cloud-deleted'});
-    if(error instanceof CloudUnavailableError)return reply.code(503).send({error:'cloud-unavailable'});
-    return reply.send(error);
-  });
+  app.setErrorHandler(errorHandler(deps));
   app.addHook('onRequest', async (req,reply) => {
     const path=req.url.split('?')[0];
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
