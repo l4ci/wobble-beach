@@ -204,6 +204,7 @@ export const deScreens = {
   'screens.item.pencil': 'Menjoubärtchen',
   'screens.item.chevron': 'Oberlippenbart',
   'screens.item.fumanchu': 'Fu-Manchu',
+  'screens.item.lipstick': 'Lippenstift-Lippen',
   'screens.variant.silber': 'Silber',
   'screens.variant.roségold': 'Roségold',
   'screens.variant.rot': 'Rot',
