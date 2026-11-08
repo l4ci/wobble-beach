@@ -196,6 +196,8 @@ export const enScreens = {
   'screens.item.lei': 'Flower lei',
   'screens.item.piratebelt': 'Pirate belt',
   'screens.item.tutu': 'Ballet tutu',
+  'screens.item.spacesuit': 'Space suit',
+  'screens.item.jumpsuit': "Rock'n'roll jumpsuit",
   'screens.item.overalls': 'Overalls',
   'screens.item.vampirecape': 'Vampire cape',
   'screens.item.leatherbelt': 'Leather belt',

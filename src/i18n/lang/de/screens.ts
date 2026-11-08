@@ -194,6 +194,8 @@ export const deScreens = {
   'screens.item.lei': 'Blumenkette',
   'screens.item.piratebelt': 'Piratengürtel',
   'screens.item.tutu': 'Ballett-Tutu',
+  'screens.item.spacesuit': 'Raumanzug',
+  'screens.item.jumpsuit': 'Rock-’n’-Roll-Overall',
   'screens.item.overalls': 'Latzhose',
   'screens.item.vampirecape': 'Vampirumhang',
   'screens.item.leatherbelt': 'Ledergürtel',
