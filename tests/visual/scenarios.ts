@@ -180,7 +180,19 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
   { name: 'signed-out', preset: 'playerSignedOut', run: openKonto(/Abgemeldet · Gaststand aktiv/) },
-  // The sync request fails: the line turns red and offers the one retry (a real paused state needs a second tab).
+  // Another tab changed the account root while the sync failed: the retry sees the new epoch and pauses.
+  // The app reloads right after (bootstrap.ts, reason 'scope'); the aborted reload keeps the paused line on screen.
+  { name: 'paused', preset: 'playerAccount', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/, async (page) => {
+    await page.evaluate(() => {
+      const root = JSON.parse(localStorage.getItem('bv.accounts.v1')!);
+      localStorage.setItem('bv.accounts.v1', JSON.stringify({ ...root, epoch: root.epoch + 1 }));
+    });
+    await page.route((url) => url.pathname.endsWith('/index.html'), (route) => route.abort('aborted'));
+    await click(page, '#account-status [data-action="refresh"]');
+    await expect(page.locator('#account-status')).toContainText(/Synchronisation pausiert/);
+    await expect(page.locator('#account-status [data-action="refresh"]')).toHaveText('Erneut prüfen');
+  }) },
+  // The sync request fails: the line turns red and offers the one retry.
   { name: 'error', preset: 'playerSynced', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/) },
   // The deletion box in its request stage (e-mail proof still to ask for) and after the link was sent.
   { name: 'delete-request', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand synchronisiert/, async (page) => {
@@ -354,6 +366,7 @@ export const SCENARIOS: Scenario[] = [
   })),
   // A device with several profiles shows the profile switch row in the Profil tab.
   { name: 'profile-settings-multi', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: (page) => openProfileTab(page) },
+  { name: 'profile-settings-multi-compact', preset: 'twoProfiles', viewport: 'desktop', compare: 'ref', run: async (page) => { await openProfileTab(page); await resizeTo(page, 'compact'); } },
   { name: 'profile-settings-multi-mobile', preset: 'twoProfiles', viewport: 'mobile', compare: 'ref', run: (page) => openProfileTab(page) },
   // The account badge of the profile pill in the main menu: a guest's dot and a session's tick, at all three sizes.
   ...([false, true] as const).flatMap((signedIn): Scenario[] => (['desktop', 'compact', 'portrait'] as const).map((layout): Scenario => ({
