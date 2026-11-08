@@ -1,17 +1,17 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthSession, AuthStore } from '../auth-store';
 import type { Mailer } from '../mailer';
+import { AuthError, SESSION_COOKIE as COOKIE, cookieSecret, revokedBearerCheck } from '../http/auth';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer; now?: () => number }
 export interface AccountGuard {
-  requireSession(req: FastifyRequest, reply: FastifyReply): Promise<AuthSession | null>;
-  allowMail(req:FastifyRequest,reply:FastifyReply,email:string):boolean;
-  allowToken(req:FastifyRequest,reply:FastifyReply,token:string):boolean;
+  /** The live session of a request; throws `AuthError` (rate limit, origin, CSRF, no or unknown session). */
+  requireSession(req: FastifyRequest): Promise<AuthSession>;
+  allowMail(req:FastifyRequest,email:string):void;
+  allowToken(req:FastifyRequest,token:string):void;
 }
 declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuard } }
-const COOKIE = 'wobble_session';
-export const cookieSecret = (req: FastifyRequest): string | undefined => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);
 /** One bounded expiring registry shared across all account routes. Keys never contain raw addresses or IPs. */
 export class AuthBudgets {
   private readonly buckets = new Map<string, { until: number; count: number }>();
@@ -43,45 +43,45 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const budgets = new AuthBudgets(policy.bucketCapacity);
   const hash = deps.hashSecret;
   const cookie = (secret: string, maxAge = Math.floor(policy.absoluteMs/1000)) => `${COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
-  const origin = (req: FastifyRequest, reply: FastifyReply): boolean => {
-    if (req.headers.origin !== policy.origin) { reply.code(403).send({ error:'origin' }); return false; } return true;
+  const origin = (req: FastifyRequest): void => {
+    if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
   };
-  const limited = (req: FastifyRequest, reply: FastifyReply, keys: [string, number][]): boolean => {
-    if (!budgets.take(keys,now())) { reply.header('Retry-After','60').code(429).send({ error:'rate-limit' }); return true; } return false;
+  const limit = (keys: [string, number][]): void => {
+    if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
   const sessionKeys = (req: FastifyRequest, secret: string): [string,number][] => [
     ['session-ip:'+hash(req.ip),policy.sessionPerIp],['session:'+hash(secret),policy.sessionPerSession]];
-  const checkRevokedBearer=async(req:FastifyRequest):Promise<void>=>{const bearer=/^Bearer (.+)$/.exec(req.headers.authorization??'');if(bearer)await deps.store.deviceBySecretHash(hash(bearer[1]));};
+  const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
   const guard: AccountGuard = {
-    allowMail(req,reply,email){return !limited(req,reply,[['mail-ip:'+hash(req.ip),policy.requestsPerIp],['mail-address:'+hash(email),policy.requestsPerAddress]]);},
-    allowToken(req,reply,token){return !limited(req,reply,[['confirm-ip:'+hash(req.ip),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
-    async requireSession(req,reply) {
+    allowMail(req,email){limit([['mail-ip:'+hash(req.ip),policy.requestsPerIp],['mail-address:'+hash(email),policy.requestsPerAddress]]);},
+    allowToken(req,token){limit([['confirm-ip:'+hash(req.ip),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
+    async requireSession(req) {
     const cached=authenticated.get(req); if (cached) return cached;
     const secret=cookieSecret(req);
     const keys: [string, number][] = secret ? sessionKeys(req,secret) : [['session-ip:'+hash(req.ip),policy.sessionPerIp]];
-    if (limited(req,reply,keys)) return null;
-    if (!auth || !secret) { await checkRevokedBearer(req); reply.code(401).send({error:'unauthorized'}); return null; }
+    limit(keys);
+    if (!auth || !secret) return unauthorized(req);
     const mutation=!['GET','HEAD','OPTIONS'].includes(req.method);
-    if (mutation && !origin(req,reply)) return null;
+    if (mutation) origin(req);
     const session=await auth.store.session(hash(secret),now(),policy.idleMs,now);
-    if (!session) { await checkRevokedBearer(req); reply.code(401).send({error:'unauthorized'}); return null; }
+    if (!session) return unauthorized(req);
     const csrf=req.headers['x-csrf-token'];
-    if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) { reply.code(403).send({error:'csrf'}); return null; }
+    if (mutation && (typeof csrf!=='string' || hash(csrf)!==session.csrfHash)) throw new AuthError(403,'csrf');
     authenticated.set(req,session); return session;
   }};
   app.decorate('accountGuard',guard);
   // T2/T3 routes use app.accountGuard.requireSession; successful preHandler checks are cached per request.
   app.addHook('preHandler',async(req,reply)=>{
     if (!auth || ['GET','HEAD','OPTIONS'].includes(req.method) || req.url.startsWith('/account/confirm') || req.url.startsWith('/account/login')) return;
-    if (cookieSecret(req)) await guard.requireSession(req,reply);
+    if (cookieSecret(req)) await guard.requireSession(req);
   });
   app.post('/account/login', { config:{rateLimit:false} }, async (req,reply) => {
-    reply.header('Cache-Control','no-store'); if (!origin(req,reply)) return;
+    reply.header('Cache-Control','no-store'); origin(req);
     const body = req.body as {email?: unknown} | null;
     const email=normalizedEmail(body?.email);
     if (!email) return reply.code(400).send({error:'email'});
-    if (!guard.allowMail(req,reply,email)) return;
+    guard.allowMail(req,email);
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
     const token=deps.newSecret(); const account=await auth.store.accountByEmail(email);
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs},now());
@@ -90,14 +90,14 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     return reply.code(202).send({status:'sent'});
   });
   app.post('/account/confirm', { config:{rateLimit:false} }, async (req,reply) => {
-    reply.header('Cache-Control','no-store'); if (!origin(req,reply)) return;
+    reply.header('Cache-Control','no-store'); origin(req);
     if (req.headers['x-wobble-confirm']!=='1') return reply.code(403).send({error:'confirmation-required'});
     const token=(req.body as {token?: unknown}|null)?.token;
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
-    if (!guard.allowToken(req,reply,token)) return;
+    guard.allowToken(req,token);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
     const prior=cookieSecret(req);
-    if (prior && limited(req,reply,sessionKeys(req,prior))) return;
+    if (prior) limit(sessionKeys(req,prior));
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
     const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
     if (!account) return reply.code(401).send({error:'invalid-link'});
@@ -105,11 +105,11 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   });
   app.get('/account', { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
-    const s=await guard.requireSession(req,reply); if (!s) return;
+    const s=await guard.requireSession(req);
     return {accountId:s.accountId,isAdmin:s.isAdmin,email:s.email,csrfToken:hash('csrf:'+cookieSecret(req)!)};
   });
   app.post('/account/logout', { config:{rateLimit:false} }, async(req,reply) => {
-    if (!await guard.requireSession(req,reply)) return;
+    await guard.requireSession(req);
     const secret=cookieSecret(req)!;
     await auth!.store.revoke(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
   });

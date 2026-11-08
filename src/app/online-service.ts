@@ -15,7 +15,7 @@ import type { Cosmetics } from '../net/protocol';
 import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
-  isConnectFailureReport, type ConnectFailureReport } from '../net/connect-failure-protocol';
+  isConnectFailureReport, type ConnectFailureReport } from '../../packages/shared/src/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';

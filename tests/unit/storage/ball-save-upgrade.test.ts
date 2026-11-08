@@ -4,7 +4,7 @@ import { fromDocs, toDocs, validateDoc } from '../../../src/storage/sync-docs';
 import { normalizeCollection } from '../../../src/storage/account-protocol';
 import { KvRepository } from '../../../src/storage/kv-repository';
 import { SyncingRepository, TransportError } from '../../../src/storage/syncing-repository';
-import type { SyncDoc } from '../../../src/storage/sync-protocol';
+import type { SyncDoc } from '../../../packages/shared/src/protocol';
 
 const legacy = { id: 'p', name: 'Player', ball: 0, inventory: ['bumps', 'cap'] };
 const current = { ...legacy, ballEquipmentVersion: 1, ball: 'ball:swirl', inventory: ['bumps', 'ball:logo', 'cap', 'ball:white', 'ball:swirl'] };
@@ -73,7 +73,7 @@ describe('273 ball save upgrade', () => {
       ['bv.sync', JSON.stringify({ seeded: true, cursor: 19, keys: ['profile:p', 'stats:p'], stamps: { 'profile:p': { t: 7, h: 'pre-upgrade', pending: true, prev: 6 } } })],
     ]);
     const kv = { get: (k: string) => values.get(k) ?? null, set: (k: string, v: string) => { values.set(k, v); }, remove: (k: string) => { values.delete(k); } };
-    const repo = new SyncingRepository(new KvRepository(kv, () => 'new'), kv, { pull: async () => ({ docs: [], cursor: 19 }), push: async () => ({ accepted: [], rejected: [] }) }, { clock: () => 20, schedule: () => {} });
+    const repo = new SyncingRepository(new KvRepository(kv, () => 'new'), kv, { pull: async () => ({ docs: [], cursor: 19 }), push: async () => ({ accepted: [], rejected: [], invalid: [] }) }, { clock: () => 20, schedule: () => {} });
     await repo.loadProfiles();
     expect(JSON.parse(values.get('bv.identities')!)[0]).toMatchObject({ ballEquipmentVersion: 2, ball: 'ball:white' });
     const outbox = JSON.parse(values.get('bv.sync')!);

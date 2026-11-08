@@ -1,4 +1,4 @@
-import type { ReplaySummary } from '../../packages/shared';
+import { ACCOUNT_REPLAYS_PATH, SHARED_REPLAYS_PATH, type ReplaySummary } from '../../packages/shared/src/protocol';
 import type { ReplayDoc } from '../storage/replay-codec';
 import { requestDeadline } from './request-deadline';
 
@@ -25,7 +25,7 @@ export class ReplayCloud implements ReplayCloudPort {
   private async call(path: string, method = 'GET', body?: ReplayDoc, scope: 'account' | 'share' | 'public' = 'account'): Promise<unknown> {
     const identity = this.identity, device = scope === 'public' ? null : this.deps.deviceToken(), generation = this.generation;
     if ((scope === 'account' && !identity) || (scope !== 'public' && !device)) throw new Error('no account device');
-    const prefix = scope === 'account' ? '/account/replays' : '/replays';
+    const prefix = scope === 'account' ? ACCOUNT_REPLAYS_PATH : SHARED_REPLAYS_PATH;
     const result = await requestDeadline(async signal => {
       const res = await this.deps.fetch(`${this.deps.origin}${prefix}${path}`, {
         method, credentials: scope === 'public' ? 'omit' : 'same-origin', cache: 'no-store', signal,

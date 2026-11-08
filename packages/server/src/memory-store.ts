@@ -7,7 +7,7 @@ import { AccountSaveError, assertRevision, checkCollectionQuota, checkSnapshotQu
 import { wins } from '@wobble/shared';
 import { DeletionPendingError, type MemoryDeletionAuth } from './deletion-store';
 import type { DeletionIntent } from './deletion-journal';
-import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
+import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type StoreResult, type SyncDoc } from './store';
 
 interface Row { doc: SyncDoc; seq: number }
 
@@ -146,12 +146,12 @@ export function memoryStore(now:()=>number=Date.now): DocStore {
       if(revokedHashes.has(hash))throw new CloudDeletedError();const id=devices.get(hash);
       if(id&&pendingDeletions.has(memberships.get(id)??''))throw new CloudUnavailableError();return id??null;
     },
-    async upsert(deviceId, docs, quota): Promise<PushResult> {
+    async upsert(deviceId, docs, quota): Promise<StoreResult> {
       if(revokedDevices.has(deviceId))throw new CloudDeletedError();
       if(pendingDeletions.has(memberships.get(deviceId)??''))throw new CloudUnavailableError();
       if(memberships.has(deviceId))throw new AccountSaveError('account-linked');
       const mine = rows.get(deviceId)!;
-      const res: PushResult = { accepted: [], rejected: [] };
+      const res: StoreResult = { accepted: [], rejected: [] };
       const next = new Map(mine); // applied only if the whole push fits
       let count = mine.size, bytes = [...mine.values()].reduce((n, r) => n + docBytes(r.doc), 0);
       for (const d of docs) {

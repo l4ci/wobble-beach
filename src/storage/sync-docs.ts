@@ -4,7 +4,7 @@ import { parseStreak } from './streak-codec';
 import { BALL_EQUIPMENT_VERSION } from '../config/balls';
 import { decodeProfiles, omitDevice } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
-import type { SyncDoc } from './sync-protocol';
+import type { SyncDoc } from '../../packages/shared/src/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
 /** Input preferences belong to this device's settings, never to a synced identity. */
