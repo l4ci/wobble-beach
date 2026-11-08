@@ -56,7 +56,7 @@ test.describe('wardrobe Random tiles @desktop', () => {
     await expect(random.locator('.inv-dice')).toHaveCount(1);
     await random.click();
     await expect(random).toHaveAttribute('aria-pressed', 'true');
-    expect(await stored(page)).toMatchObject({ ballRandom: true });
+    await expect.poll(async () => (await stored(page)).ballRandom).toBe(true);
     const owned = ((await stored(page)).inventory as string[]).filter(id => id.startsWith('ball:'));
     const first = (await stored(page)).ball;
     expect(owned).toContain(first);
@@ -69,8 +69,8 @@ test.describe('wardrobe Random tiles @desktop', () => {
     await page.click('[data-cat="ball"]');
     await expect(page.locator('.inv-main[data-part="random"]')).toHaveAttribute('aria-pressed', 'true');
     await page.click('.inv-main[data-part="ball:white"]');
+    await expect.poll(async () => (await stored(page)).ballRandom).toBeUndefined();
     expect(await stored(page)).toMatchObject({ ball: 'ball:white' });
-    expect(await stored(page)).not.toHaveProperty('ballRandom');
     await expect(page.locator('.inv-main[data-part="random"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -83,11 +83,11 @@ test.describe('wardrobe Random tiles @desktop', () => {
     await expect(random).toHaveAttribute('aria-pressed', 'true');
     const ownedColors = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange', 'Pink', 'Gold'];
     const seen = new Set<string>();
-    for (let i = 0; i < 8; i++) { await random.click(); const c = (await stored(page)).color; expect(ownedColors).toContain(c); seen.add(c); }
+    for (let i = 0; i < 12; i++) { await random.click(); await page.waitForTimeout(60); const c = (await stored(page)).color; expect(ownedColors).toContain(c); seen.add(c); }
     expect(seen.size).toBeGreaterThan(1);
     await page.click('.inv-main[data-part="Rot"]');
-    await expect.poll(async () => (await stored(page)).color).toBe('Rot');
-    expect(await stored(page)).not.toHaveProperty('colorRandom');
+    await expect.poll(async () => (await stored(page)).colorRandom).toBeUndefined();
+    expect(await stored(page)).toMatchObject({ color: 'Rot' });
   });
 });
 
