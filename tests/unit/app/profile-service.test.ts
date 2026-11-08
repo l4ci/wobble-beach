@@ -1028,4 +1028,14 @@ describe('Random ball and colour (#577)', () => {
     expect(rerollRandomPicks(['ball'])).toBe(false);
     expect(p.color).toBe(before);
   });
+  it('a match-over reroll draws the next pick before any new round, tournament match or rematch, and leaves the finished match colours alone', () => {
+    const p = owner();
+    p.ball = 'ball:white'; p.color = 'Rot'; p.ballRandom = true; p.colorRandom = true;
+    S.playerColor = 'Rot'; vi.mocked(applyColors).mockClear();
+    expect(rerollRandomPicks(['ball', 'color'], { matchOver: true })).toBe(true);
+    expect(p.ball).not.toBe('ball:white'); expect(p.color).not.toBe('Rot');
+    expect(S.playerColor).toBe(p.color);   // newGame/startMatch read this for the next match
+    expect(applyColors).not.toHaveBeenCalled();   // blobs of the finished match keep their colours
+    expect(p).toMatchObject({ ballRandom: true, colorRandom: true });
+  });
 });

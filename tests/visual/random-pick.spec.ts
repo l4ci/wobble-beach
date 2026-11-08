@@ -5,7 +5,7 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
 
-/** Random ball and colour (#577): wardrobe tiles, reroll clicks, persistence and the main-menu reroll targets. */
+/** Browser projects: tagged @desktop, so it runs on the desktop and webkit projects (1280x800). The home-ball placement maths is copied from menu-ball.spec.ts (inline there, not exported). Random ball and colour (#577): wardrobe tiles, reroll clicks, persistence and the main-menu reroll targets. */
 const OWNED = ['ball:white', 'ball:donut', 'ball:disco', 'color:Pink', 'color:Gold'];
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]);
 

@@ -28,6 +28,7 @@ import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/s
 import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../config/rules';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
 import { onlineProfileAt } from '../game/online';
+import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
@@ -128,18 +129,28 @@ function writeColor(color: Profile['color'], random: boolean): void {
 }
 /** A concrete colour turns Random off. */
 export function setProfileColor(color: Profile['color']): void { writeColor(color, false); }
+/** Cosmetic draws (#577) use the cosmetics stream, never Math.random (see fx-rng.ts). */
+const pickRng = createFxRng();
+const pickSource = (): number => pickRng.next();
 /** Equips Random for the ball or colour (also rerolls while it is already worn). Draws only owned items; `ball`/`color` keep the concrete pick. */
 export function equipRandom(kind: 'ball' | 'color'): void {
   const p = S.profile; if (!p) return;
-  if (kind === 'ball') { p.ballRandom = true; p.ball = rerollPick(p, 'ball', Math.random); clearItemPreview(); saveProfile(); }
-  else writeColor(rerollPick(p, 'color', Math.random), true);
+  if (kind === 'ball') { p.ballRandom = true; p.ball = rerollPick(p, 'ball', pickSource); clearItemPreview(); saveProfile(); }
+  else writeColor(rerollPick(p, 'color', pickSource), true);
 }
-/** Draws a new pick for every flagged field in `kinds` (after a match, or when the menu ball or blob is clicked). Returns true when something changed hands. */
-export function rerollRandomPicks(kinds: readonly ('ball' | 'color')[] = ['ball', 'color']): boolean {
+/**
+ * Draws a new pick for every flagged field in `kinds` (when a match ends, or when the menu ball or blob is clicked). Returns true when something changed hands.
+ * `matchOver`: the finished match stays on screen, so its blob colours are not touched; the next match start applies the new colour.
+ */
+export function rerollRandomPicks(kinds: readonly ('ball' | 'color')[] = ['ball', 'color'], opts: { matchOver?: boolean } = {}): boolean {
   const p = S.profile; if (!p) return false;
   const ball = kinds.includes('ball') && !!p.ballRandom, color = kinds.includes('color') && !!p.colorRandom;
-  if (ball) { p.ball = rerollPick(p, 'ball', Math.random); saveProfile(); }
-  if (color) writeColor(rerollPick(p, 'color', Math.random), true);
+  if (ball) { p.ball = rerollPick(p, 'ball', pickSource); saveProfile(); }
+  if (color) {
+    const pick = rerollPick(p, 'color', pickSource);
+    if (opts.matchOver) { p.color = pick; saveProfile(); S.playerColor = pick; refreshProfileButton(); }
+    else writeColor(pick, true);
+  }
   return ball || color;
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
