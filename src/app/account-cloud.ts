@@ -1,4 +1,4 @@
-import { ACCOUNT_SAVES_PATH, ROUTES, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
+import { ROUTES, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
 import { AccountRepository, collectionsEqual } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
 import { normalizeCollection } from '../storage/account-protocol';
@@ -78,19 +78,20 @@ export function createAccountCloud(d: Deps): AccountCloud {
     holdFailed = !durable; status = durable ? 'disabled' : 'local-error'; changed();
     return durable;
   }
-  async function call(path: string, method = 'GET', body?: unknown): Promise<unknown> {
+  async function call<T>(route: { method: string; path: string; res: (v: unknown) => v is T }, body?: unknown): Promise<T> {
     if (!session || !token) throw new Error('no account device');
     const identity = session, secret = token, requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
     const { res, data } = await requestDeadline(async signal => {
-      const res = await d.fetch(`${d.origin}${ACCOUNT_SAVES_PATH}${path}`, {
-        method, credentials: 'same-origin', cache: 'no-store', signal,
-        headers: { Authorization: `Bearer ${secret}`, ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
+      const res = await d.fetch(`${d.origin}${route.path}`, {
+        method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
+        headers: { Authorization: `Bearer ${secret}`, ...(route.method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
       return { res, data: res.ok ? await res.json() as unknown : null };
     }, 15_000);
     if (res.status === 410 && requestConnection === connection && repo.root().scope === requestScope && repo.root().epoch === requestEpoch) await prepareDeletion();
     if (!res.ok) throw new ApiError(res.status, res.status === 429 ? retryAfterMs(res) : 0);
+    if (!route.res(data)) throw new Error('invalid account save response');
     return data;
   }
   function showCandidates(remote: Candidates, local: LocalCapture): void {
@@ -99,10 +100,8 @@ export function createAccountCloud(d: Deps): AccountCloud {
     prepared = { remote, local, connection };
   }
   async function readCandidates(): Promise<Candidates> {
-    const raw = await call('') as Record<string, unknown>;
-    const device = versionOf(raw?.device, true);
-    if (typeof (raw?.device as { linked?: unknown })?.linked !== 'boolean') throw new Error('invalid device response');
-    return { account: raw.account === null ? null : versionOf(raw.account), device: { ...device, linked: (raw.device as { linked: boolean }).linked } };
+    const raw = await call(ROUTES.accountSavesRead);
+    return { account: raw.account === null ? null : versionOf(raw.account), device: { ...versionOf(raw.device, true), linked: raw.device.linked } };
   }
   async function notify(reason: 'explicit' | 'incoming' | 'scope'): Promise<void> {
     const scope = repo.scope, epoch = repo.epoch, generation = repo.state()?.generation;
@@ -170,7 +169,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
         return;
       }
       if (state.dirty) {
-        const result = versionOf(await call('', 'PUT', { collection: state.collection, revision: remote.account.revision }));
+        const result = versionOf(await call(ROUTES.accountSavesWrite, { collection: state.collection, revision: remote.account.revision }));
         if (!valid(c, scope, epoch)) return;
         if (!(await repo.acknowledgePush(result.collection, result.revision, state.generation))) throw new LocalCommitError();
         status = repo.state()?.dirty ? 'pending' : 'ready';
@@ -208,7 +207,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     const scope = repo.scope, epoch = repo.epoch;
     busy = true; changed();
     try {
-      const result = versionOf(await call('/select', 'POST', { local: chosen, ...(alternatives.length ? { localBackups: [selected.local.collection, ...alternatives.map(candidate => candidate.collection)] } : {}), accountRevision: selected.remote.account?.revision ?? 0, deviceRevision: selected.remote.device.revision, choice }));
+      const result = versionOf(await call(ROUTES.accountSavesSelect, { local: chosen, ...(alternatives.length ? { localBackups: [selected.local.collection, ...alternatives.map(candidate => candidate.collection)] } : {}), accountRevision: selected.remote.account?.revision ?? 0, deviceRevision: selected.remote.device.revision, choice }));
       if (!valid(c, scope, epoch)) return;
       if (!(await repo.activate({ accountId: identity.accountId, collection: result.collection, revision: result.revision, deviceToken: secret, capture: selected.local, transferPreferences: choice === 'local', reactivate: reactivating }))) { status = 'local-error'; return; }
       prepared = null; candidates = []; reactivating = false; status = 'ready'; await notify('explicit');
@@ -219,13 +218,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (busy || !session || !token || repo.root().disabled) return;
     const c = connection; busy = true; changed();
     try {
-      const raw = await call('/snapshots') as { snapshots?: unknown };
-      if (!Array.isArray(raw?.snapshots)) throw new Error('invalid snapshots');
-      const parsed = raw.snapshots.map((s: unknown): AccountSaveSnapshot => {
-        const v = versionOf(s, true); const r = s as Record<string, unknown>;
-        if (typeof r.id !== 'string' || typeof r.name !== 'string') throw new Error('invalid snapshot');
-        return { ...v, id: r.id, name: r.name };
-      });
+      const parsed = (await call(ROUTES.accountSavesSnapshots)).snapshots.map((s): AccountSaveSnapshot => ({ ...versionOf(s, true), id: s.id, name: s.name }));
       if (c === connection) snapshots = parsed;
     } catch { if (c === connection) status = 'error'; }
     finally { busy = false; changed(); arm(); }
@@ -237,7 +230,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     const local = await repo.capture(), state = repo.state(); if (!state || !valid(c, scope, epoch)) return;
     busy = true; changed();
     try {
-      const result = versionOf(await call('/restore', 'POST', { snapshotId: id, revision: state.revision, local: local.collection }));
+      const result = versionOf(await call(ROUTES.accountSavesRestore, { snapshotId: id, revision: state.revision, local: local.collection }));
       if (!valid(c, scope, epoch)) return;
       if (!(await repo.activate({ accountId: session.accountId, collection: result.collection, revision: result.revision, deviceToken: token, capture: local, transferPreferences: false }))) { status = 'local-error'; return; }
       snapshots = []; status = 'ready'; await notify('explicit');
@@ -249,10 +242,10 @@ export function createAccountCloud(d: Deps): AccountCloud {
     const identity = session, c = connection; busy = true; changed();
     try {
       const secret = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}${ROUTES.deviceCreate.path}`, { method: 'POST', credentials: 'same-origin', signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
+        const res = await d.fetch(`${d.origin}${ROUTES.deviceCreate.path}`, { method: ROUTES.deviceCreate.method, credentials: 'same-origin', signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
         if (!res.ok) throw new Error('device registration');
-        const raw = await res.json() as { secret?: unknown };
-        if (typeof raw.secret !== 'string' || !raw.secret) throw new Error('device response');
+        const raw = await res.json() as unknown;
+        if (!ROUTES.deviceCreate.res(raw)) throw new Error('device response');
         return raw.secret;
       }, 15_000);
       if (c === connection) { token = secret; reactivating = repo.root().disabled; }

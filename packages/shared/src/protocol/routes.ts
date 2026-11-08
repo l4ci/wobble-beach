@@ -1,35 +1,52 @@
-import { SAVE_ROUTE_PREFIX } from '../../../../src/config/net';
+import { isAdminStats } from './admin';
+import { isAccountSave, isAccountSaveCandidates, isAccountSnapshotsReply, isSentReply, isSessionReply } from './account';
+import { isIceReply } from './ice';
+import { isReplayListReply, isShareReply } from './replay';
 import { isConnectFailureReport } from './connect-failure';
 import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
 
+/** Path prefix of the cloud save routes (guest sync and account saves). The server answers 426 on the older prefixes. */
+export const SAVE_ROUTE_PREFIX = '/v3';
 const SAVES = `${SAVE_ROUTE_PREFIX}/account/saves`;
 
 /**
- * One entry per fixed endpoint: method, path and the guards of the request body (`req`) and reply (`res`).
- * Server and client take paths from here; the table also derives the cloud-readiness check (`isCloudPath`).
- * Endpoints with path parameters (`/account/replays/:id`, `/replays/:shareId`) and the session routes under
- * `/account` use the prefixes below.
+ * One entry per endpoint: method, path and the guards of the request body (`req`) and reply (`res`; absent where the
+ * client reads no body or an opaque one). Server and client take paths from here; the table also derives the
+ * cloud-readiness check (`isCloudPath`). A `:name` segment is a path parameter: Fastify registers the pattern, the
+ * client fills it with `routePath`.
  */
 export const ROUTES = {
   deviceCreate: { method: 'POST', path: '/devices', res: isDeviceReply },
   syncPush: { method: 'POST', path: `${SAVE_ROUTE_PREFIX}/sync`, req: isPushRequest, res: isPushReply },
   syncPull: { method: 'GET', path: `${SAVE_ROUTE_PREFIX}/sync`, res: isPullReply },
-  accountSavesRead: { method: 'GET', path: SAVES },
-  accountSavesWrite: { method: 'PUT', path: SAVES },
-  accountSavesSelect: { method: 'POST', path: `${SAVES}/select` },
-  accountSavesSnapshots: { method: 'GET', path: `${SAVES}/snapshots` },
-  accountSavesRestore: { method: 'POST', path: `${SAVES}/restore` },
-  adminStats: { method: 'GET', path: '/admin/stats' },
-  replayShare: { method: 'POST', path: '/replays/share' },
+  accountSession: { method: 'GET', path: '/account', res: isSessionReply },
+  accountLogin: { method: 'POST', path: '/account/login', res: isSentReply },
+  accountConfirm: { method: 'POST', path: '/account/confirm', res: isSessionReply },
+  accountLogout: { method: 'POST', path: '/account/logout' },
+  accountDeleteLink: { method: 'POST', path: '/account/delete-link', res: isSentReply },
+  accountDelete: { method: 'POST', path: '/account/delete' },
+  accountSavesRead: { method: 'GET', path: SAVES, res: isAccountSaveCandidates },
+  accountSavesWrite: { method: 'PUT', path: SAVES, res: isAccountSave },
+  accountSavesSelect: { method: 'POST', path: `${SAVES}/select`, res: isAccountSave },
+  accountSavesSnapshots: { method: 'GET', path: `${SAVES}/snapshots`, res: isAccountSnapshotsReply },
+  accountSavesRestore: { method: 'POST', path: `${SAVES}/restore`, res: isAccountSave },
+  adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
+  accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
+  accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
+  accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
+  accountReplayDelete: { method: 'DELETE', path: '/account/replays/:id' },
+  replayShare: { method: 'POST', path: '/replays/share', res: isShareReply },
+  replayShared: { method: 'GET', path: '/replays/:shareId' },
+  ice: { method: 'GET', path: '/ice', res: isIceReply },
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
 } as const;
 
-export const ACCOUNT_SAVES_PATH = SAVES;
-export const ACCOUNT_REPLAYS_PATH = '/account/replays';
-export const SHARED_REPLAYS_PATH = '/replays';
+/** A route path with its `:name` parameters filled in (URL-encoded). */
+export const routePath = (path: string, params: Record<string, string> = {}): string =>
+  path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''));
 
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
-  ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, '/account', ROUTES.adminStats.path, ROUTES.replayShare.path,
+  ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.replayShare.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save, account, admin and share routes. */
 export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || path.startsWith('/account/');

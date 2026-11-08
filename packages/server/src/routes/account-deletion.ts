@@ -1,3 +1,4 @@
+import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { AccountProof } from '../account-save-store';
@@ -11,7 +12,7 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClose
   const session=await app.accountGuard.requireSession(req);
   return {accountId:session.accountId,sessionHash:deps.hashSecret(cookieSecret(req)!),now:deps.auth?.now??Date.now};
  };
- app.post('/account/delete-link',{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
+ app.post(ROUTES.accountDeleteLink.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const proof=await proofOf(req);
   if(!deps.deletion||!deps.auth?.mailer)return reply.code(503).send({error:'account-unavailable'});
   const token=deps.newSecret();const policy=deps.auth.policy;
@@ -22,7 +23,7 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClose
   catch{return reply.code(503).send({error:'account-unavailable'});}
   return reply.code(202).send({status:'sent'});
  });
- app.post('/account/delete',{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
+ app.post(ROUTES.accountDelete.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{
   reply.header('Cache-Control','no-store');const proof=await proofOf(req);
   const body=req.body as {token?:unknown;confirm?:unknown}|null;
   if(body?.confirm!==true||typeof body.token!=='string'||body.token.length<1||body.token.length>256)return reply.code(400).send({error:'confirmation-required'});
