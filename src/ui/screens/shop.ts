@@ -23,6 +23,8 @@ const PART_ICON: Record<string, string> = {
   plain: '🥚',
   spiky: '🌵',
   sunglasses: '🕶️',
+  nerdglasses: '🤓',
+  monocle: '🧐',
   roundeyes: '👀',
   cateyes: '🐈',
   buttoneyes: '🔘',
