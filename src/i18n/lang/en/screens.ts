@@ -201,6 +201,7 @@ export const enScreens = {
   'screens.item.mohawk': 'Mohawk',
   'screens.item.longhair': 'Long hair',
   'screens.item.bun': 'Bun',
+  'screens.item.pompadour': 'Pompadour',
   'screens.item.walrus': 'Walrus mustache',
   'screens.item.handlebar': 'Handlebar',
   'screens.item.pencil': 'Pencil mustache',

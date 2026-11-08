@@ -199,6 +199,7 @@ export const deScreens = {
   'screens.item.mohawk': 'Irokese',
   'screens.item.longhair': 'Langhaar',
   'screens.item.bun': 'Dutt',
+  'screens.item.pompadour': 'Pompadour',
   'screens.item.walrus': 'Walrossbart',
   'screens.item.handlebar': 'Zwirbelbart',
   'screens.item.pencil': 'Menjoubärtchen',

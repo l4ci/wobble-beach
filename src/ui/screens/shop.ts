@@ -48,6 +48,7 @@ const PART_ICON: Record<string, string> = {
   mohawk: '🦚',
   longhair: '👩‍🦰',
   bun: '👩',
+  pompadour: '🤵',
   walrus: '🦭',
   handlebar: '🥸',
   pencil: '🎬',

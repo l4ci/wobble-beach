@@ -7,7 +7,7 @@ import { bikehelmet } from './parts/bikehelmet';
 import { cap } from './parts/cap';
 import { crown } from './parts/crown';
 import { goldchain } from './parts/goldchain';
-import { bun, curls, longhair, mohawk, shorthair, sidepart } from './parts/hair';
+import { bun, curls, longhair, mohawk, pompadour, shorthair, sidepart } from './parts/hair';
 import { headband } from './parts/headband';
 import { lei } from './parts/lei';
 import { leatherbelt } from './parts/leatherbelt';
@@ -28,6 +28,7 @@ export const PARTS: Record<string, SkinPart> = {
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
   piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu,
   shorthair, sidepart, curls, mohawk, longhair, bun,
+  pompadour,
   walrus, handlebar, pencil, chevron, fumanchu,
 };
 
