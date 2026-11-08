@@ -112,8 +112,7 @@ export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
       b.title = title;
     }
     const q = el.querySelector<HTMLElement>('.sub [data-quick="2p"]')!, lock = twoPlayerLock(ctx.deviceEnv());
-    q.classList.toggle('locked', lock.locked); q.setAttribute('aria-disabled', String(lock.locked));
-    if (lock.reason) q.title = lock.reason; else q.removeAttribute('title');
+    q.hidden = lock.locked;   // gesperrt: Schnellknopf entfällt; die Play-Karte zeigt die Sperre (#547)
     const f = ctx.query.features;   // Puristen-Modus: Dock ohne Inventar, Replays und Erfolge
     const enabled = !!ctx.account?.view.enabled, signedIn = !!ctx.account?.view.session;
     pill.classList.toggle('account-signed-in', enabled && signedIn);
