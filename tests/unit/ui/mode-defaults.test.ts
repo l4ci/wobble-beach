@@ -8,7 +8,7 @@ function env(over: { mode?: string; two?: boolean; profile?: { id: string } | nu
   const calls: string[] = [];
   const e = {
     session, hasFine: over.hasFine ?? true, twoHumans: () => over.two ?? false,
-    applyProfileToPlayer1: () => { calls.push('p1'); }, applyCoopProfiles: () => { calls.push('coop'); }, refreshHelp: vi.fn(),
+    applyProfileToPlayer1: () => { calls.push('p1'); }, applyCoopProfiles: () => { calls.push('coop'); }, applyColors: (reroll: boolean) => { calls.push(reroll ? 'colors!' : 'colors'); }, refreshHelp: vi.fn(),
   };
   return { e: e as never, session, calls, refreshHelp: e.refreshHelp };
 }
@@ -17,13 +17,27 @@ describe('applyModeDefaults (#162 AC-2)', () => {
   it('Einzelspieler mit Profil übernimmt das Profil auf Spieler 1 und frischt den Hinweis auf', () => {
     const { e, calls, refreshHelp } = env({ profile: { id: 'a' } });
     applyModeDefaults(e);
-    expect(calls).toEqual(['p1']);
+    expect(calls).toEqual(['p1', 'colors']);
     expect(refreshHelp).toHaveBeenCalledOnce();
+  });
+
+  it('löst die Farben nach dem Profil neu auf, ohne neu zu würfeln (#511)', () => {
+    const { e, calls } = env({ profile: { id: 'a' } });
+    applyModeDefaults(e);
+    expect(calls.indexOf('colors')).toBeGreaterThan(calls.indexOf('p1'));
+    expect(calls).not.toContain('colors!');
+  });
+  it('lässt die Farben im Turnier, bei Bot gegen Bot und online unangetastet (#511)', () => {
+    for (const mode of ['tournament', 'bots', 'online']) {
+      const { e, calls } = env({ mode });
+      applyModeDefaults(e);
+      expect(calls).not.toContain('colors');
+    }
   });
   it('allocates a deterministic valid split without changing solo preferences', () => {
     const { e, calls, session } = env({ mode: '2p', two: true, hasFine: true, devs: ['auto', 'auto'] });
     applyModeDefaults(e);
-    expect(calls).toEqual(['coop']);
+    expect(calls).toEqual(['coop', 'colors']);
     expect(session.devs).toEqual(['wasd', 'mouse']);
     expect(session.inputPreferences.choices).toEqual({});
   });
