@@ -33,12 +33,12 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   vi.stubGlobal('window', {});
   vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
-  let selected = initial, pads: Gamepad[] = [], menu = false;
+  let selected = initial, pads: Gamepad[] = [], menu = false, phase = 'play';
   const cfg = { fixed: false, autoHide: false, jump: 'stick' as 'stick' | 'button', two: opts.two ?? false };
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   const host = {
     env: { devs: initial.includes('touch') ? ['touch', 'touch'] : ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => !cfg.two && i === 1, twoHumans: () => cfg.two },
-    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5,
+    canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), sceneFxAt: vi.fn(), tourHidden: () => true, mode: () => 'solo',
   } as unknown as InputHost;
   const api = attachInput(host);
@@ -50,6 +50,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
     api, host, emit, cfg, byId, sceneFxAt: host.sceneFxAt, sample: () => api.sample()[0],
     select: (value: InputSource[]) => { selected = value; api.poll(); },
     menu: (value: boolean) => { menu = value; api.poll(); },
+    setPhase: (value: string) => { phase = value; api.poll(); },
     pad: (axis: number, jump = false) => { pads = [{ index: 0, axes: [axis], buttons: [{ pressed: jump }] } as unknown as Gamepad]; api.poll(); },
     unplug: () => { pads = []; api.poll(); },
     keyDown: (code: string) => emit('keydown', { code }), keyUp: (code: string) => emit('keyup', { code }),
@@ -90,6 +91,26 @@ describe('idle touch layout classes (#344)', () => {
     t.menu(true);
     expect((t.byId('stick') as HTMLElement).classList.contains('idle')).toBe(false);
     expect((t.byId('jumpbtn') as HTMLElement).classList.contains('idle')).toBe(false);
+  });
+
+  it('hides idle controls at game over and restores them on rematch, not between points or sets (#580)', () => {
+    const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { fixed: true, jump: 'button' });
+    const shown = () => [(t.byId('stick') as HTMLElement).classList.contains('idle'), (t.byId('jumpbtn') as HTMLElement).classList.contains('idle')];
+    for (const p of ['play', 'point', 'setend']) { t.setPhase(p); expect(shown(), p).toEqual([true, true]); }
+    t.setPhase('over');
+    expect(shown()).toEqual([false, false]);
+    t.setPhase('countdown');
+    expect(shown()).toEqual([true, true]);
+  });
+
+  it('releases a held touch stick when the match ends (#580)', () => {
+    const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { fixed: false, autoHide: false, jump: 'button' });
+    t.pointer('pointerdown', 1, 100, 400);
+    expect((t.byId('stick') as HTMLElement).classList.contains('active')).toBe(true);
+    t.setPhase('over');
+    expect((t.byId('stick') as HTMLElement).classList.contains('active')).toBe(false);
   });
 
   it('a right-half tap flashes .pressed on #jumpbtn', () => {
