@@ -248,3 +248,22 @@ test('danger link: the box expands, arms the final button and collapses on cance
   await frame.locator('#fb-danger-go').click();
   await expect(page.locator('#events')).toContainText('confirm.go');
 });
+
+test('news: desktop shows the panel, a phone viewport swaps it for the round icon with the unread badge', async ({ page }) => {
+  let frame = await openCase(page, 'home-news', '&verify=off');
+  await expect(frame.locator('#m-news-panel')).toBeVisible();
+  await expect(frame.locator('#m-news-list .news-item')).toHaveCount(1);
+  await expect(frame.locator('#m-news-icon')).toBeHidden();
+  frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
+  await expect(frame.locator('#m-news-panel')).toBeHidden();
+  await expect(frame.locator('#m-news-icon')).toBeVisible();
+  await expect(frame.locator('#m-news-badge')).toHaveText('1');
+});
+
+test('news: overlay shows the entry, both step buttons are disabled at the ends and the leave pill returns', async ({ page }) => {
+  const frame = await openCase(page, 'news', '&verify=off');
+  await expect(frame.locator('#m-news-headline')).not.toBeEmpty();
+  await expect(frame.locator('#m-news-prev')).toBeDisabled();
+  await expect(frame.locator('#m-news-next')).toBeDisabled();
+  await expect(frame.locator('#m-news-back')).toBeVisible();
+});

@@ -214,13 +214,13 @@ export const obligations: readonly Obligation[] = [
   at(`${U}credits.ts`, 'control:button#m-credits-back', 'back button', ['default'], ['credits']),
 
   // --- News (menu panel, icon, overlay) ---
-  at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['profile-guest', 'profile-active'], ['home-guest', 'home-profile']),
-  at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['profile-guest', 'profile-active'], ['home-guest', 'home-profile']),
+  at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge'], ['home-news']),
+  at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['news-panel'], ['home-news']),
   at(`${U}news.ts`, 'screen:m-news', 'news screen', ['default'], ['news']),
   at(`${U}news.ts`, 'control:button#m-news-back', 'back button', ['default'], ['news']),
-  at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['default'], ['news']),
-  at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['default'], ['news']),
-  at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['default'], ['news']),
+  at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled'], ['news']),
+  at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['entry-hello-world'], ['news']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and hidden shop ---
@@ -329,7 +329,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-origin', 'from-menu', 'from-profile'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('news', 'default'),
+  kase('credits', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-categories', 'ball', ...SLOTS),

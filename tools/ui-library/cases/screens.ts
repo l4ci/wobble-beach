@@ -1,5 +1,7 @@
 import type { LibraryCase, StateExpectation, SourceRef, FixtureContext } from '../types';
 import { screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
+import { getLang, t } from '../../../src/i18n';
+import { NEWS } from '../../../src/data/news';
 
 const U = 'src/ui/screens/';
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
@@ -9,7 +11,10 @@ const key = (target: EventTarget, name: string): void => { target.dispatchEvent(
 const FIXTURE_NOTE = 'Production view + fixture ports: handlers run, actions are emitted as events, nothing leaves the frame.';
 
 // ---------------------------------------------------------------- Home
-async function mountHome(fixture: FixtureContext, options: ScreenOptions): Promise<void> {
+/** Day after the newest post: the unread window (7 days) is measured from here, not from the real clock, so the badge never ages out of the catalog. */
+const NEWS_CLOCK = Date.parse(`${NEWS[NEWS.length - 1].date}T12:00:00Z`) + 86_400_000;
+const newestHeadline = (): string => NEWS[NEWS.length - 1][getLang()].headline;
+async function mountHome(fixture: FixtureContext, options: ScreenOptions, newsClock = false): Promise<void> {
   const [{ mountMainMenu }, { updateProfileButton }, model] = await Promise.all([
     import('../../../src/ui/screens/main-menu'), import('../../../src/ui/screens/profile'), screenModel(fixture, options),
   ]);
@@ -17,15 +22,17 @@ async function mountHome(fixture: FixtureContext, options: ScreenOptions): Promi
   model.ctx.router.register(menu.def, menu.el);
   model.ctx.router.show('m-step1');
   if (model.ctx.session.profile) updateProfileButton(model.ctx.session.profile, options.purist ? null : 1450);
-  menu.render();
+  const now = Date.now;
+  if (newsClock) Date.now = () => NEWS_CLOCK;
+  try { menu.render(); } finally { Date.now = now; }
 }
-const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[]): LibraryCase => ({
+const home = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], newsClock = false): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
   sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .dock / .sub / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
   owners: ['m-step1'], states, expectations,
   obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
-  mount: fixture => mountHome(fixture, options),
+  mount: fixture => mountHome(fixture, options, newsClock),
 });
 
 const homeCases: LibraryCase[] = [
@@ -45,6 +52,12 @@ const homeCases: LibraryCase[] = [
     ]),
   home('home-two-player-locked', 'Home · 2p quick start locked', 'Phone-like device (coarse pointer, short side, no gamepad) hides the local two-player quick start; the Play card shows the lock (#547).',
     { phone: true }, ['quick-2p-locked'], [{ state: 'quick-2p-locked', selector: '[data-quick="2p"][hidden]' }]),
+  home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
+    ['news-panel', 'news-icon-badge'], [
+      { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
+      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="hello-world"]', text: newestHeadline },
+      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '1' },
+    ], true),
   home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
@@ -192,7 +205,7 @@ const onboardingCase: LibraryCase = {
 const creditsCase: LibraryCase = {
   id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
   sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
-  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }],
+  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') }],
   async mount(fixture) {
     const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);
     const credits = mountCredits(cardRoot(), model.ctx);
@@ -205,10 +218,21 @@ const creditsCase: LibraryCase = {
 // ---------------------------------------------------------------- News
 const newsCase: LibraryCase = {
   id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the newest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
-  sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default'], obligations: ['Long headlines and the Markdown body wrap at the narrow viewport; older/newer disabled states follow the entry list and are not asserted here.'],
-  capabilities: 'Real news factory.', expectations: [{ state: 'default', selector: '#m-news-article a[href]', role: 'link' }],
+  sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
+  obligations: ['The catalog has one post, so older and newer are both disabled; the enabled state and stepping are covered by unit tests of the data helpers, not shown here.'],
+  capabilities: 'Real news factory.',
+  expectations: [
+    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
+    { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
+    { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
+    { state: 'entry-hello-world', selector: '#m-news-headline', text: newestHeadline },
+    { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-08"]' },
+    { state: 'prev-disabled', selector: '#m-news-prev:disabled', text: () => t('menu.news.prev') },
+    { state: 'next-disabled', selector: '#m-news-next:disabled', text: () => t('menu.news.next') },
+  ],
   async mount(fixture) {
     const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
+    model.ctx.session.newsRead.push(...NEWS.map(e => e.id));   // already read: opening would otherwise re-render the home badge through a port this frame does not mount
     const news = mountNews(cardRoot(), model.ctx);
     model.ctx.router.register(news.def, news.el);
     news.open();

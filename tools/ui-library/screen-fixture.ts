@@ -57,7 +57,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   Object.assign(session, {
     profile, profiles: profile ? [profile] : [], stats: profile ? { [profile.id]: demoStats(options.gold ?? 120) } : {},
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
-    coopProf: [null, null],
+    coopProf: [null, null], newsRead: [],
   });
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
