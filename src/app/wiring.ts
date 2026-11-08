@@ -98,7 +98,7 @@ import { createScreenNav, createSetPurist, createTiltDenied, createInputActions,
 /** Was der Bootstrap vom aufgebauten Spiel braucht. */
 export interface Wired {
   step(): void;
-  draw(): void;
+  draw(alpha?: number): void;
   menu: ReturnType<typeof createMenu>;
   tournamentSetup: ReturnType<typeof mountTournamentSetup>;
   /** `?room=CODE` in the address, if any: joins that waiting room, after the onboarding when there is no profile yet. */

@@ -17,6 +17,7 @@ function frame(st: FxState): Call[] {
   const scene: Scene = {
     view: { s: 1, ox: 0, oy: 0, x0: 0, y0: 0, x1: 800, y1: 600, dpr: 1 },
     match: newMatchState([['#e8a', '#fcd'], ['#8ae', '#cdf']], ['A', 'B']),
+    trailIntensity: 0,
     rules: { mode: '2p', ballR: 24, sets: 1, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
     fx: { gimmicks: false, clouds: false, sun: false, sea: false, shadows: false, particles: true, fps: false },
     decor: { ...st, clouds: [], glitter: [], sandTex: recordingCanvas('sand').canvas },

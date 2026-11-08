@@ -22,6 +22,9 @@ import { updateGimmicks } from '../fx/gimmicks';
 import { view, applyCamera } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
+import { interpolateMatch, snapshotPositions, type PositionSnapshot } from '../render/interpolate';
+import { smoothTrail, trailTarget } from '../render/trail';
+import type { MatchState } from '../sim/types';
 import { resolveSkin } from '../render/skins/registry';
 import { cameraForScreen } from './camera-policy';
 import { CLOUDS, GLITTER, sandTex, nameOf } from './host';
@@ -110,8 +113,18 @@ export function createFrame(d: FrameDeps) {
       },
     });
   }
-  function buildScene(): Scene {
-    let shownMatch = S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match;
+  /** The match the screen shows right now: replay player, online prediction preview or the live match. */
+  function shownSource(): MatchState {
+    const player = S.replayPlayer;
+    if (player?.doc) return player.match;
+    return S.mode === 'online' && S.online.phase !== 'ended' && S.online.phase !== 'idle' ? S.online.runner?.preview ?? match : match;
+  }
+  /** Ball/blob/trail positions at the start of the newest tick; the draw blends from here to the live ones. Render-side only. */
+  let prevSnap: PositionSnapshot | null = null;
+  /** Trail opacity 0..1, smoothed once per tick from the ball speed (render-side, never fed back into the sim). */
+  let trailIntensity = 0;
+  function buildScene(alpha = 1): Scene {
+    let shownMatch = interpolateMatch(shownSource(), prevSnap, alpha);
     const menuScreen = match.phase === 'menu' ? d.visibleScreen() : null;
     const preview = menuScreen === 'm-onboard' ? d.onboardingColor?.() : menuScreen === 'm-inventory' ? d.menuColorPreview?.() : null;
     if (preview) {
@@ -123,7 +136,7 @@ export function createFrame(d: FrameDeps) {
     if (player && doc) {
       const cfg = configFromRules(doc.rules, doc.names);
       return {
-        view, match: player.match, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)),
+        view, match: shownMatch, trailIntensity, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)),
         ballStyle: BALL_STYLES[doc.ballBySide ? ballStyleIndex(doc.ballBySide[replayServer(player)]) : doc.ballStyle] ?? BALL_STYLES[0], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [resolveSkin(doc.skins[0]), resolveSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(`menu.diff.${cfg.level}` as TextKey), level: cfg.level },
@@ -139,7 +152,7 @@ export function createFrame(d: FrameDeps) {
         radius: BALL_R0, style: BALL_STYLES[ballStyleIndex(screen === 'm-inventory' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile))] }
       : undefined;
     return {
-      view, match: shownMatch, menuBall,
+      view, match: shownMatch, trailIntensity, menuBall,
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx, daytime: shownDaytime(S.daytime, visibleFeatures(S)), ballStyle: BALL_STYLES[ballStyleIndex(S.ballBySide[liveBallServer(shownMatch)])], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [resolveSkin(S.skins[0]), resolveSkin(S.skins[1])],
       rules: { mode: S.mode, ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(`menu.diff.${S.level}` as TextKey), level: S.level },
@@ -157,10 +170,13 @@ export function createFrame(d: FrameDeps) {
       const screen = d.visibleScreen();
       if (screen) cameraForScreen(S.camera, screen); else resetCamera(S.camera);
       stepCamera(S.camera, TICK_MS / G.speedFactor(app)); applyCamera(S.camera.cur);
+      prevSnap = snapshotPositions(shownSource());
       stepGame();
+      const shown = shownSource();
+      trailIntensity = smoothTrail(trailIntensity, trailTarget(Math.hypot(shown.ball.vx, shown.ball.vy), fx.particles && shown.phase === 'play' && shown.trail.length > 2));
       if (S.replayPlayer) d.renderReplayViewer?.();
       if (!S.replayPlayer) { d.renderGameOver(); d.renderOnlineOverlays(); }
     },
-    draw(): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene()); },
+    draw(alpha = 1): void { if (!S.replayPlayer) d.renderMatchStatus?.(); if (!S.replayPlayer && S.mode === 'online') S.online.runner?.recordFrame((d.now ?? (() => performance.now()))()); applyCamera(S.camera.cur); drawFrame(d.ctx, buildScene(alpha)); },
   };
 }
