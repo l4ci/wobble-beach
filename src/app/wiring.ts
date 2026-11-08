@@ -280,7 +280,7 @@ export function wire(): Wired {
     refreshProfileButton, renderMainMenu: () => mainMenu.render(),
   });
   const tourHidden = () => $('tour').classList.contains('hidden');
-  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return onboarding.el; }, render: () => onboarding.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
+  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return tournamentSetup.el; }, render: () => tournamentSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
