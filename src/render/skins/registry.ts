@@ -11,6 +11,8 @@ import { bun, curls, longhair, mohawk, shorthair, sidepart } from './parts/hair'
 import { headband } from './parts/headband';
 import { lei } from './parts/lei';
 import { leatherbelt } from './parts/leatherbelt';
+import { biggrin } from './parts/biggrin';
+import { lipstick } from './parts/lipstick';
 import { chevron, fumanchu, handlebar, pencil, walrus } from './parts/mustache';
 import { napoleon } from './parts/napoleon';
 import { pirate } from './parts/pirate';
@@ -37,6 +39,7 @@ export const PARTS: Record<string, SkinPart> = {
   walrus, handlebar, pencil, chevron, fumanchu,
   scarf, bandana,
   nerdglasses, monocle,
+  lipstick, biggrin,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

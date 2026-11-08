@@ -30,6 +30,14 @@ const METAL_TINTS: Readonly<Record<string, Tint>> = {
   roségold: { fill: '#e8aa96', edge: '#8d5147' },
 };
 
+/** Lippenfarben für Mundteile (Lippenstift, breites Grinsen); Basisfarbe ist Rot. */
+const LIP_TINTS: Readonly<Record<string, Tint>> = {
+  rosa: { fill: '#ff7ab8', edge: '#a8306c' },
+  lila: { fill: '#9a4fd1', edge: '#4d2275' },
+  schwarz: { fill: '#2a2630', edge: '#0d0b12' },
+  braun: { fill: '#8a4b3a', edge: '#43221a' },
+};
+
 const HAIR_VARIANTS = Object.keys(HAIR_TINTS);
 
 const tintOf = (variant: string, own?: Readonly<Record<string, Tint>>): Tint => {
@@ -59,6 +67,8 @@ export const ITEMS: readonly Item[] = [
   ...partItems('wizard', 'head-top', ['blau', 'rot', 'gelb']),
   ...['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'].flatMap((part) => partItems(part, 'hair', HAIR_VARIANTS, HAIR_TINTS)),
   ...['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'].flatMap((part) => partItems(part, 'mouth', HAIR_VARIANTS, HAIR_TINTS)),
+  ...partItems('lipstick', 'mouth', Object.keys(LIP_TINTS), LIP_TINTS),
+  ...partItems('biggrin', 'mouth', Object.keys(LIP_TINTS), LIP_TINTS),
   ...partItems('lei', 'neck', ['rot', 'gelb', 'lila']),
   ...partItems('goldchain', 'neck', ['silber', 'roségold'], METAL_TINTS),
   ...partItems('piratebelt', 'body', ['blau', 'lila', 'gelb']),

@@ -214,6 +214,8 @@ export const enScreens = {
   'screens.item.fumanchu': 'Fu Manchu',
   'screens.item.scarf': 'Scarf',
   'screens.item.bandana': 'Bandana',
+  'screens.item.lipstick': 'Lipstick lips',
+  'screens.item.biggrin': 'Big grin',
   'screens.variant.silber': 'Silver',
   'screens.variant.roségold': 'Rose gold',
   'screens.variant.rot': 'Red',
