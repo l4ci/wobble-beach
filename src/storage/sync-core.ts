@@ -1,7 +1,10 @@
 import { isRecord, type Outbox, type Proof, type Stamp } from './sync-state-codec';
-import { projectProfile, validateDoc } from './sync-docs';
-import type { DocKey } from '../../packages/shared/src/protocol';
-import type { Profile } from '../config/types';
+import { projectProfile, validateDoc, wins } from './sync-docs';
+import { parseDocKey } from './doc-keys';
+import { normStats } from './stats-codec';
+import { mergeLinkJoins } from '../profile/stats';
+import type { DocKey, SyncDoc } from '../../packages/shared/src/protocol';
+import type { Profile, ProfileStats } from '../config/types';
 
 /**
  * The pure part of the sync layer: versions, proofs, hashes and the merge of two pages' outboxes. Nothing here reads a
@@ -226,4 +229,51 @@ function notifyOf(flow: SyncFlow, effects: SyncEffect[]): void {
   if (want === flow.reported) return;
   flow.reported = want;
   effects.push({ type: 'notify', status: { kind: want ? 'failing' : 'ok' } });
+}
+
+/* ---- Decisions: what to do with a server document or an acknowledgement. Pure; the repository does the I/O. ---- */
+
+/**
+ * Raw local state of a document, classified by a single read: a parsed body, absent (tombstone), `'error'` (the read
+ * threw or a migration is uncommitted: content unknown, transient) or `'corrupt'` (read fine, unparseable or of the
+ * wrong shape: final). Push skips both; seed and merge treat them differently.
+ */
+export type Raw = { body: unknown } | null | 'error' | 'corrupt';
+
+/**
+ * Stats documents merge last-write-wins except `linkJoins`, a set the invite achievement counts: both devices' hashes
+ * survive. Returns the winner's body with the unioned set when the loser holds a hash the winner lacks, else null (plain LWW; order alone never writes).
+ */
+export function unionedStats(server: SyncDoc, local: Raw, serverWins: boolean): ProfileStats | null {
+  if (parseDocKey(server.key)?.kind !== 'stats' || server.body === null || local === null || local === 'error' || local === 'corrupt') return null;
+  const theirs = normStats(server.body), mine = normStats(local.body);
+  const [winner, loser] = serverWins ? [theirs, mine] : [mine, theirs];
+  const merged = mergeLinkJoins(loser.linkJoins, winner.linkJoins);
+  const known = new Set(winner.linkJoins);
+  if (!merged.some(h => !known.has(h))) return null; // same set in any order, or a subset: plain last write wins, no write
+  return { ...winner, linkJoins: merged };
+}
+
+/**
+ * What a pulled server document does to a readable local one (`local`: the local body at its proven version, `raw` the
+ * stored state it came from). `union`: store the merged stats body as a new local write. `keepLocal`: the local version
+ * wins, a mark is pushed as it is. `skip`: both are absent, only the server version is recorded. `adopt`: the server
+ * document replaces the local one.
+ */
+export type ServerDocDecision = { kind: 'union'; body: ProfileStats } | { kind: 'keepLocal' } | { kind: 'skip' } | { kind: 'adopt' };
+export function decideServerDoc(server: SyncDoc, local: SyncDoc, raw: Raw): ServerDocDecision {
+  const serverWins = wins(server, local);
+  const body = unionedStats(server, raw, serverWins);
+  if (body) return { kind: 'union', body };
+  if (!serverWins) return { kind: 'keepLocal' };
+  if (local.body === null && server.body === null) return { kind: 'skip' };
+  return { kind: 'adopt' };
+}
+
+/**
+ * Marks an acknowledgement takes back: the accepted keys whose mark is still the version that was sent. A key saved again
+ * meanwhile has a newer mark version and stays marked for the next push.
+ */
+export function ackedMarks(accepted: readonly DocKey[], sent: ReadonlyMap<DocKey, number>, marks: ReadonlyMap<DocKey, number>): DocKey[] {
+  return accepted.filter(key => { const v = sent.get(key); return v !== undefined && marks.get(key) === v; });
 }
