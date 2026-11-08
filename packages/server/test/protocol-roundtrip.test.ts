@@ -166,6 +166,8 @@ describe('client reply guards against the real app', () => {
     expect(await cloud.load('a/b')).toMatchObject({ id: 'a/b' }); // accountReplayRead
     const shareId = await cloud.share(doc); // replayShare
     expect(await cloud.loadShared(shareId)).toMatchObject({ id: 'a/b' }); // replayShared
+    await cloud.remove('a/b'); // accountReplayDelete: bodyless, so no JSON content type
+    expect(await cloud.list()).toEqual([]);
   });
   it('fills path parameters URL-encoded', () => {
     expect(routePath(ROUTES.accountReplayRead.path, { id: 'a/b' })).toBe('/account/replays/a%2Fb');

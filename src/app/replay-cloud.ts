@@ -29,7 +29,7 @@ export class ReplayCloud implements ReplayCloudPort {
     const result = await requestDeadline(async signal => {
       const res = await this.deps.fetch(`${this.deps.origin}${routePath(route.path, params)}`, {
         method, credentials: scope === 'public' ? 'omit' : 'same-origin', cache: 'no-store', signal,
-        headers: { ...(scope !== 'public' ? { Authorization: `Bearer ${device}` } : {}), ...(method !== 'GET' ? { 'Content-Type': 'application/json', ...(identity ? { 'X-CSRF-Token': identity.csrfToken } : {}) } : {}) },
+        headers: { ...(scope !== 'public' ? { Authorization: `Bearer ${device}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' && identity ? { 'X-CSRF-Token': identity.csrfToken } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!res.ok) throw new ReplayRequestError(res.status);
