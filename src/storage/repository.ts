@@ -5,9 +5,9 @@ import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '..
 export type SaveResult = { ok: true } | { ok: false; reason: 'local' | 'sync' };
 
 export interface SaveRepository {
-  initializeInputs?(capabilities: InputCapabilities): Promise<SaveResult>;
-  setInputSelection?(id: string | null, selection: InputSelection): Promise<SaveResult>;
-  deleteInputSelection?(id: string): Promise<SaveResult>;
+  initializeInputs(capabilities: InputCapabilities): Promise<SaveResult>;
+  setInputSelection(id: string | null, selection: InputSelection): Promise<SaveResult>;
+  deleteInputSelection(id: string): Promise<SaveResult>;
   /** null = nothing stored. `defaults` supplies every field that is missing or invalid. */
   loadSettings(defaults?: Settings): Promise<Settings | null>;
   /** null = absent or not an array (caller keeps its current players). */

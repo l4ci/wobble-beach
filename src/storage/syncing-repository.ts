@@ -1,5 +1,6 @@
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
+import { docKey, localKeyOf, parseDocKey } from './doc-keys';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { normStats } from './stats-codec';
 import { mergeLinkJoins } from '../profile/stats';
@@ -110,13 +111,13 @@ export class SyncingRepository implements SaveRepository {
   loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.inner.loadTourPlayers(); }
   saveSettings(s: Settings, tourPlayers: TourPlayerSeed[]): Promise<SaveResult> { return this.serial(() => this.inner.saveSettings(s, tourPlayers)); }
   initializeInputs(caps: InputCapabilities): Promise<SaveResult> {
-    return this.serial(async () => this.inner.initializeInputs?.(caps) ?? { ok: true });
+    return this.serial(() => this.inner.initializeInputs(caps));
   }
   setInputSelection(id: string | null, selection: InputSelection): Promise<SaveResult> {
-    return this.serial(async () => this.inner.setInputSelection?.(id, selection) ?? { ok: true });
+    return this.serial(() => this.inner.setInputSelection(id, selection));
   }
   deleteInputSelection(id: string): Promise<SaveResult> {
-    return this.serial(async () => this.inner.deleteInputSelection?.(id) ?? { ok: true });
+    return this.serial(() => this.inner.deleteInputSelection(id));
   }
   loadStats(profileId: string): Promise<ProfileStats> { return this.inner.loadStats(profileId); }
   loadStreak(level: number): Promise<Streak> { return this.inner.loadStreak(level); }
@@ -130,7 +131,7 @@ export class SyncingRepository implements SaveRepository {
       if (raw instanceof Map) {
         const upgrades = r.profiles.filter(p => { const old = raw.get(p.id); return isRecord(old) && needsInventoryUpgrade(old); });
         if (upgrades.length) {
-          const changed = upgrades.map(p => ({ key: `profile:${p.id}` as DocKey, h: docHash(`profile:${p.id}`, p) }));
+          const changed = upgrades.map(p => ({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) }));
           await this.guarded(changed, () => this.inner.saveProfiles(r.profiles, r.activeId));
         }
       }
@@ -147,8 +148,8 @@ export class SyncingRepository implements SaveRepository {
       const before = await this.knownProfiles();
       const after = snapshot(profiles);
       const changed: Change[] = [];
-      for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: `profile:${p.id}`, h: docHash(`profile:${p.id}`, p) });
-      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: `profile:${id}`, h: DEL });
+      for (const p of profiles) if (before.get(p.id) !== after.get(p.id)) changed.push({ key: docKey.profile(p.id), h: docHash(docKey.profile(p.id), p) });
+      for (const id of before.keys()) if (!after.has(id)) changed.push({ key: docKey.profile(id), h: DEL });
       // The caller's list is a view that may predate adoptions (a pull, a rejected push, another tab): write its changes
       // onto the stored list, never the list itself, so documents it never saw are neither dropped nor resurrected.
       // A corrupt stored list is replaced by the caller's.
@@ -161,15 +162,15 @@ export class SyncingRepository implements SaveRepository {
   }
 
   saveStats(profileId: string, s: ProfileStats): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: docHash(`stats:${profileId}`, s) }], () => this.inner.saveStats(profileId, s)));
+    return this.serial(() => this.guarded([{ key: docKey.stats(profileId), h: docHash(docKey.stats(profileId), s) }], () => this.inner.saveStats(profileId, s)));
   }
 
   deleteStats(profileId: string): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `stats:${profileId}`, h: DEL }], () => this.inner.deleteStats(profileId)));
+    return this.serial(() => this.guarded([{ key: docKey.stats(profileId), h: DEL }], () => this.inner.deleteStats(profileId)));
   }
 
   saveStreak(level: number, s: Streak): Promise<SaveResult> {
-    return this.serial(() => this.guarded([{ key: `streak:${level}`, h: docHash(`streak:${level}`, s) }], () => this.inner.saveStreak(level, s)));
+    return this.serial(() => this.guarded([{ key: docKey.streak(level), h: docHash(docKey.streak(level), s) }], () => this.inner.saveStreak(level, s)));
   }
 
   /**
@@ -273,8 +274,8 @@ export class SyncingRepository implements SaveRepository {
       // A readable but corrupt identities list is final: no profile documents to seed (a remote version may replace it).
       const ids = profiles === 'corrupt' ? [] : [...profiles.keys()];
       const keys: DocKey[] = [];
-      for (const id of ids) keys.push(`profile:${id}`, `stats:${id}`);
-      for (const level of DIFF.keys()) keys.push(`streak:${level}`);
+      for (const id of ids) keys.push(docKey.profile(id), docKey.stats(id));
+      for (const level of DIFF.keys()) keys.push(docKey.streak(level));
       // Every existing body without a proven version, marked or not: no stamp (a mark can outlive a failed write-ahead
       // whose stamp was restored), or an unproven pending stamp (its write was lost; the stored body is older data). Such
       // a body would otherwise compete at 0. The seed version replaces the unproven stamp: no proof matches the body, so
@@ -545,14 +546,16 @@ export class SyncingRepository implements SaveRepository {
     const out = new Map<DocKey, Raw>();
     let profiles: Map<string, unknown> | 'error' | 'corrupt' | undefined;
     for (const key of keys) {
-      const [kind, id] = split(key);
-      if (kind === 'profile') {
+      const parsed = parseDocKey(key);
+      if (!parsed) { out.set(key, 'error'); continue; }
+      if (parsed.kind === 'profile') {
+        const { id } = parsed;
         profiles ??= this.rawProfiles();
         out.set(key, typeof profiles === 'string' ? profiles : profiles.has(id) ? { body: profiles.get(id) } : null);
         continue;
       }
       let raw: string | null;
-      try { raw = this.meta.get(kind === 'stats' ? KEYS.stats(id) : KEYS.streak(Number(id))); } catch { out.set(key, 'error'); continue; }
+      try { raw = this.meta.get(localKeyOf(parsed)); } catch { out.set(key, 'error'); continue; }
       if (raw === null) { out.set(key, null); continue; }
       out.set(key, parseRecord(raw));
     }

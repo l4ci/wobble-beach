@@ -48,7 +48,7 @@ export function inputSelection(id: string | null = S.profile?.id ?? null): Input
 export function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
   const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, inputCaps); // one device per identity, whatever the caller passes
   S.inputPreferences.choices[inputKey(id)] = choice;
-  reportSave(repo.setInputSelection!(id, choice));
+  reportSave(repo.setInputSelection(id, choice));
   if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];
 }
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
@@ -69,7 +69,7 @@ export function deleteActiveProfile(): Profile {
   const gone = S.profile as Profile; S.profiles = S.profiles.filter(p => p !== gone);
   delete S.inputPreferences.choices[inputKey(gone.id)]; delete S.inputPreferences.recovery[inputKey(gone.id)];
   if (!S.inputPreferences.deleted.includes(inputKey(gone.id))) S.inputPreferences.deleted.push(inputKey(gone.id));
-  reportSave(repo.deleteInputSelection!(gone.id));
+  reportSave(repo.deleteInputSelection(gone.id));
   delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
   S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
   setActiveProfile(S.profiles[0] ?? null); return gone;

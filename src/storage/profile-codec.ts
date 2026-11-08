@@ -9,6 +9,12 @@ import type { Device, Profile, ProfileStats, SkinRef } from '../config/types';
 
 export { newProfileStats };
 
+/** Input preferences belong to this device's settings, never to a stored or synced identity. */
+export function omitDevice<T extends object>(identity: T): Omit<T, 'device'> {
+  const { device: _device, ...rest } = identity as T & { device?: unknown };
+  return rest;
+}
+
 function normSkin(s: unknown): SkinRef {
   // legacy: stored JSON is untyped; the cast only reads `id`/`parts`, both checked below
   const o = s as Record<string, any> | null;
