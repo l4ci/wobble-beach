@@ -7,7 +7,7 @@ import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 
 /** Neue Mund-Teile, die keine Haar-Schnurrbärte sind (eigene Lippenfarben). */
-const MOUTH_PARTS = ['lipstick'] as const;
+const MOUTH_PARTS = ['lipstick', 'biggrin'] as const;
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, tint?: PartFrame['tint']) {
   const calls: string[] = [];
@@ -62,5 +62,13 @@ describe.each(MOUTH_PARTS)('Mund-Teil %s', (id) => {
         expect(lang[`screens.variant.${i.id.split(':')[1]}`], i.id).toBeTruthy();
       }
     }
+  });
+});
+
+describe('Breites Grinsen', () => {
+  it('Zähne bleiben weiß, auch mit Variantenfarbe', () => {
+    const tint = { fill: '#123456', edge: '#654321' };
+    expect(record(PARTS.biggrin.draw, tint).colors).toContain('#ffffff');
+    expect(record(PARTS.biggrin.draw).colors).toContain('#ffffff');
   });
 });

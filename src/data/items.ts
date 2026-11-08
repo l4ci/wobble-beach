@@ -68,6 +68,7 @@ export const ITEMS: readonly Item[] = [
   ...['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'].flatMap((part) => partItems(part, 'hair', HAIR_VARIANTS, HAIR_TINTS)),
   ...['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'].flatMap((part) => partItems(part, 'mouth', HAIR_VARIANTS, HAIR_TINTS)),
   ...partItems('lipstick', 'mouth', Object.keys(LIP_TINTS), LIP_TINTS),
+  ...partItems('biggrin', 'mouth', Object.keys(LIP_TINTS), LIP_TINTS),
   ...partItems('lei', 'neck', ['rot', 'gelb', 'lila']),
   ...partItems('goldchain', 'neck', ['silber', 'roségold'], METAL_TINTS),
   ...partItems('piratebelt', 'body', ['blau', 'lila', 'gelb']),

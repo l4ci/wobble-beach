@@ -54,6 +54,7 @@ const PART_ICON: Record<string, string> = {
   chevron: '👨',
   fumanchu: '🧔',
   lipstick: '💄',
+  biggrin: '😁',
 };
 
 /** Übersetzter Text zum Schlüssel, falls es ihn gibt (sonst der Rohwert: unbekannte Teile/Varianten zeigen ihre ID). */
