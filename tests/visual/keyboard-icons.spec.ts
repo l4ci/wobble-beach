@@ -39,27 +39,31 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     await page.reload();
     await page.click('#settings-button');
     const picker = page.locator('#c-devs');
-    for (const label of ['⌨ WASD', '⌨ ← ↑ →']) {
+    for (const [label, other] of [['⌨ WASD', '⌨ ← ↑ →'], ['⌨ ← ↑ →', '⌨ WASD']]) {
       const button = picker.getByRole('button', { name: label, exact: true });
-      await expect(button).toHaveAttribute('aria-pressed', 'true');
-      await expect(button).toHaveClass(/\bon\b/);
-      await keyboardIsReadable(button);
-      const selectedBackground = await button.evaluate(el => getComputedStyle(el).backgroundColor);
-      await button.focus(); await expect(button).toBeFocused();
-      await page.keyboard.press('Space');
+      const rival = picker.getByRole('button', { name: other, exact: true });
+      await rival.click(); // exactly one device is active: the other keyboard option is the current one
+      await expect(rival).toHaveAttribute('aria-pressed', 'true');
       await expect(button).toHaveAttribute('aria-pressed', 'false');
       await expect(button).not.toHaveClass(/\bon\b/);
       await keyboardIsReadable(button);
-      expect(await button.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(selectedBackground);
-      await button.click();
+      const unselectedBackground = await button.evaluate(el => getComputedStyle(el).backgroundColor);
+      await button.focus(); await expect(button).toBeFocused();
+      await page.keyboard.press('Space');
       await expect(button).toHaveAttribute('aria-pressed', 'true');
+      await expect(button).toHaveClass(/\bon\b/);
+      await expect(rival).toHaveAttribute('aria-pressed', 'false');
+      await keyboardIsReadable(button);
+      expect(await button.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(unselectedBackground);
     }
     const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
     await picker.getByRole('button', { name: '⌨ WASD', exact: true }).focus();
     await page.keyboard.press(tab);
     await expect(picker.getByRole('button', { name: '⌨ ← ↑ →', exact: true })).toBeFocused();
-    await page.keyboard.press(tab);
-    await expect(picker.getByRole('button', { name: /Gamepad/ })).toBeFocused();
+    // Without a connected pad the Gamepad option is listed, disabled and says why; it is not a tab stop.
+    const pad = picker.getByRole('button', { name: /Gamepad/ });
+    await expect(pad).toBeDisabled();
+    await expect(pad).toContainText(/nicht verbunden|not connected/);
     await info.attach('keyboard-options', { body: await picker.screenshot(), contentType: 'image/png' });
   });
 });

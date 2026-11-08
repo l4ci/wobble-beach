@@ -24,12 +24,12 @@ describe('tilesFor', () => {
   it('shows four eye shapes and previews color ownership independently of glasses', () => {
     const p = prof({ id: 'bumps', parts: ['sunglasses:rosa', 'cateyes:grün'] }, ['bumps', 'sunglasses:rosa', 'cateyes:grün']);
     const eyes = tilesFor('eyes', p);
-    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes']);
+    expect(eyes.map(t => t.part)).toEqual(['roundeyes', 'cateyes', 'buttoneyes', 'sleepyeyes', 'cyclops']);
     const cat = eyes.find(t => t.part === 'cateyes')!;
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
     expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 90 });
-    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true]]);
+    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false]]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');

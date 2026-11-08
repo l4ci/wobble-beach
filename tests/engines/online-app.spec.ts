@@ -255,9 +255,10 @@ test.describe('online duel in the app', () => {
     const counts = await Promise.all(pages.map(p => p.locator('#op-afk-count').textContent()));
     expect(counts[0]).toBe(counts[1]);
     // Meaningful input clears the warning on both peers.
-    await b.page.keyboard.down('ArrowLeft');
+    // #463: each player has one active device (WASD by default), so peer B clears it with an A press.
+    await b.page.keyboard.down('a');
     await advanceBoth(pages, 1_000);
-    await b.page.keyboard.up('ArrowLeft');
+    await b.page.keyboard.up('a');
     for (const p of pages) await expect(p.locator('#op-afk')).toBeHidden();
     // A fresh 30 s of silence ends it: Anna (1:0 up, still active) wins on both sides.
     await advanceBoth(pages, 15_600);
@@ -1441,17 +1442,33 @@ test('273 serving equipment agrees on both apps through points, reconnect and re
   await expect.poll(() => phase(a.page)).toBe('reconnecting');
   for (const p of [a.page, b.page]) await expect.poll(() => phase(p), { timeout: 20_000 }).toBe('playing');
   for (const p of [a.page, b.page]) { await p.keyboard.down('d'); await p.keyboard.down('ArrowRight'); }
+  // 529: live phases render the current server's ball; point, set break and over keep the ball of the rally
+  // that just ended, although the award already flipped `server`. Keyed by score, the held ball must match on both apps.
+  const HELD = new Set(['point', 'setend', 'over', 'paused']);
+  const heldByScore: Map<string, number>[] = [];
+  // Both checks run while the rally is live: after the end the ball holds the final rally's server (529).
+  for (const p of [a.page, b.page]) await expectServingBall(p);
   for (const p of [a.page, b.page]) {
-    await expectServingBall(p);
     await expect(p.locator('#online-end')).toBeVisible({ timeout: 120_000 });
-    const samples = await p.evaluate(() => (window as unknown as { __ballSamples: { server: number; renderedBallStyle: number; ballBySide: string[]; phase: string }[] }).__ballSamples);
+    const samples = await p.evaluate(() => (window as unknown as { __ballSamples: { server: number; renderedBallStyle: number; ballBySide: string[]; phase: string; score: number[] }[] }).__ballSamples);
     expect(new Set(samples.map(s => s.server))).toEqual(new Set([0, 1]));
     expect(samples.some(s => s.phase === 'point')).toBe(true);
+    const held = new Map<string, number>();
+    let rallyServer: number | undefined;
     for (const s of samples) {
       expect(s.ballBySide).toEqual(['ball:earth', 'ball:swirl']);
-      expect(s.renderedBallStyle).toBe(s.server === 0 ? 11 : 1);
+      if (!HELD.has(s.phase)) rallyServer = s.server;
+      const shown = HELD.has(s.phase) ? rallyServer ?? s.server : s.server;
+      expect(s.renderedBallStyle).toBe(shown === 0 ? 11 : 1);
+      if (HELD.has(s.phase)) held.set(s.score.join(':'), s.renderedBallStyle);
     }
+    expect(samples.some(s => s.phase === 'point' && s.renderedBallStyle !== (s.server === 0 ? 11 : 1))).toBe(true);
+    heldByScore.push(held);
   }
+  // One set, so a score names one rally end; a mispredicted score on one app cannot recur in the true sequence.
+  const shared = [...heldByScore[0].keys()].filter(k => heldByScore[1].has(k));
+  expect(shared.length).toBeGreaterThan(0);
+  for (const k of shared) expect(heldByScore[1].get(k), `held ball at ${k}`).toBe(heldByScore[0].get(k));
   // The bounded checkpoint map evicts the first second during a complete match.
   const verified = await Promise.all([a.page, b.page].map(p => p.evaluate(() => window.__wbDebug!.online.netStats()!.verifiedThrough)));
   const checkpoint = Math.floor((Math.min(...verified) + 1) / 30) * 30 - 1;

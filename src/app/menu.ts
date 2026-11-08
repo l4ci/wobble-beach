@@ -7,7 +7,7 @@ import type { ScreenRouter } from '../ui/router';
 import { createMenuKeyboard, type MenuKeyboard } from '../ui/keyboard-nav';
 import { configureChips } from '../ui/components/chips';
 import type { ScreenHandle } from '../ui/screens/types';
-import { app, S, devs, tour, match, twoHumans } from './host';
+import { app, S, devs, tour, match, twoHumans, applyColors } from './host';
 import { inMatch } from './in-match';
 import { saveSettings } from './persistence';
 import { applyCoopProfiles, applyProfileToPlayer1 } from './profile-service';
@@ -78,7 +78,7 @@ export function createMenu(d: MenuDeps): Menu {
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); syncButton(); $('help').style.display = ''; }
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }),
-    gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, refreshHelp });
+    gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, applyColors, refreshHelp });
   const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied() });
   menuBtn.addEventListener('click', () => {
     if (match.phase === 'menu') openMenu('start');

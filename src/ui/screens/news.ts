@@ -1,0 +1,96 @@
+import type { UiContext } from '../context';
+import type { ScreenDef } from '../router';
+import { $, replay } from '../dom';
+import { insertCard, type ScreenHandle } from './types';
+import { applyI18n } from '../i18n-dom';
+import { getLang, t } from '../../i18n';
+import { NEWS, neighbours, newestFirst } from '../../data/news';
+import { renderMarkdown } from '../markdown';
+import { newsDate } from '../news-format';
+
+const HTML = `<div id="m-news" class="cv" hidden>
+      <div class="news-top"><button id="m-news-back" class="btn" data-i18n="screens.common.close"></button></div>
+      <article id="m-news-article" class="news-article" aria-labelledby="m-news-headline">
+        <p class="news-date"><time id="m-news-date"></time></p>
+        <h2 id="m-news-headline" tabindex="-1"></h2>
+        <div id="m-news-body" class="news-body"></div>
+      </article>
+      <div class="actions news-nav">
+        <button id="m-news-prev" data-i18n="menu.news.prev"></button>
+        <span id="m-news-pos" class="news-pos" aria-live="polite"></span>
+        <button id="m-news-next" class="primary" data-i18n="menu.news.next"></button>
+      </div>
+    </div>`;
+
+export const NEWS_DEF: ScreenDef = { id: 'm-news', group: 'menu', primary: 'm-news-back' };
+
+export interface NewsHandle extends ScreenHandle {
+  /** Opens the overlay on `id` (the newest entry when omitted); an unknown id opens nothing and returns false. */
+  open(id?: string): boolean;
+  /** Entry shown right now, or null while the overlay is closed. */
+  current(): string | null;
+  onChange?: () => void;
+}
+
+/** News overlay: one article, a leave pill top-left, older/newer in the bottom row. Opening an entry marks it read on this device. */
+export function mountNews(root: HTMLElement, ctx: UiContext): NewsHandle {
+  const el = insertCard(root, NEWS_DEF.id, HTML);
+  let id: string | null = null;
+  const handle: NewsHandle = { el, def: NEWS_DEF, render, open, current: () => (el.hidden ? null : id) };
+
+  function render(): void {
+    const entry = NEWS.find(e => e.id === id);
+    if (!entry) return;
+    const text = entry[getLang()];
+    const { prev, next } = neighbours(NEWS, entry.id);
+    $('m-news-headline').textContent = text.headline;
+    const time = $('m-news-date') as HTMLTimeElement;
+    time.dateTime = entry.date; time.textContent = newsDate(entry.date, getLang());
+    $('m-news-body').innerHTML = renderMarkdown(text.body);   // renderMarkdown escapes the source; see ui/markdown
+    ($('m-news-prev') as HTMLButtonElement).disabled = !prev;
+    ($('m-news-next') as HTMLButtonElement).disabled = !next;
+    $('m-news-pos').textContent = t('menu.news.position', { n: NEWS.length - newestFirst(NEWS).findIndex(e => e.id === entry.id), total: NEWS.length });
+    $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
+    if (!el.hidden) $('m-title').textContent = '';
+  }
+  function markRead(entryId: string): void {
+    const read = ctx.session.newsRead;
+    if (read.includes(entryId)) return;
+    read.push(entryId);
+    ctx.actions.saveSettings();
+    ctx.screens.mainMenu.render();   // the unread badge
+  }
+  function show(entryId: string): void {
+    id = entryId; markRead(entryId); render();
+    $('m-news-article').scrollIntoView?.({ block: 'start' });
+  }
+  function open(entryId?: string): boolean {
+    const target = entryId ?? newestFirst(NEWS)[0]?.id;
+    if (!target || !NEWS.some(e => e.id === target)) return false;
+    ctx.router.show('m-news'); show(target);
+    return true;
+  }
+  function step(to: 'prev' | 'next'): void {
+    const target = id && neighbours(NEWS, id)[to];
+    if (!target) return;
+    show(target.id); handle.onChange?.();
+    // A disabled button cannot keep focus: move it to the headline so a keyboard user keeps their place.
+    if (document.activeElement === $('m-news-prev') || document.activeElement === $('m-news-next')) {
+      if ((document.activeElement as HTMLButtonElement).disabled) $('m-news-headline').focus();
+    }
+  }
+  $('m-news-back').addEventListener('click', () => { id = null; ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; ctx.screens.mainMenu.render(); replay($('m-step1'), true); });
+  $('m-news-prev').addEventListener('click', () => step('prev'));
+  $('m-news-next').addEventListener('click', () => step('next'));
+  // Focus stays inside the overlay while it is open: Tab wraps between its first and last control.
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || el.hidden) return;
+    const items = [...el.querySelectorAll<HTMLElement>('button, a[href]')].filter(b => !(b as HTMLButtonElement).disabled);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1], active = document.activeElement;
+    if (e.shiftKey && (active === first || !el.contains(active))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (active === last || !el.contains(active))) { e.preventDefault(); first.focus(); }
+  });
+  applyI18n(el);
+  return handle;
+}

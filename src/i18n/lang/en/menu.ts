@@ -35,6 +35,17 @@ export const enMenu = {
   'menu.main.quickTour': '🏆 Tournament',
   'menu.main.online': '🌐 Online',
   'menu.main.credits': 'Credits',
+
+  // news (#509)
+  'menu.news.title': 'News',
+  'menu.news.panelLabel': 'Latest news',
+  'menu.news.icon': 'News',
+  'menu.news.iconUnread': 'News, {n} unread',
+  'menu.news.article': 'News article',
+  'menu.news.prev': '← Older',
+  'menu.news.next': 'Newer →',
+  'menu.news.position': '{n} of {total}',
+  'menu.news.dateLabel': 'Posted {date}',
   'menu.main.settings': 'Settings',
   'menu.main.inventory': 'Inventory',
   'menu.main.wardrobe': 'Wardrobe',

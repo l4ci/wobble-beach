@@ -49,3 +49,12 @@ it('shows the Custom rules and the bot difficulty in a local Custom bot match', 
   expect(matchOverview(app)).toMatchObject({ maxSets: 5, speedFactor: 0.75, custom: true,
     participants: [{ name: 'Human', difficulty: null }, { name: 'Actual Robot', difficulty: 2 }] });
 });
+it('exposes the effective custom rules only while custom applies', () => {
+  const app = fixture(), s = app.session;
+  s.mode = '2p'; s.custom = { ...s.custom, on: true, points: 21, touches: 2 };
+  expect(matchOverview(app).customRules).toEqual(s.custom);
+  s.custom = { ...s.custom, on: false };
+  expect(matchOverview(app).customRules).toBeNull();
+  s.mode = 'online'; s.online.rules = { mode: 'online', setsMode: 1, turbo: false, custom: { ...s.custom, on: true, gravity: 0.55 } };
+  expect(matchOverview(app).customRules?.gravity).toBe(0.55);
+});

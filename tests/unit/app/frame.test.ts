@@ -369,8 +369,8 @@ it('273 ball uses the displayed rollback server, while contacts and confirmed st
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
   preview.touches = [5, 0]; preview.ball.lastHitBy = 0;
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
-  preview.phase = 'point'; preview.server = 0;
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  preview.phase = 'point'; preview.server = 0;   // 529: the award flips `server`, the ball keeps the rally server's skin
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
   preview.phase = 'setend'; preview.server = 1;
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
   s.online.phase = 'ended';
@@ -378,7 +378,7 @@ it('273 ball uses the displayed rollback server, while contacts and confirmed st
 });
 
 
-it('273 an actual opponent collision preserves serving equipment until the simulation awards the point', () => {
+it('273/529 an actual opponent collision preserves serving equipment through the award, until the respawn', () => {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
   const s = app.session, m = s.match;
   s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play';
@@ -393,7 +393,7 @@ it('273 an actual opponent collision preserves serving equipment until the simul
   expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
   pointFor(m, 1, cfg, [], 'ground');
   expect(m.phase).toBe('point'); expect(m.server).toBe(1);
-  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);   // 529: held until the respawn
 });
 
 it('450 home shows live equipped menu ball independently of server, purist and gimmicks', () => {
@@ -437,4 +437,63 @@ it('451 locked ball previews are live and local to the wardrobe', () => {
   screen = 'm-inventory'; preview = null;
   expect(frame.buildScene().menuBall?.style).toBe(BALL_STYLES[11]);
   expect(s.profile).toEqual(before);
+});
+
+it('529 ball keeps the finished rally server skin through point, set break and over until the respawn', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
+  const s = app.session, m = s.match;
+  s.mode = '2p'; s.ballBySide = ['ball:earth', 'ball:swirl']; m.server = 0; m.phase = 'play'; m.frame = 100;
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  const checksum = checksumMatch(m);
+  pointFor(m, 1, matchConfig(app), [], 'ground');
+  expect(m.server).toBe(1); expect(checksumMatch(m)).not.toBe(checksum);
+  for (const phase of ['point', 'setend', 'over', 'paused'] as const) {
+    m.phase = phase; m.frame++;
+    expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  }
+  m.phase = 'serve'; m.frame++;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+  m.phase = 'point'; m.server = 0; m.frame++;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[1]);
+});
+
+it('529 online preview and confirmed match keep the same ball skin through the handover at ended', () => {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 });
+  const s = app.session, confirmed = s.match;
+  s.mode = 'online'; s.online.phase = 'playing'; s.ballBySide = ['ball:earth', 'ball:swirl'];
+  confirmed.server = 0; confirmed.phase = 'play'; confirmed.frame = 100;
+  const preview = structuredClone(confirmed);
+  s.online.runner = { preview } as typeof s.online.runner;
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE_FRAME, IDLE_FRAME], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  preview.frame = 110;
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  pointFor(preview, 1, matchConfig(app), [], 'ground');
+  preview.frame = 112;
+  expect(preview.server).toBe(1);
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+  // The confirmed match lags behind (lower frame) and awards the same point.
+  pointFor(confirmed, 1, matchConfig(app), [], 'ground');
+  confirmed.frame = 105;
+  expect(confirmed.server).toBe(1);
+  s.online.phase = 'ended';
+  expect(frame.buildScene().ballStyle).toBe(BALL_STYLES[11]);
+});
+
+it('529 ball server tracker: live holds regardless of frame, seekable falls back on a seek back', async () => {
+  const { createBallServerTracker } = await import('../../../src/app/ball-server');
+  const live = createBallServerTracker();
+  expect(live({ phase: 'point', server: 1, frame: 5 })).toBe(1);   // no live frame seen yet
+  expect(live({ phase: 'play', server: 0, frame: 50 })).toBe(0);
+  expect(live({ phase: 'point', server: 1, frame: 10 })).toBe(0);  // lower frame, still held
+  const replay = createBallServerTracker(true);
+  replay({ phase: 'play', server: 0, frame: 50 });
+  expect(replay({ phase: 'point', server: 1, frame: 60 })).toBe(0);
+  expect(replay({ phase: 'point', server: 1, frame: 10 })).toBe(1); // seek back
 });

@@ -28,9 +28,9 @@ async function boot(page: Page) {
 
 async function homeBounds(page: Page) {
   const layout = await page.evaluate(() => {
-    const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink'].map(selector => {
+    const obstacles = ['.menu-brand', '.stack', '.dock', '.credlink', '.news-panel', '.news-icon'].flatMap(selector => {
       const b = document.querySelector(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`)!.getBoundingClientRect();
-      return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+      return b.width > 0 && b.height > 0 ? [{ left: b.left, top: b.top, right: b.right, bottom: b.bottom }] : [];   // the panel or the icon is display:none on the other layout
     });
     return { width: innerWidth, height: innerHeight, obstacles };
   });

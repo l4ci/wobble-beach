@@ -4,7 +4,7 @@ import { ITEMS, itemById } from '../../../src/data/items';
 import { PARTS, partForItem } from '../../../src/render/skins/registry';
 import type { PartFrame } from '../../../src/render/skins/types';
 
-const HAIR = ['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun'] as const;
+const HAIR = ['shorthair', 'sidepart', 'curls', 'mohawk', 'longhair', 'bun', 'pompadour'] as const;
 const MUSTACHES = ['walrus', 'handlebar', 'pencil', 'chevron', 'fumanchu'] as const;
 
 function record(draw: (ctx: CanvasRenderingContext2D, f: PartFrame) => void, facing: 1 | -1, tint?: PartFrame['tint']) {

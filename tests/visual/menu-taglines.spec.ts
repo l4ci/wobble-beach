@@ -143,3 +143,43 @@ for (const [random, en, de] of [
     await expect(page.locator('#m-play')).toBeVisible();
   });
 }
+
+// #510: on a 375×667 phone the profile pill sat inside the tagline.
+for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () => {
+  test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
+  test(`main menu stack clears tagline, dock and credits at 375×667 (${lang}) @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(({ preset }) => {
+      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+      Math.random = () => 0.99;
+    }, { preset: PRESETS.player });
+    await page.goto('/dist/index.html');
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await settle(page);
+    const boxes = await page.evaluate(() => {
+      const b = (sel: string) => [...document.querySelectorAll(sel)].filter(e => (e as HTMLElement).offsetParent !== null || getComputedStyle(e).position === 'fixed')
+        .map(e => { const r = e.getBoundingClientRect(); return { sel, left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height }; });
+      // Un-tilt the brand/stack to compare in screen space as the user sees them.
+      return [
+        ...b('#m-main-tagline'), ...b('#m-profile1'), ...b('#m-playbig'),
+        ...b('#m-step1 .sub button'), ...b('#m-credits1'), ...b('#m-step1 .dock button'),
+        { vh: innerHeight },
+      ];
+    });
+    const vh = (boxes.pop() as { vh: number }).vh;
+    const items = boxes as { sel: string; left: number; right: number; top: number; bottom: number; w: number; h: number }[];
+    for (let i = 0; i < items.length; i++) {
+      expect(items[i]!.bottom, items[i]!.sel).toBeLessThanOrEqual(vh);
+      if (!/^#m-(profile1|playbig)$|button$/.test(items[i]!.sel)) continue;
+      expect(items[i]!.h, items[i]!.sel).toBeGreaterThanOrEqual(44);
+    }
+    const clear = (a: typeof items[number], b: typeof items[number]) =>
+      a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+    // Stack members share the -4deg tilt, so their screen-aligned boxes may touch; only compare across groups.
+    const group = (sel: string) => /profile1|playbig|\.sub/.test(sel) ? 'stack' : sel;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      if (group(items[i]!.sel) === group(items[j]!.sel)) continue;
+      expect(clear(items[i]!, items[j]!), `${items[i]!.sel} vs ${items[j]!.sel}\n${JSON.stringify([items[i], items[j]])}`).toBe(true);
+    }
+  });
+});
