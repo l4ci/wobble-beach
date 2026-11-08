@@ -69,6 +69,19 @@
   .inv-sw::after{content:"";position:absolute;inset:12px;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
   .inv-sw.dim{opacity:.35}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
+  /* Colour category (#565): compact swatch grid, name and price only in the caption row. */
+  .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px 6px;align-content:start}
+  .inv-caption{grid-column:1/-1;min-height:1.4em;font-weight:700;font-size:14px;text-align:center;color:var(--ink)}
+  @media (pointer:fine){.inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}}
+  .inv-swatches .inv-swatch{display:flex;align-items:center;justify-content:center;aspect-ratio:1;min-width:38px;min-height:38px;padding:4px;border-radius:50%;position:relative}
+  .inv-swatches .inv-color{width:100%;height:100%}
+  .inv-swatch.owned .inv-color{border-width:2px}
+  .inv-swatch.worn{box-shadow:0 0 0 3px var(--o)}
+  .inv-swatch.worn .inv-color{border-color:var(--o)}
+  .inv-swatch.locked .inv-color{opacity:.45}
+  .inv-swatch .inv-lock{position:absolute;right:-2px;bottom:-2px;font-size:13px;line-height:1;color:var(--ink)}
+  @media (pointer:coarse){.inv-swatches .inv-swatch{min-width:44px;min-height:44px}}
+  .inv-swatch:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
   @media (orientation:portrait){
     .inv-body{flex-direction:column;gap:10px}
     .inv-cats{flex-direction:row;flex-wrap:wrap;width:100%}

@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountInventory, SLOTS, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
@@ -23,6 +23,34 @@ describe('Vorschau', () => {
 describe('category order', () => {
   it('lists Color, Ball, Head shape, Hair, Head top, Eyes, Eye line, Mouth, Neck, Body', () => {
     expect(SLOTS.map(c => c.slot)).toEqual(['color', 'ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']);
+  });
+});
+
+describe('colorSwatches', () => {
+  afterEach(() => setLang('de'));
+  const sw = (color: string, inventory: string[]) => colorSwatches(tilesFor('color', { ...prof(bare, inventory), color: color as never }));
+  it('covers the whole palette in order with one state each', () => {
+    const list = sw('Blau', ['bumps']);
+    expect(list.map(s => s.name)).toEqual([...COLOR_NAMES]);
+    expect(list.filter(s => s.state === 'worn').map(s => s.name)).toEqual(['Blau']);
+    expect(list.find(s => s.name === 'Rot')!.state).toBe('owned');
+    expect(list.find(s => s.name === 'Pink')).toMatchObject({ state: 'locked', price: 75 });
+  });
+  it('an owned, not worn swatch becomes owned after buying it', () => {
+    expect(sw('Blau', ['bumps', 'color:Pink']).find(s => s.name === 'Pink')!.state).toBe('owned');
+  });
+  it('names the swatch and its state for assistive tech, locked ones with price', () => {
+    setLang('en');
+    const list = sw('Blau', ['bumps']);
+    expect(list.find(s => s.name === 'Rot')!.label).toBe('Red, owned');
+    expect(list.find(s => s.name === 'Blau')!.label).toBe('Blue, worn');
+    expect(list.find(s => s.name === 'Pink')!.label).toBe('Pink, locked, 75 gold');
+  });
+  it('caption shows name, and price only for locked swatches', () => {
+    setLang('en');
+    const list = sw('Blau', ['bumps']);
+    expect(list.find(s => s.name === 'Rot')!.caption).toBe('Red');
+    expect(list.find(s => s.name === 'Pink')!.caption).toBe('Pink · 🔒 75 gold');
   });
 });
 
@@ -133,7 +161,7 @@ describe('colour', () => {
   function mount(state: { color: string; inventory: string[] }) {
     const node = () => {
       const own = new Map<string, (event: unknown) => void>();
-      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {},
+      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
         addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
         contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
     };

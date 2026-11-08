@@ -84,6 +84,23 @@ export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory:
   });
 }
 
+export type SwatchState = 'worn' | 'owned' | 'locked';
+/** Eine Farbkachel im kompakten Raster: Zustand auf einen Blick, Name und Preis nur im Fokus-Text. */
+export interface ColorSwatch { name: ColorName; state: SwatchState; price: number; label: string; caption: string }
+
+/** Modell des Farb-Rasters aus den Farb-Kacheln: Getragen vor Besessen vor Gesperrt; `label` ist der Zugriffsname, `caption` der Text bei Fokus. */
+export function colorSwatches(tiles: readonly Tile[]): ColorSwatch[] {
+  return tiles.map(tile => {
+    const name = tile.part as ColorName, state: SwatchState = tile.worn ? 'worn' : tile.owned ? 'owned' : 'locked';
+    const price = t('screens.common.gold', { n: tile.price }), stateText = t(`screens.inv.state.${state}` as TextKey);
+    return {
+      name, state, price: tile.price,
+      label: state === 'locked' ? `${tile.name}, ${stateText}, ${price}` : `${tile.name}, ${stateText}`,
+      caption: state === 'locked' ? `${tile.name} · 🔒 ${price}` : tile.name,
+    };
+  });
+}
+
 /** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price };
@@ -105,6 +122,11 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
   const previewSkin = (skin: SkinRef): SkinRef => preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
+  function swatchHtml(sw: ColorSwatch): string {
+    return `<button class="inv-main inv-swatch ${sw.state}" data-part="${esc(sw.name)}" data-caption="${esc(sw.caption)}" aria-pressed="${sw.state === 'worn'}" aria-label="${esc(sw.label)}">` +
+      `<span class="inv-color" style="background:${COLORS[sw.name][0]}"></span>${sw.state === 'locked' ? '<span class="inv-lock" aria-hidden="true">🔒</span>' : ''}</button>`;
+  }
+  const swatchCaption = (text: string): string => `<div class="inv-caption" id="inv-caption" aria-hidden="true">${esc(text)}</div>`;
   function tileHtml(tile: Tile): string {
     const dots = tile.swatches.map(w => {
       const bg = w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge = w.tint?.edge ?? '#143f85';
@@ -149,7 +171,12 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     cats.scrollLeft = scrollLeft;
     const none = cat === 'headShape' || cat === 'ball' || cat === 'color' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
-    $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball, color: p.color }).map(tileHtml).join('');
+    const tiles = tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball, color: p.color });
+    $('inv-grid').classList.toggle('inv-swatches', cat === 'color');
+    if (cat === 'color') {
+      const swatches = colorSwatches(tiles), selected = (preview ? colorOfItem(preview) : null) ?? p.color;
+      $('inv-grid').innerHTML = swatchCaption(swatches.find(w => w.name === selected)?.caption ?? '') + swatches.map(swatchHtml).join('');
+    } else $('inv-grid').innerHTML = none + tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
@@ -172,6 +199,13 @@ export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHand
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
+  /** Hover, Fokus und Tipp zeigen Name (und Preis) der Farbe in der Zeile über dem Raster. */
+  const showCaption = (e: Event): void => {
+    const sw = (e.target as HTMLElement).closest<HTMLElement>('.inv-swatch'), cap = document.getElementById('inv-caption');
+    if (sw && cap) cap.textContent = sw.dataset.caption ?? '';
+  };
+  $('inv-grid').addEventListener('mouseover', showCaption);
+  $('inv-grid').addEventListener('focusin', showCaption);
   $('inv-grid').addEventListener('click', e => {
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
     if (b.dataset.none) { dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
