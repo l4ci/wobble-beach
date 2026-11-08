@@ -1,5 +1,5 @@
 import { COLOR_NAMES, COLORS, type ColorName } from '../data/colors';
-import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -65,6 +65,9 @@ export function resetSimState(m: MatchState): void {
 
 export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel; /** The build id both sides agreed on; it goes into the input log. */ build: string; /** Monotonic milliseconds; the pause and reconnect deadlines run on it. Default: a clock that stands still. */ now?: () => number }
 
+/** This side has paused (menu or lost focus). The one rule for "the player is paused"; settings and routing read it too. */
+export const isPaused = (o: Pick<Session['online'], 'pauseLocal'>): boolean => o.pauseLocal !== null;
+
 /** A match is on: playing, or held by a pause or a lost link. */
 export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
 
@@ -93,7 +96,7 @@ function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, mes
 /** This side pauses (menu or lost focus): it stops sampling, the other side waits in the lockstep and shows why. */
 export function pauseOnline(app: AppState, reason: PauseReason): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || o.pauseLocal || o.control?.locked) return;
+  if (!isLive(o.phase) || isPaused(o) || o.control?.locked) return;
   o.pauseLocal = reason;
   o.pauseSince ??= o.now();
   o.control?.change(reason);
@@ -101,7 +104,7 @@ export function pauseOnline(app: AppState, reason: PauseReason): void {
 }
 export function resumeOnline(app: AppState): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || !o.pauseLocal || o.control?.locked) return;
+  if (!isLive(o.phase) || !isPaused(o) || o.control?.locked) return;
   o.pauseLocal = null;
   o.control?.change(null);
   refreshPhase(o);
@@ -292,12 +295,6 @@ function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
 export function checkDeadlines(app: AppState): void {
   const o = app.session.online, now = o.now();
   o.control?.tick();
-  if (o.control) {
-    o.canEndPause = o.control.canEnd;
-    o.pauseLeft = o.control.left;
-    o.pauseHeld = o.control.held;
-    o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number];
-  }
   tickAfk(app);
   if (o.reconnectSince !== null) {
     const left = o.reconnectWindow - (now - o.reconnectSince);
@@ -338,7 +335,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
   o.connectionAlive = true;
-  o.forfeitWinner = null; o.forfeitRecorded = false; o.canEndPause = false; o.pauseBudgetLeft = [30, 30];
+  o.forfeitWinner = null; o.forfeitRecorded = false;
   o.control = createPauseControl({
     side, match: result.seed, now,
     reconnected: () => {

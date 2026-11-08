@@ -3,12 +3,12 @@ import { createSettingsNavigation, type SettingsNavigationState } from '../../..
 import type { SettingsReturnTarget, SettingsOriginScreen } from '../../../src/ui/settings-return';
 
 function fixture() {
-  const state: SettingsNavigationState = { menuVisible: true, visibleScreen: 'm-step1', tournamentVisible: false, mode: 'bot', phase: 'idle', matchIdentity: 1, profileIdentity: {}, online: {runner: null, roomCode: '', phase: 'idle', localPause: null, controlLocked: false} };
+  const state: SettingsNavigationState = { menuVisible: true, visibleScreen: 'm-step1', tournamentVisible: false, mode: 'bot', phase: 'idle', matchIdentity: 1, profileIdentity: {}, online: {runner: null, roomCode: '', phase: 'idle', paused: false, controlLocked: false} };
   let token: SettingsReturnTarget | null = null;
   const show = vi.fn((target: SettingsReturnTarget) => { token = target; state.menuVisible = true; state.visibleScreen = 'm-settings'; });
   const retarget = vi.fn((target: SettingsReturnTarget) => { token = target; });
   const clear = vi.fn(() => { token = null; });
-  const pauseGame = vi.fn(() => { if (state.mode === 'online') state.online.localPause = 'menu'; else state.phase = 'paused'; });
+  const pauseGame = vi.fn(() => { if (state.mode === 'online') state.online.paused = true; else state.phase = 'paused'; });
   const deps = {state: () => state, settings: {target: () => token, show, retarget, clear}, pauseGame, releaseInputs: vi.fn(), suspendTournament: vi.fn(), restore: vi.fn(), yieldToCurrent: vi.fn()};
   return {state, deps, nav: createSettingsNavigation(deps), token: () => token};
 }
@@ -70,7 +70,7 @@ describe('settings navigation', () => {
     const f = fixture(); Object.assign(f.state, {menuVisible:false,mode:'online',phase:'play'});
     Object.assign(f.state.online,{runner:{},phase:'playing'});
     f.deps.pauseGame.mockImplementation(() => {
-      f.state.menuVisible = true; f.state.visibleScreen = 'm-pause'; f.state.online.localPause = 'menu';
+      f.state.menuVisible = true; f.state.visibleScreen = 'm-pause'; f.state.online.paused = true;
       if (transition === 'locked') f.state.online.controlLocked = true; else f.state.online.phase = transition;
     });
     expect(f.nav.showSettings()).toBe(false); expect(f.deps.settings.show).not.toHaveBeenCalled();
@@ -116,14 +116,14 @@ describe('settings navigation', () => {
   });
   it('keeps an existing online pause intent without spending another epoch', () => {
     const f = fixture(); Object.assign(f.state, {mode:'online',phase:'play',visibleScreen:'m-pause'});
-    Object.assign(f.state.online,{runner:{},phase:'paused-local',localPause:'focus'});
+    Object.assign(f.state.online,{runner:{},phase:'paused-local',paused:true});
     expect(f.nav.showSettings()).toBe(true); expect(f.deps.pauseGame).not.toHaveBeenCalled();
-    expect(f.state.online.localPause).toBe('focus');
+    expect(f.state.online.paused).toBe(true);
   });
   it('yields when an opponent ends the local pause while Settings is visible', () => {
     const f = fixture(); Object.assign(f.state, {mode:'online',phase:'play',menuVisible:false});
     Object.assign(f.state.online,{runner:{},phase:'playing'}); f.nav.showSettings();
-    f.state.online.localPause = null; f.nav.syncLifecycle();
+    f.state.online.paused = false; f.nav.syncLifecycle();
     expect(f.token()).toBeNull(); expect(f.deps.yieldToCurrent).toHaveBeenCalledTimes(1);
   });
   it('invalidates an old room screen after terminal recovery', () => {

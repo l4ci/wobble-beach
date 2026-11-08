@@ -8,6 +8,7 @@ import type { TournamentOverlayHandle } from '../ui/screens/tournament-overlay';
 import type { Menu } from './menu';
 import { createSettingsNavigation } from './settings-navigation';
 import { inMatch } from './in-match';
+import { isPaused } from '../game/online';
 
 const TOOLBAR_SCREENS: readonly string[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
 const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote', 'reconnecting'];
@@ -40,7 +41,7 @@ export function createSettingsUi(d: SettingsUiDeps) {
       menuVisible: menuVisible(), visibleScreen: d.router.visible(), tournamentVisible: tourVisible(),
       mode: s.mode, phase: s.match.phase, matchIdentity: s.matchIdentity, profileIdentity: s.profile,
       online: { runner: s.online.runner, roomCode: s.online.conn.code, phase: s.online.phase,
-        localPause: s.online.pauseLocal, controlLocked: !!s.online.control?.locked },
+        paused: isPaused(s.online), controlLocked: !!s.online.control?.locked },
     }),
     settings: { target: d.settings.target, retarget: d.settings.retarget, clear: d.settings.clear,
       show: target => { d.menu.showContainer(); d.settings.show(target); } },

@@ -1,5 +1,6 @@
 import type { Session } from '../game/state';
 import type { GameMode } from '../config/rules';
+import { isPaused } from '../game/online';
 import { t } from '../i18n';
 import { visibleFeatures } from '../profile/features';
 import type { ScreenRouter } from '../ui/router';
@@ -48,7 +49,7 @@ interface RouteDeps {
 export function createScreenRoutes(d: RouteDeps) {
   const s = d.session;
   const matchRoute = () => `/match/${modeName(s.mode)}`;
-  const paused = () => s.mode === 'online' ? s.online.pauseLocal !== null : s.match.phase === 'paused';
+  const paused = () => s.mode === 'online' ? isPaused(s.online) : s.match.phase === 'paused';
   const hasMatch = () => !['menu', 'tourney'].includes(s.match.phase);
   /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
   const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';

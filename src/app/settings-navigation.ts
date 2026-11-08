@@ -8,7 +8,7 @@ export interface SettingsNavigationState {
   phase: string;
   matchIdentity: number;
   profileIdentity: object | null;
-  online: { runner: object | null; roomCode: string; phase: string; localPause: string | null; controlLocked: boolean };
+  online: { runner: object | null; roomCode: string; phase: string; paused: boolean; controlLocked: boolean };
 }
 export interface SettingsNavigationDeps {
   state(): SettingsNavigationState;
@@ -38,7 +38,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
     if (target.mode === 'online' && (target.runner !== s.online.runner || target.roomCode !== s.online.roomCode)) return false;
     if (target.kind === 'result') return ended(s);
     return !ended(s) && (s.mode === 'online'
-      ? s.online.localPause !== null && !s.online.controlLocked && s.online.phase !== 'reconnecting'
+      ? s.online.paused && !s.online.controlLocked && s.online.phase !== 'reconnecting'
       : s.phase === 'paused');
   };
   // The status screen can open before Host/Quick receives its first room code.
@@ -55,7 +55,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
     if (ended(s)) return null;
     if (s.mode === 'online') {
       if (!s.online.runner || s.online.controlLocked || s.online.phase === 'reconnecting') return null;
-      if (s.online.localPause === null) d.pauseGame('menu');
+      if (!s.online.paused) d.pauseGame('menu');
     } else if (s.phase !== 'paused') d.pauseGame('menu');
     s = d.state();
     const target = matchTarget('pause', s);

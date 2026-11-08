@@ -2,6 +2,7 @@ import { DEFAULT_BALL, type BallId } from '../data/balls';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
+import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../config/net';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
@@ -96,10 +97,11 @@ export interface OnlineState {
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
   control: PauseControl | null;
   connectionAlive: boolean;
-  canEndPause: boolean;
-  pauseLeft: number;
-  pauseHeld: boolean;
-  pauseBudgetLeft: [number, number];
+  /** Derived from `control` on every read, so they never go stale between ticks. */
+  readonly canEndPause: boolean;
+  readonly pauseLeft: number;
+  readonly pauseHeld: boolean;
+  readonly pauseBudgetLeft: [number, number];
   /** Inactivity clock (`online-afk.ts`) and what the screen shows of it, per side `[host, guest]`. */
   afkState: AfkState;
   afk: [AfkSideView, AfkSideView];
@@ -134,8 +136,12 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
-    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
+    get canEndPause() { return this.control?.canEnd ?? false; },
+    get pauseLeft() { return this.control?.left ?? PAUSE_ABANDON_MS / 1000; },
+    get pauseHeld() { return this.control?.held ?? false; },
+    get pauseBudgetLeft() { return (this.control?.accounts ?? [{ used: 0, elapsed: 0 }, { used: 0, elapsed: 0 }]).map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number]; },
   };
 }
 
