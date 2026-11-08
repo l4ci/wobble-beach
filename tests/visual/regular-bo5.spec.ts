@@ -217,7 +217,7 @@ for (const lang of ['de', 'en'] as const) test(`close loss credits and persists 
   console.log(`MEASURE ${lang} close Bo3 loss: credited gold=${loss.gold}`);
   expect(loss).toMatchObject({ phase: 'over', gold: 20, wins: 0, games: 1 });
   await expect(page.locator('#gameover .award .gold')).toHaveText(`+20 ${lang === 'de' ? 'Gold' : 'gold'}`);
-  await expect(page.locator('#gameover .award .goldparts')).toHaveText(`20 ${lang === 'de' ? 'Punkte' : 'points'}`);
+  await expect(page.locator('#gameover .award .goldparts')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}').gold)).toBe(20);
   await finishAnimations(page);
   await fits(page.locator('#gameover .award'));
@@ -232,7 +232,7 @@ for (const lang of ['de', 'en'] as const) test(`close loss credits and persists 
     return S.stats[S.profile.id].gold - before;
   });
   expect(onlineGold).toBe(20);
-  await expect(page.locator('#online-end .award .goldparts')).toHaveText(`20 ${lang === 'de' ? 'Punkte' : 'points'}`);
+  await expect(page.locator('#online-end .award .goldparts')).toHaveCount(0);
   await expect(page.locator('#online-end .award .gold')).toHaveText(`+20 ${lang === 'de' ? 'Gold' : 'gold'}`);
   await expect(page.locator('#online-end .award .streak')).toHaveCount(0);
   await finishAnimations(page);
