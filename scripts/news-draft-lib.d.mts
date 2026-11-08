@@ -3,6 +3,7 @@ export interface ParsedSection {
   date: string;
   intro: string;
   sections: { New: string[]; Changed: string[]; Fixed: string[] };
+  internal: string[];
 }
 export interface DraftText { headline: string; extract: string; body: string }
 export interface DraftEntry { id: string; date: string; en: DraftText; de: DraftText }

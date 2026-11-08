@@ -70,6 +70,7 @@ import { shownDaytime, visibleFeatures } from '../profile/features';
 import { assignMenuSkins, assignSkins } from '../game/skins';
 import { mountCredits } from '../ui/screens/credits';
 import { mountNews } from '../ui/screens/news';
+import { NEWS, type NewsEntry } from '../data/news';
 import { mountInventory } from '../ui/screens/inventory';
 import { mountShop } from '../ui/screens/shop';
 import { mountSettings } from '../ui/screens/settings';
@@ -364,6 +365,7 @@ export function wire(): Wired {
   mountTouchSticks();
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
   const mainMenu = mountMainMenu(menuEl, uiCtx);
+  if (window.__wbDebug) window.__wbDebug.addNews = entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); };
   menuBrand = createMenuBrand($('m-brand'), menuEl);
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);

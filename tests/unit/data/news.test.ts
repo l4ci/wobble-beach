@@ -68,7 +68,9 @@ describe('NEWS content', () => {
       for (const l of [e.de, e.en]) for (const k of ['headline', 'extract', 'body'] as const) expect(l[k].trim().length).toBeGreaterThan(0);
     }
   });
-  it('the Hello world post is the oldest entry', () => {
-    expect(newestFirst(NEWS).at(-1)?.id).toBe('hello-world');
+  it('the Hello world post is the oldest entry and unread on a fresh device while recent', () => {
+    const hello = NEWS.find(e => e.id === 'hello-world')!;
+    expect(newestFirst(NEWS).at(-1)).toBe(hello);
+    expect(unreadCount(NEWS, [], Date.parse(`${hello.date}T12:00:00Z`))).toBeGreaterThanOrEqual(1);
   });
 });

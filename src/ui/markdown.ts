@@ -4,7 +4,7 @@
  * from the source survives; links are limited to http(s) and open in a new tab without an opener.
  */
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escape = (s: string): string => s.replace(/[&<>"']/g, c => ESC[c]);
+export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c => ESC[c]);
 
 function emphasis(s: string): string {
   return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
@@ -13,7 +13,7 @@ function emphasis(s: string): string {
 function inline(src: string): string {
   const links: string[] = [];
   // Links first, as placeholders: emphasis markers inside an address must never become markup.
-  const text = escape(src).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label: string, url: string) => {
+  const text = escapeHtml(src).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label: string, url: string) => {
     links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${emphasis(label)}</a>`);
     return `\u0000${links.length - 1}\u0000`;
   }).replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');   // any other target (javascript:, data:, relative): keep the text only

@@ -10,7 +10,7 @@ const SAMPLE = `# Changelog
 
 ## v0.10.0 — 2026-11-08
 
-Profile and account merge into one overlay. Stats get their own screen.
+Profile and account merge into one overlay. Stats get their own screen. The API was hardened too.
 
 ### New
 
@@ -27,6 +27,10 @@ Profile and account merge into one overlay. Stats get their own screen.
 ### Fixed
 
 - Escape dismisses the account nudge. Focus returns to the pill.
+
+### Technik und Betrieb
+
+- Postgres-Backup läuft jetzt nachts.
 
 ### Design records
 
@@ -53,6 +57,7 @@ describe('parseNewestSection', () => {
     expect(p.sections.New).toHaveLength(3);
     expect(p.sections.Changed).toHaveLength(3);
     expect(p.sections.Fixed).toHaveLength(1);
+    expect(p.internal).toEqual(['Postgres-Backup läuft jetzt nachts.']);
     expect(JSON.stringify(p)).not.toContain('Old thing');
     expect(JSON.stringify(p)).not.toContain('Internal record');
   });
@@ -97,6 +102,23 @@ describe('draftEntry', () => {
     expect(e.de.body).toContain('## Behoben');
     expect(e.de.body).toContain(DE_GENERIC);
     expect(e.en.body.split(EN_GENERIC)).toHaveLength(2);
+    expect(e.de.body.split(DE_GENERIC)).toHaveLength(2);
+    // security, server, deploy and operations bullets never appear item by item
+    expect(`${e.en.body}\n${e.de.body}`).not.toMatch(/Hardened|session cookies|Caddy|deploy|Server logs|Signed-in e-mail|Postgres/i);
+    expect(e.en.extract).toBe('Profile and account merge into one overlay.');
+    expect(e.en.body).toContain('Escape dismisses the account nudge');
+  });
+});
+
+describe('draftEntry edge cases', () => {
+  it('collapses a changelog that only has internal bullets and an internal intro', () => {
+    const e = draftEntry(parseNewestSection('## v1.0.0 — 2026-01-01\n\nServer deploy changes.\n\n### Betrieb und Kompatibilität\n\n- Token rotation on the server.\n'));
+    expect(e.en.body).toBe(`## Fixed\n\n- ${EN_GENERIC}`);
+    expect(e.en.extract).toBe(EN_GENERIC);
+  });
+  it('keeps German history headings in the public sections', () => {
+    const e = draftEntry(parseNewestSection('## v1.0.0 — 2026-01-01\n\nHi.\n\n### Neu\n\n- Hut.\n\n### Verbessert\n\n- Ball.\n'));
+    expect(e.en.body).toBe('## New\n\n- Hut\n\n## Changed\n\n- Ball');
   });
 });
 

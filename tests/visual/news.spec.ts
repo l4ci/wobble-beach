@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
-const BUILD = '/dist/index.html';
+const BUILD = '/dist/index.html?wbdebug=1';
 const ENTRY = 'hello-world';   // the first post; its date is 2026-11-08, so every test pins "now" two days later
 
 async function boot(page: Page, hash = '') {
@@ -16,6 +16,12 @@ async function boot(page: Page, hash = '') {
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
 }
+/** Two newer posts (distinct headlines) so the panel and the stepping have three entries to tell apart. */
+const addPosts = (page: Page) => page.evaluate(() => {
+  const text = (headline: string) => ({ headline, extract: `${headline} extract`, body: `Body of ${headline}.` });
+  window.__wbDebug!.addNews!({ id: 'second', date: '2026-11-09', de: text('Second post'), en: text('Second post') });
+  window.__wbDebug!.addNews!({ id: 'third', date: '2026-11-10', de: text('Third post'), en: text('Third post') });
+});
 const hidden = (page: Page, sel: string) => page.locator(sel).evaluate(el => (el as HTMLElement).hidden);
 const hash = (page: Page) => page.evaluate(() => location.hash);
 
@@ -24,9 +30,8 @@ test.describe('desktop panel', () => {
   test('lists the newest entries and keeps clear of the home elements @desktop', async ({ page }) => {
     await boot(page);
     await expect(page.locator('#m-news-icon')).toBeHidden();
-    // Pad to the three entries the panel shows once more posts exist.
-    await page.evaluate(() => { const li = document.querySelector('#m-news-list li')!; li.after(li.cloneNode(true), li.cloneNode(true)); });
-    await expect(page.locator('.news-item')).toHaveCount(3);
+    await addPosts(page);
+    await expect(page.locator('.news-item b')).toHaveText(['Third post', 'Second post', 'Hello world, hello beach']);   // newest first
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const panel = box('.news-panel');
@@ -36,8 +41,7 @@ test.describe('desktop panel', () => {
       });
     });
     expect(overlaps).toEqual([]);
-    await expect(page.locator('.news-item time').first()).toHaveText('Nov 8, 2026');
-    await expect(page.locator('.news-item b').first()).toHaveText('Hello world, hello beach');
+    await expect(page.locator('.news-item time').last()).toHaveText('Nov 8, 2026');
   });
 
   test('panel entries follow the dock in tab order @desktop', async ({ page }) => {
@@ -56,9 +60,28 @@ test.describe('desktop panel', () => {
     await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
     await expect(page.locator('#m-news-body a')).toHaveAttribute('target', '_blank');
     expect(await hash(page)).toBe(`#/news/${ENTRY}`);
-    await expect(page.locator('#m-news-prev')).toBeDisabled();
+    await expect(page.locator('#m-news-prev')).toBeDisabled();   // the oldest entry
     await expect(page.locator('#m-news-next')).toBeDisabled();   // a single entry: both ends
     await page.keyboard.press('Escape');
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    expect(await hash(page)).toBe('');
+  });
+
+  test('Newer and Older step through the entries in date order and update the fragment @desktop', async ({ page }) => {
+    await boot(page);
+    await addPosts(page);
+    await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
+    await expect(page.locator('#m-news-headline')).toHaveText('Second post');
+    await expect(page.locator('#m-news-pos')).toHaveText('2 of 3');
+    await page.click('#m-news-next');
+    await expect(page.locator('#m-news-headline')).toHaveText('Third post');
+    expect(await hash(page)).toBe('#/news/third');
+    await expect(page.locator('#m-news-next')).toBeDisabled();
+    await page.click('#m-news-prev');
+    await page.click('#m-news-prev');
+    await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
+    await expect(page.locator('#m-news-prev')).toBeDisabled();
+    await page.click('#m-news-back');
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     expect(await hash(page)).toBe('');
   });
@@ -66,6 +89,7 @@ test.describe('desktop panel', () => {
   test('Close returns home and Tab stays inside the overlay @desktop', async ({ page }) => {
     await boot(page);
     await page.click('.news-item');
+    test.skip(test.info().project.name.startsWith('webkit'), 'Safari does not Tab to buttons by default');
     await page.locator('#m-news-back').focus();
     for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement?.closest('#m-news'))).toBe(true); }
     await page.click('#m-news-back');
@@ -127,7 +151,8 @@ test.describe('phone icon and unread badge', () => {
 test('compact landscape swaps the panel for the icon without touching the logo @desktop', async ({ page }) => {
   await boot(page);
   await page.setViewportSize({ width: 844, height: 390 });
+  await finishAnimations(page);   // the icon starts its entrance animation only now
   await expect(page.locator('.news-panel')).toBeHidden();
   const [i, b] = await page.evaluate(() => [document.getElementById('m-news-icon')!, document.querySelector('.menu-brand .logo .L')!].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
-  expect(i.r <= b.l + 2 || i.b <= b.t).toBe(true);   // vs the first letter: the rotated logo box itself is wider
+  expect(i.r <= b.l + 2 || i.b <= b.t, JSON.stringify({ i, b })).toBe(true);   // vs the first letter: the rotated logo box itself is wider
 });

@@ -5,18 +5,17 @@ import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { LOGO_HTML, bindLogoSpin } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 import { NEWS, newestFirst, unreadCount } from '../../data/news';
-import { getLang } from '../../i18n';
 import { newsDate } from '../news-format';
+import { escapeHtml as esc } from '../markdown';
 
 /** Entries shown in the desktop panel; older ones are reached through prev/next in the overlay (#509). */
 const PANEL_ENTRIES = 3;
-const esc = (s: string): string => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 /** Zustand der Inventar-Kachel: ohne aktives Profil gesperrt, mit Hinweis im Tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
