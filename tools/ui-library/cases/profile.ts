@@ -103,16 +103,32 @@ const wardrobe: LibraryCase[] = [
   },
   {
     ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One category chip per item slot plus balls. ${NOTE}`,
-    states: ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
-    expectations: (['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
+    states: ['ball', 'color', 'chip-order', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
+    expectations: [
+      ...(['ball', 'color', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
+      // #550: Color and Ball lead the row.
+      { state: 'chip-order', selector: '#inv-cats .inv-cat:nth-child(1)[data-cat="color"] + .inv-cat[data-cat="ball"] + .inv-cat[data-cat="headShape"]' },
+    ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
   {
-    ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category: the five free colours are owned from the start, every other colour is a locked tile with its gold price (COLOR_PRICES). ${NOTE}`,
+    ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category (#565): compact swatch grid. The five free colours are owned from the start, every other colour is a dimmed locked swatch with a lock mark; the caption row names the focused swatch and its gold price (COLOR_PRICES); a leading Random swatch carries a dice. ${NOTE}`,
     states: COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)), obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
-    expectations: COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
-      ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"] .inv-lock` }
-      : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock`, text: `🔒 ${COLOR_PRICES[name]}` }),
+    expectations: [
+      ...COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
+        ? { state: `free:${name}`, selector: `#inv-grid .inv-swatch:not(.locked)[data-part="${name}"]`, absent: `#inv-grid .inv-swatch[data-part="${name}"] .inv-lock` }
+        : { state: `price:${name}`, selector: `#inv-grid .inv-swatch.locked[data-part="${name}"] .inv-lock`, text: '🔒' }),
+    ],
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
+  },
+  {
+    ...invMeta, id: 'wardrobe-swatches', title: 'Wardrobe · colour swatch states', description: `Colour swatch states (#565, #577): worn (ring), owned, locked (dimmed with a lock mark) and the leading Random swatch with a dice. ${NOTE}`,
+    states: ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], obligations: ['The caption row reacting to hover and focus is covered by the browser spec wardrobe-colors.spec.ts.'],
+    expectations: [
+      { state: 'swatch-worn', selector: '#inv-grid .inv-swatch.worn' }, { state: 'swatch-owned', selector: '#inv-grid .inv-swatch.owned' },
+      { state: 'swatch-locked', selector: '#inv-grid .inv-swatch.locked' },
+      { state: 'swatch-random', selector: '#inv-grid .inv-swatch[data-part="random"] .inv-dice' },
+    ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
   },
   {
