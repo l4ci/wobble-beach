@@ -2,7 +2,7 @@ import { newProfileStats as newStatsFallback } from '../profile/model';
 import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
 import { normalizeCollection, type AccountCollection } from './account-protocol';
-import { decodeInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import { decodeInputPreferences, reduceInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { decodeProfiles } from './profile-codec';
@@ -19,7 +19,7 @@ export interface AccountEnvelope {
 export interface AccountRoot { version: 1; scope: string | null; epoch: number; holdGuest: boolean; guestLinked: boolean; disabled: boolean; accounts: Record<string, AccountEnvelope>; signedOut?: boolean; accountDevices?: Record<string, string> }
 export interface LocalCapture { collection: AccountCollection; preferences: InputPreferences; activeId: string | null; scope: string | null; epoch: number; generation: number }
 const emptyRoot = (): AccountRoot => ({ version: 1, scope: null, epoch: 0, holdGuest: false, guestLinked: false, disabled: false, accounts: {} });
-const freshPreferences = (): InputPreferences => ({ version: 1, choices: {}, recovery: {}, deleted: [] });
+const freshPreferences = (): InputPreferences => ({ version: 2, choices: {}, recovery: {}, deleted: [] });
 export const collectionsEqual = (a: AccountCollection, b: AccountCollection): boolean => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const bad: SaveResult = { ok: false, reason: 'local' };
@@ -45,7 +45,7 @@ export function readAccountRoot(kv: KeyValueStore): AccountRoot {
       candidate.collection = docs;
     }
     if (env.dirty !== !collectionsEqual(collection, base)) throw new Error('account outbox invalid');
-    if (env.preferences.version !== 1) throw new Error('account preferences invalid');
+    // Dormant accounts may still hold version 0/1 preferences; activation reduces them with the device's capabilities.
   }
   if (r.scope !== null && !Object.prototype.hasOwnProperty.call(r.accounts, r.scope)) throw new Error('account scope missing');
   return r;
@@ -72,6 +72,8 @@ export class AccountRepository implements SaveRepository {
   private pinnedEpoch = -1;
   private writable = true;
   private inputMigrationFailed = false;
+  /** Capabilities of this device, known once input migration ran; dormant accounts are reduced with them on activation. */
+  private caps: InputCapabilities | null = null;
   private profilesBefore = new Map<string, string>();
   private baseline: AccountCollection = [];
   private pendingId: string | null = null;
@@ -97,7 +99,7 @@ export class AccountRepository implements SaveRepository {
   fenceWrites(): void { this.writable = false; }
   private persist(r: AccountRoot): void { this.d.kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); }
   inputsReady(): boolean {
-    try { return !this.inputMigrationFailed && (this.scope === null ? decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version : this.state()?.preferences.version) === 1; } catch { return false; }
+    try { return !this.inputMigrationFailed && (this.scope === null ? decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version : this.state()?.preferences.version) === 2; } catch { return false; }
   }
   disableCloud(): Promise<boolean> { return this.d.exclusive(async () => markCloudDisabled(this.d.kv)); }
   async hold(): Promise<void> { await this.d.exclusive(async () => { const r = this.root(); if (!r.holdGuest) { r.holdGuest = true; this.persist(r); } }); }
@@ -123,11 +125,16 @@ export class AccountRepository implements SaveRepository {
       const r = this.root(); if (!this.matches(r) || a.capture.scope !== this.scope || a.capture.epoch !== this.epoch || this.inputMigrationFailed) return false;
       if (r.disabled && (!a.reactivate || a.deviceToken === this.d.kv.get(KEYS.syncToken) || Object.values(r.accounts).some(e => e.deviceToken === a.deviceToken))) return false;
       const current = this.scope === null ? this.guestCapture() : { ...r.accounts[this.scope], preferences: r.accounts[this.scope].preferences };
-      if (current.preferences.version !== 1 || !collectionsEqual(current.collection, a.capture.collection) || (this.scope !== null && r.accounts[this.scope].generation !== a.capture.generation)) return false;
+      if (current.preferences.version !== 2 || !collectionsEqual(current.collection, a.capture.collection) || (this.scope !== null && r.accounts[this.scope].generation !== a.capture.generation)) return false;
       const collection = normalizeCollection(a.collection); if (!collection || !Number.isSafeInteger(a.revision) || a.revision < 1) return false;
       const old = Object.prototype.hasOwnProperty.call(r.accounts, a.accountId) ? r.accounts[a.accountId] : undefined;
       const preferences = clone(old?.preferences ?? (a.transferPreferences ? current.preferences : freshPreferences()));
       invalidate(preferences, old?.collection ?? [], collection);
+      if (preferences.version !== 2) {
+        // A dormant account saved before single-device selection; never reuse it unconverted.
+        if (!this.caps) return false;
+        Object.assign(preferences, reduceInputPreferences(preferences, this.caps));
+      }
       const ids = collection.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
       const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
       Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === this.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
@@ -222,7 +229,7 @@ export class AccountRepository implements SaveRepository {
       if (result.ok) this.d.onWrite(); return result;
     } catch { return bad; }
   }
-  async initializeInputs(c: InputCapabilities): Promise<SaveResult> { const result = await this.write(r => r.initializeInputs?.(c) ?? Promise.resolve({ ok: true })); this.inputMigrationFailed = !result.ok; return result; }
+  async initializeInputs(c: InputCapabilities): Promise<SaveResult> { this.caps = c; const result = await this.write(r => r.initializeInputs?.(c) ?? Promise.resolve({ ok: true })); this.inputMigrationFailed = !result.ok; return result; }
   setInputSelection(id: string | null, s: InputSelection): Promise<SaveResult> { return this.write(r => r.setInputSelection?.(id, s) ?? Promise.resolve(bad)); }
   deleteInputSelection(id: string): Promise<SaveResult> { return this.write(r => r.deleteInputSelection?.(id) ?? Promise.resolve(bad)); }
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.read(r => r.loadSettings(defaults), null); }

@@ -48,7 +48,7 @@ import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
 import { ScreenRouter } from '../ui/router';
 import { createMenuBrand } from '../ui/components/menu-brand';
 import { fpsOverlayVisible } from './fps-overlay';
@@ -179,7 +179,7 @@ export function wire(): Wired {
       if (S.mode === 'online') onlineService?.recordReplay();
       recordProfileGame(winner, stats);
     }, recordBotWatchTime,
-    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }), gamepads: deviceEnv().gamepads }),
+    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt, hasGamepadApi }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
       if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
@@ -280,7 +280,7 @@ export function wire(): Wired {
     refreshProfileButton, renderMainMenu: () => mainMenu.render(),
   });
   const tourHidden = () => $('tour').classList.contains('hidden');
-  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
+  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return onboarding.el; }, render: () => onboarding.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
@@ -319,6 +319,7 @@ export function wire(): Wired {
     get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
     get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
     get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
+    hasGamepadApi,
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: accountService.view,
@@ -407,7 +408,7 @@ export function wire(): Wired {
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
   /** Sets the touch layout from the current settings and flashes the hint; shared by the session and online start paths. */
-  function showControlHint(humans: boolean) { controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(humans); }
+  function showControlHint(humans: boolean) { controlHint.setSelectedDevice(!twoHumans() && devs[0] !== 'auto' ? devs[0] : null); controlHint.setTouchJump(S.touchJump); controlHint.setTouchLayout(S.touchFixed && !twoHumans()); controlHint.flash(humans); }
   const tiltHud = mountTiltHud(() => { void inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
   const onlineEnd = mountOnlineEnd(uiCtx);
@@ -430,7 +431,7 @@ export function wire(): Wired {
   });
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu, pauseGame });
   const inputApi = attachInput({
-    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt }, app.ui.tiltDenied) },
+    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt, hasGamepadApi }, app.ui.tiltDenied) },
     touchJump: () => S.touchJump,
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,

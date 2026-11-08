@@ -32,7 +32,7 @@ function setup(playerCount: number) {
   const prefs = { version: 1, choices: {}, recovery: {}, deleted: [] };
   const showTournament = vi.fn();
   const ctx = {
-    session, ...capabilities,
+    session, ...capabilities, deviceEnv: () => ({ gamepads: 0, coarseOnly: false, shortSide: 800 }),
     query: { tiltDenied: false, profileById: () => null, inputSelection: (id: string | null) => preferredInputs(prefs as never, id, capabilities) },
     actions: { saveSettings() {}, applyModeDefaults() {}, showTournament },
     router: { show() {}, hide() {} },

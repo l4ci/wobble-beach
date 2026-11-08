@@ -1,4 +1,4 @@
-import type { TouchJump } from '../../config/types';
+import type { Device, TouchJump } from '../../config/types';
 import { applyI18n } from '../i18n-dom';
 import { insertBefore } from './types';
 
@@ -20,6 +20,13 @@ const HTML = `<div id="ctrlhint" class="off">
   </div>
 </div>`;
 
+/** Keyboard/mouse legends per chosen device (left box = move, right box = jump); `null` keeps the generic markup. */
+const KEY_LEGEND: Partial<Record<Device, { left: string; right: string }>> = {
+  wasd: { left: '<div class="key">A</div><div class="key">D</div>', right: '<div class="key">W</div><div class="key" data-i18n="menu.ctrl.space"></div>' },
+  arrows: { left: '<div class="key">←</div><div class="key">→</div>', right: '<div class="key">↑</div>' },
+  mouse: { left: '<div class="key" data-i18n-title="menu.ctrl.holdLeftTitle" data-i18n="menu.ctrl.hold"></div>', right: '<div class="key" data-i18n-title="menu.ctrl.rightClickTitle" data-i18n="menu.ctrl.rightClick"></div>' },
+};
+
 export interface ControlHintHandle {
   el: HTMLElement;
   /** Shows the hint for 3 s after a match start; `visible` is false for bot-vs-bot. */
@@ -28,6 +35,8 @@ export interface ControlHintHandle {
   setGamepad(active: boolean): void;
   /** Neigungssteuerung (#132): „Kippen“/„Tippen“ statt Geister-Stick und Sprungpfeil. */
   setTilt(active: boolean): void;
+  /** Shows the legend of the one chosen device (solo, bot, online); `null` returns to the generic legend. */
+  setSelectedDevice(device: Device | null): void;
   /** Touch-Variante des Sprungs (#131): bei „stick“ nennt der Hinweis zusätzlich Stick nach oben. */
   setTouchJump(mode: TouchJump): void;
   /** Feste Touch-Steuerung: Geister-Grafiken sitzen auch mit Auto-Ausblenden an den echten Ankern. */
@@ -39,6 +48,13 @@ export function mountControlHint(): ControlHintHandle {
   applyI18n(el);
   return {
     el,
+    setSelectedDevice(device) {
+      const legend = device ? KEY_LEGEND[device] : undefined;
+      const [left, right] = ['#hintL', '#hintR'].map(id => el.querySelector<HTMLElement>(`${id} .kbonly`)!);
+      if (legend) { left.innerHTML = legend.left; right.innerHTML = legend.right; applyI18n(el); }
+      el.classList.toggle('dev-touch', device === 'touch');
+      el.classList.toggle('dev-kb', !!legend);
+    },
     setGamepad(active) { el.classList.toggle('pad', active); },
     setTilt(active) { el.classList.toggle('tilt', active); },
     setTouchJump(mode) { el.classList.toggle('tj-stick', mode === 'stick'); },

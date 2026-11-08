@@ -234,7 +234,7 @@ describe('SyncingRepository profiles and stats', () => {
     const desktop = setup();
     desktop.meta.m.set('bv.identities', JSON.stringify([{ ...profile('a'), device: 'wasd' }]));
     expect(await desktop.repo.initializeInputs(desktopCaps)).toEqual({ ok: true });
-    expect(await desktop.repo.setInputSelection('a', ['wasd', 'gamepad'])).toEqual({ ok: true });
+    expect(await desktop.repo.setInputSelection('a', ['gamepad'])).toEqual({ ok: true });
     await desktop.repo.start();
 
     const mobile = setup({ transport: desktop.transport });
@@ -254,7 +254,7 @@ describe('SyncingRepository profiles and stats', () => {
     await mobile.repo.flush();
     await desktop.restart().start();
     expect((await desktop.repo.loadProfiles()).profiles[0].name).toBe('Mobile rename');
-    expect((await desktop.repo.loadSettings())!.inputPreferences.choices['profile:a']).toEqual(['wasd', 'gamepad']);
+    expect((await desktop.repo.loadSettings())!.inputPreferences.choices['profile:a']).toEqual(['gamepad']);
     expect((await mobile.repo.loadSettings())!.inputPreferences.choices['profile:a']).toEqual(['tilt']);
 
     const freshMobile = setup({ transport: desktop.transport });
@@ -299,7 +299,7 @@ describe('SyncingRepository profiles and stats', () => {
     const prefs = (await restored.loadSettings())!.inputPreferences;
     expect(prefs.choices).not.toHaveProperty('profile:a');
     expect(prefs.recovery).not.toHaveProperty('profile:a');
-    expect(preferredInputs(prefs, 'a', caps)).toEqual(['mouse', 'wasd', 'arrows', 'gamepad']);
+    expect(preferredInputs(prefs, 'a', caps)).toEqual(['wasd']);
     expect(JSON.parse(device.meta.m.get('bv.identities')!)[0]).not.toHaveProperty('device');
   });
 

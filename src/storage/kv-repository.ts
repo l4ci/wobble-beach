@@ -1,4 +1,4 @@
-import { inputKey, legacyInputs, normalizeInputs, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import { inputKey, legacyInputs, normalizeInputs, reduceInputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
 import { decodeProfiles, encodeProfiles, splitNestedProfiles, unsupportedProfileSchema } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
@@ -33,32 +33,36 @@ export class KvRepository implements SaveRepository {
         if (this.pending) return LOCAL;
         const rawSettings = this.kv.get(KEYS.settings);
         const settings = decodeSettings(rawSettings, defaultSettings());
-        const prefs = settings.inputPreferences;
-        if (prefs.version === 1) return OK;
+        if (settings.inputPreferences.version === 2) return OK;
         const raw = this.kv.get(KEYS.identities);
-        const profiles: unknown = JSON.parse(raw ?? '[]');
-        if (!Array.isArray(profiles)) return LOCAL;
-        for (const profile of profiles) {
-          if (!profile || typeof profile.id !== 'string') continue;
-          const key = inputKey(profile.id);
-          if (prefs.deleted.includes(key)) continue;
-          const old = legacyInputs(profile.device, caps);
-          if (old && !prefs.recovery[key]) prefs.recovery[key] = old;
+        if (settings.inputPreferences.version === 0) {
+          const prefs = settings.inputPreferences;
+          const profiles: unknown = JSON.parse(raw ?? '[]');
+          if (!Array.isArray(profiles)) return LOCAL;
+          for (const profile of profiles) {
+            if (!profile || typeof profile.id !== 'string') continue;
+            const key = inputKey(profile.id);
+            if (prefs.deleted.includes(key)) continue;
+            const old = legacyInputs(profile.device, caps);
+            if (old && !prefs.recovery[key]) prefs.recovery[key] = old;
+          }
+          let guestRaw: unknown;
+          try { const original = JSON.parse(rawSettings ?? 'null'); guestRaw = original?.devs?.[0]; } catch { /* corrupt settings carry no migration source */ }
+          const guest = legacyInputs(guestRaw, caps);
+          if (guest && !prefs.recovery.guest) prefs.recovery.guest = guest;
+          const present = new Set(['guest', ...profiles.filter(p => p && typeof p.id === 'string').map(p => inputKey(p.id))]);
+          for (const [key, value] of Object.entries(prefs.recovery)) {
+            if (present.has(key) && !prefs.deleted.includes(key) && !prefs.choices[key]) prefs.choices[key] = [...value];
+          }
+          this.kv.set(KEYS.settings, encodeSettings(settings)); // durable recovery before destroying old fields
+          if (raw !== null) this.kv.set(KEYS.identities, JSON.stringify(profiles.map(p => {
+            const { device: _device, ...identity } = p;
+            return identity;
+          })));
+          prefs.version = 1;
         }
-        let guestRaw: unknown;
-        try { const original = JSON.parse(rawSettings ?? 'null'); guestRaw = original?.devs?.[0]; } catch { /* corrupt settings carry no migration source */ }
-        const guest = legacyInputs(guestRaw, caps);
-        if (guest && !prefs.recovery.guest) prefs.recovery.guest = guest;
-        const present = new Set(['guest', ...profiles.filter(p => p && typeof p.id === 'string').map(p => inputKey(p.id))]);
-        for (const [key, value] of Object.entries(prefs.recovery)) {
-          if (present.has(key) && !prefs.deleted.includes(key) && !prefs.choices[key]) prefs.choices[key] = [...value];
-        }
-        this.kv.set(KEYS.settings, encodeSettings(settings)); // durable recovery before destroying old fields
-        if (raw !== null) this.kv.set(KEYS.identities, JSON.stringify(profiles.map(p => {
-          const { device: _device, ...identity } = p;
-          return identity;
-        })));
-        prefs.version = 1;
+        // v1 -> v2: one device per identity; the original list stays in the local recovery journal.
+        settings.inputPreferences = reduceInputPreferences(settings.inputPreferences, caps);
         this.kv.set(KEYS.settings, encodeSettings(settings));
         return OK;
       } catch { return LOCAL; }
@@ -68,8 +72,9 @@ export class KvRepository implements SaveRepository {
   setInputSelection(id: string | null, selection: InputSelection): Promise<SaveResult> {
     return this.exclusive(async () => {
       try {
-        const choices = normalizeInputs(selection);
-        if (!choices) return LOCAL;
+        const normalized = normalizeInputs(selection);
+        if (!normalized) return LOCAL;
+        const choices = [normalized[0]]; // one device per identity
         const s = decodeSettings(this.kv.get(KEYS.settings), defaultSettings());
         s.inputPreferences.choices[inputKey(id)] = choices;
         delete s.inputPreferences.recovery[inputKey(id)];
