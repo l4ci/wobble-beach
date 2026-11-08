@@ -4,6 +4,7 @@ import type { ScreenRouter } from './router';
 import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
 import { $ } from './dom';
+import type { CustomRules } from '../config/rules';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
 import type { Tournament } from '../tournament/model';
@@ -65,6 +66,8 @@ export interface MatchOverview {
   readonly maxSets: number;
   readonly speedFactor: number;
   readonly custom: boolean;
+  /** Effective custom rules, null while the standard rules apply. */
+  readonly customRules: CustomRules | null;
 }
 export interface MatchParticipant {
   readonly name: string;
@@ -299,6 +302,7 @@ export interface UiContext {
   hasCoarse: boolean;
   /** Touch-Gerät mit Orientierungssensor-API: „Neigung“ ist als Gerät wählbar (#132) */
   hasTilt: boolean;
+  hasGamepadApi: boolean;
   /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
   deviceEnv(): TwoPlayerEnv;
 }
@@ -308,11 +312,13 @@ export const menuBtn = $('menubtn');
 export const hasFine = matchMedia('(any-pointer:fine)').matches;
 export const hasCoarse = matchMedia('(any-pointer:coarse)').matches;
 export const hasTilt = hasCoarse && typeof DeviceOrientationEvent !== 'undefined';
+/** The browser exposes the Gamepad API; says nothing about connected pads. */
+export const hasGamepadApi = typeof navigator.getGamepads === 'function';
 
 /** Local assignments must follow hardware changes without rewriting solo input preferences. */
 export function localInputCapabilities(): InputCapabilities {
   const coarse = matchMedia('(any-pointer:coarse)').matches;
-  return { hasFine: matchMedia('(any-pointer:fine)').matches, hasCoarse: coarse, hasTilt: coarse && typeof DeviceOrientationEvent !== 'undefined' };
+  return { hasFine: matchMedia('(any-pointer:fine)').matches, hasCoarse: coarse, hasTilt: coarse && typeof DeviceOrientationEvent !== 'undefined', hasGamepadApi };
 }
 
 /** Sammelt die Browser-Abfragen für `twoPlayerLock` (nur hier, nie in der reinen Funktion). */

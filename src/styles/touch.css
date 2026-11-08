@@ -52,6 +52,9 @@
   @keyframes knob-up{0%,50%,100%{left:50%;top:50%}25%{left:calc(50% - 40px);top:50%}75%{left:50%;top:calc(50% - 40px)}}
   #ctrlhint.pad .tjs{display:none!important}
   @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
+  /* The chosen device decides the legend, not the pointer media query (hybrid devices). */
+  #ctrlhint.dev-touch .touchonly{display:flex}#ctrlhint.dev-touch .kbonly{display:none}
+  #ctrlhint.dev-kb .touchonly{display:none}#ctrlhint.dev-kb .kbonly{display:flex}
   #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}
   #ctrlhint.pad .padonly{display:flex}
   #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;opacity:.6;pointer-events:none}
