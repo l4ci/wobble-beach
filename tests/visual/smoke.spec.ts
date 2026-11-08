@@ -45,32 +45,34 @@ test('input selection desktop keeps independent choices through reload @desktop'
   await page.click('#ob-go');
   await page.click('#settings-button');
   const picker = page.locator('#c-devs');
-  await expect(picker.locator('.chip.on')).toHaveCount(4);
+  const choice = () => page.evaluate(() => { const id = localStorage.getItem('bv.activeProfile'); return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id]; });
+  await expect(picker.locator('.chip.on')).toHaveCount(1);
+  await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(picker).not.toContainText('Alle Geräte');
   await picker.getByRole('button', { name: /Maus/ }).click();
-  await expect(picker.locator('.chip.on')).toHaveCount(3);
-  await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => page.evaluate(() => { const id = localStorage.getItem('bv.activeProfile'); return JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences?.choices['profile:' + id]; })).toEqual(['wasd', 'arrows', 'gamepad']);
+  await expect(picker.locator('.chip.on')).toHaveCount(1);
+  await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(choice).toEqual(['mouse']);
+  await picker.locator('.chip.on').click(); // re-selecting the active device changes nothing
+  await expect(picker.locator('.chip.on')).toHaveCount(1);
   await page.reload();
   await shown(page, '#m-settings');
-  await expect(picker.locator('.chip.on')).toHaveCount(3);
-  await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
   await page.click('#m-profile1');
   await page.locator('#pf-switch').getByRole('button', { name: '+ Neu', exact: true }).click();
   await page.click('#pf-back');
   await page.click('#settings-button');
-  await expect(picker.locator('.chip.on')).toHaveCount(4);
-  for (const name of [/Maus/, /WASD/, /Gamepad/]) await picker.getByRole('button', { name }).click();
   await expect(picker.locator('.chip.on')).toHaveCount(1);
-  await picker.locator('.chip.on').click();
-  await expect(picker.locator('.chip.on')).toHaveCount(1);
+  await expect(picker.getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // a new profile gets the default, not the other profile's choice
+  await picker.getByRole('button', { name: /← ↑ →/ }).click();
   await page.click('#m-settings-back');
   await page.click('#m-profile1');
   await page.locator('#pf-switch').getByRole('button', { name: '👤 Inputs', exact: true }).click();
   await page.click('#pf-back');
   await page.click('#settings-button');
-  await expect(picker.locator('.chip.on')).toHaveCount(3);
+  await expect(picker.getByRole('button', { name: /Maus/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('local setup starts valid, disables occupied choices and preserves solo preferences @desktop', async ({ page }) => {
@@ -84,28 +86,29 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await page.click('.modebtn[data-mode="2p"]');
   const first = page.locator('#m-slots .slot').first();
   const second = page.locator('#m-slots .slot').nth(1);
-  await expect(first.getByRole('button', { name: /Maus/ })).toHaveClass(/on/);
-  const occupied = second.getByRole('button', { name: /Maus/ });
+  await expect(first.getByRole('button', { name: /WASD/ })).toHaveClass(/on/);
+  await expect(second.getByRole('button', { name: /← ↑ →/ })).toHaveClass(/on/);
+  const occupied = second.getByRole('button', { name: /WASD/ });
   await expect(occupied).toBeDisabled();
   await expect(occupied).toHaveClass(/off/);
-  await second.getByRole('button', { name: /WASD/ }).focus();
+  await second.getByRole('button', { name: /← ↑ →/ }).focus();
   await occupied.evaluate(el => { (el as HTMLButtonElement).focus(); (el as HTMLButtonElement).click(); });
   await expect(occupied).not.toBeFocused();
   await page.keyboard.press('Enter');
   await expect(occupied).not.toHaveClass(/on/);
   await expect(page.locator('#m-input-conflict')).toBeHidden();
   await expect(page.locator('#m-play')).toBeEnabled();
-  await page.locator('#m-slots .slot').nth(1).getByRole('button', { name: /WASD/ }).click();
-  await expect(first.getByRole('button', { name: /WASD/ })).toBeDisabled();
-  await expect(first.getByRole('button', { name: /← ↑ →/ })).toBeEnabled();
-  await expect(first.getByRole('button', { name: /Maus/ })).toHaveClass(/on/);
+  await expect(first.getByRole('button', { name: /Maus/ })).toBeEnabled();
+  await expect(first.getByRole('button', { name: /← ↑ →/ })).toBeDisabled(); // the second player holds the arrows
+  await expect(first.getByRole('button', { name: /WASD/ })).toHaveClass(/on/);
   await expect(page.locator('#m-play')).toBeEnabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences)).toEqual(preferences);
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.reload();
   await page.click('#settings-button');
-  await expect(page.locator('#c-devs .chip.on')).toHaveCount(4);
+  await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
+  await expect(page.locator('#c-devs').getByRole('button', { name: /WASD/ })).toHaveAttribute('aria-pressed', 'true'); // the solo preference stays WASD
 });
 
 test('dock icon set inherits CSS color and keeps translated action names and states @desktop @mobile', async ({ page, browserName }) => {
@@ -495,21 +498,21 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await page.reload();
   const draft = page.locator('#ob-dev');
   await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'true');
-  await draft.getByRole('button', { name: /Gamepad/ }).click();
-  await expect(draft.locator('.chip.on')).toHaveCount(2);
+  await expect(draft.getByRole('button', { name: /Gamepad/ })).toBeDisabled(); // listed, no pad connected
+  await expect(draft.locator('.chip.on')).toHaveCount(1);
   await draft.getByRole('button', { name: /Neigung/ }).click();
   await expect(draft.getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'false');
   await page.fill('#ob-name', 'Mobile Inputs');
   await page.click('#ob-go');
   await page.click('#settings-button');
-  await expect(page.locator('#c-devs .chip.on')).toHaveCount(2);
+  await expect(page.locator('#c-devs .chip.on')).toHaveCount(1);
   await expect(page.locator('#c-devs').getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
   await expect(page.locator('#c-dev1')).toBeVisible();
-  await expect(page.locator('#c-dev1 .chip.on')).toHaveCount(2);
+  await expect(page.locator('#c-dev1 .chip.on')).toHaveCount(1);
 });
 
 for (const available of [true, false]) {
