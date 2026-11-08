@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTokenSource, fetchTransport } from '../../../src/app/cloud-transport';
 import { TransportError } from '../../../src/storage/syncing-repository';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
-import type { SyncDoc } from '../../../src/storage/sync-protocol';
+import type { SyncDoc } from '../../../packages/shared/src/protocol';
 
 function memKv(init: Record<string, string> = {}): KeyValueStore & { data: Map<string, string> } {
   const data = new Map(Object.entries(init));
@@ -85,10 +85,16 @@ describe('createTokenSource', () => {
 
 describe('fetchTransport', () => {
   const token = (drop = vi.fn()) => ({ get: async () => 'tok', drop });
+  it('push passes the server\'s invalid keys on and reads a missing list as none', async () => {
+    const reply = (body: unknown) => fetchTransport('/api', token(), vi.fn(async () => json(200, body)) as unknown as typeof fetch).push([doc]);
+    expect(await reply({ accepted: [], rejected: [], invalid: ['stats:p'] })).toEqual({ accepted: [], rejected: [], invalid: ['stats:p'] });
+    expect(await reply({ accepted: ['streak:2'], rejected: [] })).toEqual({ accepted: ['streak:2'], rejected: [], invalid: [] });
+    await expect(reply({ accepted: [], rejected: [], invalid: 'x' })).rejects.toThrow('bad reply');
+  });
   it('push posts the docs with the bearer secret and returns accepted and rejected', async () => {
     const f = vi.fn(async () => json(200, { accepted: ['streak:2'], rejected: [], invalid: [] }));
     const res = await fetchTransport('/api', token(), f as unknown as typeof fetch).push([doc]);
-    expect(res).toEqual({ accepted: ['streak:2'], rejected: [] });
+    expect(res).toEqual({ accepted: ['streak:2'], rejected: [], invalid: [] });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/v3/sync');
     expect(init.method).toBe('POST');

@@ -1,5 +1,5 @@
 import { wins } from '../../../src/storage/sync-docs';
-import type { DocKey, PushResult, SyncDoc } from '../../../src/storage/sync-protocol';
+import type { DocKey, PushResult, SyncDoc } from '../../../packages/shared/src/protocol';
 import { TransportError, type SyncEnv, type SyncTransport } from '../../../src/storage/syncing-repository';
 
 /** In-process server: LWW per key via the shared `wins`, a call log and an injectable failure. */
@@ -33,7 +33,7 @@ export class MemoryTransport implements SyncTransport {
       const cur = this.server.get(d.key);
       if (!cur || wins(d, cur)) { this.put(d); accepted.push(d.key); } else rejected.push(cur);
     }
-    return { accepted, rejected };
+    return { accepted, rejected, invalid: [] };
   }
 
   /** A document stored by someone else (another device): gets the next server sequence number. */

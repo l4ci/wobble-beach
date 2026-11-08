@@ -1,15 +1,12 @@
-import { SAVE_ROUTE_PREFIX, validateCurrentDoc } from '@wobble/shared';
+import { ROUTES, validateCurrentDoc, type PushResult } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
-import { QuotaError, type DocKey, type SyncDoc } from '../store';
+import { QuotaError, type SyncDoc } from '../store';
 import { AccountSaveError } from '../account-save-store';
 
 const PULL_LIMIT = 500;
 const CURSOR = /^(0|[1-9][0-9]*)$/;
-
-/** Push reply: `rejected` holds only stored server versions; keys of docs that failed validation go to `invalid`. */
-interface PushReply { accepted: DocKey[]; rejected: SyncDoc[]; invalid: string[] }
 
 /**
  * The device behind a request's bearer secret, looked up once per request (the rate-limit key generator and the
@@ -30,11 +27,11 @@ export function deviceLookup({ store, hashSecret }: Pick<AppDeps, 'store' | 'has
 
 export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Limits, deviceOf: (req: FastifyRequest) => Promise<string | null>): void {
   // No route-level rateLimit config: both routes use the plugin's shared per-device budget (see app.ts).
-  app.post(`${SAVE_ROUTE_PREFIX}/sync`, async (req, reply) => {
+  app.post(ROUTES.syncPush.path, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) return reply.code(401).send({ error: 'unauthorized' });
-    const docs = (req.body as { docs?: unknown[] } | null)?.docs;
-    if (!Array.isArray(docs)) return reply.code(400).send({ error: 'docs required' });
+    if (!ROUTES.syncPush.req(req.body)) return reply.code(400).send({ error: 'docs required' });
+    const { docs } = req.body;
     if (docs.length > limits.maxDocsPerPush) return reply.code(413).send({ error: 'too many docs' });
 
     const valid: SyncDoc[] = [];
@@ -53,11 +50,11 @@ export function syncRoutes(app: FastifyInstance, { store }: AppDeps, limits: Lim
       if (e instanceof AccountSaveError) return reply.code(409).send({error:e.code});
       throw e;
     }
-    const out: PushReply = { accepted: res.accepted, rejected: res.rejected, invalid };
+    const out: PushResult = { accepted: res.accepted, rejected: res.rejected, invalid };
     return out;
   });
 
-  app.get(`${SAVE_ROUTE_PREFIX}/sync`, async (req, reply) => {
+  app.get(ROUTES.syncPull.path, async (req, reply) => {
     const device = await deviceOf(req);
     if (!device) return reply.code(401).send({ error: 'unauthorized' });
     const raw = (req.query as { since?: string }).since;

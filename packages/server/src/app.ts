@@ -1,4 +1,4 @@
-import { SAVE_ROUTE_PREFIX, isConnectFailureReport } from '@wobble/shared';
+import { ROUTES, isCloudPath } from '@wobble/shared';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -53,12 +53,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
-    if(path==='/connect-failures'){
+    if(path===ROUTES.connectFailure.path){
       // Anonymous reports may come from another origin than the page (dev, tests): open this one route, no credentials.
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
     }
-    const cloud=path==='/devices'||path===`${SAVE_ROUTE_PREFIX}/sync`||path===`${SAVE_ROUTE_PREFIX}/account/saves`||path.startsWith(`${SAVE_ROUTE_PREFIX}/account/saves/`)||path==='/account'||path.startsWith('/account/')||path==='/admin/stats'||path==='/replays/share';
+    const cloud=isCloudPath(path);
     if((!runtimeReady||deps.cloudReady?.()===false) && cloud) {
       return reply.code(503).send({error:'cloud-unavailable'});
     }
@@ -75,12 +75,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);
-  app.post('/connect-failures', {
+  app.post(ROUTES.connectFailure.path, {
     bodyLimit: 1024,
     // A separate global budget bounds log volume without retaining IP/device keys or looking up credentials.
     config: { rateLimit: { max: 10, timeWindow: '1 minute', keyGenerator: () => 'connect-failures' } },
   }, async (req, reply) => {
-    if (!isConnectFailureReport(req.body)) return reply.code(400).send({ error: 'invalid-report' });
+    if (!ROUTES.connectFailure.req(req.body)) return reply.code(400).send({ error: 'invalid-report' });
     const { reason, role, elapsedMs, ice, gathering, local, remote, build, browser, iceServers } = req.body;
     // Fastify's request logger is disabled. Only this allowlisted JSON reaches stdout, never request metadata.
     console.info(JSON.stringify({ event: 'connect-failure', reason, role, elapsedMs, ice, gathering, local, remote, build, browser,

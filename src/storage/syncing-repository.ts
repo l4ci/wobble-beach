@@ -11,7 +11,7 @@ import {
   decodeOutbox, decodeSyncState, encodeOutbox, isRecord, parseProfileList, parseRecord, parseSyncRest, readCursor,
   type Outbox, type Proof, type Stamp,
 } from './sync-state-codec';
-import type { DocKey, PushResult, SyncDoc } from './sync-protocol';
+import type { DocKey, PushResult, SyncDoc } from '../../packages/shared/src/protocol';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 /** A stored profile written before the current inventory format (unversioned or version 1): re-projected once on load. */
@@ -611,14 +611,14 @@ export class SyncingRepository implements SaveRepository {
     try {
       return { reply: await this.transport.push(docs), error: null };
     } catch (e) {
-      if (!(e instanceof TransportError && e.status === 413 && docs.length > 1)) return { reply: { accepted: [], rejected: [] }, error: e };
+      if (!(e instanceof TransportError && e.status === 413 && docs.length > 1)) return { reply: { accepted: [], rejected: [], invalid: [] }, error: e };
       const mid = docs.length >> 1;
       const a = await this.send(docs.slice(0, mid));
       const aTooBig = a.error instanceof TransportError && a.error.status === 413;
       if (a.error && !aTooBig) return a;
       const b = await this.send(docs.slice(mid));
       return {
-        reply: { accepted: [...a.reply.accepted, ...b.reply.accepted], rejected: [...a.reply.rejected, ...b.reply.rejected] },
+        reply: { accepted: [...a.reply.accepted, ...b.reply.accepted], rejected: [...a.reply.rejected, ...b.reply.rejected], invalid: [...a.reply.invalid, ...b.reply.invalid] },
         error: b.error ?? a.error,
       };
     }

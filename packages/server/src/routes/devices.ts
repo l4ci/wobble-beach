@@ -1,10 +1,11 @@
+import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../app';
 import type { Limits } from '../config';
 import { QuotaError } from '../store';
 
 export function devicesRoutes(app: FastifyInstance, { store, hashSecret, newSecret }: AppDeps, limits: Limits): void {
-  app.post('/devices', {
+  app.post(ROUTES.deviceCreate.path, {
     config: { rateLimit: { max: limits.devicesPerHourPerIp, timeWindow: '1 hour', keyGenerator: req => `ip:${req.ip}` } },
   }, async (_req, reply) => {
     const secret = newSecret();

@@ -1,7 +1,7 @@
-import { SAVE_ROUTE_PREFIX } from '../config/net';
+import { ACCOUNT_SAVES_PATH, ROUTES, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../../packages/shared/src/protocol';
 import { AccountRepository, collectionsEqual } from '../storage/account-repository';
 import type { LocalCapture } from '../storage/account-repository';
-import { normalizeCollection, type AccountCollection, type AccountSave, type AccountSaveCandidates } from '../storage/account-protocol';
+import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
 import type { Cloud } from './cloud';
@@ -82,7 +82,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (!session || !token) throw new Error('no account device');
     const identity = session, secret = token, requestScope = repo.scope, requestEpoch = repo.epoch, requestConnection = connection;
     const { res, data } = await requestDeadline(async signal => {
-      const res = await d.fetch(`${d.origin}${SAVE_ROUTE_PREFIX}/account/saves${path}`, {
+      const res = await d.fetch(`${d.origin}${ACCOUNT_SAVES_PATH}${path}`, {
         method, credentials: 'same-origin', cache: 'no-store', signal,
         headers: { Authorization: `Bearer ${secret}`, ...(method !== 'GET' ? { 'Content-Type': 'application/json', 'X-CSRF-Token': identity.csrfToken } : {}) },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -249,7 +249,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     const identity = session, c = connection; busy = true; changed();
     try {
       const secret = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}/devices`, { method: 'POST', credentials: 'same-origin', signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
+        const res = await d.fetch(`${d.origin}${ROUTES.deviceCreate.path}`, { method: 'POST', credentials: 'same-origin', signal, headers: { 'X-CSRF-Token': identity.csrfToken } });
         if (!res.ok) throw new Error('device registration');
         const raw = await res.json() as { secret?: unknown };
         if (typeof raw.secret !== 'string' || !raw.secret) throw new Error('device response');

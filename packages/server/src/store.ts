@@ -2,9 +2,9 @@ import type { ReplayStore } from './replay-store';
 import type { AdminStore } from './admin-store';
 import type { AccountDeletionStore } from './deletion-store';
 import type { AccountSaveStore } from './account-save-store';
-import type { DocKey, PushResult, SyncDoc } from '@wobble/shared';
+import type { DocKey, StoreResult, SyncDoc } from '@wobble/shared';
 
-export type { DocKey, PushResult, SyncDoc };
+export type { DocKey, StoreResult, SyncDoc };
 
 /** Bounds on what one device may keep. Tombstones are documents too. */
 export interface DeviceQuota { maxDocs: number; maxBytes: number }
@@ -24,7 +24,7 @@ export interface DocStore {
   createDevice(secretHash: string, maxDevices?: number): Promise<string>;
   deviceBySecretHash(hash: string): Promise<string | null>;
   /** All or nothing: with `quota`, a push that would leave the device over a bound throws QuotaError and stores nothing. */
-  upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<PushResult>;
+  upsert(deviceId: string, docs: SyncDoc[], quota?: DeviceQuota): Promise<StoreResult>;
   since(deviceId: string, cursor: number, limit: number): Promise<{ docs: SyncDoc[]; cursor: number }>;
 }
 

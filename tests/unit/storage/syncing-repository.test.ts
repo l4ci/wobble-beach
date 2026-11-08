@@ -5,7 +5,7 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { newProfileStats } from '../../../src/profile/model';
 import { preferredInputs } from '../../../src/profile/input-selection';
 import type { Profile } from '../../../src/config/types';
-import type { SyncDoc } from '../../../src/storage/sync-protocol';
+import type { SyncDoc } from '../../../packages/shared/src/protocol';
 import { FakeEnv, MemoryTransport, netError } from './memory-transport';
 import { repositoryContract } from './repository-contract';
 

@@ -135,14 +135,18 @@ describe('import direction', () => {
 });
 
 describe('net layer', () => {
-  const NET_ALLOWED = new Set(['net', 'sim', 'config']);
+  const NET_ALLOWED = new Set(['net', 'sim', 'config', 'shared']);
   const NEVER_NET = ['ui', 'render', 'fx', 'audio', 'input'];
   /** The adapters that bind a browser transport, as `storage/local-storage-repository.ts` is for storage. */
   const NET_ADAPTERS = new Set(['net/channel-broadcast.ts', 'net/signaling.ts', 'net/webrtc.ts']);
   const NET_BROWSER_API = new RegExp(`${BROWSER_API.source}|\\b(BroadcastChannel|RTCPeerConnection|WebSocket|setInterval|performance|Date)\\b`);
 
   /** Top directory under src/ an import in `file` lands in; a package name stands for itself. */
-  const layerIn = (file: string, spec: string) => (spec.startsWith('.') ? rel(join(file, '..', spec)).split('/')[0] : spec);
+  const layerIn = (file: string, spec: string) => {
+    if (!spec.startsWith('.')) return spec;
+    const target = rel(join(file, '..', spec));
+    return target.startsWith('../packages/shared/') ? 'shared' : target.split('/')[0]; // the wire contract in packages/shared
+  };
   const netViolations = (file: string, text: string) => imports(text).map(i => layerIn(file, i.spec)).filter(l => !NET_ALLOWED.has(l!));
   const importsNet = (file: string, text: string) => imports(text).some(i => layerIn(file, i.spec) === 'net');
 
@@ -150,6 +154,8 @@ describe('net layer', () => {
     const inNet = join(SRC, 'net/x.ts');
     expect(netViolations(inNet, "import { a } from '../ui/a';\nimport type { b } from '../game/b';")).toEqual(['ui', 'game']);
     expect(netViolations(inNet, "import { a } from './a';\nimport { b } from '../sim/b';\nimport { c } from '../config/c';")).toEqual([]);
+    expect(netViolations(inNet, "import type { a } from '../../packages/shared/src/protocol';")).toEqual([]);
+    expect(netViolations(inNet, "import { a } from '../../packages/server/src/a';")).toEqual(['..']);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../net/a';")).toBe(true);
     expect(importsNet(join(SRC, 'ui/screens/x.ts'), "import { a } from '../../sim/net';")).toBe(false);
   });

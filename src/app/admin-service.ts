@@ -1,4 +1,5 @@
 import type { AdminStats } from '../../packages/shared';
+import { ROUTES } from '../../packages/shared/src/protocol';
 import type { AccountView, AdminView } from '../ui/context';
 import { requestDeadline } from './request-deadline';
 
@@ -46,7 +47,7 @@ export function createAdminService(d: AdminDeps) {
     const currentRequest = () => { sync(); return auth === generation && current === request && allowed(); };
     try {
       const { res, data } = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}/admin/stats`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', signal });
+        const res = await d.fetch(`${d.origin}${ROUTES.adminStats.path}`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', signal });
         return { res, data: res.ok ? await res.json() as AdminStats : null };
       }, d.timeoutMs ?? 15_000);
       if (!currentRequest()) return;

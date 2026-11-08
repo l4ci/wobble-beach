@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fromDocs, toDocs, validateDoc, wins } from '../../../src/storage/sync-docs';
 import { newProfileStats } from '../../../src/profile/model';
 import type { Profile } from '../../../src/config/types';
-import type { DocKey, SyncDoc } from '../../../src/storage/sync-protocol';
+import type { DocKey, SyncDoc } from '../../../packages/shared/src/protocol';
 
 const profile: Profile = {
   id: 'p', name: 'Player', color: 'Orange', device: 'auto', ball: 'ball:white', ballEquipmentVersion: 2, country: 'DE',
