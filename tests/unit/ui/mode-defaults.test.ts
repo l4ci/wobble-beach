@@ -27,6 +27,13 @@ describe('applyModeDefaults (#162 AC-2)', () => {
     expect(calls.indexOf('colors')).toBeGreaterThan(calls.indexOf('p1'));
     expect(calls).not.toContain('colors!');
   });
+  it('lässt die Farben im Turnier, bei Bot gegen Bot und online unangetastet (#511)', () => {
+    for (const mode of ['tournament', 'bots', 'online']) {
+      const { e, calls } = env({ mode });
+      applyModeDefaults(e);
+      expect(calls).not.toContain('colors');
+    }
+  });
   it('allocates a deterministic valid split without changing solo preferences', () => {
     const { e, calls, session } = env({ mode: '2p', two: true, hasFine: true, devs: ['auto', 'auto'] });
     applyModeDefaults(e);

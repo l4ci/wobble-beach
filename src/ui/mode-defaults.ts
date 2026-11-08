@@ -29,7 +29,8 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
     for (const i of [0, 1] as const) if (devs[i] === 'auto') devs[i] = preferredInputs(S.inputPreferences, resolveActiveRef(S.coopProf[i], S.profile?.id ?? null), caps)[0];
     [devs[0], devs[1]] = effectivePairing(devs[0], devs[1], false, { ...caps, gamepads: e.gamepads ?? 0, localCoop: true });
   } else if (!two) devs[0] = preferredInputs(S.inputPreferences, S.profile?.id ?? null, caps)[0];
-  e.applyColors(false);   // picks changed under another mode (bots keeps its own roll) resolve for the new one
+  // Picks changed under another mode (bots keeps its own roll) resolve for the new one. Tournament, bots and online keep their backdrop colours.
+  if (S.mode === 'bot' || S.mode === '2p') e.applyColors(false);
   e.refreshHelp();
 }
 
