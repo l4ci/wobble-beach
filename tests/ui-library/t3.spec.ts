@@ -11,7 +11,7 @@ async function openCase(page: Page, id: string, extra = '') {
   return preview(page);
 }
 
-test('every T3 case renders and every declared state is verified from the frame DOM', async ({ page }) => {
+test('every menu, profile, wardrobe and registry case renders and every declared state is verified from the frame DOM', async ({ page }) => {
   for (const [id, states] of Object.entries(REQUIRED_CASES)) {
     await openCase(page, id);
     for (const state of states) {
@@ -236,7 +236,7 @@ test('wardrobe: the colour category shows five free colours and a gold price on 
 });
 
 test('danger link: the box expands, arms the final button and collapses on cancel', async ({ page }) => {
-  const frame = await openCase(page, 'feedback-danger-link', '&verify=off');
+  const frame = await openCase(page, 'feedback-danger-link', '&verify=off&view=whole');
   await expect(frame.locator('#fb-danger-box')).toBeHidden();
   await frame.locator('#fb-danger').click();
   await expect(frame.locator('#fb-danger-box')).toBeVisible();

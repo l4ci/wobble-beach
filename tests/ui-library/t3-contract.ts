@@ -1,5 +1,5 @@
 /**
- * T3 contract: case id -> named states the menu/profile/setup/wardrobe catalog must declare.
+ * Menu, profile, setup and wardrobe contract: case id -> named states the menu/profile/setup/wardrobe catalog must declare.
  * Derived from the screens' real conditionals (main-menu.ts render(), match-setup.ts renderStep2(),
  * profile.ts tabs/delete group, inventory.ts buy bar). Registry cases are checked separately against
  * the live registries so a new colour/item/ball/country/achievement cannot be omitted.

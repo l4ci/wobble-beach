@@ -8,3 +8,8 @@ export async function fastConfirm(armSelector: string): Promise<void> {
   window.setInterval = ((handler: TimerHandler, ms?: number, ...args: unknown[]) => real(handler, (ms ?? 0) / 50, ...args)) as typeof window.setInterval;
   try { click(armSelector); await wait(400); } finally { window.setInterval = real as typeof window.setInterval; }
 }
+
+/** Waits (polling) until the selector matches, so a queued production timer can run before the state is read. */
+export async function until(selector: string, timeout = 5000): Promise<void> {
+  for (const start = Date.now(); !document.querySelector(selector) && Date.now() - start < timeout;) await wait(50);
+}

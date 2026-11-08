@@ -193,7 +193,7 @@ const tourDouble: LibraryCase = {
 
 // ---------------------------------------------------------------- Tilt HUD
 const tiltHud: LibraryCase = {
-  id: 'tilt-hud', title: 'Tilt HUD · sensor permission prompt', group: 'Screens',
+  id: 'tilt-hud', presentation: 'atom', title: 'Tilt HUD · sensor permission prompt', group: 'Screens',
   description: 'The in-match prompt that asks for the iOS motion-sensor permission. It is shown only while a side is steered by tilt and the permission is still pending. The click emits tilt.request.',
   sources: [src(`${U}tilt-hud.ts`, 'mountTiltHud', '#tilthud / #tiltperm')], owners: ['tilthud'],
   states: ['permission-visible', 'hidden', 'granted-hidden'], obligations: ['The real sensor permission dialog is a browser feature and is not exercised.'],
@@ -284,7 +284,7 @@ const gameOverAwards: LibraryCase = {
 
 // ---------------------------------------------------------------- Menu button, touch controls, control hint
 const menuButton: LibraryCase = {
-  id: 'menu-button', title: 'Menu button · text, in-match burger, close, hidden', group: 'Controls',
+  id: 'menu-button', presentation: 'atom', title: 'Menu button · text, in-match burger, close, hidden', group: 'Controls',
   description: 'The root #menubtn inside the shared toolbar. CSS keys the button by its id, so it is one real node whose states are switched by the production classes: the "Menu" pill, the in-match burger, the close glyph while the menu is open, and hidden.',
   sources: [{ file: 'index.html', symbol: '#menubtn', selector: '#menubtn' }, src(`${C}app-controls.ts`, 'mountAppControls', '#app-controls')],
   owners: ['menubtn'], states: ['menu', 'in-match', 'close', 'hidden'],
@@ -310,7 +310,7 @@ function buttonClasses(...classes: string[]): void {
 }
 
 const touchSticks: LibraryCase = {
-  id: 'touch-sticks', title: 'Touch controls · sticks and jump button', group: 'Controls',
+  id: 'touch-sticks', presentation: 'atom', title: 'Touch controls · sticks and jump button', group: 'Controls',
   description: 'The two floating stick boxes and the jump button as the input layer shows them while idle.',
   sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#stick / #stick2 / #jumpbtn'), { file: 'src/input/stick.ts', symbol: 'attachStick (idle / active / pressed classes)' }],
   owners: ['touch-sticks'], states: ['sticks', 'jump-button'], obligations: ['Pointer tracking and knob movement belong to the input layer; only the idle visuals are catalogued.'],
@@ -358,7 +358,7 @@ const controlHint: LibraryCase = {
 // ---------------------------------------------------------------- Dialogs and boot chrome
 let reopen: () => void = () => {};
 const navigationLeave: LibraryCase = {
-  id: 'navigation-leave', title: 'Navigation leave · confirmation dialog', group: 'Feedback',
+  id: 'navigation-leave', presentation: 'atom', title: 'Navigation leave · confirmation dialog', group: 'Feedback',
   description: 'The modal that asks whether to leave the running match when navigating away. Stay keeps the match and returns focus; Leave confirms. Escape counts as Stay.',
   sources: [src(`${C}navigation-leave.ts`, 'mountNavigationLeave', '#navigation-leave')], owners: ['navigation-leave'],
   states: ['open', 'stay', 'leave', 'closed'], obligations: ['Which navigations ask is decided by the navigation coordinator, not by the dialog.'],
@@ -368,7 +368,7 @@ const navigationLeave: LibraryCase = {
     { state: 'open', selector: '#navigation-leave[open] #navigation-confirm-leave', text: key('screens.navigation.leave') },
     { state: 'stay', selector: '#navigation-leave:not([open])', act: () => click('#navigation-stay') },
     { state: 'leave', selector: '#navigation-leave:not([open])', act: () => { reopen(); click('#navigation-confirm-leave'); } },
-    { state: 'closed', selector: '#navigation-leave:not([open])' },
+    { state: 'closed', selector: '#navigation-leave:not([open])', act: () => (document.getElementById('navigation-leave') as HTMLDialogElement).close() },
   ],
   async mount(fixture) {
     const { mountNavigationLeave } = await import('../../../src/ui/components/navigation-leave');
@@ -380,7 +380,7 @@ const navigationLeave: LibraryCase = {
 };
 
 const bootError: LibraryCase = {
-  id: 'boot-error', title: 'Boot error · visible failure notice', group: 'Feedback',
+  id: 'boot-error', presentation: 'atom', title: 'Boot error · visible failure notice', group: 'Feedback',
   description: 'The full-screen alert shown when the app fails to start, so the page never stands without a menu and without a message. The fixture triggers the production reportBootFailure(); the console error is expected.',
   sources: [src('src/app/boot-error.ts', 'reportBootFailure / bootMessage', '#boot-error')], owners: ['boot-error'],
   states: ['alert'], obligations: ['The English fallback text applies only when the language layer itself throws; it is unit-tested, not shown.'],
@@ -394,7 +394,7 @@ const bootError: LibraryCase = {
 };
 
 const levelRing: LibraryCase = {
-  id: 'level-ring', title: 'Level ring · empty, partial and large', group: 'Controls',
+  id: 'level-ring', presentation: 'atom', title: 'Level ring · empty, partial and large', group: 'Controls',
   description: 'The SVG ring around the level number: a fresh level (0 XP), partial progress and the large size used on the profile card.',
   sources: [src(`${C}level-ring.ts`, 'levelRing', '.lvring')], owners: ['level-ring'],
   states: ['empty', 'partial', 'large'], obligations: ['The ring colour follows the --p colour of the owning card.'],
@@ -415,7 +415,7 @@ const levelRing: LibraryCase = {
 };
 
 const menuBrand: LibraryCase = {
-  id: 'menu-brand', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
+  id: 'menu-brand', presentation: 'atom', title: 'Menu brand · logo behind the home and its cards', group: 'Screens',
   description: 'The persistent logo (LOGO_HTML wordmark with the spinning ball and tagline) outside the routed home screen: visible on home, kept inert behind home-backed cards, hidden on every other screen.',
   sources: [src(`${C}menu-brand.ts`, 'createMenuBrand / brandAfterShow', '#m-brand'), src(`${C}logo.ts`, 'LOGO_HTML / logoWord / bindLogoSpin', '.logo')], owners: ['m-brand'],
   states: ['home', 'behind-card', 'hidden'], obligations: ['The idle scene behind the logo is a canvas composition (see the canvas cases).'],

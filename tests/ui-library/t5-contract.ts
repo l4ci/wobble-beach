@@ -1,5 +1,5 @@
 /**
- * T5 contract: case id -> named states for the pause screen, tournament overlay, in-match chrome (tilt HUD,
+ * Chrome contract: case id -> named states for the pause screen, tournament overlay, in-match chrome (tilt HUD,
  * game over, menu button, touch controls, control hint), modal/boot chrome, online AFK views and the canvas
  * backdrops (daytimes, seasons, faces) and live HUD announcements. t5-contract.test.ts additionally requires
  * every owner file below to be scanned and to have no open static gap.
@@ -9,7 +9,7 @@ export const DAYTIME_IDS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepn
 export const SEASON_IDS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'] as const;
 export const FACE_KINDS = ['neutral', 'jump', 'smash', 'lost', 'cheer'] as const;
 
-export const REQUIRED_T5: Readonly<Record<string, readonly string[]>> = {
+export const REQUIRED_CHROME_CASES: Readonly<Record<string, readonly string[]>> = {
   'pause-overview': ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'],
   'pause-online': ['online-leave'],
   'pause-actions': ['give-up', 'leave', 'end-game', 'resume', 'settings'],
@@ -34,8 +34,8 @@ export const REQUIRED_T5: Readonly<Record<string, readonly string[]>> = {
   'canvas-seasons': [...SEASON_IDS],
   'canvas-faces': [...FACE_KINDS],
 };
-/** Files whose scanned candidates must be fully mapped by T5. */
-export const T5_OWNERS = [
+/** Files whose scanned candidates must be fully mapped by the chrome cases. */
+export const CHROME_OWNERS = [
   'index.html', 'src/ui/screens/pause.ts', 'src/ui/screens/tournament-overlay.ts', 'src/ui/screens/tilt-hud.ts',
   'src/ui/screens/game-over.ts', 'src/ui/components/navigation-leave.ts', 'src/data/daytime.ts', 'src/data/seasons.ts', 'src/storage/replay-codec.ts',
 ] as const;

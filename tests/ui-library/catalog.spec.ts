@@ -2,14 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-async function openCase(page: Page, id: string) {
-  await page.goto(`${route}?case=${id}`);
+/** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
+async function openCase(page: Page, id: string, extra = '') {
+  await page.goto(`${route}?case=${id}${extra}`);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   return preview(page);
 }
 
 test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and viewport', async ({ page }) => {
-  await page.goto(`${route}?case=chips-basic`);
+  await page.goto(`${route}?case=chips-basic&view=whole`);
   const frame = preview(page);
   const off = frame.getByRole('button', { name: 'Aus', exact: true });
   const on = frame.getByRole('button', { name: '🔊 An', exact: true });
@@ -36,19 +37,19 @@ test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and
   await expect(page.locator('iframe')).toHaveAttribute('height', '844');
   await expect(page.locator('#frame-facts')).toContainText('390×844 CSS px');
   await expect(page.locator('iframe')).toHaveCount(1);
-  await expect(page.locator('#coverage')).toContainText('Missing');
+  await expect(page.locator('#coverage')).toContainText('Open:');
   await expect(page.locator('#sources a').first()).toHaveAttribute('href', /src\/ui\/components\/chips.ts/);
 });
 
 test('tracer navigation/search and real help-tip hover, sticky, Escape and upward placement', async ({ page }) => {
-  const frame = await openCase(page, 'help-tip');
+  const frame = await openCase(page, 'help-tip', '&view=whole&verify=off');
   const button = frame.getByRole('button', { name: 'Was macht der Puristen-Modus?' });
   const panel = frame.getByRole('tooltip');
   await expect(panel).toBeHidden();
   await button.hover(); await expect(panel).toBeVisible();
-  await frame.locator('#m-title').hover(); await expect(panel).toBeHidden();
+  await frame.locator('body').hover({ position: { x: 700, y: 300 } }); await expect(panel).toBeHidden();
   await button.focus(); await button.press('Enter');
-  await frame.locator('#m-title').hover(); await expect(panel).toBeVisible();
+  await frame.locator('body').hover({ position: { x: 700, y: 300 } }); await expect(panel).toBeVisible();
   await button.press('Escape'); await expect(panel).toBeHidden(); await expect(button).toBeFocused();
   await page.getByLabel('Search cases').fill('upward');
   await page.getByRole('button', { name: 'Help tip · upward', exact: true }).focus();
@@ -148,14 +149,14 @@ test('tracer fixtures deny real network, storage, clipboard and downloads; repla
 
 
 test('tracer locked and registry colors remain current; mandatory case omission fails', async ({ page }) => {
-  await openCase(page, 'chips-locked');
+  await openCase(page, 'chips-locked', '&view=whole');
   const locked = preview(page).locator('.chips.locked');
   await expect(locked).toBeVisible();
   await expect(locked.locator('button').first()).not.toBeDisabled();
   await locked.locator('button').nth(1).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#events')).toContainText('locked.keyboard-pick: true');
-  await openCase(page, 'chips-colors');
+  await openCase(page, 'chips-colors', '&view=whole');
   await expect(preview(page).locator('.chip.rnd')).toHaveClass(/\bon\b/);
   await expect(preview(page).locator('.sw button:disabled')).toHaveCount(1);
   const colorCount = await page.evaluate(async path => {

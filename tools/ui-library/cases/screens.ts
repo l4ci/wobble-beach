@@ -23,7 +23,7 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`,
   sources: [src('main-menu.ts', 'mountMainMenu / render()', '#m-step1 .dock / .sub / .pfpill'), { file: 'src/profile/features.ts', symbol: 'visibleFeatures' }],
   owners: ['m-step1'], states, expectations,
-  obligations: ['T5: menu scene, logo spin and idle-scene backdrop behind the home screen.', 'T4: the Konto tab the profile pill leads to (see account-* cases).'],
+  obligations: ['The idle-scene backdrop behind the home screen is not part of this frame; the logo is shown by menu-brand.', 'The Konto tab the profile pill leads to is shown by the account-* cases.'],
   capabilities: 'Real main-menu factory and router. Taglines are random in production; the scene backdrop is the frozen noon fixture.',
   mount: fixture => mountHome(fixture, options),
 });
@@ -69,7 +69,7 @@ const modeCases: LibraryCase[] = [
   {
     id: 'mode-select', title: 'Mode select · all cards', group: 'Screens', description: `Every mode card with its painted players. Click emits mode.pick. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], states: ['all-modes', 'bot', 'bots', '2p', 'tournament', 'online'],
-    obligations: ['T5: pointer hover/press art over the scene backdrop; compact and portrait geometry is selectable via the viewport control.'],
+    obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; compact and portrait geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory; cards paint with the production blob renderer.',
     expectations: [
       { state: 'all-modes', selector: '#m-sub .cards' },
@@ -106,7 +106,7 @@ const setupSources = [src('match-setup.ts', 'mountMatchSetup / renderStep2', '#m
 const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof typeof api.ctx.query]: (typeof api.ctx.query)[K] };
 const setup = (id: string, title: string, description: string, options: ScreenOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], states, expectations,
-  obligations: ['T5: card/backdrop composition behind setup.', ...obligations], capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
+  obligations: ['The card/backdrop composition behind setup is not part of this frame.', ...obligations], capabilities: 'Real match-setup factory and chips; session mutations stay in the fixture session.',
   mount: fixture => mountSetup(fixture, options),
 });
 const setupCases: LibraryCase[] = [
@@ -126,7 +126,7 @@ const setupCases: LibraryCase[] = [
       { state: 'input-conflict', selector: '#m-input-conflict:not([hidden])' }, { state: 'play-disabled', selector: '#m-play:disabled' },
     ]),
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows.', { mode: 'tournament' }, ['tournament-match'],
-    [{ state: 'tournament-match', selector: '#m-vs' }], ['T5: tournament overlay and bracket around this match.']),
+    [{ state: 'tournament-match', selector: '#m-vs' }], ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom rules; a paused match locks the rule chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
     ['custom-rules', 'locked-controls'], [
       { state: 'custom-rules', selector: '#cu-points .chip.on' },
@@ -152,7 +152,7 @@ const tournamentCases: LibraryCase[] = [{
   description: `Four players, then eight players (profile slot first), then eight 18-character names; scroll and wrap are the production layout. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / renderTourSetup', '#m-tour .setup-flow'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }],
   owners: ['m-tour'], states: ['default', 'populated', 'long-names', 'setup-flow'],
-  obligations: ['T5: tournament overlay, bracket and podium.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
+  obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
   expectations: [
     { state: 'default', selector: '#t-start' },
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
@@ -168,7 +168,7 @@ const onboardingCase: LibraryCase = {
   description: `First-run profile draft on a tilt-capable touch device. Tilt pending keeps the previous selection; denied tilt is never shown as selected. ${FIXTURE_NOTE}`,
   sources: [src('onboarding.ts', 'mountOnboarding / renderOnboard', '#m-onboard'), { file: 'src/ui/components/input-selection.ts', symbol: 'inputSelectionChips', selector: '#ob-dev' }],
   owners: ['m-onboard'], states: ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
-  obligations: ['T4: stale tilt callbacks after submit; real iOS permission prompt is a platform limit.'],
+  obligations: ['Stale tilt callbacks after submit are not exercised; the real iOS permission prompt is a platform limit.'],
   capabilities: 'Fixture: coarse pointer + tilt. The permission result is a controlled promise, not a sensor.',
   expectations: [
     { state: 'default', selector: '#m-onboard #ob-go.primary' },
@@ -191,7 +191,7 @@ const onboardingCase: LibraryCase = {
 // ---------------------------------------------------------------- Credits
 const creditsCase: LibraryCase = {
   id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
-  sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['T3 follow-up: return origin (home vs pause) and long translations at the narrow viewport.'],
+  sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
   capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }],
   async mount(fixture) {
     const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);

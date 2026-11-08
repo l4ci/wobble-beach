@@ -132,7 +132,7 @@ export const canvasHudLive: LibraryCase = {
 // ---------------------------------------------------------------- Daytime, season and face atoms
 const DAYTIME_IDS: readonly Daytime[] = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
 export const canvasDaytimes: LibraryCase = {
-  id: 'canvas-daytimes', title: 'Canvas · every daytime backdrop', group: 'Canvas',
+  id: 'canvas-daytimes', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every daytime backdrop', group: 'Canvas',
   description: 'The six time-of-day backdrops (sky, sun or moon, stars, shadow vector, sea) drawn by the real drawBackground() with the matching daytimeLook(), one per daytime on a white sheet.',
   sources: [{ file: 'src/data/daytime.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
   owners: ['backdrop'], states: [...DAYTIME_IDS], obligations: ['Which daytime a set gets is a weighted random pick (pickDaytime) and is covered by unit tests.'],
@@ -152,7 +152,7 @@ export const canvasDaytimes: LibraryCase = {
 
 const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'];
 export const canvasSeasons: LibraryCase = {
-  id: 'canvas-seasons', title: 'Canvas · every festive season decoration', group: 'Canvas',
+  id: 'canvas-seasons', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
   description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
   sources: [{ file: 'src/data/seasons.ts', symbol: 'SeasonId / activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
   owners: ['backdrop'], states: [...SEASON_IDS], obligations: ['The calendar windows that activate each season (activeSeasons) are covered by unit tests; the app clock is not used here.'],
@@ -189,7 +189,7 @@ export const canvasSeasons: LibraryCase = {
 
 const FACE_IDS: readonly FaceKind[] = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
 export const canvasFaces: LibraryCase = {
-  id: 'canvas-faces', title: 'Canvas · every face expression', group: 'Canvas',
+  id: 'canvas-faces', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every face expression', group: 'Canvas',
   description: 'The five face expressions recorded per frame in replays (neutral, jump, smash, lost, cheer), drawn by the real drawBlob() and face renderer on the default skin, one per kind on a white sheet.',
   sources: [{ file: 'src/storage/replay-codec.ts', symbol: 'ReplayFace.kind' }, { file: 'src/game/faces.ts', symbol: 'FaceKind' }, { file: 'src/render/skins/face.ts', symbol: 'drawFace' }, { file: 'src/render/blob.ts', symbol: 'drawBlob' }],
   owners: ['blob'], states: [...FACE_IDS], obligations: ['Which expression a frame gets (priority and duration) is decided by game/faces and covered by unit tests.'],

@@ -13,7 +13,7 @@ import { INPUT_ORDER } from '../../../src/profile/input-selection';
 
 const statesOf = (id: string) => caseDecls.find(c => c.id === id)?.states ?? [];
 
-describe('T3 scanner reads real registry shapes and flags computed producers', () => {
+describe('Registry scanner reads real registry shapes and flags computed producers', () => {
   const file = 'src/data/demo.ts';
   const keys = (text: string) => scanCandidates(file, text).map(c => c.key).sort();
   it('lists members of an array of tuples by their first element', () => {
@@ -30,7 +30,7 @@ describe('T3 scanner reads real registry shapes and flags computed producers', (
   });
 });
 
-describe('T3 scanner keeps look-alike controls distinct', () => {
+describe('Scanner keeps look-alike controls distinct', () => {
   const file = 'src/ui/screens/demo.ts';
   it('identifies anonymous controls by data attribute, i18n key, then ordinal', () => {
     const text = 'const T = `<button data-mode="bot"></button><button data-i18n="menu.back"></button><button class="x"></button><button class="x"></button>`;';
@@ -40,13 +40,13 @@ describe('T3 scanner keeps look-alike controls distinct', () => {
   });
 });
 
-describe('T3 discovery roots', () => {
+describe('Discovery roots', () => {
   it('cover the data and config registries and the input-order registry the setup screens enumerate', () => {
     for (const root of ['src/data', 'src/config/balls.ts', 'src/profile/input-selection.ts']) expect(SOURCE_ROOTS, root).toContain(root);
   });
 });
 
-describe('T3 owners are mapped source -> family -> state -> case with no gaps', () => {
+describe('Menu, profile and registry owners are mapped source -> family -> state -> case with no gaps', () => {
   const owners = [
     'src/ui/screens/main-menu.ts', 'src/ui/screens/mode-select.ts', 'src/ui/screens/match-setup.ts', 'src/ui/screens/tournament-setup.ts',
     'src/ui/screens/onboarding.ts', 'src/ui/screens/profile.ts', 'src/ui/screens/stats.ts', 'src/ui/components/confirm.ts', 'src/ui/screens/settings.ts', 'src/ui/screens/credits.ts',
@@ -69,14 +69,14 @@ describe('T3 owners are mapped source -> family -> state -> case with no gaps', 
   });
 });
 
-describe('T3 declares the named screen states', () => {
+describe('Menu and profile cases declare the named screen states', () => {
   it.each(Object.entries(REQUIRED_CASES))('%s', (id, required) => {
     expect(caseDecls.find(c => c.id === id), `case ${id} is declared`).toBeDefined();
     expect(statesOf(id)).toEqual(expect.arrayContaining([...required]));
   });
 });
 
-describe('T3 registry selectors enumerate every live member (computed producers included)', () => {
+describe('Registry selectors enumerate every live member (computed producers included)', () => {
   const live: Record<(typeof REGISTRY_CASES)[number], readonly string[]> = {
     'registry-colors': COLOR_NAMES, 'registry-balls': BALL_IDS, 'registry-items': ITEMS_RUNTIME.map(i => i.id),
     'registry-countries': COUNTRY_FLAGS.map(([code]) => code), 'registry-achievements': ACH.map(a => a.id), 'registry-devices': INPUT_ORDER,

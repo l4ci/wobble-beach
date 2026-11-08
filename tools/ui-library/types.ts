@@ -18,12 +18,24 @@ export interface LibraryCase {
   capabilities: string;
   /** Per-state DOM expectations that the runtime verifier reads from the rendered frame. */
   expectations?: readonly StateExpectation[];
-  /** Contextual compositions or states that belong to later tasks; shown, never faked. */
+  /**
+   * `atom` renders alone on a white sheet, one fresh frame per declared state; `composition` (the default) keeps
+   * the game context it cannot exist without. The classification is documented in docs/ui-library.md.
+   */
+  presentation?: 'atom' | 'composition';
+  /**
+   * `per-state` (default for atoms) gives every declared state its own labelled frame. `single-sheet` keeps one
+   * white frame for an atom whose states are members of one enumerated set or one drawing sheet.
+   */
+  atomLayout?: 'per-state' | 'single-sheet';
+  /** Initial CSS height of a state frame (default 160); frames grow to their content. Fixed-position specimens need room. */
+  cellHeight?: number;
+  /** Contextual limits of this case (what the fixture shows and what it does not prove); shown, never faked. */
   obligations?: readonly string[];
   mount(context: FixtureContext): Promise<void>;
 }
 export type FrameMessage =
-  | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[]; verification: StateVerification[] }
+  | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[]; verification: StateVerification[]; height: number }
   | { channel: 'wb-ui-library'; generation: string; type: 'event'; event: FixtureEvent }
   | { channel: 'wb-ui-library'; generation: string; type: 'error'; error: string };
 
@@ -41,6 +53,8 @@ export interface StateExpectation {
   focused?: boolean;
   /** Current `.value` of the matched form control. */
   value?: string;
+  /** Extra selector that stays visible in this state's isolated frame (for example the trigger of a transient overlay). */
+  also?: string;
   /** Native interaction run in the frame before this state is read (key press, click, fast-forwarded timer). */
   act?: () => void | Promise<void>;
 }

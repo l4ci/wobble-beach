@@ -31,7 +31,7 @@ const members = (file: string, ids: readonly string[], names: readonly string[],
 
 
 const same = (file: string, domain: string, names: readonly string[], family: string, kase: string): Obligation[] => names.map(n => at(file, `state:${domain}.${n}`, family, [n], [kase]));
-/** T5 occurrences: pause, tournament overlay, in-match chrome, dialogs and the canvas backdrops. */
+/** Chrome occurrences: pause, tournament overlay, in-match chrome, dialogs and the canvas backdrops. */
 function t5(): Obligation[] {
   const P = `${U}pause.ts`, O = `${U}tournament-overlay.ts`, G = `${U}game-over.ts`, DAYS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
   const SEASONS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'], FACES = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
@@ -56,7 +56,7 @@ function t5(): Obligation[] {
   ];
 }
 
-/** T4 occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
+/** Account, replay and online occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
   const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, X = 'src/ui/context.ts';
@@ -129,10 +129,10 @@ const exclusion = (key: string, reason: string): Obligation => ({ key, states: [
 
 /**
  * Reviewed source -> family occurrence -> state -> case mapping. Everything not listed here is a visible
- * `unmapped-candidate` gap; T4-T6 extend this list, nothing is bulk-excluded.
+ * `unmapped-candidate` gap; new sources extend this list, nothing is bulk-excluded.
  */
 export const obligations: readonly Obligation[] = [
-  // --- T2 foundations and controls ---
+  // --- foundations and controls ---
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
   at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
@@ -203,7 +203,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}profile.ts`, 'control:button#pf-stats-open', 'link button', ['stats-button', 'stats-button-without-achievements'], ['profile-settings', 'profile-purist']),
   at(`${U}profile.ts`, 'control:button#pf-back', 'primary button', ['settings'], ['profile-settings']),
 
-  // --- Settings (T1 cases) ---
+  // --- Settings ---
   at(`${U}settings.ts`, 'screen:m-settings', 'settings screen', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:button#m-settings-back', 'back button', ['default', 'paused-participants'], ['settings-default', 'settings-paused-participants']),
@@ -242,7 +242,7 @@ export const obligations: readonly Obligation[] = [
   ...['fill', 'edge'].map(k => at('src/data/colors.ts', `registry:HAIR_BASE.${k}`, 'hair tint', ['hair-tint:base'], ['registry-items'])),
   ...HAIR_TINTS.map(tint => at('src/data/colors.ts', `registry:HAIR_TINTS.${tint}`, 'hair tint', [`hair-tint:${tint}`], ['registry-items'])),
 
-  // --- T4: account, admin, replays, online ---
+  // --- account, admin, replays, online ---
   ...account4(),
   ...t5(),
   exclusion('src/ui/components/logo.ts#registry:SPIN.kick', 'Logo spin physics constant (kick impulse); changes motion speed only, no distinct visual state.'),
@@ -284,7 +284,7 @@ const kase = (id: string, ...states: string[]): CaseDecl => ({ id, states });
  * The catalog compares this mirror with the manifest at load and reports any drift as a gap.
  */
 export const caseDecls: readonly CaseDecl[] = [
-  // T1/T2
+  // foundations, controls and Settings
   kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
   kase('chips-colors', 'color', 'random', 'native-disabled'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
@@ -298,14 +298,14 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast'),
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
-  // T3 home
+  // home
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'),
   kase('home-profile', 'profile-active', 'inventory-unlocked'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
   kase('home-two-player-locked', 'quick-2p-locked'), kase('home-admin', 'admin-visible'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'),
   kase('home-account-signed-in', 'account-signed-in'),
-  // T3 mode select and setup
+  // mode select and setup
   kase('mode-select', 'all-modes', 'bot', 'bots', '2p', 'tournament', 'online'), kase('mode-select-two-player-locked', '2p-locked'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow'), kase('setup-bots', 'bots'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free'), kase('setup-local-two-conflict', 'input-conflict', 'play-disabled'),
@@ -313,7 +313,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-paused', 'paused-resume'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
   kase('onboarding', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
-  // T3 profile, credits, wardrobe, shop
+  // profile, credits, wardrobe, shop
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
@@ -325,7 +325,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-categories', 'ball', ...SLOTS),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
   kase('shop-hidden', 'shop'),
-  // T4 account, admin, replays, online
+  // account, admin, replays, online
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
   kase('account-form', 'send', 'resend', 'hidden'), kase('account-guest-held', 'guest-held'),
@@ -347,7 +347,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('online-pause-remote', 'menu', 'focus', 'held', 'can-end'),
   kase('online-end', 'rematch-available', 'rematch-requested', 'connection-lost', 'error-note', 'no-rewards-notice'),
   kase('online-quick-bar', 'searching', 'found'),
-  // T5 chrome, online AFK and canvas
+  // chrome, online AFK and canvas
   kase('pause-overview', 'bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'),
   kase('pause-actions', 'give-up', 'leave', 'end-game', 'resume', 'settings'), kase('pause-online', 'online-leave'),
   kase('tournament-running', 'title', 'pending', 'next', 'done', 'winner-loser', 'last-result', 'eliminated', 'abort', 'start'),
@@ -366,7 +366,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('canvas-daytimes', 'dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'),
   kase('canvas-seasons', 'newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'),
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
-  // T3 registry selectors: one state per live member
+  // registry selectors: one state per live member
   kase('registry-colors', ...COLORS), kase('registry-balls', ...BALLS), kase('registry-items', ...ITEMS, 'computed-producers', 'hair-tint:base', ...HAIR_TINTS.map(t => `hair-tint:${t}`)),
   kase('registry-countries', ...COUNTRIES), kase('registry-achievements', ...ACHIEVEMENTS), kase('registry-devices', ...DEVICES),
 ];

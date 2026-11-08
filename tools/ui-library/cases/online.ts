@@ -12,7 +12,7 @@ const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
 const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'];
-const obligations = ['T4: real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
+const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 const IDLE_CONN = { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
@@ -115,7 +115,7 @@ async function mountOverlays(fixture: Parameters<LibraryCase['mount']>[0], optio
 }
 const overlay = (id: string, title: string, description: string, which: readonly ('pause' | 'end' | 'bar')[], options: ServiceOptions, states: string[], expectations: StateExpectation[], file: string): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: [src(file, 'overlay over the canvas')], owners: which.map(w => ({ pause: 'online-pause', end: 'online-end', bar: 'online-quick-bar' })[w]),
-  states, expectations, obligations: [...obligations, 'T5: overlapping terminal and pause layers over the live canvas, and the duplicate-announcement check.'],
+  states, expectations, obligations: [...obligations, 'Overlapping terminal and pause layers over the live canvas, and the duplicate-announcement check, are not exercised.'],
   capabilities: 'Real overlay factories mounted over the frozen noon backdrop; overlays have no router screen.', mount: fixture => mountOverlays(fixture, options, which),
 });
 const phase = (phaseName: string, rest: Record<string, unknown> = {}) => setConn({ phase: 'idle' }, { phase: phaseName, ...rest });

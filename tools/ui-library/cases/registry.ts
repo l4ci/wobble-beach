@@ -9,9 +9,18 @@ import { ACHIEVEMENTS, BALLS, COLORS, COUNTRIES, DEVICES, HAIR_TINTS, ITEMS } fr
  */
 const NOTE = 'Rendered from the live registry; each member carries data-registry-member.';
 const member = (state: string): StateExpectation => ({ state, selector: `[data-registry-member="${state}"]` });
-const meta = { group: 'Controls', owners: ['registry'] } as const;
+const meta = { group: 'Controls', owners: ['registry'], presentation: 'atom', atomLayout: 'single-sheet' } as const;
 const html = (root: HTMLElement, markup: string): void => { const host = document.createElement('div'); host.innerHTML = markup; root.append(...host.children); };
 const tag = (element: Element | undefined, id: string): void => { element?.setAttribute('data-registry-member', id); };
+/** Swatches carry no text of their own, so each one is wrapped with a visible caption naming its registry id. */
+function caption(element: Element | undefined, id: string): void {
+  if (!element) return;
+  const figure = document.createElement('figure'), label = document.createElement('figcaption');
+  Object.assign(figure.style, { display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '4px', margin: '4px' });
+  Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
+  label.textContent = id;
+  element.replaceWith(figure); figure.append(element, label);
+}
 
 export const registry: LibraryCase[] = [
   {
@@ -24,13 +33,13 @@ export const registry: LibraryCase[] = [
       const root = specimen(card, 'COLORS');
       const host = document.createElement('div'); host.className = 'chips sw'; root.append(host);
       chips(host, COLOR_NAMES.map(name => ({ value: name, label: '', color: LIVE[name][0], title: colorLabel(name) })), 'Orange', () => {});
-      COLOR_NAMES.forEach((name, i) => tag(host.children[i], name));
+      const swatches = [...host.children]; swatches.forEach((swatch, i) => { tag(swatch, COLOR_NAMES[i]); caption(swatch, COLOR_NAMES[i]); });
     },
   },
   {
     ...meta, id: 'registry-balls', title: 'Registry · balls', description: `Every ball id with its production thumbnail. ${NOTE}`,
     sources: [{ file: 'src/config/balls.ts', symbol: 'BALL_IDS' }, { file: 'src/data/balls.ts', symbol: 'BALL_ITEMS' }, { file: 'src/render/ball-styles.ts', symbol: 'ballThumb' }],
-    states: [...BALLS], obligations: ['T5: the ball in play and the menu ball are canvas compositions.'], capabilities: 'Production ball thumbnail renderer.', expectations: BALLS.map(member),
+    states: [...BALLS], obligations: ['The ball in play and the menu ball are canvas compositions and not part of this frame.'], capabilities: 'Production ball thumbnail renderer.', expectations: BALLS.map(member),
     async mount({ card }) {
       const [{ BALL_ITEMS }, { BALL_STYLES, ballThumb }, { itemLabel }] = await Promise.all([
         import('../../../src/data/balls'), import('../../../src/render/ball-styles'), import('../../../src/ui/screens/shop'),
@@ -40,7 +49,7 @@ export const registry: LibraryCase[] = [
       for (const ball of BALL_ITEMS) {
         const chip = document.createElement('span'); chip.className = 'chip'; chip.title = itemLabel(ball.id);
         const img = document.createElement('img'); img.width = img.height = 40; img.alt = itemLabel(ball.id); img.src = ballThumb(BALL_STYLES[ball.style]);
-        chip.append(img); tag(chip, ball.id); host.append(chip);
+        chip.append(img); tag(chip, ball.id); host.append(chip); caption(chip, ball.id);
       }
     },
   },
@@ -78,7 +87,7 @@ export const registry: LibraryCase[] = [
   {
     ...meta, id: 'registry-countries', title: 'Registry · countries', description: `The production country select with every flag option. ${NOTE}`,
     sources: [{ file: 'src/data/countries.ts', symbol: 'COUNTRY_FLAGS' }, { file: 'src/ui/screens/profile.ts', symbol: 'renderCountrySelect' }],
-    states: [...COUNTRIES], obligations: ['Country shown beside names in HUD and online lobby is a T4/T5 composition.'], capabilities: 'Native select; platform flag glyphs may differ.', expectations: COUNTRIES.map(member),
+    states: [...COUNTRIES], obligations: ['Country shown beside names in HUD and online lobby is a composition shown by the online and canvas cases.'], capabilities: 'Native select; platform flag glyphs may differ.', expectations: COUNTRIES.map(member),
     async mount({ card }) {
       const [{ renderCountrySelect }, { COUNTRY_FLAGS }] = await Promise.all([import('../../../src/ui/screens/profile'), import('../../../src/data/countries')]);
       const root = specimen(card, 'COUNTRY_FLAGS');

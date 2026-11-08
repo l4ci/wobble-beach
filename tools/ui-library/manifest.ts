@@ -16,7 +16,7 @@ import { chrome } from './cases/chrome';
 export const cases = [...foundations, ...controls, ...registry, ...feedback, ...screens, ...profileCases, ...stats, ...accountAdmin, ...replays, ...online, ...chrome, ...menu, ...canvas];
 export const findCase = (id: string | null) => cases.find(item => item.id === id);
 
-/** This protects only the approved T1 tracer, not exhaustive production source coverage. */
+/** This protects only the original tracer set, not exhaustive production source coverage. */
 export const requiredTracerCases = [
   'chips-basic', 'chips-locked', 'chips-colors', 'help-tip', 'help-tip-upward',
   'settings-default', 'settings-tilt-permission', 'settings-paused-participants', 'canvas-hud',

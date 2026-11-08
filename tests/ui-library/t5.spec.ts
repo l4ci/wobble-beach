@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { REQUIRED_T5 } from './t5-contract';
+import { REQUIRED_CHROME_CASES } from './t5-contract';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
@@ -10,7 +10,8 @@ async function openCase(page: Page, id: string, extra = '') {
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   return preview(page);
 }
-const pristine = '&verify=off';
+/** Pristine previews hold the whole atom case in one frame, so interaction specs find every specimen. */
+const pristine = '&verify=off&view=whole';
 const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
 /** Stable fingerprint of a frame canvas: 32-bit FNV over its pixels. */
 const fingerprint = (frame: FrameLocator, selector: string) => frame.locator(selector).evaluate((canvas: HTMLCanvasElement) => {
@@ -20,8 +21,8 @@ const fingerprint = (frame: FrameLocator, selector: string) => frame.locator(sel
   return { hash, ink };
 });
 
-test('every T5 case renders and every declared state is verified from the frame DOM', async ({ page }) => {
-  for (const [id, states] of Object.entries(REQUIRED_T5)) {
+test('every chrome, online AFK and canvas case renders and every declared state is verified from the frame DOM', async ({ page }) => {
+  for (const [id, states] of Object.entries(REQUIRED_CHROME_CASES)) {
     await openCase(page, id);
     for (const state of states) {
       await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');
@@ -103,7 +104,7 @@ test('navigation leave: stay and leave resolve the pending decision', async ({ p
 });
 
 test('menu button: one real button switches its glyph with the in-match and close classes', async ({ page }) => {
-  const frame = await openCase(page, 'menu-button');
+  const frame = await openCase(page, 'menu-button', '&view=whole');
   await expect(page.locator('#expectations li[data-state="close"]')).toHaveAttribute('data-status', 'pass');
   await expect(frame.locator('#menubtn')).toHaveCount(1);
 });
@@ -115,7 +116,7 @@ test('online AFK: the live region holds words only; the ticking count is silent'
 });
 
 test('canvas: every daytime, season and face is a distinct real render', async ({ page }) => {
-  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', REQUIRED_T5['canvas-daytimes']], ['canvas-seasons', 'data-season', REQUIRED_T5['canvas-seasons']], ['canvas-faces', 'data-face', REQUIRED_T5['canvas-faces']]] as const) {
+  for (const [id, attr, ids] of [['canvas-daytimes', 'data-daytime', REQUIRED_CHROME_CASES['canvas-daytimes']], ['canvas-seasons', 'data-season', REQUIRED_CHROME_CASES['canvas-seasons']], ['canvas-faces', 'data-face', REQUIRED_CHROME_CASES['canvas-faces']]] as const) {
     const frame = await openCase(page, id, pristine);
     const prints = new Map<string, number>();
     for (const member of ids) {
@@ -130,11 +131,11 @@ test('canvas: every daytime, season and face is a distinct real render', async (
 test('canvas: the live HUD states paint distinct frames', async ({ page }) => {
   const frame = await openCase(page, 'canvas-hud-live', pristine);
   const prints = new Set<number>();
-  for (const member of REQUIRED_T5['canvas-hud-live']) prints.add((await fingerprint(frame, `canvas[data-hud="${member}"]`)).hash);
-  expect(prints.size).toBe(REQUIRED_T5['canvas-hud-live'].length);
+  for (const member of REQUIRED_CHROME_CASES['canvas-hud-live']) prints.add((await fingerprint(frame, `canvas[data-hud="${member}"]`)).hash);
+  expect(prints.size).toBe(REQUIRED_CHROME_CASES['canvas-hud-live'].length);
 });
 
-test('the Node-readable case mirror matches the manifest (no drift) once T5 cases are mapped', async ({ page }) => {
+test('the Node-readable case mirror matches the manifest (no drift) once the chrome cases are mapped', async ({ page }) => {
   await openCase(page, 'pause-overview');
   await expect(page.locator('#coverage-summary')).toHaveAttribute('data-drift', '0');
   await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]')).toHaveCount(0);

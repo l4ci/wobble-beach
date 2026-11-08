@@ -4,9 +4,9 @@ import { specimen } from '../scaffold';
 const style = (file: string, selector: string): SourceRef => ({ file: `src/styles/${file}`, symbol: 'production stylesheet', selector });
 const creditsSource: SourceRef = { file: 'src/ui/screens/credits.ts', symbol: 'mountCredits', selector: '.credits' };
 const LATER = {
-  menus: 'T3: menu, mode-select, setup and profile headings, labels and links in their own compositions.',
-  chrome: 'T5: pause, result and tournament titles, toolbar and in-game text on their real backdrops.',
-  accounts: 'T4: account, replay and online links, status text and notices.',
+  menus: 'Class specimen only: the headings, labels and links as they sit in the menu, mode-select, setup and profile compositions are shown by the screen cases.',
+  chrome: 'Class specimen only: pause, result and tournament titles, toolbar and in-game text appear in the chrome cases on their real backdrops.',
+  accounts: 'Class specimen only: account, replay and online links, status text and notices appear in the account, replay and online cases.',
 };
 
 /** The real Credits screen is a contextual live crop (headings, paragraphs, anchors) rather than a copy of its markup. */
@@ -20,7 +20,7 @@ async function creditsCrop(fixture: FixtureContext): Promise<HTMLElement> {
 const html = (root: HTMLElement, markup: string) => { const host = document.createElement('div'); host.innerHTML = markup; root.append(...host.children); };
 
 const foundation = (family: string, rest: Omit<LibraryCase, 'id' | 'group' | 'owners'> & { owners?: readonly string[] }): LibraryCase =>
-  ({ id: `foundation-${family}`, group: 'Foundations', owners: ['global'], ...rest });
+  ({ id: `foundation-${family}`, group: 'Foundations', owners: ['global'], presentation: 'atom', ...rest });
 
 export const foundations: LibraryCase[] = [
   foundation('headings', {
@@ -31,12 +31,12 @@ export const foundations: LibraryCase[] = [
     capabilities: 'Production CSS; DOM only. Class specimens are not the owning compositions.',
     obligations: [LATER.menus, LATER.chrome],
     expectations: [
-      { state: 'page-title', selector: '.ptitle' }, { state: 'display-head', selector: '#library-specimen .head' },
+      { state: 'page-title', selector: '#library-specimen .ptitle' }, { state: 'display-head', selector: '#library-specimen .head' },
       { state: 'section-label', selector: '#library-specimen .label' }, { state: 'credits-live', selector: '#m-credits h3' },
     ],
     async mount(fixture) {
       const root = specimen(fixture.card, 'Wobble Beach');
-      html(root, '<div class="head">Wobble Beach</div><div class="label" data-i18n="menu.setup.game"></div>');
+      html(root, '<div class="ptitle"><span>Wobble Beach</span></div><div class="head">Wobble Beach</div><div class="label" data-i18n="menu.setup.game"></div>');
       await creditsCrop(fixture);
     },
   }),
@@ -46,7 +46,7 @@ export const foundations: LibraryCase[] = [
     sources: [style('controls.css', '.rl'), creditsSource],
     states: ['row-label', 'body-paragraph'],
     capabilities: 'Production CSS and i18n; DOM only.',
-    obligations: [LATER.menus, LATER.accounts, 'T5: canvas text copies of DOM text.'],
+    obligations: [LATER.menus, LATER.accounts, 'Canvas text that copies DOM text is not exercised here.'],
     expectations: [{ state: 'row-label', selector: '#library-specimen .rl' }, { state: 'body-paragraph', selector: '#m-credits p' }],
     async mount(fixture) {
       const root = specimen(fixture.card, 'Text');
@@ -60,7 +60,7 @@ export const foundations: LibraryCase[] = [
     sources: [creditsSource, { file: 'src/i18n/lang/de/screens.ts', symbol: 'screens.credits.tribute' }],
     states: ['external-anchor', 'keyboard-focus'],
     capabilities: 'Native focus (actual focus is asserted by the browser spec); external navigation is blocked by the frame adapter.',
-    obligations: [LATER.accounts, 'T3: share/copy affordances and clipboard success/failure.'],
+    obligations: [LATER.accounts, 'Share and copy affordances and their clipboard outcomes are shown by the replay share cases; clipboard writes stay denied.'],
     expectations: [
       { state: 'external-anchor', selector: '#m-credits a[href]', role: 'link' },
       { state: 'keyboard-focus', selector: '#m-credits a[href]:not([tabindex="-1"])', role: 'link' },
@@ -73,9 +73,9 @@ export const foundations: LibraryCase[] = [
     sources: [style('controls.css', '.actions .primary / .chip / :disabled'), { file: 'src/ui/components/chips.ts', symbol: 'mkChip', selector: '.chip' }],
     states: ['primary', 'chip', 'native-disabled', 'aria-disabled'],
     capabilities: 'Native pointer and keyboard.',
-    obligations: [LATER.menus, LATER.chrome, 'T3: `.locked`/aria-disabled menu buttons in the real menu.'],
+    obligations: [LATER.menus, LATER.chrome, '`.locked` and aria-disabled menu buttons appear in the real menu cases (home-*).'],
     expectations: [
-      { state: 'primary', selector: '.actions button.primary', role: 'button' }, { state: 'chip', selector: '#library-specimen .chip' },
+      { state: 'primary', selector: '.actions button.primary', role: 'button' }, { state: 'chip', selector: '#library-specimen .row .chip:not(:disabled):not([aria-disabled="true"])' },
       { state: 'native-disabled', selector: 'button:disabled' }, { state: 'aria-disabled', selector: 'button[aria-disabled="true"]', absent: 'button[aria-disabled="true"]:disabled' },
     ],
     async mount({ card, emit }) {
@@ -93,11 +93,11 @@ export const foundations: LibraryCase[] = [
   }),
   foundation('tabs', {
     title: 'Tabs · profile tab chips',
-    description: 'The production `.tabs .chip` styling with the profile screen\'s on-toggle. The click toggle is fixture logic; the real tab handlers are exercised by the Profile case (T3).',
+    description: 'The production `.tabs .chip` styling with the profile screen\'s on-toggle. The click toggle is fixture logic; the real tab handlers are exercised by the Profile case.',
     sources: [style('controls.css', '.tabs .chip'), { file: 'src/ui/screens/profile.ts', symbol: 'setProfileTab', selector: '#pf-tabs' }],
     states: ['tab-on', 'tab-off'],
     capabilities: 'Native pointer and keyboard on chips.',
-    obligations: ['T3: Profile Stats/Achievements tabs through the real screen handlers.'],
+    obligations: ['The profile Stats/Achievements tabs run through the real screen handlers in the stats and profile cases.'],
     expectations: [{ state: 'tab-on', selector: '.tabs .chip.on' }, { state: 'tab-off', selector: '.tabs .chip:not(.on)' }],
     async mount({ card }) {
       const { mkChip } = await import('../../../src/ui/components/chips');
@@ -116,7 +116,7 @@ export const foundations: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/app-controls.ts', symbol: 'mountAppControls', selector: '#settings-button svg' }, style('toast.css', '.ic')],
     states: ['settings-cog', 'emoji-icon'],
     capabilities: 'Production factory; DOM only.',
-    obligations: ['T3: keyboard and avatar icons in input selection.', 'T5: logo ball, touch-control and tilt HUD icons.'],
+    obligations: ['Keyboard and avatar icons in input selection appear in the setup and settings cases.', 'The logo ball, touch-control and tilt HUD icons appear in the chrome cases.'],
     expectations: [{ state: 'settings-cog', selector: '#settings-button svg' }, { state: 'emoji-icon', selector: '#library-specimen .ic' }],
     async mount(fixture) {
       const [{ mountAppControls }, { settingsFixture }] = await Promise.all([import('../../../src/ui/components/app-controls'), import('../fixtures')]);
@@ -131,7 +131,7 @@ export const foundations: LibraryCase[] = [
     sources: [style('controls.css', '#menu input / .prow input / .tilt-sensitivity input[type=range]'), { file: 'src/ui/components/tilt-sensitivity.ts', symbol: 'mountTiltSensitivity' }],
     states: ['text-field', 'range-field', 'disabled-field'],
     capabilities: 'Native input behavior.',
-    obligations: ['T3: name/country/device fields in setup and profile.', 'T4: email and room-code fields with native validation.'],
+    obligations: ['Name, country and device fields appear in the setup and profile cases.', 'Email and room-code fields with native validation appear in the account and online cases.'],
     expectations: [
       { state: 'text-field', selector: '#library-specimen .prow input' }, { state: 'range-field', selector: '#library-specimen input[type="range"]' },
       { state: 'disabled-field', selector: '#library-specimen input:disabled' },
@@ -149,7 +149,7 @@ export const foundations: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip.on / .chips.locked' }],
     states: ['selected', 'unselected', 'locked-group'],
     capabilities: 'Native pointer and keyboard.',
-    obligations: ['T3: colour, ball, country and device selectors from their registries.'],
+    obligations: ['Colour, ball, country and device selectors from their registries appear in the registry cases.'],
     expectations: [
       { state: 'selected', selector: '.chip.on' }, { state: 'unselected', selector: '.chip:not(.on)' }, { state: 'locked-group', selector: '.chips.locked' },
     ],
@@ -171,7 +171,7 @@ export const foundations: LibraryCase[] = [
     sources: [style('base.css', '.cv / .actions'), style('controls.css', '.row / .chips')],
     states: ['row', 'actions-bar', 'wrapping-row'],
     capabilities: 'Production CSS at the selected viewport.',
-    obligations: [LATER.menus, LATER.chrome, 'T3/T5: scrolling cards, safe areas and landscape compositions.'],
+    obligations: [LATER.menus, LATER.chrome, 'Scrolling cards, safe areas and landscape compositions are visible in the screen cases at the selected viewport.'],
     expectations: [{ state: 'row', selector: '#library-specimen .row' }, { state: 'actions-bar', selector: '#library-specimen .actions' }, { state: 'wrapping-row', selector: '#library-specimen .chips.wrap' }],
     async mount({ card }) {
       const { mkChip } = await import('../../../src/ui/components/chips');
@@ -187,7 +187,7 @@ export const foundations: LibraryCase[] = [
     sources: [style('motion.css', '@media (prefers-reduced-motion: reduce)'), style('controls.css', '.chip:active transition')],
     states: ['animated', 'reduced-motion'],
     capabilities: 'Actual browser media query; no changed motion rules.',
-    obligations: [LATER.menus, 'T5: canvas motion, toast queues and deterministic captures.'],
+    obligations: [LATER.menus, 'Canvas motion and toast queues are not exercised here; the canvas cases draw settled frames.'],
     expectations: [{ state: 'animated', selector: '#library-specimen .chip' }, { state: 'reduced-motion', selector: 'html[data-motion]' }],
     async mount({ card }) {
       const { mkChip } = await import('../../../src/ui/components/chips');

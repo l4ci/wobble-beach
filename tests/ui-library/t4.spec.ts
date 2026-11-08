@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { REQUIRED_T4 } from './t4-contract';
+import { REQUIRED_ACCOUNT_CASES } from './t4-contract';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
@@ -13,8 +13,8 @@ async function openCase(page: Page, id: string, extra = '') {
 const pristine = '&verify=off';
 const event = (page: Page, text: string | RegExp) => expect(page.locator('#events li', { hasText: text }).first()).toBeVisible();
 
-test('every T4 case renders and every declared state is verified from the frame DOM', async ({ page }) => {
-  for (const [id, states] of Object.entries(REQUIRED_T4)) {
+test('every account, admin, replay and online case renders and every declared state is verified from the frame DOM', async ({ page }) => {
+  for (const [id, states] of Object.entries(REQUIRED_ACCOUNT_CASES)) {
     await openCase(page, id);
     for (const state of states) {
       await expect(page.locator(`#expectations li[data-state="${state}"]`), `${id}/${state}`).toHaveAttribute('data-status', 'pass');

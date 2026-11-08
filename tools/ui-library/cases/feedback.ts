@@ -1,34 +1,41 @@
 import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
-import { click, fastConfirm } from '../acts';
+import { click, fastConfirm, until } from '../acts';
 
 export const feedback: LibraryCase[] = [
   {
-    id: 'feedback-toast', title: 'Toast · text and achievement queue', group: 'Feedback',
+    id: 'feedback-toast', presentation: 'atom', title: 'Toast · text and achievement queue', group: 'Feedback',
     description: 'Real toast() writing into the production #toast element, including its queue and the achievement variant.',
     sources: [{ file: 'src/ui/components/toast.ts', symbol: 'toast', selector: '#toast / .achtoast' }, { file: 'src/styles/toast.css', symbol: 'production stylesheet', selector: '#toast' }],
     owners: ['global'], states: ['text-toast', 'achievement-toast'],
     capabilities: 'Production timers (2.8 s visible); no sound.',
-    obligations: ['T5: toast and achievement queues over real screens, purist suppression, award presenter.'],
-    expectations: [{ state: 'text-toast', selector: '#toast' }, { state: 'achievement-toast', selector: '#toast' }],
+    obligations: ['Toast and achievement queues over real screens, purist suppression and the award presenter are not exercised here.'],
+    expectations: [
+      { state: 'text-toast', selector: '#toast.show:not(.achtoast)', text: 'Wobble Beach', also: '#library-specimen button[data-toast="text"]', act: () => click('button[data-toast="text"]') },
+      { state: 'achievement-toast', selector: '#toast.show.achtoast .tt', text: 'Achievement', also: '#library-specimen button[data-toast="achievement"]', act: async () => { click('button[data-toast="achievement"]'); await until('#toast.show.achtoast'); } },
+    ],
     async mount({ card }) {
       const { toast } = await import('../../../src/ui/components/toast');
       const root = specimen(card, 'toast()');
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
-      for (const [label, msg] of [['Show toast', 'Wobble Beach'], ['Show achievement toast', { ic: '🏆', title: 'Achievement', sub: 'Fixture' }]] as const) {
-        const button = document.createElement('button'); button.className = 'chip'; button.textContent = label;
+      for (const [kind, label, msg] of [['text', 'Show toast', 'Wobble Beach'], ['achievement', 'Show achievement toast', { ic: '🏆', title: 'Achievement', sub: 'Fixture' }]] as const) {
+        const button = document.createElement('button'); button.className = 'chip'; button.textContent = label; button.dataset.toast = kind;
         button.addEventListener('click', () => toast(msg)); row.append(button);
       }
     },
   },
   {
-    id: 'feedback-confirm', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
+    id: 'feedback-confirm', presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
     description: 'Real setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
     sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-delgrp' }],
     owners: ['m-profile', 'm-replays'], states: ['idle', 'armed-countdown', 'confirm-ready'],
     capabilities: 'Production five second timer; the confirmed action only emits a fixture event.',
-    obligations: ['T3: profile deletion in the real Profile screen.', 'T4: replay deletion confirmation.'],
-    expectations: [{ state: 'idle', selector: '#fb-delete', absent: '#fb-delete[hidden]' }],
+    obligations: ['Profile deletion in the real Profile screen is shown by profile-delete-confirm.', 'Replay deletion confirmation is shown by replays-list.'],
+    expectations: [
+      { state: 'idle', selector: '#fb-delete', absent: '#fb-delete[hidden]' },
+      { state: 'armed-countdown', selector: '#fb-delete-go:disabled:not([hidden])', act: () => click('#fb-delete'), also: '#fb-delete-cancel' },
+      { state: 'confirm-ready', selector: '#fb-delete-go:not(:disabled):not([hidden])', act: async () => { click('#fb-delete-cancel'); await fastConfirm('#fb-delete'); } },
+    ],
     async mount({ card, emit }) {
       const { setupConfirm } = await import('../../../src/ui/components/confirm');
       const root = specimen(card, 'setupConfirm()');
@@ -39,7 +46,7 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
-    id: 'feedback-danger-link', title: 'Danger link · expandable confirmation box', group: 'Feedback',
+    id: 'feedback-danger-link', presentation: 'atom', title: 'Danger link · expandable confirmation box', group: 'Feedback',
     description: 'Real dangerLink() markup wired with setupConfirm({ box }): the red text link expands to one sentence plus Cancel and the disabled final button; the final button turns active after the countdown, Cancel collapses the box and returns focus to the link.',
     sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm', selector: '.dz / .dzbox' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-del-box' }, { file: 'src/ui/screens/account.ts', symbol: 'account-del', selector: '#account-del-box' }],
     owners: ['m-profile'], states: ['link', 'box-open', 'final-ready', 'cancelled'],

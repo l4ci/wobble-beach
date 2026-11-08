@@ -30,7 +30,7 @@ async function mountReplays(fixture: Parameters<LibraryCase['mount']>[0], option
 const sources = [src('replays.ts', 'mountReplays / replayList', '#replays-list'), { file: 'src/storage/replay-codec.ts', symbol: 'ReplayVerdict' }];
 const listCase = (id: string, title: string, description: string, options: ServiceOptions, states: string[], expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources, owners: ['m-replays'], states, expectations,
-  obligations: ['T4: account-synced replay lists and server-side sharing are not exercised.', ...obligations],
+  obligations: ['Account-synced replay lists and server-side sharing are not exercised.', ...obligations],
   capabilities: 'Real replays factory; no network, clipboard or download.', mount: fixture => mountReplays(fixture, options),
 });
 const flag = (patch: { refused?: boolean; offline?: boolean }) => (): void => { Object.assign(cur().flags, patch); cur().render(); };
@@ -68,7 +68,7 @@ const viewerCase: LibraryCase = {
   description: `Real viewer controls over a controlled playback view: timeline pointer and keyboard seek, point marks, play/pause and loading. ${NOTE}`,
   sources: [src('replay-viewer.ts', 'mountReplayViewer', '#m-replay-viewer')], owners: ['m-replay-viewer'],
   states: ['paused', 'playing', 'loading', 'seeked', 'marks'],
-  obligations: ['T5: the replayed canvas scene behind the controls.', 'A real re-simulation seek is covered by the existing replay-viewer visual spec, not by this view fixture.'],
+  obligations: ['The replayed canvas scene behind the controls is not part of this frame.', 'A real re-simulation seek is covered by the existing replay-viewer visual spec, not by this view fixture.'],
   capabilities: 'Real viewer factory; playback port updates tick locally.',
   expectations: [
     { state: 'paused', selector: '#replay-toggle[aria-pressed="false"]' },

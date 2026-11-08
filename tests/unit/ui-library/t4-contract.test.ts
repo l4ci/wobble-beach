@@ -3,7 +3,7 @@ import { discover } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
 import { caseDecls, obligations } from '../../../tools/ui-library/obligations';
-import { REQUIRED_T4, T4_DOMAIN_PREFIXES } from '../../ui-library/t4-contract';
+import { REQUIRED_ACCOUNT_CASES, STATUS_DOMAIN_PREFIXES } from '../../ui-library/t4-contract';
 
 const owners = [
   'src/ui/screens/account.ts', 'src/ui/screens/admin.ts', 'src/ui/screens/replays.ts', 'src/ui/screens/replay-viewer.ts',
@@ -14,7 +14,7 @@ const candidates = discover(process.cwd(), scanCandidates);
 const report = evaluateCoverage({ candidates, obligations, cases: caseDecls });
 const statesOf = (id: string) => caseDecls.find(c => c.id === id)?.states ?? [];
 
-describe('T4 scanner reads status domains declared as interface properties', () => {
+describe('Scanner reads status domains declared as interface properties', () => {
   const file = 'src/ui/demo.ts';
   it('lists string-literal union properties of exported interfaces and ignores null and non-literal members', () => {
     const text = `export interface V { readonly status: 'idle' | 'busy'; role: 'host' | 'guest' | null; id: string; mixed: 'a' | number; one: 'x' }`;
@@ -24,12 +24,12 @@ describe('T4 scanner reads status domains declared as interface properties', () 
   });
 });
 
-describe('T4 owners and status domains are mapped with no open static gap', () => {
+describe('Account owners and status domains are mapped with no open static gap', () => {
   it.each(owners)('%s is scanned and has no open static gap', owner => {
     expect(candidates.some(c => c.file === owner), 'owner produces candidates').toBe(true);
     expect(report.gaps.filter(g => g.key.startsWith(`${owner}#`)).map(g => `${g.kind} ${g.key}`)).toEqual([]);
   });
-  it.each(T4_DOMAIN_PREFIXES)('domain %s is discovered and fully mapped', prefix => {
+  it.each(STATUS_DOMAIN_PREFIXES)('domain %s is discovered and fully mapped', prefix => {
     const members = candidates.filter(c => c.key.includes(`#${prefix}`));
     expect(members.length, 'domain members are scanned').toBeGreaterThan(0);
     expect(report.gaps.filter(g => g.key.includes(`#${prefix}`)).map(g => `${g.kind} ${g.key}`)).toEqual([]);
@@ -39,8 +39,8 @@ describe('T4 owners and status domains are mapped with no open static gap', () =
   });
 });
 
-describe('T4 declares the named states', () => {
-  it.each(Object.entries(REQUIRED_T4))('%s', (id, required) => {
+describe('Account cases declare the named states', () => {
+  it.each(Object.entries(REQUIRED_ACCOUNT_CASES))('%s', (id, required) => {
     expect(caseDecls.find(c => c.id === id), `case ${id} is declared`).toBeDefined();
     expect(statesOf(id)).toEqual(expect.arrayContaining([...required]));
   });

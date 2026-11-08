@@ -3,10 +3,14 @@ import 'virtual:ui-library-fonts.css';
 import { mountScaffold } from './scaffold';
 import { isolateFixture } from './isolation';
 import { verifyExpectations } from './verify';
+import { contentHeight, installSheet, isolateState } from './sheet';
 import type { FixtureEvent, FrameMessage, StateVerification } from './types';
 
 const params = new URLSearchParams(location.search);
 const generation = params.get('generation') ?? '';
+/** `sheet=white` renders an atom alone on a white sheet; `state` limits the frame to one declared state of it. */
+const whiteSheet = params.get('sheet') === 'white';
+const cellState = params.get('state');
 function send(message: FrameMessage): void { parent.postMessage(message, location.origin); }
 const emit = (event: FixtureEvent) => send({ channel: 'wb-ui-library', generation, type: 'event', event });
 const failure = (error: unknown) => send({ channel: 'wb-ui-library', generation, type: 'error', error: String(error) });
@@ -16,6 +20,7 @@ isolateFixture(emit);
 
 async function mount(): Promise<void> {
   const card = mountScaffold();
+  if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
   const [{ setLang }, { applyI18n }, { findCase }] = await Promise.all([
     import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'),
@@ -26,7 +31,7 @@ async function mount(): Promise<void> {
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);
   // Canvas-only fonts are not necessarily requested by document.fonts.ready, so load explicitly.
   await Promise.all([document.fonts.load('16px Fredoka'), document.fonts.load('32px "Luckiest Guy"')]);
-  if (selected.group !== 'Canvas') {
+  if (selected.group !== 'Canvas' && !whiteSheet) {
     const [{ drawBackground, createSandTexture }, { resize, view }, { seededRng }] = await Promise.all([
       import('../../src/render/background'), import('../../src/render/view'), import('../../src/sim/rng'),
     ]);
@@ -53,13 +58,18 @@ async function mount(): Promise<void> {
   // Each declared state is read back from the rendered DOM; a state without an expectation is reported, never passed.
   // `verify=off` keeps the pristine preview for spec-driven interaction (acts would otherwise change its state first).
   const verification: StateVerification[] = [];
-  for (const state of params.get('verify') === 'off' ? [] : selected.states) {
+  const checked = cellState ? [cellState] : selected.states;
+  for (const state of params.get('verify') === 'off' ? [] : checked) {
     const own = (selected.expectations ?? []).filter(item => item.state === state);
     if (!own.length) { verification.push({ state, status: 'no-expectation', failures: [] }); continue; }
     for (const item of own) await item.act?.();
     const failures = verifyExpectations(document, own);
     verification.push({ state, status: failures.length ? 'fail' : 'pass', failures });
   }
-  send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility, verification });
+  // A state cell keeps only the elements its expectations read, so exactly that state shows.
+  if (whiteSheet && cellState) isolateState(document, (selected.expectations ?? []).filter(item => item.state === cellState));
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  const height = contentHeight();
+  send({ channel: 'wb-ui-library', generation, type: 'rendered', facts, accessibility, verification, height });
 }
 void mount().catch(failure);

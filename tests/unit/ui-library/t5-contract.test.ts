@@ -3,7 +3,7 @@ import { discover } from '../../../tools/ui-library/discover';
 import { evaluateCoverage } from '../../../tools/ui-library/reconcile';
 import { scanCandidates } from '../../../tools/ui-library/scan';
 import { caseDecls, obligations } from '../../../tools/ui-library/obligations';
-import { DAYTIME_IDS, FACE_KINDS, REQUIRED_T5, SEASON_IDS, T5_OWNERS } from '../../ui-library/t5-contract';
+import { DAYTIME_IDS, FACE_KINDS, REQUIRED_CHROME_CASES, SEASON_IDS, CHROME_OWNERS } from '../../ui-library/t5-contract';
 import { DAYTIMES } from '../../../src/data/daytime';
 
 const candidates = discover(process.cwd(), scanCandidates);
@@ -11,7 +11,7 @@ const report = evaluateCoverage({ candidates, obligations, cases: caseDecls });
 const statesOf = (id: string) => caseDecls.find(c => c.id === id)?.states ?? [];
 const exclusionOf = (key: string) => obligations.find(o => o.key === key)?.exclusion;
 
-describe('T5 scanner reads markup in plain string literals', () => {
+describe('Scanner reads markup in plain string literals', () => {
   it('finds the controls of an innerHTML string, not only of a template literal', () => {
     const text = `const d = document.createElement('dialog'); d.innerHTML = '<button id="a-stay"></button><p>x</p>';`;
     expect(scanCandidates('src/ui/demo.ts', text).map(c => c.key)).toEqual(['src/ui/demo.ts#control:button#a-stay']);
@@ -23,8 +23,8 @@ describe('T5 scanner reads markup in plain string literals', () => {
   });
 });
 
-describe('T5 owners are scanned and mapped with no open static gap', () => {
-  it.each(T5_OWNERS)('%s', owner => {
+describe('Chrome owners are scanned and mapped with no open static gap', () => {
+  it.each(CHROME_OWNERS)('%s', owner => {
     expect(candidates.some(c => c.file === owner), 'owner produces candidates').toBe(true);
     expect(report.gaps.filter(g => g.key.startsWith(`${owner}#`)).map(g => `${g.kind} ${g.key}`)).toEqual([]);
   });
@@ -33,14 +33,14 @@ describe('T5 owners are scanned and mapped with no open static gap', () => {
   });
 });
 
-describe('T5 declares the named states', () => {
-  it.each(Object.entries(REQUIRED_T5))('%s', (id, required) => {
+describe('Chrome cases declare the named states', () => {
+  it.each(Object.entries(REQUIRED_CHROME_CASES))('%s', (id, required) => {
     expect(caseDecls.find(c => c.id === id), `case ${id} is declared`).toBeDefined();
     expect(statesOf(id)).toEqual(expect.arrayContaining([...required]));
   });
 });
 
-describe('T5 replaces the canvas-only exclusions with real canvas cases', () => {
+describe('Canvas cases replace the canvas-only exclusions with real canvas cases', () => {
   it('lists every daytime, season and face as a state of a canvas case', () => {
     expect([...DAYTIME_IDS]).toEqual([...DAYTIMES]);
     for (const d of DAYTIME_IDS) expect(exclusionOf(`src/data/daytime.ts#state:Daytime.${d}`), d).toBeUndefined();

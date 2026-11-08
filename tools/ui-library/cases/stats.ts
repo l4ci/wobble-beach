@@ -22,7 +22,7 @@ const reopen = (from: StatsFrom, tab: StatsTab) => (): void => handle!.show(from
 export const stats: LibraryCase[] = [
   {
     ...meta, id: 'stats-stats', title: 'Stats · statistics tab', description: `Statistics grid with the tab row and the Close button. ${NOTE}`,
-    states: ['stats', 'tabs-visible'], obligations: ['T3 follow-up: the opener (main-menu trophy, profile stats button) is shown by home-profile and profile-settings.'], expectations: [
+    states: ['stats', 'tabs-visible'], obligations: ['The opener (main-menu trophy, profile stats button) is shown by home-profile and profile-settings.'], expectations: [
       { state: 'stats', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])' },
       { state: 'tabs-visible', selector: '#st-tabs:not([hidden]) button[data-tab="stats"].on' },
       { state: 'tabs-visible', selector: '#st-tabs #st-tab-ach:not(.on)' },

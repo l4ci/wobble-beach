@@ -9,7 +9,7 @@ const src = (file: string, symbol: string, selector?: string): SourceRef => ({ f
 const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'View fixture: the real profile screen shows its Konto tab for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
 const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/context.ts', symbol: 'AccountView / AccountSaveView' }];
-const kontoObligations = ['T4: signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.'];
+const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.'];
 
 interface KontoOptions extends ServiceOptions { /** Open the backup list after mounting, as a click on its status link does. */ backups?: boolean }
 
@@ -133,7 +133,7 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
 const adminCase = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[]): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: adminSources, owners: ['m-admin'], states, expectations,
-  obligations: ['T4: the server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
+  obligations: ['The server-side role check and aggregate query are not exercised; role loss is shown as the denied view.'],
   capabilities: 'Real admin factory with fixture aggregates; no network.', mount: fixture => mountAdminScreen(fixture, {}),
 });
 const adminCases: LibraryCase[] = [

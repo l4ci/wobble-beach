@@ -2,7 +2,13 @@ import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 
 const chipsSource = [{ file: 'src/ui/components/chips.ts', symbol: 'chips', selector: '.chip' }];
-const chipMeta = { group: 'Controls', sources: chipsSource, owners: ['m-settings', 'm-step2', 'm-profile'], capabilities: 'Native browser keyboard/pointer; no simulated device facts.' } as const;
+const tipButton = (): HTMLButtonElement => document.querySelector('.helpbtn') as HTMLButtonElement;
+/** Escape closes an open tip (sticky or hover) through the production handler; mouseleave covers the hover-only case. */
+function closeTip(): void {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  tipButton().dispatchEvent(new MouseEvent('mouseleave'));
+}
+const chipMeta = { group: 'Controls', presentation: 'atom', sources: chipsSource, owners: ['m-settings', 'm-step2', 'm-profile'], capabilities: 'Native browser keyboard/pointer; no simulated device facts.' } as const;
 export const controls: LibraryCase[] = [
   {
     ...chipMeta, id: 'chips-basic', title: 'Chips · selected / disabled / keyboard',
@@ -31,6 +37,7 @@ export const controls: LibraryCase[] = [
   },
   {
     ...chipMeta, id: 'chips-locked', title: 'Chips · locked', states: ['locked', 'selected'],
+    expectations: [{ state: 'locked', selector: '.chips.locked' }, { state: 'selected', selector: '.chips.locked .chip.on' }],
     description: 'Current .chips.locked styling blocks pointer events. It does not set native disabled; keyboard behavior is intentionally left visible for later review.',
     async mount({ card, emit }) {
       const { chips } = await import('../../../src/ui/components/chips');
@@ -44,6 +51,9 @@ export const controls: LibraryCase[] = [
   {
     ...chipMeta, id: 'chips-colors', title: 'Chips · colors / random', states: ['color', 'random', 'native-disabled'],
     sources: [...chipsSource, { file: 'src/ui/components/color-options.ts', symbol: 'colorOptions', selector: '.sw .chip.rnd' }],
+    expectations: [
+      { state: 'color', selector: '.sw .chip:not(.rnd):not(:disabled)' }, { state: 'random', selector: '.sw .chip.rnd.on' }, { state: 'native-disabled', selector: '.sw button:disabled' },
+    ],
     description: 'Production colorOptions() enumerates the current COLORS registry, including random and the already-taken blue option.',
     async mount(fixture) {
       const [{ chips }, { colorOptions }, { COLORS }] = await Promise.all([
@@ -57,12 +67,19 @@ export const controls: LibraryCase[] = [
     },
   },
   ...(['help-tip', 'help-tip-upward'] as const).map((id): LibraryCase => ({
-    id, group: 'Controls', title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
+    id, group: 'Controls', presentation: 'atom', cellHeight: id === 'help-tip-upward' ? 300 : undefined, title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
     description: 'Real mountHelpTip() in the production .row.tipped context. Use pointer hover, button click or Enter, outside click and Escape. Upward placement follows actual viewport geometry.',
     sources: [{ file: 'src/ui/components/help-tip.ts', symbol: 'mountHelpTip', selector: '.helpbtn / .helppanel' }],
     owners: ['m-settings'], states: id === 'help-tip' ? ['closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'] : ['upward'],
-    // Only the mount-time state is checked here; pointer/keyboard states stay unverified until a spec drives them.
-    expectations: id === 'help-tip' ? [{ state: 'closed', selector: '[role="tooltip"][hidden]' }] : undefined,
+    // Pointer and keyboard states are driven with the same DOM events the browser raises, from a closed tip.
+    expectations: id === 'help-tip' ? [
+      { state: 'closed', selector: '[role="tooltip"][hidden]', also: '.helpbtn', act: closeTip },
+      { state: 'hover', selector: '[role="tooltip"]:not([hidden])', also: '.helpbtn', act: () => { closeTip(); tipButton().dispatchEvent(new MouseEvent('mouseenter')); } },
+      { state: 'sticky', selector: '[role="tooltip"]:not([hidden])', also: '.helpbtn[aria-expanded="true"]', act: () => { closeTip(); tipButton().click(); tipButton().dispatchEvent(new MouseEvent('mouseleave')); } },
+      { state: 'outside-click', selector: '[role="tooltip"][hidden]', also: '.helpbtn', act: () => { closeTip(); tipButton().click(); document.body.click(); } },
+      { state: 'keyboard-activate', selector: '.helpbtn[aria-expanded="true"]', focused: true, also: '[role="tooltip"]', act: () => { closeTip(); tipButton().focus(); tipButton().click(); } },
+      { state: 'escape', selector: '.helpbtn[aria-expanded="false"]', focused: true, act: () => { closeTip(); tipButton().focus(); tipButton().click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); } },
+    ] : [{ state: 'upward', selector: '[role="tooltip"].up:not([hidden])', also: '.helpbtn', act: () => { closeTip(); tipButton().click(); } }],
     capabilities: 'Actual browser pointer and keyboard; upward host is positioned near the viewport bottom by the specimen.',
     async mount({ card }) {
       const { mountHelpTip } = await import('../../../src/ui/components/help-tip');

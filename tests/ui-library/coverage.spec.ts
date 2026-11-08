@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 const route = '/tools/ui-library/index.html';
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
-async function openCase(page: Page, id: string) {
-  await page.goto(`${route}?case=${id}`);
+/** Atoms default to a grid of state frames; interaction specs use the whole case in one frame (`view=whole`). */
+async function openCase(page: Page, id: string, extra = '') {
+  await page.goto(`${route}?case=${id}&view=whole${extra}`);
   await expect(page.locator('#preview-state')).toHaveText('Rendered');
   return preview(page);
 }
@@ -25,7 +26,7 @@ test('coverage summary keeps discovered, declared, rendered and verified apart a
   const first = page.locator('#coverage-gaps li').first();
   await expect(first).toHaveAttribute('data-kind', /^(unmapped-candidate|unrendered|unverified|missing-state)$/);
   await expect(first.locator('a')).toHaveAttribute('href', /\/(src|index\.html)/);
-  // Static mapping is complete after T5; the runtime gaps of a single visit are cases that did not render yet.
+  // Static mapping is complete; the runtime gaps of a single visit are cases that did not render yet.
   await expect(page.locator('#coverage-gaps li[data-kind="unmapped-candidate"]')).toHaveCount(0);
   await expect(page.locator('#coverage-gaps li[data-kind="unrendered"]').first()).toContainText('#');
 });
@@ -76,14 +77,14 @@ test('every foundation family case is browsable, source-linked and lists its map
     for (const state of await page.locator('#variants li').evaluateAll(list => list.map(li => (li as HTMLElement).dataset.state!))) {
       expect(states, `${family} lists ${state}`).toContain(state);
     }
-    // Contextual one-offs owned by T3-T5 are recorded as obligations, never rendered as a fake copy.
+    // Contextual one-offs owned by other cases are recorded as obligations, never rendered as a fake copy.
     await expect(page.locator('#obligations'), family).toBeAttached();
   }
 });
 
 test('foundations render current production styles: headings, text, links', async ({ page }) => {
   let frame = await openCase(page, 'foundation-headings');
-  for (const selector of ['.head', '.ptitle', '.label']) await expect(frame.locator(selector).first()).toBeVisible();
+  for (const selector of ['.head', '#library-specimen .ptitle', '.label']) await expect(frame.locator(selector).first()).toBeVisible();
   const heading = await frame.locator('.head').first().evaluate(node => getComputedStyle(node).textShadow);
   expect(heading).not.toBe('none');
   frame = await openCase(page, 'foundation-text');
@@ -93,7 +94,8 @@ test('foundations render current production styles: headings, text, links', asyn
   await expect(link).toHaveAttribute('href', /.+/);
   await link.focus();
   await expect(link).toBeFocused();
-  await expect(page.locator('#obligations')).toContainText('T3');
+  await expect(page.locator('#obligations')).toContainText('replay share cases');
+  await expect(page.locator('body')).not.toContainText(/\bT[1-7]\b/);
 });
 
 test('foundation buttons: native disabled versus aria-disabled behave differently', async ({ page }) => {
@@ -138,12 +140,12 @@ test('foundation motion case honours reduced motion and exposes both modes', asy
 });
 
 test('feedback: toast queue and destructive confirmation use production helpers', async ({ page }) => {
-  let frame = await openCase(page, 'feedback-toast');
+  let frame = await openCase(page, 'feedback-toast', '&verify=off');
   await frame.getByRole('button', { name: 'Show toast' }).click();
   await expect(frame.locator('#toast.show')).toBeVisible();
   await frame.getByRole('button', { name: 'Show achievement toast' }).click();
   await expect(frame.locator('#toast')).toHaveClass(/\bachtoast\b/, { timeout: 6000 });
-  frame = await openCase(page, 'feedback-confirm');
+  frame = await openCase(page, 'feedback-confirm', '&verify=off');
   await frame.locator('#fb-delete').click();
   await expect(frame.locator('#fb-delete-go')).toBeDisabled();
   await expect(frame.locator('#fb-delete-cancel')).toBeVisible();

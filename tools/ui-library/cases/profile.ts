@@ -17,7 +17,7 @@ async function mountProfileScreen(fixture: FixtureContext, tab: 'settings' | 'ac
 }
 const profileMeta = { group: 'Screens', owners: ['m-profile'], capabilities: 'Real profile factory, chips, tabs and confirm helper; the profile lives in the fixture session.' } as const;
 const profileSources = [src('profile.ts', 'mountProfile / setProfileTab', '#m-profile [data-sec]'), { file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm' }];
-const profileObligations = ['T3 follow-up: setup/tournament/paused origins of the profile screen and the floating profile widget.'];
+const profileObligations = ['The setup, tournament and paused origins of the profile screen and the floating profile widget are not shown here.'];
 
 /** Runs the five-second delete countdown fast, so `ready` is reached without a five second load. */
 const fastCountdown = (): Promise<void> => fastConfirm('#pf-del');
@@ -75,7 +75,7 @@ const firstLocked = '#inv-grid .inv-tile:has(.inv-lock) .inv-main';
 const wardrobe: LibraryCase[] = [
   {
     ...invMeta, id: 'wardrobe-owned', title: 'Wardrobe · owned and equipped', description: `Head-top category with an equipped cap, an owned headband and locked parts; the back button sits above the grid (PR484). ${NOTE}`,
-    states: ['owned', 'equipped', 'back-above-grid'], obligations: ['T5: the menu figure and camera the wardrobe drives are not part of this frame.', 'Final PR484 layout must be re-checked at T6.'],
+    states: ['owned', 'equipped', 'back-above-grid'], obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
       { state: 'back-above-grid', selector: '#m-inventory > #inv-back.back.btn', absent: '#m-inventory .actions' },
@@ -85,7 +85,7 @@ const wardrobe: LibraryCase[] = [
   {
     ...invMeta, id: 'wardrobe-preview-purchase', title: 'Wardrobe · preview, buy bar, cancel', description: `Locked tile previews on the figure and opens the buy bar; affordable versus unaffordable price; cancel returns focus to the tile (PR484). ${NOTE}`,
     states: ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
-    obligations: ['T5: the preview itself appears on the menu figure outside this frame.', 'Final PR484/PR486 gold and focus behaviour must be re-checked at T6.'],
+    obligations: ['The preview itself appears on the menu figure outside this frame.', 'The PR484/PR486 gold and focus behaviour is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
       { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
@@ -103,13 +103,13 @@ const wardrobe: LibraryCase[] = [
   },
   {
     ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One category chip per item slot plus balls. ${NOTE}`,
-    states: ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['T3 follow-up: per-category grids with every registry item (see registry-items).'],
+    states: ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: (['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
   {
     ...invMeta, id: 'wardrobe-colors', title: 'Wardrobe · colour tiers', description: `Colour category: the five free colours are owned from the start, every other colour is a locked tile with its gold price (COLOR_PRICES). ${NOTE}`,
-    states: COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)), obligations: ['T5: the menu figure repainted in the previewed colour is outside this frame.'],
+    states: COLOR_NAMES.map(name => (FREE_COLORS.includes(name) ? `free:${name}` : `price:${name}`)), obligations: ['The menu figure repainted in the previewed colour is outside this frame.'],
     expectations: COLOR_NAMES.map((name): StateExpectation => FREE_COLORS.includes(name)
       ? { state: `free:${name}`, selector: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"]`, absent: `#inv-grid .inv-tile:not(.locked) .inv-main[data-part="${name}"] .inv-lock` }
       : { state: `price:${name}`, selector: `#inv-grid .inv-tile.locked .inv-main[data-part="${name}"] .inv-lock`, text: `🔒 ${COLOR_PRICES[name]}` }),
