@@ -30,7 +30,9 @@ export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', prim
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
 export type InventoryCategory = ItemSlot | 'ball' | 'color';
-const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
+export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
+  { slot: 'color', ic: '🎨' },
+  { slot: 'ball', ic: '🏐' },
   { slot: 'headShape', ic: '🥚' },
   { slot: 'hair', ic: '💇' },
   { slot: 'head-top', ic: '🧢' },
@@ -39,8 +41,6 @@ const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'mouth', ic: '👄' },
   { slot: 'neck', ic: '🌺' },
   { slot: 'body', ic: '🥋' },
-  { slot: 'ball', ic: '🏐' },
-  { slot: 'color', ic: '🎨' },
 ];
 
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */

@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountInventory, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { mountInventory, SLOTS, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
@@ -17,6 +17,12 @@ describe('Vorschau', () => {
     expect(tapTarget(t)).toEqual({ kind: 'clear' });
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'clear' });
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:gelb'))).toEqual({ kind: 'locked', id: 'cap:gelb', price: 90 });
+  });
+});
+
+describe('category order', () => {
+  it('lists Color, Ball, Head shape, Hair, Head top, Eyes, Eye line, Mouth, Neck, Body', () => {
+    expect(SLOTS.map(c => c.slot)).toEqual(['color', 'ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']);
   });
 });
 
