@@ -31,7 +31,7 @@ export function createDiagnostics(channel: Channel, now: () => number, match = 0
     receive(msg: NetMsg) {
       if (!active) return;
       if ((msg.t === 'netPing' || msg.t === 'netPong') && (msg.match ?? 0) !== match) return;
-      if (msg.t === 'netPing' && Number.isSafeInteger(msg.n) && msg.n > 0) channel.send({ t: 'netPong', n: msg.n, match });
+      if (msg.t === 'netPing' && msg.n > 0) channel.send({ t: 'netPong', n: msg.n, match });
       if (msg.t !== 'netPong') return;
       const sent = pending.get(msg.n); if (sent === undefined) return;
       pending.delete(msg.n);
