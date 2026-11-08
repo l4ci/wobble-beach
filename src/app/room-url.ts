@@ -1,5 +1,5 @@
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../config/net';
-import type { OnlineView } from '../ui/context';
+import type { OnlineView } from '../config/online-view';
 
 const CODE = new RegExp(`^[${ROOM_CODE_ALPHABET}]{${ROOM_CODE_LENGTH}}$`);
 const validCode = (raw: string | null): string | null => {

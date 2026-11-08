@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import type { OnlineView, UiContext } from '../../../src/ui/context';
+import type { OnlineView } from '../../../src/config/online-view';
+import type { UiContext } from '../../../src/ui/context';
 import { afkNotes, mountOnlinePause, pauseNote } from '../../../src/ui/screens/online-pause';
 import { endModel } from '../../../src/ui/screens/online-end';
 

@@ -28,20 +28,12 @@ import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './onlin
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
+import type { OnlineConnPhase, OnlineFailure, OnlinePhase } from '../config/online-view';
 
-/**
- * `idle` = no online match; `ended` = over or aborted, `endReason` says which. The three between are the net
- * events over the runner: this side paused, the other side paused (both: `paused-local`), the link is lost.
- * `match.phase` is none of them: it is in the checksum.
- */
-export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
+export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
+
 /** Forfeits count W/L only; scoreless, simultaneous and ambiguous disconnects have no result. */
 export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
-/** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
-export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
-
 /** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
   phase: OnlineConnPhase;

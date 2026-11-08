@@ -5,7 +5,8 @@ import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH
 import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import type { OnlineActions, OnlineFailure } from '../ui/context';
+import type { OnlineFailure } from '../config/online-view';
+import type { OnlineActions } from '../ui/context';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
 import { checkDeadlines, endForPause, holdsResult, isLive, leaveOnline, linkLost, linkRestored, reconnectDeadline, startOnline } from '../game/online';
