@@ -1,6 +1,6 @@
 import { shouldAutoPause } from '../game/auto-pause';
 import { t } from '../i18n';
-import type { ScreenId } from '../config/screens';
+import { screensWhere, type ScreenId } from '../config/screens';
 import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { VisibleFeatures } from '../profile/features';
@@ -113,12 +113,10 @@ export function createShowTournamentUi(d: TournamentUiDeps): () => void {
   return () => { d.closeMenu(); d.hideMenuButton(); d.releasePointerLock(); d.showOverlay(); };
 }
 
-/** Sichtbare Screens mit Geräte-Auswahl neu zeichnen (nach "Neigung verweigert"). */
-export function createRerenderVisible(d: { panels: readonly { el: { hidden: boolean }; render(): void }[]; tourHidden(): boolean; renderTournament(): void }): () => void {
-  return () => {
-    for (const h of d.panels) if (!h.el.hidden) h.render();
-    if (!d.tourHidden()) d.renderTournament();
-  };
+/** Zeichnet jede sichtbare Ansicht neu, die in der Registry das Flag trägt (`deviceBound`: Geräte-Auswahl, `rerender`: Sprache/Konto). */
+export function createRerenderVisible(d: { flag: 'deviceBound' | 'rerender'; router: Pick<ScreenRouter, 'isVisible'>; handles: ReadonlyMap<ScreenId, { render(): void }> }): () => void {
+  const ids = screensWhere(d.flag);
+  return () => { for (const id of ids) if (d.router.isVisible(id)) d.handles.get(id)?.render(); };
 }
 
 export interface ResizeDeps {

@@ -45,6 +45,10 @@ export class ScreenRouter {
     for (const e of this.entries) if (!group || e.def.group === group) e.host.hidden = true;
   }
 
+  isVisible(id: ScreenId): boolean {
+    return this.find(id)?.host.hidden === false;
+  }
+
   /** First non-hidden screen in registration order. */
   visible(): ScreenId | null {
     for (const e of this.entries) if (!e.host.hidden) return e.def.id;

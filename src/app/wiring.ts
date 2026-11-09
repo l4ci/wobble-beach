@@ -49,7 +49,8 @@ import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
-import { ScreenRouter } from '../ui/router';
+import { ScreenRouter, type ScreenDef, type HiddenHost } from '../ui/router';
+import { screensWhere, type ScreenId } from '../config/screens';
 import { createMenuBrand } from '../ui/components/menu-brand';
 import { fpsOverlayVisible } from './fps-overlay';
 import { mountMainMenu } from '../ui/screens/main-menu';
@@ -281,25 +282,16 @@ export function wire(): Wired {
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
     refreshProfileButton, renderMainMenu: () => mainMenu.render(),
   });
-  const tourHidden = () => $('tour').classList.contains('hidden');
-  const rerenderDevicePanels = createRerenderVisible({ panels: [{ get el() { return settingsScreen.el; }, render: () => settingsScreen.render() }, { get el() { return matchSetup.el; }, render: () => matchSetup.render() }, { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return tournamentSetup.el; }, render: () => tournamentSetup.render() }], tourHidden, renderTournament: () => tournamentOverlay.render() });
+  /** Alle Ansichten nach ihrer Registrierung (siehe `register` unten); die Re-Render-Listen filtern die Registry und lesen hier. */
+  const screenHandles = new Map<ScreenId, { render(): void }>();
+  const rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router, handles: screenHandles });
   // Sprachwechsel: jeder sichtbare Screen zeichnet seine datengebauten Texte neu (feste Texte setzt `applyI18n`)
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
   for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
     matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') rerenderDevicePanels(); });
   }
-  const rerenderAllVisible = createRerenderVisible({
-    panels: [
-      { get el() { return onboarding.el; }, render: () => onboarding.render() }, { get el() { return profileScreen.el; }, render: () => profileScreen.render() },
-      { get el() { return statsScreen.el; }, render: () => statsScreen.render() },
-      { get el() { return adminScreen.el; }, render: () => adminScreen.render() },
-      { get el() { return credits.el; }, render: () => credits.render() }, { get el() { return news.el; }, render: () => news.render() }, { get el() { return inventory.el; }, render: () => inventory.render() },
-      { get el() { return replayViewer.el; }, render: () => replayViewer.render() },
-      { get el() { return replays.el; }, render: () => replays.render() }, { get el() { return shop.el; }, render: () => shop.render() }, { get el() { return settingsScreen.el; }, render: () => settingsScreen.render() },
-    ],
-    tourHidden, renderTournament: () => tournamentOverlay.render(),
-  });
+  const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });
   const tiltDenied = createTiltDenied({
     uiState: app.ui, devs, tourPlayers: () => S.tour.players, profile: () => null, setProfileDevice: () => {},
     demoteOnboardingTilt: () => onboarding.demoteTilt(), refreshHelp: () => menu.refreshHelp(),
@@ -425,9 +417,12 @@ export function wire(): Wired {
   const rerenderMenuCards = (): void => { for (const h of [mainMenu, modeSelect, pauseMenu, matchSetup, tournamentSetup, onlineLobby, onlineStatus]) h.render(); };
   installLanguageEffects({ rerenderVisible: () => { matchStatus.render(); rerenderMenuCards(); rerenderAllVisible(); if (match.phase === 'over') gameOver.render(); menu.refreshHelp(); } });
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
-  router.register(tournamentOverlay.def, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, news, shop, inventory, replays, replayViewer]) router.register(s.def, s.el);
-  for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) router.register(s.def, s.el);
+  const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { router.register(s.def, host); screenHandles.set(s.def.id, s); };
+  register(tournamentOverlay, tournamentOverlay.host);
+  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, news, shop, inventory, replays, replayViewer]) register(s, s.el);
+  for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) register(s, s.el);
+  // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
+  for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
   const menu = createMenu({
     router,
     screens: () => ({ onboarding, mainMenu, pauseMenu, profile: profileScreen, tournamentSetup, settings: settingsScreen, matchSetup, onlineLobby }),
