@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { DebugApi } from '../../../src/app/debug-hook';
 import { BUILD_ID } from '../../../src/config/build';
 import { createDebugSession } from '../../../src/app/debug-session';
 
@@ -13,6 +14,17 @@ describe('debug session', () => {
     expect([d.on, d.botSeed, d.stunOnlyIce, d.signalUrl]).toEqual([true, 279, true, 'ws://localhost:9']);
     expect(d.profileChannel).toBeTypeOf('function');
     expect(createDebugSession('?wbdebug=1').stunOnlyIce).toBe(false);
+  });
+  it('attaches late members only to an installed api', () => {
+    const entry = vi.fn(), on = createDebugSession('?wbdebug=1'), off = createDebugSession('');
+    const target = {} as Window;
+    on.attach({ addNews: entry }); expect(target.__wbDebug).toBeUndefined();
+    const api = {} as DebugApi;
+    on.install(api, target); on.attach({ addNews: entry });
+    expect(target.__wbDebug).toBe(api); expect(api.addNews).toBe(entry);
+    const inert = {} as DebugApi, other = {} as Window;
+    off.install(inert, other); off.attach({ addNews: entry });
+    expect(other.__wbDebug).toBeUndefined(); expect(inert.addNews).toBeUndefined();
   });
   it('keeps the build override and the match fixture until they are reset', () => {
     const d = createDebugSession('?wbdebug=1');

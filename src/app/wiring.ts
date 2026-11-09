@@ -39,7 +39,7 @@ import { view, resize } from '../render/view';
 import { attachViewport } from './viewport';
 import { BALL_STYLES } from '../render/ball-styles';
 import { isNight } from '../data/daytime';
-import { createDebugApi, installDebugHook } from './debug-hook';
+import { createDebugApi } from './debug-hook';
 import { createOnlineService, signalUrlFor } from './online-service';
 import { saveFile } from './download';
 import { BUILD_ID } from '../config/build';
@@ -54,7 +54,7 @@ import { createDebugSession } from './debug-session';
 import { createSessionFacade } from './session-facade';
 import { late } from './late';
 import { ScreenRouter, type ScreenDef, type HiddenHost } from '../ui/router';
-import { screensWhere, type ScreenId } from '../config/screens';
+import { historyBackSelector, screensWhere, type ScreenId } from '../config/screens';
 import { createMenuBrand } from '../ui/components/menu-brand';
 import { fpsOverlayVisible } from './fps-overlay';
 import { mountMainMenu } from '../ui/screens/main-menu';
@@ -195,7 +195,7 @@ export function wire(): Wired {
   };
 
   // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
-  installDebugHook(location.search, createDebugApi(S, debug.setBuild, (type, x) => {
+  debug.install(createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: seasons(), reducedMotion: reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
@@ -335,7 +335,7 @@ export function wire(): Wired {
   mountTouchSticks();
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
   const mainMenu = mountMainMenu(menuEl, uiCtx);
-  if (window.__wbDebug) window.__wbDebug.addNews = entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); };
+  debug.attach({ addNews: entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); } });
   menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);
@@ -592,7 +592,7 @@ export function wire(): Wired {
   statsScreen.onTabChange = () => navigation.schedule();
   addEventListener('popstate', () => navigation.intake());
   addEventListener('hashchange', () => navigation.intake());
-  const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #m-news-back, #inv-back, #m-replays-back, #replay-close, #admin-back';
+  const backButtons = historyBackSelector();
   document.addEventListener('click', event => {
     const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
     if (!button || navigation.applying) return;

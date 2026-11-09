@@ -1,5 +1,10 @@
 import { BUILD_ID } from '../config/build';
+import type { DebugApi } from './debug-hook';
 import { profileChannel, type ChannelProfile } from '../net/channel-profile';
+
+declare global {
+  interface Window { __wbDebug?: DebugApi }
+}
 
 type Fixture = 'flight' | 'set-break';
 
@@ -14,10 +19,15 @@ export function createDebugSession(search: string) {
   let build: string | null = null;
   let fixture: Fixture | null = null;
   let link: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
+  let api: DebugApi | null = null;
   return {
     on,
     /** A fixed seed keeps cosmetic visual fixtures reproducible without drawing from mathRng. */
     botSeed: on ? 279 : undefined,
+    /** Test hook for the visual scenarios: publishes the API as `window.__wbDebug`; installs nothing outside debug mode. */
+    install(debugApi: DebugApi, target: Window): void { if (on) target.__wbDebug = api = debugApi; },
+    /** Adds members that exist only after `install` (once their screens are mounted); no-op while not installed. */
+    attach(extra: Partial<DebugApi>): void { if (api) Object.assign(api, extra); },
     setBuild: (id: string | null): void => { build = id; },
     setLink: (profile: ChannelProfile): void => { link = { ...profile }; },
     setFixture: (value: Fixture | null): void => { fixture = value; },

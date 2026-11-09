@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SCREEN_IDS, isScreenId, screenMeta, screensWhere, type ScreenId } from '../../../src/config/screens';
+import { SCREEN_IDS, historyBackSelector, isScreenId, screenMeta, screensWhere, type ScreenId } from '../../../src/config/screens';
 import type { SettingsOriginScreen } from '../../../src/ui/settings-return';
 import { backStep } from '../../../src/ui/menu-nav';
 
@@ -24,6 +24,11 @@ describe('screen registry', () => {
   it('keeps the settings origin type in step with the toolbar flag', () => {
     const origins: SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
     expect(screensWhere('toolbar')).toEqual(origins);
+  });
+  it('derives the history-back click list: every back button except the shop, which goes straight home', () => {
+    const selectors = historyBackSelector().split(', ').sort();
+    expect(selectors).toEqual(['#admin-back', '#inv-back', '#m-back', '#m-credits-back', '#m-news-back', '#m-replays-back', '#m-settings-back', '#m-sub-back', '#os-back', '#ol-back', '#pf-back', '#replay-close', '#st-back', '#t-back'].sort());
+    expect(selectors).not.toContain('#shop-back');
   });
   it('derives the old lookup tables unchanged', () => {
     expect(screensWhere('zoom')).toEqual(['m-step1', 'm-inventory']);
