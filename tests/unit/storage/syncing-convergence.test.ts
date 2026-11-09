@@ -92,17 +92,27 @@ async function run(seed: number): Promise<void> {
 
   const profilesOf = async (t: Tab) => (await t.repo.loadProfiles()).profiles;
   // The last operation per key (a delete or a write), taken only from saves that reported ok. A third device's write
-  // counts as an operation too. A delete does not beat a third-device write stamped at or after the delete's clock
-  // reading: last-write-wins keeps that document. After quiescence a key whose last operation was a delete must not be live.
+  // counts as an operation too. A local delete is stamped strictly after the version it replaces (whatever this storage
+  // knew of the key: the other tab's write in the same millisecond, an adopted document from a clock ahead), so it beats
+  // that version. A third-device write the tabs never saw is compared with the delete's actual version: last-write-wins,
+  // with a tie going to the document (`wins`), so that document stays if stamped at or after it. After quiescence a key
+  // whose last operation was a delete must not be live.
   const lastOp = new Map<DocKey, 'delete' | 'write'>();
   const thirdAt = new Map<DocKey, number>();
+  const stampOf = (key: DocKey): { t: number; h: string } | undefined => (JSON.parse(m.get('bv.sync') ?? '{}') as { stamps?: Record<string, { t: number; h: string }> }).stamps?.[key];
   const note = (key: DocKey, op: 'delete' | 'write', r: { ok: boolean }): void => {
-    if (r.ok && !(op === 'delete' && (thirdAt.get(key) ?? -Infinity) >= T)) lastOp.set(key, op);
+    if (!r.ok) return;
+    if (op === 'delete') {
+      const s = stampOf(key);
+      if ((thirdAt.get(key) ?? -Infinity) >= (s?.h === 'del' ? s.t : T)) return;
+    }
+    lastOp.set(key, op);
   };
   const save = async (t: Tab): Promise<void> => {
-    // Two writes of different tabs never share a clock reading here: a tie between a tombstone and a document of equal
-    // version is broken for the document by `wins`, and a delete in the same millisecond as the other tab's save is not a case to model.
-    T++; for (const x of tabs) x.env.now = T;
+    // Half the writes share the clock reading of the previous one, possibly the other tab's: a write must still land after
+    // the version it replaces (a tie between a tombstone and a document would go to the document).
+    if (rng.next() < 0.5) T++;
+    for (const x of tabs) x.env.now = T;
     const kind = rng.next();
     if (kind < 0.25) {
       const list = await profilesOf(t);

@@ -78,6 +78,8 @@ export class SyncingRepository implements SaveRepository {
   private flow: SyncFlow = initialFlow(); // pause, failure count and reported status; see `reduce`
   private lastT = -Infinity;
   private needsReload = false;
+  /** False after the re-read of `bv.sync` at the start of the current section failed: memory may miss other pages' stamps. */
+  private fresh = true;
   private lock: Promise<unknown> = Promise.resolve();
   private starting: Promise<void> | null = null;
   private seeded = false;
@@ -322,6 +324,7 @@ export class SyncingRepository implements SaveRepository {
     const server = validateDoc(candidate);
     if (!server) return Promise.resolve(true); // invalid documents are dropped, the cursor moves on
     return this.serial(async () => {
+      if (!this.fresh) return false; // memory may hold stale stamps: never decide against them, the page replays
       const local0 = this.readLocal(server.key);
       const raw = local0.raw;
       if (raw === 'error') return false; // read error: never overwrite unknown local state blind
@@ -372,10 +375,15 @@ export class SyncingRepository implements SaveRepository {
     return this.known;
   }
 
-  private bump(): number {
-    // Strictly increasing: a rewrite in the same millisecond must not tie (and lose) against its own earlier push.
+  /**
+   * Strictly increasing: a rewrite in the same millisecond must not tie (and lose) against its own earlier push. `after`
+   * is the version a local write replaces: the write lands strictly after it, even when another tab wrote it in the same
+   * millisecond or another device with a clock ahead did. The floor does not raise `lastT`, so one future version does
+   * not drag the versions of unrelated keys along.
+   */
+  private bump(after = -Infinity): number {
     this.lastT = Math.max(this.env.clock(), this.lastT + 1);
-    return this.lastT;
+    return Math.max(this.lastT, after + 1);
   }
 
   /**
@@ -389,6 +397,8 @@ export class SyncingRepository implements SaveRepository {
     // body would later look like pre-sync data. Reload first; refuse the save if the metadata cannot be read.
     if (this.needsReload) this.readOutbox();
     if (this.needsReload) { this.writeOutbox(); return { ok: false, reason: 'local' }; } // reports failing
+    // Another page's newer stamp may be missing from memory: the write's version must land after it (`bump`), so refuse.
+    if (!this.fresh) { this.writeOutbox(); return { ok: false, reason: 'local' }; }
     // Settle a pending stamp before replacing it: the proof the stored body matches becomes the new `prev`. If the body
     // cannot be read, the old proofs travel along unresolved; if they would not fit, the save is refused untouched.
     const pendingKeys = changes.map(c => c.key).filter(k => this.stamps.get(k)?.pending);
@@ -409,7 +419,7 @@ export class SyncingRepository implements SaveRepository {
     for (const { key, h, prev, proofs, presync } of planned) {
       this.dirty.set(key, ++this.seq);
       this.stamps.set(key, {
-        t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}),
+        t: this.bump(oldStamps.get(key)?.t), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}),
         ...(presync && prev === undefined ? { presync: true as const } : {}),
       });
     }
@@ -646,6 +656,7 @@ export class SyncingRepository implements SaveRepository {
       const version = sent.get(server.key);
       if (version === undefined) continue;
       const ok = await this.serial(async () => {
+        if (!this.fresh) return false; // memory may hold stale stamps: retry later
         if (this.dirty.get(server.key) !== version) return true; // marked again meanwhile: the next push competes
         const local = this.provenPending(server.key);
         if (local && !wins(server, local)) return true; // the proven local write is newer: it stays marked for the next push
@@ -794,10 +805,11 @@ export class SyncingRepository implements SaveRepository {
 
   /** `writeOutbox` without the write: memory takes over other pages' marks, stamps, seed marker and cursor. Best effort. */
   private pullStore(): void {
-    if (this.needsReload) { this.readOutbox(); return; }
+    if (this.needsReload) { this.readOutbox(); this.fresh = !this.needsReload; return; }
+    this.fresh = false;
     try {
       const raw = this.meta.get(KEYS.sync);
-      if (raw === null) return;
+      if (raw === null) { this.fresh = true; return; }
       const state = decodeSyncState(raw);
       if (state.seeded) this.seeded = true;
       if (state.cursor > this.cursor) this.cursor = state.cursor;
@@ -805,7 +817,8 @@ export class SyncingRepository implements SaveRepository {
       // Nothing was written: the store still holds `state.outbox`, so that is the baseline, not memory. Memory's own
       // unwritten changes (an adoption's confirmed stamp, a dropped mark) stay changes and go out with the next write.
       this.synced = syncedOf(state.outbox.stamps, new Map([...state.outbox.keys].map(k => [k, this.dirty.get(k) ?? 0])));
-    } catch { /* unreadable or corrupt: the next write retries */ }
+      this.fresh = true;
+    } catch { /* unreadable: merges and adoptions in this section refuse (`fresh`), the next write retries */ }
   }
 
   /**

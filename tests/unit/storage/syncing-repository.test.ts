@@ -2172,6 +2172,70 @@ describe('SyncingRepository across tabs', () => {
     expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p2']).toEqual({ t: 3502, h: 'del' });
     expect(transport.server.get('stats:p2')).toMatchObject({ body: null, updatedAt: 3502 });
   });
+
+  it('a delete in the same millisecond as the other tab\'s write lands after it, also while that write is being pushed (#603)', async () => {
+    const meta = mapKv();
+    const lock = mutex();
+    const transport = new MemoryTransport();
+    const a = tabWith(meta, lock, transport), b = tabWith(meta, lock, transport);
+    b.repo.pause();
+    await a.repo.start();
+    a.env.now = b.env.now = 6893;
+    await a.repo.saveStats('p3', { ...newProfileStats(), games: 1 });
+    await a.repo.saveStats('p3', { ...newProfileStats(), games: 2 }); // same millisecond: 6894
+    a.env.now = b.env.now = 6894;
+    transport.duringPush = async () => { transport.duringPush = null; expect((await b.repo.deleteStats('p3')).ok).toBe(true); };
+    await a.repo.flush(); // pushes games 2 at 6894 while B deletes
+    await a.repo.flush();
+    await a.repo.quiesce();
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p3']).toEqual({ t: 6895, h: 'del' });
+    expect(transport.server.get('stats:p3')).toMatchObject({ body: null, updatedAt: 6895 });
+    expect(meta.m.has('bv.stats.p3')).toBe(false);
+  });
+
+  it('an edit after adopting a document from a clock ahead is not reverted (#603)', async () => {
+    const meta = mapKv();
+    const transport = new MemoryTransport();
+    transport.put({ key: 'streak:1', body: { cur: 7, best: 7 }, updatedAt: 99999 });
+    const t = tabWith(meta, mutex(), transport);
+    t.env.now = 5000;
+    await t.repo.start(); // adopts the future version
+    expect(await t.repo.loadStreak(1)).toEqual({ cur: 7, best: 7 });
+    expect((await t.repo.saveStreak(1, { cur: 8, best: 8 })).ok).toBe(true);
+    await t.repo.flush();
+    expect(transport.server.get('streak:1')).toMatchObject({ body: { cur: 8, best: 8 }, updatedAt: 100000 });
+    expect(await t.repo.loadStreak(1)).toEqual({ cur: 8, best: 8 });
+  });
+
+  it('a merge whose re-read of bv.sync fails adopts nothing; the page replays (#603)', async () => {
+    const { kv: meta, fail } = brittleKv();
+    const lock = mutex();
+    const transport = new MemoryTransport();
+    const a = tabWith(meta, lock, transport), b = tabWith(meta, lock, transport);
+    b.repo.pause();
+    await a.repo.start();
+    a.env.now = b.env.now = 3501;
+    await a.repo.saveStats('p2', { ...newProfileStats(), games: 28 });
+    await a.repo.flush();
+    a.repo.pause();
+    await b.repo.resume(); // B's memory: stats:p2 at 3501
+    a.env.now = b.env.now = 3502;
+    let reads = 0;
+    transport.duringPull = async () => {
+      transport.duringPull = null;
+      expect((await a.repo.deleteStats('p2')).ok).toBe(true);
+      fail.get = k => k === 'bv.sync' && reads++ === 0; // B's next section cannot re-read what A wrote
+    };
+    await b.repo.start();
+    await b.repo.quiesce();
+    expect(reads).toBeGreaterThan(0);
+    expect(meta.m.has('bv.stats.p2')).toBe(false); // the older server document was not adopted
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p2']).toEqual({ t: 3502, h: 'del' });
+    expect(JSON.parse(meta.m.get('bv.sync')!).cursor ?? 0).toBe(0); // the cursor did not pass the refused page
+    fail.get = () => false;
+    await b.repo.flush();
+    expect(transport.server.get('stats:p2')).toMatchObject({ body: null, updatedAt: 3502 });
+  });
 });
 
 describe('SyncingRepository link-join union', () => {
