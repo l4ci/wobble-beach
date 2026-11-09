@@ -30,5 +30,5 @@
   .cardwrap .mhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:14px;background:#fff;padding:20px 0 8px;margin:0 0 8px}
   .cardwrap .mhead .back{position:static;flex:none}
   .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}
-  /* Short landscape: the sticky header plus a sticky action bar would leave almost no room for the options, so the bar scrolls with the card. */
-  @media (max-height:500px){.cardwrap .actions{position:static}}
+  /* Short landscape: the sticky header plus a sticky action bar would leave almost no room for the options, so the bar scrolls with the card. Portrait stays pinned (#653). */
+  @media (max-height:500px) and (orientation:landscape){.cardwrap .actions{position:static}}
