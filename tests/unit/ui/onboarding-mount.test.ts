@@ -19,12 +19,16 @@ function ports() {
   return { ctx, createFromDraft, show, refreshButton, render, setLanguage };
 }
 
+/** The welcome language `<select>` takes its options through `add`, which the generic double lacks. */
+function withLanguageSelect(d: ReturnType<typeof fakeDom>) { Object.assign(d.get('ob-lang'), { add: vi.fn() }); }
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('onboarding mount', () => {
   it('mounts with its create button and opens a draft on render', () => {
     vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
     const d = fakeDom(), p = ports();
+    withLanguageSelect(d);
     const screen = mountOnboarding(d.root, p.ctx);
     expect(screen.def.primary).toBe('ob-go');
     expect(d.get('ob-go')).toBeDefined();
@@ -35,6 +39,7 @@ describe('onboarding mount', () => {
   it('creates the profile from the trimmed draft name and returns to the main menu', () => {
     vi.stubGlobal('Option', class { constructor(public text: string, public value: string) {} });
     const d = fakeDom(), p = ports();
+    withLanguageSelect(d);
     const screen = mountOnboarding(d.root, p.ctx);
     screen.render();
     d.get('ob-name').fire('input', { target: { value: '  Zed  ' } });
