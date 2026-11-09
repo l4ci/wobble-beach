@@ -211,7 +211,7 @@ test('shop stays catalogued although hidden in navigation', async ({ page }) => 
 test('credits: shared title and native anchors', async ({ page }) => {
   const frame = await openCase(page, 'credits');
   await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
-  await expect(frame.locator('#m-title')).not.toHaveText('');
+  await expect(frame.locator('#m-credits-title')).not.toHaveText('');
 });
 
 test('stats: tabs switch sections, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {

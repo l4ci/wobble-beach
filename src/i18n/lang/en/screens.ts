@@ -19,7 +19,6 @@ export const enScreens = {
 
   // ----- shared -----
   'screens.common.back': 'Back',
-  'screens.common.close': 'Close',
   'screens.common.yourGold': 'Your gold',
   'screens.common.gold': '{n} gold',
   'screens.common.color': 'Color',

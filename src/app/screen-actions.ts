@@ -14,12 +14,11 @@ export interface ScreenNavDeps {
   inventory: { show(): void };
   replays?: { open(): void };
   features(): Pick<VisibleFeatures, 'shop' | 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
-  setMenuTitle(text: string): void;
 }
 
 /** Shop und Inventar sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
 export function createScreenNav(d: ScreenNavDeps) {
-  const backToMainMenu = (): void => { d.router.show('m-step1'); d.mainMenu.render(); d.setMenuTitle('Wobble Beach'); };
+  const backToMainMenu = (): void => { d.router.show('m-step1'); d.mainMenu.render(); };
   return {
     openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
     openShop(): void { if (d.features().shop) d.shop.open(); else backToMainMenu(); },

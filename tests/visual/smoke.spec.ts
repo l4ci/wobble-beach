@@ -224,7 +224,7 @@ test.describe('language', () => {
     await page.locator('.chip', { hasText: 'Deutsch' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     await expect(page).toHaveTitle(/Beach-Volleyball im Browser/);
-    await expect(page.locator('#m-title')).toHaveText('Einstellungen');
+    await expect(page.locator('#m-settings-title')).toHaveText('Einstellungen');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     expect(errors).toEqual([]);

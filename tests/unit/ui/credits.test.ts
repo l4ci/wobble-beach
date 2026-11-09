@@ -26,5 +26,4 @@ it('close returns to the menu start card', () => {
   mountCredits(d.root, p.ctx);
   d.get('m-credits-back').fire('click');
   expect(p.show).toHaveBeenCalledWith('m-step1');
-  expect(d.get('m-title').textContent).toBe('Wobble Beach');
 });

@@ -117,7 +117,7 @@ test('persisted replays open through the dock and survive reload with Back and E
   };
   const assertList = async () => {
     await expect(page.locator('#m-replays')).toBeVisible();
-    await expect(page.locator('#m-title')).toHaveText('Replays');
+    await expect(page.locator('#m-replays-title')).toHaveText('Replays');
     const rows = page.locator('#replays-list article');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('New <Winner> · New Opponent');

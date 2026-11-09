@@ -21,5 +21,6 @@
   #menu:has(#m-brand:not([hidden])):has(.cv:not([hidden])) .cardwrap{position:relative;z-index:2}
   #m-brand[inert]{pointer-events:none}
   /* Kopf und Fuß der Karte bleiben stehen, nur der Inhalt dazwischen scrollt (Vertikal-Padding der Karte liegt in Kopf und Fuß; Margins bleiben, damit der Margin-Kollaps und die Pixel unverändert sind. Zusätzliche Deckflächen gegen die Lücken ändern die Rasterung der Karte) */
-  .cardwrap .ptitle{position:sticky;top:0;z-index:1;background:#fff;padding-top:20px}
+  .cardwrap .mhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:14px;background:#fff;padding:20px 0 8px;margin:0 0 8px}
+  .cardwrap .mhead .back{position:static;flex:none}
   .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}

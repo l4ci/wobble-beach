@@ -7,14 +7,15 @@ import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
 import { colorOfItem, cosmeticById } from '../../data/items';
 import { colorLabel } from '../../data/colors';
 import { insertCard, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-shop" class="cv" hidden>
+      ${menuHeader({ backId: 'shop-back', titleId: 'shop-title', title: 'screens.title.shop' })}
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="shop-gold">0</b></div>
       <div class="shopgrid" id="shop-grid"></div>
-      <div class="actions"><button id="shop-back" class="primary" data-i18n="screens.common.back"></button></div>
     </div>`;
 
 export const SHOP_DEF: ScreenDef = { id: 'm-shop', group: 'menu', primary: 'shop-back' };
@@ -100,9 +101,7 @@ export interface ShopPorts {
 export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
-  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }
   function render(): void {
-    title();
     const p = s.profile; if (!p) return;
     const st = s.stats[p.id];
     $('shop-gold').textContent = String(st.gold);
@@ -121,7 +120,7 @@ export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
     if (!id || !cosmeticById(id)) return;
     ctx.actions.buyItem(id); render();
   });
-  $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  $('shop-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   function open(): void { ctx.router.show('m-shop'); render(); }
   applyI18n(el);
   return { el, def: SHOP_DEF, render, open };

@@ -9,9 +9,7 @@ export function mountScaffold(): HTMLElement {
 }
 
 /** Factory examples use the same card topology as their production Settings owner. */
-export function specimen(card: HTMLElement, title: string): HTMLElement {
-  const heading = document.getElementById('m-title');
-  if (heading) heading.textContent = title;
+export function specimen(card: HTMLElement, _title: string): HTMLElement {
   const root = document.createElement('div');
   root.className = 'cv'; root.id = 'library-specimen';
   card.appendChild(root);

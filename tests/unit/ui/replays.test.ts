@@ -78,9 +78,7 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
   docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
   screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
   expect(d.get('replays-list').innerHTML).toContain('Latest');
-  expect(d.get('m-title').textContent).toBe('Replays');
   d.get('m-replays-back').fire('click'); expect(c.show).toHaveBeenLastCalledWith('m-step1');
-  expect(d.get('m-title').textContent).toBe('Wobble Beach');
   expect(screen.def.primary).toBe('m-replays-back');
 });
 

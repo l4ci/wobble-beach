@@ -60,7 +60,6 @@ describe('profile navigation lifecycle', () => {
     s.screen.setTab('settings'); s.screen.setTab('settings');
     expect(s.screen.tab()).toBe('settings');
     expect(s.profile.name).toBe('Edited');
-    expect(s.get('pf-back').textContent).toContain('Schließen');
     expect(changed).not.toHaveBeenCalled();
   });
   it.each(['step2', 'tour'] as const)('leaves %s with cleanup but without navigating or rendering the parent', from => {
@@ -101,10 +100,10 @@ describe('player overlay in purist mode', () => {
     expect(s.get('pf-tab-account').hidden).toBe(false);
     expect(s.get('pf-tabs').hidden).toBe(false);
     expect(s.get('pf-head').style).toMatchObject({ display: 'none' });
-    expect(s.get('m-title').textContent).toBe('Spieler');
+    expect(s.get('pf-title').textContent).toBe('Spieler');
     s.screen.setTab('account');
     expect(s.screen.tab()).toBe('account');
-    expect(s.get('m-title').textContent).toBe('Spieler');
+    expect(s.get('pf-title').textContent).toBe('Spieler');
   });
   it('hides the whole tab row without the account service', () => {
     const s = setup({ purist: true });
@@ -124,15 +123,15 @@ describe('stats screen in purist mode', () => {
     expect(s.stats.tab()).toBe('stats');
     expect(s.get('st-tab-ach').style).toMatchObject({ display: 'none' });
     expect(s.get('pf-stats').innerHTML).not.toContain('Gold');
-    expect(s.get('m-title').textContent).toBe('Statistik');
+    expect(s.get('st-title').textContent).toBe('Statistik');
   });
   it('shows the gold stat and switches the title with the chip outside purist mode', () => {
     const s = setup();
     s.stats.show('menu', 'ach');
-    expect(s.get('m-title').textContent).toBe('Erfolge');
+    expect(s.get('st-title').textContent).toBe('Erfolge');
     expect(s.get('pf-stats').innerHTML).toContain('Gold');
     s.stats.setTab('stats');
-    expect(s.get('m-title').textContent).toBe('Statistik');
+    expect(s.get('st-title').textContent).toBe('Statistik');
   });
 });
 
