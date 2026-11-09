@@ -45,7 +45,7 @@ describe('seal sleep and departure', () => {
 
   it('still snorts when tapped at rest, opens its eye and returns to sleep', () => {
     const st = createFxState(), g = seal(100), rng = seededRng(1);
-    st.nextGimmick = 1e9;
+    st.scenery.hold = true;
     st.gimmicks.push(g);
     sceneFx(st, rng, { fx, viewY0: 0, phase: 'menu', ball: { x: 0, y: 0 }, ballR: 20, blobs: [], clouds: [] }, 408, 578, true);
     expect(g.snort).toBe(40);
@@ -61,7 +61,7 @@ describe('seal sleep and departure', () => {
     for (const dir of [1, -1] as const) {
       const st = createFxState(), g = seal(2399, dir), rng = seededRng(1);
       const step = () => updateGimmicks(st, rng, { fx, view: { x0: 0, x1: 800, y0: 0 } });
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       st.gimmicks.push(g);
       step();
       expect(g.x).toBe(400);

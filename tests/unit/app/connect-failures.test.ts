@@ -202,7 +202,7 @@ describe('anonymous failure reporting', () => {
     const channel = handChannel(); let drop = () => {};
     t.attempts[0].resolve({ channel, pairType: async () => 'host', onClose: cb => { drop = cb; return () => {}; }, close() {} });
     await flush();
-    channel.deliver({ t: 'hello', build: '012345abcdef', seed: 5,
+    channel.deliver({ t: 'hello', build: '012345abcdef', seed: 5, daytime: 'noon', seasons: [], 
       rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
       cosmetics: { name: 'Private name', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null } });
     await flush(); channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 }); await flush();
