@@ -37,7 +37,7 @@ export interface EffectSinks {
   sandSpray(x: number, n: number, big: boolean): void;
   /** A blob touched the ground at x: nearby gimmicks (sandcastle) react in the same tick. */
   landNear(x: number): void;
-  /** A peer-agreed pause forfeiture: W/L only, never complete-match rewards. */
+  /** A peer-agreed pause forfeiture: games/W/L, the reward streak and tier toasts, never a reward. */
   onOnlineForfeit?(winner: Side): void;
   /** A peer-agreed AFK end with a winner, handed out once per match (recorded by the profile service). */
   onOnlineAfk?(outcome: ScoredAfk): void;

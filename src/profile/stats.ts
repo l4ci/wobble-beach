@@ -78,7 +78,7 @@ export function bumpSecret(st: ProfileStats, key: string, n = 1): void {
   st.secret[key] = (st.secret[key] || 0) + n;
 }
 
-/** A scored forfeit counts only the game and its outcome, without played-match feats or rewards. */
+/** A scored forfeit counts only the game and its outcome, without played-match feats or rewards (the streak and toasts live in `settleGame`). */
 export function recordForfeitSide(st: ProfileStats, side: 0 | 1, winner: 0 | 1): void {
   st.games++;
   if (winner === side) st.wins++; else st.losses++;

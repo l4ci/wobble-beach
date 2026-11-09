@@ -11,19 +11,19 @@ import { addAfkReceipt, recordAfkSide, recordForfeitSide, recordProfileSide, typ
  * One finished game for one profile, by how it ended. The kinds differ as follows (each difference is named in `settleGame`):
  * - game: played to the end; stats, reward and streak; toasts name the profile in 2p.
  * - afk: peer-agreed scored AFK end; partial stats, reward, streak and the outcome receipt; toasts never name the profile.
- * - forfeit: agreed forfeit; only games/wins/losses and a streak break for the loser; no reward, no toasts.
+ * - forfeit: agreed forfeit; games/wins/losses and the reward streak (advanced for the winner, broken for the loser); no reward; toasts never name the profile.
  */
 export type Outcome =
   | { kind: 'game'; name: string; side: 0 | 1; result: Omit<MatchResult, 'hour'>; base: Award }
   | { kind: 'afk'; name: string; side: 0 | 1; winner: 0 | 1; points: readonly [number, number]; stats: MatchStats; playSeconds: number; base: Award; receiptId: string }
-  | { kind: 'forfeit'; side: 0 | 1; winner: 0 | 1 };
+  | { kind: 'forfeit'; name: string; side: 0 | 1; winner: 0 | 1 };
 
 export interface Settlement {
   /** The reward after the streak boost; null when the outcome pays none. */
   award: Award | null;
   /** The game-over card of the reward; null when there is no reward. */
   view: GameAwardView | null;
-  /** Achievement tiers the outcome crossed and that deserve a toast (never for a forfeit). */
+  /** Achievement tiers the outcome crossed and that deserve a toast (a forfeit pays no reward but toasts the tiers its stats cross). */
   unlocks: AchievementUnlock[];
 }
 
@@ -49,10 +49,11 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number }):
   const winner = o.kind === 'game' ? o.result.winner : o.winner, won = winner === o.side;
 
   if (o.kind === 'forfeit') {
+    const tiers = achTiers(st);
     recordForfeitSide(st, o.side, winner);
-    // A forfeit never pays and never toasts, even when its stats cross a tier. It breaks the loser's streak and leaves the winner's alone.
-    if (!won && streaming) setRewardStreak(st, nextRewardStreak(0, false));
-    return { award: null, view: null, unlocks: [] };
+    // A forfeit pays no reward, but the winner's streak advances and the loser's breaks, as for a played online game.
+    if (streaming) setRewardStreak(st, nextRewardStreak(st.rewardStreak ?? 0, won));
+    return { award: null, view: null, unlocks: unlocksBetween(tiers, st, o.name, false) };
   }
 
   const before = achTiers(st), xpBefore = st.xp;
