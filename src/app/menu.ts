@@ -1,6 +1,6 @@
 import { $, replay } from '../ui/dom';
 import { t } from '../i18n';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, deviceEnv, localInputCapabilities } from '../ui/context';
+import { menuEl, menuBtn, deviceEnv, localInputCapabilities } from '../ui/device';
 import { menuBack as uiMenuBack, redrawAfterChipPick } from '../ui/menu-nav';
 import { applyModeDefaults as uiApplyModeDefaults, renderControlHelp } from '../ui/mode-defaults';
 import type { ScreenRouter } from '../ui/router';
@@ -77,7 +77,7 @@ export function createMenu(d: MenuDeps): Menu {
   }
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); syncButton(); $('help').style.display = ''; }
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
-    ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt }),
+    ...localInputCapabilities(),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, applyColors, refreshHelp });
   const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, device0: devs[0], tiltDenied: d.tiltDenied() });
   menuBtn.addEventListener('click', () => {

@@ -8,7 +8,7 @@ import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineFailure } from '../config/online-view';
-import type { OnlineActions } from '../ui/context';
+import type { OnlineActions } from '../ui/contracts/online';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
 import { isLive, onlineMatch } from '../game/online-match';

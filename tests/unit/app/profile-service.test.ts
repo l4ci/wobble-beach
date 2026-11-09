@@ -26,7 +26,7 @@ vi.mock('../../../src/app/host', async () => {
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
 vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
-vi.mock('../../../src/ui/context', () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }));
+vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }) }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';

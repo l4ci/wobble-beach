@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAccountNudge } from '../../../src/app/account-nudge';
 import { defaultSettings } from '../../../src/storage/settings-codec';
-import type { AccountView } from '../../../src/ui/context';
+import type { AccountView } from '../../../src/ui/contracts/account';
 
 function fixture() {
   const settings = defaultSettings();

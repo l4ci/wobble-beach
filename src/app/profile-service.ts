@@ -19,7 +19,8 @@ import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';
 import type { Profile, ProfileRef, ProfileStats } from '../config/types';
 import type { OnboardDraft } from '../ui/screens/onboarding';
-import { hasFine, hasCoarse, hasTilt, hasGamepadApi, type ProfileActions } from '../ui/context';
+import type { ProfileActions } from '../ui/context';
+import { localInputCapabilities } from '../ui/device';
 import { toast } from '../ui/components/toast';
 import { t } from '../i18n';
 import { updateProfileButton } from '../ui/screens/profile';
@@ -37,20 +38,19 @@ import { reportSave, saveProfile, saveStatsOf } from './persistence';
 // Profil-Zustand (S.profile = aktives Profil, S.profiles = alle, S.coopProf = Profil-IDs je Seite) lebt in app.session
 // legacy: decodeProfile returns null for garbage, but every caller here passes a well-formed object
 const normProfile = (p: unknown): Profile => decodeProfile(p, () => newId(mathRng)) as Profile;
-const inputCaps = { hasFine, hasCoarse, hasTilt, hasGamepadApi };
 export function inputSelection(id: string | null = S.profile?.id ?? null): InputSelection {
   const prefs = S.inputPreferences;
   if (prefs.version === 0 && !prefs.choices[inputKey(id)] && !prefs.deleted.includes(inputKey(id))) {
-    const legacy = legacyInputs(profileById(id)?.device, inputCaps);
-    if (legacy) return reduceInputs(legacy, inputCaps);
+    const legacy = legacyInputs(profileById(id)?.device, localInputCapabilities());
+    if (legacy) return reduceInputs(legacy, localInputCapabilities());
   }
-  return preferredInputs(prefs, id, inputCaps);
+  return preferredInputs(prefs, id, localInputCapabilities());
 }
 export function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
-  const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, inputCaps); // one device per identity, whatever the caller passes
+  const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, localInputCapabilities()); // one device per identity, whatever the caller passes
   S.inputPreferences.choices[inputKey(id)] = choice;
   reportSave(repo.setInputSelection(id, choice));
-  if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];
+  if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied)[0];
 }
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
 function setActiveProfile(p: Profile | null): void {
@@ -110,7 +110,7 @@ export function applyProfileToPlayer1(): void {
   if (S.match.phase === 'menu') assignMenuSkins(app, S.profile);
   if (!S.profile) return;
   playerNames[0] = S.profile.name; S.playerColor = S.profile.color;
-  if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
+  if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied)[0];   // single human: 'auto' (all devices) stays valid, applyModeDefaults concretizes it for two
 }
 
 // ---------- Profil-Felder: mutieren, speichern, Folgen anwenden (eine Stelle) ----------
@@ -159,7 +159,7 @@ export function rerollRandomPicks(kinds: readonly ('ball' | 'color')[] = ['ball'
 }
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
-  setInputs(legacyInputs(device, inputCaps) ?? defaultInputs(inputCaps));
+  setInputs(legacyInputs(device, localInputCapabilities()) ?? defaultInputs(localInputCapabilities()));
 }
 /** Inventar: Item ausrüsten bzw. Slot leeren; die Menüfigur wechselt sofort, danach wird das Profil gespeichert. */
 export function equipItem(id: string): void {
