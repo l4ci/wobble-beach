@@ -1,6 +1,6 @@
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { DIFF } from '../../config/difficulty';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { CUSTOM_CHOICES as CC } from '../../config/rules';
@@ -77,8 +77,17 @@ const HTML = `<div id="m-step2" hidden>
 
 export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface MatchSetupPorts extends DevicePorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyCoopProfiles' | 'requestTilt' | 'resumeGame' | 'saveSettings' | 'showProfile' | 'startMatch' | 'toMainMenu'>;
+  profileActions: Pick<ProfileActions, 'setInputs'>;
+  query: Pick<SessionQuery, 'blobColor' | 'botName' | 'inputSelection' | 'menuMode' | 'phase' | 'profileAt' | 'profileById' | 'tiltDenied' | 'twoHumans'>;
+  session: SessionView;
+}
+
 /** Match-Setup (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). */
-export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): ScreenHandle {
   const el = insertScreen(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions, hasFine = ctx.hasFine;
   const input = (id: string) => $(id) as HTMLInputElement;
@@ -150,7 +159,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: UiContext): ScreenHandle
       const box = $('m-slots'); box.innerHTML = '';
       for (let i = 0; i < 2; i++) {
         const p = ctx.query.profileAt(i), side = i as 0 | 1;
-        box.appendChild(renderSlot(ctx, {
+        box.appendChild(renderSlot({
           label: t('menu.playerN', { n: i + 1 }), profile: p,
           onEdit: p === s.profile ? () => a.showProfile('step2') : null,
           onDetach: () => { s.coopProf[i] = null; s.playerNames[i] = randomName(Math.random); if (i) s.botColorChoice = 'random'; else s.playerColor = 'random'; a.applyColors(true); a.saveSettings(); renderStep2(); },

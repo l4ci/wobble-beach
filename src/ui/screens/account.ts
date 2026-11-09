@@ -1,4 +1,4 @@
-import type { AccountView, AccountSaveView, AccountSaveCandidateSummary, UiContext } from '../context';
+import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView, UiContext } from '../context';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
@@ -164,8 +164,13 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
   return { visible, open, stage: 'request', text: t('account.delete.text'), goLabel: t('account.delete.request') };
 }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface AccountPorts {
+  account?: AccountUi;
+}
+
 /** Renders the account into a pane owned by the profile: sign-in, one status line, explicit save selection and account deletion. */
-export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHandle {
+export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTabHandle {
   pane.insertAdjacentHTML('beforeend', HTML);
   kontoSub = 'main';
   let lastText = '';

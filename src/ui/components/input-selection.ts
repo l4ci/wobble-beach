@@ -1,4 +1,4 @@
-import type { UiContext } from '../context';
+import type { DevicePorts, SessionQuery, UiActions } from '../context';
 import type { Device } from '../../config/types';
 import type { ChipOption } from './chips';
 import { profileDeviceOptions } from './device-options';
@@ -12,7 +12,7 @@ const visiblePicker = (el: HTMLElement) => el.isConnected && !el.closest('[hidde
 const KEYBOARD_ICON = `<svg class="input-keyboard-icon" viewBox="0 0 24 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3" width="21" height="14" rx="2"/><path d="M5 7h1m3 0h1m3 0h1m3 0h1M5 10h1m3 0h1m3 0h1m3 0h1M7 13h10"/></svg>`;
 
 /** Concrete assignments commit only after permission, while their original picker is current. */
-export function deviceSelectionChips(el: HTMLElement, ctx: UiContext, options: readonly ChipOption<Device>[],
+export function deviceSelectionChips(el: HTMLElement, ctx: { actions: Pick<UiActions, 'requestTilt'> }, options: readonly ChipOption<Device>[],
   selected: Device, set: (value: Device) => void, current: () => boolean): void {
   intents.set(el, (intents.get(el) ?? 0) + 1);
   el.innerHTML = '';
@@ -38,7 +38,7 @@ export function deviceSelectionChips(el: HTMLElement, ctx: UiContext, options: r
 }
 
 /** The owner supplies current draft/profile state and rerenders after a committed change. */
-export function inputSelectionChips(el: HTMLElement, ctx: UiContext, selected: InputSelection,
+export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & { actions: Pick<UiActions, 'requestTilt'>; query: Pick<SessionQuery, 'tiltDenied'> }, selected: InputSelection,
   set: (value: InputSelection) => void, current: () => boolean = () => true,
   getSelected: () => InputSelection = () => selected): void {
   intents.set(el, (intents.get(el) ?? 0) + 1);

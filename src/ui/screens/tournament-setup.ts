@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { effectiveDevice, resolveActiveRef } from '../../profile/player-slots';
 import type { TourPlayer } from '../../tournament/model';
@@ -42,7 +42,15 @@ export interface TournamentSetupHandle extends ScreenHandle {
   profilePlayer(p?: Profile): TourPlayer;
 }
 
-export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): TournamentSetupHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface TournamentSetupPorts extends DevicePorts {
+  router: Pick<ScreenRouter, 'show' | 'hide'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'requestTilt' | 'saveSettings' | 'showProfile' | 'showTournament'>;
+  query: Pick<SessionQuery, 'inputSelection' | 'profileById' | 'tiltDenied'>;
+  session: SessionView;
+}
+
+export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPorts): TournamentSetupHandle {
   const el = insertScreen(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
 
@@ -86,7 +94,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: UiContext): Tournam
       const pickDevice = (v: typeof selected) => { pl.device = v; ctx.actions.saveSettings(); renderTourSetup(); };
       const colors = rnd ? [{ value: pl.color, label: '🎲', title: t('menu.tsetup.colorsRandom') }]
         : poolOf(pl).map(k => ({ value: k, label: '', color: COLORS[k][0], title: colorLabel(k), disabled: tour.players.some((o, j) => j !== i && o.color === k) }));
-      box.appendChild(renderSlot(ctx, {
+      box.appendChild(renderSlot({
         label: t('menu.playerN', { n: i + 1 }), profile: p,
         onEdit: p === s.profile ? () => ctx.actions.showProfile('tour') : null,
         onDetach: () => { tour.players[i] = { name: randomName(Math.random), color: pl.color, device: pl.device, stats: newPlayerStats(), profileId: null }; dedupeTourColors(tour.players, poolOf); ctx.actions.saveSettings(); renderTourSetup(); },

@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { SessionQuery, SessionView, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH, fmtTime } from '../../data/achievements';
 import { achTier } from '../../profile/achievements';
 import { $ } from '../dom';
@@ -38,8 +38,15 @@ export interface StatsHandle extends ScreenHandle {
   leave(): void;
 }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface StatsPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  query: Pick<SessionQuery, 'features'>;
+  session: Pick<SessionView, 'profile' | 'stats'>;
+}
+
 /** Statistik und Erfolge des aktiven Profils als eigene Ansicht: gelber Titel statt Kopfzeile, Rückkehr zum Öffner. */
-export function mountStats(root: HTMLElement, ctx: UiContext, back: (from: StatsFrom) => void): StatsHandle {
+export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: StatsFrom) => void): StatsHandle {
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu';

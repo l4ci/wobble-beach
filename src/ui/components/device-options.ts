@@ -1,6 +1,6 @@
 import { DEV_LABEL } from '../labels';
 import type { Device } from '../../config/types';
-import type { UiContext } from '../context';
+import type { DevicePorts, SessionView, UiContext } from '../context';
 import type { ChipOption } from './chips';
 import { t } from '../../i18n';
 import { canAssignInput } from '../../profile/player-slots';
@@ -34,7 +34,7 @@ export function onDevicePick(ctx: Pick<UiContext, 'actions'>, set: (v: Device) =
   return v => { if (v === 'tilt') ctx.actions.requestTilt(); set(v); };
 }
 
-export function deviceOptions(ctx: UiContext, _i: number): ChipOption<Device>[] {
+export function deviceOptions(ctx: DevicePorts & { session: Pick<SessionView, 'devs' | 'mode'> }, _i: number): ChipOption<Device>[] {
   const opts: ChipOption<Device>[] = [];
 
   if (ctx.hasFine) { opts.push({ value: 'mouse', label: t('screens.device.mouse') }); opts.push({ value: 'wasd', label: '⌨ WASD' }); opts.push({ value: 'arrows', label: '⌨ ← ↑ →' }); }

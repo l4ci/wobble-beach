@@ -1,7 +1,7 @@
 import { ballById } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { $, esc, replay } from '../dom';
 import { buyStatus, shopItems, type BuyStatus } from '../../profile/shop';
 import { colorOfItem, cosmeticById } from '../../data/items';
@@ -90,7 +90,14 @@ export function shopButton(s: BuyStatus): { label: string; disabled: boolean } {
 
 export interface ShopHandle extends ScreenHandle { open(): void }
 
-export function mountShop(root: HTMLElement, ctx: UiContext): ShopHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface ShopPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'buyItem'>;
+  session: Pick<SessionView, 'profile' | 'stats'>;
+}
+
+export function mountShop(root: HTMLElement, ctx: ShopPorts): ShopHandle {
   const el = insertCard(root, SHOP_DEF.id, HTML);
   const s = ctx.session;
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.shop'); }

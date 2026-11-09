@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { DevicePorts, ProfileActions, ScreenRegistry, SessionQuery, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { FREE_COLORS, type ColorName } from '../../data/colors';
 import { defaultInputs, type InputSelection } from '../../profile/input-selection';
 import { inputSelectionChips } from '../components/input-selection';
@@ -36,7 +36,16 @@ export interface OnboardingHandle extends ScreenHandle {
   demoteTilt(): void;
 }
 
-export function mountOnboarding(root: HTMLElement, ctx: UiContext): OnboardingHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface OnboardingPorts extends DevicePorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'requestTilt' | 'setLanguage'>;
+  profileActions: Pick<ProfileActions, 'createFromDraft' | 'refreshButton'>;
+  query: Pick<SessionQuery, 'tiltDenied'>;
+  screens: Pick<ScreenRegistry, 'mainMenu'>;
+}
+
+export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): OnboardingHandle {
   const el = insertCard(root, ONBOARDING_DEF.id, HTML);
   let draft: OnboardDraft | null = null;
   const language = $('ob-lang') as HTMLSelectElement;
