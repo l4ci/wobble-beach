@@ -11,7 +11,8 @@ import { $, esc, replay } from '../dom';
 import { toast } from '../components/toast';
 import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
+import { insertCard, type ScreenHandle } from './types';
 
 /** What a failed connection says; follows the active language. */
 export const onlineErrorText = (f: OnlineFailure): string => t(`online.err.${f}`);
@@ -102,10 +103,9 @@ export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
   }
 }
 
-const HTML = `<div id="m-online-status" hidden>
-    <button class="back btn" id="os-back" data-i18n="menu.back"></button>
-    <div class="screentitle head" data-i18n="online.title"></div>
-    <div class="olwrap fly d1">
+const HTML = `<div id="m-online-status" class="cv" hidden>
+    ${menuHeader({ backId: 'os-back', titleId: 'os-head', title: 'online.title' })}
+    <div class="olwrap">
       <div class="olcard">
         <div class="ostitle" id="os-title" role="status"></div>
         <div class="osdetail" id="os-detail"></div>
@@ -138,7 +138,7 @@ export interface OnlineStatusPorts {
 
 /** Waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
 export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): ScreenHandle {
-  const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
+  const el = insertCard(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
   const set = (id: string, text: string | null, html = false): void => {
     const n = $(id); n.hidden = !text;

@@ -7,12 +7,12 @@ import { $, replay } from '../dom';
 import { chips } from '../components/chips';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
+import { insertCard, type ScreenHandle } from './types';
 
-const HTML = `<div id="m-online" hidden>
-    <button class="back btn" id="ol-back" data-i18n="menu.back"></button>
-    <div class="screentitle head" data-i18n="online.title"></div>
-    <div class="olwrap fly d1">
+const HTML = `<div id="m-online" class="cv" hidden>
+    ${menuHeader({ backId: 'ol-back', titleId: 'ol-head', title: 'online.title' })}
+    <div class="olwrap">
       <div class="olcard" id="ol-quick-card">
         <div class="label" data-i18n="online.quick.title"></div>
         <div class="olhint" data-i18n="online.quick.hint"></div>
@@ -53,7 +53,7 @@ export interface OnlineLobbyPorts {
 
 /** Lobby ("Online"): the host's rules block and the code field. The rule draft is local to the screen (D28). */
 export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): ScreenHandle {
-  const el = insertScreen(root, ONLINE_LOBBY_DEF.id, HTML);
+  const el = insertCard(root, ONLINE_LOBBY_DEF.id, HTML);
   applyI18n(el);
   const rules: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
   const code = $('ol-code') as HTMLInputElement, join = $('ol-join') as HTMLButtonElement;
