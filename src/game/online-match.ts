@@ -19,6 +19,7 @@ import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
+import { onlineConn, type OnlineConnOps } from './online-conn';
 import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
@@ -479,6 +480,8 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
 export interface OnlineMatch {
   /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */
   view(): OnlineView;
+  /** The only writer of `S.online.conn`: the way to the other side, before and after a match. */
+  readonly conn: OnlineConnOps;
   start(o: OnlineStart): void;
   /** One game tick: judges the deadlines, runs the runner, settles the result. Returns what the rewards seam must record; the events are latched (once per match), so dropping them loses the reward. */
   tick(deps: TickDeps): OnlineEvent[];
@@ -512,6 +515,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
   if (!m) {
     m = {
       view: () => app.session.online,
+      conn: onlineConn(app),
       start: opts => startOnline(app, opts),
       tick: deps => tick(app, deps),
       receive: msg => receive(app, msg),
