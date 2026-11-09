@@ -28,6 +28,21 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#m-credits .big')).toHaveText('Wobble Beach');
     });
 
+    test('wardrobe is a play-style text link below PLAY, clear of the dock @desktop @mobile', async ({ page }) => {
+      const link = page.locator('#m-wardrobe'), play = page.locator('#m-playbig');
+      await expect(link).toBeVisible();
+      await expect(page.locator('#m-step1 .sub #m-wardrobe')).toHaveCount(0);   // no longer a chip in a quick-mode row
+      const [l, p, d, c] = await Promise.all(['#m-wardrobe', '#m-playbig', '#m-step1 .dock', '#m-credits1'].map(s => page.locator(s).boundingBox()));
+      expect(l!.y).toBeGreaterThan(p!.y + p!.height - 1);
+      expect(l!.height).toBeLessThan(p!.height);
+      for (const other of [d!, c!]) {
+        const apart = l!.x + l!.width <= other.x || other.x + other.width <= l!.x || l!.y + l!.height <= other.y || other.y + other.height <= l!.y;
+        expect(apart).toBe(true);
+      }
+      await link.click();
+      await shown(page, '#inv-back');
+    });
+
     test('online shortcut opens the same lobby by click, tap and keyboard @desktop @mobile', async ({ page, browserName }, info) => {
       const online = page.locator('#m-step1 [data-i18n="menu.main.online"]').locator('..');
       await expect(online).not.toHaveClass(/dim/);
