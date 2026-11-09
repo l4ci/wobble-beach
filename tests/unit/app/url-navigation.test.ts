@@ -190,6 +190,15 @@ describe('route parsing and history transactions', () => {
     f.nav.back(fallback); f.flush(f.nav);
     expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
   });
+  it('returns to the home entry across sibling tabs when the parent is the empty home route', () => {
+    const f = fixture(); f.visit('#/profile/achievements'); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
+    const fallback = vi.fn(), count = f.stack.length;
+    f.nav.back(fallback, ''); f.flush(f.nav);
+    expect(new URL(f.location.href).hash).toBe('');
+    expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
+    expect(fallback).not.toHaveBeenCalled();
+    expect(f.stack).toHaveLength(count);
+  });
   it('uses the screen parent fallback when a requested route has no owned entry', () => {
     const f = fixture(); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
     const fallback = vi.fn(() => f.apply(new URL('https://wobble.test/de/#/profile')));
