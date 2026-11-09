@@ -42,9 +42,7 @@ const HTML = `<div id="m-brand" hidden>
         <button data-quick="tournament"><span data-i18n="menu.main.quickTour"></span></button>
         <button data-quick="online"><span data-i18n="menu.main.online"></span></button>
       </div>
-      <div class="sub fly d1">
-        <button id="m-wardrobe" class="wardrobe"><span data-i18n="menu.main.wardrobe"></span></button>
-      </div>
+      <button class="play-link fly d1" id="m-wardrobe" data-i18n="menu.main.wardrobe"></button>
     </div>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
