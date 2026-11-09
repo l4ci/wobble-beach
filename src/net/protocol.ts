@@ -1,5 +1,6 @@
 import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
+import type { Daytime, SeasonId } from '../config/sky';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
 import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '../../packages/shared/src/protocol/check';
@@ -51,6 +52,8 @@ export type NetMsg =
   | { t: 'checksum'; tick: number; sum: number; inputs: number }
   /** Host to guest, first message: everything the match is built from. */
   | { t: 'hello'; build: string; rules: RuleInputs; seed: number; cosmetics: Cosmetics;
+      /** The host's sky: both sides show it for the whole match, so the shared scenery looks the same. */
+      daytime: Daytime; seasons: SeasonId[];
       /** The host's invite token; a guest that came through the room link answers with a hash of it (`welcome.linkJoin`). */
       invite?: string }
   /** `linkJoin.id`: `inviteHash(guest profile id, hello.invite)`; only a guest that joined through `?room=CODE` sends it. */
@@ -113,7 +116,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   'afk-cancel': variant({ match, epoch: count() }),
   input: variant({ tick: count(), frame: isFrame }),
   checksum: variant({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) }),
-  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), cosmetics: unchecked(), invite: unchecked() }),
+  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), daytime: unchecked(), seasons: unchecked(), cosmetics: unchecked(), invite: unchecked() }),
   welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),
   reject: variant({ reason: str() as Check<RejectReason> }),
   ping: variant({ n: count() }),

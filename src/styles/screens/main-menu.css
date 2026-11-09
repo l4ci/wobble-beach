@@ -27,6 +27,11 @@
   .play{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(54px,11vw,124px);line-height:.85;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);cursor:pointer;background:none;border:0;padding:0;letter-spacing:2px;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
   @media (hover:hover){.play:hover{transform:scale(1.04) rotate(1deg)}}
   .play:active{transform:scale(.96) translateY(6px);text-shadow:0 2px 0 var(--ink)}
+  /* Wardrobe (#615): a display link of PLAY's kind, smaller; the skewed .sub chips stay a different control. */
+  .play-link{font-family:"Luckiest Guy",Impact,sans-serif;font-size:clamp(26px,4.5vw,48px);line-height:.9;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink),0 .15em .25em rgba(0,0,0,.35);cursor:pointer;background:none;border:0;padding:4px 0;min-height:44px;letter-spacing:1px;transition:transform .12s cubic-bezier(.3,1.6,.6,1)}
+  @media (hover:hover){.play-link:hover{transform:scale(1.04) rotate(1deg)}}
+  .play-link:active{transform:scale(.96) translateY(3px);text-shadow:0 2px 0 var(--ink)}
+  .play-link.locked{opacity:.55;cursor:default}
   .sub{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
   .sub button{min-height:44px;font-family:Fredoka;font-weight:700;font-size:clamp(14px,2vw,19px);color:#fff;background:var(--ink);border:0;padding:8px 14px;border-radius:4px;cursor:pointer;transform:skewX(-8deg);transition:background .12s,transform .12s,color .12s}
   .sub button span{display:inline-block;transform:skewX(8deg)}
@@ -40,9 +45,9 @@
   .pfpill-wrap{position:relative;display:flex;margin:0 6px 28px 0}
   .pfpill{display:inline-flex;align-items:center;gap:9px;padding:9px 18px 9px 12px;border-radius:999px;border:3px solid var(--ink);background:#fff;font:inherit;font-weight:700;font-size:17px;color:var(--ink);box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);cursor:pointer;margin:0;transition:transform .1s,box-shadow .1s;max-width:min(360px,80vw);white-space:nowrap;position:relative}
   .pfpill>span:not(.lvring){min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .pfpill.account-signed-in::after,.pfpill.account-signed-out::after{content:"";position:absolute;top:-6px;right:-6px;width:16px;height:16px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;pointer-events:none}
-  .pfpill.account-signed-in::after{content:"✓";display:grid;place-items:center;background:#35c780;font:700 11px/1 Fredoka}
-  .pfpill.account-signed-out::after{background:#ffd21f}
+  /* Signed in: the check mark takes the place of the player-colour dot in front of the name; guests keep the dot. */
+  .pfpill.account-signed-in i{display:none}
+  .pfpill.account-signed-in::after{content:"✓";order:-1;display:grid;place-items:center;width:18px;height:18px;flex:none;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:#35c780;font:700 11px/1 Fredoka;pointer-events:none}
   .lvring{position:relative;width:34px;height:34px;flex:none;display:grid;place-items:center}
   .lvring svg{position:absolute;inset:0;transform:rotate(-90deg)}
   .lvring b{font-variant-numeric:tabular-nums;font-size:13px;color:#fff;background:var(--ink);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;line-height:1}
@@ -55,7 +60,7 @@
   .back{position:absolute;left:16px;top:16px;z-index:2}
 
   /* News (#509): panel left below the logo on roomy layouts, a round icon top-left on phones and short screens (see transitions-mobile.css). */
-  .news-icon{display:none;position:absolute;left:12px;top:max(12px,env(safe-area-inset-top));z-index:2}
+  .news-icon{display:none;padding:0;position:absolute;left:12px;top:max(12px,env(safe-area-inset-top));z-index:2}
   .news-badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
   .news-icon:focus-visible,.news-item:focus-visible{outline:3px solid var(--o);outline-offset:3px}
   .news-panel{position:absolute;left:5vw;bottom:max(52px,calc(env(safe-area-inset-bottom) + 40px));width:min(250px,19vw);display:flex;flex-direction:column;gap:8px}

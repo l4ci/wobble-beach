@@ -7,9 +7,11 @@ afterEach(() => vi.unstubAllGlobals());
 function mount() {
   const d = stubDom();
   vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
+  const scrollTo = vi.fn();
+  (d.get('m-news') as unknown as { closest: (sel: string) => unknown }).closest = sel => (sel === '.cardwrap' ? { scrollTo } : null);
   const show = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), newsRead: string[] = [];
   const ctx: NewsPorts = { router: { show }, actions: { saveSettings }, screens: { mainMenu: { render } as never }, session: { newsRead } };
-  return { d, show, saveSettings, render, newsRead, screen: mountNews(d.root, ctx) };
+  return { d, scrollTo, show, saveSettings, render, newsRead, screen: mountNews(d.root, ctx) };
 }
 
 it('opens the newest entry, marks it read and refreshes the badge', () => {
@@ -34,4 +36,10 @@ it('close returns to the start card and re-renders the menu', () => {
   const m = mount();
   m.d.get('m-news-back').fire('click');
   expect(m.show).toHaveBeenCalledWith('m-step1'); expect(m.render).toHaveBeenCalled();
+});
+it('opening and paging reset the card scroll to the top', () => {
+  const m = mount(), older = newestFirst(NEWS)[1];
+  m.screen.open();
+  expect(m.scrollTo).toHaveBeenCalledTimes(1); expect(m.scrollTo).toHaveBeenLastCalledWith(0, 0);
+  if (older) { m.d.get('m-news-prev').fire('click'); expect(m.scrollTo).toHaveBeenCalledTimes(2); }
 });

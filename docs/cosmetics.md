@@ -37,7 +37,7 @@ Rund um ausgewählte Feste ersetzt die Stranddekoration gelegentlich ein gewohnt
 | Weihnachten | 20.–26. Dezember | Weihnachtsmann im Schlitten mit Rentieren |
 | Winter | Dezember–Februar, auch am Schalttag | Schneemann |
 
-Alle Motive folgen dem Schalter für Gimmicks, auch im Puristen-Modus. Sie verändern weder Spielregeln noch Belohnungen und erscheinen höchstens zu zweit; überlappende Feste erhöhen die Spawn-Häufigkeit nicht. Bei aktivierter Systemeinstellung für reduzierte Bewegung bleiben statt Feuerwerk und Glühwürmchen die bisherigen Motive Rakete und Fledermäuse erhalten. Kürbisse und Schneemänner reagieren nicht auf Berührungen oder Landungen. Der Winterzeitraum gilt weltweit; Zeitzonen können dafür sorgen, dass die Geräte eines Online-Matches unterschiedliche Dekoration zeigen.
+Alle Motive folgen dem Schalter für Gimmicks, auch im Puristen-Modus. Sie verändern weder Spielregeln noch Belohnungen und erscheinen höchstens zu zweit; überlappende Feste erhöhen die Spawn-Häufigkeit nicht. Bei aktivierter Systemeinstellung für reduzierte Bewegung bleiben statt Feuerwerk und Glühwürmchen die bisherigen Motive Rakete und Fledermäuse erhalten. Kürbisse und Schneemänner reagieren nicht auf Berührungen oder Landungen. Der Winterzeitraum gilt weltweit. In Online-Matches gilt der Himmel des Hosts (siehe [Gemeinsame Szenerie](online.md#gemeinsame-szenerie)), sodass Zeitzonen dort keinen Unterschied machen.
 
 ## Kontaktbogen und Qualitätsprüfung
 

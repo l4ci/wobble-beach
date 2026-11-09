@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUrlNavigation } from '../../../src/app/url-navigation';
+import { closeParent } from '../../../src/app/close-parent';
 import { createSetLanguage } from '../../../src/app/language';
 import { getLang, setLang } from '../../../src/i18n';
 
@@ -190,6 +191,16 @@ describe('route parsing and history transactions', () => {
     f.nav.back(fallback); f.flush(f.nav);
     expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
   });
+  it('returns to the home entry across sibling tabs when the parent is the empty home route', () => {
+    // The fixture starts on '#/home'; the real home route is the empty hash, so visit it as its own entry.
+    const f = fixture(); f.visit(''); f.visit('#/profile/achievements'); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
+    const fallback = vi.fn(), count = f.stack.length;
+    f.nav.back(fallback, ''); f.flush(f.nav);
+    expect(new URL(f.location.href).hash).toBe('');
+    expect(f.history.state).toMatchObject({ wbNav: { index: 1 } });
+    expect(fallback).not.toHaveBeenCalled();
+    expect(f.stack).toHaveLength(count);
+  });
   it('uses the screen parent fallback when a requested route has no owned entry', () => {
     const f = fixture(); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
     const fallback = vi.fn(() => f.apply(new URL('https://wobble.test/de/#/profile')));
@@ -288,5 +299,24 @@ describe('route parsing and history transactions', () => {
     expect(b.location.href).toBe('https://wobble.test/en/#/home');
     expect(language).toHaveBeenCalledExactlyOnceWith('de');
     expect(save).toHaveBeenCalledOnce();
+  });
+});
+
+describe('closeParent', () => {
+  const base = { statsFrom: 'home', profileFrom: 'step1' as const, matchSetupRoute: '/play/bot', profileClosesToOpener: true };
+  it.each([['step1', ''], ['step2', '/play/bot'], ['tour', '/play/tournament']] as const)('sends Profile Close from %s to the opener route', (profileFrom, route) => {
+    expect(closeParent({ ...base, button: 'pf-back', profileFrom })).toBe(route);
+  });
+  it('keeps one-step Back when a profile close rule applies', () => {
+    expect(closeParent({ ...base, button: 'pf-back', profileClosesToOpener: false })).toBeUndefined();
+  });
+  it('leaves the overlay in one Close after Profil/Konto switches', () => {
+    const f = fixture(); f.visit(''); f.visit('#/profile'); f.visit('#/profile/account'); f.visit('#/profile'); f.visit('#/profile/account');
+    const fallback = vi.fn(), count = f.stack.length;
+    f.nav.back(fallback, closeParent({ ...base, button: 'pf-back' })); f.flush(f.nav);
+    expect(new URL(f.location.href).hash).toBe('');
+    expect(f.history.state).toMatchObject({ wbNav: { index: 1 } });
+    expect(fallback).not.toHaveBeenCalled();
+    expect(f.stack).toHaveLength(count);
   });
 });

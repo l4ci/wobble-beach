@@ -20,6 +20,7 @@ import { updateParticles } from '../fx/particles';
 import { updateConfetti } from '../fx/confetti';
 import { updateClouds } from '../fx/clouds';
 import { updateGimmicks } from '../fx/gimmicks';
+import { resetScenery, sceneryFrom } from '../fx/scenery-plan';
 import { view, applyCamera } from '../render/view';
 import { BALL_STYLES } from '../render/ball-styles';
 import { drawFrame, type Scene } from '../render/draw';
@@ -41,6 +42,8 @@ export interface FrameDeps {
   rng?: Rng;
   /** Shared runtime cosmetic source, independent of simulation and initialization fixtures. */
   fxRng?: Rng;
+  /** Scenery seed of local and tournament matches; an online match uses the one derived from its match seed. */
+  scenerySeed?: number;
   /** Device-local cosmetic calendar, supplied only by the app boundary. */
   seasons?(): readonly SeasonId[];
   reducedMotion?(): boolean;
@@ -108,8 +111,10 @@ export function createFrame(d: FrameDeps) {
     G.tickGame(app, {
       rng, controls: () => { if (S.mode !== 'online') { d.input.poll(); d.syncTiltUi(); } return d.input.sample(); }, sinks: d.sinks,
       updateDecor(tickFrame) {
+        const scenerySeed = S.mode === 'online' ? sceneryFrom(S.online.seed) : d.scenerySeed ?? fxState.scenery.seed;
+        if (fxState.scenery.seed !== scenerySeed) resetScenery(fxState.scenery, scenerySeed);   // a new online match, a rematch or the way back to local play
         updateClouds(CLOUDS, fxRng, view);
-        updateGimmicks(fxState, fxRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false });
+        updateGimmicks(fxState, fxRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: d.seasons?.() ?? [], reducedMotion: d.reducedMotion?.() ?? false }, S.mode === 'online' ? tickFrame : undefined);
         updateParticles(fxState);
         updateConfetti(fxState, fxRng, { particlesOn: fx.particles, phase: match.phase, tickFrame, zoomActive: !!hud.zoomFx, view, blobs: match.blobs, faces: S.faces });
       },

@@ -4,7 +4,8 @@ import { inputConflict, type InputEnvironment } from '../profile/player-slots';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
 import { COLORS, type ColorName } from '../data/colors';
-import { pickDaytime } from '../data/daytime';
+import { pickDaytime, type Daytime } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import { levelFor } from '../profile/economy';
 import { newMatchState, resetPositions as simResetPositions, restartMatch, stepMatch } from '../sim/match';
 import { seededRng, type Rng } from '../sim/rng';
@@ -134,7 +135,12 @@ export function resetMatchHud(app: AppState): void {
 
 /** Satzstart: neue Tageszeit (oder der Test-Pin); bleibt bis zum Satzende fest. */
 export function pickSetDaytime(app: AppState, rng: Rng): void {
-  const s = app.session; s.daytime = s.daytimePin ?? pickDaytime(rng);
+  const s = app.session; s.daytime = s.daytimePin ?? onlineSky(s)?.daytime ?? pickDaytime(rng);
+}
+
+/** The host's sky while an online match runs; null in any other state, so every end of the match gives the local sky back. */
+export function onlineSky(s: Session): { daytime: Daytime; seasons: readonly SeasonId[] } | null {
+  return s.mode === 'online' && isLive(s.online.phase) ? { daytime: s.online.daytime, seasons: s.online.seasons } : null;
 }
 
 export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount' | 'profileOf' | 'generateBot' | 'inputEnvironment' | 'showInputAssignments' | 'replay'>): boolean {

@@ -1,4 +1,6 @@
 import { equippedBall } from '../data/balls';
+import { pickDaytime } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH, ICE_SERVERS, type IceServer } from '../config/net';
@@ -6,7 +8,7 @@ import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { OnlineFailure } from '../config/online-view';
-import type { OnlineActions } from '../ui/context';
+import type { OnlineActions } from '../ui/contracts/online';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
 import { isLive, onlineMatch } from '../game/online-match';
@@ -66,6 +68,8 @@ export interface OnlineDeps {
   now(): number;
   /** The one non-simulation random source: seeds, a random ball. */
   rng: Rng;
+  /** The seasons this device shows now; as host they go to the guest in `hello`. Default: none. */
+  seasons?(): readonly SeasonId[];
   ballStyleCount: number;
   /** Same optional device recorder destination as local matches. */
   replay?: SessionDeps['replay'];
@@ -200,19 +204,19 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const clearWatchdog = (): void => {
     if (watchdog !== undefined) { clearTimeout(watchdog); watchdog = undefined; }
     if (acceptTimer !== undefined) { clearInterval(acceptTimer); acceptTimer = undefined; }
-    c.acceptLeft = null;
+    match.conn.acceptLeft(null);
   };
   const clearAlternatives = (): void => {
     if (altTimer !== undefined) { clearTimeout(altTimer); altTimer = undefined; }
-    c.alternatives = false; c.background = false;
+    match.conn.alternatives(false); match.conn.background(false);
   };
   /** Background search: the player decides on the bar; 15 s without an answer count as a failed pairing. */
   function armAccept(g: number): void {
     clearWatchdog();
-    c.acceptLeft = Math.ceil(QUICK_ACCEPT_MS / 1000);
+    match.conn.acceptLeft(Math.ceil(QUICK_ACCEPT_MS / 1000));
     acceptTimer = setInterval(() => {
       if (g !== gen) return;
-      c.acceptLeft = Math.max(0, (c.acceptLeft ?? 0) - 1);
+      match.conn.acceptLeft(Math.max(0, (c.acceptLeft ?? 0) - 1));
       if (c.acceptLeft === 0) fail(g, new QuickUnanswered()); else d.changed();
     }, 1000);
   }
@@ -229,8 +233,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     disposeAttemptResources();
     relinking = false; viaLink = false;
     ready = null; selfAccepted = false; peerAccepted = false;
-    c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
-    c.rematch.mine = false; c.quick = false;
+    match.conn.reset();
     clearAlternatives();
     searching = false;
   }
@@ -252,7 +255,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       gen++;   // the handshake closed below rejects: that late "closed" must not replace this error
       if (c.background) { endBackground(e); return; }
     }
-    c.phase = 'failed'; c.error = failureOf(e);
+    match.conn.failed(failureOf(e));
     disposeAttemptResources();
     d.changed();
   }
@@ -262,7 +265,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     disposeAttemptResources();
     ready = null;
     const text = e instanceof QuickUnanswered ? t('online.bg.unanswered') : t(`online.err.${failureOf(e)}`);
-    c.phase = 'idle'; c.role = null; c.code = ''; c.error = null; c.pairType = null; c.quick = false;
+    match.conn.reset();
     clearAlternatives();
     d.notify(text);
     d.changed();
@@ -377,14 +380,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Asked once the handshake's round trips ran: right after the channel opens ICE may still report a provisional pair. */
   function showPair(g: number, l: PeerLink): void {
-    void l.pairType().then(t => { if (g === gen) { c.pairType = t; console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); d.changed(); } }, () => {});
+    void l.pairType().then(t => { if (g === gen) { match.conn.pairType(t); console.info(summarizeConnectSuccess(c.quick ? 'quick' : c.role ?? 'peer', t)); d.changed(); } }, () => {});
   }
   function begin(result: HandshakeResult, side: 0 | 1, l: PeerLink): void {
     attempt = null;
     // The handshake is over; its listener would swallow the hello of the next one.
     hs?.close(); hs = null;
     inbox?.clear();
-    c.rematch.mine = false;
+    match.conn.rematchAsked(false);
     searching = false; selfAccepted = false; peerAccepted = false; clearWatchdog(); clearAlternatives();
     match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
     d.openMatch();
@@ -396,7 +399,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       sig = signaling; track(signaling);
       return d.net.connectPeer({
         role, code, signaling, iceServers, iceServerSource, timeoutMs, keepSignaling: true,
-        onRoom: room => { if (g === gen) { c.code = room; d.changed(); } },
+        onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); } },
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
     });
@@ -412,14 +415,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (searching) armWatchdog(g);
     link = l; watch(g, l);
     if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
-    c.phase = 'connecting'; d.changed();
-    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), cosmetics: own(), now: d.now, invite: inviteOffer() });
+    match.conn.connecting(); d.changed();
+    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
     hs = host;
     const result = await host.result;
     if (g !== gen) return;
     countLinkJoin(host);
     ready = result; match.preview(result);
-    c.phase = 'found'; d.changed();
+    match.conn.found(); d.changed();
     showPair(g, l);
     if (!searching) return;
     if (c.background) armAccept(g);   // the player is in a bot match: they decide on the bar
@@ -443,7 +446,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const preview = await guest.preview;
     if (g !== gen) return;
     match.preview({ rules: preview.rules, cosmetics: [preview.host, own()] });
-    c.phase = 'found'; d.changed();
+    match.conn.found(); d.changed();
     showPair(g, l);
     if (searching && c.background) armAccept(g);   // the player decides on the bar; the host starts after our `accept`
     else {
@@ -476,7 +479,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function startQuickAttempt(g: number): void {
     attempt = { gen: g, started: d.now(), role: 'quick', stage: 'transport', finished: false };
     quickTries++;
-    c.phase = 'waiting'; c.role = null; c.code = ''; c.error = null; c.pairType = null;
+    match.conn.searching();
     d.changed();
     withIce(g, (iceServers, iceServerSource) => {
       const signaling = d.net.connectSignaling(d.signalUrl);
@@ -487,8 +490,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
           onSeat: (role, code) => {
             if (g !== gen) return;
-            c.role = role; c.code = code;
-            if (role === 'guest') c.phase = 'connecting';
+            match.conn.seated(role, code);
             d.changed();
           },
         },
@@ -502,7 +504,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     host(rules) {
       reset();
       const g = gen;
-      c.role = 'host'; c.phase = 'waiting';
+      match.conn.hosting();
       const r: RuleInputs = { ...rules, mode: 'online', custom: { ...rules.custom } };
       match.preview({ rules: r, cosmetics: [own(), own()] });
       d.changed();
@@ -511,14 +513,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quick() {
       reset();
       const g = gen;
-      c.quick = true; searching = true; quickTries = 0;
-      altTimer = setTimeout(() => { altTimer = undefined; c.alternatives = true; d.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try (`gen` moves on); reset() clears it
+      match.conn.quick(); searching = true; quickTries = 0;
+      altTimer = setTimeout(() => { altTimer = undefined; match.conn.alternatives(true); d.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try (`gen` moves on); reset() clears it
       match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()] });
       startQuickAttempt(g);
     },
     playBotWhileWaiting() {
       if (!c.quick || !searching || c.phase !== 'waiting' || c.background) return;
-      c.background = true;
+      match.conn.background(true);
       d.startBot();
       d.changed();
     },
@@ -526,7 +528,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       reset();
       viaLink = fromLink;
       const g = gen;
-      c.role = 'guest'; c.phase = 'connecting'; c.code = code;
+      match.conn.joining(code);
       d.changed();
       runGuest(g, code).catch(e => fail(g, e));
     },
@@ -539,7 +541,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     rematch() {
       if (!link || !linkAlive || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       const g = gen;
-      c.rematch.mine = true;
+      match.conn.rematchAsked(true);
       match.disposeRunner();   // whichever way the match ended, the channel is the handshake's now
       profiles.get(link)?.reset();
       askRematch(g, link);
@@ -570,7 +572,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The rematch handshake on a link that is up. */
   function askRematch(g: number, l: PeerLink): void {
     if (c.role === 'host') {
-      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), cosmetics: own(), now: d.now, invite: inviteOffer() });
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
       hs = host;
       // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
       void host.result.then(result => {
@@ -578,11 +580,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         countLinkJoin(host);
         host.start();
         begin(result, 0, l);
-      }, e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
+      }, e => { if (g === gen) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
     } else {
       const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf() });
       hs = guest;
-      void guest.preview.catch(e => { if (g === gen) { c.error = failureOf(e); d.changed(); } });
+      void guest.preview.catch(e => { if (g === gen) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
       void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
     }
     d.changed();

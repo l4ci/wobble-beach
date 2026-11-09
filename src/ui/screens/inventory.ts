@@ -29,11 +29,10 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
-export type InventoryCategory = ItemSlot | 'ball' | 'color';
+export type InventoryCategory = Exclude<ItemSlot, 'headShape'> | 'ball' | 'color';
 export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'color', ic: '🎨' },
   { slot: 'ball', ic: '🏐' },
-  { slot: 'headShape', ic: '🥚' },
   { slot: 'hair', ic: '💇' },
   { slot: 'head-top', ic: '🧢' },
   { slot: 'eyes', ic: '👀' },
@@ -58,11 +57,11 @@ const RANDOM_PART = 'random';
 
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
-export interface Tile { part: string; slot: InventoryCategory; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
+export interface Tile { part: string; slot: ItemSlot | 'ball' | 'color'; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
 /** `clear`: Tipp auf das, was gerade nur probeweise getragen wird (nicht besessen, aber „an“). */
 export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number } | { kind: 'clear' };
 
-/** Kacheln eines Slots in `ITEMS`-Reihenfolge. Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
+/** Kacheln eines Slots in `ITEMS`-Reihenfolge; die Kategorie „hair“ listet erst die Kopfformen, dann die Frisuren (Kachel-`slot` bleibt der des Items). Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
 export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName; ballRandom?: boolean; colorRandom?: boolean }): Tile[] {
   /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
   const random = (kind: 'ball' | 'color', worn: boolean | undefined): Tile =>
@@ -76,17 +75,21 @@ export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory:
     return { part: name, slot, id, name: colorLabel(name), price: cosmeticById(id)!.price, swatches: [],
       owned: FREE_COLORS.includes(name) || p.inventory.includes(id), worn: !p.colorRandom && name === p.color };
   })];
-  const worn = equippedIn(p.skin, slot);
-  const parts = [...new Set(ITEMS.filter(i => i.slot === slot).map(i => i.part))];
-  return parts.map(part => {
-    const items = ITEMS.filter(i => i.slot === slot && i.part === part), base = items[0];
-    const swatches = items.length > 1
-      ? items.map((i): Swatch => ({ id: i.id, tint: i.tint, owned: p.inventory.includes(i.id), on: i.id === worn, price: i.price }))
-      : [];
-    return {
-      part, slot, id: base.id, name: partLabel(part), price: base.price, swatches,
-      owned: items.some(i => p.inventory.includes(i.id)), worn: items.some(i => i.id === worn),
-    };
+  const hairWorn = equippedIn(p.skin, 'hair') !== null;
+  return (slot === 'hair' ? ['headShape', 'hair'] as const : [slot]).flatMap(sl => {
+    // Eine Kopfform gilt nur ohne Haar als getragen: Haar sitzt auf dem Standardkopf, der Standardkopf-Tipp ist „kein Haar“
+    const worn = sl === 'headShape' && hairWorn ? null : equippedIn(p.skin, sl);
+    const parts = [...new Set(ITEMS.filter(i => i.slot === sl).map(i => i.part))];
+    return parts.map((part): Tile => {
+      const items = ITEMS.filter(i => i.slot === sl && i.part === part), base = items[0];
+      const swatches = items.length > 1
+        ? items.map((i): Swatch => ({ id: i.id, tint: i.tint, owned: p.inventory.includes(i.id), on: i.id === worn, price: i.price }))
+        : [];
+      return {
+        part, slot: sl, id: base.id, name: partLabel(part), price: base.price, swatches,
+        owned: items.some(i => p.inventory.includes(i.id)), worn: items.some(i => i.id === worn),
+      };
+    });
   });
 }
 
@@ -190,7 +193,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     cats.innerHTML = SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
-    const none = cat === 'headShape' || cat === 'ball' || cat === 'color' ? '' :
+    const none = cat === 'hair' || cat === 'ball' || cat === 'color' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
     const tiles = tilesFor(cat, tileInput(p, skin));
     $('inv-grid').classList.toggle('inv-swatches', cat === 'color');

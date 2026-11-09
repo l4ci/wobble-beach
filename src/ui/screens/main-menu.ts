@@ -1,4 +1,6 @@
-import type { AccountUi, AdminUi, ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { AccountUi } from '../contracts/account';
+import type { AdminUi } from '../contracts/admin';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
@@ -42,9 +44,7 @@ const HTML = `<div id="m-brand" hidden>
         <button data-quick="tournament"><span data-i18n="menu.main.quickTour"></span></button>
         <button data-quick="online"><span data-i18n="menu.main.online"></span></button>
       </div>
-      <div class="sub fly d1">
-        <button id="m-wardrobe" class="wardrobe"><span data-i18n="menu.main.wardrobe"></span></button>
-      </div>
+      <button class="play-link fly d1" id="m-wardrobe" data-i18n="menu.main.wardrobe"></button>
     </div>
     <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">

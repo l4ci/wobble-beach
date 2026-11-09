@@ -111,7 +111,7 @@ export function createDebugApi(
       age: session.hud.zoomFx?.setAnnouncement ? session.hud.zoomFx.t : null, sets: [...session.match.sets] }),
     setGimmicks(gimmicks) {
       session.fxState.gimmicks.splice(0, session.fxState.gimmicks.length, ...structuredClone(gimmicks));
-      session.fxState.nextGimmick = 1e9;
+      session.fxState.scenery.hold = true;
       decor.paint();
     },
     gimmicks: () => structuredClone(session.fxState.gimmicks),

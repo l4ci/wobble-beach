@@ -67,7 +67,7 @@ const hudBase: LibraryCase[] = [{
     const skin = resolveSkin(DEFAULT_SKIN_REF);
     const scene: import('../../../src/render/draw').Scene = {
       match, view, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
-      showLevel: true, streak: undefined, rng: seededRng(490), compactDesktop: false,
+      showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
       rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
       fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
       decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
@@ -115,7 +115,7 @@ export const canvasHudLive: LibraryCase = {
       if (state === 'score-pulse') hudState.showScoreFx(hud, 0);
       return {
         match, view: fullView(0.5), hud, names: ['Ada', 'Bot'], levels: [4, null], countries: ['DE', null], showLevel: true,
-        streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), compactDesktop: false,
+        streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3 }, fx: { ...BACKDROP_FX },
         decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
         ballStyle: BALL_STYLES[14], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
@@ -134,7 +134,7 @@ const DAYTIME_IDS: readonly Daytime[] = ['dawn', 'noon', 'afternoon', 'dusk', 'n
 export const canvasDaytimes: LibraryCase = {
   id: 'canvas-daytimes', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every daytime backdrop', group: 'Canvas',
   description: 'The six time-of-day backdrops (sky, sun or moon, stars, shadow vector, sea) drawn by the real drawBackground() with the matching daytimeLook(), one per daytime on a white sheet.',
-  sources: [{ file: 'src/data/daytime.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
+  sources: [{ file: 'src/config/sky.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
   owners: ['backdrop'], states: [...DAYTIME_IDS], obligations: ['Which daytime a set gets is a weighted random pick (pickDaytime) and is covered by unit tests.'],
   capabilities: 'Real background renderer with seeded decor; no clouds, gimmicks or motion.',
   expectations: DAYTIME_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-daytime="${id}"][data-drawn="true"]` })),
@@ -154,7 +154,7 @@ const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'e
 export const canvasSeasons: LibraryCase = {
   id: 'canvas-seasons', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
   description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
-  sources: [{ file: 'src/data/seasons.ts', symbol: 'SeasonId / activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
+  sources: [{ file: 'src/config/sky.ts', symbol: 'SeasonId / SEASON_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
   owners: ['backdrop'], states: [...SEASON_IDS], obligations: ['The calendar windows that activate each season (activeSeasons) are covered by unit tests; the app clock is not used here.'],
   capabilities: 'Real gimmick spawner and renderer with seeded randomness; the gimmick is placed mid-screen and not animated.',
   expectations: SEASON_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),

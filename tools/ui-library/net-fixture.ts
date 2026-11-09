@@ -1,4 +1,7 @@
-import type { AccountSaveCandidate, AccountSaveSnapshot, AccountSaveView, AccountView, AdminView, OnlineView, UiContext } from '../../src/ui/context';
+import type { AccountSaveCandidate, AccountSaveSnapshot, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
+import type { AdminView } from '../../src/ui/contracts/admin';
+import type { OnlineView } from '../../src/config/online-view';
+import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminStats } from '../../packages/shared/admin';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
@@ -93,7 +96,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     list: () => docs, verify: doc => options.verdicts?.[doc.id] ?? 'ok',
     remove: id => { emit('replays.remove', id); docs = docs.filter(doc => doc.id !== id); return true; },
     refresh: async () => emit('replays.refresh'), source: () => (flags.offline ? 'local' : 'account'), signedIn: () => !!flags.offline,
-    open: doc => emit('replays.open', doc.id), refused: () => !!flags.refused,
+    open: doc => emit('replays.open', doc.id), refused: !!flags.refused,
     share: async id => {
       emit('replays.share', id);
       if (flags.share === 'too-large') throw Object.assign(new Error('too large'), { status: 413 });

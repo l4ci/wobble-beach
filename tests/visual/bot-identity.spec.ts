@@ -43,8 +43,8 @@ for (const mode of ['bot', 'bots'] as const) {
       expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
     }
     await page.click('#settings-button');
-    await page.locator('#c-purist .chip').nth(1).click();
-    await page.locator('#c-purist .chip').first().click();
+    await page.locator('#c-purist .swt').click();
+    await page.locator('#c-purist .swt').click();
     await page.click('#m-settings-back');
     expect(await looks()).toEqual(initial);
     for (const difficulty of [0, 1, 2]) {
@@ -77,13 +77,13 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.click('#p-resume');
     await page.keyboard.press('Escape');
     await page.click('#p-settings');
-    await page.locator('#c-purist .chip').nth(1).click();
+    await page.locator('#c-purist .swt').click();
     for (const bot of (await looks()).filter(b => b.name !== null)) {
       expect(bot.skin).toEqual({ id: 'bumps', parts: [] });
       expect(bot.storedSkin).toEqual(initial.find(b => b.name === bot.name)!.storedSkin);
     }
     await page.locator('#c-lang .chip', { hasText: 'English' }).click();
-    await page.locator('#c-purist .chip').first().click();
+    await page.locator('#c-purist .swt').click();
     expect(await looks()).toEqual(initial);
     await page.click('#m-settings-back');
     await expect(page.locator('#p-overview')).toContainText('Hard');

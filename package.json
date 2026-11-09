@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "news:draft": "node scripts/news-draft.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sim.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sim.json && tsc --noEmit -p tools/ui-library",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "build:cloud": "VITE_API_ORIGIN=/api vite build --outDir dist-cloud",

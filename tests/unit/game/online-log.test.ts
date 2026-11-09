@@ -25,7 +25,7 @@ const OWN_MODE: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom
 const SHORT: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5, sets: 1, deuce: false } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
 const result = (rules: RuleInputs, o: Partial<HandshakeResult> = {}): HandshakeResult =>
-  ({ rules, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
+  ({ rules, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')], ...o });
 
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; replays: ReplayService; recordReplay(): void }
 
@@ -85,7 +85,7 @@ describe('the log of a running match (AC-1, AC-2)', () => {
     expect(shared).toBeGreaterThanOrEqual(1000 - 8);
     expect(a.frames.slice(0, shared)).toEqual(b.frames.slice(0, shared));
     expect([a.side, b.side]).toEqual([0, 1]);
-    expect(a).toMatchObject({ format: 'wobble-input-log', v: 1, seed: 4242, delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
+    expect(a).toMatchObject({ format: 'wobble-input-log', v: 2, seed: 4242, daytime: 'noon', seasons: [], delay: 3, build: 'b1', names: ['Hanna', 'Gus'] });
     for (const [log, p] of [[a, peers[0]], [b, peers[1]]] as const) {
       expect(checksumMatch(replayMatch(log))).toBe(checksumMatch(p.app.session.match));
       expect(log.end.checksum).toBe(checksumMatch(p.app.session.match));
@@ -222,6 +222,23 @@ describe('finished online replays (#380)', () => {
     expect(docs[0].finalChecksum).toBe(docs[1].finalChecksum);
     expect(docs[0].body).toBe(docs[1].body);
     expect(docs[0].marks).toEqual(docs[1].marks);
+  });
+
+  it('keeps the host sky in the log and the replay doc; a v1 log replays without it', () => {
+    const link = fakeLink({ seed: 5, minLatency: 1, maxLatency: 3 });
+    const hs = result(SHORT, { daytime: 'dusk', seasons: ['winter'] });
+    const peers = [peer(0, link, hs), peer(1, link, hs)];
+    play(link, peers, ended);
+    for (const p of peers) {
+      const log = logOf(p);
+      expect(log).toMatchObject({ v: 2, daytime: 'dusk', seasons: ['winter'] });
+      expect(replayFromOnlineLog(log)?.scenery).toEqual({ daytime: 'dusk', seasons: ['winter'] });
+      const v1: OnlineLog = { ...log, v: 1 };
+      delete v1.daytime; delete v1.seasons;
+      const doc = replayFromOnlineLog(v1);
+      expect(doc).not.toBeNull();
+      expect(doc!.scenery).toBeUndefined();
+    }
   });
 
   it.each(['left', 'abandoned', 'disconnected', 'desync', 'forfeit', 'scoreless', 'simultaneous'] as const)('refuses a %s result', reason => {

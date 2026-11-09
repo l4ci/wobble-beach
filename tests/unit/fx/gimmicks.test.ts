@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type Gimmick, type GimmickEnv, SEASON_SWAP, reactToLanding, spawnGimmick, updateGimmicks } from '../../../src/fx/gimmicks';
 import { createFxState } from '../../../src/fx/state';
+import { resetScenery, sceneryDraws, sceneryPlan } from '../../../src/fx/scenery-plan';
+import { queueDraw } from './scenery-helpers';
 import { seededRng, sequenceRng } from '../../../src/sim/rng';
 
 const flags = { gimmicks: true, sea: true, particles: true };
@@ -32,7 +34,7 @@ describe('gimmicks', () => {
       updateGimmicks(st, sequenceRng([0.5, 0.5, 0.5, 0.5]), { fx: { ...flags, particles }, view });
     it('spawns a puff in the tick when the snort is active and t hits a multiple of 3', () => {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       st.gimmicks.push(seal(40, 2)); // t becomes 3 in this tick
       tick(st);
       expect(st.particles).toHaveLength(1);
@@ -40,7 +42,7 @@ describe('gimmicks', () => {
     });
     it('spawns nothing off the 3-tick beat, without snort or with particles off', () => {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       st.gimmicks.push(seal(40, 0), seal(0, 2));
       tick(st);
       expect(st.particles).toHaveLength(0);
@@ -51,7 +53,7 @@ describe('gimmicks', () => {
     });
     it('checks the snort after its decrement, like the old draw path that ran after the tick', () => {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       st.gimmicks.push(seal(1, 2)); // last snort tick: 1 -> 0, no puff
       tick(st);
       expect(st.particles).toHaveLength(0);
@@ -80,7 +82,7 @@ describe('gimmicks', () => {
     });
     it('a castle then collapses over updateGimmicks ticks', () => {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       st.gimmicks.push(castle(300));
       reactToLanding(st, sequenceRng(new Array(400).fill(0.5)), true, 300);
       for (let i = 0; i < 45; i++) updateGimmicks(st, sequenceRng([]), { fx: flags, view });
@@ -206,7 +208,7 @@ describe('seasonal spawn invariants', () => {
   });
   it('keeps pumpkins static and passive, expires them after 50 seconds, and clears them with the toggle', () => {
     const st = createFxState();
-    st.nextGimmick = 1e9;
+    st.scenery.hold = true;
     spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), seasonal, 'pumpkins');
     const { x, y } = st.gimmicks[0]!;
     reactToLanding(st, sequenceRng([]), true, x);
@@ -275,7 +277,7 @@ describe('sky vignette placement and lifetime', () => {
   it('bounds stationary sky effects and clears every type with the gimmicks toggle', () => {
     for (const type of skyTypes) {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), { fx: flags, view }, type);
       const g = st.gimmicks[0]!;
       if (type === 'fireworks' || type === 'rainbow' || type === 'fireflies') {
@@ -323,43 +325,28 @@ describe('complete festive calendar spawn bounds', () => {
     spawnGimmick(st, sequenceRng([15.5 / 21, 0.2, 0.3, 0.4]), { ...env, night: true });
     expect(st.gimmicks[0]!.type).toBe('hedgehog');
   });
-  it('maintains cap, uniqueness and 14–28 second cadence through all-event overlap', () => {
-    // Stop after six attempts and an actual two-gimmick overlap. These seeds first
-    // overlap at frames 17198 (day) and 3721 (night); keep a bounded failure horizon.
-    const maxFrames = 1 + 12 * 60 * 28;
+  it('keeps the cap, uniqueness and the 14–28 second cadence while the plan runs', () => {
     for (const night of [false, true]) {
       const st = createFxState();
-      st.nextGimmick = 1;
-      const rng = seededRng(night ? 123 : 456);
-      let attempts = 0, lastAttempt = 0, peak = 0;
-      const spawned = new Set<Gimmick>();
-      for (let frame = 0; frame < maxFrames && (attempts < 6 || peak < 2); frame++) {
-        const attemptsSpawn = st.nextGimmick <= 1;
+      resetScenery(st.scenery, night ? 123 : 456);
+      const rng = seededRng(7);
+      const plan = [...take(sceneryDraws(night ? 123 : 456), 6)];
+      expect(plan[0]!.atTick).toBe(60 * 10);
+      for (let i = 1; i < plan.length; i++) {
+        expect(plan[i]!.atTick - plan[i - 1]!.atTick).toBeGreaterThanOrEqual(60 * 14);
+        expect(plan[i]!.atTick - plan[i - 1]!.atTick).toBeLessThanOrEqual(60 * 28);
+      }
+      for (let frame = 0; frame < plan[5]!.atTick + 60; frame++) {
         updateGimmicks(st, rng, { ...env, night });
         expect(st.gimmicks.length).toBeLessThanOrEqual(2);
         expect(new Set(st.gimmicks.map(g => g.type)).size).toBe(st.gimmicks.length);
-        peak = Math.max(peak, st.gimmicks.length);
-        for (const g of st.gimmicks) spawned.add(g);
-        if (attemptsSpawn) {
-          if (attempts) {
-            expect(frame - lastAttempt).toBeGreaterThanOrEqual(60 * 14);
-            expect(frame - lastAttempt).toBeLessThanOrEqual(60 * 28);
-          }
-          lastAttempt = frame;
-          attempts++;
-          expect(st.nextGimmick).toBeGreaterThanOrEqual(60 * 14);
-          expect(st.nextGimmick).toBeLessThanOrEqual(60 * 28);
-        }
       }
-      expect(attempts).toBeGreaterThanOrEqual(6);
-      expect(spawned.size).toBeGreaterThanOrEqual(2);
-      expect(peak).toBe(2);
     }
   });
   it('keeps sand vignettes passive on landings and clears each with the toggle', () => {
     for (const type of ['partyCrab', 'bunny', 'snowman', 'pumpkins'] as const) {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       spawnGimmick(st, sequenceRng([0.2, 0.3, 0.4, 0.5]), env, type);
       const g = st.gimmicks[0]!;
       reactToLanding(st, sequenceRng([]), true, g.x);
@@ -376,7 +363,7 @@ describe('complete festive calendar spawn bounds', () => {
   it('places snowmen within seal bands and the mobile view; lifetime is bounded', () => {
     for (const edge of [0, 0.99999]) {
       const st = createFxState();
-      st.nextGimmick = 1e9;
+      st.scenery.hold = true;
       spawnGimmick(st, sequenceRng([edge, edge, edge, edge]), { ...env, view: { x0: 240, x1: 560, y0: 0 } }, 'snowman');
       const g = st.gimmicks[0]!;
       expect(g.x).toBeGreaterThanOrEqual(275);
@@ -393,5 +380,70 @@ describe('complete festive calendar spawn bounds', () => {
       expect(st.gimmicks[0]!.x).toBeGreaterThanOrEqual(side === 0 ? 80 : 500);
       expect(st.gimmicks[0]!.x).toBeLessThanOrEqual(side === 0 ? 300 : 720);
     }
+  });
+});
+
+function* take<T>(it: Iterator<T>, n: number): Generator<T> { for (let i = 0; i < n; i++) yield it.next().value as T; }
+
+describe('planned scenery in updateGimmicks', () => {
+  const env: GimmickEnv = { fx: flags, view };
+  /** The tick at which the plan's first entry is due. */
+  const firstTick = (seed: number) => sceneryDraws(seed).next().value.atTick;
+  const run = (st: ReturnType<typeof createFxState>, from: number, to: number, e: GimmickEnv = env, local = false) => {
+    for (let tick = from; tick <= to; tick++) updateGimmicks(st, local ? seededRng(tick) : seededRng(99), e, tick);
+  };
+  it('spawns the planned type at the planned tick and nothing before it', () => {
+    const st = createFxState(); resetScenery(st.scenery, 279);
+    const at = firstTick(279), first = sceneryPlan(279, { night: false, seasons: [] }).next().value;
+    run(st, 1, at - 1);
+    expect(st.gimmicks).toHaveLength(0);
+    run(st, at, at);
+    // a sea type without sea would be filtered; the flags here have the sea on
+    expect(st.gimmicks.map(g => g.type)).toEqual([first.type]);
+  });
+  it('spawns once when a tick runs twice, and again never for an earlier tick (rollback)', () => {
+    const st = createFxState(); resetScenery(st.scenery, 279);
+    const at = firstTick(279);
+    run(st, at, at); run(st, at, at); run(st, at - 5, at);
+    expect(st.gimmicks).toHaveLength(1);
+    expect(st.scenery.next!.index).toBe(1);   // index 0 was consumed once
+  });
+  it('does not depend on the local rng or on what is on screen when choosing the next type', () => {
+    const a = createFxState(), b = createFxState();
+    resetScenery(a.scenery, 5); resetScenery(b.scenery, 5);
+    const at = firstTick(5);
+    run(a, at, at, env, false);
+    updateGimmicks(b, seededRng(12345), env, at);
+    expect(a.gimmicks.map(g => [g.type, g.dir])).toEqual(b.gimmicks.map(g => [g.type, g.dir]));
+    expect(a.scenery.next!.index).toBe(b.scenery.next!.index);
+  });
+  it('skips sea types without the sea effect, but the next entry still comes at its planned tick', () => {
+    const st = createFxState(); resetScenery(st.scenery, 279);
+    const [e0, e1] = [...take(sceneryDraws(279), 2)];
+    run(st, e0!.atTick, e1!.atTick, { ...env, fx: { ...flags, sea: false } });
+    expect(st.scenery.next!.index).toBe(2);
+    expect(st.gimmicks.every(g => g.type !== 'sail' && g.type !== 'dolphin' && g.type !== 'whale')).toBe(true);
+  });
+  it('swaps fireworks for the day type under reduced motion at the same tick', () => {
+    const st = createFxState();
+    queueDraw(st, 'rocket');
+    updateGimmicks(st, seededRng(1), { ...env, seasons: ['newYear'], reducedMotion: true }, 1);
+    expect(st.gimmicks.map(g => g.type)).toEqual(['rocket']);
+    const other = createFxState();
+    queueDraw(other, 'rocket');
+    updateGimmicks(other, seededRng(1), { ...env, seasons: ['newYear'] }, 1);
+    expect(other.gimmicks.map(g => g.type)).toEqual(['fireworks']);
+  });
+  it('drops entries a tick jump left far behind instead of spawning them in a burst', () => {
+    const st = createFxState(); resetScenery(st.scenery, 279);
+    updateGimmicks(st, seededRng(1), env, 60 * 60 * 5);
+    expect(st.gimmicks.length).toBeLessThanOrEqual(1);
+    expect(st.scenery.next!.atTick).toBeGreaterThan(60 * 60 * 5);
+  });
+  it('gives both devices the same spawn parameters from the entry seed', () => {
+    const a = createFxState(), b = createFxState();
+    queueDraw(a, 'plane', { seed: 77 }); queueDraw(b, 'plane', { seed: 77 });
+    updateGimmicks(a, seededRng(1), env, 1); updateGimmicks(b, seededRng(2), env, 1);
+    expect(a.gimmicks[0]).toEqual(b.gimmicks[0]);
   });
 });

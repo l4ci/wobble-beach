@@ -1,5 +1,6 @@
 import type { AdminStats } from '../../../packages/shared';
-import type { AdminUi, UiContext } from '../context';
+import type { UiContext } from '../context';
+import type { AdminUi } from '../contracts/admin';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';

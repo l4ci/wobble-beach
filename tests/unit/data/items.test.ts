@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_ITEMS, ITEMS, itemById, ownedFromSkin } from '../../../src/data/items';
+import { FREE_ITEMS, ITEMS, exclusiveHead, itemById, normSkinRef, ownedFromSkin } from '../../../src/data/items';
 import { PALETTES } from '../../../src/data/colors';
 import { HEAD_SHAPES } from '../../../src/render/skins/head-shapes';
 import { eyesForItem, PARTS } from '../../../src/render/skins/registry';
@@ -44,5 +44,24 @@ describe('ownedFromSkin', () => {
   it('Kopfform und Teile, nur bekannte', () => {
     expect(ownedFromSkin({ id: 'plain', parts: ['cap', 'cap:rot', 'nope'] })).toEqual(['plain', 'cap', 'cap:rot']);
     expect(ownedFromSkin({ id: 'bumps', parts: [] })).toEqual(['bumps']);
+  });
+});
+
+describe('Haar oder Kopfform', () => {
+  it('normSkinRef: Haar und Nicht-Standardkopf → Haar auf dem Standardkopf', () => {
+    expect(normSkinRef({ id: 'spiky', parts: ['cap', 'shorthair'] })).toEqual({ id: 'bumps', parts: ['cap', 'shorthair'] });
+  });
+  it('getöntes Haar zählt wie Basis-Haar', () => {
+    expect(normSkinRef({ id: 'plain', parts: ['curls:rot'] })).toEqual({ id: 'bumps', parts: ['curls:rot'] });
+  });
+  it('lässt Kopfform ohne Haar und Haar auf dem Standardkopf unberührt (idempotent, gleiche Referenz)', () => {
+    const spiky = { id: 'spiky', parts: ['cap'] }, hair = { id: 'bumps', parts: ['shorthair'] };
+    expect(exclusiveHead(spiky)).toBe(spiky);
+    expect(exclusiveHead(hair)).toBe(hair);
+    const once = normSkinRef({ id: 'spiky', parts: ['shorthair'] });
+    expect(normSkinRef(once)).toEqual(once);
+  });
+  it('Bart (Slot mouth) ist kein Haar', () => {
+    expect(normSkinRef({ id: 'spiky', parts: ['walrus'] })).toEqual({ id: 'spiky', parts: ['walrus'] });
   });
 });

@@ -55,7 +55,7 @@ for (const locale of ['de-DE', 'en-US']) {
       test(`${width}x${height} colour category: 22 compact swatches, one row count, no scrolling ${tag}`, async ({ page }) => {
         await open(page, 130);
         await act(page, '#m-inv1');
-        await expect(page.locator('.inv-cat')).toHaveCount(10);
+        await expect(page.locator('.inv-cat')).toHaveCount(9);
         const cats = page.locator('#inv-cats');
         expect(await cats.evaluate(el => el.scrollWidth <= el.clientWidth || getComputedStyle(el).overflowX === 'auto')).toBe(true);
         for (const cat of await page.locator('.inv-cat').all()) {

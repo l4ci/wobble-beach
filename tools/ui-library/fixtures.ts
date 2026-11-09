@@ -27,11 +27,11 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     inputPreferences: emptyInputPreferences(), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false },
     vibration: true, pointSound: 'whistle', touchJump: 'button', touchFixed: false, touchAutoHide: false, tiltSensitivity: 5,
-    purist: false, lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
+    purist: false, newsRead: [], lang: fixture.locale, pausedFrom: paused ? 'play' : null, lastAwards: [null, null],
   };
   const query: SessionQuery = {
     phase: paused ? 'paused' : 'menu', menuMode: paused ? 'pause' : 'start',
-    matchOverview: { participants: [{ name: 'Ada', color: '#ff7a1a', difficulty: null }, { name: 'Bo', color: '#2f8cff', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false },
+    matchOverview: { participants: [{ name: 'Ada', color: '#ff7a1a', difficulty: null }, { name: 'Bo', color: '#2f8cff', difficulty: null }], maxSets: 3, speedFactor: 1, custom: false, customRules: null },
     get features() { return visibleFeatures(session); },
     tiltDenied: false, tiltReady: false, inputSelection: () => selection,
     twoHumans: () => paused, profileById: () => null, profileAt: () => null,
@@ -44,7 +44,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     setPurist: value => { session.purist = value; emit('settings.purist', value); render(); },
     setLanguage: value => { session.lang = value; setLang(value); applyI18n(document); emit('settings.language', value); render(); },
     returnFromSettings: target => { emit('settings.return', target.kind); if (target.kind === 'pause') router.show('m-pause'); },
-    showSettings: () => emit('settings.open'),
+    showSettings: () => emit('settings.open'), openNews: unsupported('openNews'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     showProfile: unsupported('showProfile'), showStats: unsupported('showStats'), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'),
     openShop: unsupported('openShop'), openInventory: unsupported('openInventory'), focusMenuFigure: unsupported('focusMenuFigure'),
@@ -58,13 +58,13 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     setName: unsupported('profile.setName'), setColor: unsupported('profile.setColor'), setCountry: unsupported('profile.setCountry'),
     setDevice: unsupported('profile.setDevice'), create: unsupported('profile.create'), switchTo: unsupported('profile.switchTo'),
     deleteActive: unsupported('profile.deleteActive'), createFromDraft: unsupported('profile.createFromDraft'),
-    refreshButton: unsupported('profile.refreshButton'), equip: unsupported('profile.equip'), preview: unsupported('profile.preview'),
+    refreshButton: unsupported('profile.refreshButton'), equip: unsupported('profile.equip'), equipRandom: unsupported('profile.equipRandom'), preview: unsupported('profile.preview'),
     clearPreview: unsupported('profile.clearPreview'), unequip: unsupported('profile.unequip'),
   };
   return {
     ctx: { session, query, actions, profileActions, router,
       screens: unavailable<ScreenRegistry>('screens'), replays: unavailable<UiContext['replays']>('replays'),
-      hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt,
+      hasFine: !tilt, hasCoarse: tilt, hasTilt: tilt, hasGamepadApi: true,
       deviceEnv: () => ({ coarseOnly: tilt, shortSide: Math.min(innerWidth, innerHeight), gamepads: 0 }),
     },
     rerender: next => { render = next; },
