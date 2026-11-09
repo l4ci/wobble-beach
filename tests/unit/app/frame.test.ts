@@ -20,6 +20,7 @@ import type { ColorName } from '../../../src/data/colors';
 import type { SeasonId } from '../../../src/data/seasons';
 import { normProfile } from '../../../src/storage/profile-codec';
 import { applyColors } from '../../../src/game/session';
+import type { ScreenId } from '../../../src/config/screens';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -146,7 +147,7 @@ it('previews onboarding color through the renderer without changing an existing 
       return () => {};
     },
   }) as unknown as CanvasRenderingContext2D;
-  let screen = 'm-onboard';
+  let screen: ScreenId = 'm-onboard';
   let preview: ColorName | null = 'Orange';
   const deps = {
     app, ctx, visibleScreen: () => screen, onboardingColor: () => preview,
@@ -401,7 +402,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   const s = app.session;
   s.match.phase = 'menu'; s.match.server = 1; s.ballBySide = ['ball:swirl', 'ball:earth'];
   s.profile = normProfile({ id: 'menu', name: 'Menu', ball: 'ball:donut', inventory: ['ball:donut', 'ball:earth'], ballEquipmentVersion: 1 }, () => 'menu')!;
-  let screen = 'm-step1';
+  let screen: ScreenId = 'm-step1';
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
@@ -413,7 +414,7 @@ it('450 home shows live equipped menu ball independently of server, purist and g
   }
   s.profile.ball = 'ball:earth';
   expect(frame.buildScene()).toMatchObject({ menuBall: { style: BALL_STYLES[11] } });
-  for (screen of ['m-step2', 'm-profile', 'm-shop', 'm-onboard']) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
+  for (screen of ['m-step2', 'm-profile', 'm-shop', 'm-onboard'] as const) expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   screen = 'm-step1'; s.match.phase = 'play';
   expect(frame.buildScene()).not.toHaveProperty('menuBall', expect.anything());
   s.match.phase = 'menu';
@@ -424,7 +425,7 @@ it('451 locked ball previews are live and local to the wardrobe', () => {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 15 }), s = app.session;
   s.match.phase = 'menu';
   s.profile = normProfile({ name: 'Menu', ball: 11 }, () => 'menu')!;
-  let screen = 'm-inventory', preview: import('../../../src/data/balls').BallId | null = 'ball:donut';
+  let screen: ScreenId = 'm-inventory', preview: import('../../../src/data/balls').BallId | null = 'ball:donut';
   const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen, menuBallPreview: () => preview,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},

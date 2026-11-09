@@ -1,0 +1,44 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { SCREEN_IDS, isScreenId, screenMeta, screensWhere, type ScreenId, type ToolbarScreenId } from '../../../src/config/screens';
+import type { SettingsOriginScreen } from '../../../src/ui/settings-return';
+import { backStep } from '../../../src/ui/menu-nav';
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+/** Ansichten ohne feste Adresse: Adresse hängt von Modus/Tab ab (`route()`), oder die Ansicht hat keine. */
+const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-profile', 'm-stats', 'm-pause', 'm-news', 'm-shop', 'gameover', 'online-end', 'online-pause', 'online-quick-bar'];
+
+describe('screen registry', () => {
+  it('gives every screen a unique static path or lists it as routeless', () => {
+    const paths = SCREEN_IDS.map(id => screenMeta(id).path).filter((p): p is string => p !== undefined);
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(SCREEN_IDS.filter(id => screenMeta(id).path === undefined).sort()).toEqual([...ROUTELESS].sort());
+  });
+  it('has exactly the screens that the UI registers with the router', () => {
+    const dir = join(root, 'src/ui/screens');
+    const defined = readdirSync(dir).flatMap(f => [...readFileSync(join(dir, f), 'utf8').matchAll(/\bid: '([\w-]+)'(?: as const)?, group:/g)].map(m => m[1])).sort();
+    expect(defined).toEqual([...SCREEN_IDS].sort());
+  });
+  it('keeps the settings origin type in step with the toolbar flag', () => {
+    const origins: SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
+    const same: [SettingsOriginScreen] extends [ToolbarScreenId] ? ([ToolbarScreenId] extends [SettingsOriginScreen] ? true : false) : false = true;
+    expect(same).toBe(true);
+    expect(screensWhere('toolbar')).toEqual(origins);
+  });
+  it('derives the old lookup tables unchanged', () => {
+    expect(screensWhere('zoom')).toEqual(['m-step1', 'm-inventory']);
+    expect(screensWhere('brand').sort()).toEqual(['m-news', 'm-profile', 'm-replays', 'm-settings', 'm-stats']);
+    const back = { 'm-admin': 'admin-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
+      'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-shop': 'shop-back', 'm-tour': 't-back' };
+    for (const id of SCREEN_IDS) expect(backStep(id, false)).toEqual(id in back ? { click: back[id as keyof typeof back] } : id === 'm-pause' ? 'resume' : null);
+    expect(backStep('m-pause', false)).toBe('resume');
+    expect(backStep('m-step1', false)).toBeNull();
+  });
+  it('recognises only registered ids', () => {
+    expect(isScreenId('m-inventory')).toBe(true);
+    expect(isScreenId('toString')).toBe(false);
+    expect(isScreenId(null)).toBe(false);
+  });
+});

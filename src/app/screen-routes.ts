@@ -9,16 +9,11 @@ import type { StatsHandle } from '../ui/screens/stats';
 import type { SettingsHandle } from '../ui/screens/settings';
 import type { NavigationSource } from './url-navigation';
 import type { Menu } from './menu';
+import { screenMeta, type ScreenId } from '../config/screens';
 import { NEWS, newsIdFromPath } from '../data/news';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
-const SCREENS: Record<string, string> = {
-  'm-step1': '', 'm-sub': '/play', 'm-tour': '/play/tournament', 'm-online': '/play/online',
-  'm-online-status': '/play/online/status', 'm-settings': '/settings',
-  'm-admin': '/admin', 'm-onboard': '/onboarding', 'm-inventory': '/inventory',
-  'm-credits': '/credits', 'm-replays': '/replays', 'm-replay-viewer': '/replays/view', 'tour': '/tournament',
-};
 interface RouteDeps {
   session: Session;
   router: ScreenRouter;
@@ -28,8 +23,8 @@ interface RouteDeps {
   settings: Pick<SettingsHandle, 'target'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
-  render(id: string): void;
-  replayScreen(id: string, returning: boolean): void;
+  render(id: ScreenId): void;
+  replayScreen(id: ScreenId, returning: boolean): void;
   openInventory(): void;
   openReplays(): void;
   openAdmin(): void;
@@ -63,13 +58,14 @@ export function createScreenRoutes(d: RouteDeps) {
       if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
       if (id === 'm-news') { const news = d.news.current(); return news ? `/news/${news}` : ''; }
-      if (id && id in SCREENS) return SCREENS[id];
+      const path = id ? screenMeta(id).path : undefined;
+      if (path !== undefined) return path;
     }
     if (hasMatch()) return `${matchRoute()}${paused() ? '/pause' : ''}`;
     return s.match.phase === 'tourney' ? '/tournament' : !s.profile ? '/onboarding' : '';
   }
   let returning = false;
-  function show(id: string): void { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, returning); }
+  function show(id: ScreenId): void { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, returning); }
   function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
   function apply(url: URL, source: NavigationSource): void {
     returning = source === 'history';

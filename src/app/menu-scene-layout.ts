@@ -1,4 +1,5 @@
 import type { WardrobeViewport } from '../game/camera';
+import { screenMeta, type ScreenId } from '../config/screens';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
@@ -35,8 +36,8 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
         right, bottom: portrait ? p.top - 8 : m.height - 8 } };
       return wardrobe;
     },
-    ball(screen: string, blobX: number): MenuBallPlacement {
-      if (screen === 'm-inventory') return restingMenuBall(blobX - 94);
+    ball(screen: ScreenId, blobX: number): MenuBallPlacement {
+      if (screenMeta(screen).ball === 'wardrobe') return restingMenuBall(blobX - 94);
       const m = metrics();
       if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
       const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards

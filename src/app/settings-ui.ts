@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { screensWhere } from '../config/screens';
 import type { AppState } from '../game/state';
 import type { ScreenRouter } from '../ui/router';
 import { replay } from '../ui/dom';
@@ -10,7 +11,7 @@ import { createSettingsNavigation } from './settings-navigation';
 import { inMatch } from './in-match';
 import { isPaused } from '../game/online-match';
 
-const TOOLBAR_SCREENS: readonly string[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
+const TOOLBAR_SCREENS: readonly string[] = screensWhere('toolbar');
 const ONLINE_PAUSE_PHASES: readonly string[] = ['paused-local', 'paused-remote', 'reconnecting'];
 
 interface SettingsUiDeps {
