@@ -205,7 +205,7 @@ const onboardingCase: LibraryCase = {
 const creditsCase: LibraryCase = {
   id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
   sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
-  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') }],
+  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.back') }],
   async mount(fixture) {
     const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);
     const credits = mountCredits(cardRoot(), model.ctx);
@@ -222,7 +222,7 @@ const newsCase: LibraryCase = {
   obligations: ['The catalog opens the oldest of two posts: older is disabled and newer is enabled (the state name next-disabled is historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
   capabilities: 'Real news factory.',
   expectations: [
-    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
+    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.back') },
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
     { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
     { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },

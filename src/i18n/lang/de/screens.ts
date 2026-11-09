@@ -17,7 +17,6 @@ export const deScreens = {
 
   // ----- gemeinsam -----
   'screens.common.back': 'Zurück',
-  'screens.common.close': 'Schließen',
   'screens.common.yourGold': 'Dein Gold',
   'screens.common.gold': '{n} Gold',
   'screens.common.color': 'Farbe',

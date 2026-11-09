@@ -13,7 +13,7 @@ test('stats: yellow title instead of the profile widget @desktop', async ({ page
   await page.click('#pf-stats-open');
   await expect(page.locator('#m-stats')).toBeVisible();
   await expect(page.locator('#pf-head')).toBeHidden();
-  await expect(page.locator('#m-title')).toHaveText('Statistik');
+  await expect(page.locator('#st-title')).toHaveText('Statistik');
   await page.click('#st-tabs [data-tab="ach"]');
-  await expect(page.locator('#m-title')).toHaveText('Erfolge');
+  await expect(page.locator('#st-title')).toHaveText('Erfolge');
 });

@@ -5,10 +5,12 @@ import { achTier } from '../../profile/achievements';
 import { $ } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
+import { menuHeader } from '../components/menu-header';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-stats" class="cv" hidden>
+      ${menuHeader({ backId: 'st-back', titleId: 'st-title' })}
       <div class="tabs" id="st-tabs"><button class="chip on" data-tab="stats" data-i18n="screens.profile.tabStats"></button><button class="chip" id="st-tab-ach" data-tab="ach" data-i18n="screens.profile.tabAch"></button></div>
       <div class="sect" data-sec="stats">
         <div id="pf-stats" class="statgrid"></div>
@@ -16,9 +18,6 @@ const HTML = `<div id="m-stats" class="cv" hidden>
       <div class="sect" data-sec="ach" hidden>
         <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
         <div id="pf-ach" class="achgrid"></div>
-      </div>
-      <div class="actions">
-        <button id="st-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 
@@ -52,7 +51,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu';
 
   function renderTitle(): void {
-    if (!el.hidden) $('m-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
+    if (!el.hidden) $('st-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
   }
   function render(): void {
     const profile = s.profile;
@@ -99,11 +98,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';
-    if (from === 'menu') $('m-title').textContent = 'Wobble Beach';
     back(from);
   });
   applyI18n(el);
   const handle: StatsHandle = { el, def: STATS_DEF, render, show, setTab, tab: () => tab, from: () => statsFrom,
-    leave: () => { statsFrom = 'menu'; $('m-title').textContent = 'Wobble Beach'; } };
+    leave: () => { statsFrom = 'menu'; } };
   return handle;
 }

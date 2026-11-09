@@ -13,7 +13,7 @@ export function installSheet(): void {
     #menu,#menu:has(.cv:not([hidden])){position:static !important;inset:auto !important;display:block !important;background:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;overflow:visible !important}
     #menu::before{display:none !important}
     .cardwrap{width:auto !important;max-height:none !important;overflow:visible !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;padding:12px !important;background:none !important}
-    .cardwrap > .ptitle{display:none !important}
+    .cardwrap .mhead{display:none !important}
     #version,#help{display:none !important}`;
   document.head.append(style);
 }

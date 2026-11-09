@@ -11,12 +11,14 @@ import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
+import { menuHeader } from '../components/menu-header';
 import { insertCard, type ScreenHandle } from './types';
 import { mountAccountTab, type AccountPorts } from './account';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
+      ${menuHeader({ backId: 'pf-back', titleId: 'pf-title' })}
       <div class="pfhead" id="pf-head"></div>
       <div class="tabs" id="pf-tabs"><button class="chip on" id="pf-tab-settings" data-tab="settings" data-i18n="screens.title.profile"></button><button class="chip" id="pf-tab-account" data-tab="account" data-i18n="account.title"></button></div>
       <div class="sect" data-sec="settings">
@@ -28,7 +30,6 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="actions">
         <span class="left" id="pf-statsgrp"><button id="pf-stats-open"></button></span>
         <span class="left" id="pf-delgrp">${dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
-        <button id="pf-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 
@@ -103,8 +104,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   /** Texte, die von der Sprache abhängen (Titel, Statistik-Knopf, Schließen-Knopf). */
   function renderTabTexts(): void {
     $('pf-stats-open').textContent = t(ctx.query.features.achievements ? 'screens.profile.statsAch' : 'screens.profile.tabStats');
-    if (!el.hidden) $('m-title').textContent = playerTitle(ctx.query.features.progression);
-    $('pf-back').textContent = t('screens.common.close');
+    if (!el.hidden) $('pf-title').textContent = playerTitle(ctx.query.features.progression);
     if (s.profile) $('pf-del-text').textContent = t('screens.profile.deleteText', { name: s.profile.name });
   }
   function renderHead(): void {
@@ -160,7 +160,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
   function showProfile(from: ProfileFrom, tab: ProfileTab = 'settings'): void {
     profileFrom = from; pfDirty = false; active = true;
     if (s.profile) ($('pf-name') as HTMLInputElement).value = s.profile.name;
-    ctx.router.show('m-profile'); $('m-title').textContent = ''; renderProfile(); setProfileTab(tab, true);
+    ctx.router.show('m-profile'); renderProfile(); setProfileTab(tab, true);
   }
   function reopenProfile(tab: ProfileTab = 'settings'): void {
     if (!active) { showProfile('step1', tab); return; }
@@ -183,7 +183,6 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     resetConfirmIdle('pf-del');
     if (pfDirty) toast(t('screens.profile.toastSaved'));
     pfDirty = false;
-    $('m-title').textContent = 'Wobble Beach';
     if (profileFrom === 'step2') { if (s.mode === 'bot') a.applyProfileToPlayer1(); a.applyColors(false); }
     else if (profileFrom === 'tour') ctx.screens.tournamentSetup.syncProfiles();
     ctx.profileActions.refreshButton();
@@ -197,7 +196,6 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (ctx.query.phase === 'paused' || !s.profile) return;
     const gone = ctx.profileActions.deleteActive();
     if (!s.profile) {
-      $('m-title').textContent = 'Wobble Beach';
       ctx.router.show('m-onboard'); ctx.screens.onboarding.render();
       return;
     }

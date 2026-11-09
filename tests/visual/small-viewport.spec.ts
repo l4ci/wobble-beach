@@ -3,7 +3,7 @@ import { PRESETS } from './presets';
 import { collectErrors } from './errors';
 
 // Regression for #55: on a small viewport the card overlays must stay fully reachable,
-// with the headline (.ptitle) and the .actions bar kept inside the viewport while the content scrolls.
+// with the headline (.mtitle) and the .actions bar kept inside the viewport while the content scrolls.
 const BUILD = '/dist/index.html';
 
 test.use({ viewport: { width: 390, height: 500 } });
@@ -39,16 +39,16 @@ test.describe('overlays on a small viewport @desktop', () => {
     await load(page);
     await page.click('#m-credits1');
     await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
-    await visible(page, '#m-title');
+    await visible(page, '#m-credits-title');
     await visible(page, '#m-credits-back');
     // bottom of the credits text scrolls into reach
     await reachable(page, '#m-credits h3:last-of-type');
     // still visible after scrolling to the end
     await page.locator('#cardwrap').evaluate(e => { e.scrollTop = e.scrollHeight; });
-    await visible(page, '#m-title');
+    await visible(page, '#m-credits-title');
     await visible(page, '#m-credits-back');
     await page.locator('#cardwrap').evaluate(e => { e.scrollTop = 0; });
-    await visible(page, '#m-title');
+    await visible(page, '#m-credits-title');
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
@@ -58,7 +58,7 @@ test.describe('overlays on a small viewport @desktop', () => {
     await page.click('#pf-stats-open');
     await page.click('#st-tabs button[data-tab="ach"]');
     await reachable(page, '#pf-ach .ach');
-    await visible(page, '#m-title');
+    await visible(page, '#st-title');
     await visible(page, '#st-back');
     await page.locator('#pf-ach .ach').last().scrollIntoViewIfNeeded();
     await visible(page, '#st-back');
@@ -67,7 +67,7 @@ test.describe('overlays on a small viewport @desktop', () => {
   test('settings: headline and back button reachable', async ({ page }) => {
     await load(page);
     await page.click('#settings-button');
-    await visible(page, '#m-title');
+    await visible(page, '#m-settings-title');
     await visible(page, '#m-settings-back');
   });
 
@@ -95,7 +95,7 @@ test.describe('overlays on a small viewport @desktop', () => {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-    await visible(page, '#m-title');
+    await visible(page, '#m-onboard .label');
     await visible(page, '#ob-go');
   });
 });

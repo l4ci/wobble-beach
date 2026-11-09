@@ -263,7 +263,7 @@ export function wire(): Wired {
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret,
     menuBallAt: () => match.phase === 'menu' && router.visible() === 'm-step1' ? menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
-  const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
+  const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S) });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
@@ -351,7 +351,7 @@ export function wire(): Wired {
   const onlineStatus = mountOnlineStatus(menuEl, uiCtx);
   const tournamentSetup = mountTournamentSetup(menuEl, uiCtx);
   const pauseMenu = mountPause(menuEl, uiCtx);
-  // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
+  // Karten-Screens in #cardwrap, dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
   const cardwrap = $('cardwrap');
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => closePlayer());
@@ -467,7 +467,6 @@ export function wire(): Wired {
     render: id => {
       const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, credits, replayViewer, tournamentOverlay];
       screens.find(screen => screen.def.id === id)?.render();
-      if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
     },
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: nav.openInventory, openReplays: nav.openReplays,

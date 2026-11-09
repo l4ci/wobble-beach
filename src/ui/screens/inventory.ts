@@ -16,7 +16,7 @@ import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-inventory" class="cv" hidden>
       <button id="inv-back" class="back btn" data-i18n="screens.inv.back"></button>
-      <h1 class="inv-title" id="inv-title" data-i18n="screens.title.wardrobe"></h1>
+      <h1 class="inv-title mtitle" id="inv-title" data-i18n="screens.title.wardrobe"></h1>
       <div class="shopgold"><span data-i18n="screens.common.yourGold"></span><b id="inv-gold" aria-live="polite">0</b></div>
       <div class="inv-body">
         <div class="inv-cats" id="inv-cats"></div>
@@ -164,7 +164,6 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
 
   /** Nur Teile werden an der Figur probeweise getragen; Ball und Farbe haben eigene Vorschauen. */
   const previewSkin = (skin: SkinRef): SkinRef => preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
-  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
   function swatchHtml(sw: ColorSwatch): string {
     return `<button class="inv-main inv-swatch ${sw.state}" data-part="${esc(sw.name)}" data-caption="${esc(sw.caption)}" aria-pressed="${sw.state === 'worn'}" aria-label="${esc(sw.label)}">` +
@@ -200,7 +199,6 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const focusedTile = active instanceof HTMLElement && $('inv-grid').contains(active) ? tileFocus(active) : null;
     const restoreOrigin = active === $('inv-buy') || active === $('inv-no');
     const gridScroll = $('inv-grid').scrollTop;
-    title();
     const p = s.profile; if (!p) return;
     const st = s.stats[p.id], skin = previewSkin(p.skin);
     $('inv-gold').textContent = String(st?.gold ?? 0);
@@ -234,7 +232,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+    cat = 'head-top'; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory');
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
@@ -283,7 +281,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     focusTile(previewOrigin);
   });
   $('inv-no').addEventListener('click', () => { dropPreview(); render(); focusTile(previewOrigin); });
-  $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  $('inv-back').addEventListener('click', () => { dropPreview(); a.focusMenuFigure(false); ctx.router.show('m-step1'); replay($('m-step1'), true); });
   applyI18n(el);
   return { el, def: INVENTORY_DEF, render, show, get previewBall() { return preview ? ballById(preview)?.id ?? null : null; }, get previewColor() { return preview ? colorOfItem(preview) ?? null : null; } };
 }

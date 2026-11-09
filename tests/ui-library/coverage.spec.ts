@@ -84,7 +84,7 @@ test('every foundation family case is browsable, source-linked and lists its map
 
 test('foundations render current production styles: headings, text, links', async ({ page }) => {
   let frame = await openCase(page, 'foundation-headings');
-  for (const selector of ['.head', '#library-specimen .ptitle', '.label']) await expect(frame.locator(selector).first()).toBeVisible();
+  for (const selector of ['.head', '#library-specimen .mtitle', '.label']) await expect(frame.locator(selector).first()).toBeVisible();
   const heading = await frame.locator('.head').first().evaluate(node => getComputedStyle(node).textShadow);
   expect(heading).not.toBe('none');
   frame = await openCase(page, 'foundation-text');

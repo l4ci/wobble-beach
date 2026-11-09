@@ -11,6 +11,7 @@ import type { FxFlags, PointSoundStyle, TouchJump } from '../../config/types';
 import { audio } from '../../audio/context';
 import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
+import { menuHeader } from '../components/menu-header';
 import { chips } from '../components/chips';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -18,6 +19,7 @@ import { LANGS, getLang, langName, t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-settings" class="cv" hidden>
+      ${menuHeader({ backId: 'm-settings-back', titleId: 'm-settings-title', title: 'screens.title.settings' })}
       <div class="sect" id="s-input">
         <div class="label" data-i18n="screens.common.input"></div>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
@@ -47,9 +49,6 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-vib"><span class="rl" data-i18n="screens.settings.haptics"></span><span class="chips" id="c-vib"></span></div>
         <div class="row" id="r-tf"><span class="rl" data-i18n="screens.settings.touchFixed"></span><span class="chips" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
-      </div>
-      <div class="actions">
-        <button id="m-settings-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 
@@ -85,16 +84,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   });
   mountHelpTip($('h-purist'), { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
 
-  /** #455 AC-3: stepping back to the pause list keeps "Back"; leaving the overlay says "Close". */
-  function renderBackLabel(): void {
-    const key = settingsFrom?.kind === 'pause' ? 'screens.common.back' : 'screens.common.close';
-    const back = $('m-settings-back');
-    back.setAttribute('data-i18n', key);
-    back.textContent = t(key);
-  }
   function renderSettings(): void {
-    renderBackLabel();
-    if (!el.hidden) $('m-title').textContent = t('screens.title.settings');
     // Eigenbezeichnungen, nie übersetzt; gewählt ist die wirksame Sprache
     chips($('c-lang'), LANGS.map(l => ({ value: l, label: langName(l) })), getLang(), l => a.setLanguage(l));
     // During a paused two-human match, edit the active slots rather than the global profile.
@@ -169,7 +159,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   $('m-settings-back').addEventListener('click', settingsBack);
   return { el, def: SETTINGS_DEF, render: renderSettings, show,
     target: () => settingsFrom,
-    retarget: from => { settingsFrom = from; renderBackLabel(); },
-    clear: () => { settingsFrom = null; focusOrigin = null; renderBackLabel(); },
+    retarget: from => { settingsFrom = from; },
+    clear: () => { settingsFrom = null; focusOrigin = null; },
   };
 }

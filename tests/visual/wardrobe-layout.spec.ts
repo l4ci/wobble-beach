@@ -17,7 +17,7 @@ for (const locale of ['de-DE', 'en-US']) {
           const box = (e: Element) => e.getBoundingClientRect();
           const cats = [...document.querySelectorAll('.inv-cat')];
           const sky = document.querySelector('#inv-title')!;
-          const title = box(getComputedStyle(sky).display === 'none' ? document.querySelector('#m-title')! : sky);
+          const title = box(getComputedStyle(sky).display === 'none' ? document.querySelector('#inv-title')! : sky);
           const card = box(document.querySelector('#cardwrap')!);
           return { rows: new Set(cats.map(c => Math.round(box(c).top))).size,
             count: cats.length, titleOutside: title.right <= card.left || title.bottom <= card.top,
@@ -29,7 +29,7 @@ for (const locale of ['de-DE', 'en-US']) {
         console.log(`category rows ${locale} ${width}x${height}: ${layout.rows}; categories: ${layout.count}`);
         expect(layout.rows).toBe(rows);
         expect(layout.count).toBe(10);
-        await expect(page.locator(mobile ? '#inv-title' : '#m-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
+        await expect(page.locator('#inv-title')).toHaveText(locale === 'de-DE' ? 'Umkleide' : 'Wardrobe');
         expect(layout.titleOutside).toBe(mobile);
         expect(layout.titleTop).toBeGreaterThanOrEqual(0);
         expect(layout.titleBottom).toBeLessThan(height);
@@ -165,8 +165,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     const hat = await itemBounds(page, [91, 63, 208]);
     expect(hat.x1 - hat.x0).toBeGreaterThan(30);
     if (width === 1280) {
-      await expect(page.locator('#inv-title')).toBeHidden();
-      await expect(page.locator('#m-title')).toBeVisible();
+      await expect(page.locator('#inv-title')).toBeVisible();
     } else expect(hat.y0).toBeGreaterThan(hat.titleBottom + 8);
   });
 }

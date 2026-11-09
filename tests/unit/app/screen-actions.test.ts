@@ -9,7 +9,7 @@ describe('createScreenNav (Puristen-Modus sperrt das Inventar)', () => {
     const nav = createScreenNav({
       router: { show: id => log.push(`show:${id}`) }, mainMenu: { render: () => log.push('render') },
       inventory: { show: () => log.push('inv') },
-      features: () => ({ inventory }), setMenuTitle: t => log.push(`title:${t}`),
+      features: () => ({ inventory }),
     });
     return { nav, log };
   };
@@ -21,7 +21,7 @@ describe('createScreenNav (Puristen-Modus sperrt das Inventar)', () => {
   it('führt bei gesperrtem Feature ins Hauptmenü', () => {
     const { nav, log } = mk(false);
     nav.openInventory();
-    expect(log).toEqual(['show:m-step1', 'render', 'title:Wobble Beach']);
+    expect(log).toEqual(['show:m-step1', 'render']);
   });
 });
 

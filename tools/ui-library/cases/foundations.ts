@@ -26,17 +26,17 @@ export const foundations: LibraryCase[] = [
   foundation('headings', {
     title: 'Headings · page title, display head, section label, credits headings',
     description: 'Existing heading styles. The page title and class specimens use the production stylesheet; the Credits headings are a live crop of the real screen.',
-    sources: [style('typography.css', '.head, .ptitle, .label'), creditsSource],
+    sources: [style('typography.css', '.head, .mtitle, .label'), creditsSource],
     states: ['page-title', 'display-head', 'section-label', 'credits-live'],
     capabilities: 'Production CSS; DOM only. Class specimens are not the owning compositions.',
     obligations: [LATER.menus, LATER.chrome],
     expectations: [
-      { state: 'page-title', selector: '#library-specimen .ptitle' }, { state: 'display-head', selector: '#library-specimen .head' },
+      { state: 'page-title', selector: '#library-specimen .mtitle' }, { state: 'display-head', selector: '#library-specimen .head' },
       { state: 'section-label', selector: '#library-specimen .label' }, { state: 'credits-live', selector: '#m-credits h3' },
     ],
     async mount(fixture) {
       const root = specimen(fixture.card, 'Wobble Beach');
-      html(root, '<div class="ptitle"><span>Wobble Beach</span></div><div class="head">Wobble Beach</div><div class="label" data-i18n="menu.setup.game"></div>');
+      html(root, '<div class="mtitle">Wobble Beach</div><div class="head">Wobble Beach</div><div class="label" data-i18n="menu.setup.game"></div>');
       await creditsCrop(fixture);
     },
   }),

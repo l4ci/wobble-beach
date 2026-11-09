@@ -14,7 +14,7 @@ export function insertScreen(root: HTMLElement, id: string, html: string): HTMLE
   return $(id);
 }
 
-/** Appends a card screen (onboarding, profile, credits, settings) to #cardwrap, which stays in index.html with `.ptitle`. */
+/** Appends a card screen (onboarding, profile, credits, settings) to #cardwrap; each card brings its own `menuHeader`. */
 export function insertCard(root: HTMLElement, id: string, html: string): HTMLElement {
   root.insertAdjacentHTML('beforeend', html);
   return $(id);
