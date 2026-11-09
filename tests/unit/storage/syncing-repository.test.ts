@@ -122,15 +122,20 @@ describe('SyncingRepository outbox', () => {
     expect(dirty()).toEqual([]);
   });
 
-  it('#600 a first save whose document write failed sends nothing: no tombstone at 0, and the mark is gone', async () => {
+  it('#600 a first save whose document write failed sends nothing: no tombstone at 0, and mark and stamp are gone', async () => {
     const { kv, fail } = brittleKv();
-    const { repo, transport, dirty } = setup({ meta: kv });
+    const { repo, transport, dirty, restart } = setup({ meta: kv });
+    const stamps = () => Object.keys(JSON.parse(kv.m.get('bv.sync') ?? '{}').stamps ?? {});
     fail.set = k => k === 'bv.streak.0';
     expect(await repo.saveStreak(0, { cur: 4, best: 4 })).toEqual({ ok: false, reason: 'local' });
     await repo.start();
     await repo.flush();
     expect(transport.pushes.flat().filter(d => d.key === 'streak:0')).toEqual([]);
     expect(transport.server.has('streak:0')).toBe(false);
+    expect(dirty()).toEqual([]);
+    expect(stamps()).toEqual([]);
+    await restart().start(); // a reload leaves no pending stamp behind either
+    expect(stamps()).toEqual([]);
     expect(dirty()).toEqual([]);
     fail.set = () => false;
     await repo.saveStreak(0, { cur: 5, best: 5 }); // the key still syncs normally afterwards
