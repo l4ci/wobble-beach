@@ -142,6 +142,16 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
   await expect(page).toHaveURL(/#\/play$/);
 });
 
+test('URL navigation structural Back: a deep link steps through its parents @desktop', async ({ page }) => {
+  await boot(page, '#/play/online');
+  await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
+  await page.click('#ol-back');
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play$/);
+  await page.click('#m-sub-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+});
+
 test('URL navigation stateful replay viewer falls back to the library on fresh load @desktop', async ({ page }) => {
   await boot(page, '#/replays/view');
   await expect(page.locator('#m-replays')).toHaveJSProperty('hidden', false);

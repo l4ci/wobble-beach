@@ -615,9 +615,9 @@ export function wire(): Wired {
       else closePlayer();
       return;
     }
+    // Back goes to the structural parent route; Settings, profile and match setup keep their opener (parent undefined).
+    const parent = routes.parent();
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
-    // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
-    const parent = button.id === 'st-back' ? (statsScreen.from() === 'profile' ? '/profile' : '') : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
     navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.

@@ -14,6 +14,25 @@ import { NEWS, newsIdFromPath } from '../data/news';
 
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
+/** Fixed parents of the structural routes (design note #453 §1). Home is ''. */
+const PARENTS: Readonly<Record<string, string>> = {
+  '/play': '', '/play/tournament': '/play', '/play/online': '/play', '/play/online/status': '/play/online',
+  '/inventory': '', '/replays': '', '/replays/view': '/replays', '/admin': '', '/credits': '',
+};
+
+/**
+ * Parent route of a route, the target of screen Back and Esc through `navigation.back(fallback, parent)`.
+ * `undefined`: the route keeps its opener (Settings, profile, pause, match setup), so Back follows the entry before it.
+ * Stats returns to its opener, which only the stats screen knows (`statsFrom`).
+ */
+export function parentRoute(route: string, statsFrom?: 'profile' | 'menu'): string | undefined {
+  if (route in PARENTS) return PARENTS[route];
+  if (route === '/profile/stats' || route === '/profile/achievements') return statsFrom === 'profile' ? '/profile' : '';
+  if (route.startsWith('/news/')) return '';
+  if (/^\/play\/(bot|local|bots)$/.test(route)) return '/play';
+  return undefined;
+}
+
 interface RouteDeps {
   session: Session;
   router: ScreenRouter;
@@ -169,5 +188,10 @@ export function createScreenRoutes(d: RouteDeps) {
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);
   }
-  return { route, apply, requiresLeave };
+  /** Parent of the visible screen. Match setup over a live match keeps its own Back (pause or Leave/Stay). */
+  function parent(): string | undefined {
+    const here = route();
+    return here.startsWith('/play/') && hasMatch() ? undefined : parentRoute(here, d.stats.from());
+  }
+  return { route, parent, apply, requiresLeave };
 }
