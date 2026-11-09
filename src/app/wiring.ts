@@ -616,8 +616,8 @@ export function wire(): Wired {
       return;
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
-    // Stats opened from the profile return to its entry instead of a sibling chip.
-    const parent = button.id === 'st-back' && statsScreen.from() === 'profile' ? '/profile' : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
+    // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
+    const parent = button.id === 'st-back' ? (statsScreen.from() === 'profile' ? '/profile' : '') : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
     navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.
