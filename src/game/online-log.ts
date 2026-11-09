@@ -1,5 +1,7 @@
 import { ballStyleIndex, type BallId } from '../data/balls';
 import { ONLINE_LEVEL } from '../config/rules';
+import type { Daytime } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import { checksumMatch } from '../sim/checksum';
 import { configFromRules, type InputLog } from '../sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
@@ -15,9 +17,13 @@ import type { AppState, OnlineEnd } from './state';
 /** The file an online match leaves: an `InputLog` that `replayMatch` plays bit for bit, plus where it came from and how it ended. */
 export interface OnlineLog extends InputLog {
   format: 'wobble-input-log';
-  v: 1;
+  /** 1: no sky fields (logs from before the shared scenery); 2: `daytime` and `seasons` are the host's sky. */
+  v: 1 | 2;
   /** Build id of both sides (the handshake refuses two builds). */
   build: string;
+  /** The host's sky, shown by both sides for the whole match (v2). */
+  daytime?: Daytime;
+  seasons?: SeasonId[];
   /** The side of the device that wrote the file; the frames hold both sides either way. */
   side: Side;
   ballBySide: [BallId, BallId];
@@ -45,11 +51,11 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
   const s = app.session, o = s.online, m = s.match;
   if (o.phase !== 'ended' || o.endReason === null || !o.lockstep || !o.runner) return null;
   return {
-    format: 'wobble-input-log', v: 1,
+    format: 'wobble-input-log', v: 2,
     seed: o.seed,
     rules: { ...o.rules, custom: { ...o.rules.custom }, level: ONLINE_LEVEL, ballR: s.ballR, maxTouches: s.maxTouches },
     frames: o.lockstep.framesThrough(o.runner.stepped),
-    build: o.build, side: o.side, ballBySide: [o.cosmetics[0].ball, o.cosmetics[1].ball], delay: o.delay,
+    build: o.build, daytime: o.daytime, seasons: [...o.seasons], side: o.side, ballBySide: [o.cosmetics[0].ball, o.cosmetics[1].ball], delay: o.delay,
     names: [o.cosmetics[0].name, o.cosmetics[1].name],
     cosmetics: structuredClone(o.cosmetics),
     end: {
@@ -70,7 +76,8 @@ export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.b
   match.frame = log.initialFrame ?? 0;
   recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names,
     initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
-    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: ballStyleIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide] }, rng);
+    faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: ballStyleIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
+    ...(log.daytime !== undefined && log.seasons !== undefined ? { scenery: { daytime: log.daytime, seasons: [...log.seasons] } } : {}) }, rng);
   restartMatch(match, cfg, rng);
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
   if (match.phase !== 'over' || checksumMatch(match) !== log.end.checksum) return null;

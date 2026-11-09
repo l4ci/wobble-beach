@@ -7,6 +7,7 @@ import { createLockstep, type Lockstep } from '../../src/net/lockstep';
 import { createRunner, type Runner } from '../../src/net/runner';
 import { connectSignaling } from '../../src/net/signaling';
 import { ConnectError, connectPeer, type PairType, type PeerLink } from '../../src/net/webrtc';
+import { sceneryChecksum } from '../../src/fx/scenery-plan';
 import { checksumMatch } from '../../src/sim/checksum';
 import { newMatchState, restartMatch } from '../../src/sim/match';
 import { configFromRules, replayMatch, type InputLog } from '../../src/sim/replay';
@@ -24,6 +25,7 @@ declare global {
     __wbRollback: (profile: Profile, speed: number, prediction?: number) => ReturnType<typeof runProfile>;
     __wbCorrections: typeof correctionFixtures;
     __wbChecksum: (log: InputLog) => number;
+    __wbSceneryChecksum: typeof sceneryChecksum;
     __wbLockstepPair: (delay: number, ticks: number) => Promise<PairResult>;
     /** Makes a room on the signaling server at `signalUrl`; resolves with its code. The connection continues in the background. */
     __wbNetHost: (signalUrl: string) => Promise<string>;
@@ -44,6 +46,7 @@ window.__wbSetBreak = setBreakProfile;
 window.__wbRollback = (profile, speed, prediction = 8) => runProfile(profile, speed, prediction, () => performance.now());
 window.__wbCorrections = correctionFixtures;
 window.__wbChecksum = log => checksumMatch(replayMatch(log));
+window.__wbSceneryChecksum = sceneryChecksum;
 
 const LOG = rallyFrom(rally as unknown as Parameters<typeof rallyFrom>[0]);
 

@@ -7,6 +7,7 @@ import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
 import type { Daytime } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import { createFxState, type FxState } from '../fx/state';
 import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
@@ -92,6 +93,9 @@ export interface OnlineState {
   delay: number;
   /** Seed and build id of the running match: what the input log needs besides the rules and the frames. */
   seed: number;
+  /** The host's sky of the running match: both sides show it, and the input log keeps it. */
+  daytime: Daytime;
+  seasons: SeasonId[];
   build: string;
   /** Monotonic milliseconds, injected: the deadlines run on it and are judged at the next tick. */
   now: () => number;
@@ -136,7 +140,7 @@ export function createOnlineState(): OnlineState {
     phase: 'idle', endReason: null, message: '', prevMode: 'bot', rng: null, runner: null, tickDeps: null, settleAt: null, held: [],
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
-    channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
+    channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0,
     control: null, connectionAlive: false, afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     get canEndPause() { return this.control?.canEnd ?? false; },

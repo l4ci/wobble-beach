@@ -1,5 +1,7 @@
 /** Local calendar dates use month numbers 1–12. The app owns the clock. */
-export type SeasonId = 'newYear' | 'valentine' | 'stPatrick' | 'easter' | 'midsummer' | 'halloween' | 'christmas' | 'winter';
+import type { SeasonId } from '../config/sky';
+
+export { SEASON_IDS, type SeasonId } from '../config/sky';
 
 /** Western Easter Sunday, using the anonymous Gregorian computus. */
 export function easterSunday(y: number): { m: number; d: number } {

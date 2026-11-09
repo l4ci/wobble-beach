@@ -1,3 +1,5 @@
+import { DAYTIMES, type Daytime } from '../data/daytime';
+import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { isBallId, type BallId } from '../data/balls';
 import { axisUnits, dragUnits, AXIS_STEPS, DRAG_STEP } from '../sim/input-grid';
 import { FLAGS_MAX, flagsOf, fromFlags } from '../sim/input-frame';
@@ -31,6 +33,8 @@ export interface ReplayDoc {
   sets: [number, number];
   /** Bracket label at match start and zero-based position in the tournament order. */
   tournament?: { round: string; matchIndex: number };
+  /** The sky an online match showed (the host's); local replays keep the local sky and omit it. The scenery seed derives from `seed`. */
+  scenery?: { daytime: Daytime; seasons: SeasonId[] };
 }
 /** Outcome of re-simulating a doc: `checksum` = sim changed since recording, `invalid` = fails validation. */
 export type ReplayVerdict = 'ok' | 'checksum' | 'invalid';
@@ -63,6 +67,8 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
       && finite(f.framesLeft) && Number.isSafeInteger(f.framesLeft) && f.framesLeft >= -1)
     || !string(v.body) || !Array.isArray(v.marks) || v.length > MAX_TICKS) return false;
   if (v.tournament !== undefined && (!object(v.tournament) || !string(v.tournament.round) || !v.tournament.round || !natural(v.tournament.matchIndex))) return false;
+  if (v.scenery !== undefined && (!object(v.scenery) || !DAYTIMES.includes(v.scenery.daytime as Daytime)
+    || !Array.isArray(v.scenery.seasons) || v.scenery.seasons.length > SEASON_IDS.length || !v.scenery.seasons.every(s => SEASON_IDS.includes(s as SeasonId)))) return false;
   if (v.ballBySide !== undefined && !pair(v.ballBySide, isBallId)) return false;
   if (v.initialFrame !== undefined && !natural(v.initialFrame)) return false;
   if (!scanBody(v.body as string, v.length as number)) return false;
