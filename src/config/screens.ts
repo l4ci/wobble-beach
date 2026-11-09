@@ -20,7 +20,7 @@ export interface ScreenMeta {
   readonly rerender?: true;
 }
 
-export const SCREEN_META = {
+const SCREEN_META = {
   'm-step1': { path: '', zoom: true, toolbar: true, ball: 'home' },
   'm-sub': { path: '/play', backButton: 'm-sub-back', toolbar: true },
   'm-step2': { backButton: 'm-back', toolbar: true, deviceBound: true },

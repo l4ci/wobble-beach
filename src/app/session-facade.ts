@@ -29,4 +29,3 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     announce(): void { announce(); },
   };
 }
-export type SessionFacade = ReturnType<typeof createSessionFacade>;
