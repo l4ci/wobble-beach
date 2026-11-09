@@ -31,7 +31,7 @@ async function boot(page: Page, extra: Record<string, unknown> = {}) {
 async function menuBallPoint(page: Page) {
   const layout = await page.evaluate(() => ({
     width: innerWidth, height: innerHeight,
-    obstacles: ['.menu-brand', '.stack', '.dock', '.credlink', '.news-panel', '.news-icon'].flatMap(selector => {
+    obstacles: ['.menu-brand', '.stack', '.dock', '.news-panel', '.news-icon'].flatMap(selector => {
       const b = document.querySelector(selector === '.menu-brand' ? '#m-brand .menu-brand' : `#m-step1 ${selector}`)!.getBoundingClientRect();
       return b.width > 0 && b.height > 0 ? [{ left: b.left, top: b.top, right: b.right, bottom: b.bottom }] : [];
     }),

@@ -10,8 +10,8 @@
   /* ===== Menü-Theme: frei über der Szene, Jelly-Look ===== */
   :root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--o:#2f8cff;--sun:#ffd21f}
   #menu{position:fixed;inset:0;z-index:20;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);overflow:hidden;overflow:clip}
-  #menu.hidden{display:none}
-  #menu:not(.hidden):has(.cv:not([hidden])){background:rgba(29,35,64,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;padding:12px}
+  #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}   /* the :has rule below is more specific: a closed menu stays closed while a card is still unhidden */
+  #menu:has(.cv:not([hidden])){background:rgba(29,35,64,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;padding:12px}
   .cardwrap{display:none;width:min(720px,100%);max-height:min(calc(var(--app-height,100vh) * .96),calc(var(--app-height,100dvh) - 24px));overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border:4px solid var(--ink);border-radius:28px;padding:0 24px;font-size:16px;box-shadow:0 10px 0 var(--ink),0 30px 50px rgba(0,0,0,.35)}
   .cardwrap.wide{width:min(980px,100%)}
   #menu:has(.cv:not([hidden])) .cardwrap{display:block}
@@ -30,3 +30,5 @@
   .cardwrap .mhead{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:14px;background:#fff;padding:20px 0 8px;margin:0 0 8px}
   .cardwrap .mhead .back{position:static;flex:none}
   .cardwrap .actions{position:sticky;bottom:0;z-index:1;background:#fff;padding-bottom:20px}
+  /* Short landscape: the sticky header plus a sticky action bar would leave almost no room for the options, so the bar scrolls with the card. */
+  @media (max-height:500px){.cardwrap .actions{position:static}}
