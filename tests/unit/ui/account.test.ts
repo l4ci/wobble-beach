@@ -3,7 +3,8 @@ import { accountDeleteModel, kontoModel, mountAccountTab, snapshotTitle } from '
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang, t } from '../../../src/i18n';
-import type { AccountSaveView, AccountView, UiContext } from '../../../src/ui/context';
+import type { UiContext } from '../../../src/ui/context';
+import type { AccountSaveView, AccountView } from '../../../src/ui/contracts/account';
 
 // Screen behavior uses the same small DOM seam as other screen unit tests.
 

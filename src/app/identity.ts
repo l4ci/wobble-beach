@@ -1,4 +1,4 @@
-import type { AccountSession } from '../ui/context';
+import type { AccountSession } from '../ui/contracts/account';
 import type { AccountCloud } from './account-cloud';
 import { createAccountService, type AccountService } from './account-service';
 

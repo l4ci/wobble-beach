@@ -1,7 +1,7 @@
 import type { ProfileStats, Settings } from '../config/types';
 import { levelFor } from '../profile/economy';
 import { visibleFeatures } from '../profile/features';
-import type { AccountView } from '../ui/context';
+import type { AccountView } from '../ui/contracts/account';
 
 interface NudgeDeps {
   settings: Pick<Settings, 'purist' | 'accountNudgeLastShown'>;

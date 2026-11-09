@@ -5,7 +5,7 @@ import { normalizeCollection } from '../storage/account-protocol';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
 import type { Cloud } from './cloud';
-import type { AccountSaveView, AccountSaveCandidate, AccountSaveSnapshot, AccountSaveActions } from '../ui/context';
+import type { AccountSaveView, AccountSaveCandidate, AccountSaveSnapshot, AccountSaveActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
 
 interface Identity { accountId: string; csrfToken: string }
