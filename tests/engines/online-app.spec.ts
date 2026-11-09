@@ -1393,7 +1393,8 @@ test('URL navigation keeps code rooms through kickoff and pause, then clears the
   await a.page.evaluate(() => { location.hash = '/credits'; });
   await expect(a.page.locator('#navigation-leave')).toBeVisible();
   await a.page.click('#navigation-confirm-leave');
-  await shown(a.page, '#m-credits');
+  await shown(a.page, '#m-settings');
+  await expect(a.page).toHaveURL(/#\/settings\/about$/);
   expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
   await expect.poll(() => phase(b.page), { timeout: 30_000 }).toBe('ended');
   expect([...a.errors, ...b.errors]).toEqual([]);

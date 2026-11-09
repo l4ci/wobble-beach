@@ -22,7 +22,7 @@ function cogVisible(phase: string, screen: string, containerVisible: boolean): b
   const update = vi.fn();
   const view = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render() {} };
   const ui = createSettingsUi({ app, router,
-    settings: { ...view, def: { id: 'm-settings' as const, group: 'menu' as const }, target: () => null, clear() {}, retarget() {}, show() {} },
+    settings: { ...view, def: { id: 'm-settings' as const, group: 'menu' as const }, target: () => null, clear() {}, retarget() {}, show() {}, setTab() {}, tab: () => 'general' as const },
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => containerVisible },
     menuEl: { classList: { contains: () => !containerVisible } } as unknown as HTMLElement, menuButton: {} as HTMLElement,
     mainMenu: view, onlineStatus: view, tournament: { ...view, host: { hidden: true }, show() {} }, onlinePause: view,

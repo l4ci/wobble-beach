@@ -75,7 +75,6 @@ import { mountProfile } from '../ui/screens/profile';
 import { mountStats } from '../ui/screens/stats';
 import { shownDaytime, visibleFeatures } from '../profile/features';
 import { assignMenuSkins, assignSkins } from '../game/skins';
-import { mountCredits } from '../ui/screens/credits';
 import { mountNews } from '../ui/screens/news';
 import { NEWS, type NewsEntry } from '../data/news';
 import { mountInventory } from '../ui/screens/inventory';
@@ -336,7 +335,7 @@ export function wire(): Wired {
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom) => profileScreen.show(from), showStats: (from, tab) => statsScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
-      openCredits: () => credits.open(), openNews: id => { news.open(id); }, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openNews: id => { news.open(id); }, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
@@ -361,7 +360,6 @@ export function wire(): Wired {
     if (from === 'profile') profileScreen.reopen('settings');
     else { router.show('m-step1'); mainMenu.render(); replay($('m-step1'), true); }
   });
-  const credits = mountCredits(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
   news.onChange = () => navigation.schedule();
   const inventory = mountInventory(cardwrap, uiCtx);
@@ -406,7 +404,7 @@ export function wire(): Wired {
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { router.register(s.def, host); screenHandles.set(s.def.id, s); };
   register(tournamentOverlay, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, news, inventory, replays, replayViewer]) register(s, s.el);
+  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, news, inventory, replays, replayViewer]) register(s, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) register(s, s.el);
   // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
@@ -467,7 +465,7 @@ export function wire(): Wired {
     session: S, router, menu, profile: profileScreen, stats: statsScreen, settings: settingsScreen, settingsUi,
     selectMode: mode => modeSelect.select(mode, false),
     render: id => {
-      const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, credits, replayViewer, tournamentOverlay];
+      const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, replayViewer, tournamentOverlay];
       screens.find(screen => screen.def.id === id)?.render();
     },
     replayScreen: (id, returning) => replay($(id), returning),
@@ -569,7 +567,7 @@ export function wire(): Wired {
     }
     const path = url.hash.replace(/^#/, '');
     // Leaving a pre-match room closes its connection; Settings retains the room origin.
-    if (conn.phase !== 'idle' && !S.online.runner && !['/settings', '/account', '/profile/account', '/play/online/status'].includes(path) && !(sameRoom && (path === '/play/online' || !path))) {
+    if (conn.phase !== 'idle' && !S.online.runner && !['/settings', '/settings/about', '/credits', '/account', '/profile/account', '/play/online/status'].includes(path) && !(sameRoom && (path === '/play/online' || !path))) {
       offeredRoom = null; uiCtx.actions.online.leave();
     }
     if (code && !sameRoom && (!path || /^\/(play\/online|match\/online)(?:\/|$)/.test(path))) {
@@ -598,6 +596,7 @@ export function wire(): Wired {
     leave: () => { pendingDestination = null; offeredRoom = null; uiCtx.actions.online.leave(); toMainMenu(); },
   }));
   profileScreen.onTabChange = () => navigation.schedule();
+  settingsScreen.onTabChange = () => navigation.schedule();
   statsScreen.onTabChange = () => navigation.schedule();
   addEventListener('popstate', () => navigation.intake());
   addEventListener('hashchange', () => navigation.intake());

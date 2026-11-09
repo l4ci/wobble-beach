@@ -147,7 +147,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'tournament', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
   at(`${U}main-menu.ts`, 'control:button[data-quick=2p]', 'quick start', ['profile-guest', 'quick-2p-locked'], ['home-guest', 'home-two-player-locked']),
-  at(`${U}main-menu.ts`, 'control:button#m-credits1', 'text link button', ['profile-guest'], ['home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-admin1', 'dock icon', ['admin-hidden', 'admin-visible'], ['home-guest', 'home-admin']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
@@ -208,9 +207,10 @@ export const obligations: readonly Obligation[] = [
   at(`${U}settings.ts`, 'control:button#m-settings-back', 'back button', ['default', 'paused-participants'], ['settings-default', 'settings-paused-participants']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),
 
-  // --- Credits ---
-  at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
-  at(`${U}credits.ts`, 'control:button#m-credits-back', 'back button', ['default'], ['credits']),
+  at(`${U}settings.ts`, 'control:button#set-tab-general', 'tab chip', ['default'], ['settings-default']),
+  at(`${U}settings.ts`, 'control:button#set-tab-about', 'tab chip', ['default'], ['credits']),
+  at(`${U}settings.ts`, 'state:SettingsTab.general', 'settings tab', ['default'], ['settings-default']),
+  at(`${U}settings.ts`, 'state:SettingsTab.about', 'settings tab', ['default'], ['credits']),
 
   // --- News (menu panel, icon, overlay) ---
   at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge'], ['home-news']),

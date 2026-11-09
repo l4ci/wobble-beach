@@ -46,7 +46,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 4 });
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
-  let profileTab = 'settings', statsTab = 'stats';
+  let profileTab = 'settings', statsTab = 'stats', settingsTab = 'general';
   const router = { visible: () => visible, show: (id: string) => { visible = id; } };
   const profileHandle = {
     show: vi.fn((_from: string, tab = 'settings') => { visible = 'm-profile'; profileTab = tab; }),
@@ -57,12 +57,14 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
     show: vi.fn((_from: string, tab: string) => { visible = 'm-stats'; statsTab = tab; }),
     setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(),
   };
+  const settingsHandle = { target: () => null, tab: () => settingsTab, setTab: vi.fn((tab: string) => { settingsTab = tab; }) };
+  const settingsUi = { showSettings: vi.fn(() => { visible = 'm-settings'; settingsTab = 'general'; }), backToSettings: vi.fn(), returnFromSettings: vi.fn() };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const routes = createScreenRoutes({
-    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
+    session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: settingsHandle, settingsUi,
     render: vi.fn(), replayScreen: vi.fn(), openInventory: () => { visible = 'm-inventory'; }, notice: vi.fn(), accountEnabled: () => true,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
+  return { app, routes, profile: profileHandle, stats: statsHandle, settings: settingsHandle, settingsUi, menu, visibleScreen: () => visible };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -95,6 +97,30 @@ describe('stats screen routes', () => {
     f.routes.apply(at('/profile'), 'history');
     expect(f.profile.reopen).toHaveBeenCalledWith('settings');
     expect(f.visibleScreen()).toBe('m-profile');
+  });
+});
+
+describe('settings about routes (#613)', () => {
+  it.each(['/settings/about', '/credits'])('opens %s on the Settings About tab and reports /settings/about', path => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-settings');
+    expect(f.settings.setTab).toHaveBeenLastCalledWith('about');
+    expect(f.routes.route()).toBe('/settings/about');
+  });
+  it('reports /settings for the General tab and follows a history step between the tabs', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/settings'), 'initial');
+    expect(f.routes.route()).toBe('/settings');
+    f.routes.apply(at('/settings/about'), 'history');
+    expect(f.settingsUi.showSettings).toHaveBeenCalledTimes(1);
+    expect(f.routes.route()).toBe('/settings/about');
+    f.routes.apply(at('/settings'), 'history');
+    expect(f.settings.setTab).toHaveBeenLastCalledWith('general');
+  });
+  it('keeps the Settings opener for About: no fixed parent', () => {
+    expect(parentRoute('/settings/about')).toBeUndefined();
+    expect(parentRoute('/credits')).toBeUndefined();
   });
 });
 

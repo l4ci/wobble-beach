@@ -201,10 +201,10 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
 });
 
-test('credits: shared title and native anchors', async ({ page }) => {
+test('credits: Settings About tab, shared title and native anchors', async ({ page }) => {
   const frame = await openCase(page, 'credits');
-  await expect(frame.locator('#m-credits a[href]').first()).toBeVisible();
-  await expect(frame.locator('#m-credits-title')).not.toHaveText('');
+  await expect(frame.locator('#set-about a[href]').first()).toBeVisible();
+  await expect(frame.locator('#m-settings-title')).not.toHaveText('');
 });
 
 test('stats: tabs switch sections, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {

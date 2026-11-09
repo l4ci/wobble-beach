@@ -106,13 +106,13 @@ describe('Verdrahtungs-Helfer', () => {
   it('rerenderVisible zeichnet nur sichtbare Ansichten mit dem Registry-Flag', () => {
     const calls: string[] = [];
     const handles = new Map(SCREEN_IDS.map(id => [id, { render: () => { calls.push(id); } }]));
-    const shown = new Set<string>(['m-settings', 'm-step2', 'm-credits', 'm-pause', 'tour']);
+    const shown = new Set<string>(['m-settings', 'm-step2', 'm-admin', 'm-pause', 'tour']);
     const router = { isVisible: (id: string) => shown.has(id) };
     createRerenderVisible({ flag: 'deviceBound', router, handles })();
     expect(calls).toEqual(['m-step2', 'm-settings', 'tour']);
     calls.length = 0;
     createRerenderVisible({ flag: 'rerender', router, handles })();
-    expect(calls).toEqual(['m-settings', 'm-credits', 'tour']);
+    expect(calls).toEqual(['m-settings', 'm-admin', 'tour']);
     calls.length = 0;
     createRerenderVisible({ flag: 'rerender', router: { isVisible: () => false }, handles })();
     expect(calls).toEqual([]);

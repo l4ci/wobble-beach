@@ -44,7 +44,6 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button class="play-link fly d1" id="m-wardrobe" data-i18n="menu.main.wardrobe"></button>
     </div>
-    <button class="credlink" id="m-credits1" data-i18n="menu.main.credits"></button>
     <div class="dock fly d2">
       <button id="m-admin1" hidden data-i18n-title="admin.title" data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--o)" d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
       <button id="m-inv1" data-i18n-aria-label="menu.main.inventory"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/></svg></button>
@@ -63,7 +62,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'showProfile' | 'showStats'>;
+  actions: Pick<UiActions, 'openInventory' | 'openNews' | 'openReplays' | 'showProfile' | 'showStats'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase'>;
   screens: Pick<ScreenRegistry, 'modeSelect'>;
   session: Pick<SessionView, 'newsRead' | 'profile'>;
@@ -122,7 +121,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));
   $('m-admin1').addEventListener('click', () => { if (ctx.admin?.view.allowed) ctx.admin?.open(); });
-  $('m-credits1').addEventListener('click', () => ctx.actions.openCredits());
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
   $('m-news-list').addEventListener('click', e => {
     const item = (e.target as Element).closest<HTMLElement>('[data-news-id]');

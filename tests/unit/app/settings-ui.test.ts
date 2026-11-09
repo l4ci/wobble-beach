@@ -13,7 +13,7 @@ it('yields an invalidated profile to the established onboarding presentation', (
   const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-onboard'].map(id => [id, { hidden: id !== 'm-settings' }]));
   for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
   let token: SettingsReturnTarget | null = { kind: 'screen', screen: 'm-step1', profileIdentity: {} };
-  const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
+  const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {}, setTab() {}, tab: () => 'general' as const,
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const openMenu = vi.fn(() => router.show('m-onboard'));
@@ -39,7 +39,7 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
   const title = { textContent: '' };
   const focus = vi.fn();
   const show = vi.fn();
-  const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(),
+  const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(), setTab() {}, tab: () => 'general' as const,
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
   const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };

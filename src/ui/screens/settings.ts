@@ -20,6 +20,8 @@ import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-settings" class="cv" hidden>
       ${menuHeader({ backId: 'm-settings-back', titleId: 'm-settings-title', title: 'screens.title.settings' })}
+      <div class="tabs" id="set-tabs"><button class="chip on" id="set-tab-general" data-tab="general" data-i18n="screens.settings.tabGeneral"></button><button class="chip" id="set-tab-about" data-tab="about" data-i18n="screens.settings.tabAbout"></button></div>
+      <div id="set-general">
       <div class="sect" id="s-input">
         <div class="label" data-i18n="screens.common.input"></div>
         <div class="row" id="r-settings-device"><span class="rl" data-i18n="screens.settings.device"></span><span class="chips" id="c-devs"></span></div>
@@ -50,12 +52,26 @@ const HTML = `<div id="m-settings" class="cv" hidden>
         <div class="row" id="r-tf"><span class="rl" data-i18n="screens.settings.touchFixed"></span><span class="chips" id="c-tf"></span></div>
         <div class="row" id="r-ta"><span class="rl" data-i18n="screens.settings.touchAutoHide"></span><span class="chips" id="c-ta"></span></div>
       </div>
+      </div>
+      <div class="credits" id="set-about" hidden>
+        <p class="big">Wobble Beach</p>
+        <p data-i18n="screens.credits.tagline"></p>
+        <h3 data-i18n="screens.credits.tributeTitle"></h3>
+        <p data-i18n-html="screens.credits.tribute"></p>
+        <h3 data-i18n="screens.credits.devTitle"></h3>
+        <p data-i18n-html="screens.credits.dev"></p>
+      </div>
     </div>`;
 
 export const SETTINGS_DEF: ScreenDef = { id: 'm-settings', group: 'menu', primary: 'm-settings-back' };
 
+export type SettingsTab = 'general' | 'about';
+
 export interface SettingsHandle extends ScreenHandle {
   show(from: SettingsReturnTarget): void;
+  setTab(tab: SettingsTab): void;
+  tab(): SettingsTab;
+  onTabChange?: (tab: SettingsTab) => void;
   target(): SettingsReturnTarget | null;
   retarget(from: SettingsReturnTarget): void;
   clear(): void;
@@ -64,7 +80,7 @@ export interface SettingsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface SettingsPorts extends DevicePorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'setLanguage' | 'setPurist'>;
+  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
@@ -75,6 +91,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
+  let tab: SettingsTab = 'general';
   const sensitivity = mountTiltSensitivity($('settings-tilt'), ctx);
   const calibrate = $('settings-tilt-calibrate') as HTMLButtonElement;
   calibrate.addEventListener('click', () => {
@@ -141,8 +158,20 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
       b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettings(); }); fxEl.appendChild(b);
     }
   }
+  /** The About tab is the credits; the hidden counter for the credits screen counts once per profile. */
+  function setTab(next: SettingsTab, notify = true): void {
+    const changed = tab !== next;
+    tab = next;
+    el.querySelectorAll<HTMLElement>('#set-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === next));
+    $('set-general').hidden = next !== 'general';
+    $('set-about').hidden = next !== 'about';
+    const profile = s.profile;
+    if (next === 'about' && profile && !((s.stats[profile.id] || {}).secret || {}).credits) a.secret('credits');
+    if (changed && notify) handle.onTabChange?.(next);
+  }
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;
+    setTab('general', false);   // a fresh entry opens General; the route sets About afterwards
     focusOrigin = document.activeElement as HTMLElement | null;
     ctx.router.show('m-settings'); renderSettings();
     el.querySelector<HTMLElement>('button:not([disabled])')?.focus();
@@ -157,9 +186,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHa
   }
   applyI18n(el);
   $('m-settings-back').addEventListener('click', settingsBack);
-  return { el, def: SETTINGS_DEF, render: renderSettings, show,
+  el.querySelectorAll<HTMLElement>('#set-tabs .chip').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab as SettingsTab)));
+  const handle: SettingsHandle = { el, def: SETTINGS_DEF, render: renderSettings, show, setTab: next => setTab(next), tab: () => tab,
     target: () => settingsFrom,
     retarget: from => { settingsFrom = from; },
     clear: () => { settingsFrom = null; focusOrigin = null; },
   };
+  return handle;
 }

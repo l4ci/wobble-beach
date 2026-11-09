@@ -34,7 +34,6 @@ export const enMenu = {
   'menu.main.quick2p': '👥 2 Players',
   'menu.main.quickTour': '🏆 Tournament',
   'menu.main.online': '🌐 Online',
-  'menu.main.credits': 'Credits',
 
   // news (#509)
   'menu.news.title': 'News',

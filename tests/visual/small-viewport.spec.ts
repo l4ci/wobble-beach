@@ -34,21 +34,22 @@ async function reachable(page: Page, sel: string): Promise<void> {
 }
 
 test.describe('overlays on a small viewport @desktop', () => {
-  test('credits: headline and back button stay visible', async ({ page }) => {
+  test('credits (Settings About): headline and back button stay visible', async ({ page }) => {
     const errors = collectErrors(page);
     await load(page);
-    await page.click('#m-credits1');
-    await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
-    await visible(page, '#m-credits-title');
-    await visible(page, '#m-credits-back');
+    await page.click('#settings-button');
+    await page.click('#set-tab-about');
+    await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+    await visible(page, '#m-settings-title');
+    await visible(page, '#m-settings-back');
     // bottom of the credits text scrolls into reach
-    await reachable(page, '#m-credits h3:last-of-type');
+    await reachable(page, '#set-about h3:last-of-type');
     // still visible after scrolling to the end
     await page.locator('#cardwrap').evaluate(e => { e.scrollTop = e.scrollHeight; });
-    await visible(page, '#m-credits-title');
-    await visible(page, '#m-credits-back');
+    await visible(page, '#m-settings-title');
+    await visible(page, '#m-settings-back');
     await page.locator('#cardwrap').evaluate(e => { e.scrollTop = 0; });
-    await visible(page, '#m-credits-title');
+    await visible(page, '#m-settings-title');
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
