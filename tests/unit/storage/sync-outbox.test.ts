@@ -74,11 +74,12 @@ describe('SyncOutbox', () => {
     expect(a.persist()).toBe(true);
     b.stage(OTHER, { t: 102, pending: true, h: 'b' });
     expect(b.persist()).toBe(true); // merges A's entry instead of overwriting it
-    expect(stored(meta).keys.sort()).toEqual([OTHER, STREAK]);
-    expect([...b.dirty.keys()].sort()).toEqual([OTHER, STREAK]);
-    expect(b.stamps.get(STREAK)).toEqual({ t: 101, pending: true, h: 'a' });
+    expect(stored(meta).keys.sort()).toEqual([STREAK, OTHER]);
+    expect([...b.dirty.keys()].sort()).toEqual([STREAK, OTHER]);
+    // a pending stamp staged without `prev` is read back as pre-sync data (readStamp, pre-T5 migration)
+    expect(b.stamps.get(STREAK)).toEqual({ t: 101, pending: true, h: 'a', presync: true });
     a.pullStore(); // read-only takeover, no write
-    expect([...a.dirty.keys()].sort()).toEqual([OTHER, STREAK]);
+    expect([...a.dirty.keys()].sort()).toEqual([STREAK, OTHER]);
     expect(a.fresh).toBe(true);
   });
 
@@ -92,7 +93,7 @@ describe('SyncOutbox', () => {
     expect(first.advanceCursor(3)).toBe(true); // never lowers
     const second = setup(meta).outbox;
     expect(second.dirty.has(STREAK)).toBe(true);
-    expect(second.stamps.get(STREAK)).toEqual({ t: 101, pending: true, h: 'a' });
+    expect(second.stamps.get(STREAK)).toEqual({ t: 101, pending: true, h: 'a', presync: true }); // see readStamp
     expect(second.seeded).toBe(true);
     expect(second.cursor).toBe(7);
   });
