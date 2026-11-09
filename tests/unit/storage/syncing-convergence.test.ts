@@ -70,7 +70,8 @@ async function run(seed: number): Promise<void> {
       const orig = (inner[name] as (...a: never[]) => Promise<unknown>).bind(inner);
       (inner as unknown as Record<string, unknown>)[name] = (...a: never[]) => { if (tab.suspended) tab.innerWritesAtSuspend++; return orig(...a); };
     }
-    tab.repo = new SyncingRepository(inner, kv, view, env, s => statuses.push(s));
+    // Every tab takes the one shared lock, as production does (`browserTabs().exclusive`, one Web Lock per origin).
+    tab.repo = new SyncingRepository(inner, kv, view, { clock: env.clock, schedule: env.schedule, exclusive }, s => statuses.push(s));
     return tab;
   };
   // Suspended tabs get no user saves, so every inner write they make after the suspension is an adoption.
