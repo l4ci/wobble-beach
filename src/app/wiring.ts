@@ -2,7 +2,9 @@ import type { Side } from '../sim/types';
 import { createMenuSceneLayout } from './menu-scene-layout';
 import { fetchIceServers } from './ice-config';
 import { bindReplayLinks } from './replay-links';
-import { ReplayCloud } from './replay-cloud';
+import { attachReplayCloud } from './replay-cloud';
+import { createSeasons } from './seasons';
+import { createShowInputAssignments } from './input-assignments';
 import { t } from '../i18n';
 import { createUrlNavigation } from './url-navigation';
 import { createScreenRoutes } from './screen-routes';
@@ -98,7 +100,6 @@ import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks,
 } from './profile-service';
 import { createFrame } from './frame';
-import { activeSeasons, type SeasonId } from '../data/seasons';
 import { createFxRng, randomFxSeed } from './fx-rng';
 import { sceneryFrom } from '../fx/scenery-plan';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
@@ -123,16 +124,10 @@ export interface Wired {
 export function wire(): Wired {
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
-  let calendarSeasons: readonly SeasonId[] = [];
-  let seasonPin: readonly SeasonId[] | undefined;
-  const seasons = () => G.onlineSky(S)?.seasons ?? seasonPin ?? calendarSeasons;
+  const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
+  const seasons = seasonCalendar.current;
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = () => reducedMotionQuery.matches;
-  function refreshSeasons(): void {
-    const date = new Date();
-    calendarSeasons = activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate());
-  }
-  refreshSeasons();
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
   let accountReady = false;
@@ -146,8 +141,7 @@ export function wire(): Wired {
     replays: who => { replayService.connect(who); if (!replays.el.hidden) replays.render(); },
     cloud: who => accountCloud?.connect(who),
   });
-  const replayOrigin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
-  if (replayOrigin !== null) replayService.setCloud(new ReplayCloud({ origin: replayOrigin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null }));
+  attachReplayCloud(replayService, { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null });
   const accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
     account: () => identity.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
@@ -176,12 +170,10 @@ export function wire(): Wired {
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame, recordBotWatchTime,
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
-    showInputAssignments: () => {
-      inputApi.resetAll(); releasePointerLock();
-      if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
-      menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden');
-      app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render();
-    },
+    showInputAssignments: createShowInputAssignments({
+      resetInput: () => inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => deps.showTournamentUi(),
+      showMatchSetup: () => { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render(); },
+    }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: showControlHint,
@@ -199,7 +191,7 @@ export function wire(): Wired {
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
     onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock }),
-    onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
+    onNextSet: () => { seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
   };
@@ -209,7 +201,7 @@ export function wire(): Wired {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: seasons(), reducedMotion: reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, id => { seasonPin = id === null ? [] : [id]; }), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, seasonCalendar.pin), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
