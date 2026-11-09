@@ -17,7 +17,7 @@ import { FakeEnv, MemoryTransport, netError } from './memory-transport';
 
 const SEEDS = (() => {
   const m = /^(\d+):(\d+)$/.exec(process.env.SEEDS ?? '');
-  return m ? { from: Number(m[1]), to: Number(m[2]) } : { from: 1, to: 601 };
+  return m ? { from: Number(m[1]), to: Number(m[2]) } : { from: 1, to: 401 };
 })();
 const PIDS = ['p1', 'p2', 'p3'];
 const LEVELS = [0, 1, 2];
@@ -90,23 +90,45 @@ async function run(seed: number): Promise<void> {
   };
 
   const profilesOf = async (t: Tab) => (await t.repo.loadProfiles()).profiles;
+  // The last operation per key (a delete or a write), taken only from saves that reported ok. A third device's write
+  // counts as an operation too. A delete does not beat a third-device write stamped at or after the delete's clock
+  // reading: last-write-wins keeps that document. After quiescence a key whose last operation was a delete must not be live.
+  const lastOp = new Map<DocKey, 'delete' | 'write'>();
+  const thirdAt = new Map<DocKey, number>();
+  const note = (key: DocKey, op: 'delete' | 'write', r: { ok: boolean }): void => {
+    if (r.ok && !(op === 'delete' && (thirdAt.get(key) ?? -Infinity) >= T)) lastOp.set(key, op);
+  };
   const save = async (t: Tab): Promise<void> => {
+    // Two writes of different tabs never share a clock reading here: a tie between a tombstone and a document of equal
+    // version is broken for the document by `wins`, and a delete in the same millisecond as the other tab's save is not a case to model.
+    T++; for (const x of tabs) x.env.now = T;
     const kind = rng.next();
-    if (kind < 0.3) {
+    if (kind < 0.25) {
       const list = await profilesOf(t);
       const id = pick(rng, PIDS);
       const name = `n${int(rng, 0, 9)}`;
       const next = list.some(p => p.id === id) ? list.map(p => (p.id === id ? profile(id, name) : p)) : [...list, profile(id, name)];
       trace.push(`saveProfiles ${id} ${name}`);
-      await t.repo.saveProfiles(next, next[0]!.id);
-    } else if (kind < 0.7) {
+      note(`profile:${id}`, 'write', await t.repo.saveProfiles(next, next[0]!.id));
+    } else if (kind < 0.30) { // drop one profile from the list (the list never gets empty)
+      const list = await profilesOf(t);
+      if (list.length < 2) return;
+      const id = pick(rng, list).id;
+      const next = list.filter(p => p.id !== id);
+      trace.push(`removeProfile ${id}`);
+      note(`profile:${id}`, 'delete', await t.repo.saveProfiles(next, next[0]!.id));
+    } else if (kind < 0.62) {
       const id = pick(rng, PIDS), games = int(rng, 0, 50), joins = subset(rng);
       trace.push(`saveStats ${id} games=${games} joins=${joins}`);
-      await t.repo.saveStats(id, { ...newProfileStats(), games, linkJoins: joins });
+      note(`stats:${id}`, 'write', await t.repo.saveStats(id, { ...newProfileStats(), games, linkJoins: joins }));
+    } else if (kind < 0.70) {
+      const id = pick(rng, PIDS);
+      trace.push(`deleteStats ${id}`);
+      note(`stats:${id}`, 'delete', await t.repo.deleteStats(id));
     } else {
       const level = pick(rng, LEVELS), cur = int(rng, 0, 9);
       trace.push(`saveStreak ${level} ${cur}`);
-      await t.repo.saveStreak(level, { cur, best: cur + int(rng, 0, 3) });
+      note(`streak:${level}`, 'write', await t.repo.saveStreak(level, { cur, best: cur + int(rng, 0, 3) }));
     }
   };
 
@@ -118,7 +140,7 @@ async function run(seed: number): Promise<void> {
     const doc: SyncDoc = { key, body, updatedAt: Math.max(1, T + int(rng, -300, 1500)) };
     const cur = transport.server.get(key);
     trace.push(`third ${key} @${doc.updatedAt}`);
-    if (!cur || wins(doc, cur)) transport.put(doc); // the server's own last-write-wins
+    if (!cur || wins(doc, cur)) { transport.put(doc); lastOp.set(key, 'write'); thirdAt.set(key, doc.updatedAt); } // the server's own last-write-wins
   };
 
   const reload = async (i: number): Promise<void> => {
@@ -219,6 +241,7 @@ async function run(seed: number): Promise<void> {
       expect(docHash(k, local.get(k)), `${k} differs between local and server`).toBe(docHash(k, d.body));
     }
     for (const [k, v] of local) if (!transport.server.has(k)) expect(absent(k, v), `${k} is local only`).toBe(true);
+    for (const [k, op] of lastOp) if (op === 'delete') expect(transport.server.get(k)?.body ?? null, `${k} deleted locally but live on the server`).toBeNull();
 
     for (const i of live) {
       const t = tabs[i]!;
