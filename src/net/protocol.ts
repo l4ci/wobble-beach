@@ -2,7 +2,7 @@ import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
 import { isFrame } from '../sim/input-frame';
 import type { InputFrame } from '../sim/types';
-import { bool, int, list, loose, lit, nullable, num, opt, obj, pair, str, tagged, variant, type Check } from '../../packages/shared/src/protocol/check';
+import { bool, int, list, lit, nullable, num, opt, obj, pair, str, tagged, unchecked, variant, type Check } from '../../packages/shared/src/protocol/check';
 
 /** What one side shows the other: shape-checked only, an unknown skin id is dropped later by `resolveSkin`. */
 /** `country` (`XX` = unknown) and `level` (null = unknown) are display-only peer claims: never part of the checksum, rules, rewards or accounts. */
@@ -85,47 +85,47 @@ const account: Check<PauseAccount> = obj<PauseAccount>({ reason: nullable(reason
 const evidence: Check<AfkEvidence> = obj<AfkEvidence>({
   sets: pair(count(100)), score: pair(count(1000)), setScores: list(pair(count(1000)), 100),
 });
-/** `match` binds a message to one match; comparing it with the running one is the receiver's job. */
-const pauseMatch = int();
-const afkMatch = count();
+/** `match` binds a message to one match (its seed, `newSeed()` is never negative); comparing it with the running one is the receiver's job. */
+const match = count();
 
 /**
  * One check per `NetMsg` variant. Every value range a current build can send is in here, so a handler gets a
- * message it need not shape-check. `hello` and `welcome` are the exception: the handshake validates their bodies
- * because a bad body is answered with `reject`, and a version mismatch must win over a changed shape.
+ * message it need not shape-check. The handshake messages (`hello`, `welcome`, `start`, `reject`'s reason) are the
+ * exception: the handshake validates their bodies because a bad body is answered with `reject`, and a version
+ * mismatch must win over a changed shape. A guard that drops them would turn a clear reject into a timeout.
  */
 const NET_MSG = tagged<NetMsg, 't'>('t', {
-  'pause-intent': variant({ match: pauseMatch, seq: count(), reason: nullable(reason), point: bool }),
-  'pause-state': variant({ match: pauseMatch, serial: count(), rev: count(), accounts: pair(account), point: bool }),
-  'pause-state-ack': variant({ match: pauseMatch, rev: count(), seq: count(), point: bool }),
-  'pause-point': variant({ match: pauseMatch }),
-  'pause-sync': variant({ match: pauseMatch, seq: count(), reason: nullable(reason), point: bool, serial: count(), reply: opt(bool), result: opt(nullable(terminal)) }),
-  'pause-end-request': variant({ match: pauseMatch, rev: count(), seq: count() }),
-  'pause-expire': variant({ match: pauseMatch, rev: count(), seq: count() }),
-  'pause-prepare': variant({ match: pauseMatch, rev: count(), result: terminal }),
-  'pause-accept': variant({ match: pauseMatch, rev: count() }),
-  'pause-commit': variant({ match: pauseMatch, result: terminal }),
-  'afk-state': variant({ v: lit(AFK_WIRE_VERSION), match: afkMatch, serial: count(), elapsed: pair(num(0, ELAPSED_MAX)) }),
-  'afk-cross': variant({ match: afkMatch, tick: count() }),
-  'afk-prepare': variant({ match: afkMatch, epoch: count(), cutoff: count(), deadlines: pair(nullable(count(ELAPSED_MAX))) }),
-  'afk-evidence': variant({ match: afkMatch, epoch: count(), evidence }),
-  'afk-commit': variant({ match: afkMatch, epoch: count(), evidence }),
-  'afk-cancel': variant({ match: afkMatch, epoch: count() }),
+  'pause-intent': variant({ match, seq: count(), reason: nullable(reason), point: bool }),
+  'pause-state': variant({ match, serial: count(), rev: count(), accounts: pair(account), point: bool }),
+  'pause-state-ack': variant({ match, rev: count(), seq: count(), point: bool }),
+  'pause-point': variant({ match }),
+  'pause-sync': variant({ match, seq: count(), reason: nullable(reason), point: bool, serial: count(), reply: opt(bool), result: opt(nullable(terminal)) }),
+  'pause-end-request': variant({ match, rev: count(), seq: count() }),
+  'pause-expire': variant({ match, rev: count(), seq: count() }),
+  'pause-prepare': variant({ match, rev: count(), result: terminal }),
+  'pause-accept': variant({ match, rev: count() }),
+  'pause-commit': variant({ match, result: terminal }),
+  'afk-state': variant({ v: lit(AFK_WIRE_VERSION), match, serial: count(), elapsed: pair(num(0, ELAPSED_MAX)) }),
+  'afk-cross': variant({ match, tick: count() }),
+  'afk-prepare': variant({ match, epoch: count(), cutoff: count(), deadlines: pair(nullable(num(0))) }),
+  'afk-evidence': variant({ match, epoch: count(), evidence }),
+  'afk-commit': variant({ match, epoch: count(), evidence }),
+  'afk-cancel': variant({ match, epoch: count() }),
   input: variant({ tick: count(), frame: isFrame }),
   checksum: variant({ tick: count(), sum: count(0xffffffff), inputs: count(0xffffffff) }),
-  hello: variant({ build: str(), rules: loose(), seed: num(), cosmetics: loose(), invite: opt(str()) }),
-  welcome: variant({ cosmetics: loose(), linkJoin: opt(loose()) }),
-  reject: variant({ reason: lit<RejectReason>('version', 'invalid') }),
+  hello: variant({ build: str(), rules: unchecked(), seed: unchecked(), cosmetics: unchecked(), invite: unchecked() }),
+  welcome: variant({ cosmetics: unchecked(), linkJoin: unchecked() }),
+  reject: variant({ reason: str() as Check<RejectReason> }),
   ping: variant({ n: count() }),
   pong: variant({ n: count() }),
   netPing: variant({ n: count(), match: opt(count()) }),
   netPong: variant({ n: count(), match: opt(count()) }),
   accept: variant({}),
-  start: variant({ delay: int(), maxPredictionTicks: int() }),
+  start: variant({ delay: unchecked(), maxPredictionTicks: unchecked() }),
   pause: variant({ reason }),
   resume: variant({}),
-  leave: variant({ match: opt(int()), lapsed: opt(bool) }),
-  sync: variant({ match: opt(int()), next: count(), remoteNext: opt(count()), verified: opt(int(-1)), pause: opt(nullable(reason)) }),
+  leave: variant({ match: opt(match), lapsed: opt(bool) }),
+  sync: variant({ match: opt(match), next: count(), remoteNext: opt(count()), verified: opt(int(-1)), pause: opt(nullable(reason)) }),
 });
 
 /** A decoded peer message as a `NetMsg`, or null when it is not one of the variants or a field is out of shape or range. Never throws. */

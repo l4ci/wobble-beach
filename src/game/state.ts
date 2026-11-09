@@ -35,7 +35,7 @@ export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
 
 /** Forfeits count W/L only; scoreless, simultaneous and ambiguous disconnects have no result. */
 export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
-/** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
+/** The way to the other side, before and after a match. Owned and written only by app/online-service.ts (OnlineMatch never touches it); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
   phase: OnlineConnPhase;
   role: 'host' | 'guest' | null;
@@ -57,7 +57,8 @@ export interface OnlineConn {
 }
 
 /**
- * Online match (game/online-match.ts, its only writer). Created once, mutated in place. The handshake rules live here and never touch the
+ * Online match (game/online-match.ts writes every field except `conn`, which app/online-service.ts owns; the service reaches the
+ * rest only through OnlineMatch). Created once, mutated in place. The handshake rules live here and never touch the
  * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
  */
 export interface OnlineState {
@@ -97,7 +98,7 @@ export interface OnlineState {
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
   control: PauseControl | null;
   connectionAlive: boolean;
-  /** Derived from `control` on every read, so they never go stale between ticks. */
+  /** Derived from `control` on every read, so they never go stale between ticks. Getters on the real state; plain data in test fixtures. */
   readonly canEndPause: boolean;
   readonly pauseLeft: number;
   readonly pauseHeld: boolean;

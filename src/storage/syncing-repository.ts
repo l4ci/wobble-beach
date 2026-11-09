@@ -501,7 +501,7 @@ export class SyncingRepository implements SaveRepository {
     const docs: SyncDoc[] = [];
     if (sent.size === 0) return { sent, docs };
     const raw = this.readRaw([...sent.keys()]);
-    let stampsChanged = false;
+    let outboxChanged = false; // a stamp set or removed, or a mark dropped: one merge write persists all of it
     for (const key of sent.keys()) {
       const r = raw.get(key)!;
       if (unusable(r)) continue; // stays marked; settle reports the push failing, so it backs off
@@ -512,8 +512,12 @@ export class SyncingRepository implements SaveRepository {
       const h = docHash(key, body);
       const s = this.stamps.get(key);
       // Absent without a proven version: the write behind the mark never landed (a failed first save), so there is no
-      // document and no deletion to send. Never a tombstone at 0; the mark has nothing left to say.
-      if (body === null && provenVersion(s, h) === undefined) { this.dropIfUnchanged(key, sent.get(key)); stampsChanged = true; continue; }
+      // document and no deletion to send. Never a tombstone at 0; the mark and its pending stamp have nothing left to say.
+      if (body === null && provenVersion(s, h) === undefined) {
+        this.dropIfUnchanged(key, sent.get(key));
+        if (!this.dirty.has(key)) { this.stamps.delete(key); outboxChanged = true; } // re-marked meanwhile: the new write owns the stamp
+        continue;
+      }
       let t = body === null || !isPresync(s, h) ? pushTime(s, h) : undefined;
       if (t === undefined) {
         // Pre-sync data never goes out at 0. Unseeded: it waits for the seed. Seeded: it was never versioned here, so it
@@ -524,10 +528,10 @@ export class SyncingRepository implements SaveRepository {
         if (!this.record(new Map([[key, { t, h }]]), false)) continue;
       }
       this.deferred.delete(key);
-      if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); stampsChanged = true; }
+      if (!s || s.pending || s.h !== h) { this.stamps.set(key, { t, h }); outboxChanged = true; }
       docs.push({ key, body: parseDocKey(key)?.kind === 'profile' ? normalized.body : body, updatedAt: t });
     }
-    if (stampsChanged) this.writeOutbox();
+    if (outboxChanged) this.writeOutbox();
     return { sent, docs };
   }
 
@@ -798,6 +802,9 @@ export class SyncingRepository implements SaveRepository {
       if (state.seeded) this.seeded = true;
       if (state.cursor > this.cursor) this.cursor = state.cursor;
       this.takeOver(mergeOutbox(state.outbox, { keys: this.dirty, stamps: this.stamps }, this.synced));
+      // Nothing was written: the store still holds `state.outbox`, so that is the baseline, not memory. Memory's own
+      // unwritten changes (an adoption's confirmed stamp, a dropped mark) stay changes and go out with the next write.
+      this.synced = syncedOf(state.outbox.stamps, new Map([...state.outbox.keys].map(k => [k, this.dirty.get(k) ?? 0])));
     } catch { /* unreadable or corrupt: the next write retries */ }
   }
 

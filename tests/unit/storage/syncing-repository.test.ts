@@ -122,15 +122,20 @@ describe('SyncingRepository outbox', () => {
     expect(dirty()).toEqual([]);
   });
 
-  it('#600 a first save whose document write failed sends nothing: no tombstone at 0, and the mark is gone', async () => {
+  it('#600 a first save whose document write failed sends nothing: no tombstone at 0, and mark and stamp are gone', async () => {
     const { kv, fail } = brittleKv();
-    const { repo, transport, dirty } = setup({ meta: kv });
+    const { repo, transport, dirty, restart } = setup({ meta: kv });
+    const stamps = () => Object.keys(JSON.parse(kv.m.get('bv.sync') ?? '{}').stamps ?? {});
     fail.set = k => k === 'bv.streak.0';
     expect(await repo.saveStreak(0, { cur: 4, best: 4 })).toEqual({ ok: false, reason: 'local' });
     await repo.start();
     await repo.flush();
     expect(transport.pushes.flat().filter(d => d.key === 'streak:0')).toEqual([]);
     expect(transport.server.has('streak:0')).toBe(false);
+    expect(dirty()).toEqual([]);
+    expect(stamps()).toEqual([]);
+    await restart().start(); // a reload leaves no pending stamp behind either
+    expect(stamps()).toEqual([]);
     expect(dirty()).toEqual([]);
     fail.set = () => false;
     await repo.saveStreak(0, { cur: 5, best: 5 }); // the key still syncs normally afterwards
@@ -2130,6 +2135,42 @@ describe('SyncingRepository across tabs', () => {
     expect(JSON.parse(meta.m.get('bv.sync') ?? '{}').cursor).toBeUndefined();
     expect(violations).toEqual([]);
     expect(transport.pulls.length).toBeGreaterThan(1); // the cursor path ran
+  });
+
+  it('an adopted rejection drops the mark and confirms the stamp although the next section first re-reads the store', async () => {
+    const meta = mapKv();
+    const transport = new MemoryTransport();
+    transport.put({ key: 'streak:1', body: { cur: 7, best: 7 }, updatedAt: 9000 });
+    const t = tabWith(meta, mutex(), transport);
+    t.env.now = 5000;
+    await t.repo.saveStreak(1, { cur: 1, best: 1 });
+    await t.repo.flush(); // rejected, the server version is adopted
+    expect(await t.repo.loadStreak(1)).toEqual({ cur: 7, best: 7 });
+    const sync = JSON.parse(meta.m.get('bv.sync')!);
+    expect(sync.keys ?? []).toEqual([]); // no endless push of the adopted version
+    expect(sync.stamps['streak:1']).toMatchObject({ t: 9000 });
+    expect(sync.stamps['streak:1'].pending).toBeUndefined();
+  });
+
+  it('a delete in the paused tab during the owner\'s pull is not undone by the older server document (#602)', async () => {
+    const meta = mapKv();
+    const lock = mutex();
+    const transport = new MemoryTransport();
+    const a = tabWith(meta, lock, transport), b = tabWith(meta, lock, transport);
+    b.repo.pause();
+    await a.repo.start();
+    a.env.now = b.env.now = 3501;
+    await a.repo.saveStats('p2', { ...newProfileStats(), games: 28 });
+    await a.repo.flush();
+    a.repo.pause();
+    await b.repo.resume(); // B's memory holds stats:p2 at 3501
+    a.env.now = b.env.now = 3502;
+    transport.duringPull = async () => { transport.duringPull = null; expect((await a.repo.deleteStats('p2')).ok).toBe(true); };
+    await b.repo.start();
+    await b.repo.quiesce();
+    expect(meta.m.has('bv.stats.p2')).toBe(false);
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p2']).toEqual({ t: 3502, h: 'del' });
+    expect(transport.server.get('stats:p2')).toMatchObject({ body: null, updatedAt: 3502 });
   });
 });
 

@@ -69,7 +69,7 @@ export function resetSimState(m: MatchState): void {
 
 export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel; /** The build id both sides agreed on; it goes into the input log. */ build: string; /** Monotonic milliseconds; the pause and reconnect deadlines run on it. Default: a clock that stands still. */ now?: () => number }
 
-/** This side has paused (menu or lost focus). The one rule for "the player is paused"; settings and routing read it too. */
+/** This side has paused (menu or lost focus): the single definition of "the player is paused". Settings and routing add their own conditions on top (e.g. a locked control, the match phase). */
 export const isPaused = (o: Pick<Session['online'], 'pauseLocal'>): boolean => o.pauseLocal !== null;
 
 /** A match is on: playing, or held by a pause or a lost link. */
@@ -430,7 +430,7 @@ function leaveOnline(app: AppState): void {
   if (s.mode === 'online') s.mode = o.prevMode;
 }
 
-/** What the tick hands to the rewards seam, once per match. */
+/** What the tick hands to the rewards seam, once per match. The caller must consume the returned events: they are latched and never returned again. */
 export type OnlineEvent =
   | { kind: 'forfeit'; winner: Side }
   | { kind: 'afk'; outcome: ScoredAfk };
@@ -475,10 +475,10 @@ function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
 
 /** The one module that writes online match state. Everything else reads `view()` and calls these. */
 export interface OnlineMatch {
-  /** The live state as the read-only view the screens use; the pause figures are derived from the control on every read. */
+  /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */
   view(): OnlineView;
   start(o: OnlineStart): void;
-  /** One game tick: judges the deadlines, runs the runner, settles the result. Returns what the rewards seam must record. */
+  /** One game tick: judges the deadlines, runs the runner, settles the result. Returns what the rewards seam must record; the events are latched (once per match), so dropping them loses the reward. */
   tick(deps: TickDeps): OnlineEvent[];
   /** A control message from the other side (pause, resume, leave, sync, AFK). The channel feeds it from `start` on. */
   receive(msg: NetMsg): void;
@@ -498,6 +498,8 @@ export interface OnlineMatch {
   checkDeadlines(): void;
   /** An ended match whose result a peer may still lack keeps its transport. */
   holdsResult(): boolean;
+  /** Stops the runner's line to the other side, whichever way the match ended: the channel is the rematch handshake's now. */
+  disposeRunner(): void;
   /** Before the match starts: what the status screen shows of the found opponent. */
   preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void;
 }
@@ -506,9 +508,8 @@ const matches = new WeakMap<AppState, OnlineMatch>();
 export function onlineMatch(app: AppState): OnlineMatch {
   let m = matches.get(app);
   if (!m) {
-    const o = app.session.online;
     m = {
-      view: () => o,
+      view: () => app.session.online,
       start: opts => startOnline(app, opts),
       tick: deps => tick(app, deps),
       receive: msg => receive(app, msg),
@@ -516,13 +517,15 @@ export function onlineMatch(app: AppState): OnlineMatch {
       resume: () => resumeOnline(app),
       endPause: () => endForPause(app),
       leave: () => leaveOnline(app),
-      setLink: alive => setLink(o, alive),
+      setLink: alive => setLink(app.session.online, alive),
       linkLost: () => linkLost(app),
       linkRestored: channel => linkRestored(app, channel),
       reconnectDeadline: () => reconnectDeadline(app),
       checkDeadlines: () => checkDeadlines(app),
-      holdsResult: () => holdsResult(o),
+      holdsResult: () => holdsResult(app.session.online),
+      disposeRunner: () => app.session.online.runner?.dispose(),
       preview: result => {
+        const o = app.session.online;
         o.rules = { ...result.rules, custom: { ...result.rules.custom } };
         o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
       },

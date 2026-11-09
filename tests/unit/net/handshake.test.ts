@@ -81,6 +81,18 @@ describe('handshake', () => {
     expect(s.sent.some(m => m.t === 'start')).toBe(false);
   });
 
+  it('an other-build hello with a changed shape still gets reject version, not a timeout', async () => {
+    const s = setup({ hostBuild: 'aaa', guestBuild: 'bbb', tamper: m => (m.t === 'hello' ? ({ t: 'hello', build: 'aaa', rules: 'v2-rules', extra: [1] } as unknown as NetMsg) : m) });
+    await s.pump();
+    expect(s.preview.error).toMatchObject({ reason: 'version' });
+    expect(s.host_.error).toMatchObject({ reason: 'version' });
+  });
+  it('a start with a fractional delay is rejected as invalid, not left to time out', async () => {
+    const s = setup({ tamper: m => (m.t === 'start' ? { ...m, delay: 2.5 } : m) });
+    await s.pump(); s.host.start(); await s.pump(5);
+    expect(s.started.error).toMatchObject({ reason: 'invalid' });
+  });
+
   const bad: [string, (m: Extract<NetMsg, { t: 'hello' }>) => unknown][] = [
     ['setsMode 7', m => ({ ...m, rules: { ...m.rules, setsMode: 7 } })],
     ['setsMode string', m => ({ ...m, rules: { ...m.rules, setsMode: '5' } })],
