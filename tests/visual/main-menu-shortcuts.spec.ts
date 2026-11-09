@@ -54,6 +54,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#ol-speed .chip')).toHaveCount(2);
       const lobby = await page.locator('#m-online').innerText();
       await page.click('#ol-back');
+      await shown(page, '#m-sub');   // Back goes to the parent route /play, not to home (menu navigation design note, section 1)
+      await page.click('#m-sub-back');
       await shown(page, '#m-step1');
       await page.click('#m-playbig');
       await page.click('.modebtn[data-mode="online"]');
@@ -73,6 +75,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 
       if (info.project.use.hasTouch) {
         await page.click('#ol-back');
+        await shown(page, '#m-sub');
+        await page.click('#m-sub-back');
         await shown(page, '#m-step1');
         await online.tap();
         await shown(page, '#m-online');
@@ -141,10 +145,14 @@ test('other quick shortcuts still open their setup screens @desktop @mobile', as
   await page.locator('[data-quick="bot"]').click();
   await shown(page, '#m-step2');
   await page.click('#m-back');
+  await shown(page, '#m-sub');   // Back goes to the parent route /play, not to home (menu navigation design note, section 1)
+  await page.click('#m-sub-back');
   await shown(page, '#m-step1');
   await page.locator('[data-quick="tournament"]').click();
   await shown(page, '#m-tour');
   await page.click('#t-back');
+  await shown(page, '#m-sub');   // Back goes to the parent route /play, not to home (menu navigation design note, section 1)
+  await page.click('#m-sub-back');
   await shown(page, '#m-step1');
   const twoPlayer = page.locator('[data-quick="2p"]');
   if (info.project.use.hasTouch) {
