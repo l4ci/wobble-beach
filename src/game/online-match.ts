@@ -343,6 +343,8 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.afkState = createAfk(); syncAfkView(o);
   o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEnd = null; o.afkEpoch = 0; o.afkCross = null;
   o.delay = result.delay; o.seed = result.seed; o.build = build;
+  o.daytime = result.daytime; o.seasons = [...result.seasons];
+  s.daytime = result.daytime;   // the host's sky for the whole match (`onlineSky`)
   clearPause(o); o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
@@ -427,7 +429,7 @@ function leaveOnline(app: AppState): void {
   o.channel = null; o.lockstep = null; o.stopControl = null;
   clearPause(o);
   o.phase = 'idle'; o.control = null; setLink(o, false);
-  if (s.mode === 'online') s.mode = o.prevMode;
+  if (s.mode === 'online') { s.mode = o.prevMode; s.daytime = 'noon'; }   // the host's sky ends with the match: back to the menu look
 }
 
 /** What the tick hands to the rewards seam, once per match. The caller must consume the returned events: they are latched and never returned again. */

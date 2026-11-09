@@ -7,7 +7,7 @@ import { fakeLink } from './fake-channel';
 
 const COS: Cosmetics = { name: 'Gasti', color: 'Blau', skin: { id: 'stripes', parts: [] }, ball: 'ball:logo', country: 'XX', level: null };
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 3 };
-const hello = (seed: number): NetMsg => ({ t: 'hello', build: 'aaa', rules: RULES, seed, cosmetics: { ...COS, name: 'Hosti' } });
+const hello = (seed: number): NetMsg => ({ t: 'hello', build: 'aaa', rules: RULES, seed, daytime: 'noon', seasons: [], cosmetics: { ...COS, name: 'Hosti' } });
 
 describe('bufferHello', () => {
   it('hands a hello that arrived before anyone listened to the next listener', async () => {

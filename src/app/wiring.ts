@@ -100,7 +100,8 @@ import {
 } from './profile-service';
 import { createFrame } from './frame';
 import { activeSeasons, type SeasonId } from '../data/seasons';
-import { createFxRng } from './fx-rng';
+import { createFxRng, randomFxSeed } from './fx-rng';
+import { sceneryFrom } from '../fx/scenery-plan';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
 import { createScreenNav, createSetPurist, createTiltDenied, createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from './screen-actions';
 
@@ -121,10 +122,11 @@ export interface Wired {
 
 /** Baut Screens, Input und Spielschleifen-Callbacks zusammen. Nur Konstruktion; Verhalten lebt in den Modulen, die hier verdrahtet werden. */
 export function wire(): Wired {
-  const fxRng = createFxRng();
+  const fxSeed = randomFxSeed();
+  const fxRng = createFxRng(fxSeed);
   let calendarSeasons: readonly SeasonId[] = [];
   let seasonPin: readonly SeasonId[] | undefined;
-  const seasons = () => seasonPin ?? calendarSeasons;
+  const seasons = () => G.onlineSky(S)?.seasons ?? seasonPin ?? calendarSeasons;
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = () => reducedMotionQuery.matches;
   function refreshSeasons(): void {
@@ -218,7 +220,7 @@ export function wire(): Wired {
       app,
       iceServers: debug.stunOnlyIce
         ? ICE_SERVERS : () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS),
-      rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
+      rng: mathRng, seasons, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
       signalUrl: debug.signalUrl || signalUrlFor(location),
       build: debug.build, replay: deps.replay,
       openMatch: () => {
@@ -450,7 +452,7 @@ export function wire(): Wired {
   const frame = createFrame({
     seasons, reducedMotion,
     hudObstruction: appControls.bounds, hudSize: readHudSize,
-    fxRng,
+    fxRng, scenerySeed: sceneryFrom(fxSeed),   // local and tournament matches keep their own scenery, from the random fx seed
     renderMatchStatus: () => matchStatus.render(),
     renderReplayViewer: () => { if (!replayViewer.el.hidden) replayViewer.render(); },
     onboardingColor: () => onboarding.previewColor, menuColorPreview: () => inventory.previewColor,

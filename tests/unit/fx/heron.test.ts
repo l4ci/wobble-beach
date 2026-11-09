@@ -11,7 +11,7 @@ const view = { x0: 0, x1: 800, y0: 0 };
 
 describe('heron behavior survives the artwork change', () => {
   it.each([1, -1] as const)('keeps spawning, flight and click/scare in direction %s', dir => {
-    const st = createFxState(); st.nextGimmick = 1e9;
+    const st = createFxState(); st.scenery.hold = true;
     spawnGimmick(st, sequenceRng([dir === 1 ? 0 : 0.9, 0.5, 0.5]), { fx, view }, 'heron');
     const g = st.gimmicks[0];
     expect(g).toMatchObject({ type: 'heron', dir, x: dir === 1 ? -120 : 920, y: 170 });

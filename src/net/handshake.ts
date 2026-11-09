@@ -1,4 +1,5 @@
 import { isBallId } from '../config/balls';
+import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
 import { CUSTOM_CHOICES as CC, speedFactor, type RuleInputs } from '../config/rules';
 import { isObj } from '../../packages/shared/src/protocol/check';
 import type { Channel } from './channel';
@@ -6,9 +7,9 @@ import { inviteHash } from './invite';
 import type { Cosmetics, NetMsg, RejectReason } from './protocol';
 
 /** What both sides know once the handshake is done; identical on host and guest. `cosmetics` is `[host, guest]`. */
-export interface HandshakeResult { rules: RuleInputs; seed: number; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics] }
+export interface HandshakeResult { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; delay: number; maxPredictionTicks: number; cosmetics: [Cosmetics, Cosmetics] }
 /** What the guest may look at before the host starts the match. */
-export interface HandshakePreview { rules: RuleInputs; seed: number; host: Cosmetics; invite?: string }
+export interface HandshakePreview { rules: RuleInputs; seed: number; daytime: Daytime; seasons: SeasonId[]; host: Cosmetics; invite?: string }
 
 export class HandshakeError extends Error {
   constructor(readonly reason: RejectReason | 'closed') { super(`handshake: ${reason}`); }
@@ -53,7 +54,13 @@ export const parseLevel = (v: unknown): number | null => typeof v === 'number' &
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
 const cloneCosmetics = (c: Cosmetics): Cosmetics => ({ ball: c.ball, name: c.name, color: c.color, skin: { id: c.skin.id, parts: [...c.skin.parts] }, country: parseCountry(c.country), level: parseLevel(c.level) });
-const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}) });
+const clonePreview = (p: HandshakePreview): HandshakePreview => ({ rules: cloneRules(p.rules), seed: p.seed, daytime: p.daytime, seasons: [...p.seasons], host: cloneCosmetics(p.host), ...(p.invite !== undefined ? { invite: p.invite } : {}) });
+
+/** Each season at most once, from the known list: a hand-made hello cannot smuggle a long or unknown list in. */
+function parseSeasons(v: unknown): SeasonId[] | null {
+  if (!Array.isArray(v) || v.length > SEASON_IDS.length || !v.every(s => oneOf(SEASON_IDS, s)) || new Set(v).size !== v.length) return null;
+  return [...v as SeasonId[]];
+}
 
 const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;
 
@@ -62,9 +69,10 @@ export function validateHello(msg: unknown, ownBuild: string): { ok: true; previ
   if (!isObj(msg) || typeof msg.build !== 'string') return { ok: false, reason: 'invalid' };
   if (msg.build !== ownBuild) return { ok: false, reason: 'version' };
   const rules = parseRules(msg.rules), host = parseCosmetics(msg.cosmetics);
-  if (!rules || !host || !isSeed(msg.seed)) return { ok: false, reason: 'invalid' };
+  const seasons = parseSeasons(msg.seasons);
+  if (!rules || !host || !isSeed(msg.seed) || !oneOf(DAYTIMES, msg.daytime) || !seasons) return { ok: false, reason: 'invalid' };
   const invite = typeof msg.invite === 'string' && msg.invite.length >= 1 && msg.invite.length <= MAX_INVITE ? msg.invite : undefined;
-  return { ok: true, preview: { rules, seed: msg.seed, host, ...(invite !== undefined ? { invite } : {}) } };
+  return { ok: true, preview: { rules, seed: msg.seed, daytime: msg.daytime, seasons, host, ...(invite !== undefined ? { invite } : {}) } };
 }
 
 /** A promise whose rejection is already handled here, so one nobody awaits cannot crash the process; awaiters still see it. */
@@ -80,6 +88,9 @@ export interface HostOptions {
   build: string;
   rules: RuleInputs;
   seed: number;
+  /** The host's sky for the whole match, shown by both sides. */
+  daytime: Daytime;
+  seasons: readonly SeasonId[];
   cosmetics: Cosmetics;
   /** Monotonic milliseconds; injected because `net` owns no clock. */
   now: () => number;
@@ -102,7 +113,7 @@ export interface HandshakeHost {
 export function hostHandshake(o: HostOptions): HandshakeHost {
   const tickMs = o.tickMs ?? 1000 / (60 * speedFactor(o.rules));
   // Everything negotiated is captured once, before `hello` goes out; later changes to `o` cannot split the two sides.
-  const rules = cloneRules(o.rules), seed = o.seed, own = cloneCosmetics(o.cosmetics);
+  const rules = cloneRules(o.rules), seed = o.seed, daytime = o.daytime, seasons = [...o.seasons], own = cloneCosmetics(o.cosmetics);
   const result = deferred<HandshakeResult>();
   const sentAt = new Map<number, number>();
   const rtts: number[] = [];
@@ -123,12 +134,12 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
       rtts.push(o.now() - sentAt.get(msg.n)!);
       if (rtts.length < PING_COUNT) { ping(); return; }
       const median = [...rtts].sort((a, b) => a - b)[PING_COUNT >> 1] as number;
-      ready = { rules: cloneRules(rules), seed, delay: delayFor(median, tickMs), maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest] };
+      ready = { rules: cloneRules(rules), seed, daytime, seasons: [...seasons], delay: delayFor(median, tickMs), maxPredictionTicks: 8, cosmetics: [cloneCosmetics(own), guest] };
       result.resolve(ready);
     }
   });
 
-  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}) });
+  o.channel.send({ t: 'hello', build: o.build, rules: cloneRules(rules), seed, daytime, seasons: [...seasons], cosmetics: cloneCosmetics(own), ...(o.invite !== undefined ? { invite: o.invite } : {}) });
   return {
     result: result.promise,
     linkJoin: () => (ready ? guestLink : null),
@@ -175,7 +186,7 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
     } else if (msg.t === 'start' && accepted) {
       if (!Number.isInteger(msg.delay) || msg.delay < DELAY_MIN || msg.delay > DELAY_MAX || msg.maxPredictionTicks !== 8) { fail('invalid'); return; }
       done = true;
-      started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, delay: msg.delay, maxPredictionTicks: msg.maxPredictionTicks, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
+      started.resolve({ rules: cloneRules(accepted.rules), seed: accepted.seed, daytime: accepted.daytime, seasons: [...accepted.seasons], delay: msg.delay, maxPredictionTicks: msg.maxPredictionTicks, cosmetics: [cloneCosmetics(accepted.host), cloneCosmetics(own)] });
     } else if (msg.t === 'reject') {
       fail(rejectReason(msg.reason));
     }
