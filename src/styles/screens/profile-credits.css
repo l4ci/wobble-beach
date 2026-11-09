@@ -91,6 +91,13 @@
   .inv-buybar button:disabled{opacity:.55;cursor:default}
 
   .inv-title{text-align:center;margin:20px 0 8px}
+  /* Desktop: the title heads the card; without its own grid row it would be auto-placed below the buy bar. */
+  @media (min-width:1001px){
+    #m-inventory:not([hidden]){grid-template-rows:auto auto minmax(0,1fr) auto auto}
+    .inv-title{grid-row:1}
+    #m-inventory > .shopgold{grid-row:2}
+    .inv-body{grid-row:3}
+  }
 
   /* Phone layouts, including landscape: one scroll row, sky title and gold beside Back.
      The same compact query is supplied to the wardrobe camera in app/wiring.ts. */
