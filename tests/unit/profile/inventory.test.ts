@@ -93,3 +93,20 @@ describe('equipBall', () => {
     expect(() => withItem(profile.skin, 'ball:white')).toThrow('unknown item');
   });
 });
+
+describe('Haar oder Kopfform (exklusiv)', () => {
+  it('Haar setzt den Standardkopf unter sich', () => {
+    expect(withItem({ id: 'spiky', parts: [] }, 'shorthair')).toEqual({ id: 'bumps', parts: ['shorthair'] });
+    expect(withItem({ id: 'plain', parts: ['cap'] }, 'shorthair:rot')).toEqual({ id: 'bumps', parts: ['cap', 'shorthair:rot'] });
+  });
+  it('Haar auf dem Standardkopf bleibt, Haarwechsel ersetzt nur das Haar', () => {
+    expect(withItem({ id: 'bumps', parts: ['shorthair'] }, 'curls')).toEqual({ id: 'bumps', parts: ['curls'] });
+  });
+  it('jede Kopfform entfernt das Haar, auch der Standardkopf; andere Teile bleiben', () => {
+    expect(withItem({ id: 'bumps', parts: ['cap', 'shorthair'] }, 'spiky')).toEqual({ id: 'spiky', parts: ['cap'] });
+    expect(withItem({ id: 'bumps', parts: ['shorthair:rot'] }, 'bumps')).toEqual({ id: 'bumps', parts: [] });
+  });
+  it('Haar ablegen lässt den Standardkopf', () => {
+    expect(unequip(p({ id: 'bumps', parts: ['shorthair', 'cap'] }, OWNED), 'hair')).toEqual({ id: 'bumps', parts: ['cap'] });
+  });
+});

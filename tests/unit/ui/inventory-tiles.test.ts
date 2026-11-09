@@ -4,6 +4,7 @@ import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor } from '../..
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
+import { withItem } from '../../../src/profile/inventory';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
@@ -21,8 +22,38 @@ describe('Vorschau', () => {
 });
 
 describe('category order', () => {
-  it('lists Color, Ball, Head shape, Hair, Head top, Eyes, Eye line, Mouth, Neck, Body', () => {
-    expect(SLOTS.map(c => c.slot)).toEqual(['color', 'ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']);
+  it('lists Color, Ball, Hair (head shapes + hair), Head top, Eyes, Eye line, Mouth, Neck, Body', () => {
+    expect(SLOTS.map(c => c.slot)).toEqual(['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']);
+  });
+});
+
+describe('merged hair category', () => {
+  const kinds = (p: ReturnType<typeof prof>) => tilesFor('hair', p);
+  it('lists head shapes first, then hair styles, without a none tile', () => {
+    const slots = kinds(prof(bare, [])).map(t => t.slot);
+    const firstHair = slots.indexOf('hair');
+    expect(firstHair).toBeGreaterThan(0);
+    expect(slots.slice(0, firstHair).every(s => s === 'headShape')).toBe(true);
+    expect(slots.slice(firstHair).every(s => s === 'hair')).toBe(true);
+  });
+  it('marks only the default head worn on a bare skin', () => {
+    expect(kinds(prof(bare, [])).filter(t => t.worn).map(t => t.part)).toEqual(['bumps']);
+  });
+  it('marks only the worn head shape on a spiky skin', () => {
+    expect(kinds(prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky'])).filter(t => t.worn).map(t => t.part)).toEqual(['spiky']);
+  });
+  it('marks only the hair, not the default head, while hair is worn', () => {
+    expect(kinds(prof({ id: 'bumps', parts: ['shorthair'] }, ['bumps', 'shorthair'])).filter(t => t.worn).map(t => t.part)).toEqual(['shorthair']);
+  });
+  it('taps: worn head shape = equip, worn hair = unequip hair, unworn head shape = equip', () => {
+    const p = prof({ id: 'bumps', parts: ['shorthair'] }, ['bumps', 'plain', 'shorthair']);
+    expect(tapTarget(tile('hair', p, 'shorthair'))).toEqual({ kind: 'unequip', slot: 'hair' });
+    expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'equip', id: 'plain' });
+    expect(tapTarget(tile('hair', p, 'bumps'))).toEqual({ kind: 'equip', id: 'bumps' });
+    expect(tapTarget(tile('hair', prof(bare, ['bumps']), 'bumps'))).toEqual({ kind: 'equip', id: 'bumps' });
+  });
+  it('previewing a locked hair style on a spiky head shows the default head', () => {
+    expect(withItem({ id: 'spiky', parts: [] }, 'shorthair')).toEqual({ id: 'bumps', parts: ['shorthair'] });
   });
 });
 
@@ -95,13 +126,13 @@ describe('tilesFor', () => {
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'equip', id: 'cap:rot' });
   });
   it('Kopfform-Kachel liefert nie unequip', () => {
-    const t = tilesFor('headShape', prof(bare, ['bumps'])).find(x => x.part === 'bumps')!;
+    const t = tilesFor('hair', prof(bare, ['bumps'])).find(x => x.part === 'bumps')!;
     expect(t.worn).toBe(true);
     expect(tapTarget(t)).not.toMatchObject({ kind: 'unequip' });
   });
   it('nicht besessene Kachel: locked mit Basispreis', () => {
     const p = prof(bare, ['bumps']);
-    expect(tapTarget(tile('headShape', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 200 });
+    expect(tapTarget(tile('hair', p, 'plain'))).toEqual({ kind: 'locked', id: 'plain', price: 200 });
     expect(tapTarget(tile('head-top', p, 'cap'))).toEqual({ kind: 'locked', id: 'cap', price: 125 });
   });
   it('nicht besessener Punkt: locked mit Variantenpreis', () => {
@@ -110,11 +141,11 @@ describe('tilesFor', () => {
   });
   it('Punktreihenfolge = ITEMS-Reihenfolge, Teile ohne Varianten haben keine Punkte', () => {
     expect(tile('head-top', prof(bare, []), 'cap').swatches.map(s => s.id)).toEqual(['cap', 'cap:rot', 'cap:gelb', 'cap:lila']);
-    expect(tilesFor('headShape', prof(bare, [])).every(t => t.swatches.length === 0)).toBe(true);
+    expect(tilesFor('hair', prof(bare, [])).filter(t => t.slot === 'headShape').every(t => t.swatches.length === 0)).toBe(true);
   });
   it('eine Kachel pro Teil in ITEMS-Reihenfolge', () => {
     expect(tilesFor('head-top', prof(bare, [])).map(t => t.part)).toEqual(['cap', 'headband', 'napoleon', 'crown', 'pirate', 'bikehelmet', 'soldierhelmet', 'wizard']);
-    expect(tilesFor('headShape', prof(bare, [])).map(t => t.part)).toEqual(['bumps', 'plain', 'spiky']);
+    expect(tilesFor('hair', prof(bare, [])).map(t => t.part).slice(0, 3)).toEqual(['bumps', 'plain', 'spiky']);
   });
 });
 
@@ -122,7 +153,7 @@ for (const [lang, name] of [['de', 'Stachelig'], ['en', 'Spiky']] as const) {
   it(`names and equips spiky in ${lang}`, () => {
     setLang(lang);
     try {
-      const t = tile('headShape', prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky']), 'spiky');
+      const t = tile('hair', prof({ id: 'spiky', parts: [] }, ['bumps', 'spiky']), 'spiky');
       expect(t.name).toBe(name);
       expect(t).toMatchObject({ owned: true, worn: true, price: 200 });
       expect(tapTarget(t)).toEqual({ kind: 'equip', id: 'spiky' });

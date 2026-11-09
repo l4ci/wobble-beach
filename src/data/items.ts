@@ -105,15 +105,25 @@ export const FREE_ITEMS: readonly string[] = ['bumps', DEFAULT_BALL, ...FREE_COL
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
-/**
- * Einzige Gültigkeitsregel für Skins (Codec und Renderer): die Kopfform muss ein Kopfform-Item sein, sonst Standard;
- * Teile müssen bekannte Nicht-Kopfform-Items sein, andere fallen weg. Reihenfolge und Duplikate bleiben.
- * Dass jedes Katalog-Item eine Zeichnung hat, sichert `tests/unit/data/items.test.ts`.
- */
-export function normSkinRef(skin: SkinRef): SkinRef {
+/** Katalog-Gültigkeit allein: Kopfform muss ein Kopfform-Item sein, sonst Standard; Teile müssen bekannte Nicht-Kopfform-Items sein. Ohne Exklusivität; Besitz alter Profile leitet sich hieraus ab. */
+export function validSkinRef(skin: SkinRef): SkinRef {
   const head = BY_ID.get(skin.id)?.slot === 'headShape' ? skin.id : defaultSkinRef().id;
   return { id: head, parts: skin.parts.filter((id) => { const it = BY_ID.get(id); return !!it && it.slot !== 'headShape'; }) };
 }
+
+/** Haar und Kopfform schließen sich aus: Trägt der Skin Haar (auch getönt), sitzt es auf dem Standardkopf. Idempotent; Teile bleiben unberührt. */
+export function exclusiveHead(skin: SkinRef): SkinRef {
+  const base = defaultSkinRef().id;
+  if (skin.id === base || !skin.parts.some((id) => BY_ID.get(id)?.slot === 'hair')) return skin;
+  return { id: base, parts: skin.parts };
+}
+
+/**
+ * Einzige Gültigkeitsregel für Skins (Codec und Renderer): Katalog-Gültigkeit (`validSkinRef`) plus Haar-oder-Kopfform (`exclusiveHead`).
+ * Reihenfolge und Duplikate der Teile bleiben.
+ * Dass jedes Katalog-Item eine Zeichnung hat, sichert `tests/unit/data/items.test.ts`.
+ */
+export const normSkinRef = (skin: SkinRef): SkinRef => exclusiveHead(validSkinRef(skin));
 
 /** Alle bekannten Item-IDs eines ausgerüsteten Skins (Kopfform zuerst). */
 export function ownedFromSkin(skin: SkinRef): string[] {
