@@ -1,0 +1,28 @@
+import { screenMeta } from '../config/screens';
+import type { ProfileFrom } from '../ui/context';
+
+export interface CloseContext {
+  /** Id of the Close/Back button that was pressed. */
+  button: string;
+  /** Where the stats screen was opened from. */
+  statsFrom: 'profile' | string;
+  /** Opener of the profile, and the route of that opener's entry. */
+  profileFrom: ProfileFrom;
+  matchSetupRoute: string;
+  /** True while Close would end in the profile's own opener (no link, onboarding, Settings or live-match rule applies). */
+  profileClosesToOpener: boolean;
+}
+
+/**
+ * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
+ * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
+ */
+export function closeParent(c: CloseContext): string | undefined {
+  if (c.button === 'st-back') return c.statsFrom === 'profile' ? '/profile' : '';
+  if (c.button === 'm-news-back') return '';
+  // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
+  if (c.button === 'pf-back' && c.profileClosesToOpener) {
+    return c.profileFrom === 'step2' ? c.matchSetupRoute : c.profileFrom === 'tour' ? screenMeta('m-tour').path : '';
+  }
+  return undefined;
+}

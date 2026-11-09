@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { createUrlNavigation } from './url-navigation';
 import { createScreenRoutes } from './screen-routes';
 import { roomCodeForAddress, updateRoomAddress } from './room-url';
+import { closeParent } from './close-parent';
 import { mountNavigationLeave } from '../ui/components/navigation-leave';
 import type { NavigationSource } from './url-navigation';
 import { ReplayPlayer } from '../game/replay-player';
@@ -613,7 +614,8 @@ export function wire(): Wired {
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
     // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
-    const parent = button.id === 'st-back' ? (statsScreen.from() === 'profile' ? '/profile' : '') : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
+    const parent = closeParent({ button: button.id, statsFrom: statsScreen.from(), profileFrom: profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`,
+      profileClosesToOpener: !pendingDestination && !!S.profile && !settingsScreen.target() && S.match.phase === 'menu' });
     navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.

@@ -73,6 +73,8 @@ export interface ProfileHandle extends ScreenHandle {
   reopen(tab?: ProfileTab): void;
   setTab(t: ProfileTab): void;
   tab(): ProfileTab;
+  /** Opener of the open profile; Close returns to it. */
+  from(): ProfileFrom;
   onTabChange?: (tab: ProfileTab) => void;
   /** Close the profile and return to its opener (step2/tour/main menu); the app's close rules call it last. */
   close(): void;
@@ -211,7 +213,7 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     renderProfile(); toast(t('screens.profile.toastDeleted', { name: gone.name }));
   }, { box: 'pf-del-box' });
   applyI18n(el);
-  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab,
+  const handle: ProfileHandle = { el, def: PROFILE_DEF, render: renderProfile, show: showProfile, reopen: reopenProfile, setTab: setProfileTab, tab: () => pfTab, from: () => profileFrom,
     close: closeProfile, leave: leaveProfile, renderAccount: () => { if (!el.hidden && pfTab === 'account') accountTab.render(); } };
   return handle;
 }
