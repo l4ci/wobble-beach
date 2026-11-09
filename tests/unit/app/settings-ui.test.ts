@@ -4,17 +4,18 @@ import { seededRng } from '../../../src/sim/rng';
 import { createSettingsUi } from '../../../src/app/settings-ui';
 import { ScreenRouter } from '../../../src/ui/router';
 import type { SettingsReturnTarget } from '../../../src/ui/settings-return';
+import type { ScreenId } from '../../../src/config/screens';
 
 it('yields an invalidated profile to the established onboarding presentation', () => {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
   app.session.profile = null; app.session.match.phase = 'menu';
   const router = new ScreenRouter();
   const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-onboard'].map(id => [id, { hidden: id !== 'm-settings' }]));
-  for (const [id, host] of Object.entries(hosts)) router.register({ id, group: 'menu' }, host);
+  for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
   let token: SettingsReturnTarget | null = { kind: 'screen', screen: 'm-step1', profileIdentity: {} };
-  const settings = { el: {} as HTMLElement, def: { id: 'm-settings', group: 'menu' as const }, render() {},
+  const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
-  const screen = { el: {} as HTMLElement, def: { id: 'test', group: 'menu' as const }, render: vi.fn() };
+  const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const openMenu = vi.fn(() => router.show('m-onboard'));
   const ui = createSettingsUi({ app, router, settings,
     menu: { openMenu, closeMenu() {}, showContainer() {}, menuOpen: () => true },
@@ -34,14 +35,14 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
   app.session.match.phase = 'menu';
   const router = new ScreenRouter();
   const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-profile'].map(id => [id, { hidden: id !== 'm-profile' }]));
-  for (const [id, host] of Object.entries(hosts)) router.register({ id, group: 'menu' }, host);
+  for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
   const title = { textContent: '' };
   const focus = vi.fn();
   const show = vi.fn();
-  const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings', group: 'menu' as const }, render: vi.fn(),
+  const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(),
     target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
-  const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1', group: 'menu' as const }, render: vi.fn() };
-  const screen = { el: {} as HTMLElement, def: { id: 'test', group: 'menu' as const }, render: vi.fn() };
+  const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
+  const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
     menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu, onlineStatus: screen,

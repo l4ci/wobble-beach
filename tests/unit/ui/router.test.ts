@@ -6,10 +6,10 @@ const fake = () => ({ hidden: true });
 function build() {
   const r = new ScreenRouter();
   const el = { a: fake(), b: fake(), c: fake(), o: fake() };
-  r.register({ id: 'a', group: 'menu', primary: 'a-go' }, el.a);
-  r.register({ id: 'b', group: 'menu' }, el.b);
-  r.register({ id: 'c', group: 'menu' }, el.c);
-  r.register({ id: 'o', group: 'overlay' }, el.o);
+  r.register({ id: 'm-step1', group: 'menu', primary: 'a-go' }, el.a);
+  r.register({ id: 'm-sub', group: 'menu' }, el.b);
+  r.register({ id: 'm-step2', group: 'menu' }, el.c);
+  r.register({ id: 'tour', group: 'overlay' }, el.o);
   return { r, el };
 }
 
@@ -17,7 +17,7 @@ describe('ScreenRouter', () => {
   it('show hides siblings in same group only', () => {
     const { r, el } = build();
     el.a.hidden = false; el.o.hidden = false;
-    r.show('b');
+    r.show('m-sub');
     expect([el.a.hidden, el.b.hidden, el.c.hidden]).toEqual([true, false, true]);
     expect(el.o.hidden).toBe(false);
   });
@@ -26,9 +26,9 @@ describe('ScreenRouter', () => {
     const { r, el } = build();
     expect(r.visible()).toBeNull();
     el.c.hidden = false; el.b.hidden = false;
-    expect(r.visible()).toBe('b');
+    expect(r.visible()).toBe('m-sub');
     el.a.hidden = false;
-    expect(r.visible()).toBe('a');
+    expect(r.visible()).toBe('m-step1');
   });
 
   it('visible honours registration precedence across groups (overlay registered first wins)', () => {
@@ -58,7 +58,7 @@ describe('ScreenRouter', () => {
 
   it('primaryOf returns the registered primary or null', () => {
     const { r } = build();
-    expect(r.primaryOf('a')).toBe('a-go');
-    expect(r.primaryOf('b')).toBeNull();
+    expect(r.primaryOf('m-step1')).toBe('a-go');
+    expect(r.primaryOf('m-sub')).toBeNull();
   });
 });

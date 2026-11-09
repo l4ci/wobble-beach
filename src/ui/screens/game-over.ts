@@ -37,7 +37,7 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
     'go-plan': () => ctx.actions.showTournament(),
   };
   let shownMode: GameMode | null = null, shownLang = getLang();
-  const def = { id: 'gameover', group: 'overlay' as const };
+  const def = { id: 'gameover' as const, group: 'overlay' as const };
   return {
     el, def,
     /** Pro Frame aufgerufen: Sichtbarkeit aus Phase/Modus ableiten, Buttons nur bei Moduswechsel neu bauen. */

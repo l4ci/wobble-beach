@@ -1,5 +1,7 @@
+import { screensWhere } from '../../config/screens';
+
 /** Cards that open from the home screen and keep the logo visible behind the dim/blur scrim (#454). */
-export const HOME_BACKED_CARDS: ReadonlySet<string> = new Set(['m-replays', 'm-profile', 'm-stats', 'm-settings', 'm-news']);
+export const HOME_BACKED_CARDS: ReadonlySet<string> = new Set(screensWhere('brand'));
 
 export interface BrandState { shown: boolean; behindCard: boolean }
 

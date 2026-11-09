@@ -1,5 +1,6 @@
 import type { ScreenRouter } from './router';
 import { $ } from './dom';
+import { isScreenId } from '../config/screens';
 
 export interface MenuKeyboard {
   menuKey(e: KeyboardEvent): void;
@@ -20,7 +21,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     });
   }
   function primaryOf(v: HTMLElement): HTMLElement | null {
-    const p = router.primaryOf(v.id);
+    const p = isScreenId(v.id) ? router.primaryOf(v.id) : null;
     if (!p) return null;
     return typeof p === 'function' ? p(v) : $(p);
   }

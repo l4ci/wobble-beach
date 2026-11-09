@@ -1,4 +1,5 @@
 import { BALL_R0 } from '../config/constants';
+import { screenMeta, type ScreenId } from '../config/screens';
 import { restingMenuBall, type MenuBallPlacement } from '../render/menu-ball';
 import { ballStyleIndex, equippedBall, type BallId } from '../data/balls';
 import { configFromRules } from '../sim/replay';
@@ -44,13 +45,13 @@ export interface FrameDeps {
   seasons?(): readonly SeasonId[];
   reducedMotion?(): boolean;
   /** Sichtbarer Screen (oder undefined im Match). */
-  visibleScreen(): string | null;
+  visibleScreen(): ScreenId | null;
   /** Local onboarding draft, read only while its screen is visible. */
   onboardingColor?(): ColorName | null;
   /** Locked wardrobe colour tried on the menu figure; render-only, read while the wardrobe is visible. */
   menuColorPreview?(): ColorName | null;
   menuBallPreview?(): BallId | null;
-  menuBallPlacement?(screen: string, blobX: number): MenuBallPlacement;
+  menuBallPlacement?(screen: ScreenId, blobX: number): MenuBallPlacement;
   input: Pick<InputApi, 'poll' | 'sample' | 'look'>;
   sinks: EffectSinks;
   /** Pro Tick: Neigungs-Knöpfe und Hinweis-Variante nachführen. */
@@ -149,9 +150,10 @@ export function createFrame(d: FrameDeps) {
       };
     }
     const screen = d.visibleScreen();
-    const menuBall = match.phase === 'menu' && (screen === 'm-step1' || screen === 'm-inventory')
+    const ballKind = screen ? screenMeta(screen).ball : undefined;
+    const menuBall = match.phase === 'menu' && screen && ballKind
       ? { ...(d.menuBallPlacement?.(screen, shownMatch.blobs[0].x) ?? restingMenuBall(shownMatch.blobs[0].x - 94)),
-        radius: BALL_R0, style: BALL_STYLES[ballStyleIndex(screen === 'm-inventory' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile))] }
+        radius: BALL_R0, style: BALL_STYLES[ballStyleIndex(ballKind === 'wardrobe' ? d.menuBallPreview?.() ?? equippedBall(S.profile) : equippedBall(S.profile))] }
       : undefined;
     return {
       view, match: shownMatch, trailIntensity, menuBall,

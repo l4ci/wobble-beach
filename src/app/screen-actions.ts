@@ -1,5 +1,6 @@
 import { shouldAutoPause } from '../game/auto-pause';
 import { t } from '../i18n';
+import type { ScreenId } from '../config/screens';
 import type { GameMode } from '../config/rules';
 import type { Profile } from '../config/types';
 import type { VisibleFeatures } from '../profile/features';
@@ -122,7 +123,7 @@ export function createRerenderVisible(d: { panels: readonly { el: { hidden: bool
 
 export interface ResizeDeps {
   resizeCanvas(): void;
-  visibleScreen(): string | null;
+  visibleScreen(): ScreenId | null;
   reorientWardrobe(): void;
 }
 

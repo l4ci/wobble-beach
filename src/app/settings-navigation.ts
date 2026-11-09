@@ -1,8 +1,9 @@
+import { screensWhere, type ScreenId } from '../config/screens';
 import type { SettingsOriginScreen, SettingsReturnTarget } from '../ui/settings-return';
 
 export interface SettingsNavigationState {
   menuVisible: boolean;
-  visibleScreen: string | null;
+  visibleScreen: ScreenId | null;
   tournamentVisible: boolean;
   mode: string;
   phase: string;
@@ -20,7 +21,7 @@ export interface SettingsNavigationDeps {
   /** Hide the whole Settings/Account chain and expose the authoritative lifecycle view. */
   yieldToCurrent(): void;
 }
-const ORIGINS: readonly SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
+const ORIGINS: readonly SettingsOriginScreen[] = screensWhere('toolbar') as SettingsOriginScreen[];
 
 /** Presentation navigation only: all game mutations go through the existing pause action. */
 export function createSettingsNavigation(d: SettingsNavigationDeps) {

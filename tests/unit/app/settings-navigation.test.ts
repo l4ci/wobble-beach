@@ -97,12 +97,12 @@ describe('settings navigation', () => {
     const f = fixture(); f.nav.showSettings(); const old = f.token()!; f.nav.returnFromSettings(old); f.state.visibleScreen = 'm-sub'; f.nav.showSettings();
     f.nav.returnFromSettings(old); expect(f.deps.restore).toHaveBeenCalledTimes(1); expect(f.token()).not.toBeNull();
   });
-  it.each(['m-settings','m-profile'])('terminal lifecycle closes %s and invalidates Back', screen => {
+  it.each(['m-settings','m-profile'] as const)('terminal lifecycle closes %s and invalidates Back', screen => {
     const f = fixture(); Object.assign(f.state, {mode:'online',phase:'play',menuVisible:false}); Object.assign(f.state.online,{runner:{},phase:'playing'});
     f.nav.showSettings(); const target = f.token()!; f.state.visibleScreen = screen; f.state.online.phase = 'ended';
     f.nav.syncLifecycle(); f.nav.returnFromSettings(target); expect(f.token()).toBeNull(); expect(f.deps.yieldToCurrent).toHaveBeenCalledTimes(1); expect(f.deps.restore).not.toHaveBeenCalled();
   });
-  it.each(['m-settings','m-profile'])('retargets asynchronous room start while %s retains its presentation', screen => {
+  it.each(['m-settings','m-profile'] as const)('retargets asynchronous room start while %s retains its presentation', screen => {
     const f = fixture(); f.state.visibleScreen = 'm-online-status'; f.state.online.roomCode = 'A'; f.nav.showSettings(); f.state.visibleScreen = screen;
     Object.assign(f.state,{mode:'online',phase:'play',matchIdentity:2}); Object.assign(f.state.online,{runner:{},phase:'playing'});
     expect(f.nav.matchStarted()).toBe(true); expect(f.token()).toMatchObject({kind:'pause',matchIdentity:2});
@@ -131,7 +131,7 @@ describe('settings navigation', () => {
     f.nav.showSettings(); f.state.online.phase = 'ended'; f.nav.syncLifecycle();
     expect(f.token()).toBeNull(); expect(f.deps.yieldToCurrent).toHaveBeenCalledTimes(1);
   });
-  it.each(['m-settings','m-profile'])('binds a pending room code while preserving the %s editor', screen => {
+  it.each(['m-settings','m-profile'] as const)('binds a pending room code while preserving the %s editor', screen => {
     const f = fixture(); f.state.visibleScreen = 'm-online-status'; f.nav.showSettings();
     f.state.visibleScreen = screen; const origin = f.token()!;
     f.nav.syncLifecycle(); expect(f.token()).toBe(origin); expect(f.deps.settings.retarget).not.toHaveBeenCalled();
