@@ -89,7 +89,7 @@ it.each(['de', 'en'] as const)('shows a notice on the list only while the latest
   setLang(lang);
   const d = dom(), c = context();
   let refused = true;
-  c.ctx.replays = { list: () => [], verify: () => 'ok', remove: () => true, refused: () => refused };
+  c.ctx.replays = { list: () => [], verify: () => 'ok', remove: () => true, get refused() { return refused; } };
   const screen = mountReplays(d.root, c.ctx);
   expect(d.markup()).toContain('data-i18n="screens.replays.refused"');
   expect(d.get('replays-notice').hidden).toBe(false);

@@ -291,7 +291,7 @@ export function wire(): Wired {
   let replayLoading = false;
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation.replaceLanguage() });
   const uiCtx: UiContext = {
-    router, deviceEnv, accountNudge, replays: { share: id => replayService.share(id), refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
+    router, deviceEnv, accountNudge, replays: replayService,
     replayViewer: {
       get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
       toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
@@ -381,6 +381,7 @@ export function wire(): Wired {
       if (S.replayPlayer === player) { replayLoading = false; replayViewer.render(); }
     }
   }
+  replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => {
