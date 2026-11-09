@@ -23,7 +23,7 @@ import { matchOverview } from './match-overview';
 import { createAdminService } from './admin-service';
 import { mountAdmin } from '../ui/screens/admin';
 import { accountApiOrigin, takeAccountLinks } from './account-service';
-import { createIdentity } from './identity';
+import { bindIdentityConsumers, createIdentity } from './identity';
 import { effectiveInputs } from '../profile/input-selection';
 import { inputSelection } from './profile-service';
 import * as G from '../game/session';
@@ -138,11 +138,11 @@ export function wire(): Wired {
     cloud: accountCloud,
   });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
-  identity.onChange(() => profileScreen.renderAccount());
-  identity.onChange(() => adminService.syncAuth());
-  identity.onChange(() => mainMenu.render());
-  identity.subscribe(who => { replayService.connect(who); if (!replays.el.hidden) replays.render(); });
-  identity.subscribe(who => accountCloud?.connect(who));
+  bindIdentityConsumers(identity, {
+    profile: () => profileScreen.renderAccount(), admin: () => adminService.syncAuth(), menu: () => mainMenu.render(),
+    replays: who => { replayService.connect(who); if (!replays.el.hidden) replays.render(); },
+    cloud: who => accountCloud?.connect(who),
+  });
   const replayOrigin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
   if (replayOrigin !== null) replayService.setCloud(new ReplayCloud({ origin: replayOrigin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null }));
   const accountNudge = createAccountNudge({
@@ -295,7 +295,7 @@ export function wire(): Wired {
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: identity.view,
-      actions: { ...identity, refresh: async () => {
+      actions: { logout: () => identity.logout(), confirm: () => identity.confirm(), requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(), refresh: async () => {
         await identity.refresh(); await identity.settled();
         if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
       }, requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },

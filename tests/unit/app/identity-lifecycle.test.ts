@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createIdentity } from '../../../src/app/identity';
+import { bindIdentityConsumers, createIdentity } from '../../../src/app/identity';
 import { createAdminService } from '../../../src/app/admin-service';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
 import { ReplayService } from '../../../src/app/replay-service';
@@ -34,14 +34,16 @@ async function rig() {
   events.length = 0;
   const signOut = c.cloud.signOut.bind(c.cloud);
   c.cloud.signOut = async () => { events.push('cloud:signOut'); await signOut(); };
-  // Mirrors the subscriptions in wire(): views first, then replays, then the cloud.
+  // Registers through the same function as wire(): views first, then replays, then the cloud.
   const service = createIdentity({ origin: '/api', fetch, cloud: c.cloud });
   const admin = createAdminService({ origin: '/api', fetch, account: () => service.view, refreshAccount: () => service.refresh(), changed() {} });
-  service.onChange(() => events.push(`profile:${service.view.status}${service.view.busy ? '*' : ''}`));
-  service.onChange(() => { admin.syncAuth(); events.push(`admin:${admin.view.allowed ? 'allowed' : 'no'}`); });
-  service.onChange(() => events.push('menu'));
-  service.subscribe(who => { replayService.connect(who); events.push('replays:render'); });
-  service.subscribe(who => { events.push(`cloud:connect:${who?.accountId ?? 'guest'}`); return c.cloud.connect(who); });
+  bindIdentityConsumers(service, {
+    profile: () => events.push(`profile:${service.view.status}${service.view.busy ? '*' : ''}`),
+    admin: () => { admin.syncAuth(); events.push(`admin:${admin.view.allowed ? 'allowed' : 'no'}`); },
+    menu: () => events.push('menu'),
+    replays: who => { replayService.connect(who); events.push('replays:render'); },
+    cloud: who => { events.push(`cloud:connect:${who?.accountId ?? 'guest'}`); return c.cloud.connect(who); },
+  });
   return { s, c, service, replayService, hooks, take: () => events.splice(0), settle: () => service.settled() };
 }
 type Rig = Awaited<ReturnType<typeof rig>>;
@@ -188,7 +190,7 @@ describe('account identity lifecycle', () => {
         "cloud:connect:guest",
       ]
     `);
-    expect(r.service.view).toMatchObject({ session: null, deletionStatus: 'deleted' });
+    expect(r.service.view).toMatchObject({ session: null, deletionStatus: 'deleted', pendingDeletion: false });
     expect(r.replayService.signedIn()).toBe(false);
     expect(r.c.cloud.view.status).toBe('disabled');
   });
@@ -197,7 +199,9 @@ describe('account identity lifecycle', () => {
     const r = await rig();
     await r.service.refresh(); await signIn(r); await r.c.cloud.select('local');
     r.s.web.deleted = true; r.take();
+    const before = r.s.log.length;
     await r.service.refresh(); await r.settle();
+    expect(r.s.log.slice(before).find(e => e.path === '/account')?.init.headers).toMatchObject({ Authorization: 'Bearer device' });
     expect(r.take()).toMatchInlineSnapshot(`
       [
         "profile:idle*",
@@ -234,15 +238,12 @@ describe('account identity lifecycle', () => {
     const r = await rig();
     const seen: (string | undefined)[] = [];
     const stop = r.service.subscribe(who => { seen.push(who?.accountId); });
-    expect(r.service.current()).toBeNull();
     await r.service.refresh(); await r.service.refresh();
     expect(seen).toEqual([undefined]);
     await signIn(r); await r.service.refresh(); await r.service.refresh();
     expect(seen).toEqual([undefined, 'a']);
-    expect(r.service.current()?.accountId).toBe('a');
     stop(); await r.service.logout();
     expect(seen).toEqual([undefined, 'a']);
-    expect(r.service.current()).toBeNull();
   });
 
   it('the deletion request carries the bound grant, and reading the link never consumes it', async () => {
@@ -265,7 +266,6 @@ describe('account identity lifecycle', () => {
     expect(r.take().filter(e => e.startsWith('POST'))).toEqual([]);
     expect(r.service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true });
     expect(r.service.view.session?.accountId).toBe('a');
-    expect(r.service.current()?.accountId).toBe('a');
   });
 
   it('a response-lost deletion never claims success and keeps the fence', async () => {
@@ -275,7 +275,6 @@ describe('account identity lifecycle', () => {
     await r.service.confirmDeletion(); await r.settle();
     expect(r.service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true });
     expect(r.service.view.session?.accountId).toBe('a');
-    expect(r.service.current()?.accountId).toBe('a');
     expect(r.take().filter(e => !/^(profile|admin|menu)/.test(e))).toEqual(['fence:durable', 'POST /account/delete']);
     expect(r.c.cloud.view.status).toBe('disabled');
   });
@@ -308,6 +307,13 @@ describe('account identity lifecycle', () => {
     expect(reloaded.view.status).toBe('signed-out');
     await reloaded.refresh();
     expect(reloaded.view.status).toBe('signed-out');
+    expect(r.take().filter(e => e === 'cloud:signOut')).toHaveLength(1);
+    // Once the server has a session again the notice clears; an explicit logout then cleans up a second time.
+    await signIn(r); r.take();
+    await reloaded.refresh();
+    expect(reloaded.view.status).toBe('idle');
+    await reloaded.logout();
+    expect(reloaded.view).toMatchObject({ session: null, status: 'signed-out' });
     expect(r.take().filter(e => e === 'cloud:signOut')).toHaveLength(1);
   });
 });
