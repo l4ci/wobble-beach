@@ -9,13 +9,15 @@ declare module 'fastify' { interface FastifyContextConfig { surface?: Surface } 
 export interface ErrorReply { status: number; body: { error: string }; headers?: Record<string, string> }
 
 /**
- * How an `AccountSaveError` code reads as HTTP, per route family. The families drifted apart; each row keeps the
- * status codes its routes always sent (see the tests).
+ * How an `AccountSaveError` code reads as HTTP, per route family (see the tests). Saves and replays share one mapping;
+ * device and deletion keep their own.
  */
+const accountStatus = (code: AccountSaveError['code']): ErrorReply =>
+  ({ status: code === 'unauthorized' ? 401 : code === 'not-found' ? 404 : code === 'invalid-choice' ? 400 : 409, body: { error: code } });
 const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorReply> = {
   device: code => ({ status: 409, body: { error: code } }),
-  saves: code => ({ status: code === 'unauthorized' ? 401 : code === 'not-found' ? 404 : code === 'invalid-choice' ? 400 : 409, body: { error: code } }),
-  replays: code => ({ status: code === 'unauthorized' ? 401 : 409, body: { error: code } }),
+  saves: accountStatus,
+  replays: accountStatus,
   deletion: code => code === 'unauthorized' ? { status: 401, body: { error: 'unauthorized' } } : { status: 400, body: { error: 'invalid-delete-link' } },
 };
 /** Only the account-bound families look up a revoked device on an unauthorized reply (`replays` never did). */

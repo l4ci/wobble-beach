@@ -34,7 +34,7 @@ describe('errorReply', () => {
   const expected: Record<Surface, Record<Code, [number, string]>> = {
     device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'not-found': [409, 'not-found'], 'invalid-choice': [409, 'invalid-choice'] },
     saves: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'not-found': [404, 'not-found'], 'invalid-choice': [400, 'invalid-choice'] },
-    replays: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'not-found': [409, 'not-found'], 'invalid-choice': [409, 'invalid-choice'] },
+    replays: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [401, 'unauthorized'], 'not-found': [404, 'not-found'], 'invalid-choice': [400, 'invalid-choice'] },
     deletion: { conflict: [400, 'invalid-delete-link'], 'account-linked': [400, 'invalid-delete-link'], 'device-unlinked': [400, 'invalid-delete-link'], unauthorized: [401, 'unauthorized'], 'not-found': [400, 'invalid-delete-link'], 'invalid-choice': [400, 'invalid-delete-link'] },
   };
   for (const surface of Object.keys(expected) as Surface[]) {
