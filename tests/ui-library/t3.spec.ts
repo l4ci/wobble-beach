@@ -109,9 +109,9 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
   // Mount-time ports (coop.apply) may already be listed; only the start action must be absent.
   await expect(page.locator('#events li', { hasText: 'match.start' })).toHaveCount(0);
   frame = await openCase(page, 'setup-bot', '&verify=off');
-  // PR484: the setup content is wrapped in .setup-flow.
-  await expect(frame.locator('#m-step2 .setup-flow #m-vs')).toBeVisible();
-  await expect(frame.locator('#m-step2 .setup-flow #m-play')).toBeVisible();
+  // #609: the setup is a card with the shared header; the start action sits in its .actions row.
+  await expect(frame.locator('#m-step2 .mhead #m-vs')).toBeVisible();
+  await expect(frame.locator('#m-step2 .actions #m-play')).toBeVisible();
   await frame.locator('#m-play').click();
   await expect(page.locator('#events')).toContainText('match.start');
 });
@@ -119,7 +119,7 @@ test('setup: a valid native input choice is accepted, a conflicting one is rejec
 test('setup: tournament long names stay inside a narrow viewport', async ({ page }) => {
   const frame = await openCase(page, 'tournament-setup', '&viewport=390x844');
   await expect(frame.locator('#m-tour')).toBeVisible();
-  await expect(frame.locator('#m-tour .setup-flow #t-start')).toBeVisible();
+  await expect(frame.locator('#m-tour .actions #t-start')).toBeVisible();
   const overflow = await frame.locator('html').evaluate(node => node.scrollWidth - node.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -1,12 +1,11 @@
   .screentitle{position:absolute;left:5vw;top:9vh;transform:rotate(-4deg);font-size:clamp(30px,6vw,68px);pointer-events:none}
-  .mode-heading{position:absolute;left:5vw;right:5vw;top:max(9vh,116px);transform:rotate(-4deg);transform-origin:top left;pointer-events:none}
-  .mode-heading .screentitle{position:static;transform:none}
-  .mode-heading .menu-subtitle{margin-top:12px;max-width:48ch}
-  .cards{position:absolute;left:0;right:0;top:max(26vh,220px);bottom:4vh;display:flex;gap:12px;justify-content:center;align-items:center;padding:0 12px;flex-wrap:wrap;overflow:auto}
+  /* Play path card (#609): the groups stack inside the card; hover lift and shadow need room on every side of the scroll box. */
+  #m-sub .menu-subtitle{margin:0 0 4px}
+  .cards{display:flex;flex-direction:column;gap:14px;align-items:center;padding:12px 0 36px}
   .group{display:flex;flex-direction:column;align-items:center;gap:8px}
-  .group>.label{color:#fff;margin:0}
+  .group>.label{color:var(--ink);margin:0}
   .group .gcards{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-  .modebtn{width:min(200px,42vw);aspect-ratio:3/4;border-radius:20px;border:4px solid var(--ink);background:#fff;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);overflow:hidden;cursor:pointer;position:relative;padding:0;font:inherit;text-align:left;color:var(--ink);transition:transform .15s ease-out,box-shadow .15s ease-out;display:flex;flex-direction:column}
+  .modebtn{width:min(168px,42vw);aspect-ratio:3/4;border-radius:20px;border:4px solid var(--ink);background:#fff;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);overflow:hidden;cursor:pointer;position:relative;padding:0;font:inherit;text-align:left;color:var(--ink);transition:transform .15s ease-out,box-shadow .15s ease-out;display:flex;flex-direction:column}
   #m-sub:not([hidden]) .modebtn{animation:cardIn .45s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub:not([hidden]) .group:nth-child(2) .modebtn{animation-delay:.08s}#m-sub:not([hidden]) .group:nth-child(3) .modebtn{animation-delay:.16s}
   #m-sub.fly-quick:not([hidden]) .group .modebtn{animation-duration:.25s;animation-delay:0s}   /* Rückkehr: kürzer und ohne Versatz */
@@ -23,30 +22,11 @@
   .vs{position:absolute;left:0;right:0;top:7vh;text-align:center;font-size:clamp(34px,7vw,86px);transform:rotate(-3deg);pointer-events:none;padding:0 70px}
   .vs i{font-style:normal;color:#fff}.vs em{font-style:normal;color:var(--o)}
 
-  /* The complete header owns its row; only the remaining content row scrolls.
-     Keep the existing viewport anchors, with clearance for the corner controls. */
-  :is(#m-sub,#m-online,#m-online-status,#m-step2,#m-tour):not([hidden]){
+  /* Online lobby and status keep their own header row until item 4 (#610) moves them into cards. */
+  :is(#m-online,#m-online-status):not([hidden]){
     position:absolute;inset:0;display:grid;grid-template-rows:max-content minmax(0,1fr);
     gap:16px;box-sizing:border-box;padding-top:max(9vh,96px);padding-bottom:4vh;
   }
-  #m-sub:not([hidden]){padding-top:max(9vh,116px)}
-  :is(#m-step2,#m-tour):not([hidden]){
-    padding-top:max(7vh,calc(80px + 2.62vw));
-    padding-bottom:max(96px,calc(env(safe-area-inset-bottom) + 96px));
-  }
   :is(#m-online,#m-online-status) > .screentitle{
     position:relative;left:auto;top:auto;justify-self:start;margin-left:5vw;
-  }
-  #m-sub > .mode-heading{position:relative;left:auto;right:auto;top:auto;margin:0 5vw}
-  :is(#m-step2,#m-tour) > .setup-flow > .vs{
-    position:relative;left:auto;right:auto;top:auto;
-    /* A centered -3deg rotation extends half its width below its layout box. */
-    margin-bottom:2.62vw;
-  }
-  #m-sub > .cards{
-    position:relative;inset:auto;min-height:0;align-items:flex-start;align-content:flex-start;
-  }
-  @media (max-width:700px){
-    #m-sub:not([hidden]){padding-top:max(9vh,94px)}
-    :is(#m-step2,#m-tour):not([hidden]){padding-top:max(10vh,calc(80px + 2.62vw))}
   }

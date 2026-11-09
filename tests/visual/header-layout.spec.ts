@@ -35,12 +35,12 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.group', last: '.modebtn[data-mode="online"]' },
+  { mode: '', root: '#m-sub', title: '.mtitle', content: '.cards', first: '.group', last: '.modebtn[data-mode="online"]' },
   { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
   { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
-  { mode: 'bot', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#c-diff' },
-  { mode: '2p', root: '#m-step2', title: '.vs', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
-  { mode: 'tournament', root: '#m-tour', title: '.vs', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
+  { mode: 'bot', root: '#m-step2', title: '.mtitle', content: '.setup', first: '#r-rules', last: '#c-diff' },
+  { mode: '2p', root: '#m-step2', title: '.mtitle', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
+  { mode: 'tournament', root: '#m-tour', title: '.mtitle', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },
 ];
 
 for (const mode of ['bot', '2p', 'tournament']) {
@@ -52,23 +52,20 @@ for (const mode of ['bot', '2p', 'tournament']) {
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
     // Both pre-fix and fixed layouts are measured against their actual scrolling element.
     const scroller = async () => root.evaluate(el => {
-      const flow = el.querySelector<HTMLElement>('.setup-flow');
-      const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : el.querySelector<HTMLElement>('.setup')!;
+      const area = el.closest<HTMLElement>('.cardwrap')!;
       return { height: area.clientHeight, scrollHeight: area.scrollHeight };
     });
     async function revealAndCheck(target: Locator) {
       await target.evaluate(el => {
         const root = el.closest('#m-step2,#m-tour')!;
-        const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root.closest<HTMLElement>('.cardwrap')!;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
         area.scrollTop += control.top - bounds.top - (bounds.height - control.height) / 2;
       });
       await expect.poll(() => target.evaluate(el => {
         window.__tick(1);
         const root = el.closest('#m-step2,#m-tour')!;
-        const flow = root.querySelector<HTMLElement>('.setup-flow');
-        const area = flow && getComputedStyle(flow).display !== 'contents' ? flow : root.querySelector<HTMLElement>('.setup')!;
+        const area = root.closest<HTMLElement>('.cardwrap')!;
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
         const back = root.querySelector('.back')!.getBoundingClientRect();
         const settings = document.querySelector('#settings-button')!.getBoundingClientRect();

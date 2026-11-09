@@ -118,7 +118,7 @@ for (const [random, en, de] of [
     await settle(page);
     await expect(page.locator('#m-mode-subtitle')).toHaveText('… or not if you’ve got something better to do.');
     await readable(page, '#m-mode-subtitle');
-    const heading = await page.locator('#m-sub .screentitle').evaluate(el => {
+    const heading = await page.locator('#m-sub-title').evaluate(el => {
       const range = document.createRange(); range.selectNodeContents(el);
       const r = range.getBoundingClientRect();
       const b = document.getElementById('m-sub-back')!.getBoundingClientRect();

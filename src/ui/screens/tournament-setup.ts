@@ -17,20 +17,18 @@ import { tourDeviceOptions } from '../tournament-devices';
 import { deviceSelectionChips } from '../components/input-selection';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
+import { insertCard, type ScreenHandle } from './types';
 
-const HTML = `<div id="m-tour" hidden>
-    <button class="back btn" id="t-back" data-i18n="menu.back"></button>
-    <div class="setup-flow">
-    <div class="vs head fly" id="t-head"></div>
-    <div class="setup fly d1">
+const HTML = `<div id="m-tour" class="cv" hidden>
+    ${menuHeader({ backId: 't-back', titleId: 't-head' })}
+    <div class="setup">
       <div class="row"><span class="rl" data-i18n="menu.setup.sets"></span><span class="chips" id="t-sets"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
       <div class="row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
       <div class="slots" id="t-players"></div>
     </div>
-    <button class="go fly d2" id="t-start"></button>
-    </div>
+    <div class="actions"><button class="go" id="t-start"></button></div>
   </div>`;
 
 export const TOURNAMENT_SETUP_DEF: ScreenDef = { id: 'm-tour', group: 'menu', primary: 't-start' };
@@ -51,7 +49,7 @@ export interface TournamentSetupPorts extends DevicePorts {
 }
 
 export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPorts): TournamentSetupHandle {
-  const el = insertScreen(root, TOURNAMENT_SETUP_DEF.id, HTML);
+  const el = insertCard(root, TOURNAMENT_SETUP_DEF.id, HTML);
   const s = ctx.session, tour = s.tour;
 
   const poolOf: ColorPoolOf = pl => ownedColors((pl.profileId ? ctx.query.profileById(pl.profileId) : null) ?? s.profile);

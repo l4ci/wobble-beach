@@ -74,8 +74,8 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await finishAnimations(page);
         const root = page.locator(screen === 'tournament' ? '#m-tour' : '#m-step2');
         await root.locator('.setup button:visible:enabled').first().evaluate(el => {
-          const area = el.closest<HTMLElement>('.setup-flow')!;
-          area.scrollTop += (el.closest('.row') ?? el).getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
+          const area = el.closest<HTMLElement>('.cardwrap')!, head = area.querySelector('.mhead')!.getBoundingClientRect().height;
+          area.scrollTop += (el.closest('.row') ?? el).getBoundingClientRect().top - area.getBoundingClientRect().top - head - 8;
         });
       }
       await page.mouse.move(0, 0);

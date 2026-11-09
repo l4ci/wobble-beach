@@ -7,6 +7,7 @@ import { insertScreen, type ScreenHandle } from './types';
 
 export const REPLAY_VIEWER_DEF: ScreenDef = { id: 'm-replay-viewer', group: 'menu', primary: 'replay-toggle' };
 const HTML = `<section id="m-replay-viewer" hidden aria-label="Replay">
+  <button id="replay-close" class="back btn" type="button" data-i18n="screens.common.back"></button>
   <div class="replay-controls">
     <div class="replay-heading"><strong data-i18n="screens.replayViewer.title"></strong><output id="replay-time"></output></div>
     <div id="replay-timeline" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" data-i18n-aria-label="screens.replayViewer.timeline">
@@ -16,7 +17,6 @@ const HTML = `<section id="m-replay-viewer" hidden aria-label="Replay">
       <button id="replay-backward" class="btn" data-i18n="screens.replayViewer.backward"></button>
       <button id="replay-toggle" class="btn primary"></button>
       <button id="replay-forward" class="btn" data-i18n="screens.replayViewer.forward"></button>
-      <button id="replay-close" class="btn" data-i18n="screens.common.back"></button>
     </div>
     <p id="replay-loading" role="status" hidden data-i18n="screens.replayViewer.loading"></p>
   </div>

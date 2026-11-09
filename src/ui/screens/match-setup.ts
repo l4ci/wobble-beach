@@ -21,18 +21,17 @@ import { renderSlot, flagOf } from '../components/slot';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
+import { insertCard, type ScreenHandle } from './types';
 
 const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => {
   if (values.length !== labels.length) throw new Error(`labeled: ${values.length} Werte, ${labels.length} Beschriftungen`);
   return values.map((value, i) => ({ value, label: labels[i] }));
 };
 
-const HTML = `<div id="m-step2" hidden>
-    <button class="back btn" id="m-back" data-i18n="menu.back"></button>
-    <div class="setup-flow">
-    <div class="vs head fly" id="m-vs"></div>
-    <div class="setup fly d1">
+const HTML = `<div id="m-step2" class="cv" hidden>
+    ${menuHeader({ backId: 'm-back', titleId: 'm-vs' })}
+    <div class="setup">
 
       <div class="sect" id="m-game">
         <div class="label" data-i18n="menu.setup.game"></div>
@@ -69,10 +68,9 @@ const HTML = `<div id="m-step2" hidden>
 
       <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
     </div>
-    <button class="go fly d2" id="m-play" aria-describedby="m-input-conflict"></button>
+    <div class="actions"><button class="go" id="m-play" aria-describedby="m-input-conflict"></button></div>
     <button id="m-main" hidden data-i18n="menu.setup.mainMenu"></button>
     <button id="m-resume" hidden data-i18n="menu.setup.continue"></button>
-    </div>
   </div>`;
 
 export const MATCH_SETUP_DEF: ScreenDef = { id: 'm-step2', group: 'menu', primary: 'm-play' };
@@ -88,7 +86,7 @@ export interface MatchSetupPorts extends DevicePorts {
 
 /** Match-Setup (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). */
 export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): ScreenHandle {
-  const el = insertScreen(root, MATCH_SETUP_DEF.id, HTML);
+  const el = insertCard(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions, hasFine = ctx.hasFine;
   const input = (id: string) => $(id) as HTMLInputElement;
 
