@@ -2136,6 +2136,22 @@ describe('SyncingRepository across tabs', () => {
     expect(violations).toEqual([]);
     expect(transport.pulls.length).toBeGreaterThan(1); // the cursor path ran
   });
+
+  it('an adopted rejection drops the mark and confirms the stamp although the next section first re-reads the store', async () => {
+    const meta = mapKv();
+    const transport = new MemoryTransport();
+    transport.put({ key: 'streak:1', body: { cur: 7, best: 7 }, updatedAt: 9000 });
+    const t = tabWith(meta, mutex(), transport);
+    t.env.now = 5000;
+    await t.repo.saveStreak(1, { cur: 1, best: 1 });
+    await t.repo.flush(); // rejected, the server version is adopted
+    expect(await t.repo.loadStreak(1)).toEqual({ cur: 7, best: 7 });
+    const sync = JSON.parse(meta.m.get('bv.sync')!);
+    expect(sync.keys ?? []).toEqual([]); // no endless push of the adopted version
+    expect(sync.stamps['streak:1']).toMatchObject({ t: 9000 });
+    expect(sync.stamps['streak:1'].pending).toBeUndefined();
+  });
+
 });
 
 describe('SyncingRepository link-join union', () => {

@@ -802,6 +802,9 @@ export class SyncingRepository implements SaveRepository {
       if (state.seeded) this.seeded = true;
       if (state.cursor > this.cursor) this.cursor = state.cursor;
       this.takeOver(mergeOutbox(state.outbox, { keys: this.dirty, stamps: this.stamps }, this.synced));
+      // Nothing was written: the store still holds `state.outbox`, so that is the baseline, not memory. Memory's own
+      // unwritten changes (an adoption's confirmed stamp, a dropped mark) stay changes and go out with the next write.
+      this.synced = syncedOf(state.outbox.stamps, new Map([...state.outbox.keys].map(k => [k, this.dirty.get(k) ?? 0])));
     } catch { /* unreadable or corrupt: the next write retries */ }
   }
 
