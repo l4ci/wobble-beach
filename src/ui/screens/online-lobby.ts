@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { ScreenRegistry, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { DEUCE_MARGIN } from '../../config/constants';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
@@ -44,8 +44,15 @@ export const isCompleteCode = (code: string): boolean => code.length === ROOM_CO
 
 const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly string[]) => values.map((value, i) => ({ value, label: labels[i] }));
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface OnlineLobbyPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'online'>;
+  screens: Pick<ScreenRegistry, 'onlineStatus'>;
+}
+
 /** Lobby ("Online"): the host's rules block and the code field. The rule draft is local to the screen (D28). */
-export function mountOnlineLobby(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): ScreenHandle {
   const el = insertScreen(root, ONLINE_LOBBY_DEF.id, HTML);
   applyI18n(el);
   const rules: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };

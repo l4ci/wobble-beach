@@ -4,6 +4,8 @@ export interface ScreenMeta {
   readonly path?: string;
   /** Button, den Esc in dieser Ansicht klickt. */
   readonly backButton?: string;
+  /** Der Zurück-Button geht direkt zum Start, ohne History-Eintrag: die URL-Navigation fängt seinen Klick nicht ab (Shop: `route()` kennt keine Adresse). */
+  readonly directBack?: true;
   /** Karte über dem Start: das Logo bleibt hinter dem Scrim sichtbar (#454). */
   readonly brand?: true;
   /** Behält den Kamera-Zoom (Umkleide, Hauptmenü). */
@@ -36,7 +38,7 @@ export const SCREEN_META = {
   'm-stats': { backButton: 'st-back', brand: true, rerender: true },
   'm-pause': {},
   'm-news': { backButton: 'm-news-back', brand: true, rerender: true },
-  'm-shop': { backButton: 'shop-back', rerender: true },
+  'm-shop': { backButton: 'shop-back', directBack: true, rerender: true },
   'gameover': {},
   'online-end': {},
   'online-pause': {},
@@ -54,3 +56,6 @@ export const screenMeta = (id: ScreenId): ScreenMeta => SCREEN_META[id];
 export const isScreenId = (id: string | null | undefined): id is ScreenId => !!id && Object.hasOwn(SCREEN_META, id);
 /** Alle Ansichten (Registrierungsreihenfolge), die ein Flag tragen. */
 export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
+
+/** CSS-Selektor der Zurück-Buttons, deren Klick über die History läuft (`navigation.back`): alle mit `backButton`, außer `directBack`. */
+export const historyBackSelector = (): string => SCREEN_IDS.flatMap(id => { const m = screenMeta(id); return m.backButton && !m.directBack ? [`#${m.backButton}`] : []; }).join(', ');

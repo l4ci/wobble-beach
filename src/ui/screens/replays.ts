@@ -1,6 +1,6 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { $, esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
@@ -47,7 +47,13 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
   }).join('');
 }
 
-export function mountReplays(root: HTMLElement, ctx: UiContext): ReplaysHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface ReplaysPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  replays: UiContext['replays'];
+}
+
+export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
   let shown: string[] = [];
   const sharing = new Set<string>();

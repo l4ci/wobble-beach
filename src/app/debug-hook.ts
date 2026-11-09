@@ -73,7 +73,7 @@ export interface DebugApi {
   pinSeason(id: SeasonId | null): void;
   /** Gimmick erzwingen (Typ, optional feste x-Position), z. B. Fledermaus oder Igel bei Nacht. */
   spawnGimmick(type: GimmickType, x?: number): void;
-  /** News posts for the home panel specs; set by wiring once the main menu exists. */
+  /** News posts for the home panel specs; attached by wiring once the main menu exists (`debug.attach`). */
   addNews?(entry: NewsEntry): void;
 }
 
@@ -147,11 +147,3 @@ export function createDebugApi(
   };
 }
 
-declare global {
-  interface Window { __wbDebug?: DebugApi }
-}
-
-/** Test-Hook für die visuellen Szenarien; nur mit `?wbdebug=1` aktiv. */
-export function installDebugHook(search: string, api: DebugApi, target: Window): void {
-  if (new URLSearchParams(search).get('wbdebug') === '1') target.__wbDebug = api;
-}

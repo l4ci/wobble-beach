@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -32,8 +32,16 @@ export interface NewsHandle extends ScreenHandle {
   onChange?: () => void;
 }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface NewsPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'saveSettings'>;
+  screens: Pick<ScreenRegistry, 'mainMenu'>;
+  session: Pick<SessionView, 'newsRead'>;
+}
+
 /** News overlay: one article, a leave pill top-left, older/newer in the bottom row. Opening an entry marks it read on this device. */
-export function mountNews(root: HTMLElement, ctx: UiContext): NewsHandle {
+export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   const el = insertCard(root, NEWS_DEF.id, HTML);
   let id: string | null = null;
   const handle: NewsHandle = { el, def: NEWS_DEF, render, open, current: () => (el.hidden ? null : id) };

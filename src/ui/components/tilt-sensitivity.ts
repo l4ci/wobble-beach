@@ -1,5 +1,5 @@
 import { DEFAULT_TILT_SENSITIVITY } from '../../config/constants';
-import type { UiContext } from '../context';
+import type { SessionView, UiActions, UiContext } from '../context';
 import { t } from '../../i18n';
 
 /** UI values are rounded/clamped; the storage codec deliberately rejects invalid values instead. */
@@ -9,7 +9,7 @@ export function normalizeTiltSensitivity(raw: string): number {
 }
 
 /** One device-wide preference, shared by every screen that offers tilt. */
-export function mountTiltSensitivity(root: HTMLElement, ctx: UiContext): { render(available?: boolean): void } {
+export function mountTiltSensitivity(root: HTMLElement, ctx: Pick<UiContext, 'hasTilt'> & { actions: Pick<UiActions, 'saveSettings'>; session: Pick<SessionView, 'tiltSensitivity'> }): { render(available?: boolean): void } {
   const label = document.createElement('label');
   label.className = 'rl'; label.id = root.id + '-label';
   const slider = document.createElement('input');

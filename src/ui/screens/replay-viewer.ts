@@ -1,4 +1,4 @@
-import type { UiContext } from '../context';
+import type { ReplayViewerUi, UiActions, UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -25,7 +25,13 @@ export function replayTime(tick: number): string {
   const seconds = Math.floor(tick / 60);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
-export function mountReplayViewer(root: HTMLElement, ctx: UiContext): ScreenHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface ReplayViewerPorts {
+  actions: Pick<UiActions, 'openReplays'>;
+  replayViewer?: ReplayViewerUi;
+}
+
+export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): ScreenHandle {
   const el = insertScreen(root, REPLAY_VIEWER_DEF.id, HTML);
   const playback = ctx.replayViewer!, timeline = $('replay-timeline');
   let hold: ReturnType<typeof setInterval> | undefined;

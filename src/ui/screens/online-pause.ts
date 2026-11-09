@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import type { OnlineView } from '../../config/online-view';
-import type { UiContext } from '../context';
+import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 
@@ -44,8 +44,15 @@ const HTML = `<div id="online-pause" hidden>
   <button id="op-end" type="button" hidden></button>
 </div>`;
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface OnlinePausePorts {
+  actions: Pick<UiActions, 'online'>;
+  query: Pick<SessionQuery, 'online'>;
+  session: Pick<SessionView, 'mode'>;
+}
+
 /** A note over the canvas (no router screen: the input keeps running); text nodes only change when the text does. */
-export function mountOnlinePause(ctx: UiContext): ScreenHandle {
+export function mountOnlinePause(ctx: OnlinePausePorts): ScreenHandle {
   const el = insertBefore('help', 'online-pause', HTML);
   const note = el.querySelector<HTMLElement>('#op-note')!, end = el.querySelector<HTMLButtonElement>('#op-end')!;
   const afk = el.querySelector<HTMLElement>('#op-afk')!, afkText = el.querySelector<HTMLElement>('#op-afk-text')!, afkCount = el.querySelector<HTMLElement>('#op-afk-count')!;

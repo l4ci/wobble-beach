@@ -1,5 +1,5 @@
-import type { UiContext, ProfileFrom } from '../context';
-import type { ScreenDef } from '../router';
+import type { ProfileActions, ProfileFrom, ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import type { Profile } from '../../config/types';
 import { COLORS } from '../../data/colors';
 import { countries } from '../../data/countries';
@@ -12,7 +12,7 @@ import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confir
 import { flagOf } from '../components/slot';
 import { levelRing } from '../components/level-ring';
 import { insertCard, type ScreenHandle } from './types';
-import { mountAccountTab } from './account';
+import { mountAccountTab, type AccountPorts } from './account';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 
@@ -81,8 +81,18 @@ export interface ProfileHandle extends ScreenHandle {
   leave(): void;
 }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface ProfilePorts extends AccountPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'applyColors' | 'applyProfileToPlayer1' | 'showStats'>;
+  profileActions: Pick<ProfileActions, 'create' | 'deleteActive' | 'refreshButton' | 'setCountry' | 'setName' | 'switchTo'>;
+  query: Pick<SessionQuery, 'features' | 'phase'>;
+  screens: Pick<ScreenRegistry, 'matchSetup' | 'onboarding' | 'tournamentSetup'>;
+  session: SessionView;
+}
+
 /** `close` runs for "Schließen" and Escape on both tabs; it owns the back rules and ends in `handle.close()`. */
-export function mountProfile(root: HTMLElement, ctx: UiContext, close?: () => void): ProfileHandle {
+export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () => void): ProfileHandle {
   const el = insertCard(root, PROFILE_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   const accountTab = mountAccountTab($('pf-account'), ctx);

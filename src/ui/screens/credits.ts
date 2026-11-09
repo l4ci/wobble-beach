@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
@@ -21,7 +21,14 @@ export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary:
 
 export interface CreditsHandle extends ScreenHandle { open(): void }
 
-export function mountCredits(root: HTMLElement, ctx: UiContext): CreditsHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface CreditsPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'secret'>;
+  session: Pick<SessionView, 'profile' | 'stats'>;
+}
+
+export function mountCredits(root: HTMLElement, ctx: CreditsPorts): CreditsHandle {
   const el = insertCard(root, CREDITS_DEF.id, HTML);
   const s = ctx.session;
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.credits'); }

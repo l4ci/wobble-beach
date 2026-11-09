@@ -13,7 +13,6 @@ interface IdentityDeps {
   timeoutMs?: number;
 }
 export interface Identity extends AccountService {
-  current(): IdentitySnapshot;
   /** Fires only when the identity really changed, never while a request is in flight or failed. Reactions run in subscription order. */
   subscribe(fn: Reaction): () => void;
   /** Fires on every change of the account view (status, busy, link state), before any identity reaction. */
@@ -30,7 +29,7 @@ export interface Identity extends AccountService {
 export function createIdentity(d: IdentityDeps): Identity {
   const { cloud } = d;
   const views = new Set<() => void>(), reactions = new Set<Reaction>();
-  let key: string | undefined, announced: IdentitySnapshot = null, settled: Promise<void> = Promise.resolve();
+  let key: string | undefined, settled: Promise<void> = Promise.resolve();
   const service = createAccountService({
     origin: d.origin, fetch: d.fetch, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs,
     deviceToken: () => cloud?.deviceSecret() ?? null,
@@ -48,10 +47,25 @@ export function createIdentity(d: IdentityDeps): Identity {
       if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
       const next = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
       if (next === key) return;
-      key = next; announced = v.session;
+      key = next;
       settled = Promise.all([...reactions].map(fn => fn(v.session))).then(() => {});
     },
   });
   const add = <T>(set: Set<T>, fn: T): (() => void) => { set.add(fn); return () => { set.delete(fn); }; };
-  return { ...service, current: () => announced, subscribe: fn => add(reactions, fn), onChange: fn => add(views, fn), settled: () => settled };
+  return { ...service, subscribe: fn => add(reactions, fn), onChange: fn => add(views, fn), settled: () => settled };
+}
+
+/** The consumers of identity changes. Views run on every account-view change; replays, then cloud, on a real identity change. */
+export interface IdentityConsumers {
+  profile(): void; admin(): void; menu(): void;
+  replays: Reaction; cloud: Reaction;
+}
+
+/** Registers the consumers in the one order that matters (views first; replays before the cloud), shared by `wire()` and the lifecycle test. */
+export function bindIdentityConsumers(identity: Identity, c: IdentityConsumers): void {
+  identity.onChange(c.profile);
+  identity.onChange(c.admin);
+  identity.onChange(c.menu);
+  identity.subscribe(c.replays);
+  identity.subscribe(c.cloud);
 }

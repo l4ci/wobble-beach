@@ -1,5 +1,6 @@
 import type { OnlineView } from '../../config/online-view';
-import type { UiContext } from '../context';
+import type { ScreenRouter } from '../router';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import { $, replay } from '../dom';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
@@ -38,8 +39,17 @@ const HTML = `<div id="online-end" hidden>
     </div>
   </div>`;
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface OnlineEndPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'exitToMenu' | 'online'>;
+  query: Pick<SessionQuery, 'features' | 'online'>;
+  screens: Pick<ScreenRegistry, 'onlineStatus'>;
+  session: Pick<SessionView, 'mode' | 'lastAwards'>;
+}
+
 /** Overlay over the canvas like game over (no router screen: the input keeps running); asks for a rematch or leaves. */
-export function mountOnlineEnd(ctx: UiContext): ScreenHandle {
+export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const el = insertBefore('help', 'online-end', HTML);
   applyI18n(el);
   const presentAwards = createAwardPresenter(el);

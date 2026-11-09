@@ -1,5 +1,4 @@
 import type { Device } from '../../config/types';
-import type { UiContext } from '../context';
 import { COLORS } from '../../data/colors';
 import { countryFlag } from '../../data/countries';
 import { esc } from '../dom';
@@ -18,7 +17,7 @@ export interface SlotOpts<C extends string> {
 }
 
 // Spieler-Slot (Lokal Coop & Turnier): Profil ODER Name + Farbe, darunter das Eingabegerät
-export function renderSlot<C extends string>(_ctx: UiContext, o: SlotOpts<C>): HTMLElement {
+export function renderSlot<C extends string>(o: SlotOpts<C>): HTMLElement {
   const el = document.createElement('div'); el.className = 'slot';
   el.innerHTML = `<div class="sh">${esc(o.label)}</div>`;
   if (o.profile) {

@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
 import { PALETTES, paletteFor, type Palette } from '../../data/colors';
 import { mkBlob } from '../../sim/blob';
@@ -68,8 +68,17 @@ export interface ModeSelectHandle extends ScreenHandle {
   select(mode: GameMode, persist?: boolean): boolean;
 }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface ModeSelectPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings'>;
+  screens: Pick<ScreenRegistry, 'matchSetup' | 'onlineLobby' | 'tournamentSetup'>;
+  session: SessionView;
+  deviceEnv: UiContext['deviceEnv'];
+}
+
 /** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup. */
-export function mountModeSelect(root: HTMLElement, ctx: UiContext): ModeSelectHandle {
+export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
   let preparedMode: GameMode | null = null;

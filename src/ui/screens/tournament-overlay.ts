@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { HiddenHost, ScreenDef } from '../router';
+import type { DevicePorts, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { HiddenHost, ScreenDef, ScreenRouter } from '../router';
 import type { Match } from '../../tournament/model';
 import { isEliminated, nextMatch as upcomingMatch, podium, relabel, roundName } from '../../tournament/bracket';
 import { nextMatch, startRun } from '../../tournament/run';
@@ -37,7 +37,15 @@ export interface TournamentOverlayHandle extends ScreenHandle {
   show(): void;
 }
 
-export function mountTournamentOverlay(ctx: UiContext): TournamentOverlayHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface TournamentOverlayPorts extends DevicePorts {
+  router: Pick<ScreenRouter, 'show' | 'hide'>;
+  actions: Pick<UiActions, 'leaveTournament' | 'newGame' | 'requestTilt' | 'saveSettings'>;
+  query: Pick<SessionQuery, 'profileById' | 'tiltDenied'>;
+  session: SessionView;
+}
+
+export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentOverlayHandle {
   const el = insertBefore('version', TOURNAMENT_OVERLAY_DEF.id, HTML);
   const s = ctx.session, tour = s.tour, a = ctx.actions;
   const host: HiddenHost = {
