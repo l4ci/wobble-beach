@@ -26,6 +26,7 @@ import { createAccountService, accountApiOrigin, takeAccountLinks } from './acco
 import { effectiveInputs } from '../profile/input-selection';
 import { inputSelection } from './profile-service';
 import * as G from '../game/session';
+import { onlineMatch } from '../game/online-match';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
 import { mathRng } from '../sim/rng';
@@ -332,7 +333,7 @@ export function wire(): Wired {
       get matchOverview() { return matchOverview(app); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return S.online; }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
+      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom) => profileScreen.show(from), showStats: (from, tab) => statsScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
