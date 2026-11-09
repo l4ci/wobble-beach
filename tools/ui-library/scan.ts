@@ -73,6 +73,14 @@ export function scanCandidates(file: string, text: string): Candidate[] {
   const visit = (node: ts.Node): void => {
     if (ts.isTemplateLiteral(node)) markupControls(file, templateText(node), out);
     else if (ts.isStringLiteral(node) && node.text.includes('<')) markupControls(file, node.text, out);
+    // `menuHeader({ backId: 'x' })` (ui/components/menu-header.ts) builds the Back pill: the id lives in the call, not in the screen's markup.
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'menuHeader') {
+      const arg = node.arguments[0] && unwrap(node.arguments[0]);
+      const back = arg && ts.isObjectLiteralExpression(arg)
+        ? arg.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && propName(p.name) === 'backId' && ts.isStringLiteralLike(p.initializer))
+        : undefined;
+      if (back) add('control', `control:button#${(back.initializer as ts.StringLiteral).text}`, `button#${(back.initializer as ts.StringLiteral).text}`);
+    }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'createElement') {
       const arg = node.arguments[0];
       if (arg && ts.isStringLiteralLike(arg) && CONTROL_TAGS.has(arg.text)) add('control', `control:create:${arg.text}@${enclosingFunction(node)}`, `create:${arg.text}@${enclosingFunction(node)}`);

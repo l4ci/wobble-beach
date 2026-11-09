@@ -141,6 +141,42 @@ export const controls: LibraryCase[] = [
       add('locale-en', ['Stats', 'Badges'], 0); add('three-tabs', ['Profil', 'Konto', 'Geräte'], 1);
     },
   },
+  {
+    id: 'menu-header', group: 'Controls', presentation: 'atom', owners: ['m-sub', 'm-news', 'm-settings'], cellHeight: 120,
+    title: 'Menu header · back pill with title / back only / English',
+    description: 'Real menuHeader() markup from the production factory with the card stylesheet: the top-left Back pill and the left-aligned title. Every card screen builds its header with this factory.',
+    sources: [{ file: 'src/ui/components/menu-header.ts', symbol: 'menuHeader', selector: '.mhead .back' }],
+    states: ['back-with-title', 'back-only', 'locale-en'],
+    capabilities: 'Native button keyboard and pointer; the Back click is reported as an event, no screen navigation runs.',
+    expectations: [
+      { state: 'back-with-title', selector: '[data-state="back-with-title"] .mhead button.back', role: 'button', text: 'Zurück' },
+      { state: 'back-only', selector: '[data-state="back-only"] .mhead button.back', absent: '[data-state="back-only"] .mhead .mtitle' },
+      { state: 'locale-en', selector: '[data-state="locale-en"] .mhead button.back', text: 'Back' },
+    ],
+    async mount({ card, emit }) {
+      const [{ menuHeader }, { applyI18n }, { setLang, getLang }] = await Promise.all([
+        import('../../../src/ui/components/menu-header'), import('../../../src/ui/i18n-dom'), import('../../../src/i18n'),
+      ]);
+      const root = specimen(card, 'menuHeader()');
+      const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
+      root.append(grid);
+      const add = (state: string, markup: string, lang?: 'en'): void => {
+        const cell = document.createElement('div'); cell.dataset.state = state;
+        Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', minWidth: '260px' });
+        const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
+        const host = document.createElement('div'); host.className = 'cv'; host.innerHTML = markup;
+        const previous = getLang();
+        if (lang) setLang(lang);
+        applyI18n(host);
+        if (lang) setLang(previous);
+        host.querySelector('.back')?.addEventListener('click', () => emit({ name: 'menu-header.back', value: state }));
+        cell.append(host, label); grid.append(cell);
+      };
+      add('back-with-title', menuHeader({ backId: 'specimen-back', titleId: 'specimen-title', title: 'screens.title.settings' }));
+      add('back-only', menuHeader({ backId: 'specimen-back-only' }));
+      add('locale-en', menuHeader({ backId: 'specimen-back-en', titleId: 'specimen-title-en', title: 'screens.title.settings' }), 'en');
+    },
+  },
   ...(['help-tip', 'help-tip-upward'] as const).map((id): LibraryCase => ({
     id, group: 'Controls', presentation: 'atom', cellHeight: id === 'help-tip-upward' ? 300 : undefined, title: id === 'help-tip' ? 'Help tip · closed / hover / sticky / Escape' : 'Help tip · upward',
     description: 'Real mountHelpTip() in the production .row.tipped context. Use pointer hover, button click or Enter, outside click and Escape. Upward placement follows actual viewport geometry.',

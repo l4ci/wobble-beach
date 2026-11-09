@@ -5,7 +5,7 @@ import type { Candidate } from './types';
 /** Current-source roots the AST scan covers. Render and style roots are not scanned. */
 export const SOURCE_ROOTS = [
   'index.html', 'src/app/boot-error.ts', 'src/input/stick.ts', 'src/ui',
-  'src/data', 'src/config/balls.ts', 'src/config/online-view.ts', 'src/profile/input-selection.ts', 'src/storage/replay-codec.ts',
+  'src/data', 'src/config/balls.ts', 'src/config/online-view.ts', 'src/config/sky.ts', 'src/profile/input-selection.ts', 'src/storage/replay-codec.ts',
 ] as const;
 
 function* walk(root: string, path: string): Generator<string> {

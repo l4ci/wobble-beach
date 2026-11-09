@@ -1,5 +1,5 @@
 import type { LibraryCase, SourceRef, StateExpectation } from '../types';
-import type { OnlineFailure } from '../../../src/ui/context';
+import type { OnlineFailure } from '../../../src/config/online-view';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click } from '../acts';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
