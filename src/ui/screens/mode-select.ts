@@ -9,17 +9,15 @@ import { $, replay } from '../dom';
 import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
-import { insertScreen, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
+import { insertCard, type ScreenHandle } from './types';
 
 /** Decorative art: button names remain the translated title and subtitle. */
 const picture = (emoji: string) => `<div class="pic" aria-hidden="true"><canvas width="384" height="296"></canvas><span class="mode-emoji">${emoji}</span></div>`;
 
-const HTML = `<div id="m-sub" hidden>
-    <button class="back btn" id="m-sub-back" data-i18n="menu.back"></button>
-    <div class="mode-heading">
-      <div class="screentitle head" data-i18n="menu.mode.title"></div>
-      <p class="menu-subtitle" id="m-mode-subtitle" data-i18n="menu.mode.subtitle"></p>
-    </div>
+const HTML = `<div id="m-sub" class="cv" hidden>
+    ${menuHeader({ backId: 'm-sub-back', titleId: 'm-sub-title', title: 'menu.mode.title' })}
+    <p class="menu-subtitle" id="m-mode-subtitle" data-i18n="menu.mode.subtitle"></p>
     <div class="cards">
       <div class="group"><div class="label" data-i18n="menu.mode.single"></div><div class="gcards">
         <button class="modebtn" data-mode="bot">${picture('🤖')}<div class="txt"><b data-i18n="menu.mode.bot"></b><small data-i18n="menu.mode.botSub"></small></div></button>
@@ -79,7 +77,7 @@ export interface ModeSelectPorts {
 
 /** Moduskarten ("Wie spielst du?"). A mode click opens match setup or tournament setup. */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
-  const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
+  const el = insertCard(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false): boolean {
