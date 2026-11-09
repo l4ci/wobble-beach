@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#581 Reward card – variants</title>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2340;--p:#ff7a1a;--pl:#ffb066;--o:#2f8cff;--sun:#ffd21f;--mut:#6b7390}
+*{box-sizing:border-box}
+body{margin:0;font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#f3f1ea;padding:24px}
+h1{font:28px "Luckiest Guy",Impact,sans-serif;margin:0 0 4px}
+.lead{color:var(--mut);margin:0 0 24px;max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:28px}
+.col h2{font:20px "Luckiest Guy",Impact,sans-serif;margin:0 0 4px}
+.col p{margin:0 0 12px;color:var(--mut);font-size:13px;min-height:52px}
+.phone{width:340px;height:600px;border:3px solid var(--ink);border-radius:30px;overflow:hidden;position:relative;
+  background:linear-gradient(#8fd3ff 0 55%,#f5d58a 55% 100%);margin-bottom:10px}
+.phone .net{position:absolute;left:50%;top:40%;width:5px;height:22%;background:#fff;border:1px solid var(--ink)}
+.phone .blob{position:absolute;bottom:42%;width:58px;height:46px;border-radius:50% 50% 40% 40%;border:3px solid var(--ink)}
+.go{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:20px;padding-bottom:9%}
+.btns{display:flex;flex-direction:column;align-items:center;gap:2px}
+.fly{font:36px "Luckiest Guy",Impact,sans-serif;color:#fff;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);transform:rotate(-4deg)}
+.fly.dim{font-size:22px;opacity:.9}
+.card{width:min(300px,90%);background:#fff;border:3px solid var(--ink);border-radius:18px;padding:8px 16px;box-shadow:0 5px 0 var(--ink),0 12px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:5px}
+.lg{font-family:"Luckiest Guy",Impact,sans-serif;color:#fff;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+.gold{color:#f2a900}
+.small{font-size:13px;font-weight:600;color:var(--mut)}
+.bar{height:10px;border-radius:5px;background:#dfe3ec;border:1px solid var(--ink);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--p)}
+.bar.thick{height:14px;border-radius:7px}
+.line{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.line b{color:var(--ink)}
+/* current */
+.cur .row{display:flex;gap:14px;font-size:15px}.cur .plus{font-size:24px}
+.cur .parts{text-align:right}
+.cur .streak{display:flex;justify-content:space-between;align-items:baseline}
+.cur .streakn{font-size:22px;color:#ff7a00}
+.cur .streakm{font-size:13px;font-weight:700;color:var(--mut)}
+.cur .bonus{font-size:13px;font-weight:700;color:#c25e00;text-align:right}
+/* A */
+.a .top{display:flex;align-items:center;gap:12px}
+.a .plus{font-size:26px}
+.chip{margin-left:auto;font:13px/1 "Luckiest Guy",Impact,sans-serif;color:#fff;background:#ff7a00;border:2px solid var(--ink);border-radius:999px;padding:5px 9px 3px;letter-spacing:.5px;box-shadow:0 2px 0 var(--ink)}
+/* B */
+.b{flex-direction:row;align-items:center;gap:12px;padding:10px 14px;position:relative}
+.ring{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;
+  background:conic-gradient(var(--p) 0 72%,#dfe3ec 72% 100%);border:3px solid var(--ink)}
+.ring span{width:44px;height:44px;border-radius:50%;background:#fff;border:2px solid var(--ink);display:grid;place-items:center;font:22px "Luckiest Guy",Impact,sans-serif;padding-top:3px}
+.b .nums{display:flex;flex-direction:column;gap:0}
+.b .plus{font-size:28px;line-height:1.05}
+.flame{position:absolute;top:-14px;right:-10px;font:14px/1 "Luckiest Guy",Impact,sans-serif;color:#fff;background:#ff7a00;border:2px solid var(--ink);border-radius:12px;padding:6px 8px 3px;transform:rotate(6deg);box-shadow:0 2px 0 var(--ink)}
+.lvup{position:absolute;top:-16px;left:-10px;font:14px/1 "Luckiest Guy",Impact,sans-serif;color:var(--ink);background:var(--sun);border:2px solid var(--ink);border-radius:12px;padding:6px 8px 3px;transform:rotate(-6deg);box-shadow:0 2px 0 var(--ink)}
+/* C */
+.c{background:none;border:0;box-shadow:none;align-items:center;gap:6px;padding:0}
+.c .big{display:flex;gap:18px}.c .plus{font-size:34px}
+.c .pill{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:4px 10px 4px 4px;box-shadow:0 3px 0 var(--ink);width:240px}
+.c .lv{flex:none;font:16px "Luckiest Guy",Impact,sans-serif;background:var(--ink);color:#fff;border-radius:999px;padding:5px 9px 2px}
+.c .pill .bar{flex:1}
+.c .sub{font:14px "Luckiest Guy",Impact,sans-serif;color:#ff7a00;-webkit-text-stroke:.06em var(--ink);paint-order:stroke fill}
+.c .levelup{font-size:22px;color:var(--sun)}
+/* two cards */
+.two{display:flex;gap:8px;width:96%}.two .card{width:50%;padding:6px 10px}
+.two .plus{font-size:18px!important}
+.caption{font-size:12px;color:var(--mut);margin:0 0 6px}
+.state{display:flex;gap:8px;margin-bottom:10px}
+.state button{font:600 12px system-ui;border:2px solid var(--ink);background:#fff;border-radius:999px;padding:4px 10px;cursor:pointer}
+.state button.on{background:var(--ink);color:#fff}
+.lvupOnly{display:none}.levelup-on .lvupOnly{display:revert}.levelup-on .noLvup{display:none}
+</style></head><body>
+<h1>#581 Post-game reward card</h1>
+<p class="lead">Portrait phone, 1 player, win streak ×3 (rewards ×1.3), +142 XP, +38 gold. Toggle "Level up" to see that state. All variants keep the XP/gold calculation; only the text on the card changes. Bot vs player: one card. Local 2P: see the bottom row.</p>
+<div class="state"><button id="t0" class="on">Normal</button><button id="t1">Level up</button></div>
+
+<div class="grid" id="root">
+
+<div class="col"><h2>Today</h2><p>Six rows: totals, gold breakdown, streak and multiplier, bonus line, bar, level text.</p>
+<div class="phone"><div class="net"></div><div class="blob" style="left:22%;background:#ff7a1a"></div><div class="blob" style="right:22%;background:#2f8cff"></div>
+<div class="go"><div class="card cur">
+ <div class="row"><span class="lg plus">+142 XP</span><span class="lg plus gold">+38 gold</span></div>
+ <div class="small parts">21 points · 6 set · 11 win × 1.3</div>
+ <div class="streak"><span class="lg streakn">Streak ×3</span><span class="streakm">Rewards ×1.3</span></div>
+ <div class="bonus">Streak bonus (included): +33 XP · +9 gold</div>
+ <div class="bar"><i style="width:72%"></i></div>
+ <div class="line"><span>LV <b class="noLvup">7</b><b class="lvupOnly">8</b></span><span><b>58</b> to go until LV <span class="noLvup">8</span><span class="lvupOnly">9</span></span></div>
+</div><div class="btns"><span class="fly">New round</span><span class="fly dim">Exit</span></div></div></div></div>
+
+<div class="col"><h2>A · Totals + chip</h2><p>Same card, two rows. Totals left, streak as one orange chip right. Bar with level at both ends. Breakdown and bonus line removed.</p>
+<div class="phone"><div class="net"></div><div class="blob" style="left:22%;background:#ff7a1a"></div><div class="blob" style="right:22%;background:#2f8cff"></div>
+<div class="go"><div class="card a">
+ <div class="top"><span class="lg plus">+142 XP</span><span class="lg plus gold">+38 gold</span><span class="chip">🔥 ×3</span></div>
+ <div class="bar thick"><i style="width:72%"></i></div>
+ <div class="line"><span>LV <b class="noLvup">7</b><b class="lvupOnly">8 ⬆</b></span><span>58 XP to LV <span class="noLvup">8</span><span class="lvupOnly">9</span></span></div>
+</div><div class="btns"><span class="fly">New round</span><span class="fly dim">Exit</span></div></div></div></div>
+
+<div class="col"><h2>B · Level ring + badges</h2><p>Level number inside a progress ring, totals next to it. Streak and level-up as tilted stickers on the card corners. No small text at all.</p>
+<div class="phone"><div class="net"></div><div class="blob" style="left:22%;background:#ff7a1a"></div><div class="blob" style="right:22%;background:#2f8cff"></div>
+<div class="go"><div class="card b">
+ <span class="lvup lvupOnly">Level up!</span>
+ <div class="ring"><span><span class="noLvup">7</span><span class="lvupOnly">8</span></span></div>
+ <div class="nums"><span class="lg plus">+142 XP</span><span class="lg plus gold">+38 gold</span></div>
+ <span class="flame">🔥 ×3</span>
+</div><div class="btns"><span class="fly">New round</span><span class="fly dim">Exit</span></div></div></div></div>
+
+<div class="col"><h2>C · No card</h2><p>Big totals float over the scene like the buttons. One level pill under them; streak as a short line. Level-up replaces the streak line.</p>
+<div class="phone"><div class="net"></div><div class="blob" style="left:22%;background:#ff7a1a"></div><div class="blob" style="right:22%;background:#2f8cff"></div>
+<div class="go"><div class="card c">
+ <div class="big"><span class="lg plus">+142 XP</span><span class="lg plus gold">+38 gold</span></div>
+ <div class="pill"><span class="lv"><span class="noLvup">LV 7</span><span class="lvupOnly">LV 8</span></span><div class="bar"><i style="width:72%"></i></div></div>
+ <span class="sub noLvup">🔥 Streak ×3</span><span class="lg levelup lvupOnly">Level up!</span>
+</div><div class="btns"><span class="fly">New round</span><span class="fly dim">Exit</span></div></div></div></div>
+
+</div>
+
+<h2 style="font:20px 'Luckiest Guy',Impact,sans-serif;margin:28px 0 4px">Two players (local, both with profiles)</h2>
+<p class="caption">Same variants, two cards side by side on a phone.</p>
+<div class="grid">
+<div class="col"><h2>A</h2><div class="phone" style="height:300px"><div class="go" style="justify-content:center"><div class="two">
+ <div class="card a"><div class="top"><span class="lg plus">+142</span><span class="lg plus gold">+38</span><span class="chip">🔥3</span></div><div class="bar"><i style="width:72%"></i></div><div class="line"><span>LV <b>7</b></span></div></div>
+ <div class="card a"><div class="top"><span class="lg plus">+64</span><span class="lg plus gold">+12</span></div><div class="bar"><i style="width:30%"></i></div><div class="line"><span>LV <b>4</b></span></div></div>
+</div></div></div></div>
+<div class="col"><h2>B</h2><div class="phone" style="height:300px"><div class="go" style="justify-content:center"><div class="two">
+ <div class="card b" style="gap:8px"><div class="ring" style="width:46px;height:46px"><span style="width:32px;height:32px;font-size:16px">7</span></div><div class="nums"><span class="lg plus">+142</span><span class="lg plus gold">+38</span></div><span class="flame">🔥3</span></div>
+ <div class="card b" style="gap:8px"><div class="ring" style="width:46px;height:46px;background:conic-gradient(var(--p) 0 30%,#dfe3ec 30% 100%)"><span style="width:32px;height:32px;font-size:16px">4</span></div><div class="nums"><span class="lg plus">+64</span><span class="lg plus gold">+12</span></div></div>
+</div></div></div></div>
+</div>
+<script>
+const set=on=>{document.body.classList.toggle('levelup-on',on);t0.classList.toggle('on',!on);t1.classList.toggle('on',on)};
+t0.onclick=()=>set(false);t1.onclick=()=>set(true);
+</script>
+</body></html>

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#453 V1 navigation demo</title>
+<style>
+:root{--ink:#1d2340;--sea:#2f8cff;--sky:#cfeaff;--sand:#f4e2b8;--sun:#ffd21f;--p:#ff7a1a;--ok:#35c780;--red:#e5484d;--mut:#6b7090;--bg:#fbf6ea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1700px;margin:0 auto;padding:12px 16px 40px}
+h1{font-size:20px;margin:4px 0}
+.intro{margin:0 0 10px;max-width:110ch;color:#333}
+button{font:inherit;color:inherit;cursor:pointer}
+/* ---------- controls ---------- */
+.ctl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.ctl .g{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ctl .g>b{margin-right:4px;font-size:12px}
+.ctl button{border:1.5px solid var(--ink);background:#fff;border-radius:99px;padding:2px 9px;font-size:12px}
+.ctl button:hover{background:var(--sun)}
+.ctl label{font-size:12px;display:inline-flex;gap:4px;align-items:center}
+/* ---------- frames ---------- */
+#frames{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.dev{display:flex;flex-direction:column;gap:4px}
+.dev>.name{font-size:12px;font-weight:700}
+.urlbar{display:flex;gap:4px;align-items:center;background:#e9e4d6;border:2px solid var(--ink);border-radius:10px;padding:3px 5px}
+.urlbar button{width:26px;height:24px;border:1.5px solid var(--ink);border-radius:6px;background:#fff;font-weight:700;padding:0}
+.urlbar button:disabled{opacity:.35;cursor:default}
+.urlbar input{flex:1;min-width:0;border:1.5px solid #b9b3a3;border-radius:6px;padding:2px 6px;font:12px ui-monospace,Menlo,monospace;background:#fff}
+.backhint{font-size:12px;background:#fff7d1;border:1.5px dashed #c9a400;border-radius:8px;padding:2px 8px}
+.scaler{position:relative;overflow:hidden;border:3px solid var(--ink);background:#000}
+.dev.phone .scaler{border-radius:26px}
+.dev.desk .scaler{border-radius:8px}
+/* ---------- viewport content (real px, scaled) ---------- */
+.vp{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:linear-gradient(var(--sky) 0 55%,var(--sand) 55%);font:16px/1.4 system-ui,sans-serif;color:var(--ink)}
+.phone .vp{width:390px;height:844px}
+.desk .vp{width:1280px;height:800px}
+.stage{position:absolute;inset:0}
+.logo{position:absolute;font:900 44px/0.95 Impact,"Arial Black",sans-serif;color:var(--sun);-webkit-text-stroke:2px var(--ink);transform:rotate(-4deg);letter-spacing:1px}
+.desk .logo{left:64px;top:40px;font-size:64px}
+.phone .logo{left:0;right:0;top:80px;text-align:center}
+.tagline{position:absolute;font-weight:600;font-size:15px}
+.desk .tagline{left:66px;top:180px}
+.phone .tagline{display:none}
+.fig{position:absolute;width:64px;height:84px;border-radius:32px 32px 12px 12px;background:var(--p);border:4px solid var(--ink)}
+.fig::after{content:"";position:absolute;left:14px;top:18px;width:30px;height:8px;border-top:4px solid var(--ink);border-radius:50%}
+.ball{position:absolute;width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid var(--ink)}
+.desk .fig{left:500px;top:400px}.desk .ball{left:452px;top:458px}
+.phone .fig{left:60px;top:380px}.phone .ball{left:30px;top:438px}
+.stack{position:absolute;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.desk .stack{right:64px;top:210px}
+.phone .stack{right:20px;top:330px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--ink);border-radius:99px;padding:6px 16px;font-weight:700;box-shadow:0 4px 0 var(--ink)}
+.pill i{width:16px;height:16px;border-radius:50%;background:var(--p);border:2px solid var(--ink)}
+.play{font:900 110px/0.85 Impact,"Arial Black",sans-serif;color:var(--sun);-webkit-text-stroke:3px var(--ink);background:none;border:0;padding:0;transform:rotate(-4deg);letter-spacing:2px}
+.phone .play{font-size:84px}
+.play.wlink{font-size:52px;margin-top:4px}
+.phone .play.wlink{font-size:42px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:420px}
+.phone .chips{max-width:300px}
+.chip{background:var(--ink);color:#fff;border:0;border-radius:4px;padding:8px 12px;font-weight:700;transform:skewX(-8deg)}
+.chip:hover{background:var(--sea)}
+.dock{position:absolute;right:18px;bottom:18px;display:flex;gap:10px}
+.dot{width:54px;height:54px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);display:grid;place-items:center;font-size:22px;position:relative;padding:0}
+.dot .badge{position:absolute;top:-6px;right:-6px;font-size:12px;font-weight:800;background:var(--red);color:#fff;border:2px solid var(--ink);border-radius:99px;min-width:22px;height:22px;display:grid;place-items:center}
+.newsicon{position:absolute;left:16px;top:16px}
+.desk .newsicon{display:none}
+.newspanel{position:absolute;left:64px;top:220px;width:330px;background:rgba(255,255,255,.88);border:3px solid var(--ink);border-radius:14px;padding:10px 12px}
+.phone .newspanel{display:none}
+.newspanel h3{margin:0 0 4px;font-size:14px;letter-spacing:.06em}
+.newspanel button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #ddd;padding:6px 0}
+.newspanel button b{display:block}.newspanel small{color:var(--mut)}
+.gear{position:absolute;top:14px;right:14px;z-index:6}
+.scrim{position:absolute;inset:0;background:rgba(29,35,64,.42);z-index:3}
+/* card */
+.card{position:absolute;z-index:4;background:#fff;border:4px solid var(--ink);display:flex;flex-direction:column;box-shadow:0 8px 0 var(--ink)}
+.desk .card{left:50%;top:50%;width:680px;max-height:86%;transform:translate(-50%,-50%);border-radius:26px}
+.desk .card.side{left:auto;right:40px;top:40px;bottom:40px;transform:none;width:560px;max-height:none}
+.phone .card{left:0;right:0;bottom:0;max-height:90%;border-radius:24px 24px 0 0;border-bottom:0;box-shadow:0 -4px 0 rgba(0,0,0,.08)}
+.phone .card.side{max-height:62%}
+.phone .card::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#c9c9c9;margin:8px auto 0}
+.chead{display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
+.chead h2{margin:0;font-size:22px;flex:1}
+.backpill{display:inline-flex;align-items:center;gap:4px;background:#fff;border:3px solid var(--ink);border-radius:99px;padding:5px 14px;font-weight:700;box-shadow:0 3px 0 var(--ink)}
+.backpill:hover{background:var(--sun)}
+.cap{margin:0 18px 6px;font-size:13px;background:#fff7d1;border:1.5px dashed #c9a400;border-radius:8px;padding:2px 8px;align-self:flex-start}
+.cbody{overflow:auto;padding:4px 18px 14px;flex:1}
+.actions{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px 18px;border-top:2px solid #eee}
+.actions:empty{display:none}
+.primary{background:var(--sea);color:#fff;border:3px solid var(--ink);border-radius:99px;padding:8px 20px;font-weight:800;box-shadow:0 3px 0 var(--ink)}
+.secondary{background:#fff;border:3px solid var(--ink);border-radius:99px;padding:8px 18px;font-weight:700}
+.primary:disabled,.secondary:disabled{opacity:.4;cursor:default}
+.tabs{display:flex;gap:6px;margin:4px 0 10px}
+.tab{border:2px solid var(--ink);background:#fff;border-radius:99px;padding:4px 14px;font-weight:700}
+.tab.on{background:var(--ink);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;margin:6px 0;background:#f3f5fa;border-radius:10px}
+.row input{border:2px solid #ccd;border-radius:8px;padding:4px 8px;font:inherit;width:60%}
+.seg{display:flex;gap:4px}.seg span{border:2px solid var(--ink);border-radius:8px;padding:1px 8px;font-size:13px}.seg span.on{background:var(--sun)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{border:3px solid var(--ink);border-radius:14px;background:#fff7dc;padding:12px;text-align:left;min-height:84px}
+.tile b{display:block;font-size:17px}.tile small{color:var(--mut)}
+.tile:hover{background:var(--sun)}
+.tile.sel{outline:4px solid var(--sea)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+.item{border:3px solid var(--ink);border-radius:12px;background:#fff;height:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px}
+.item.own{background:#e8f8ee}.item.sel{outline:4px solid var(--sea)}
+.linkbtn{background:#fff;border:2px solid var(--ink);border-radius:99px;padding:4px 12px;font-weight:700}
+.red{background:var(--red);color:#fff;border:2px solid var(--ink);border-radius:99px;padding:4px 12px;font-weight:700}
+.code{font:800 34px ui-monospace,monospace;letter-spacing:6px;text-align:center;background:#fff7dc;border:3px dashed var(--ink);border-radius:12px;padding:8px;margin:6px 0}
+.muted{color:var(--mut);font-size:13px}
+/* match, pause, viewer */
+.matchhud{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:30px;font-weight:800}
+.menubtn{position:absolute;top:14px;right:14px;z-index:6;background:#fff;border:3px solid var(--ink);border-radius:99px;padding:6px 14px;font-weight:700;box-shadow:0 3px 0 var(--ink)}
+.pausebox{position:absolute;inset:0;z-index:5;background:rgba(29,35,64,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff}
+.pausebox h2{font:900 56px Impact,sans-serif;margin:0;color:var(--sun);-webkit-text-stroke:2px var(--ink)}
+.pausebox button{min-width:220px;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:10px 18px;font-weight:800;font-size:18px}
+.pausebox .cap{align-self:center}
+.vtop{position:absolute;left:16px;top:16px;z-index:6;display:flex;gap:10px;align-items:center}
+.vbar{position:absolute;left:16px;right:16px;bottom:16px;z-index:6;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px;display:flex;gap:8px;align-items:center}
+.vbar .tl{flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--sea) 0 35%,#dde 35%)}
+.notice{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:var(--ink);color:#fff;border-radius:10px;padding:6px 14px;font-weight:700;font-size:14px;white-space:nowrap}
+/* motion */
+.in{animation:pop 150ms ease-out}
+.phone .card.in{animation:rise 150ms ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-47%)}to{opacity:1}}
+.desk .card.side.in{animation:fade 150ms ease-out}
+@keyframes rise{from{transform:translateY(24px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.in,.phone .card.in,.desk .card.side.in{animation:none}}
+/* ---------- state + log ---------- */
+.below{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,2fr);gap:16px;margin-top:14px}
+@media (max-width:800px){.below{grid-template-columns:minmax(0,1fr)}}
+.panel{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:8px 12px}
+.panel h3{margin:0 0 6px;font-size:14px}
+#hist{list-style:none;margin:0;padding:0;font:12px ui-monospace,Menlo,monospace}
+#hist li{padding:1px 6px;border-radius:4px}
+#hist li.cur{background:var(--sun);font-weight:700}
+#log{width:100%;border-collapse:collapse;font-size:12px}
+#log th,#log td{text-align:left;padding:3px 6px;border-bottom:1px solid #eee;vertical-align:top}
+#log td code{font-size:11px}
+.logwrap{max-height:320px;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>#453 V1 navigation demo: hub-and-spoke with structural Back</h1>
+<p class="intro">Click through either frame. Both frames show the same router state. <b>Back pill</b> and <b>Esc</b> go to the structural parent: they jump back to the parent's history entry if it exists, or they replace the current entry with the parent. The <b>‹ ›</b> buttons in the address bar act like the browser's Back and Forward and walk the history. You can edit the address and press Enter to open a route. Settings, profile and stats return to the screen that opened them; after a deep link they go home. The news overlay uses the top-left Back like every card, with Newer and Older in the bottom row (Q4). Home has no credits link: credits live only in Settings, About (Q5).</p>
+
+<div class="ctl">
+ <div class="g"><b>Deep link (fresh load):</b>
+  <button data-act="fresh" data-r="">#/</button><button data-act="fresh" data-r="/play">/play</button><button data-act="fresh" data-r="/play/bot">/play/bot</button><button data-act="fresh" data-r="/play/online/status">/play/online/status</button><button data-act="fresh" data-r="/wardrobe">/wardrobe</button><button data-act="fresh" data-r="/inventory">/inventory</button><button data-act="fresh" data-r="/account">/account</button><button data-act="fresh" data-r="/profile/stats">/profile/stats</button><button data-act="fresh" data-r="/profile/achievements">/profile/achievements</button><button data-act="fresh" data-r="/replays/view">/replays/view</button><button data-act="fresh" data-r="/settings/about">/settings/about</button><button data-act="fresh" data-r="/credits">/credits</button><button data-act="fresh" data-r="/admin">/admin</button><button data-act="fresh" data-r="/news/2">/news/2</button><button data-act="fresh" data-r="/onboarding">/onboarding</button>
+ </div>
+ <div class="g"><b>Demo:</b><button data-act="pausedemo" data-t="pausedemo">Paused match (vs Bot)</button><button data-act="fresh" data-r="/onboarding">No profile → onboarding</button></div>
+ <div class="g"><label><input type="checkbox" id="admin"> Admin allowed (gates dock icon and /admin)</label></div>
+</div>
+
+<div id="frames">
+ <div class="dev phone" id="f-phone"><div class="name">Phone portrait 390×844: bottom-sheet card</div>
+  <div class="urlbar"><button data-act="bback" title="Browser Back">‹</button><button data-act="bfwd" title="Browser Forward">›</button><input class="url" spellcheck="false" aria-label="Address"></div>
+  <div class="backhint"></div>
+  <div class="scaler"><div class="vp"></div></div></div>
+ <div class="dev desk" id="f-desk"><div class="name">Desktop 1280×800: centred card</div>
+  <div class="urlbar"><button data-act="bback" title="Browser Back">‹</button><button data-act="bfwd" title="Browser Forward">›</button><input class="url" spellcheck="false" aria-label="Address"></div>
+  <div class="backhint"></div>
+  <div class="scaler"><div class="vp"></div></div></div>
+</div>
+
+<div class="below">
+ <div class="panel"><h3>History stack (yellow = current entry)</h3><ul id="hist"></ul></div>
+ <div class="panel"><h3>Event log (newest first)</h3><div class="logwrap"><table id="log"><thead><tr><th>#</th><th>How</th><th>Route</th><th>Screen</th><th>Back goes to</th><th>History effect</th></tr></thead><tbody></tbody></table></div></div>
+</div>
+</main>
+
+<script>
+(() => {
+'use strict';
+const MODE = { bot: 'vs Bot', local: '2 Players', bots: 'Bots', tournament: 'Tournament', online: 'Online' };
+const NEWS = [
+  { id: 1, date: '2026-11-06', title: 'v2.4: Ball skins', body: 'New balls in the wardrobe. Equip one and it lies on the beach in the menu.' },
+  { id: 2, date: '2026-11-02', title: 'Online rooms', body: 'Host a room and share the code, or join by code.' },
+  { id: 3, date: '2026-10-28', title: 'Tournament fixes', body: 'Brackets now keep the seed after a reload.' },
+];
+const ALIAS = { '/inventory': '/wardrobe', '/account': '/profile/account', '/credits': '/settings/about' };
+const ITEMS = [
+  { id: 'cap', name: 'Cap', price: 0 }, { id: 'shades', name: 'Shades', price: 0 }, { id: 'crown', name: 'Crown', price: 120 },
+  { id: 'mohawk', name: 'Mohawk', price: 80 }, { id: 'belt', name: 'Belt', price: 60 }, { id: 'stache', name: 'Moustache', price: 40 },
+];
+const S = { hist: [{ route: '', opener: null }], idx: 0, admin: false, preview: null,
+  owned: new Set(['cap', 'shades']), gold: 340, tour: ['Ana (you)', 'Bot Kai', 'Bot Mia', 'Bot Lou'], seq: 0, lastId: null, notice: '' };
+
+function info(r) {
+  let m;
+  if (r === '') return { id: 'home', title: 'Home', parent: null };
+  if (r === '/play') return { id: 'mode', title: 'Play', parent: '' };
+  if ((m = /^\/play\/(bot|local|bots)$/.exec(r))) return { id: 'setup', mode: m[1], title: 'Match setup · ' + MODE[m[1]], parent: '/play' };
+  if (r === '/play/tournament') return { id: 'tour', mode: 'tournament', title: 'Tournament setup', parent: '/play' };
+  if (r === '/play/online') return { id: 'lobby', title: 'Online', parent: '/play' };
+  if (r === '/play/online/status') return { id: 'status', title: 'Room', parent: '/play/online' };
+  if (r === '/wardrobe') return { id: 'wardrobe', title: 'Wardrobe', parent: '' };
+  if (r === '/profile' || r === '/profile/account') return { id: 'profile', tab: r.endsWith('/account') ? 'konto' : 'profil', title: 'Profile', parent: 'opener' };
+  if (r === '/profile/stats' || r === '/profile/achievements') return { id: 'stats', tab: r.endsWith('/stats') ? 'stats' : 'ach', title: 'Stats', parent: 'opener' };
+  if (r === '/replays') return { id: 'replays', title: 'Replays', parent: '' };
+  if (r === '/replays/view') return { id: 'viewer', title: 'Replay', parent: '/replays' };
+  if (r === '/settings' || r === '/settings/about') return { id: 'settings', tab: r.endsWith('/about') ? 'about' : 'general', title: 'Settings', parent: 'opener' };
+  if (r === '/admin') return S.admin ? { id: 'admin', title: 'Admin', parent: '' } : null;
+  if ((m = /^\/news\/(\d+)$/.exec(r))) { const n = NEWS.find(x => x.id === +m[1]); return n ? { id: 'news', news: n, title: 'News', parent: '' } : null; }
+  if (r === '/onboarding') return { id: 'onboard', title: 'Welcome', parent: null };
+  if ((m = /^\/match\/(bot|local|bots|tournament|online)(\/pause)?$/.exec(r)))
+    return m[2] ? { id: 'pause', mode: m[1], title: 'Paused match', parent: 'resume' } : { id: 'match', mode: m[1], title: 'Match · ' + MODE[m[1]], parent: 'pause' };
+  return null;
+}
+const label = r => { const i = info(r); return !i ? r : i.id === 'setup' ? 'Match setup' : i.id === 'stats' ? (i.tab === 'ach' ? 'Achievements' : 'Stats') : i.id === 'profile' ? 'Profile' : i.title; };
+const cur = () => S.hist[S.idx];
+const hashOf = r => '#' + (r || '/');
+
+function parentOf(e) {
+  const i = info(e.route);
+  if (!i || i.parent === null) return null;
+  if (i.parent === 'opener') return e.opener ?? '';
+  if (i.parent === 'resume') return '/match/' + i.mode;
+  if (i.parent === 'pause') return null;
+  return i.parent;
+}
+/** Structural Back plan: jump to the nearest earlier entry of the parent route, else replace. */
+function backPlan() {
+  const e = cur(), i = info(e.route);
+  if (i && i.id === 'match') return { push: '/match/' + i.mode + '/pause', target: '/match/' + i.mode + '/pause' };
+  const target = parentOf(e);
+  if (target === null) return null;
+  for (let k = S.idx - 1; k >= 0; k--) if (S.hist[k].route === target) return { go: k - S.idx, target };
+  return { replace: true, target };
+}
+function planText(p) {
+  if (!p) return 'no Back on this screen';
+  if (p.push) return 'Esc pauses the match';
+  return label(p.target) + (p.go ? ` (history ${p.go})` : ' (replaces this entry)');
+}
+
+function log(how, effect) {
+  const e = cur(), p = backPlan();
+  S.seq++;
+  const tr = document.createElement('tr');
+  const i = info(e.route);
+  tr.innerHTML = `<td>${S.seq}</td><td>${how}</td><td><code>${hashOf(e.route)}</code></td><td>${i ? i.title : '?'}</td><td>${p && !p.push ? label(p.target) : (p && p.push ? 'pause' : '—')}</td><td>${effect}</td>`;
+  const body = document.querySelector('#log tbody');
+  body.prepend(tr);
+  while (body.children.length > 60) body.lastChild.remove();
+}
+
+function nav(route, how, opener) {
+  let r = route, alias = '';
+  if (r in ALIAS) { alias = ` (alias of ${hashOf(ALIAS[r])})`; r = ALIAS[r]; }
+  let i = info(r);
+  if (!i) { S.notice = 'Unavailable: ' + hashOf(route); r = ''; i = info(''); }
+  const e = cur();
+  if (r === e.route) { render(); return; }
+  let op = null;
+  if (i.parent === 'opener') {
+    const ci = info(e.route);
+    if (opener !== undefined) op = opener;
+    else if (/URL|deep/.test(how)) op = null;
+    else if (ci && ci.id === i.id) op = e.opener;          // tab switch keeps the opener
+    else op = e.route;
+  }
+  S.hist = S.hist.slice(0, S.idx + 1);
+  S.hist.push({ route: r, opener: op });
+  S.idx++;
+  S.preview = null;
+  log(how, 'push' + alias + (op !== null ? ` · opener ${hashOf(op)}` : ''));
+  render();
+}
+function doBack(how) {
+  const p = backPlan();
+  if (!p) { log(how, 'nothing (no Back here)'); render(); return; }
+  if (p.push) { nav(p.push, how); return; }
+  if (p.go) { S.idx += p.go; S.preview = null; log(how, `history.go(${p.go})`); }
+  else { S.hist[S.idx] = { route: p.target, opener: null }; S.preview = null; log(how, 'replace with parent'); }
+  render();
+}
+function browser(dir) {
+  const n = S.idx + dir;
+  if (n < 0 || n >= S.hist.length) return;
+  S.idx = n; S.preview = null;
+  log(dir < 0 ? 'browser Back ‹' : 'browser Forward ›', `history.go(${dir})`);
+  render();
+}
+function fresh(route, how) {
+  let r = route in ALIAS ? ALIAS[route] : route;
+  if (!info(r)) { S.notice = 'Unavailable: ' + hashOf(route); r = ''; }
+  S.hist = [{ route: r, opener: null }]; S.idx = 0; S.preview = null;
+  log(how, 'new document' + (route in ALIAS ? ` (alias of ${hashOf(ALIAS[route])})` : ''));
+  render();
+}
+
+/* ---------- views ---------- */
+const go = (r, text, cls = 'linkbtn', t = '') => `<button class="${cls}" data-go="${r}"${t ? ` data-t="${t}"` : ''}>${text}</button>`;
+const tabs = list => `<div class="tabs" role="tablist">${list.map(([r, t, on, tt]) => `<button class="tab${on ? ' on' : ''}" role="tab" aria-selected="${on}" data-go="${r}" data-how="tab" data-t="${tt}">${t}</button>`).join('')}</div>`;
+const seg = (opts, on) => `<span class="seg">${opts.map(o => `<span class="${o === on ? 'on' : ''}">${o}</span>`).join('')}</span>`;
+
+function homeStage(kind, inert) {
+  return `<div class="stage"${inert ? ' inert aria-hidden="true"' : ''}>
+    <div class="logo">WOBBLE<br>BEACH</div><div class="tagline">Beach volleyball, wobbly.</div>
+    <button class="dot newsicon" data-go="/news/1" data-t="newsicon" aria-label="News, 2 unread">📰<span class="badge">2</span></button>
+    <div class="newspanel"><h3>NEWS</h3>${NEWS.map(n => `<button data-go="/news/${n.id}" data-t="news${n.id}"><b>${n.title}</b><small>${n.date} · ${n.body.slice(0, 38)}…</small></button>`).join('')}</div>
+    <div class="fig"></div><div class="ball"></div>
+    <div class="stack">
+      <button class="pill" data-go="/profile" data-t="pill"><i></i>Ana · Lv 4</button>
+      <button class="play" data-go="/play" data-t="play">PLAY</button>
+      <div class="chips">${go('/play/bot', 'vs Bot', 'chip', 'q-bot')}${go('/play/local', '2 Players', 'chip', 'q-local')}${go('/play/tournament', 'Tournament', 'chip', 'q-tour')}${go('/play/online', 'Online', 'chip', 'q-online')}</div>
+      <button class="play wlink" data-go="/wardrobe" data-t="q-wardrobe">WARDROBE</button>
+    </div>
+    <div class="dock">
+      ${S.admin ? '<button class="dot" data-go="/admin" data-t="admin" aria-label="Admin">🛠</button>' : ''}
+      <button class="dot" data-go="/wardrobe" data-t="dock-wardrobe" aria-label="Wardrobe">👕</button>
+      <button class="dot" data-go="/replays" data-t="dock-replays" aria-label="Replays">▶</button>
+      <button class="dot" data-go="/profile/achievements" data-t="trophy" aria-label="Achievements">🏆</button>
+    </div>
+  </div>`;
+}
+const GEAR_ON = new Set(['home', 'mode', 'setup', 'tour', 'lobby', 'status', 'pause']);
+const gear = () => `<button class="dot gear" data-go="/settings" data-t="gear" aria-label="Settings">⚙</button>`;
+
+function cardBody(i, e) {
+  switch (i.id) {
+    case 'mode': return [`<div class="tiles">${['bot', 'local', 'bots', 'tournament', 'online'].map(m => `<button class="tile" data-go="/play/${m}" data-t="mode-${m}"><b>${MODE[m]}</b><small>${{ bot: 'You against the computer', local: 'Two players, one keyboard', bots: 'Two of you against bots', tournament: 'Bracket of eight', online: 'Play over the internet' }[m]}</small></button>`).join('')}</div>`, ''];
+    case 'setup': return [`<div class="row">Player ${go('/profile', 'Ana ✎ Profile', 'linkbtn', 'setup-profile')}</div><div class="row">Opponent ${seg(['Easy', 'Normal', 'Hard'], 'Normal')}</div><div class="row">Points ${seg(['11', '15', '21'], '15')}</div><div class="row">Court ${seg(['Day', 'Sunset'], 'Day')}</div>`, go('/match/' + i.mode, 'Start', 'primary', 'start')];
+    case 'tour': {
+      const n = S.tour.length;
+      return [`<div class="row">Sets ${seg(['1', '3'], '1')}</div><div class="row">Speed ${seg(['Normal', 'Fast'], 'Normal')}</div><div class="row">Format ${seg(['Knockout', 'Round robin'], 'Knockout')}</div>
+        <p class="muted" style="margin:10px 0 4px">Participants: ${n} (any number, at least 3)</p>
+        ${S.tour.map((name, k) => `<div class="row"><span>${k === 0 ? go('/profile', name + ' ✎', 'linkbtn', 'tour-profile') : name}</span>${k === 0 ? '' : `<button class="linkbtn" data-act="tdel" data-k="${k}" data-t="tdel${k}" aria-label="Remove ${name}">✕</button>`}</div>`).join('')}
+        <button class="row" style="width:100%;border:2px dashed var(--ink);background:#fff" data-act="tadd" data-t="tadd">+ Add participant</button>`,
+        n < 3 ? `<button class="primary" disabled data-t="start">At least 3 players</button>` : go('/match/tournament', 'Start tournament', 'primary', 'start')];
+    }
+    case 'lobby': return [`<div class="tiles">${go('/play/online/status', '<b>Quick match</b><small>Find a random opponent</small>', 'tile', 'quick')}${go('/play/online/status', '<b>Host room</b><small>Get a code to share</small>', 'tile', 'host')}</div><div class="row">Room code <input value="" placeholder="K7Q-2M" aria-label="Room code"></div>`, go('/play/online/status', 'Join', 'primary', 'join')];
+    case 'status': return [`<div class="code">K7Q-2M</div><div class="row">● Ana (you)<span class="muted">ready</span></div><div class="row">○ Waiting for opponent…</div><p class="muted">Back leaves the room.</p>`, go('/match/online', 'Ready', 'primary', 'ready')];
+    case 'wardrobe': {
+      const t = `<div class="row">Your gold <b data-t="gold">${S.gold} 🪙</b></div>`;
+      const p = S.preview && !S.owned.has(S.preview) ? ITEMS.find(x => x.id === S.preview) : null;
+      return [t + `<div class="tabs">${['Colour', 'Ball', 'Head', 'Body', 'Face'].map((c, k) => `<span class="tab${k === 2 ? ' on' : ''}" style="font-size:13px">${c}</span>`).join('')}</div><div class="grid">${ITEMS.map(x => `<button class="item${S.owned.has(x.id) ? ' own' : ''}${S.preview === x.id ? ' sel' : ''}" data-act="preview" data-item="${x.id}" data-t="item-${x.id}">${x.name}<small>${S.owned.has(x.id) ? 'owned' : x.price + ' 🪙'}</small></button>`).join('')}</div><p class="muted">Tiles carry prices; there is no separate shop. Pick an unowned item: Buy and No dock in the bottom row (#452).</p>`,
+        p ? `<button class="secondary" data-act="no" data-t="no">No</button><button class="primary" data-act="buy" data-t="buy" ${p.price > S.gold ? 'disabled' : ''}>Buy ${p.price} 🪙</button>` : ''];
+    }
+    case 'profile': {
+      const t = tabs([['/profile', 'Profil', i.tab === 'profil', 'tab-profil'], ['/profile/account', 'Konto', i.tab === 'konto', 'tab-konto']]);
+      if (i.tab === 'konto') return [t + `<div class="row">Status <span class="muted">Guest, not signed in</span></div><div class="row">E-mail <input placeholder="you@example.com" aria-label="E-mail"></div>`, '<button class="primary" data-act="toast" data-msg="Login link sent">Send login link</button>'];
+      return [t + `<div class="row">Name <input value="Ana" aria-label="Name"></div><div class="row">Country ${seg(['DE', 'AT', 'CH'], 'DE')}</div><div class="row">Level 4 · 1 240 XP ${go('/profile/stats', 'Stats & achievements ›', 'linkbtn', 'pf-stats')}</div>`, '<button class="primary" data-act="toast" data-msg="Profile saved">Save</button>'];
+    }
+    case 'stats': {
+      const t = tabs([['/profile/stats', 'Stats', i.tab === 'stats', 'tab-stats'], ['/profile/achievements', 'Achievements', i.tab === 'ach', 'tab-ach']]);
+      return [t + (i.tab === 'stats' ? `<div class="row">Matches <b>48</b></div><div class="row">Wins <b>29</b></div><div class="row">Longest rally <b>23</b></div>` : `<div class="row">🏆 First win <span class="muted">done</span></div><div class="row">🏐 100 hits <span class="muted">done</span></div><div class="row">🌅 Sunset match <span class="muted">3 / 5</span></div>`), ''];
+    }
+    case 'replays': return [[1, 2, 3].map(n => `<div class="row">Replay ${n} · vs Bot · 11:${7 + n} ${go('/replays/view', 'Play', 'linkbtn', 'replay-play' + n)}<button class="linkbtn">Share</button><button class="red">Delete</button></div>`).join(''), ''];
+    case 'settings': {
+      const t = tabs([['/settings', 'General', i.tab === 'general', 'tab-general'], ['/settings/about', 'About', i.tab === 'about', 'tab-about']]);
+      return [t + (i.tab === 'general' ? `<div class="row">Sound ${seg(['On', 'Off'], 'On')}</div><div class="row">Music ${seg(['On', 'Off'], 'Off')}</div><div class="row">Language ${seg(['DE', 'EN'], 'EN')}</div><div class="row">Controls ${seg(['Keys', 'Touch'], 'Keys')}</div>` : `<p><b>Wobble Beach</b> v2.4</p><p class="muted">Game design and code: the Wobble Beach team. Fonts: Luckiest Guy, Fredoka. Sounds: synthesised. (Former credits screen.)</p>`), ''];
+    }
+    case 'admin': return [`<div class="row">Accounts <b>1 204</b></div><div class="row">Active today <b>87</b></div><div class="row">Deletion journal <b>ok</b></div>`, '<button class="primary" data-act="toast" data-msg="Refreshed">Refresh</button>'];
+    case 'news': {
+      const n = i.news, k = NEWS.indexOf(n);
+      return [`<p class="muted">${n.date}</p><h3 style="margin:0 0 6px">${n.title}</h3><p>${n.body}</p><p class="muted">The article body would render the Markdown subset from #509.</p>`,
+        `<button class="secondary" data-go="/news/${n.id - 1}" data-how="news prev" ${k === 0 ? 'disabled' : ''} data-t="news-prev">‹ Newer</button><button class="secondary" data-go="/news/${n.id + 1}" data-how="news next" ${k === NEWS.length - 1 ? 'disabled' : ''} data-t="news-next">Older ›</button>`];
+    }
+    case 'onboard': return [`<p>Pick a name to start.</p><div class="row">Name <input value="Ana" aria-label="Name"></div>`, go('', 'Go!', 'primary', 'ob-go')];
+  }
+  return ['', ''];
+}
+
+function view(kind, animate) {
+  const e = cur(), i = info(e.route) || info(''), p = backPlan();
+  const capTxt = `Back → <b>${planText(p)}</b>`;
+  let h = '';
+  if (i.id === 'match' || i.id === 'pause') {
+    h += `<div class="stage"><div class="fig"></div><div class="ball" style="top:200px"></div></div><div class="matchhud">Match running · ${MODE[i.mode]}<br><span class="muted">Esc pauses</span></div>`;
+    if (i.id === 'match') h += `<button class="menubtn" data-act="pause" data-t="pause">II Pause</button>`;
+    else h += `<div class="pausebox${animate ? ' in' : ''}"><h2>PAUSED</h2><p class="cap" style="color:var(--ink)">Esc / Resume → <b>${planText(p)}</b></p><button data-act="back" data-how="Resume" data-t="resume">Resume</button><button data-go="/settings" data-t="p-settings">Settings</button><button data-go="" data-how="leave match" data-t="p-main">Main menu</button></div>` + gear();
+  } else if (i.id === 'viewer') {
+    h += `<div class="stage"><div class="fig"></div><div class="ball" style="top:220px"></div></div><div class="vtop"><button class="backpill" data-act="back" data-t="back">‹ Back</button><span class="cap" style="margin:0">${capTxt}</span></div><div class="vbar"><button class="linkbtn">⏪</button><button class="primary">❚❚</button><button class="linkbtn">⏩</button><div class="tl"></div><span class="muted">0:42</span></div>`;
+  } else {
+    h += homeStage(kind, i.id !== 'home');
+    if (i.id !== 'home') {
+      const [body, actions] = cardBody(i, e);
+      const head = i.id === 'onboard' ? `<h2>${i.title}</h2>` : `<button class="backpill" data-act="back" data-t="back">‹ Back</button><h2>${i.title}</h2>`;
+      h += `<div class="scrim"></div><section class="card${i.id === 'wardrobe' ? ' side' : ''}${animate ? ' in' : ''}" role="dialog" aria-label="${i.title}"><div class="chead">${head}</div><p class="cap">${capTxt}</p><div class="cbody">${body}</div><div class="actions">${actions}</div></section>`;
+    }
+    if (GEAR_ON.has(i.id)) h += gear();
+  }
+  if (S.notice) h += `<div class="notice">${S.notice}</div>`;
+  return h;
+}
+
+function render() {
+  const e = cur(), i = info(e.route) || info('');
+  const animate = i.id !== S.lastId;
+  S.lastId = i.id;
+  const p = backPlan();
+  for (const f of document.querySelectorAll('.dev')) {
+    const kind = f.classList.contains('phone') ? 'phone' : 'desk';
+    f.querySelector('.vp').innerHTML = view(kind, animate);
+    const url = f.querySelector('.url');
+    if (document.activeElement !== url) url.value = 'wobble-beach.gg/' + hashOf(e.route);
+    f.querySelector('[data-act="bback"]').disabled = S.idx === 0;
+    f.querySelector('[data-act="bfwd"]').disabled = S.idx >= S.hist.length - 1;
+    f.querySelector('.backhint').innerHTML = `Screen Back / Esc → <b>${planText(p)}</b> · Browser ‹ → <b>${S.idx > 0 ? hashOf(S.hist[S.idx - 1].route) : 'leaves the page'}</b>`;
+  }
+  document.getElementById('hist').innerHTML = S.hist.map((h, k) => `<li class="${k === S.idx ? 'cur' : ''}">${k}: ${hashOf(h.route)}${h.opener !== null ? ` <span style="color:#888">(opener ${hashOf(h.opener)})</span>` : ''}</li>`).join('');
+  S.notice = '';
+}
+
+/* ---------- input ---------- */
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-go],[data-act]');
+  if (!t || t.disabled) return;
+  if (t.dataset.go !== undefined) {
+    const txt = (t.getAttribute('aria-label') || t.textContent).trim().replace(/\s+/g, ' ').slice(0, 28);
+    nav(t.dataset.go, t.dataset.how || `click "${txt}"`);
+    return;
+  }
+  const a = t.dataset.act;
+  if (a === 'back') doBack(t.dataset.how || 'Back pill');
+  else if (a === 'bback') browser(-1);
+  else if (a === 'bfwd') browser(1);
+  else if (a === 'fresh') fresh(t.dataset.r, 'deep link (fresh load)');
+  else if (a === 'pause') nav('/match/' + info(cur().route).mode + '/pause', 'click "II Pause"');
+  else if (a === 'pausedemo') { fresh('', 'demo: reset'); nav('/play/bot', 'demo: open setup'); nav('/match/bot', 'demo: start match'); nav('/match/bot/pause', 'demo: pause'); }
+  else if (a === 'preview') { S.preview = t.dataset.item; render(); }
+  else if (a === 'no') { S.preview = null; render(); }
+  else if (a === 'buy') { const it = ITEMS.find(x => x.id === S.preview); S.gold -= it.price; S.owned.add(it.id); S.notice = 'Bought ' + it.name; S.preview = null; render(); }
+  else if (a === 'tadd') { S.tour.push('Bot ' + ['Rio', 'Zoe', 'Max', 'Ida', 'Tom', 'Uma'][(S.tour.length - 1) % 6] + (S.tour.length > 6 ? ' ' + S.tour.length : '')); render(); }
+  else if (a === 'tdel') { S.tour.splice(+t.dataset.k, 1); render(); }
+  else if (a === 'toast') { S.notice = t.dataset.msg; render(); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  ev.preventDefault();
+  const i = info(cur().route);
+  if (i && i.id === 'match') nav('/match/' + i.mode + '/pause', 'Esc');
+  else doBack('Esc');
+});
+for (const u of document.querySelectorAll('.url')) u.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter') return;
+  const v = u.value.replace(/^.*?#/, '').replace(/^\/$/, '');
+  u.blur();
+  nav(v === '/' ? '' : v, 'URL bar edit');
+});
+document.getElementById('admin').addEventListener('change', ev => { S.admin = ev.target.checked; render(); });
+
+/* ---------- scaling ---------- */
+function fit() {
+  const W = document.getElementById('frames').clientWidth, gap = 24;
+  let d = (W - gap - 14) / (1280 + 390 * 800 / 844), p;
+  const maxH = Math.max(420, window.innerHeight - 230);
+  if (d >= 0.4) { d = Math.min(d, 0.75, maxH / 800); p = 800 * d / 844; }
+  else { p = Math.min(1, (W - 6) / 390, maxH / 844); d = (W - 6) / 1280; }
+  for (const [sel, w, h, s] of [['#f-phone', 390, 844, p], ['#f-desk', 1280, 800, d]]) {
+    const f = document.querySelector(sel);
+    f.querySelector('.scaler').style.cssText = `width:${w * s + 6}px;height:${h * s + 6}px`;
+    f.querySelector('.vp').style.transform = `scale(${s})`;
+    f.style.width = (w * s + 6) + 'px';
+  }
+}
+window.addEventListener('resize', fit);
+fit();
+const start = location.hash.replace(/^#/, '');
+if (start && start !== '/') fresh(start, 'deep link (page address)'); else { log('start', 'new document'); render(); }
+window.addEventListener('hashchange', () => { const r = location.hash.replace(/^#/, ''); fresh(r === '/' ? '' : r, 'deep link (page address)'); });
+window.__demo = { S, info, backPlan };
+})();
+</script>
+</body>
+</html>

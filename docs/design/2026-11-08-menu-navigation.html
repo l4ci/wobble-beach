@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#453 Menu and navigation rework: brainstorm</title>
+<style>
+:root{--ink:#1d2340;--sea:#2f8cff;--sky:#cfeaff;--sand:#f4e2b8;--sun:#ffd21f;--p:#ff7a1a;--ok:#35c780;--red:#e5484d;--mut:#6b7090;--bg:#fbf6ea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:8px 0 4px}h2{font-size:21px;margin:36px 0 8px;padding-top:12px;border-top:3px solid var(--ink)}
+h3{font-size:17px;margin:22px 0 6px}
+p,li{max-width:80ch}
+nav.toc a{display:inline-block;margin:2px 10px 2px 0;color:var(--sea)}
+.note{background:#fff;border-left:5px solid var(--sun);padding:8px 12px;border-radius:6px}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;border:2px solid var(--ink);border-radius:10px;background:#fff}
+table{border-collapse:collapse;font-size:13px;min-width:1100px;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid #e6dcc4;text-align:left;vertical-align:top}
+th{background:var(--sand);position:sticky;top:0}
+td code,li code,p code{font-size:12px;background:#f1ead8;padding:1px 4px;border-radius:4px}
+.s{font-weight:700;font-size:11px;padding:1px 6px;border-radius:99px;white-space:nowrap;display:inline-block}
+.stays{background:#dff5e9}.merges{background:#e2ecff}.moves{background:#fff1c9}.goes{background:#ffe0e0}
+.variant{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:12px 14px;margin:18px 0}
+.variant>h3{margin-top:4px}
+.shots{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.shot{display:flex;flex-direction:column;gap:4px}
+.shot b{font-size:12px}
+.pair{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.lvl{border:1px dashed #c8bb98;border-radius:10px;padding:8px}
+.lvl>div.cap{font-size:12px;font-weight:700;margin-bottom:6px}
+.pro,.con{margin:4px 0}
+.tradeoffs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 18px;font-size:14px}
+.tradeoffs div{background:var(--bg);border-radius:8px;padding:6px 10px}
+.tradeoffs b{display:block}
+.rec{background:#e9f7ef;border:2px solid var(--ok);border-radius:12px;padding:10px 14px}
+
+/* ===== wireframe frames ===== */
+.fr{position:relative;overflow:hidden;border:2px solid var(--ink);background:linear-gradient(var(--sky) 0 56%,var(--sand) 56%);font-family:system-ui,sans-serif;color:var(--ink);flex:none}
+.ph{width:195px;height:422px;border-radius:20px}
+.dk{width:400px;height:250px;border-radius:6px}
+.fr .lbl{position:absolute;right:4px;bottom:2px;font-size:7px;color:var(--mut)}
+.fr .fig{position:absolute;width:26px;height:34px;border-radius:13px 13px 6px 6px;background:var(--p);border:2px solid var(--ink)}
+.fr .ball{position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--ink)}
+.fr .logo{position:absolute;font:900 13px/1 Impact,"Arial Black",sans-serif;transform:rotate(-4deg);letter-spacing:.5px;color:var(--sun);-webkit-text-stroke:.6px var(--ink)}
+.fr .play{position:absolute;font:900 30px/1 Impact,"Arial Black",sans-serif;color:var(--sun);-webkit-text-stroke:1px var(--ink);transform:rotate(-4deg)}
+.fr .chips{position:absolute;display:flex;gap:3px;flex-wrap:wrap}
+.fr .chip{font-size:7px;font-weight:700;background:var(--ink);color:#fff;padding:3px 5px;border-radius:2px;transform:skewX(-8deg)}
+.fr .chip.on{background:var(--sea)}
+.fr .pill{position:absolute;font-size:7px;font-weight:700;background:#fff;border:1.5px solid var(--ink);border-radius:99px;padding:3px 8px;box-shadow:0 2px 0 var(--ink)}
+.fr .dock{position:absolute;display:flex;gap:4px}
+.fr .dot{width:20px;height:20px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);box-shadow:0 2px 0 var(--ink);font-size:9px;display:grid;place-items:center;position:relative}
+.fr .dot i{position:absolute;top:-4px;right:-4px;font-style:normal;font-size:6px;font-weight:700;background:var(--red);color:#fff;border-radius:99px;padding:0 3px;border:1px solid var(--ink)}
+.fr .gear{position:absolute;top:6px;right:6px}
+.fr .news{position:absolute;background:rgba(255,255,255,.85);border:1.5px solid var(--ink);border-radius:6px;padding:4px;font-size:6px;line-height:1.3}
+.fr .news b{display:block;font-size:6.5px}
+.fr .news hr{border:0;border-top:1px solid #ddd;margin:2px 0}
+.fr .scrim{position:absolute;inset:0;background:rgba(29,35,64,.4)}
+.fr .card{position:absolute;background:#fff;border:2px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink);padding:6px;font-size:7px}
+.fr .bk{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1.5px solid var(--ink);border-radius:99px;padding:2px 7px;font-size:7px;font-weight:700;box-shadow:0 2px 0 var(--ink);white-space:nowrap}
+.fr .bk.abs{position:absolute}
+.fr .x{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);font-size:8px;font-weight:700}
+.fr .hdr{display:flex;align-items:center;gap:5px;margin-bottom:5px}
+.fr .hdr .t{font-weight:800;font-size:9px;flex:1}
+.fr .crumb{font-size:6px;color:var(--mut);margin-bottom:4px}
+.fr .crumb b{color:var(--ink)}
+.fr .row{height:11px;border-radius:4px;background:#eef1f7;margin:3px 0;font-size:6px;padding:2px 4px}
+.fr .tiles{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.fr .tile{height:30px;border:1.5px solid var(--ink);border-radius:6px;background:#fff7dc;font-size:7px;font-weight:700;display:grid;place-items:center}
+.fr .tile.on{background:#d6e8ff}
+.fr .btn{display:inline-block;background:var(--sea);color:#fff;font-size:7px;font-weight:700;border-radius:99px;padding:3px 9px;border:1.5px solid var(--ink)}
+.fr .btn.w{background:#fff;color:var(--ink)}
+.fr .code{font:800 11px monospace;letter-spacing:2px;text-align:center;background:#fff7dc;border:1.5px dashed var(--ink);border-radius:6px;padding:4px;margin:4px 0}
+.fr .tabbar{position:absolute;display:flex;background:#fff;border-top:2px solid var(--ink)}
+.fr .tabbar.bottom{left:0;right:0;bottom:0;height:40px;justify-content:space-around;align-items:center}
+.fr .tabbar.rail{left:0;top:0;bottom:0;width:56px;flex-direction:column;justify-content:center;gap:6px;border-top:0;border-right:2px solid var(--ink);align-items:center}
+.fr .tb{font-size:6px;font-weight:700;text-align:center;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:1px}
+.fr .tb s{text-decoration:none;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:8px}
+.fr .tb.on{color:var(--ink)}.fr .tb.on s{background:var(--sun);border-color:var(--ink)}
+.fr .sheet{position:absolute;background:#fff;border:2px solid var(--ink);padding:6px;font-size:7px;box-shadow:0 -3px 0 rgba(0,0,0,.08)}
+.fr .sheet.b{left:0;right:0;bottom:0;border-radius:14px 14px 0 0;border-bottom:0}
+.fr .sheet.r{top:0;bottom:0;right:0;border-radius:14px 0 0 14px;border-right:0}
+.fr .grab{width:26px;height:3px;border-radius:2px;background:#bbb;margin:0 auto 5px}
+.fr .peek{opacity:.55}
+.fr .topbar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:6px;padding:0 8px;background:rgba(255,255,255,.92);border-bottom:2px solid var(--ink)}
+.fr .topbar .t{font-weight:800;font-size:9px}
+.graph{max-width:100%;height:auto;background:#fff;border:1px solid #e0d6bd;border-radius:10px}
+.graph text{font:600 11px system-ui,sans-serif;fill:var(--ink)}
+.graph .n rect{fill:#fff7dc;stroke:var(--ink);stroke-width:1.5}
+.graph .n.h rect{fill:var(--sun)}
+.graph .e{stroke:var(--ink);stroke-width:1.5;fill:none;marker-end:url(#arr)}
+.graph .b{stroke:var(--sea);stroke-width:1.5;fill:none;stroke-dasharray:4 3;marker-end:url(#arrb)}
+.graph .d{stroke:var(--p);stroke-width:1.5;fill:none;stroke-dasharray:1 3;stroke-linecap:round;marker-end:url(#arrd)}
+.legend{font-size:12px;display:flex;gap:14px;flex-wrap:wrap;margin:4px 0}
+.legend span::before{content:"";display:inline-block;width:22px;height:0;border-top:2px solid var(--ink);vertical-align:middle;margin-right:5px}
+.legend .lb::before{border-top:2px dashed var(--sea)}.legend .ld::before{border-top:2px dotted var(--p)}
+
+/* swatches */
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.swc{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px}
+.swc h4{margin:0 0 8px}
+.swr{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}
+.swr .k{width:90px;color:var(--mut);font-size:12px;flex:none}
+.bigbk{display:inline-flex;align-items:center;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:99px;padding:6px 14px;font:700 15px Fredoka,system-ui,sans-serif;box-shadow:0 4px 0 var(--ink)}
+.bigx{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid var(--ink);font:700 17px system-ui;box-shadow:0 4px 0 var(--ink)}
+.minicard{border:3px solid var(--ink);border-radius:18px;padding:8px 10px;background:#fff;box-shadow:0 5px 0 var(--ink);font-size:12px;width:100%}
+.minisheet{border:3px solid var(--ink);border-bottom:0;border-radius:18px 18px 0 0;padding:6px 10px;background:#fff;font-size:12px;width:100%}
+.minibar{display:flex;justify-content:space-around;border:3px solid var(--ink);border-radius:12px;padding:5px;background:#fff;font-size:11px;width:100%}
+.minibar span{display:flex;flex-direction:column;align-items:center;color:var(--mut)}.minibar span.on{color:var(--ink);font-weight:700}
+.qs li{margin:10px 0}
+.qs .r{display:block;margin-top:3px;background:#e9f7ef;border-radius:6px;padding:4px 8px;font-size:14px}
+@media (max-width:600px){main{padding:10px}h1{font-size:21px}.dk{transform:scale(.8);transform-origin:top left;margin-right:-80px;margin-bottom:-50px}}
+</style>
+</head>
+<body>
+<main>
+<h1>#453 Menus and navigation paths: brainstorm</h1>
+<p>Design input for the maintainer. Nothing here is built. Facts in section A come from <code>src/ui/screens/</code>, <code>src/ui/router.ts</code>, <code>src/ui/menu-nav.ts</code>, <code>src/app/screen-routes.ts</code>, <code>src/app/url-navigation.ts</code> and <code>src/app/settings-navigation.ts</code> on <code>main</code> at <code>f42d95a2</code> (2026-11-08).</p>
+<nav class="toc"><a href="#decision">Decision</a><a href="#a">A. Inventory</a><a href="#b">B. Variants</a><a href="#c">C. Chrome</a><a href="#d">D. Questions</a></nav>
+
+<!-- ================= Decision ================= -->
+<h2 id="decision">Decision (maintainer, 2026-11-08)</h2>
+<div class="rec">
+<p><b>V1 hub-and-spoke is chosen.</b> V2 and V3 stay below for the record. The full design note with routes, parents and follow-up items is <code>menu-nav-453-design-note.md</code>.</p>
+<ol>
+<li><b>Model.</b> V1 hub-and-spoke. On portrait phones the card becomes a bottom sheet.</li>
+<li><b>Chrome.</b> One white Back pill at the top left on every screen. The bottom "Close" buttons go. The bottom row keeps only primary actions.</li>
+<li><b>Back target.</b> Screen Back goes to the structural parent route. The browser's Back follows history.</li>
+<li><b>Mode select stays.</b> The play path keeps depth 2: home, mode select, setup. <code>/play</code> stays a real route.</li>
+<li><b>Shop and stats.</b> <i>Revised after the demo:</i> no shop tab. The shop merges into the wardrobe: items carry prices and are bought there, and the shop dock icon goes. The wardrobe route is <code>/wardrobe</code>, with <code>/inventory</code> as an alias. A <code>/wardrobe/shop</code> tab is parked for later. Stats stays its own screen.</li>
+<li><b>Credits and admin.</b> Credits move into Settings as an "About" section. Admin stays a gated dock icon.</li>
+</ol>
+<p><b>Later answers (2026-11-08).</b></p>
+<ul>
+<li>Settings, profile and stats return to the screen that opened them. After a deep link they go home.</li>
+<li>The play path moves into cards with the shared header.</li>
+<li>The news overlay uses the top-left Back, with prev/next in the bottom row.</li>
+<li>The credits link on home goes. Credits are reached only through Settings, About.</li>
+<li>Tournament setup keeps a free participant count: an "add participant" slot, no fixed bracket size, and Start needs at least 3 players.</li>
+<li>On home, Wardrobe is a text link of the same kind as PLAY. The quick-mode chips stay visually distinct.</li>
+</ul>
+<p style="font-size:13px">The interactive demo is <code>menu-nav-453-demo.html</code>.</p>
+<p style="font-size:13px">The V1 mockups below show the brainstorm version, which dropped the mode select. With answer 4, the online lobby sits at depth 2 under <code>/play</code> and the room status at depth 3, and every Back says "Back".</p>
+</div>
+
+<!-- ================= A ================= -->
+<h2 id="a">A. Screen inventory (17 screens with <code>group: 'menu'</code>)</h2>
+<div class="note">
+<p><b>What the code shows today.</b></p>
+<ul>
+<li><b>Two back styles.</b> The play flow and the wardrobe use the white top-left <code>.back</code> pill labelled "Back". All <code>.cv</code> cards use a blue primary button at the bottom of <code>.actions</code>, labelled "Close". Settings says "Back" only when opened from pause. The shop says "Back" in the bottom slot.</li>
+<li><b>Two containers.</b> Screens with <code>class="cv"</code> render inside the shared <code>.cardwrap</code> card with dim and blur. The play flow screens float free over the beach scene. Pause and the replay viewer have their own overlay chrome.</li>
+<li><b>Back is hard-wired per screen.</b> Each Back handler calls <code>router.show(...)</code> with a fixed target, or a remembered opener (<code>profileFrom</code>, <code>statsFrom</code>, the settings return target). Esc clicks the Back button from the table in <code>menu-nav.ts</code>.</li>
+<li><b>No Home control below level 1.</b> From the online room status the user needs three Backs to reach the home screen.</li>
+<li><b>URL routes are hash routes.</b> The shop has no route, so its URL falls back to home. Account is no screen anymore: since #475 it is the Konto tab of the profile, and <code>/account</code> is an alias of <code>/profile/account</code>. <code>url-navigation.back(fallback, parent)</code> already supports "go to parent route" for direct entry.</li>
+<li><b>Settings is a transaction.</b> The gear (top right, <code>#app-controls</code>) and the pause menu open it over a screen, a paused match, a result or the tournament, and it returns there.</li>
+</ul>
+</div>
+
+<h3>Table: today and per variant</h3>
+<p>V1 = hub-and-spoke, V2 = tabbed shell, V3 = layered sheets. <span class="s stays">stays</span> <span class="s merges">merges</span> <span class="s moves">moves</span> <span class="s goes">goes</span></p>
+<div class="tbl"><table>
+<thead><tr><th>Screen (id)</th><th>Entry today</th><th>Back target today</th><th>Chrome today</th><th>Route today</th><th>V1 hub (chosen, final)</th><th>V2 tabs</th><th>V3 sheets</th></tr></thead>
+<tbody>
+<tr><td>Main menu <code>m-step1</code></td><td>Boot, every Back chain</td><td>none (Esc does nothing)</td><td>Free stage: logo, PLAY, quick chips, profile pill, dock, credits link, gear</td><td><code>#</code> (empty)</td><td><span class="s stays">stays</span> hub; shop dock icon goes</td><td><span class="s moves">moves</span> root of Play tab</td><td><span class="s stays">stays</span> stage under all sheets</td></tr>
+<tr><td>Mode select <code>m-sub</code></td><td>PLAY</td><td><code>.back</code> top-left: main menu</td><td>Free over scene, <code>.back</code></td><td><code>/play</code></td><td><span class="s stays">stays</span> card, <code>/play</code>, parent home</td><td><span class="s merges">merges</span> into Play tab root</td><td><span class="s stays">stays</span> level-1 sheet</td></tr>
+<tr><td>Match setup <code>m-step2</code></td><td>Mode card or quick chip</td><td><code>.back</code>: mode select, or pause if paused</td><td>Free, <code>.back</code></td><td><code>/play/bot|local|bots</code></td><td><span class="s stays">stays</span> card, parent <code>/play</code></td><td><span class="s moves">moves</span> into Play stack</td><td><span class="s stays">stays</span> level-2 sheet</td></tr>
+<tr><td>Tournament setup <code>m-tour</code></td><td>Tournament card or chip</td><td><code>.back</code>: mode select</td><td>Free, <code>.back</code></td><td><code>/play/tournament</code></td><td><span class="s stays">stays</span> card, parent <code>/play</code></td><td><span class="s moves">moves</span> into Play stack</td><td><span class="s stays">stays</span> level-2 sheet</td></tr>
+<tr><td>Online lobby <code>m-online</code></td><td>Online card or chip</td><td><code>.back</code>: mode select</td><td>Free, <code>.back</code></td><td><code>/play/online</code></td><td><span class="s stays">stays</span> card, parent <code>/play</code></td><td><span class="s moves">moves</span> into Play stack</td><td><span class="s stays">stays</span> level-2 sheet</td></tr>
+<tr><td>Online status <code>m-online-status</code></td><td>Host, Join, Quick</td><td><code>.back</code>: lobby (leaves room)</td><td>Free, <code>.back</code></td><td><code>/play/online/status</code></td><td><span class="s stays">stays</span> card, depth 3, parent <code>/play/online</code></td><td><span class="s moves">moves</span> into Play stack</td><td><span class="s stays">stays</span> level-3 sheet</td></tr>
+<tr><td>Settings <code>m-settings</code></td><td>Gear top-right, pause</td><td>Bottom "Close" (from pause "Back"): opener target</td><td><code>.cv</code> card</td><td><code>/settings</code></td><td><span class="s stays">stays</span> card, absorbs credits as About, Back = opener</td><td><span class="s moves">moves</span> to Settings tab (pause keeps overlay)</td><td><span class="s stays">stays</span> sheet over any opener</td></tr>
+<tr><td>Profile + Konto <code>m-profile</code></td><td>Profile pill, account nudge</td><td>Bottom "Close": opener (home, setup, tournament)</td><td><code>.cv</code> card, tabs</td><td><code>/profile</code>, <code>/profile/account</code>, <code>/account</code></td><td><span class="s stays">stays</span> card, Back = opener</td><td><span class="s moves">moves</span> to Profile tab</td><td><span class="s stays">stays</span> sheet with tabs</td></tr>
+<tr><td>Stats + achievements <code>m-stats</code></td><td>Dock trophy, profile</td><td>Bottom "Close": profile or home</td><td><code>.cv</code> card, tabs</td><td><code>/profile/stats</code>, <code>/profile/achievements</code></td><td><span class="s stays">stays</span> own screen, Back = opener</td><td><span class="s merges">merges</span> into Profile tab</td><td><span class="s merges">merges</span> tabs of profile sheet</td></tr>
+<tr><td>Wardrobe <code>m-inventory</code></td><td>Wardrobe chip, dock</td><td><code>.back</code> top-left: home</td><td><code>.cv</code> sheet beside zoomed scene, docked Buy/No (#452)</td><td><code>/inventory</code></td><td><span class="s stays">stays</span> buy from priced tiles, <code>/wardrobe</code> (alias <code>/inventory</code>)</td><td><span class="s moves">moves</span> to Wardrobe tab</td><td><span class="s stays">stays</span> side sheet, scene visible</td></tr>
+<tr><td>Shop <code>m-shop</code></td><td>Dock (feature-gated)</td><td>Bottom "Back": home</td><td><code>.cv</code> card</td><td><b>none</b> (URL shows home)</td><td><span class="s merges">merges</span> into wardrobe, no tab; dock icon goes</td><td><span class="s merges">merges</span> into Wardrobe tab</td><td><span class="s merges">merges</span> into wardrobe sheet</td></tr>
+<tr><td>Replays <code>m-replays</code></td><td>Dock</td><td>Bottom "Close": home</td><td><code>.cv</code> card</td><td><code>/replays</code></td><td><span class="s stays">stays</span> card</td><td><span class="s moves">moves</span> to Replays tab</td><td><span class="s stays">stays</span> sheet</td></tr>
+<tr><td>Replay viewer <code>m-replay-viewer</code></td><td>Play in replays</td><td>"Back" in bottom control bar: replays</td><td>Control bar over live scene</td><td><code>/replays/view</code></td><td><span class="s stays">stays</span> Back moves top-left</td><td><span class="s stays">stays</span> full screen, no bar</td><td><span class="s stays">stays</span> sheets hide while it plays</td></tr>
+<tr><td>Credits <code>m-credits</code></td><td>Text link bottom-left</td><td>Bottom "Close": home</td><td><code>.cv</code> card</td><td><code>/credits</code></td><td><span class="s moves">moves</span> into Settings "About", <code>/settings/about</code> (alias <code>/credits</code>)</td><td><span class="s moves">moves</span> into Settings tab</td><td><span class="s moves">moves</span> into Settings sheet</td></tr>
+<tr><td>Admin <code>m-admin</code></td><td>Dock (allowed only)</td><td>Bottom "Close": home</td><td><code>.cv</code> card</td><td><code>/admin</code></td><td><span class="s stays">stays</span> card, gated dock icon</td><td><span class="s moves">moves</span> into Settings tab row</td><td><span class="s stays">stays</span> sheet</td></tr>
+<tr><td>Onboarding <code>m-onboard</code></td><td>No profile</td><td>none</td><td><code>.cv</code> card</td><td><code>/onboarding</code></td><td><span class="s stays">stays</span> no Back</td><td><span class="s stays">stays</span> no tab bar</td><td><span class="s stays">stays</span> modal, no dismiss</td></tr>
+<tr><td>Pause <code>m-pause</code></td><td>Esc, menu button in match</td><td>Esc = resume</td><td>Own overlay (<code>.pausebg</code>, <code>.plist</code>)</td><td><code>/match/&lt;mode&gt;/pause</code></td><td colspan="3"><span class="s stays">stays</span> in all variants. In-match screens are out of scope for #453.</td></tr>
+</tbody></table></div>
+<p style="font-size:13px;color:var(--mut)">#449, #450, #451 and #452 are closed and merged. Every variant must keep their results: styled replay delete, the ball on the home scene, the wider wardrobe framing, and Buy/No docked at the bottom with Back top-left. New in all variants: the news overlay from #509 at <code>#/news/&lt;id&gt;</code>. It opens over home and closes back to home.</p>
+
+<!-- ================= B ================= -->
+<h2 id="b">B. Three navigation models</h2>
+<p>Every variant shows the same path: home, then the online lobby, then the online room status. It is the deepest real path today (four levels: home, mode select, lobby, status). Phone frames show 390×844, desktop frames show 1280×800, both scaled down.</p>
+
+<!-- ---------- V1 ---------- -->
+<section class="variant" id="v1">
+<h3>V1 Hub-and-spoke: "Every door opens from the beach" <span class="s stays">chosen</span></h3>
+<p>The home screen is the only hub. Every menu screen is one level below it and opens as the same white card over the dimmed scene. Each card has the white Back pill at its top-left corner, with the title beside it. Back always goes home. The bottom "Close" buttons go. The mode select goes because the quick chips on home already pick the mode. PLAY starts the last used mode setup. The only level-2 screen is the online room status, because it is a state of the lobby. Its Back says "Lobby". Stats and achievements become tabs of the profile card. The shop becomes a tab of the wardrobe.</p>
+<div class="shots">
+ <div class="lvl"><div class="cap">Level 0: home <code>#/</code></div><div class="pair">
+  <div class="fr ph">
+   <div class="dot abs" style="position:absolute;left:8px;top:8px">N<i>2</i></div>
+   <div class="dot gear">⚙</div>
+   <div class="logo" style="left:50px;top:40px;font-size:18px">WOBBLE<br>BEACH</div>
+   <div class="fig" style="left:40px;top:205px"></div><div class="ball" style="left:20px;top:228px"></div>
+   <div class="pill" style="right:12px;top:190px">● Ana · Lv 4</div>
+   <div class="play" style="right:14px;top:212px">PLAY</div>
+   <div class="chips" style="right:10px;top:252px;width:150px;justify-content:flex-end"><span class="chip">vs Bot</span><span class="chip">2 Players</span><span class="chip">Tournament</span><span class="chip">Online</span><span class="chip">Wardrobe</span></div>
+   <div class="dock" style="right:10px;bottom:14px"><span class="dot">👕</span><span class="dot">▶</span><span class="dot">🏆</span></div>
+   <span class="lbl">390×844</span></div>
+  <div class="fr dk">
+   <div class="logo" style="left:18px;top:16px;font-size:20px">WOBBLE BEACH</div>
+   <div class="news" style="left:18px;top:62px;width:120px"><b>v2.4 Ball skins</b>2026-11-06 · New balls in the…<hr><b>Online rooms</b>2026-11-02 · Join by code…<hr><b>Tournament fix</b>2026-10-28 · …</div>
+   <div class="dot gear">⚙</div>
+   <div class="fig" style="left:120px;top:150px"></div><div class="ball" style="left:100px;top:174px"></div>
+   <div class="pill" style="right:30px;top:62px">● Ana · Lv 4</div>
+   <div class="play" style="right:28px;top:84px;font-size:40px">PLAY</div>
+   <div class="chips" style="right:24px;top:132px"><span class="chip">vs Bot</span><span class="chip">2 Players</span><span class="chip">Tournament</span><span class="chip">Online</span><span class="chip">Wardrobe</span></div>
+   <div class="dock" style="right:10px;bottom:10px"><span class="dot">👕</span><span class="dot">▶</span><span class="dot">🏆</span></div>
+   <span class="lbl">1280×800</span></div>
+ </div></div>
+ <div class="lvl"><div class="cap">Level 1: online lobby <code>#/play/online</code></div><div class="pair">
+  <div class="fr ph"><div class="fig" style="left:40px;top:205px"></div><div class="scrim"></div>
+   <div class="card" style="left:8px;right:8px;top:30px;bottom:30px">
+    <div class="hdr"><span class="bk">‹ Back</span><span class="t">Online</span></div>
+    <div class="tiles"><div class="tile on">Quick match</div><div class="tile">Host room</div></div>
+    <div class="row">Room code ______</div><div class="row">Region: auto</div>
+    <div style="margin-top:6px"><span class="btn">Join</span></div></div>
+   <span class="lbl">Back = home</span></div>
+  <div class="fr dk"><div class="fig" style="left:120px;top:150px"></div><div class="scrim"></div>
+   <div class="card" style="left:90px;right:90px;top:18px;bottom:18px">
+    <div class="hdr"><span class="bk">‹ Back</span><span class="t">Online</span></div>
+    <div class="tiles"><div class="tile on">Quick match</div><div class="tile">Host room</div></div>
+    <div class="row">Room code ______</div><div class="row">Region: auto</div>
+    <div style="margin-top:6px"><span class="btn">Join</span></div></div>
+   <span class="lbl">Back = home</span></div>
+ </div></div>
+ <div class="lvl"><div class="cap">Level 2 (the only one): room status <code>#/play/online/room</code></div><div class="pair">
+  <div class="fr ph"><div class="fig" style="left:40px;top:205px"></div><div class="scrim"></div>
+   <div class="card" style="left:8px;right:8px;top:30px;bottom:30px">
+    <div class="hdr"><span class="bk">‹ Lobby</span><span class="t">Room</span></div>
+    <div class="code">K7Q-2M</div><div class="row">● Ana (you)</div><div class="row">○ waiting for opponent…</div>
+    <div style="margin-top:6px"><span class="btn w">Copy link</span></div></div>
+   <span class="lbl">Back = lobby</span></div>
+  <div class="fr dk"><div class="fig" style="left:120px;top:150px"></div><div class="scrim"></div>
+   <div class="card" style="left:90px;right:90px;top:18px;bottom:18px">
+    <div class="hdr"><span class="bk">‹ Lobby</span><span class="t">Room</span></div>
+    <div class="code">K7Q-2M</div><div class="row">● Ana (you)</div><div class="row">○ waiting for opponent…</div>
+    <div style="margin-top:6px"><span class="btn w">Copy link</span></div></div>
+   <span class="lbl">Back = lobby</span></div>
+ </div></div>
+</div>
+<h3>Navigation graph</h3>
+<div class="legend"><span>forward</span><span class="lb">Back / Esc</span><span class="ld">URL deep link</span></div>
+<svg class="graph" viewBox="0 0 640 250" width="640" role="img" aria-label="V1 graph: home connects to every card; Back always returns home; only room status returns to lobby">
+<defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1d2340"/></marker>
+<marker id="arrb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#2f8cff"/></marker>
+<marker id="arrd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#ff7a1a"/></marker></defs>
+<g class="n h"><rect x="270" y="105" width="100" height="34" rx="8"/><text x="320" y="127" text-anchor="middle">Home #/</text></g>
+<g class="n"><rect x="20" y="20" width="96" height="28" rx="6"/><text x="68" y="38" text-anchor="middle">Match setup</text></g>
+<g class="n"><rect x="140" y="20" width="96" height="28" rx="6"/><text x="188" y="38" text-anchor="middle">Tournament</text></g>
+<g class="n"><rect x="270" y="20" width="100" height="28" rx="6"/><text x="320" y="38" text-anchor="middle">Online lobby</text></g>
+<g class="n"><rect x="410" y="20" width="96" height="28" rx="6"/><text x="458" y="38" text-anchor="middle">Wardrobe+Shop</text></g>
+<g class="n"><rect x="526" y="20" width="96" height="28" rx="6"/><text x="574" y="38" text-anchor="middle">Replays</text></g>
+<g class="n"><rect x="20" y="196" width="96" height="28" rx="6"/><text x="68" y="214" text-anchor="middle">Profile+Stats</text></g>
+<g class="n"><rect x="140" y="196" width="96" height="28" rx="6"/><text x="188" y="214" text-anchor="middle">Settings+About</text></g>
+<g class="n"><rect x="410" y="196" width="96" height="28" rx="6"/><text x="458" y="214" text-anchor="middle">News</text></g>
+<g class="n"><rect x="526" y="196" width="96" height="28" rx="6"/><text x="574" y="214" text-anchor="middle">Admin</text></g>
+<g class="n"><rect x="270" y="196" width="100" height="28" rx="6"/><text x="320" y="214" text-anchor="middle">Room status</text></g>
+<path class="e" d="M290 105L80 50"/><path class="e" d="M300 105L195 50"/><path class="e" d="M310 105L310 50"/><path class="e" d="M345 105L450 50"/><path class="e" d="M360 105L565 50"/>
+<path class="e" d="M285 139L90 196"/><path class="e" d="M300 139L200 196"/><path class="e" d="M345 139L450 196"/><path class="e" d="M360 139L560 196"/>
+<path class="b" d="M100 50L295 108"/><path class="b" d="M540 50L370 112"/><path class="b" d="M330 50L330 105"/>
+<path class="e" d="M290 48C220 110 230 170 300 196"/><path class="b" d="M350 196C420 150 400 90 352 50"/>
+<path class="d" d="M600 120L522 120"/><text x="560" y="112" text-anchor="middle" style="fill:#ff7a1a">URL</text>
+<path class="d" d="M600 135L370 205"/>
+</svg>
+<p style="font-size:13px">A deep link opens the card over home. Back from a deep link goes home through the existing <code>back(fallback, parent)</code>. Browser Back still walks history.</p>
+<div class="tradeoffs">
+<div><b>Keyboard</b>Esc is always one step to home. One focus scope. The card traps focus like today.</div>
+<div><b>URL and deep links</b>Flat routes, one parent each. The shop gets <code>/wardrobe/shop</code>. <code>/play</code> becomes an alias of home.</div>
+<div><b>Mobile reach</b>Top-left Back is far from the thumb on a phone. The Esc and edge-swipe paths stay.</div>
+<div><b>#449 to #452, #509</b>#452 already is this pattern. #449 fits in the replays card. #450 and #451 keep the scene. News is one more card.</div>
+<div><b>Migration</b>Low to medium. Unify chrome, remove <code>m-sub</code>, merge stats and shop, add the shop route. Every menu reference image renews.</div>
+<div><b>Risk</b>Removing the mode select moves its explanatory mode cards. The home screen must carry four or five chips.</div>
+</div>
+</section>
+
+<!-- ---------- V2 ---------- -->
+<section class="variant" id="v2">
+<h3>V2 Tabbed shell: "Five rooms with a corridor"</h3>
+<p>A permanent bar holds five tabs: Play, Wardrobe, Profile, Replays, Settings. It sits at the bottom on phones and as a left rail on desktop. Each tab keeps its own stack. A Back pill appears at the top-left only inside a stack, at level 1 or deeper. Tapping the active tab pops its stack to the root. The Play tab root is today's home with PLAY, chips and news. The dock and the profile pill go, because the bar replaces them. The bar hides in a match, in the replay viewer and in onboarding.</p>
+<div class="shots">
+ <div class="lvl"><div class="cap">Level 0: Play tab root <code>#/</code></div><div class="pair">
+  <div class="fr ph">
+   <div class="dot" style="position:absolute;left:8px;top:8px">N<i>2</i></div>
+   <div class="logo" style="left:50px;top:40px;font-size:18px">WOBBLE<br>BEACH</div>
+   <div class="fig" style="left:40px;top:195px"></div>
+   <div class="play" style="right:14px;top:205px">PLAY</div>
+   <div class="chips" style="right:10px;top:245px;width:150px;justify-content:flex-end"><span class="chip">vs Bot</span><span class="chip">2 Players</span><span class="chip">Tournament</span><span class="chip">Online</span></div>
+   <div class="tabbar bottom"><span class="tb on"><s>▶</s>Play</span><span class="tb"><s>👕</s>Wardrobe</span><span class="tb"><s>●</s>Profile</span><span class="tb"><s>⟲</s>Replays</span><span class="tb"><s>⚙</s>Settings</span></div>
+   <span class="lbl" style="bottom:42px">390×844</span></div>
+  <div class="fr dk">
+   <div class="tabbar rail"><span class="tb on"><s>▶</s>Play</span><span class="tb"><s>👕</s>Wardrobe</span><span class="tb"><s>●</s>Profile</span><span class="tb"><s>⟲</s>Replays</span><span class="tb"><s>⚙</s>Settings</span></div>
+   <div class="logo" style="left:72px;top:16px;font-size:20px">WOBBLE BEACH</div>
+   <div class="news" style="left:72px;top:62px;width:115px"><b>v2.4 Ball skins</b>2026-11-06 · New balls…<hr><b>Online rooms</b>2026-11-02 · …<hr><b>Tournament fix</b>…</div>
+   <div class="fig" style="left:150px;top:155px"></div>
+   <div class="play" style="right:28px;top:76px;font-size:40px">PLAY</div>
+   <div class="chips" style="right:24px;top:124px"><span class="chip">vs Bot</span><span class="chip">2 Players</span><span class="chip">Tournament</span><span class="chip">Online</span></div>
+   <span class="lbl">1280×800</span></div>
+ </div></div>
+ <div class="lvl"><div class="cap">Level 1: Play › Online <code>#/play/online</code></div><div class="pair">
+  <div class="fr ph"><div class="fig" style="left:40px;top:195px"></div>
+   <div class="card" style="left:8px;right:8px;top:12px;bottom:50px">
+    <div class="hdr"><span class="bk">‹ Play</span><span class="t">Online</span></div>
+    <div class="tiles"><div class="tile on">Quick match</div><div class="tile">Host room</div></div>
+    <div class="row">Room code ______</div><div class="row">Region: auto</div>
+    <div style="margin-top:6px"><span class="btn">Join</span></div></div>
+   <div class="tabbar bottom"><span class="tb on"><s>▶</s>Play</span><span class="tb"><s>👕</s>Wardrobe</span><span class="tb"><s>●</s>Profile</span><span class="tb"><s>⟲</s>Replays</span><span class="tb"><s>⚙</s>Settings</span></div></div>
+  <div class="fr dk"><div class="tabbar rail"><span class="tb on"><s>▶</s>Play</span><span class="tb"><s>👕</s>Wardrobe</span><span class="tb"><s>●</s>Profile</span><span class="tb"><s>⟲</s>Replays</span><span class="tb"><s>⚙</s>Settings</span></div>
+   <div class="fig" style="left:150px;top:155px"></div>
+   <div class="card" style="left:110px;right:70px;top:18px;bottom:18px">
+    <div class="hdr"><span class="bk">‹ Play</span><span class="t">Online</span></div>
+    <div class="tiles"><div class="tile on">Quick match</div><div class="tile">Host room</div></div>
+    <div class="row">Room code ______</div><div class="row">Region: auto</div>
+    <div style="margin-top:6px"><span class="btn">Join</span></div></div></div>
+ </div></div>
+ <div class="lvl"><div class="cap">Level 2: Play › Online › Room <code>#/play/online/room</code></div><div class="pair">
+  <div class="fr ph"><div class="fig" style="left:40px;top:195px"></div>
+   <div class="card" style="left:8px;right:8px;top:12px;bottom:50px">
+    <div class="hdr"><span class="bk">‹ Online</span><span class="t">Room</span></div>
+    <div class="code">K7Q-2M</div><div class="row">● Ana (you)</div><div class="row">○ waiting…</div>
+    <div style="margin-top:6px"><span class="btn w">Copy link</span></div></div>
+   <div class="tabbar bottom"><span class="tb on"><s>▶</s>Play</span><span class="tb"><s>👕</s>Wardrobe</span><span class="tb"><s>●</s>Profile</span><span class="tb"><s>⟲</s>Replays</span><span class="tb"><s>⚙</s>Settings</span></div></div>
+  <div class="fr dk"><div class="tabbar rail"><span class="tb on"><s>▶</s>Play</span><span class="tb"><s>👕</s>Wardrobe</span><span class="tb"><s>●</s>Profile</span><span class="tb"><s>⟲</s>Replays</span><span class="tb"><s>⚙</s>Settings</span></div>
+   <div class="fig" style="left:150px;top:155px"></div>
+   <div class="card" style="left:110px;right:70px;top:18px;bottom:18px">
+    <div class="hdr"><span class="bk">‹ Online</span><span class="t">Room</span></div>
+    <div class="code">K7Q-2M</div><div class="row">● Ana (you)</div><div class="row">○ waiting…</div>
+    <div style="margin-top:6px"><span class="btn w">Copy link</span></div></div></div>
+ </div></div>
+</div>
+<h3>Navigation graph</h3>
+<div class="legend"><span>forward / tab switch</span><span class="lb">Back / Esc</span><span class="ld">URL deep link</span></div>
+<svg class="graph" viewBox="0 0 640 250" width="640" role="img" aria-label="V2 graph: five tab roots in a row, each with its own stack below; Back pops within a tab">
+<g class="n h"><rect x="10" y="20" width="100" height="30" rx="8"/><text x="60" y="40" text-anchor="middle">Play (home)</text></g>
+<g class="n h"><rect x="140" y="20" width="100" height="30" rx="8"/><text x="190" y="40" text-anchor="middle">Wardrobe</text></g>
+<g class="n h"><rect x="270" y="20" width="100" height="30" rx="8"/><text x="320" y="40" text-anchor="middle">Profile</text></g>
+<g class="n h"><rect x="400" y="20" width="100" height="30" rx="8"/><text x="450" y="40" text-anchor="middle">Replays</text></g>
+<g class="n h"><rect x="530" y="20" width="100" height="30" rx="8"/><text x="580" y="40" text-anchor="middle">Settings</text></g>
+<path class="e" d="M110 35L140 35"/><path class="e" d="M240 35L270 35"/><path class="e" d="M370 35L400 35"/><path class="e" d="M500 35L530 35"/>
+<g class="n"><rect x="10" y="100" width="100" height="26" rx="6"/><text x="60" y="117" text-anchor="middle">Online lobby</text></g>
+<g class="n"><rect x="10" y="170" width="100" height="26" rx="6"/><text x="60" y="187" text-anchor="middle">Room status</text></g>
+<g class="n"><rect x="140" y="100" width="100" height="26" rx="6"/><text x="190" y="117" text-anchor="middle">Shop tab</text></g>
+<g class="n"><rect x="270" y="100" width="100" height="26" rx="6"/><text x="320" y="117" text-anchor="middle">Stats / Ach.</text></g>
+<g class="n"><rect x="270" y="170" width="100" height="26" rx="6"/><text x="320" y="187" text-anchor="middle">Konto</text></g>
+<g class="n"><rect x="400" y="100" width="100" height="26" rx="6"/><text x="450" y="117" text-anchor="middle">Viewer (no bar)</text></g>
+<g class="n"><rect x="530" y="100" width="100" height="26" rx="6"/><text x="580" y="117" text-anchor="middle">About, Admin</text></g>
+<path class="e" d="M45 50L45 100"/><path class="e" d="M45 126L45 170"/><path class="b" d="M75 170L75 126"/><path class="b" d="M75 100L75 50"/>
+<path class="e" d="M190 50L190 100"/><path class="e" d="M305 50L305 100"/><path class="b" d="M335 100L335 50"/><path class="e" d="M305 126L305 170"/>
+<path class="e" d="M435 50L435 100"/><path class="b" d="M465 100L465 50"/><path class="e" d="M580 50L580 100"/>
+<path class="d" d="M170 225L110 190"/><text x="210" y="232" style="fill:#ff7a1a">URL builds tab + stack</text>
+</svg>
+<p style="font-size:13px">A deep link selects the tab and builds its stack from the route segments. Back pops one segment. Tab switches keep each stack, so browser history and screen Back diverge. That needs a rule.</p>
+<div class="tradeoffs">
+<div><b>Keyboard</b>Two focus regions: bar and content. Needs roving focus in the bar and a skip link. Esc pops the stack.</div>
+<div><b>URL and deep links</b>Clean, hierarchical. History across tab switches is the hard part.</div>
+<div><b>Mobile reach</b>Best: the bottom bar is in thumb reach.</div>
+<div><b>#449 to #452, #509</b>The bar covers the bottom of the scene that #450 and #451 frame. #452 docks Buy/No at the bottom, which collides with the bar. News stays on the Play root.</div>
+<div><b>Migration</b>High. New shell, new home layout, new obstacles in <code>menu-scene-layout</code>, camera changes, settings transaction rewritten, all menu references renew.</div>
+<div><b>Risk</b>It reads like an app, not a game. A permanent bar costs space on a 844×390 landscape phone.</div>
+</div>
+</section>
+
+<!-- ---------- V3 ---------- -->
+<section class="variant" id="v3">
+<h3>V3 Layered sheets: "The beach never leaves"</h3>
+<p>Home stays the stage and never dims fully. Every menu opens as a sheet over it: a bottom sheet on phones and a right-side sheet on desktop. A deeper level stacks a new sheet on top, and the one below peeks out. Each sheet has a breadcrumb, a Back pill at the top-left and a close X at the top-right. Back pops one sheet. The X closes the whole stack and goes home. Esc pops one sheet. A swipe down on phones pops one sheet. The wardrobe already behaves like a side sheet and fits without change.</p>
+<div class="shots">
+ <div class="lvl"><div class="cap">Level 0: home stage <code>#/</code></div><div class="pair">
+  <div class="fr ph">
+   <div class="dot" style="position:absolute;left:8px;top:8px">N<i>2</i></div><div class="dot gear">⚙</div>
+   <div class="logo" style="left:50px;top:40px;font-size:18px">WOBBLE<br>BEACH</div>
+   <div class="fig" style="left:40px;top:205px"></div>
+   <div class="pill" style="right:12px;top:190px">● Ana · Lv 4</div>
+   <div class="play" style="right:14px;top:212px">PLAY</div>
+   <div class="chips" style="right:10px;top:252px;width:150px;justify-content:flex-end"><span class="chip">vs Bot</span><span class="chip">2 Players</span><span class="chip">Tournament</span><span class="chip">Online</span><span class="chip">Wardrobe</span></div>
+   <div class="dock" style="right:10px;bottom:14px"><span class="dot">👕</span><span class="dot">▶</span><span class="dot">🏆</span></div>
+   <span class="lbl">390×844</span></div>
+  <div class="fr dk">
+   <div class="logo" style="left:18px;top:16px;font-size:20px">WOBBLE BEACH</div>
+   <div class="news" style="left:18px;top:62px;width:120px"><b>v2.4 Ball skins</b>2026-11-06 · New balls…<hr><b>Online rooms</b>2026-11-02 · …<hr><b>Tournament fix</b>…</div>
+   <div class="dot gear">⚙</div><div class="fig" style="left:120px;top:150px"></div>
+   <div class="pill" style="right:30px;top:62px">● Ana · Lv 4</div>
+   <div class="play" style="right:28px;top:84px;font-size:40px">PLAY</div>
+   <div class="chips" style="right:24px;top:132px"><span class="chip">vs Bot</span><span class="chip">2 Players</span><span class="chip">Tournament</span><span class="chip">Online</span></div>
+   <div class="dock" style="right:10px;bottom:10px"><span class="dot">👕</span><span class="dot">▶</span><span class="dot">🏆</span></div>
+   <span class="lbl">1280×800</span></div>
+ </div></div>
+ <div class="lvl"><div class="cap">Level 1: Online sheet <code>#/play/online</code></div><div class="pair">
+  <div class="fr ph"><div class="logo" style="left:50px;top:40px;font-size:18px">WOBBLE<br>BEACH</div><div class="fig" style="left:40px;top:120px"></div>
+   <div class="sheet b" style="top:170px"><div class="grab"></div>
+    <div class="crumb">Home › <b>Online</b></div>
+    <div class="hdr"><span class="bk">‹ Back</span><span class="t">Online</span><span class="x">✕</span></div>
+    <div class="tiles"><div class="tile on">Quick match</div><div class="tile">Host room</div></div>
+    <div class="row">Room code ______</div><div style="margin-top:6px"><span class="btn">Join</span></div></div></div>
+  <div class="fr dk"><div class="logo" style="left:18px;top:16px;font-size:20px">WOBBLE BEACH</div><div class="fig" style="left:110px;top:130px"></div>
+   <div class="sheet r" style="width:190px">
+    <div class="crumb">Home › <b>Online</b></div>
+    <div class="hdr"><span class="bk">‹ Back</span><span class="t">Online</span><span class="x">✕</span></div>
+    <div class="tiles"><div class="tile on">Quick match</div><div class="tile">Host room</div></div>
+    <div class="row">Room code ______</div><div class="row">Region: auto</div><div style="margin-top:6px"><span class="btn">Join</span></div></div></div>
+ </div></div>
+ <div class="lvl"><div class="cap">Level 2: Room sheet on top <code>#/play/online/room</code></div><div class="pair">
+  <div class="fr ph"><div class="logo" style="left:50px;top:40px;font-size:18px">WOBBLE<br>BEACH</div><div class="fig" style="left:40px;top:120px"></div>
+   <div class="sheet b peek" style="top:170px;left:8px;right:8px"><div class="grab"></div><div class="crumb">Online</div></div>
+   <div class="sheet b" style="top:190px"><div class="grab"></div>
+    <div class="crumb">Home › Online › <b>Room</b></div>
+    <div class="hdr"><span class="bk">‹ Online</span><span class="t">Room</span><span class="x">✕</span></div>
+    <div class="code">K7Q-2M</div><div class="row">● Ana (you)</div><div class="row">○ waiting…</div></div></div>
+  <div class="fr dk"><div class="logo" style="left:18px;top:16px;font-size:20px">WOBBLE BEACH</div><div class="fig" style="left:90px;top:130px"></div>
+   <div class="sheet r peek" style="width:205px"><div class="crumb">Online</div></div>
+   <div class="sheet r" style="width:190px">
+    <div class="crumb">Home › Online › <b>Room</b></div>
+    <div class="hdr"><span class="bk">‹ Online</span><span class="t">Room</span><span class="x">✕</span></div>
+    <div class="code">K7Q-2M</div><div class="row">● Ana (you)</div><div class="row">○ waiting…</div></div></div>
+ </div></div>
+</div>
+<h3>Navigation graph</h3>
+<div class="legend"><span>push sheet</span><span class="lb">Back / Esc / swipe = pop one</span><span class="ld">URL deep link</span></div>
+<svg class="graph" viewBox="0 0 640 220" width="640" role="img" aria-label="V3 graph: stage with a stack of sheets; Back pops one sheet, close X pops all">
+<g class="n h"><rect x="20" y="90" width="110" height="34" rx="8"/><text x="75" y="112" text-anchor="middle">Home stage</text></g>
+<g class="n"><rect x="190" y="90" width="110" height="30" rx="6"/><text x="245" y="110" text-anchor="middle">Sheet 1: Online</text></g>
+<g class="n"><rect x="360" y="90" width="110" height="30" rx="6"/><text x="415" y="110" text-anchor="middle">Sheet 2: Room</text></g>
+<g class="n"><rect x="190" y="20" width="110" height="26" rx="6"/><text x="245" y="37" text-anchor="middle">Profile, Settings…</text></g>
+<g class="n"><rect x="360" y="20" width="110" height="26" rx="6"/><text x="415" y="37" text-anchor="middle">Stats tab, Konto</text></g>
+<path class="e" d="M130 100L190 100"/><path class="e" d="M300 100L360 100"/><path class="b" d="M360 115L300 115"/><path class="b" d="M190 115L130 115"/>
+<path class="e" d="M130 95L190 40"/><path class="e" d="M300 33L360 33"/>
+<path class="b" d="M415 120C415 190 75 190 75 124"/><text x="245" y="180" text-anchor="middle" style="fill:#2f8cff">✕ closes stack</text>
+<path class="d" d="M560 105L470 105"/><text x="575" y="100" style="fill:#ff7a1a">URL</text><text x="520" y="135" text-anchor="middle" style="fill:#ff7a1a;font-size:10px">builds stack per segment</text>
+</svg>
+<p style="font-size:13px">A deep link builds the stack from the route segments. Back pops one sheet. The X goes home.</p>
+<div class="tradeoffs">
+<div><b>Keyboard</b>A focus trap per sheet, restored on pop. Esc pops one layer. Clear, but more code than one card.</div>
+<div><b>URL and deep links</b>Route = stack. Each segment is one sheet. Natural fit for hash routes.</div>
+<div><b>Mobile reach</b>Good: bottom sheets put content in thumb reach. Swipe down is natural. Back stays top-left.</div>
+<div><b>#449 to #452, #509</b>The wardrobe already is a side sheet (#451, #452). The news overlay is one more sheet. #450 keeps the stage visible.</div>
+<div><b>Migration</b>Medium to high. New sheet-stack component, focus and animation per layer, new layout rules for every <code>.cv</code> screen.</div>
+<div><b>Risk</b>Deep stacks can hide where you are. Sheets over a live scene cost frame time on weak phones.</div>
+</div>
+</section>
+
+<div class="rec">
+<b>Brainstorm recommendation (before the decision): V1 hub-and-spoke, with two ideas from V3.</b>
+<p>V1 fixes every inconsistency found in section A at the lowest cost, and it keeps the home screen as the game's face. It matches the pattern the maintainer already chose in #452. Take two ideas from V3. First, the one level-2 screen gets a breadcrumb-style title ("Online › Room"). Second, the card becomes a bottom sheet on portrait phones, so the content sits in thumb reach. The close X is not needed, because Back already goes home. Reject V2: it costs the most, it collides with #451 and #452 at the bottom edge, and a permanent bar makes the game feel like an app.</p>
+<p><b>What would change this:</b> if the maintainer expects more screens per area soon (clubs, friends, leagues), V2's stacks start to pay off. If the mode select's explanatory cards must stay, V1 keeps <code>m-sub</code> and has depth 2 on the play path.</p>
+</div>
+
+<!-- ================= C ================= -->
+<h2 id="c">C. Shared chrome per variant</h2>
+<div class="sw">
+ <div class="swc"><h4>V1 hub-and-spoke</h4>
+  <div class="swr"><span class="k">Back</span><span class="bigbk">‹ Back</span><span style="font-size:12px">Top-left in the card, label "Back". Level 2 names the parent: "‹ Lobby".</span></div>
+  <div class="swr"><span class="k">Title</span><b style="font-size:18px">Online</b><span style="font-size:12px">Right of Back, same row, left-aligned.</span></div>
+  <div class="swr"><span class="k">Container</span><div class="minicard"><b>‹ Back</b> &nbsp;Online<br><span style="color:#888">content scrolls · header sticks</span></div></div>
+  <div class="swr"><span class="k">Bottom</span><span style="font-size:12px">Only primary actions (Start, Join, Buy). No "Close" button.</span></div>
+  <div class="swr"><span class="k">Dock</span><span style="font-size:12px">Home only: wardrobe, replays, trophy. Gear stays top-right.</span></div>
+ </div>
+ <div class="swc"><h4>V2 tabbed shell</h4>
+  <div class="swr"><span class="k">Back</span><span class="bigbk">‹ Play</span><span style="font-size:12px">Top-left, only at level ≥1, label = parent name.</span></div>
+  <div class="swr"><span class="k">Title</span><b style="font-size:18px">Online</b><span style="font-size:12px">Right of Back.</span></div>
+  <div class="swr"><span class="k">Container</span><div class="minicard">Card inside tab content area</div></div>
+  <div class="swr"><span class="k">Bar</span><div class="minibar"><span class="on">▶<br>Play</span><span>👕<br>Wardrobe</span><span>●<br>Profile</span><span>⟲<br>Replays</span><span>⚙<br>Settings</span></div></div>
+  <div class="swr"><span class="k">Dock</span><span style="font-size:12px">Goes. Profile pill goes.</span></div>
+ </div>
+ <div class="swc"><h4>V3 layered sheets</h4>
+  <div class="swr"><span class="k">Back + close</span><span class="bigbk">‹ Back</span><span class="bigx">✕</span></div>
+  <div class="swr"><span class="k">Title</span><span style="font-size:12px;color:#6b7090">Home › Online ›</span><b style="font-size:18px">Room</b></div>
+  <div class="swr"><span class="k">Container</span><div class="minisheet"><div style="width:30px;height:4px;background:#bbb;border-radius:2px;margin:0 auto 4px"></div><b>‹ Back</b> Room <span style="float:right">✕</span></div></div>
+  <div class="swr"><span class="k">Bottom</span><span style="font-size:12px">Primary actions dock at the sheet bottom.</span></div>
+  <div class="swr"><span class="k">Dock</span><span style="font-size:12px">Home only, hidden under an open sheet on phones.</span></div>
+ </div>
+</div>
+
+<!-- ================= D ================= -->
+<h2 id="d">D. Questions put to the maintainer (answered in the Decision section)</h2>
+<ol class="qs">
+<li><b>Which navigation model: hub-and-spoke, tabbed shell or layered sheets?</b><span class="r">Recommended: hub-and-spoke (V1), with a bottom-sheet card on portrait phones.</span></li>
+<li><b>Is there one Back control everywhere, top-left, and do the bottom "Close" buttons go?</b><span class="r">Recommended: yes. One white pill, label "Back", or the parent name at level 2. The bottom row keeps only primary actions.</span></li>
+<li><b>Does screen Back follow the structure (parent route) or the browser history?</b><span class="r">Recommended: structure. Screen Back and Esc go to the parent route. Browser Back keeps walking history. <code>url-navigation.back(fallback, parent)</code> already supports this.</span></li>
+<li><b>Does the mode select screen (<code>/play</code>) go, so the home chips pick the mode and PLAY opens the last used setup?</b><span class="r">Recommended: yes. Keep <code>/play</code> as an alias of home so old links work.</span></li>
+<li><b>Do stats and achievements become profile tabs, and does the gold shop become a wardrobe tab with its own route?</b><span class="r">Recommended: yes to both. Routes stay <code>/profile/stats</code> and <code>/profile/achievements</code>. The shop gets <code>/wardrobe/shop</code>, and <code>/inventory</code> becomes an alias of <code>/wardrobe</code>.</span></li>
+<li><b>Do credits move into Settings as an "About" section, and does admin stay a dock icon?</b><span class="r">Recommended: credits move into Settings, and <code>/credits</code> opens that section. Admin stays a gated dock icon.</span></li>
+</ol>
+<p style="font-size:13px;color:var(--mut)">Follow-up items after approval (for AC-3): unified menu chrome and Back semantics; remove mode select; merge stats into profile; merge shop into wardrobe with route; credits into settings; portrait bottom-sheet card. #509 builds its news overlay on the chosen chrome.</p>
+</main>
+</body>
+</html>
