@@ -1,7 +1,9 @@
-import { ballById, type BallId } from '../data/balls';
+import { BALL_IDS, DEFAULT_BALL, ballById, type BallId } from '../data/balls';
 import { itemById, type ItemSlot } from '../data/items';
 import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
+import type { ColorName } from '../data/colors';
+import { ownedColors } from './colors';
 
 const slotOf = (id: string): ItemSlot | undefined => itemById(id)?.slot;
 
@@ -36,4 +38,19 @@ export function equipBall(p: Pick<Profile, 'inventory'>, id: string): BallId {
   const ball = ballById(id);
   if (!ball || !p.inventory.includes(id)) throw new Error(`not owned: ${id}`);
   return ball.id;
+}
+
+/** Balls the profile owns: bought ones plus the free default. */
+export function ownedBalls(p: Pick<Profile, 'inventory'>): BallId[] {
+  return BALL_IDS.filter(id => id === DEFAULT_BALL || p.inventory.includes(id));
+}
+
+/** Draws a new owned ball or colour for the Random option; avoids the current pick when there is a choice. `rand` is a `[0,1)` source. */
+export function rerollPick(p: Pick<Profile, 'inventory' | 'ball' | 'color'>, kind: 'ball', rand: () => number): BallId;
+export function rerollPick(p: Pick<Profile, 'inventory' | 'ball' | 'color'>, kind: 'color', rand: () => number): ColorName;
+export function rerollPick(p: Pick<Profile, 'inventory' | 'ball' | 'color'>, kind: 'ball' | 'color', rand: () => number): BallId | ColorName {
+  const pool: (BallId | ColorName)[] = kind === 'ball' ? ownedBalls(p) : ownedColors(p as Profile);
+  const current = kind === 'ball' ? p.ball : p.color;
+  const choices = pool.length > 1 ? pool.filter(x => x !== current) : pool;
+  return choices[Math.min(choices.length - 1, Math.floor(rand() * choices.length))];
 }

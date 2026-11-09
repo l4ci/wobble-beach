@@ -7,11 +7,12 @@ import { decodeStats, encodeStats } from './stats-codec';
 import type { SyncDoc } from '../../packages/shared/src/protocol';
 import type { Profile, ProfileStats } from '../config/types';
 
-/** Die einzige Liste synchronisierter Profilfelder. `device` gehört den Geräteeinstellungen; ein künftiges Laufzeitfeld bleibt lokal, bis es hier steht. */
-const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballEquipmentVersion', 'country', 'skin', 'inventory'] as const satisfies readonly (keyof Profile)[];
+/** Die einzige Liste synchronisierter Profilfelder. `device` gehört den Geräteeinstellungen; ein künftiges Laufzeitfeld bleibt lokal, bis es hier steht. Die Random-Flags erscheinen nur, wenn sie gesetzt sind (byte-identisch zu vor der Allow-List). */
+const SYNCED_PROFILE_FIELDS = ['id', 'name', 'color', 'ball', 'ballRandom', 'colorRandom', 'ballEquipmentVersion', 'country', 'skin', 'inventory'] as const satisfies readonly (keyof Profile)[];
+const OPTIONAL_PROFILE_FIELDS: ReadonlySet<string> = new Set(['ballRandom', 'colorRandom']);
 export type SyncedProfile = Pick<Profile, typeof SYNCED_PROFILE_FIELDS[number]>;
 export const projectProfile = (p: Profile): SyncedProfile =>
-  Object.fromEntries(SYNCED_PROFILE_FIELDS.map(k => [k, p[k]])) as SyncedProfile;
+  Object.fromEntries(SYNCED_PROFILE_FIELDS.filter(k => !OPTIONAL_PROFILE_FIELDS.has(k) || p[k]).map(k => [k, p[k]])) as SyncedProfile;
 
 /** Compare versions of the same key. Callers pass validated JSON documents. */
 export function wins(incoming: SyncDoc, stored: SyncDoc): boolean {

@@ -13,7 +13,12 @@ export type SessionOps = Pick<typeof Game, 'newGame' | 'pauseGame' | 'resumeGame
  * A match start pushes a history entry; every other change replaces the current one. Leaving to the main menu
  * is not announced here: it goes through the router, whose `onShow` schedules the URL write.
  */
-export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; navigation(): NavigationSink; game: SessionOps }) {
+export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; navigation(): NavigationSink; game: SessionOps;
+  /** Main-Branch-Verhalten (#577): vor dem Verlassen eines laufenden Matches die nächste Random-Wahl ziehen. */
+  rerollAfterQuit(): void;
+  /** Nach dem Hauptmenü: Menü-Blob in der Farbe der nächsten Wahl zeigen. */
+  afterMainMenu(): void;
+}) {
   const { app, game } = d;
   const announce = (replace = true): void => d.navigation().changed(replace);
   return {
@@ -22,8 +27,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     resumeGame(): void { game.resumeGame(app, d.deps()); announce(); },
     startOrRestart(): void { game.startOrRestart(app, d.deps()); announce(); },
     startMatch(): void { game.startMatch(app, d.deps()); announce(false); },
-    showTournament(): void { game.showTournament(app, d.deps()); announce(); },
-    toMainMenu(): void { game.toMainMenu(app, d.deps()); },
+    showTournament(): void { d.rerollAfterQuit(); game.showTournament(app, d.deps()); announce(); },
+    toMainMenu(): void { d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu(); },
     leaveTournament(): void { game.leaveTournament(app, d.deps()); },
     /** A step outside `game/` (online match opened, link state changed, start screen opened) changed what the URL should say. */
     announce(): void { announce(); },

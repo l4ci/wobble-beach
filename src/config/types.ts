@@ -87,6 +87,10 @@ export interface Profile {
   color: ColorName;
   device: Device;
   ball: BallId;
+  /** Random ball (#577): `ball` stays the concrete current pick; absent until first used, read as off. */
+  ballRandom?: true;
+  /** Random colour (#577): `color` stays the concrete current pick; absent until first used, read as off. */
+  colorRandom?: true;
   ballEquipmentVersion: 2;
   country: string;
   skin: SkinRef;

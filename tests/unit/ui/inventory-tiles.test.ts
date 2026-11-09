@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountInventory, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
@@ -17,6 +17,47 @@ describe('Vorschau', () => {
     expect(tapTarget(t)).toEqual({ kind: 'clear' });
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:rot'))).toEqual({ kind: 'clear' });
     expect(tapTarget(t, t.swatches.find(s => s.id === 'cap:gelb'))).toEqual({ kind: 'locked', id: 'cap:gelb', price: 90 });
+  });
+});
+
+describe('category order', () => {
+  it('lists Color, Ball, Head shape, Hair, Head top, Eyes, Eye line, Mouth, Neck, Body', () => {
+    expect(SLOTS.map(c => c.slot)).toEqual(['color', 'ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body']);
+  });
+});
+
+describe('colorSwatches', () => {
+  afterEach(() => setLang('de'));
+  const sw = (color: string, inventory: string[], colorRandom = false) => colorSwatches(tilesFor('color', { ...prof(bare, inventory), color: color as never, colorRandom }), color as never);
+  it('covers the whole palette in order with one state each', () => {
+    const list = sw('Blau', ['bumps']);
+    expect(list.map(s => s.name)).toEqual(['random', ...COLOR_NAMES]);
+    expect(list.filter(s => s.state === 'worn').map(s => s.name)).toEqual(['Blau']);
+    expect(list.find(s => s.name === 'Rot')!.state).toBe('owned');
+    expect(list.find(s => s.name === 'Pink')).toMatchObject({ state: 'locked', price: 75 });
+  });
+  it('an owned, not worn swatch becomes owned after buying it', () => {
+    expect(sw('Blau', ['bumps', 'color:Pink']).find(s => s.name === 'Pink')!.state).toBe('owned');
+  });
+  it('Random swatch shows the current pick colour, is worn only with the flag and never locked', () => {
+    setLang('en');
+    expect(sw('Blau', ['bumps'])[0]).toMatchObject({ name: 'random', shown: 'Blau', state: 'owned', label: 'Random, owned' });
+    const on = sw('Blau', ['bumps'], true);
+    expect(on[0]).toMatchObject({ state: 'worn', caption: 'Random' });
+    expect(on.filter(s => s.state === 'worn').map(s => s.name)).toEqual(['random']);
+  });
+  it('names the swatch and its state for assistive tech, locked ones with price', () => {
+    setLang('en');
+    const list = sw('Blau', ['bumps']);
+    expect(list.find(s => s.name === 'Rot')!.label).toBe('Red, owned');
+    expect(list.find(s => s.name === 'Blau')!.label).toBe('Blue, worn');
+    expect(list.find(s => s.name === 'Pink')!.label).toBe('Pink, locked, 75 gold');
+  });
+  it('caption shows name, and price only for locked swatches', () => {
+    setLang('en');
+    const list = sw('Blau', ['bumps']);
+    expect(list.find(s => s.name === 'Rot')!.caption).toBe('Red');
+    expect(list.find(s => s.name === 'Pink')!.caption).toBe('Pink · 🔒 75 gold');
   });
 });
 
@@ -95,7 +136,7 @@ describe('ball inventory', () => {
     const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
     const before = structuredClone(p);
     const balls = tilesFor('ball', p);
-    expect(balls).toHaveLength(15);
+    expect(balls).toHaveLength(16);
     const white = balls.find(t => t.id === 'ball:white')!;
     expect(white).toMatchObject({ owned: true, worn: true, price: 125 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
@@ -117,8 +158,8 @@ describe('colour', () => {
 
   it('lists all 21 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
     const tiles = tilesFor('color', { ...prof(bare, owned), color: 'Gold' });
-    expect(tiles.map(t => t.part)).toEqual(COLOR_NAMES);
-    expect(tiles).toHaveLength(21);
+    expect(tiles.map(t => t.part)).toEqual(['random', ...COLOR_NAMES]);
+    expect(tiles).toHaveLength(22);
     expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
     expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });
@@ -127,7 +168,7 @@ describe('colour', () => {
   function mount(state: { color: string; inventory: string[] }) {
     const node = () => {
       const own = new Map<string, (event: unknown) => void>();
-      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {},
+      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
         addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
         contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
     };
@@ -168,5 +209,22 @@ describe('colour', () => {
     expect(m.screen.previewColor).toBe('Pink');
     m.no();
     expect(m.screen.previewColor).toBeNull();
+  });
+});
+
+describe('Random tile (#577)', () => {
+  const p = { ...prof(bare, ['bumps', 'ball:white']), ball: 'ball:white' as const, color: 'Blau' as const };
+  it.each(['ball', 'color'] as const)('%s grid starts with an owned, free Random tile worn only with the flag', slot => {
+    const off = tilesFor(slot, p);
+    expect(off[0]).toMatchObject({ part: 'random', owned: true, price: 0, worn: false });
+    expect(off.filter(x => x.worn)).toHaveLength(1);
+    const on = tilesFor(slot, { ...p, ballRandom: true, colorRandom: true });
+    expect(on[0]).toMatchObject({ part: 'random', worn: true });
+    expect(on.filter(x => x.worn).map(x => x.part)).toEqual(['random']);
+  });
+  it('tapping Random equips it, also while worn (reroll)', () => {
+    const [random] = tilesFor('ball', { ...p, ballRandom: true });
+    expect(tapTarget(random)).toEqual({ kind: 'random', slot: 'ball' });
+    expect(tapTarget(tilesFor('color', p)[0])).toEqual({ kind: 'random', slot: 'color' });
   });
 });

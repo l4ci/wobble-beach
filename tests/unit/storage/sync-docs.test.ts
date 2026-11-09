@@ -17,6 +17,14 @@ describe('projectProfile', () => {
     const projected = projectProfile({ ...profile, runtimeOnly: 1 } as Profile);
     expect(JSON.stringify(projected)).toBe(JSON.stringify(identity));
   });
+  it('pins the exact JSON: Random flags sit after ball/color and appear only when true', () => {
+    const base = '"id":"p","name":"Player","color":"Orange","ball":"ball:white"';
+    const rest = '"ballEquipmentVersion":2,"country":"DE","skin":{"id":"plain","parts":["cap"]},"inventory":' + JSON.stringify(profile.inventory);
+    expect(JSON.stringify(projectProfile(profile))).toBe(`{${base},${rest}}`);
+    expect(JSON.stringify(projectProfile({ ...profile, ballRandom: false, colorRandom: false } as unknown as Profile))).toBe(`{${base},${rest}}`);
+    expect(JSON.stringify(projectProfile({ ...profile, ballRandom: true, colorRandom: true }))).toBe(`{${base},"ballRandom":true,"colorRandom":true,${rest}}`);
+    expect(JSON.stringify(projectProfile({ ...profile, colorRandom: true }))).toBe(`{${base},"colorRandom":true,${rest}}`);
+  });
 });
 const doc = (body: unknown, key: DocKey = 'profile:p', updatedAt = 10): SyncDoc => ({ key, body, updatedAt });
 

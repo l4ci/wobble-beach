@@ -6,7 +6,7 @@ import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type ItemSlot,
 import { COLORS, COLOR_NAMES, FREE_COLORS, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
 import { buyStatus } from '../../profile/shop';
-import type { SkinRef } from '../../config/types';
+import type { Profile, SkinRef } from '../../config/types';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, esc, replay } from '../dom';
 import { itemLabel, shopButton, variantName } from './shop';
@@ -30,7 +30,9 @@ export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', prim
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
 export type InventoryCategory = ItemSlot | 'ball' | 'color';
-const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
+export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
+  { slot: 'color', ic: '🎨' },
+  { slot: 'ball', ic: '🏐' },
   { slot: 'headShape', ic: '🥚' },
   { slot: 'hair', ic: '💇' },
   { slot: 'head-top', ic: '🧢' },
@@ -39,8 +41,6 @@ const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'mouth', ic: '👄' },
   { slot: 'neck', ic: '🌺' },
   { slot: 'body', ic: '🥋' },
-  { slot: 'ball', ic: '🏐' },
-  { slot: 'color', ic: '🎨' },
 ];
 
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
@@ -53,23 +53,29 @@ function partLabel(part: string): string {
 /** Farbe des Basis-Punkts: die Standardfarbe, die das Teil ohne Variante zeichnet. */
 const BASE_DOT: Record<string, string> = { lipstick: '#d6213f', biggrin: '#d6213f', spacesuit: '#f1f3f7', jumpsuit: '#f6f4ee', roundeyes: '#d9a400', cateyes: '#d9a400', buttoneyes: '#d9a400', sleepyeyes: '#d9a400', cyclops: '#d9a400', sunglasses: '#1b1b22', nerdglasses: '#1b1b22', monocle: '#d9a400', cap: '#2f8cff', headband: '#ff3b6b', napoleon: '#2a2d3a', crown: '#ffc83d', pirate: '#26262e', bikehelmet: '#3ddc84', soldierhelmet: '#6b7a2a', wizard: '#5b3fd0', lei: '#ff9f43', goldchain: '#f4c64e', piratebelt: '#d63a3a', leatherbelt: '#c58b4a', vampirecape: '#6e2449', overalls: '#397ba8', tutu: '#f4a3ca', shorthair: HAIR_BASE.fill, sidepart: HAIR_BASE.fill, curls: HAIR_BASE.fill, mohawk: HAIR_BASE.fill, longhair: HAIR_BASE.fill, bun: HAIR_BASE.fill, pompadour: HAIR_BASE.fill, walrus: HAIR_BASE.fill, handlebar: HAIR_BASE.fill, pencil: HAIR_BASE.fill, chevron: HAIR_BASE.fill, fumanchu: HAIR_BASE.fill, scarf: '#d9475f', bandana: '#2f8cff' };
 
+/** Part id of the Random tile in the ball and colour grids. */
+const RANDOM_PART = 'random';
+
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number }
 /** Eine Kachel = ein Teil (nicht ein Item); `id` ist das Basis-Item, `swatches` die Farbpunkte (Basis zuerst, leer ohne Varianten). */
 export interface Tile { part: string; slot: InventoryCategory; id: string; name: string; owned: boolean; worn: boolean; price: number; swatches: Swatch[] }
 /** `clear`: Tipp auf das, was gerade nur probeweise getragen wird (nicht besessen, aber „an“). */
-export type TapTarget = { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number } | { kind: 'clear' };
+export type TapTarget = { kind: 'random'; slot: 'ball' | 'color' } | { kind: 'equip'; id: string } | { kind: 'unequip'; slot: ItemSlot } | { kind: 'locked'; id: string; price: number } | { kind: 'clear' };
 
 /** Kacheln eines Slots in `ITEMS`-Reihenfolge. Besessen = irgendein Item des Teils im Inventar; „an“ = ein Item des Teils getragen. */
-export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName }): Tile[] {
-  if (slot === 'ball') return BALL_ITEMS.map(ball => ({
+export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory: readonly string[]; ball?: BallId; color?: ColorName; ballRandom?: boolean; colorRandom?: boolean }): Tile[] {
+  /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
+  const random = (kind: 'ball' | 'color', worn: boolean | undefined): Tile =>
+    ({ part: RANDOM_PART, slot: kind, id: RANDOM_PART, name: t('screens.common.random'), price: 0, swatches: [], owned: true, worn: !!worn });
+  if (slot === 'ball') return [random('ball', p.ballRandom), ...BALL_ITEMS.map(ball => ({
     part: ball.id, slot, id: ball.id, name: itemLabel(ball.id), price: ball.price, swatches: [],
-    owned: p.inventory.includes(ball.id), worn: ball.id === (p.ball ?? DEFAULT_BALL),
-  }));
-  if (slot === 'color') return COLOR_NAMES.map(name => {
+    owned: p.inventory.includes(ball.id), worn: !p.ballRandom && ball.id === (p.ball ?? DEFAULT_BALL),
+  }))];
+  if (slot === 'color') return [random('color', p.colorRandom), ...COLOR_NAMES.map(name => {
     const id = colorItemId(name);
     return { part: name, slot, id, name: colorLabel(name), price: cosmeticById(id)!.price, swatches: [],
-      owned: FREE_COLORS.includes(name) || p.inventory.includes(id), worn: name === p.color };
-  });
+      owned: FREE_COLORS.includes(name) || p.inventory.includes(id), worn: !p.colorRandom && name === p.color };
+  })];
   const worn = equippedIn(p.skin, slot);
   const parts = [...new Set(ITEMS.filter(i => i.slot === slot).map(i => i.part))];
   return parts.map(part => {
@@ -84,13 +90,34 @@ export function tilesFor(slot: InventoryCategory, p: { skin: SkinRef; inventory:
   });
 }
 
+export type SwatchState = 'worn' | 'owned' | 'locked';
+/** Eine Farbkachel im kompakten Raster: Zustand auf einen Blick, Name und Preis nur im Fokus-Text. */
+export interface ColorSwatch { name: ColorName | typeof RANDOM_PART; shown: ColorName; state: SwatchState; price: number; label: string; caption: string }
+
+/** Modell des Farb-Rasters aus den Farb-Kacheln: Getragen vor Besessen vor Gesperrt; `label` ist der Zugriffsname, `caption` der Text bei Fokus. */
+export function colorSwatches(tiles: readonly Tile[], current: ColorName = 'Orange'): ColorSwatch[] {
+  return tiles.map(tile => {
+    const name = tile.part as ColorName | typeof RANDOM_PART, state: SwatchState = tile.worn ? 'worn' : tile.owned ? 'owned' : 'locked';
+    const price = t('screens.common.gold', { n: tile.price }), stateText = t(`screens.inv.state.${state}` as TextKey);
+    return {
+      name, shown: name === RANDOM_PART ? current : name, state, price: tile.price,
+      label: state === 'locked' ? `${tile.name}, ${stateText}, ${price}` : `${tile.name}, ${stateText}`,
+      caption: state === 'locked' ? `${tile.name} · 🔒 ${price}` : tile.name,
+    };
+  });
+}
+
 /** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
+  if (t.part === RANDOM_PART && (t.slot === 'ball' || t.slot === 'color')) return { kind: 'random', slot: t.slot };
   if (s) return s.owned ? { kind: 'equip', id: s.id } : s.on ? { kind: 'clear' } : { kind: 'locked', id: s.id, price: s.price };
   if (!t.owned) return t.worn ? { kind: 'clear' } : { kind: 'locked', id: t.id, price: t.price };
   if (t.worn) return t.slot === 'headShape' || t.slot === 'ball' || t.slot === 'color' ? { kind: 'equip', id: t.id } : { kind: 'unequip', slot: t.slot };
   return { kind: 'equip', id: t.swatches.find(x => x.owned)?.id ?? t.id };   // Basis steht in der Liste vorn, sonst die erste besessene Variante
 }
+
+/** Tile input from the profile: the concrete current pick plus the Random flags. */
+const tileInput = (p: Profile, skin: SkinRef) => ({ skin, inventory: p.inventory, ball: p.ball, color: p.color, ballRandom: p.ballRandom, colorRandom: p.colorRandom });
 
 export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
@@ -98,7 +125,7 @@ export interface InventoryHandle extends ScreenHandle { show(): void; readonly p
 export interface InventoryPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
-  profileActions: Pick<ProfileActions, 'equip' | 'preview' | 'clearPreview' | 'unequip'>;
+  profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
   query: Pick<SessionQuery, 'blobColor'>;
   session: SessionView;
 }
@@ -114,15 +141,22 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const previewSkin = (skin: SkinRef): SkinRef => preview && !ballById(preview) && !colorOfItem(preview) ? withItem(skin, preview) : skin;
   function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.wardrobe'); }
   const variantLabel = (id: string): string => { const v = id.split(':')[1]; return v ? variantName(v) : t('screens.inv.default'); };
+  function swatchHtml(sw: ColorSwatch): string {
+    return `<button class="inv-main inv-swatch ${sw.state}" data-part="${esc(sw.name)}" data-caption="${esc(sw.caption)}" aria-pressed="${sw.state === 'worn'}" aria-label="${esc(sw.label)}">` +
+      `<span class="inv-color" style="background:${COLORS[sw.shown][0]}"></span>${sw.name === RANDOM_PART ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : ''}${sw.state === 'locked' ? '<span class="inv-lock" aria-hidden="true">🔒</span>' : ''}</button>`;
+  }
+  const swatchCaption = (text: string): string => `<div class="inv-caption" id="inv-caption" aria-hidden="true">${esc(text)}</div>`;
   function tileHtml(tile: Tile): string {
     const dots = tile.swatches.map(w => {
       const bg = w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge = w.tint?.edge ?? '#143f85';
       return `<button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}"></button>`;
     }).join('');
     const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
-    const ball = ballById(tile.id);
-    const color = colorOfItem(tile.id);
-    const thumbHtml = color ? `<span class="inv-color" style="background:${COLORS[color][0]}"></span>` : ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`;
+    const isRandom = tile.part === RANDOM_PART;
+    const ball = isRandom && tile.slot === 'ball' ? ballById(s.profile?.ball ?? DEFAULT_BALL) : ballById(tile.id);
+    const color = isRandom && tile.slot === 'color' ? s.profile?.color : colorOfItem(tile.id);
+    const dice = isRandom ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : '';
+    const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${COLORS[color][0]}"></span>` : ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
     return `<div class="inv-tile${tile.worn ? ' on' : ''}${tile.owned ? '' : ' locked'}">` +
       `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
       `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
@@ -158,7 +192,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     cats.scrollLeft = scrollLeft;
     const none = cat === 'headShape' || cat === 'ball' || cat === 'color' ? '' :
       `<div class="inv-tile${equippedIn(skin, cat) === null ? ' on' : ''}"><button class="inv-main" data-none="${cat}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b></button></div>`;
-    $('inv-grid').innerHTML = none + tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball, color: p.color }).map(tileHtml).join('');
+    const tiles = tilesFor(cat, tileInput(p, skin));
+    $('inv-grid').classList.toggle('inv-swatches', cat === 'color');
+    if (cat === 'color') {
+      const swatches = colorSwatches(tiles, p.color), selected = (preview ? colorOfItem(preview) : null) ?? (p.colorRandom ? RANDOM_PART : p.color);
+      $('inv-grid').innerHTML = swatchCaption(swatches.find(w => w.name === selected)?.caption ?? '') + swatches.map(swatchHtml).join('');
+    } else $('inv-grid').innerHTML = none + tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
@@ -181,16 +220,24 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
+  /** Hover, Fokus und Tipp zeigen Name (und Preis) der Farbe in der Zeile über dem Raster. */
+  const showCaption = (e: Event): void => {
+    const sw = (e.target as HTMLElement).closest<HTMLElement>('.inv-swatch'), cap = document.getElementById('inv-caption');
+    if (sw && cap) cap.textContent = sw.dataset.caption ?? '';
+  };
+  $('inv-grid').addEventListener('mouseover', showCaption);
+  $('inv-grid').addEventListener('focusin', showCaption);
   $('inv-grid').addEventListener('click', e => {
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
     if (b.dataset.none) { dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
     else {
       const skin = previewSkin(p.skin);
-      const tile = tilesFor(cat, { skin, inventory: p.inventory, ball: p.ball, color: p.color }).find(t => t.part === b.dataset.part); if (!tile) return;
+      const tile = tilesFor(cat, tileInput(p, skin)).find(t => t.part === b.dataset.part); if (!tile) return;
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
       const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
-      if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
+      if (t.kind === 'random') { dropPreview(); ctx.profileActions.equipRandom(t.slot); }
+      else if (t.kind === 'locked') { previewOrigin = tileFocus(b); preview = t.id; if (!colorOfItem(t.id)) ctx.profileActions.preview(t.id); }
       else {
         dropPreview();
         if (t.kind === 'equip') ctx.profileActions.equip(t.id);

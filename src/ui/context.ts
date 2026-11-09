@@ -149,6 +149,8 @@ export interface UiActions {
 
 /** Profil-Operationen (bereitgestellt von app/profile-service.ts): ändern, anlegen, wechseln, ausrüsten; speichern und wenden die Folgen an. */
 export interface ProfileActions {
+  /** Wardrobe Random tile (#577): equips Random for the ball or colour; while worn it rerolls the pick. */
+  equipRandom(kind: 'ball' | 'color'): void;
   /** Profilfeld des aktiven Profils ändern: speichert und wendet die Folgen an. */
   setName(name: string): void;
   setColor(color: Profile['color']): void;

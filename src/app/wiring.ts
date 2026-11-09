@@ -1,3 +1,4 @@
+import type { Side } from '../sim/types';
 import { createMenuSceneLayout } from './menu-scene-layout';
 import { fetchIceServers } from './ice-config';
 import { bindReplayLinks } from './replay-links';
@@ -31,6 +32,7 @@ import { onlineMatch } from '../game/online-match';
 import type { SessionDeps } from '../game/session';
 import type { EffectSinks } from '../game/effects-bridge';
 import { mathRng } from '../sim/rng';
+import { createGameOverHandler } from './match-end';
 import { spawnParticles as fxSpawnParticles, sandSpray as fxSandSpray } from '../fx/particles';
 import { burstConfetti as fxBurstConfetti } from '../fx/confetti';
 import { reactToLanding, spawnGimmick } from '../fx/gimmicks';
@@ -94,7 +96,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin,
+  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks,
 } from './profile-service';
 import { createFrame } from './frame';
 import { activeSeasons, type SeasonId } from '../data/seasons';
@@ -157,7 +159,13 @@ export function wire(): Wired {
   // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
   const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
   const navigation = navigationSlot.ref;
-  const session = createSessionFacade({ app, deps: () => deps, navigation: () => navigation, game: G });
+  const session = createSessionFacade({
+    app, deps: () => deps, navigation: () => navigation, game: G,
+    /** A match that ends by quitting (not by game over, which already drew the next pick) used the profile's Random pick: draw the next one before the menu or bracket shows it (#577). Phases that never ran a match are listed; a new phase rerolls. */
+    rerollAfterQuit: () => { if (S.mode !== 'bots' && !['menu', 'tourney', 'over'].includes(match.phase)) rerollRandomPicks(); },
+    // A pick drawn at game over left the menu blob in the finished match's colour: show the pick the next match uses.
+    afterMainMenu: () => { if (S.profile?.colorRandom && profileAt(0) === S.profile) { applyProfileToPlayer1(); applyColors(false); } },
+  });
   const { newGame, pauseGame, resumeGame, startOrRestart, startMatch, toMainMenu, showTournament, leaveTournament } = session;
   const debug = createDebugSession(location.search);
   const botRng = createFxRng(debug.botSeed);
@@ -177,6 +185,8 @@ export function wire(): Wired {
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: showControlHint,
   };
+  // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
+  const finishGame = (winner: Side): void => { if (S.mode === 'online') onlineService?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); };
   // Seiteneffekte eines Sim-Ticks (Logik: game/effects-bridge.ts); `hud` ist dasselbe Objekt, das der Renderer liest
   const sinks: EffectSinks = {
     hud, faces: S.faces, mode: () => S.mode, rand: () => fxRng.next(), blobColor: i => blobs[i].color, nameOf,
@@ -187,8 +197,7 @@ export function wire(): Wired {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
-    // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
-    onGameOver: winner => { if (S.mode === 'online') onlineService?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
+    onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock }),
     onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
@@ -253,7 +262,8 @@ export function wire(): Wired {
   };
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
-  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret });
+  const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret,
+    menuBallAt: () => match.phase === 'menu' && router.visible() === 'm-step1' ? menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
   const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
@@ -428,6 +438,7 @@ export function wire(): Wired {
     tiltPermission: state => { if (state === 'granted') app.ui.tiltDenied = false; createTiltPermissionHandler(tiltDenied)(state); },
     sceneClick: scene.sceneClick,
     sceneFxAt: scene.sceneFxAt,
+    menuSceneClick: scene.menuSceneClick,
   });
   const settingsUi = createSettingsUi({
     app, router, menu, menuEl, menuButton: menuBtn, settings: settingsScreen, mainMenu,
