@@ -412,7 +412,7 @@ export const SCENARIOS: Scenario[] = [
       await tick(page, 2);
     },
   },
-  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item'); await tick(page, 2); } },
+  { name: 'news-overlay', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => { await click(page, '.news-item[data-news-id="hello-world"]'); await tick(page, 2); } },
   {
     name: 'inventory-balls',
     preset: 'playerDonut',
