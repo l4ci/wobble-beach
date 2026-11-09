@@ -1,4 +1,5 @@
-import type { OnlineFailure, OnlineView, UiContext } from '../context';
+import type { OnlineFailure, OnlineView } from '../../config/online-view';
+import type { UiContext } from '../context';
 import type { ScreenDef } from '../router';
 import { getLang, t } from '../../i18n';
 import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';

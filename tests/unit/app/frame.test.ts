@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('../../../src/app/host', () => ({ CLOUDS: [], GLITTER: [], sandTex: {}, nameOf: (i: number) => ['A', 'B'][i] }));
 import { createFrame } from '../../../src/app/frame';
 import { createAppState } from '../../../src/game/state';
-import { startOnline } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { seededRng } from '../../../src/sim/rng';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -172,7 +172,7 @@ it('draws the online preview world and the confirmed score through the real rend
   vi.stubGlobal('Path2D', class { ellipse() {} });
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
   const channel = handChannel();
-  startOnline(app, { side: 0, channel, build: 'test', result: {
+  onlineMatch(app).start({ side: 0, channel, build: 'test', result: {
     seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
     cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null }],
   } });
@@ -296,7 +296,7 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
   frame.draw();
   return texts;
 }
-const onlineWithMeta = (app: ReturnType<typeof createAppState>) => startOnline(app, { side: 0, channel: handChannel(), build: 'test', result: {
+const onlineWithMeta = (app: ReturnType<typeof createAppState>) => onlineMatch(app).start({ side: 0, channel: handChannel(), build: 'test', result: {
   seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:earth', country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:swirl', country: 'FR', level: 9 }],
 } });

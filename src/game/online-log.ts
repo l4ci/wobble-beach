@@ -6,7 +6,7 @@ import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { Cosmetics } from '../net/protocol';
 import { COLORS } from '../data/colors';
-import { onlineColors } from './online';
+import { onlineColors } from './online-match';
 import { ReplayRecorder } from './replay-recorder';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { MatchState, Side } from '../sim/types';

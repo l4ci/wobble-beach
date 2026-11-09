@@ -61,7 +61,7 @@ async function mountStatus(fixture: Parameters<LibraryCase['mount']>[0], options
   svc.setRender(() => handle.render());
   setCurrent({ ...svc, render: () => handle.render() });
 }
-const statusSources = [src('online-status.ts', 'mountOnlineStatus / statusModel', '#m-online-status'), { file: 'src/ui/context.ts', symbol: 'OnlineConnPhase / OnlineFailure' }];
+const statusSources = [src('online-status.ts', 'mountOnlineStatus / statusModel', '#m-online-status'), { file: 'src/config/online-view.ts', symbol: 'OnlineConnPhase / OnlineFailure' }];
 const status = (id: string, title: string, description: string, states: string[], expectations: StateExpectation[], options: ServiceOptions = {}): LibraryCase => ({
   id, title, group: 'Screens', description: `${description} ${NOTE}`, sources: statusSources, owners: ['m-online-status'], states, expectations, obligations,
   capabilities: 'Real online-status factory; the room link is built from the frame origin; share and clipboard are denied by the frame.', mount: fixture => mountStatus(fixture, options),

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
-import { leaveOnline, linkLost, linkRestored, onlineColors, onlineProfileAt, startOnline } from '../../../src/game/online';
+import { onlineMatch, onlineColors, onlineProfileAt } from '../../../src/game/online-match';
 import { bothNamed, gameOver, matchConfig, nameOf, pauseGame, resumeGame, tickGame, twoHumans, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -34,7 +34,7 @@ function peer(side: Side, link: FakeLink, hs = result(), script: (tick: number) 
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
   } as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(99), controls: () => [script(hold.tick++), IDLE], updateDecor() {}, sinks };
-  startOnline(app, { result: hs, side, channel: link.ends[side], build: 'b' });
+  onlineMatch(app).start({ result: hs, side, channel: link.ends[side], build: 'b' });
   return { app, deps, recorded, frames: () => hold.frame, hold };
 }
 
@@ -64,18 +64,18 @@ describe('display metadata after startOnline (#283)', () => {
     const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
     app.session.profile = { id: 'me', name: 'Me', color: 'Orange', device: 'auto', ball: 'ball:logo', ballEquipmentVersion: 2, country: 'US', skin: { id: 'bumps', parts: [] }, inventory: ['bumps'] };
     app.session.stats = { me: { ...app.session.stats['me'], xp: 99999 } as never };
-    startOnline(app, { result: hs(), side: 1, channel: link.ends[1], build: 'b' });
+    onlineMatch(app).start({ result: hs(), side: 1, channel: link.ends[1], build: 'b' });
     expect(app.session.playerLevels).toEqual([4, 9]);
     expect(app.session.playerCountries).toEqual(['DE', 'FR']);
   });
   it('a new match with swapped roles follows the new host/guest order', () => {
     const link = fakeLink({ seed: 3 });
     const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
-    startOnline(app, { result: hs(), side: 0, channel: link.ends[0], build: 'b' });
+    onlineMatch(app).start({ result: hs(), side: 0, channel: link.ends[0], build: 'b' });
     expect([app.session.playerLevels, app.session.playerCountries]).toEqual([[4, 9], ['DE', 'FR']]);
     const swapped = result({ cosmetics: [meta(cos('Gus', 'Blau'), 'FR', 9), meta(cos('Hanna', 'Orange'), 'DE', 4)] });
     const link2 = fakeLink({ seed: 4 });
-    startOnline(app, { result: swapped, side: 1, channel: link2.ends[1], build: 'b' });
+    onlineMatch(app).start({ result: swapped, side: 1, channel: link2.ends[1], build: 'b' });
     expect([app.session.playerLevels, app.session.playerCountries]).toEqual([[9, 4], ['FR', 'DE']]);
   });
 });
@@ -97,17 +97,17 @@ describe('online match from a handshake (AC-1, AC-2)', () => {
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
     resumeGame(peers[0].app, { closeMenu() {} });
     play(link, peers, ps => ps.every(p => p.app.session.online.phase === 'playing'));
-    for (const p of peers) linkLost(p.app);
+    for (const p of peers) onlineMatch(p.app).linkLost();
     expect(peers.map(p => p.app.session.online.phase)).toEqual(['reconnecting', 'reconnecting']);
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
     const restored = fakeLink({ seed: 17 });
-    for (const side of [0, 1] as const) linkRestored(peers[side].app, restored.ends[side]);
+    for (const side of [0, 1] as const) onlineMatch(peers[side].app).linkRestored(restored.ends[side]);
     play(restored, peers, ps => ps.every(p => p.app.session.online.phase === 'playing'));
     expect(peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([1, 1]);
     expect(balls()).toEqual([['ball:earth', 'ball:swirl'], ['ball:earth', 'ball:swirl']]);
     const rematch = fakeLink({ seed: 18 });
-    for (const side of [0, 1] as const) startOnline(peers[side].app, { result: { ...hs, seed: 999 }, side, channel: rematch.ends[side], build: 'b' });
+    for (const side of [0, 1] as const) onlineMatch(peers[side].app).start({ result: { ...hs, seed: 999 }, side, channel: rematch.ends[side], build: 'b' });
     expect(peers.map(p => p.app.session.matchIdentity)).toEqual([2, 2]);
     expect(peers.map(p => p.app.session.match.setScores)).toEqual([[], []]);
     play(rematch, peers, ps => ps.every(p => ticks(p) >= 30));
@@ -137,8 +137,8 @@ describe('online match from a handshake (AC-1, AC-2)', () => {
     const s = guest.app.session;
     s.level = 2; s.custom.on = true; s.turbo = false; s.setsMode = 1;
     const before = structuredClone({ level: s.level, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode });
-    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1], build: 'b' });
-    leaveOnline(guest.app);
+    onlineMatch(guest.app).start({ result: result(), side: 1, channel: link.ends[1], build: 'b' });
+    onlineMatch(guest.app).leave();
     expect({ level: s.level, custom: s.custom, turbo: s.turbo, setsMode: s.setsMode }).toEqual(before);
     expect(s.mode).toBe('bot');
   });
@@ -291,7 +291,7 @@ describe('start state (peers with different local history)', () => {
     m.bots[0].target = 123; m.bots[1].hitCd = 9; m.bots[0].plan = 'lob'; m.bots[1].noise = 0.7;
     m.blobs[0].wobV = 4; m.blobs[1].cd = 5; m.stats.rally = 8; m.trail.push({ x: 1, y: 2 });
     const ids = [m.blobs, m.blobs[0], m.ball, m.bots, m.stats, m.trail, m.blobs[0].cos];
-    startOnline(dirty.app, { result: result(), side: 0, channel: link.ends[0], build: 'b' });
+    onlineMatch(dirty.app).start({ result: result(), side: 0, channel: link.ends[0], build: 'b' });
     expect(checksumMatch(m)).toBe(checksumMatch(clean.app.session.match));
     expect([m.blobs, m.blobs[0], m.ball, m.bots, m.stats, m.trail, m.blobs[0].cos].every((o, i) => o === ids[i])).toBe(true);
     expect(m.trail).toEqual([]);
@@ -301,7 +301,7 @@ describe('start state (peers with different local history)', () => {
     const host = peer(0, link, result(), script(0)), guest = peer(1, link, result(), script(1));
     const m = guest.app.session.match;
     m.frame = 5000; m.autoRestart = 30; m.ball.ang = 1.2; m.bots[1].target = 321;
-    startOnline(guest.app, { result: result(), side: 1, channel: link.ends[1], build: 'b' });
+    onlineMatch(guest.app).start({ result: result(), side: 1, channel: link.ends[1], build: 'b' });
     play(link, [host, guest], ps => ps.every(p => ticks(p) >= 600 || p.app.session.online.phase === 'ended'), 30000, 600);
     for (const p of [host, guest]) expect(p.app.session.online.endReason).toBeNull();
     expect(checksumMatch(host.app.session.match)).toBe(checksumMatch(guest.app.session.match));

@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
-import type { OnlineView, UiContext } from '../context';
+import type { OnlineView } from '../../config/online-view';
+import type { UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 

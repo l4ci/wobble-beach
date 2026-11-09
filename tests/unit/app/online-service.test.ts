@@ -6,7 +6,7 @@ import { createAppState, type AppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import type { NetMsg } from '../../../src/net/protocol';
-import { checkDeadlines, pauseOnline, reconnectDeadline, startOnline } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { onlineMatchLog } from '../../../src/game/online-log';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
@@ -85,11 +85,11 @@ async function terminalHost() {
   await flush();
   t.svc.start();
   const o = t.app.session.online;
-  pauseOnline(t.app, 'menu');
+  onlineMatch(t.app).pause('menu');
   const snapshot = link.channel.sent.filter(m => m.t === 'pause-state').at(-1) as Extract<NetMsg, { t: 'pause-state' }>;
   link.channel.deliver({ t: 'pause-state-ack', match: o.seed, rev: snapshot.rev, seq: 0, point: false });
   await vi.advanceTimersByTimeAsync(15_000);
-  checkDeadlines(t.app);
+  onlineMatch(t.app).checkDeadlines();
   const prepare = link.channel.sent.filter(m => m.t === 'pause-prepare').at(-1) as Extract<NetMsg, { t: 'pause-prepare' }>;
   expect(prepare).toBeDefined();
   link.channel.deliver({ t: 'pause-accept', match: o.seed, rev: prepare.rev });
@@ -221,7 +221,7 @@ describe('222 terminal result reconnect', () => {
     const o = app.session.online;
     link.drop();
     expect(attempts).toHaveLength(2);
-    const deadline = reconnectDeadline(app);
+    const deadline = onlineMatch(app).reconnectDeadline();
     expect(deadline).not.toBeNull();
     await vi.advanceTimersByTimeAsync(deadline! - o.now());
     const late = fakeLink();
@@ -523,7 +523,7 @@ describe('exportLog (AC-6)', () => {
     const { app, svc } = setup((name, text) => { files.push([name, text]); });
     svc.exportLog();
     expect(files).toEqual([]);   // no match: nothing to save
-    startOnline(app, { result: hs, side: 1, channel: handChannel(), build: 'b' });
+    onlineMatch(app).start({ result: hs, side: 1, channel: handChannel(), build: 'b' });
     svc.exportLog();
     expect(files).toEqual([]);   // still running
     app.session.online.phase = 'ended'; app.session.online.endReason = 'left';

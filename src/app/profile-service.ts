@@ -26,7 +26,7 @@ import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../config/rules';
-import { onlineProfileAt } from '../game/online';
+import { onlineProfileAt } from '../game/online-match';
 import { equip, equipBall, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
 import type { ColorName } from '../data/colors';
