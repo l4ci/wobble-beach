@@ -10,19 +10,17 @@ import type { ScreenHandle } from '../ui/screens/types';
 export interface ScreenNavDeps {
   router: Pick<ScreenRouter, 'show'>;
   mainMenu: Pick<ScreenHandle, 'render'>;
-  shop: { open(): void };
   inventory: { show(): void };
   replays?: { open(): void };
-  features(): Pick<VisibleFeatures, 'shop' | 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
+  features(): Pick<VisibleFeatures, 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
   setMenuTitle(text: string): void;
 }
 
-/** Shop und Inventar sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
+/** Umkleide und Replays sind im Puristen-Modus nicht erreichbar: ein direkter Aufruf führt ins Hauptmenü. */
 export function createScreenNav(d: ScreenNavDeps) {
   const backToMainMenu = (): void => { d.router.show('m-step1'); d.mainMenu.render(); d.setMenuTitle('Wobble Beach'); };
   return {
     openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
-    openShop(): void { if (d.features().shop) d.shop.open(); else backToMainMenu(); },
     openInventory(): void { if (d.features().inventory) d.inventory.show(); else backToMainMenu(); },
   };
 }

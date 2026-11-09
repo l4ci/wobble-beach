@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { describe, expect, it } from 'vitest';
-import { shopButton, itemLabel } from '../../../src/ui/screens/shop';
+import { shopButton, itemLabel } from '../../../src/ui/screens/inventory';
 
 describe('shopButton', () => {
   it('buyable: active "Kaufen"', () => {

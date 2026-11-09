@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setLang, t } from '../../../src/i18n';
 import type { TextKey } from '../../../src/i18n';
 import { ITEMS } from '../../../src/data/items';
-import { itemLabel, shopButton } from '../../../src/ui/screens/shop';
+import { itemLabel, shopButton } from '../../../src/ui/screens/inventory';
 import { gameOverButtons } from '../../../src/ui/screens/game-over';
 import { profileDeviceOptions } from '../../../src/ui/components/device-options';
 import { unlocksBetween } from '../../../src/profile/achievements';

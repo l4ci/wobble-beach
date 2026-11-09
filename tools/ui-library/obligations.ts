@@ -150,7 +150,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-credits1', 'text link button', ['profile-guest'], ['home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-admin1', 'dock icon', ['admin-hidden', 'admin-visible'], ['home-guest', 'home-admin']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
-  at(`${U}main-menu.ts`, 'control:button#m-shop1', 'dock icon', ['shop-hidden'], ['home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-wardrobe', 'menu tile', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
@@ -224,7 +223,7 @@ export const obligations: readonly Obligation[] = [
   at('src/data/news.ts', 'registry:NEWS.v0-11-0', 'news entry', ['entry-hello-world'], ['news']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
-  // --- Wardrobe and hidden shop ---
+  // --- Wardrobe (incl. the gold balance and buy bar) ---
   at(`${U}inventory.ts`, 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview'], ['wardrobe-owned', 'wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
@@ -237,9 +236,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button.inv-cat', 'category chip', [...SLOTS, 'ball', 'color'], ['wardrobe-categories']),
   at(`${U}inventory.ts`, 'registry:SLOTS.*computed', 'category order', ['chip-order'], ['wardrobe-categories']),
   ...(['worn', 'owned', 'locked'] as const).map(state => at(`${U}inventory.ts`, `state:SwatchState.${state}`, 'swatch state', [`swatch-${state}`], ['wardrobe-swatches'])),
-  at(`${U}shop.ts`, 'screen:m-shop', 'shop screen', ['shop'], ['shop-hidden']),
-  at(`${U}shop.ts`, 'control:button#shop-back', 'back button', ['shop'], ['shop-hidden']),
-  at(`${U}shop.ts`, 'control:button', 'shop tile', ['shop'], ['shop-hidden']),
 
   // --- Registries: one state per member in the registry case ---
   ...members('src/data/colors.ts', ['registry:COLORS.*', 'registry:PALETTES.*', 'state:ColorName.*'], COLORS, 'colour', 'registry-colors'),
@@ -313,7 +309,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
-  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'),
+  kase('home-guest', 'profile-guest', 'inventory-locked', 'admin-hidden', 'account-hidden'),
   kase('home-profile', 'profile-active', 'inventory-unlocked'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed'),
   kase('home-two-player-locked', 'quick-2p-locked'), kase('home-admin', 'admin-visible'),
@@ -327,7 +323,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('setup-paused', 'paused-resume'),
   kase('tournament-setup', 'default', 'populated', 'long-names', 'setup-flow'),
   kase('onboarding', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'),
-  // profile, credits, wardrobe, shop
+  // profile, credits, wardrobe
     kase('profile-settings', 'settings', 'tabs-hidden', 'delete-group', 'stats-button'), kase('profile-tabs', 'tabs-visible', 'settings', 'account'),
   kase('profile-purist', 'no-level-head', 'stats-button-without-achievements'),
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
@@ -340,7 +336,6 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
-  kase('shop-hidden', 'shop'),
   // account, admin, replays, online
   kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),

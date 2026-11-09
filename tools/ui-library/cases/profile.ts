@@ -139,17 +139,6 @@ const wardrobe: LibraryCase[] = [
     ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: ['bumps'], gold: 500 }); click('#inv-cats [data-cat="color"]'); },
   },
-  {
-    group: 'Screens', owners: ['m-shop'], id: 'shop-hidden', title: 'Shop · hidden in navigation', description: `The existing shop card stays catalogued although the dock button is hidden (#243). ${NOTE}`,
-    sources: [src('shop.ts', 'mountShop', '#shop-grid'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }], states: ['shop'], obligations: ['Shop redesign is out of scope; this is the current factory.'],
-    capabilities: 'Real shop factory.', expectations: [{ state: 'shop', selector: '#m-shop #shop-grid .shopitem button[data-buy]' }],
-    async mount(fixture) {
-      const [{ mountShop }, model] = await Promise.all([import('../../../src/ui/screens/shop'), screenModel(fixture, { profile: true, gold: 120 })]);
-      const shop = mountShop(cardRoot(), model.ctx);
-      model.ctx.router.register(shop.def, shop.el);
-      shop.open();
-    },
-  },
 ];
 
 export const profileCases: LibraryCase[] = [...profile, ...wardrobe];

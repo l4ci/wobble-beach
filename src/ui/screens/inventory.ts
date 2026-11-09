@@ -5,11 +5,10 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type ItemSlot, type Tint } from '../../data/items';
 import { COLORS, COLOR_NAMES, FREE_COLORS, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
-import { buyStatus } from '../../profile/shop';
+import { buyStatus, type BuyStatus } from '../../profile/shop';
 import type { Profile, SkinRef } from '../../config/types';
 import { drawItemThumb } from '../../render/skins/thumbnail';
 import { $, esc, replay } from '../dom';
-import { itemLabel, shopButton, variantName } from './shop';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
@@ -27,6 +26,29 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
     </div>`;
 
 export const INVENTORY_DEF: ScreenDef = { id: 'm-inventory', group: 'menu', primary: 'inv-back' };
+
+/** Übersetzter Text zum Schlüssel, falls es ihn gibt (sonst der Rohwert: unbekannte Teile/Varianten zeigen ihre ID). */
+function known(key: string, fallback: string): string { const v = t(key as TextKey); return v === key ? fallback : v; }
+const partName = (part: string): string => known(`screens.item.${part}`, part);
+export const variantName = (v: string): string => known(`screens.variant.${v}`, v);
+
+/** Anzeigename eines Items ("Kappe", "Kappe (Rot)"). */
+export function itemLabel(id: string): string {
+  const ball = ballById(id);
+  if (ball) return t(`ball.${ball.style}` as TextKey);
+  const color = colorOfItem(id);
+  if (color) return colorLabel(color);
+  const [part, variant] = id.split(':');
+  const base = partName(part), v = variant ? variantName(variant) : null;
+  return v ? `${base} (${v})` : base;
+}
+
+/** Button-Text und -Zustand je Kaufstatus. */
+export function shopButton(s: BuyStatus): { label: string; disabled: boolean } {
+  if (s.kind === 'owned') return { label: t('screens.shop.owned'), disabled: true };
+  if (s.kind === 'short') return { label: t('screens.shop.short', { missing: s.missing }), disabled: true };
+  return { label: t('screens.shop.buy'), disabled: false };
+}
 
 /** Tabs ohne Items blendet render() aus (leer, wenn ein Slot keine Items hat). */
 export type InventoryCategory = Exclude<ItemSlot, 'headShape'> | 'ball' | 'color';

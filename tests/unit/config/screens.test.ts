@@ -8,7 +8,7 @@ import { backStep } from '../../../src/ui/menu-nav';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** Ansichten ohne feste Adresse: Adresse hängt von Modus/Tab ab (`route()`), oder die Ansicht hat keine. */
-const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-profile', 'm-stats', 'm-pause', 'm-news', 'm-shop', 'gameover', 'online-end', 'online-pause', 'online-quick-bar'];
+const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-profile', 'm-stats', 'm-pause', 'm-news', 'gameover', 'online-end', 'online-pause', 'online-quick-bar'];
 
 describe('screen registry', () => {
   it('gives every screen a unique static path or lists it as routeless', () => {
@@ -25,16 +25,15 @@ describe('screen registry', () => {
     const origins: SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
     expect(screensWhere('toolbar')).toEqual(origins);
   });
-  it('derives the history-back click list: every back button except the shop, which goes straight home', () => {
+  it('derives the history-back click list: every screen with a back button', () => {
     const selectors = historyBackSelector().split(', ').sort();
     expect(selectors).toEqual(['#admin-back', '#inv-back', '#m-back', '#m-credits-back', '#m-news-back', '#m-replays-back', '#m-settings-back', '#m-sub-back', '#os-back', '#ol-back', '#pf-back', '#replay-close', '#st-back', '#t-back'].sort());
-    expect(selectors).not.toContain('#shop-back');
   });
   it('derives the old lookup tables unchanged', () => {
     expect(screensWhere('zoom')).toEqual(['m-step1', 'm-inventory']);
     expect(screensWhere('brand').sort()).toEqual(['m-news', 'm-profile', 'm-replays', 'm-settings', 'm-stats']);
     const back = { 'm-admin': 'admin-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
-      'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-shop': 'shop-back', 'm-tour': 't-back' };
+      'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-tour': 't-back' };
     for (const id of SCREEN_IDS) expect(backStep(id, false)).toEqual(id in back ? { click: back[id as keyof typeof back] } : id === 'm-pause' ? 'resume' : null);
     expect(backStep('m-pause', false)).toBe('resume');
     expect(backStep('m-step1', false)).toBeNull();

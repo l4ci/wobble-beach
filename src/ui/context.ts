@@ -12,7 +12,6 @@ import type { ScreenHandle } from './screens/types';
 import type { TournamentSetupHandle } from './screens/tournament-setup';
 import type { OnboardDraft } from './screens/onboarding';
 import type { ItemSlot } from '../data/items';
-import type { ShopHandle } from './screens/shop';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
@@ -117,7 +116,6 @@ export interface UiActions {
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
   openReplays(): void;
-  openShop(): void;
   /** Inventar öffnen; im Puristen-Modus zurück ins Hauptmenü. */
   openInventory(): void;
   /** Inventar: Kamera auf die Menü-Figur fahren (`true`) bzw. zurück (`false`). */
@@ -183,7 +181,6 @@ export interface ScreenRegistry {
   readonly matchSetup: ScreenHandle;
   readonly tournamentSetup: TournamentSetupHandle;
   readonly gameOver: ScreenHandle;
-  readonly shop: ShopHandle;
   readonly modeSelect: ScreenHandle;
   readonly onlineLobby: ScreenHandle;
   readonly onlineStatus: ScreenHandle;
