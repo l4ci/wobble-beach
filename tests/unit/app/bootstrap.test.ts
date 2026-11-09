@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // bootstrap.ts steht zwischen Persistenz und DOM-Verdrahtung. Nur die DOM-gebundenen Blätter sind ersetzt;
 // das Repository ist ein echtes MemoryRepository, dessen Laden wir werfen lassen.
 const calls: string[] = [];
-vi.mock('../../../src/ui/context', () => ({ hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true }));
+vi.mock('../../../src/ui/device', () => ({ localInputCapabilities: () => ({ hasFine: true, hasCoarse: false, hasTilt: false, hasGamepadApi: true }) }));
 vi.mock('../../../src/app/host', async () => {
   const { createAppState } = await import('../../../src/game/state');
   const { seededRng } = await import('../../../src/sim/rng');

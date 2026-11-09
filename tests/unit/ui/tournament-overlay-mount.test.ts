@@ -5,7 +5,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { mountTournamentOverlay, type TournamentOverlayPorts } from '../../../src/ui/screens/tournament-overlay';
 import { fakeDom } from './fake-dom';
 
-vi.mock('../../../src/ui/context', () => ({ menuBtn: { classList: { remove: () => {} } } }));
+vi.mock('../../../src/ui/device', () => ({ menuBtn: { classList: { remove: () => {} } } }));
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n: () => {} }));
 vi.mock('../../../src/ui/components/input-selection', () => ({ deviceSelectionChips: () => {} }));
 

@@ -6,7 +6,7 @@ import { nextMatch, startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
 import { COLORS } from '../../data/colors';
 import { $, esc, replay } from '../dom';
-import { menuBtn } from '../context';
+import { menuBtn } from '../device';
 import { flagOf } from '../components/slot';
 import { insertBefore, type ScreenHandle } from './types';
 import { tourDeviceOptions } from '../tournament-devices';

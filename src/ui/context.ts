@@ -1,9 +1,7 @@
-import type { AdminStats } from '../../packages/shared';
-import type { InputCapabilities, InputSelection } from '../profile/input-selection';
+import type { InputSelection } from '../profile/input-selection';
 import type { ScreenRouter } from './router';
 import type { SettingsReturnTarget } from './settings-return';
 import type { Lang } from '../i18n';
-import { $ } from './dom';
 import type { CustomRules } from '../config/rules';
 import type { Profile, ProfileRef, ProfileStats, Settings } from '../config/types';
 import type { GameAwardView } from '../profile/economy';
@@ -15,8 +13,11 @@ import type { ItemSlot } from '../data/items';
 import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
-import type { RuleInputs } from '../config/rules';
 import type { OnlineView } from '../config/online-view';
+import type { OnlineActions } from './contracts/online';
+import type { AccountUi } from './contracts/account';
+import type { AdminUi } from './contracts/admin';
+import type { ReplayViewerUi } from './contracts/replay';
 
 /**
  * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
@@ -76,26 +77,6 @@ export interface MatchParticipant {
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
-
-/** Online flow (app/online-service.ts). The screens only call these and read `query.online`. */
-export interface OnlineActions {
-  /** Opens a room with these rules; the code arrives in `query.online.conn.code`. */
-  host(rules: RuleInputs): void;
-  /** `viaLink`: the code came from a room link (`?room=CODE`), which the host's invite achievement counts; typing a code does not. */
-  join(code: string, viaLink?: boolean): void;
-  /** Quick match: the server pairs us with whoever searches for the same build; the host starts the match by itself. */
-  quick(): void;
-  /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */
-  playBotWhileWaiting(): void;
-  /** Host only, once `conn.phase` is `found`: begins the match. */
-  start(): void;
-  /** After a match: asks for another one; it starts when both asked. */
-  rematch(): void;
-  /** Ends an eligible confirmed opponent pause; eligibility is rechecked by the app. */
-  endPause(): void;
-  /** Closes the room or link and forgets the match; the screens decide where to go next. */
-  leave(): void;
-}
 
 /** Commands the screens trigger that still live in app.js (game flow, profile and settings views); Profil-Operationen: `ProfileActions`. */
 export interface UiActions {
@@ -185,57 +166,7 @@ export interface ScreenRegistry {
   readonly onlineStatus: ScreenHandle;
 }
 
-/** Server identity; local profiles and saves remain independent. */
-export interface AccountSession { readonly accountId: string; readonly isAdmin: boolean; readonly email?: string; readonly csrfToken: string }
-export interface AccountView {
-  readonly enabled: boolean;
-  readonly session: AccountSession | null;
-  readonly pendingConfirmation: boolean;
-  readonly busy: boolean;
-  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
-  readonly pendingDeletion?: boolean;
-  readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
-}
-export interface AccountActions {
-  requestDeletion?(): Promise<void>;
-  confirmDeletion?(): Promise<void>;
-  /** Clears a failed deletion request so the box can close; the final stage keeps its status. */
-  dismissDeletion?(): void;
-  refresh(): Promise<void>;
-  requestLink(email: string): Promise<void>;
-  confirm(): Promise<void>;
-  logout(): Promise<void>;
-}
-export interface AccountSaveCandidate { readonly source: 'local' | 'device' | 'account'; readonly localId?: string; readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
-export interface AccountSaveSnapshot extends AccountSaveCandidateSummary { readonly id: string; readonly name: string; readonly revision: number }
-export interface AccountSaveCandidateSummary { readonly collection: readonly { key: string; body: unknown; updatedAt: number }[] }
-export interface AccountSaveView {
-  readonly scope: string | null; readonly epoch: number; readonly busy: boolean;
-  /** The original guest save is held back; with a session the player can explicitly play it again. */
-  readonly guestHeld: boolean;
-  readonly status: 'disabled' | 'signed-out' | 'choose' | 'conflict' | 'ready' | 'pending' | 'paused' | 'device-bound' | 'rate-limited' | 'error' | 'local-error';
-  readonly candidates: readonly AccountSaveCandidate[];
-  readonly snapshots: readonly AccountSaveSnapshot[];
-}
-export interface AccountSaveActions {
-  reactivate?(): Promise<void>;
-  refresh(): Promise<void>;
-  select(choice: 'local' | 'device' | 'account', localId?: string): Promise<void>;
-  restore(id: string): Promise<void>;
-  loadSnapshots(): Promise<void>;
-  newDevice(): Promise<void>;
-  playAsGuest(): Promise<void>;
-}
-export interface AccountUi { readonly view: AccountView; readonly actions: AccountActions; readonly saves?: { readonly view: AccountSaveView; readonly actions: AccountSaveActions }; open(): void }
 
-
-export interface AdminView { readonly allowed: boolean; readonly status: 'idle' | 'loading' | 'ready' | 'error' | 'denied'; readonly stats: AdminStats | null }
-export interface AdminUi { readonly view: AdminView; refresh(): Promise<void>; open(): void }
-
-export interface ReplayViewerUi {
-  readonly view: { readonly tick: number; readonly length: number; readonly playing: boolean; readonly loading: boolean; readonly doc: ReplayDoc | null };
-  toggle(): void; pause(): void; seek(tick: number): void; step(n: number): void; close(): void;
-}
 /** Device facts a picker or option list reads (capabilities plus the live environment). */
 export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 'hasGamepadApi' | 'deviceEnv'>;
 
@@ -259,29 +190,4 @@ export interface UiContext {
   hasGamepadApi: boolean;
   /** Live gelesene Geräte-Fakten (kein Cache): jede Auswertung sieht Tastatur, Rotation und Gamepad von jetzt. */
   deviceEnv(): TwoPlayerEnv;
-}
-
-export const menuEl = $('menu');
-export const menuBtn = $('menubtn');
-export const hasFine = matchMedia('(any-pointer:fine)').matches;
-export const hasCoarse = matchMedia('(any-pointer:coarse)').matches;
-export const hasTilt = hasCoarse && typeof DeviceOrientationEvent !== 'undefined';
-/** The browser exposes the Gamepad API; says nothing about connected pads. */
-export const hasGamepadApi = typeof navigator.getGamepads === 'function';
-
-/** Local assignments must follow hardware changes without rewriting solo input preferences. */
-export function localInputCapabilities(): InputCapabilities {
-  const coarse = matchMedia('(any-pointer:coarse)').matches;
-  return { hasFine: matchMedia('(any-pointer:fine)').matches, hasCoarse: coarse, hasTilt: coarse && typeof DeviceOrientationEvent !== 'undefined', hasGamepadApi };
-}
-
-/** Sammelt die Browser-Abfragen für `twoPlayerLock` (nur hier, nie in der reinen Funktion). */
-export function deviceEnv(): TwoPlayerEnv {
-  const fine = matchMedia('(any-pointer:fine)').matches || matchMedia('(any-hover:hover)').matches;
-  const pads = navigator.getGamepads?.() ?? [];
-  return {
-    coarseOnly: matchMedia('(any-pointer:coarse)').matches && !fine,
-    shortSide: Math.min(innerWidth, innerHeight),
-    gamepads: pads.reduce((n, g) => n + (g?.connected ? 1 : 0), 0),
-  };
 }

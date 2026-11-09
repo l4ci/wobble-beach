@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { createAdminService } from '../../../src/app/admin-service';
-import type { AccountView } from '../../../src/ui/context';
+import type { AccountView } from '../../../src/ui/contracts/account';
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 1, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0, snapshots: 0, snapshotBytes: 0 } };
 const reply = (value: unknown = stats, status = 200) => new Response(JSON.stringify(value), { status });
 function setup(timeoutMs?: number) {
