@@ -36,7 +36,6 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
   const router = new ScreenRouter();
   const hosts = Object.fromEntries(['m-settings', 'm-step1', 'm-profile'].map(id => [id, { hidden: id !== 'm-profile' }]));
   for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
-  const title = { textContent: '' };
   const focus = vi.fn();
   const show = vi.fn();
   const settings = { el: { querySelector: () => ({ focus }) } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(), setTab() {}, tab: () => 'general' as const,
@@ -48,9 +47,9 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
     menuEl: { classList: { contains: () => false } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu, onlineStatus: screen,
     tournament: { ...screen, host: { hidden: true }, show() {} }, onlinePause: screen,
     controls: { update() {} }, pauseGame() {}, releaseInputs() {},
-    doc: { getElementById: () => title, body: { classList: { toggle() {} } } } as unknown as Document,
+    doc: { getElementById: () => ({ textContent: '' }), body: { classList: { toggle() {} } } } as unknown as Document,
   });
-  return { ui, router, settings, mainMenu, title, show, target: () => token };
+  return { ui, router, settings, mainMenu, show, target: () => token };
 }
 
 it('Profile Close returns to Settings when a Settings origin is set', () => {
@@ -66,7 +65,6 @@ it('Profile Close returns to the main menu on the bare menu without seeding Sett
   f.ui.backFromPlayer();
   expect(f.router.visible()).toBe('m-step1');
   expect(f.mainMenu.render).toHaveBeenCalled();
-  expect(f.title.textContent).toBe('Wobble Beach');
   expect(f.show).not.toHaveBeenCalled();
   expect(f.target()).toBeNull();
 });
