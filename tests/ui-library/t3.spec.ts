@@ -54,7 +54,7 @@ test('home: guest locks the wardrobe tile, a profile unlocks it, 2p lock follows
   await expect(frame.locator('#m-playbig')).toBeVisible();
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'true');
   await expect(frame.locator('#m-inv1')).toHaveClass(/\blocked\b/);
-  await expect(frame.locator('#m-shop1')).toBeHidden();
+  await expect(frame.locator('#m-shop1')).toHaveCount(0);
   await expect(frame.locator('#m-admin1')).toBeHidden();
   frame = await openCase(page, 'home-profile');
   await expect(frame.locator('#m-inv1')).toHaveAttribute('aria-disabled', 'false');
@@ -63,8 +63,6 @@ test('home: guest locks the wardrobe tile, a profile unlocks it, 2p lock follows
   await expect(frame.locator('[data-quick="2p"]')).toBeHidden();   // locked: the quick button drops out (#547)
   frame = await openCase(page, 'home-admin');
   await expect(frame.locator('#m-admin1')).toBeVisible();
-  // The separate shop dock button is hidden by design in every state (#243).
-  await expect(frame.locator('#m-shop1')).toBeHidden();
 });
 
 test('home: Purist hides the inventory, replays and achievements docks and the account nudge', async ({ page }) => {
@@ -201,11 +199,6 @@ test('wardrobe: PR484 layout, equip, locked preview with buy bar, focus return a
   await lockedTile.click();
   await frame.locator('#inv-buy').click();
   await expect(page.locator('#events')).toContainText(/profile\.(buy|equip)/);
-});
-
-test('shop stays catalogued although hidden in navigation', async ({ page }) => {
-  const frame = await openCase(page, 'shop-hidden');
-  await expect(frame.locator('#m-shop')).toBeVisible();
 });
 
 test('credits: shared title and native anchors', async ({ page }) => {

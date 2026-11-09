@@ -50,7 +50,6 @@ export const deMenu = {
   'menu.main.inventoryLockedTitle': 'Inventar: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Inventar: erst ein Profil anlegen.',
   'menu.main.replays': 'Replays',
-  'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Erfolge',
 
   // Moduswahl

@@ -36,12 +36,12 @@ describe('local replay list (#377)', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
     expect(visibleFeatures({ purist: true })).toHaveProperty('replays', false);
   });
-  it('places a working replay dock button between inventory and achievements, preserving the hidden shop', () => {
+  it('places a working replay dock button between inventory and achievements', () => {
     const d = dom(), c = context(); mountMainMenu(d.root, c.ctx);
     expect(d.markup()).toContain('id="m-replays1"');
     expect(d.markup().indexOf('id="m-replays1"')).toBeGreaterThan(d.markup().indexOf('id="m-inv1"'));
     expect(d.markup().indexOf('id="m-replays1"')).toBeLessThan(d.markup().indexOf('id="m-ach1"'));
-    expect(d.markup()).toContain('id="m-shop1" hidden');
+    expect(d.markup()).not.toContain('m-shop1');
     d.get('m-replays1').fire('click'); expect(c.openReplays).toHaveBeenCalledOnce();
   });
   it('updates replay visibility when purist mode changes', () => {

@@ -117,8 +117,8 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await page.reload();
   await shown(page, '#m-onboard');
   const dock = page.locator('#m-step1 .dock');
-  // Keep the four dock icons (including the hidden shop) independent of admin and account access.
-  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(4);
+  // Keep the three dock icons independent of admin and account access.
+  await expect(dock.locator('button:not(#m-admin1) > svg')).toHaveCount(3);
   const inventory = page.locator('#m-inv1');
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
   await expect(inventory).toHaveAttribute('title', 'Inventar: erst ein Profil anlegen');
@@ -133,25 +133,24 @@ test('dock icon set inherits CSS color and keeps translated action names and sta
   await expect(inventory).toHaveCSS('opacity', '1');
 
   const names = async (labels: readonly string[]) => {
-    for (const [index, id] of ['settings-button', 'm-inv1', 'm-shop1', 'm-replays1', 'm-ach1'].entries()) {
+    for (const [index, id] of ['settings-button', 'm-inv1', 'm-replays1', 'm-ach1'].entries()) {
       const button = page.locator(`#${id}`);
-      // The shop stays hidden, but its translated name is ready for its eventual return.
       await expect(button).toHaveAttribute('aria-label', labels[index]!);
-      if (id !== 'm-shop1') await expect(button).toHaveAccessibleName(labels[index]!);
+      await expect(button).toHaveAccessibleName(labels[index]!);
       await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
       await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
     }
-    await expect(page.locator('#m-shop1')).toBeHidden();
+    await expect(page.locator('#m-shop1')).toHaveCount(0);
   };
-  await names(['Einstellungen', 'Inventar', 'Shop', 'Replays', 'Erfolge']);
+  await names(['Einstellungen', 'Inventar', 'Replays', 'Erfolge']);
   await page.click('#settings-button');
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
-  await names(['Settings', 'Inventory', 'Shop', 'Replays', 'Achievements']);
+  await names(['Settings', 'Inventory', 'Replays', 'Achievements']);
   await expect(inventory).toHaveAttribute('title', 'Inventory');
 
-  // Exercise CSS inheritance on every painted shape, including the hidden shop.
+  // Exercise CSS inheritance on every painted shape.
   await dock.locator('button').evaluateAll(buttons => {
     for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
   });

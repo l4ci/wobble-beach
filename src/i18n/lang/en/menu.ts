@@ -52,7 +52,6 @@ export const enMenu = {
   'menu.main.inventoryLockedTitle': 'Inventory: create a profile first',
   'menu.main.inventoryLockedToast': 'Inventory: create a profile first.',
   'menu.main.replays': 'Replays',
-  'menu.main.shop': 'Shop',
   'menu.main.achievements': 'Achievements',
 
   // mode select

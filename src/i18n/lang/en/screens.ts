@@ -30,7 +30,6 @@ export const enScreens = {
   'screens.common.cancel': 'Cancel',
   'screens.common.off': 'Off',
   'screens.title.settings': 'Settings',
-  'screens.title.shop': 'Shop',
   'screens.title.wardrobe': 'Wardrobe',
   'screens.title.replays': 'Replays',
   'screens.replays.offline': 'Offline: showing the five latest replays saved on this device.',
@@ -150,7 +149,7 @@ export const enScreens = {
   'screens.ach.hiddenSub': 'Find out what unlocks it',
   'screens.ach.secretUnlocked': 'Secret achievement unlocked',
 
-  // ----- shop, wardrobe -----
+  // ----- wardrobe: buying, toasts -----
   'screens.shop.owned': 'Owned',
   'screens.shop.short': '{missing} more gold',
   'screens.shop.buy': 'Buy',

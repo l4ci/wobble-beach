@@ -3,26 +3,24 @@ import type { GameMode } from '../../../src/config/rules';
 import { createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from '../../../src/app/screen-actions';
 import { SCREEN_IDS } from '../../../src/config/screens';
 
-describe('createScreenNav (Puristen-Modus sperrt Shop und Inventar)', () => {
-  const mk = (shop: boolean, inventory: boolean) => {
+describe('createScreenNav (Puristen-Modus sperrt das Inventar)', () => {
+  const mk = (inventory: boolean) => {
     const log: string[] = [];
     const nav = createScreenNav({
       router: { show: id => log.push(`show:${id}`) }, mainMenu: { render: () => log.push('render') },
-      shop: { open: () => log.push('shop') }, inventory: { show: () => log.push('inv') },
-      features: () => ({ shop, inventory }),
+      inventory: { show: () => log.push('inv') },
+      features: () => ({ inventory }),
     });
     return { nav, log };
   };
-  it('öffnet Shop und Inventar, wenn freigeschaltet', () => {
-    const { nav, log } = mk(true, true);
-    nav.openShop(); nav.openInventory();
-    expect(log).toEqual(['shop', 'inv']);
+  it('öffnet das Inventar, wenn freigeschaltet', () => {
+    const { nav, log } = mk(true);
+    nav.openInventory();
+    expect(log).toEqual(['inv']);
   });
   it('führt bei gesperrtem Feature ins Hauptmenü', () => {
-    const { nav, log } = mk(false, false);
-    nav.openShop();
-    expect(log).toEqual(['show:m-step1', 'render']);
-    log.length = 0; nav.openInventory();
+    const { nav, log } = mk(false);
+    nav.openInventory();
     expect(log).toEqual(['show:m-step1', 'render']);
   });
 });

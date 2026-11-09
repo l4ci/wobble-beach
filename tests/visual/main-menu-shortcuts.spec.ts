@@ -80,9 +80,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
   });
 }
 
-test('shop stays hidden through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
-  const shop = page.locator('#m-shop1');
-  await expect(shop).toBeHidden();
+test('inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
+  await expect(page.locator('#m-shop1')).toHaveCount(0);
   await page.locator('#m-inv1').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await page.keyboard.press(tab);
@@ -98,14 +97,12 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await page.click('#settings-button');
   await page.locator('#c-purist .chip').nth(1).click();
   await page.click('#m-settings-back');
-  await expect(shop).toBeHidden();
   await expect(page.locator('#m-inv1')).toBeHidden();
   await expect(page.locator('#m-replays1')).toBeHidden();
   await page.click('#settings-button');
   await page.locator('#c-purist .chip').first().click();
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');
-  await expect(shop).toBeHidden();
   await expect(page.locator('#m-inv1')).toBeVisible();
   await expect(page.locator('#m-replays1')).toBeVisible();
 
@@ -131,10 +128,8 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await expect(cap.locator('..')).toHaveClass(/on/);
   await page.click('#inv-back');
   await shown(page, '#m-step1');
-  await expect(shop).toBeHidden();
   await page.reload();
   await shown(page, '#m-step1');
-  await expect(shop).toBeHidden();
   await page.click('#m-inv1');
   await expect(cap.locator('..')).toHaveClass(/on/);
   await expect(page.locator('#inv-gold')).toHaveText('5');

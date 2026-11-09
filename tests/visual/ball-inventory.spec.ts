@@ -17,7 +17,6 @@ for (const locale of ['de-DE', 'en-US']) for (const viewport of ['desktop', 'mob
       const button = page.locator(selector); await button.scrollIntoViewIfNeeded();
       if (viewport === 'mobile') await button.tap(); else await button.click();
     };
-    await expect(page.locator('#m-shop1')).toBeHidden();
     await act('#m-inv1'); await act('[data-cat="ball"]');
     await expect(page.locator('#inv-grid .inv-main')).toHaveCount(16);   // Random + 15 balls (#577)
     await expect(page.locator('.inv-main[data-part="ball:logo"]')).toHaveAttribute('aria-pressed', 'true');

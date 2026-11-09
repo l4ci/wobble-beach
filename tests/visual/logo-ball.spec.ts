@@ -25,7 +25,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await expect.poll(saved).toBe('ball:logo');
       await page.reload();
       await expect(page.locator('#m-inventory')).toBeVisible();
-      await expect(page).toHaveURL(/#\/inventory$/);
+      await expect(page).toHaveURL(/#\/wardrobe$/);
       await activate(page.locator('[data-cat="ball"]'));
       await expect(logo).toHaveAttribute('aria-pressed', 'true');
       await activate(page.locator('#inv-back')); await activate(page.locator('#m-playbig')); await activate(page.locator('.modebtn[data-mode="bot"]'));

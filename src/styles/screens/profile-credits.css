@@ -21,15 +21,6 @@
   .ach .bar i{display:block;height:100%;background:var(--sun)}
   .shopgold{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;font-weight:700;color:#6b7390;text-transform:uppercase;letter-spacing:.08em;font-size:12px}
   .shopgold b{font-family:"Luckiest Guy",Impact,sans-serif;font-size:30px;letter-spacing:0;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
-  .shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-  .shopitem{background:#f1f3f8;border:3px solid var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-  .shopitem .ic{font-size:30px;line-height:1;padding:4px 8px;border-radius:12px;border:2px solid transparent}
-  .shopitem small{color:#6b7390;font-size:13px;font-weight:600}
-  .shopitem button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .shopitem button::after{content:"";position:absolute;inset:-8px 0}
-  .shopitem button{position:relative;transition:transform .08s,box-shadow .08s;margin-top:6px;font:inherit;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  .shopitem button:disabled{opacity:.5;cursor:default}
-  .shopitem.owned{opacity:.7}
 
   /* ===== Inventar = Umkleide: kein Dim, kein Blur, keine zentrierte Karte; die Menü-Figur auf dem Canvas bleibt sichtbar =====
      Querformat: Panel rechts (43 %). Hochformat: Sheet unten (52 % Höhe, runde Oberkante). Andere Karten bleiben unberührt. */

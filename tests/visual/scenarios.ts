@@ -272,14 +272,6 @@ const expectAwardsClearOfButtons = async (page: Page) => {
   if (r.btnBottom > r.vh) throw new Error('Buttons ragen aus dem Viewport');
 };
 
-const openShop = async (page: Page) => {
-  // #243 hides the dock entry until the shop is redesigned. Keep exercising the existing shop
-  // through its real handler without exposing it in the menu or changing its visual coverage.
-  await page.locator('#m-shop1').evaluate(e => (e as HTMLButtonElement).click());
-  await tick(page, 2);
-  await expectShown(page, '#m-shop');
-};
-
 type SkinSel = { id: string; parts: string[] };
 const pair = (a: string[], b: string[]): [SkinSel, SkinSel] => [{ id: 'bumps', parts: a }, { id: 'plain', parts: b }];
 /** Frisuren in Variantenfarben, einmal ohne und einmal mit Kappe; Schnurrbärte, davon einer mit Sonnenbrille. */
@@ -818,8 +810,6 @@ export const SCENARIOS: Scenario[] = [
     await page.evaluate(() => { dispatchEvent(new Event('resize')); window.__tick(2); });
     await settleMenuScene(page);
   } },
-  { name: 'shop', preset: 'playerGold', viewport: 'desktop', compare: 'ref', run: openShop },
-  { name: 'shop-mobile', preset: 'playerGold', viewport: 'mobile', compare: 'ref', run: openShop },
   { name: 'main-menu-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { ...setup('setup-bot-mobile', 'bot', 'mobile'), compare: 'ref' },
 ];
