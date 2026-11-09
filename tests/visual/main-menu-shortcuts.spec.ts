@@ -97,12 +97,12 @@ test('inventory buys and equips @desktop @mobile', async ({ page, browserName })
   await expect(page.locator('#m-ach1')).toBeFocused();
 
   await page.click('#settings-button');
-  await page.locator('#c-purist .chip').nth(1).click();
+  await page.locator('#c-purist .swt').click();
   await page.click('#m-settings-back');
   await expect(page.locator('#m-inv1')).toBeHidden();
   await expect(page.locator('#m-replays1')).toBeHidden();
   await page.click('#settings-button');
-  await page.locator('#c-purist .chip').first().click();
+  await page.locator('#c-purist .swt').click();
   await page.locator('#c-lang .chip', { hasText: 'English' }).click();
   await page.click('#m-settings-back');
   await expect(page.locator('#m-inv1')).toBeVisible();

@@ -9,7 +9,15 @@ vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/chips', () => ({ chips() {} }));
 vi.mock('../../../src/ui/components/ball-options', () => ({ ballOptions: () => [] }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
+const tabRowMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: tabRowMock }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+/** Tab ids and the selected id of the last `tabRow` call for this host. */
+function tabsOf(host: unknown): { ids: string[]; active: string } {
+  const call = [...tabRowMock.mock.calls].reverse().find(c => c[0] === host)!;
+  return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
+}
 
 function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   function node() {
@@ -97,7 +105,7 @@ describe('player overlay in purist mode', () => {
     const s = setup({ purist: true, account: true });
     s.screen.show('step1');
     s.get('pf-head').hidden = false;
-    expect(s.get('pf-tab-account').hidden).toBe(false);
+    expect(tabsOf(s.get('pf-tabs')).ids).toEqual(['settings', 'account']);
     expect(s.get('pf-tabs').hidden).toBe(false);
     expect(s.get('pf-head').style).toMatchObject({ display: 'none' });
     expect(s.get('pf-title').textContent).toBe('Spieler');
@@ -109,8 +117,8 @@ describe('player overlay in purist mode', () => {
     const s = setup({ purist: true });
     s.get('pf-tabs').hidden = false;
     s.screen.show('step1');
-    expect(s.get('pf-tab-account').hidden).toBe(true);
-    expect(s.get('pf-tabs').hidden, 'a lone Profil chip is no tab row').toBe(true);
+    expect(tabsOf(s.get('pf-tabs')).ids).toEqual(['settings']);
+    expect(s.get('pf-tabs').hidden, 'a lone Profil tab is no tab row').toBe(true);
     s.screen.setTab('account');
     expect(s.screen.tab()).toBe('settings');
   });
@@ -121,7 +129,7 @@ describe('stats screen in purist mode', () => {
     const s = setup({ purist: true });
     s.stats.show('menu', 'ach');
     expect(s.stats.tab()).toBe('stats');
-    expect(s.get('st-tab-ach').style).toMatchObject({ display: 'none' });
+    expect(tabsOf(s.get('st-tabs')).ids).toEqual(['stats']);
     expect(s.get('pf-stats').innerHTML).not.toContain('Gold');
     expect(s.get('st-title').textContent).toBe('Statistik');
   });
@@ -129,6 +137,7 @@ describe('stats screen in purist mode', () => {
     const s = setup();
     s.stats.show('menu', 'ach');
     expect(s.get('st-title').textContent).toBe('Erfolge');
+    expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
     expect(s.get('pf-stats').innerHTML).toContain('Gold');
     s.stats.setTab('stats');
     expect(s.get('st-title').textContent).toBe('Statistik');
