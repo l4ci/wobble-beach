@@ -5,15 +5,16 @@ import { achTier } from '../../profile/achievements';
 import { $ } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
+import { tabRow } from '../components/tab-row';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 
 const HTML = `<div id="m-stats" class="cv" hidden>
-      <div class="tabs" id="st-tabs"><button class="chip on" data-tab="stats" data-i18n="screens.profile.tabStats"></button><button class="chip" id="st-tab-ach" data-tab="ach" data-i18n="screens.profile.tabAch"></button></div>
-      <div class="sect" data-sec="stats">
+      <div id="st-tabs"></div>
+      <div class="sect" data-sec="stats" id="st-pane-stats">
         <div id="pf-stats" class="statgrid"></div>
       </div>
-      <div class="sect" data-sec="ach" hidden>
+      <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
         <div class="label"><span data-i18n="screens.profile.tabAch"></span> <span id="pf-achcount" style="opacity:.6;font-size:16px;-webkit-text-stroke:0;color:#6b7390;font-family:Fredoka"></span></div>
         <div id="pf-ach" class="achgrid"></div>
       </div>
@@ -54,6 +55,14 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   function renderTitle(): void {
     if (!el.hidden) $('m-title').textContent = t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements');
   }
+  /** The Erfolge tab exists only with achievements (not in purist mode). */
+  function renderTabs(): void {
+    const tabs = [
+      { id: 'stats', label: t('screens.profile.tabStats'), controls: 'st-pane-stats', elId: 'st-tab-stats' },
+      ...(ctx.query.features.achievements ? [{ id: 'ach', label: t('screens.profile.tabAch'), controls: 'st-pane-ach', elId: 'st-tab-ach' }] : []),
+    ];
+    tabRow($('st-tabs'), tabs, tab, id => setTab(id as StatsTab));
+  }
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
@@ -65,7 +74,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
       cell(st.longestRally, 'screens.stat.rally') + cell(st.bestStreak, 'screens.stat.streak') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'screens.stat.botWins') +
       cell(`${st.tournamentWins}/${st.tournaments}`, 'screens.stat.tournaments') + cell(fmtTime(st.seconds), 'screens.stat.time') +
       (ctx.query.features.progression ? cell(st.gold, 'screens.stat.gold') : '');
-    $('st-tab-ach').style.display = ctx.query.features.achievements ? '' : 'none';
+    renderTabs();
     const total = ACH.reduce((x, ac) => x + ac.tiers.length, 0), got = ACH.reduce((x, ac) => x + achTier(ac, st), 0);
     $('pf-achcount').textContent = t('screens.profile.stages', { got, total });
     $('pf-ach').innerHTML = ACH.map(ac => {
@@ -85,8 +94,8 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (next === 'ach' && !ctx.query.features.achievements) next = 'stats';   // Puristen-Modus: kein Erfolge-Tab
     const changed = tab !== next;
     tab = next;
-    // Static chips: a tab switch keeps the focused chip, so the delayed Enter refocus leaves it alone.
-    el.querySelectorAll<HTMLElement>('#st-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    // The row keeps its buttons on a tab switch, so the delayed Enter refocus leaves the focused tab alone.
+    renderTabs();
     el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== tab; });
     renderTitle();
     if (changed) handle.onTabChange?.(tab);
@@ -95,7 +104,6 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     statsFrom = from;
     ctx.router.show(STATS_DEF.id); render(); setTab(next);
   }
-  el.querySelectorAll<HTMLElement>('#st-tabs .chip').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab as StatsTab)));
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';

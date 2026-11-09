@@ -64,7 +64,7 @@ test('tracer Settings production composition, permission and paused participants
   await expect(preview(page).locator('#m-settings')).toBeVisible();
   await expect(preview(page).locator('#m-title')).toHaveText('Einstellungen');
   await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-settings.png', fullPage: true });
-  await preview(page).locator('#c-purist button').nth(1).click();
+  await preview(page).locator('#c-purist button').click();
   await expect(page.locator('#events')).toContainText('settings.purist: true');
   await openCase(page, 'settings-tilt-permission');
   await expect(preview(page).locator('#settings-tilt-calibrate')).toBeDisabled();

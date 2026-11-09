@@ -166,20 +166,20 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
   await startMatch(page, 'button', FIXED_DEFAULTS);
   await page.click('#menubtn');
   await page.click('#p-settings');
-  await expect(page.locator('#c-tf .chip.on')).toHaveText(/An/);
-  await expect(page.locator('#c-ta .chip.on')).toHaveText(/Aus/);
-  await page.locator('#c-tf .chip').nth(1).click();
-  await page.locator('#c-ta .chip').nth(1).click();
-  await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
-  await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
+  await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'false');
+  await page.locator('#c-tf .swt').click();
+  await page.locator('#c-ta .swt').click();
+  await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'true');
   // saveSettings writes asynchronously: wait for the stored value instead of reading once
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!)))
     .toMatchObject({ touchFixed: false, touchAutoHide: true });
 
   await page.reload();
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#c-tf .chip.on')).toHaveText(/Aus/);
-  await expect(page.locator('#c-ta .chip.on')).toHaveText(/An/);
+  await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'true');
 });
 
 test('stick jump with floating controls starts the stick on the right half (#345) @mobile', async ({ page }) => {

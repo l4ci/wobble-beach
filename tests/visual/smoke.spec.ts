@@ -342,9 +342,8 @@ test.describe('smoke', () => {
     await shown(page, '#m-pause');
     await page.click('#p-settings');
     await shown(page, '#m-settings');
-    const muted = page.locator('#c-sound .chip', { hasText: 'Aus' });
-    await muted.click();
-    await expect(page.locator('#c-sound .chip.on')).toContainText('Aus');
+    await page.locator('#c-sound .swt').click();
+    await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
@@ -357,7 +356,7 @@ test.describe('smoke', () => {
     await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // Statistik ist ein eigener Screen (#520)
     await page.click('#pf-stats-open');
     await shown(page, '#m-stats');
-    await expect(page.locator('#st-tabs .chip')).toHaveCount(2);
+    await expect(page.locator('#st-tabs [role=tab]')).toHaveCount(2);
     await page.click('#st-back');   // zurück ins Profil, nicht ins Menü
     await shown(page, '#m-profile');
     await page.click('#pf-stats-open');

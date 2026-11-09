@@ -34,11 +34,11 @@ export const profile: LibraryCase[] = [
   {
     ...profileMeta, id: 'profile-tabs', title: 'Profile · Profil / Konto tabs', description: `With the account service the tab row switches between the profile settings and the Konto tab; the Konto tab hides the stats button and the delete link. ${NOTE}`, sources: profileSources, obligations: profileObligations,
     states: ['tabs-visible', 'settings', 'account'], expectations: [
-      { state: 'tabs-visible', selector: '#pf-tabs:not([hidden]) #pf-tab-settings.on' },
+      { state: 'tabs-visible', selector: '#pf-tabs:not([hidden]) #pf-tab-settings[aria-selected=true]' },
       { state: 'tabs-visible', selector: '#pf-tabs #pf-tab-account', text: () => t('account.title') },
       { state: 'settings', selector: '.sect[data-sec="settings"]:not([hidden]) #pf-name', absent: '.sect[data-sec="account"]:not([hidden])' },
       { state: 'account', selector: '.sect[data-sec="account"]:not([hidden]) #account-identity', act: () => click('#pf-tab-account') },
-      { state: 'account', selector: '#pf-tab-account.on', absent: '#pf-delgrp:not([style*="display: none"])' },
+      { state: 'account', selector: '#pf-tab-account[aria-selected=true]', absent: '#pf-delgrp:not([style*="display: none"])' },
     ], mount: fixture => mountProfileScreen(fixture, 'settings', { account: 'signed-out' }),
   },
   {

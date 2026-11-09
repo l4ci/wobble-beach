@@ -7,6 +7,7 @@ import { levelProgress } from '../../profile/economy';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { chips } from '../components/chips';
+import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
 import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
 import { flagOf } from '../components/slot';
@@ -18,8 +19,8 @@ import { t } from '../../i18n';
 
 const HTML = `<div id="m-profile" class="cv" hidden>
       <div class="pfhead" id="pf-head"></div>
-      <div class="tabs" id="pf-tabs"><button class="chip on" id="pf-tab-settings" data-tab="settings" data-i18n="screens.title.profile"></button><button class="chip" id="pf-tab-account" data-tab="account" data-i18n="account.title"></button></div>
-      <div class="sect" data-sec="settings">
+      <div id="pf-tabs"></div>
+      <div class="sect" data-sec="settings" id="pf-pane-settings">
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
         <div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select></div>
@@ -112,11 +113,18 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     $('pf-head').style.display = on ? '' : 'none';
     if (on) $('pf-head').innerHTML = profileHeader(s.profile!, s.stats[s.profile!.id]?.xp ?? 0);
   }
+  /** One tab per available pane; the row is repainted in place, so focus survives a tab switch. */
+  function renderTabs(): void {
+    const tabs = [
+      ...(s.profile ? [{ id: 'settings', label: t('screens.title.profile'), controls: 'pf-pane-settings', elId: 'pf-tab-settings' }] : []),
+      ...(accountOn() ? [{ id: 'account', label: t('account.title'), controls: 'pf-account', elId: 'pf-tab-account' }] : []),
+    ];
+    tabRow($('pf-tabs'), tabs, pfTab, id => setProfileTab(id as ProfileTab));
+  }
   function renderProfile(): void {
-    $('pf-tab-settings').hidden = !s.profile;
-    $('pf-tab-account').hidden = !accountOn();
-    // Without the account service the overlay is the plain profile: a single chip is no tab row.
+    // Without the account service the overlay is the plain profile: a single tab is no tab row.
     $('pf-tabs').hidden = !s.profile || !accountOn();
+    renderTabs();
     if (pfTab === 'account') accountTab.render();
     const profile = s.profile;
     // An e-mail link can arrive before onboarding: only the Konto tab exists then.
@@ -147,8 +155,8 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
     if (!s.profile) next = 'account';
     const changed = pfTab !== next;
     pfTab = next;
-    // Static chips: a tab switch keeps the focused chip, so the delayed Enter refocus leaves it alone.
-    el.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.classList.toggle('on', b.dataset.tab === next));
+    // The row keeps its buttons on a tab switch, so the delayed Enter refocus leaves the focused tab alone.
+    renderTabs();
     el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== next; });
     $('pf-statsgrp').style.display = next === 'settings' ? '' : 'none';
     $('pf-delgrp').style.display = (next === 'settings' && ctx.query.phase !== 'paused') ? '' : 'none';
@@ -175,7 +183,6 @@ export function mountProfile(root: HTMLElement, ctx: ProfilePorts, close?: () =>
 
   // The profile stays open underneath the stats screen: its opener and pending edits survive the detour.
   $('pf-stats-open').addEventListener('click', () => { resetConfirmIdle('pf-del'); ctx.actions.showStats('profile', 'stats'); });
-  el.querySelectorAll<HTMLElement>('#pf-tabs .chip').forEach(b => b.addEventListener('click', () => setProfileTab(b.dataset.tab as ProfileTab)));
   $('pf-back').addEventListener('click', () => (close ?? closeProfile)());
   function leaveProfile(): void {
     if (!active) return;
