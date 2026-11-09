@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.11.0 — 2026-11-09
+
+Ten new cosmetics and a Random ball and colour in a reordered wardrobe, a news panel on the home screen, smoother ball motion, one input device per player, and a client-server contract shared from one package.
+
+### New
+
+- **Ten cosmetics.** Nerd glasses and Monocle (eye line), Lipstick lips and Big grin (mouth), Scarf and Bandana (neck), Space suit and Rock'n'roll jumpsuit (body), Pompadour hair and Cyclops eye. Colour variants where listed; 125 gold base, 90 per variant. (#569, #570, #571, #572, #573)
+- **Random ball and colour.** Colour and Ball are the first wardrobe categories, colours sit in a compact swatch grid, and both categories get a Random tile. A Random pick rerolls after every match except bot vs bot, when you click the menu ball or blob, and when you leave to the menu. Tournament colours still come from the bracket; Random ball applies there. Online opponents see the drawn value. (#584)
+- **News panel.** The home screen shows the three newest posts; phones and short screens get a round icon with an unread badge instead. Articles open at `#/news/<id>`. A post counts as unread for seven days, per device, never synced. `pnpm news:draft` drafts a post from the newest CHANGELOG section and folds security, server and deploy bullets into one line. (#578)
+- **One input device per player.** Each player picks exactly one device, WASD or Touch by default. The gamepad is listed but disabled until a pad connects. Saved multi-device lists migrate to one device; a desktop "auto" becomes Mouse. The vs-bot setup drops its input and player rows: device, name and colour come from the active profile. (#564, #563)
+- **Smoother motion.** Ball, blobs and trail are blended between the 60 Hz sim ticks, so 120 Hz screens see no stepping, and the ball trail fades with speed. The sim and its checksums are untouched. (#582)
+- **Pause overview with every custom rule.** The pause screen lists each rule that differs from the default and shows the real speed label (Slow, Normal, Turbo, Hyper) instead of "Custom". Online shows the host's rules. (#549)
+- **UI library.** `pnpm ui:library` serves a catalog of every screen state on a white sheet; `pnpm check:ui-library` and `pnpm test:ui-library` cover it. Contract tests inside `pnpm check` fail when a screen gains a control the catalog does not map. (#567)
+
+### Changed
+
+- Phone HUD: score 42 px, names 20 px. Touch controls hide at game over while keyboard and gamepad stay armed for the rematch keys. The post-game reward block shrinks to +XP, +gold, a level pill and one line (Streak ×n, or "Level up!"); the gold-parts, multiplier and "to go" texts and their i18n keys are gone. (#583)
+- The locked 2P quick button is hidden on the main menu until a gamepad lifts the lock. The short-phone layout applies up to 700 px height, so the profile pill clears the tagline at 375×667. (#574, #544)
+- The ball keeps the finished rally's skin through point, set end, game over and pause, and switches at the next serve. (#540)
+- An agreed online forfeit settles like a win for the winner: streak up, achievement toasts, still no XP or gold. The loser's streak breaks. Replay routes answer 404 for not found and 400 for an invalid choice instead of 409 for both. (#605)
+- A scored AFK win pays the reward-streak multiplier on top of the AFK base; the first AFK win is 1.0×. (#542)
+- A failed account deletion shows the request button again plus "Ausblenden"; retry works without a reload. (#541)
+- **Architecture pass.** The client-server route table lives in `packages/shared`, peer and signaling messages are validated at one boundary, server routes share one auth and error-to-status policy, game settlement is one pure function, storage has one doc-key codec and a streak codec, and screens come from one typed registry with narrow per-screen ports. No behaviour change beyond the fixes below. #591, #592 and #595 stay open as partial. (#604)
+
+### Fixed
+
+- Deleting a cloud replay no longer fails with 400: a bodyless DELETE sent a JSON content type. (#604)
+- Sync: a failed local streak write no longer pushes a streak tombstone, a rejected key is no longer re-pushed on every flush, and a delete in a second tab survives an owner pull in the same millisecond. (#604)
+- Online AFK settlement no longer stalls on fractional afk-prepare deadlines. (#604)
+- Tournament seeds shuffle without bias, and side B never gets side A's colour from an empty pool. (#604)
+- A colour picked in bots mode is no longer overwritten by a stale roll after switching to bot or 2P. (#543)
+- A stale Turbo choice no longer caps per-point gold at 10 in a local Custom match. (#546)
+
+### Known
+
+- The UI library case `game-over-awards/streak` is red since the slim reward block (#598). `pnpm test:ui-library` is outside `pnpm check` and the merge gate.
+
+### Design records
+
+- Menu navigation rework (#453): brainstorm, demo and the settled design note under `docs/design/2026-11-08-menu-navigation*`. Reward card variants (#581) in `docs/design/2026-11-08-reward-card.html`.
+
+## Stats
+212 commits, 752 files changed, +16677 −3104 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.10.0...v0.11.0
+
 ## v0.10.0 — 2026-11-08
 
 Profile and account merge into one Spieler overlay with a Konto tab, stats get their own screen, and every overlay closes with the same button.
