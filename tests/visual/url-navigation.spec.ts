@@ -345,7 +345,7 @@ test('URL navigation opens the /account alias on the Konto tab and canonicalises
   await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
   await page.goto('/dist-cloud/en/#/account');
   await expect(page.locator('#pf-account')).toBeVisible();
-  await expect(page.locator('#pf-tab-account')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');   // the tab row atom (#532) marks the active tab with aria-selected, not class on
   await expect(page).toHaveURL(/#\/profile\/account$/);
   await page.click('#pf-tab-settings');
   await expect(page).toHaveURL(/#\/profile$/);

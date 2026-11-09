@@ -111,7 +111,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!path) { show('m-step1'); return; }
     if (path === '/onboarding') { show('m-step1'); return; }
     if (settingsPath(path)) {
-      if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
+      // An open Settings origin means the editor chain is still alive (e.g. left through a replay link): show the editor again, do not seed a second chain.
+      if (previous !== 'm-settings' && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');
         d.settingsUi.showSettings();

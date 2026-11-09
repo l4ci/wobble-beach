@@ -31,7 +31,8 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       const p = rect(panel, m), b = rect(back, m), t = rect(title, m);
       const portrait = m.height > m.width;
       const right = portrait ? m.width - 8 : p.left - 8;
-      const titleBottom = t.right > 0 && t.left < right && t.bottom > t.top ? t.bottom : 0;
+      // A title that sits inside the portrait panel (wide portrait layouts keep it in the card) does not reserve scene space.
+      const titleBottom = t.right > 0 && t.left < right && t.bottom > t.top && (!portrait || t.bottom <= p.top) ? t.bottom : 0;
       wardrobe = { width: m.width, height: m.height, scene: { left: 8, top: Math.max(b.bottom, titleBottom) + 8,
         right, bottom: portrait ? p.top - 8 : m.height - 8 } };
       return wardrobe;
