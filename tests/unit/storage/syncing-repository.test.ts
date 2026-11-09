@@ -2152,6 +2152,26 @@ describe('SyncingRepository across tabs', () => {
     expect(sync.stamps['streak:1'].pending).toBeUndefined();
   });
 
+  it('a delete in the paused tab during the owner\'s pull is not undone by the older server document (#602)', async () => {
+    const meta = mapKv();
+    const lock = mutex();
+    const transport = new MemoryTransport();
+    const a = tabWith(meta, lock, transport), b = tabWith(meta, lock, transport);
+    b.repo.pause();
+    await a.repo.start();
+    a.env.now = b.env.now = 3501;
+    await a.repo.saveStats('p2', { ...newProfileStats(), games: 28 });
+    await a.repo.flush();
+    a.repo.pause();
+    await b.repo.resume(); // B's memory holds stats:p2 at 3501
+    a.env.now = b.env.now = 3502;
+    transport.duringPull = async () => { transport.duringPull = null; expect((await a.repo.deleteStats('p2')).ok).toBe(true); };
+    await b.repo.start();
+    await b.repo.quiesce();
+    expect(meta.m.has('bv.stats.p2')).toBe(false);
+    expect(JSON.parse(meta.m.get('bv.sync')!).stamps['stats:p2']).toEqual({ t: 3502, h: 'del' });
+    expect(transport.server.get('stats:p2')).toMatchObject({ body: null, updatedAt: 3502 });
+  });
 });
 
 describe('SyncingRepository link-join union', () => {
