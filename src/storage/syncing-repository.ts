@@ -372,10 +372,15 @@ export class SyncingRepository implements SaveRepository {
     return this.known;
   }
 
-  private bump(): number {
-    // Strictly increasing: a rewrite in the same millisecond must not tie (and lose) against its own earlier push.
+  /**
+   * Strictly increasing: a rewrite in the same millisecond must not tie (and lose) against its own earlier push. `after`
+   * is the version a local write replaces: the write lands strictly after it, even when another tab wrote it in the same
+   * millisecond or another device with a clock ahead did. The floor does not raise `lastT`, so one future version does
+   * not drag the versions of unrelated keys along.
+   */
+  private bump(after = -Infinity): number {
     this.lastT = Math.max(this.env.clock(), this.lastT + 1);
-    return this.lastT;
+    return Math.max(this.lastT, after + 1);
   }
 
   /**
@@ -409,7 +414,7 @@ export class SyncingRepository implements SaveRepository {
     for (const { key, h, prev, proofs, presync } of planned) {
       this.dirty.set(key, ++this.seq);
       this.stamps.set(key, {
-        t: this.bump(), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}),
+        t: this.bump(oldStamps.get(key)?.t), pending: true, h, ...(prev !== undefined ? { prev } : {}), ...(proofs.length ? { proofs } : {}),
         ...(presync && prev === undefined ? { presync: true as const } : {}),
       });
     }
