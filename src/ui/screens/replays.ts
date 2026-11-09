@@ -69,7 +69,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     applyI18n(el);
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
-    $('replays-notice').hidden = !ctx.replays.refused?.();
+    $('replays-notice').hidden = !ctx.replays.refused;
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = newestFirst(ctx.replays.list());
     $('replays-list').innerHTML = replayList(docs, verdictOf, !!ctx.replays.open, !!ctx.replays.share);
