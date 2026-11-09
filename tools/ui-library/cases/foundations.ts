@@ -93,12 +93,12 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('tabs', {
-    title: 'Tabs · profile tab chips',
-    description: 'The production `.tabs .chip` styling with the profile screen\'s on-toggle. The click toggle is fixture logic; the real tab handlers are exercised by the Profile case.',
-    sources: [style('controls.css', '.tabs .chip'), { file: 'src/ui/screens/profile.ts', symbol: 'setProfileTab', selector: '#pf-tabs' }],
+    title: 'Tabs · settings tab chips',
+    description: 'The production `.tabs .chip` styling still used by the settings tab row, with its on-toggle. The click toggle is fixture logic; the profile and stats tab rows are the tab-row atom.',
+    sources: [style('controls.css', '.tabs .chip'), { file: 'src/ui/screens/settings.ts', symbol: 'setTab', selector: '#set-tabs' }],
     states: ['tab-on', 'tab-off'],
     capabilities: 'Native pointer and keyboard on chips.',
-    obligations: ['The profile Stats/Achievements tabs run through the real screen handlers in the stats and profile cases.'],
+    obligations: ['The profile and stats tab rows are the tab-row atom; their real screen handlers run in the profile and stats cases.'],
     expectations: [{ state: 'tab-on', selector: '.tabs .chip.on' }, { state: 'tab-off', selector: '.tabs .chip:not(.on)' }],
     async mount({ card }) {
       const { mkChip } = await import('../../../src/ui/components/chips');

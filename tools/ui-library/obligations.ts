@@ -135,6 +135,8 @@ export const obligations: readonly Obligation[] = [
   // --- foundations and controls ---
   at(chip, 'control:create:button@chips', 'selection chip', ['normal', 'selected', 'native-disabled'], ['chips-basic']),
   at(chip, 'control:create:button@mkChip', 'button chip', ['normal'], ['chips-basic']),
+  at(`${C}toggle-switch.ts`, 'control:create:button@toggleSwitch', 'toggle switch', ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'], ['toggle-switch']),
+  at(`${C}tab-row.ts`, 'control:create:button@tabRow', 'tab', ['first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'], ['tab-row']),
   at(tip, 'control:create:button@mountHelpTip', 'help-tip', ['closed', 'hover', 'sticky', 'escape'], ['help-tip']),
   tipCase('hover-in', 'hover'), tipCase('hover-out', 'closed'), tipCase('click', 'sticky'),
   tipCase('outside-click', 'outside-click'), tipCase('escape', 'escape'), tipCase('key-enter-space', 'keyboard-activate'),
@@ -192,8 +194,6 @@ export const obligations: readonly Obligation[] = [
 
   // --- Profile ---
   at(`${U}profile.ts`, 'screen:m-profile', 'profile screen', ['settings', 'account', 'tabs-visible', 'no-level-head'], ['profile-settings', 'profile-tabs', 'profile-purist']),
-  at(`${U}profile.ts`, 'control:button#pf-tab-settings', 'tab chip', ['tabs-visible', 'settings'], ['profile-tabs']),
-  at(`${U}profile.ts`, 'control:button#pf-tab-account', 'tab chip', ['tabs-visible', 'account'], ['profile-tabs']),
   ...same(`${U}profile.ts`, 'ProfileTab', ['settings', 'account'], 'profile tab', 'profile-tabs'),
   at(`${U}profile.ts`, 'control:input#pf-name', 'name field', ['settings'], ['profile-settings']),
   at(`${U}profile.ts`, 'control:button#pf-rnd', 'random-name button', ['settings'], ['profile-settings']),
@@ -261,8 +261,6 @@ export const obligations: readonly Obligation[] = [
   exclusion('src/ui/components/logo.ts#registry:SPIN.friction', 'Logo spin physics constant (damping); changes motion speed only, no distinct visual state.'),
   // --- Phase A: reconciliation with the Konto tab, the stats screen and the danger link ---
   at(`${U}stats.ts`, 'screen:m-stats', 'stats screen', ['stats', 'achievements'], ['stats-stats', 'stats-achievements']),
-  at(`${U}stats.ts`, 'control:button[data-tab=stats]', 'tab chip', ['tabs-visible'], ['stats-stats']),
-  at(`${U}stats.ts`, 'control:button#st-tab-ach', 'tab chip', ['tabs-visible', 'achievements', 'no-achievements-tab'], ['stats-stats', 'stats-achievements', 'stats-purist']),
   at(`${U}stats.ts`, 'control:button#st-back', 'primary button', ['from-menu', 'from-profile'], ['stats-origin']),
   at(`${U}stats.ts`, 'state:StatsTab.stats', 'stats tab', ['stats'], ['stats-stats']),
   at(`${U}stats.ts`, 'state:StatsTab.ach', 'stats tab', ['achievements'], ['stats-achievements']),
@@ -297,6 +295,8 @@ export const caseDecls: readonly CaseDecl[] = [
   // foundations, controls and Settings
   kase('chips-basic', 'normal', 'selected', 'native-disabled', 'keyboard'), kase('chips-locked', 'locked', 'selected'),
   kase('chips-colors', 'color', 'random', 'native-disabled'),
+  kase('toggle-switch', 'off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'),
+  kase('tab-row', 'first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'),
   kase('help-tip', 'closed', 'hover', 'sticky', 'outside-click', 'keyboard-activate', 'escape'), kase('help-tip-upward', 'upward'),
   kase('settings-default', 'default'), kase('settings-tilt-permission', 'tilt-permission'), kase('settings-paused-participants', 'paused-participants'),
   kase('canvas-hud', 'settled-score', 'completed-and-unplayed-sets', 'accessibility-description'),

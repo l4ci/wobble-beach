@@ -320,6 +320,11 @@ export const SCENARIOS: Scenario[] = [
   { name: 'stats-stats-purist-mobile', preset: 'playerPurist', viewport: 'mobile', compare: 'ref', run: (page) => openStats(page, 'stats') },
   // Englisch (#150): Browser-Sprache en-US, gegen eigene Referenzbilder
   { name: 'main-menu-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: settleMenuScene },
+  // The ring is the stylesheet's `.focus` helper: programmatic focus after a mouse click would not match :focus-visible.
+  { name: 'settings-switch-focus', preset: 'player', viewport: 'desktop', compare: 'ref', run: async (page) => {
+    await click(page, '#settings-button'); await tick(page, 2);
+    await page.evaluate(() => document.querySelector('#c-purist .swt')!.classList.add('focus'));
+  } },
   { name: 'settings-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: async (page) => { await click(page, '#settings-button'); await tick(page, 2); } },
   { name: 'stats-ach-en', preset: 'player', viewport: 'desktop', compare: 'ref', locale: 'en-US', run: (page) => openStats(page, 'ach') },
   { ...setup('setup-bot-en', 'bot'), compare: 'ref', locale: 'en-US' },

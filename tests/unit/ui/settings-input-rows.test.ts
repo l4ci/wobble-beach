@@ -106,3 +106,30 @@ describe('paused participant input rows', () => {
     expect(f.d.get('settings-player-inputs').hidden).toBe(true);
   });
 });
+
+describe('boolean settings rows are switches', () => {
+  function mount() {
+    const d = dom();
+    const setPurist = vi.fn(), saveSettings = vi.fn();
+    const ctx = {
+      hasFine: true, hasCoarse: true, hasTilt: false,
+      session: { tiltSensitivity: 5, touchJump: 'button', fx: {}, profile: null, purist: false, vibration: true, touchFixed: true, touchAutoHide: false },
+      query: { tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
+      actions: { setPurist, saveSettings }, profileActions: {}, router: { show() {} },
+    } as unknown as UiContext;
+    mountSettings(d.root, ctx).render();
+    return { d, setPurist, saveSettings };
+  }
+  const buttonOf = (d: ReturnType<typeof dom>, id: string) => (d.get(id).children as unknown as { className: string }[]);
+
+  it.each(['c-purist', 'c-sound', 'c-tf', 'c-ta'])('%s holds one .swt and no .chip', id => {
+    const d = mount().d;
+    expect(buttonOf(d, id).map(b => b.className)).toEqual(['swt']);
+  });
+
+  it('toggling Purist calls setPurist with the new value', () => {
+    const f = mount();
+    (buttonOf(f.d, 'c-purist')[0] as unknown as { click(): void }).click();
+    expect(f.setPurist).toHaveBeenCalledWith(true);
+  });
+});

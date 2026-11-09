@@ -18,7 +18,7 @@ describe('Touch-Steuerung: Einstellungstexte (#344)', () => {
     setLang(lang);
     expect(t('screens.settings.touchFixed')).toBe(fixed);
     expect(t('screens.settings.touchAutoHide')).toBe(hide);
-    expect(t('screens.settings.touch.on')).toBe(on);
+    expect(t('screens.common.on')).toBe(on);
   });
 });
 
