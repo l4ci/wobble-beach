@@ -1,4 +1,5 @@
 import { mix } from './checksum';
+import { AXIS_STEPS } from './input-grid';
 import type { InputFrame } from './types';
 
 /**
@@ -35,9 +36,9 @@ export function mixHash(hash: number, f: InputFrame): number {
   return h;
 }
 
-/** A copy that a JSON round trip leaves equal: `-0` becomes `0`. */
+/** A copy that a JSON round trip leaves equal: `-0` becomes `0`. Only the listed fields: extra keys do not survive. */
 export const canonical = (f: InputFrame): InputFrame =>
-  ({ ...f, ...Object.fromEntries(KEYS.map(k => [k, field(k).canon(f[k])])) });
+  Object.fromEntries(KEYS.map(k => [k, field(k).canon(f[k])])) as unknown as InputFrame;
 
 /** The boolean fields as bits for the replay codec: left 1, right 2, jump 4, jumpPressed 8. */
 export const flagsOf = (f: InputFrame): number => (f.left ? 1 : 0) | (f.right ? 2 : 0) | (f.jump ? 4 : 0) | (f.jumpPressed ? 8 : 0);
@@ -49,11 +50,11 @@ export const fromFlags = (flags: number, axis: number, dragX: number | null): In
 /** A pointer far outside the 800 px view is still a valid drag; this only bounds what a forged frame can inject. */
 const DRAG_LIMIT = 10_000;
 
-/** Whether untrusted data is a frame a current build could have sampled: `axis` within -1..1, `dragX` a finite view position. */
+/** Whether untrusted data is a frame a current build could have sampled (`input/sample.ts` snaps both analog fields): `axis` on the 1/1024 grid within -1..1, `dragX` a whole-pixel view position. */
 export const isFrame = (v: unknown): v is InputFrame => {
   if (typeof v !== 'object' || v === null) return false;
   const f = v as Record<string, unknown>;
   return typeof f.left === 'boolean' && typeof f.right === 'boolean' && typeof f.jump === 'boolean' && typeof f.jumpPressed === 'boolean'
-    && typeof f.axis === 'number' && f.axis >= -1 && f.axis <= 1
-    && (f.dragX === null || (typeof f.dragX === 'number' && Number.isFinite(f.dragX) && Math.abs(f.dragX) <= DRAG_LIMIT));
+    && typeof f.axis === 'number' && f.axis >= -1 && f.axis <= 1 && Number.isInteger(f.axis * AXIS_STEPS)
+    && (f.dragX === null || (Number.isInteger(f.dragX) && Math.abs(f.dragX as number) <= DRAG_LIMIT));
 };

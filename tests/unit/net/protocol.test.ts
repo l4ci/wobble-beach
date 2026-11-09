@@ -10,7 +10,7 @@ const m = { match: 7 };
 
 /** One valid sample per variant and one-field-broken samples of it. Every `NetMsg['t']` has a row (the table itself fails to compile without a check). */
 const TABLE: Record<string, { ok: object; bad: object[] }> = {
-  'pause-intent': { ok: { ...m, seq: 1, reason: null, point: false }, bad: [{ ...m, seq: 1.5, reason: null, point: false }, { ...m, seq: 1, reason: 'x', point: false }] },
+  'pause-intent': { ok: { ...m, seq: 1, reason: null, point: false }, bad: [{ match: -1, seq: 1, reason: null, point: false }, { ...m, seq: 1.5, reason: null, point: false }, { ...m, seq: 1, reason: 'x', point: false }] },
   'pause-state': { ok: { ...m, serial: 1, rev: 0, accounts: [acct, acct], point: true }, bad: [{ ...m, serial: 1, rev: 0, accounts: [acct], point: true }, { ...m, serial: 1, rev: 0, accounts: [acct, { ...acct, used: -1 }], point: true }] },
   'pause-state-ack': { ok: { ...m, rev: 1, seq: 1, point: false }, bad: [{ ...m, rev: '1', seq: 1, point: false }] },
   'pause-point': { ok: { ...m }, bad: [{ match: 'x' }] },
@@ -26,17 +26,17 @@ const TABLE: Record<string, { ok: object; bad: object[] }> = {
   'afk-evidence': { ok: { ...m, epoch: 1, evidence: ev }, bad: [{ ...m, epoch: 1, evidence: { ...ev, sets: [1] } }, { ...m, epoch: 1, evidence: { ...ev, setScores: [[1, 2, 3]] } }] },
   'afk-commit': { ok: { ...m, epoch: 1, evidence: ev }, bad: [{ ...m, epoch: 1.5, evidence: ev }] },
   'afk-cancel': { ok: { ...m, epoch: 1 }, bad: [{ ...m }] },
-  input: { ok: { tick: 4, frame }, bad: [{ tick: 4.5, frame }, { tick: -1, frame }, { tick: 4, frame: { ...frame, axis: '0.5' } }, { tick: 4, frame: { ...frame, axis: 7 } }, { tick: 4, frame: { ...frame, dragX: NaN } }, { tick: 4, frame: { ...frame, left: 1 } }, { tick: 4 }] },
+  input: { ok: { tick: 4, frame }, bad: [{ tick: 4.5, frame }, { tick: -1, frame }, { tick: 4, frame: { ...frame, axis: '0.5' } }, { tick: 4, frame: { ...frame, axis: 7 } }, { tick: 4, frame: { ...frame, dragX: NaN } }, { tick: 4, frame: { ...frame, axis: 0.7 } }, { tick: 4, frame: { ...frame, dragX: 640.5 } }, { tick: 4, frame: { ...frame, left: 1 } }, { tick: 4 }] },
   checksum: { ok: { tick: 59, sum: 123, inputs: 0xffffffff }, bad: [{ tick: 59, sum: 1.5, inputs: 0 }, { tick: 59, sum: 0, inputs: -1 }] },
-  hello: { ok: { build: 'b', rules: {}, seed: 5, cosmetics: cos }, bad: [{ build: 1, rules: {}, seed: 5, cosmetics: cos }, { build: 'b', rules: 'x', seed: 5, cosmetics: cos }] },
-  welcome: { ok: { cosmetics: cos, linkJoin: { id: 'h' } }, bad: [{ cosmetics: 'x' }] },
-  reject: { ok: { reason: 'version' }, bad: [{ reason: 'nope' }] },
+  hello: { ok: { build: 'b', rules: {}, seed: 5, cosmetics: cos }, bad: [{ build: 1, rules: {}, seed: 5, cosmetics: cos }] },   // body shape is the handshake's call (reject), not the guard's
+  welcome: { ok: { cosmetics: cos, linkJoin: { id: 'h' } }, bad: [] },   // the handshake validates the body
+  reject: { ok: { reason: 'version' }, bad: [{ reason: 7 }] },   // any string passes: the handshake maps an unknown one to invalid
   ping: { ok: { n: 0 }, bad: [{ n: '0' }] },
   pong: { ok: { n: 3 }, bad: [{ n: 0.5 }] },
   netPing: { ok: { n: 1, match: 7 }, bad: [{ n: 1, match: 'x' }] },
   netPong: { ok: { n: 1 }, bad: [{ n: null }] },
   accept: { ok: {}, bad: [] },
-  start: { ok: { delay: 3, maxPredictionTicks: 8 }, bad: [{ delay: 3.5, maxPredictionTicks: 8 }, { delay: 3 }] },
+  start: { ok: { delay: 3, maxPredictionTicks: 8 }, bad: [] },   // the handshake checks delay and prediction
   pause: { ok: { reason: 'menu' }, bad: [{ reason: 'x' }] },
   resume: { ok: {}, bad: [] },
   leave: { ok: { match: 7, lapsed: true }, bad: [{ match: 7, lapsed: 'yes' }] },
@@ -50,6 +50,13 @@ describe('parseNetMsg', () => {
       for (const b of bad) expect(parseNetMsg({ t, ...b }), JSON.stringify(b)).toBeNull();
     });
   }
+  it('afk-prepare: fractional and over-an-hour deadlines (performance.now clocks) pass the real guard', () => {
+    for (const deadlines of [[16.67, null], [null, 3_600_000.5], [7_200_000.25, 0.1]]) {
+      const msg = { t: 'afk-prepare', ...m, epoch: 1, cutoff: 9, deadlines };
+      expect(parseNetMsg(JSON.parse(JSON.stringify(msg)))).toEqual(msg);
+    }
+    for (const deadlines of [[-1, null], [NaN, null], [null, Infinity]]) expect(parseNetMsg({ t: 'afk-prepare', ...m, epoch: 1, cutoff: 9, deadlines })).toBeNull();
+  });
   it('rejects anything that is no known message', () => {
     for (const v of [null, undefined, 7, 'input', [], {}, { t: 7 }, { t: 'nope' }, { t: 'constructor' }, { t: '__proto__' }]) expect(parseNetMsg(v)).toBeNull();
   });
