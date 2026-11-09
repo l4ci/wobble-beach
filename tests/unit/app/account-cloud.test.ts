@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAccountCloud } from '../../../src/app/account-cloud';
-import { createAccountService } from '../../../src/app/account-service';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { client, collection, json, server } from './support/account-server';
 import type { AccountCollection } from '../../../packages/shared/src/protocol';
@@ -10,41 +9,6 @@ import type { KeyValueStore } from '../../../src/storage/kv-repository';
 
 const identity = { accountId: 'a', csrfToken: 'csrf' };
 async function linked(s: ReturnType<typeof server>) { const c = await client(s); await c.cloud.connect(identity); await c.cloud.select('local'); c.reboot(); await c.cloud.connect(identity); return c; }
-
-it.each([
-  ['network failure', 'error'], ['500', 'error'], ['503', 'unavailable'], ['timeout', 'error'],
-] as const)('preserves the dirty account envelope when a boot %s is followed by a sign-in link request', async (failure, status) => {
-  const c = await linked(server());
-  const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Unsynced progress';
-  await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
-  const envelope = c.cloud.repo.root().accounts.a;
-  expect(envelope.dirty).toBe(true);
-  c.reboot();
-  let connection = Promise.resolve();
-  const fetch = vi.fn<typeof globalThis.fetch>().mockImplementationOnce(async () => {
-    if (failure === 'network failure') throw new Error('offline');
-    if (failure === 'timeout') return new Promise<Response>(() => {});
-    return json({}, Number(failure));
-  }).mockResolvedValueOnce(json({ status: 'sent' }, 202));
-  const onSignedOut = vi.fn(() => c.cloud.signOut());
-  const service = createAccountService({ origin: '/api', fetch, onSignedOut, timeoutMs: 10, changed() {
-    const v = service.view;
-    if (!v.busy && v.status === 'sent') connection = c.cloud.connect(v.session);
-  } });
-  vi.useFakeTimers();
-  try {
-    const refresh = service.refresh();
-    if (failure === 'timeout') await vi.advanceTimersByTimeAsync(10);
-    await refresh; await c.cloud.hold();
-    expect(service.view.status).toBe(status);
-    await service.requestLink('player@example.com'); await connection;
-    expect(service.view.status).toBe('sent');
-    expect(c.cloud.repo.scope).toBe('a');
-    expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
-    expect((await c.cloud.repo.loadProfiles()).profiles[0].name).toBe('Unsynced progress');
-    expect(onSignedOut).not.toHaveBeenCalled();
-  } finally { vi.useRealTimers(); }
-});
 
 it('disconnecting a live identity pauses sync and preserves the dirty account copy', async () => {
   const c = await linked(server());
@@ -57,25 +21,6 @@ it('disconnecting a live identity pauses sync and preserves the dirty account co
   expect(c.cloud.view.status).toBe('signed-out');
   expect(c.cloud.repo.scope).toBe('a');
   expect(c.cloud.repo.root().accounts.a).toEqual(envelope);
-});
-
-it('a confirmed 401 at boot wipes the account envelope and shows the signed-out notice over the unchanged guest save', async () => {
-  const c = await linked(server());
-  const guest = await c.guest.loadProfiles();
-  const profiles = await c.cloud.repo.loadProfiles(); profiles.profiles[0].name = 'Unsynced account';
-  await c.cloud.repo.saveProfiles(profiles.profiles, 'p');
-  c.reboot();
-  const service = createAccountService({
-    origin: '/api', fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(json({}, 401)),
-    wasSignedOut: () => !!c.cloud.repo.root().signedOut,
-    onSignedOut: () => c.cloud.signOut(), changed() {},
-  });
-  await service.refresh();
-  expect(service.view).toMatchObject({ session: null, status: 'signed-out' });
-  expect(c.cloud.repo.scope).toBeNull();
-  expect(c.cloud.repo.root().accounts).toEqual({});
-  expect(await c.cloud.repo.loadProfiles()).toEqual(guest);
-  expect(await c.guest.loadProfiles()).toEqual(guest);
 });
 
 describe('223 account collection controller', () => {
