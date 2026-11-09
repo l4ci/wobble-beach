@@ -36,8 +36,8 @@ async function settle(page: Page) {
 
 const screens = [
   { mode: '', root: '#m-sub', title: '.mtitle', content: '.cards', first: '.group', last: '.modebtn[data-mode="online"]' },
-  { mode: 'online', root: '#m-online', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
-  { mode: 'status', root: '#m-online-status', title: '.screentitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
+  { mode: 'online', root: '#m-online', title: '.mtitle', content: '.olwrap', first: '.olcard', last: '#ol-join' },
+  { mode: 'status', root: '#m-online-status', title: '.mtitle', content: '.olwrap', first: '.olcard', last: '.olcard' },
   { mode: 'bot', root: '#m-step2', title: '.mtitle', content: '.setup', first: '#r-rules', last: '#c-diff' },
   { mode: '2p', root: '#m-step2', title: '.mtitle', content: '.setup', first: '#r-rules', last: '#m-slots .slot:last-child' },
   { mode: 'tournament', root: '#m-tour', title: '.mtitle', content: '.setup', first: '.row', last: '#t-players .slot:last-child' },

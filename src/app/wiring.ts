@@ -346,14 +346,14 @@ export function wire(): Wired {
   const mainMenu = mountMainMenu(menuEl, uiCtx);
   debug.attach({ addNews: entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); } });
   menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
-  const onlineLobby = mountOnlineLobby(menuEl, uiCtx);
-  const onlineStatus = mountOnlineStatus(menuEl, uiCtx);
   const pauseMenu = mountPause(menuEl, uiCtx);
   // Karten-Screens in #cardwrap, dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
   const cardwrap = $('cardwrap');
   const modeSelect = mountModeSelect(cardwrap, uiCtx);
   const matchSetup = mountMatchSetup(cardwrap, uiCtx);
   const tournamentSetup = mountTournamentSetup(cardwrap, uiCtx);
+  const onlineLobby = mountOnlineLobby(cardwrap, uiCtx);
+  const onlineStatus = mountOnlineStatus(cardwrap, uiCtx);
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => closePlayer());
   const statsScreen = mountStats(cardwrap, uiCtx, from => {
