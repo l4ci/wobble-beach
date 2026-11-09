@@ -19,7 +19,7 @@ function setup() {
       setPointerCapture() {}, getBoundingClientRect: () => ({ left: 100, width: 500 }),
       replaceChildren() { this.children = []; }, append(n: Child) { this.children.push(n); },
       querySelectorAll: () => [], querySelector: () => null,
-      insertAdjacentHTML(_where: string, html: string) { for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
+      html: '', insertAdjacentHTML(_where: string, html: string) { this.html = html; for (const m of html.matchAll(/id="([^"]+)"/g)) get(m[1]); },
     };
   }
   function get(id: string) { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; }
@@ -32,9 +32,10 @@ function setup() {
     step: vi.fn(n => { view.tick = Math.max(0, Math.min(view.length, view.tick + n)); }),
     toggle: vi.fn(() => { view.playing = !view.playing; }), pause: vi.fn(), close: vi.fn() };
   const openReplays = vi.fn();
-  const screen = mountReplayViewer(node() as unknown as HTMLElement, { replayViewer: playback, actions: { openReplays } } as unknown as UiContext);
+  const root = node();
+  const screen = mountReplayViewer(root as unknown as HTMLElement, { replayViewer: playback, actions: { openReplays } } as unknown as UiContext);
   screen.el.hidden = false;
-  return { get, view, playback, global, screen, openReplays };
+  return { get, view, playback, global, screen, openReplays, root };
 }
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it('jumps 300 ticks per tap, repeats while held, and stops on release/cancel', () => {
@@ -72,4 +73,11 @@ it('mirrors buttons with Space and arrows, suppresses double native activation a
   d.get('replay-close').fire('click'); expect(d.playback.close).toHaveBeenCalledOnce(); expect(d.openReplays).toHaveBeenCalledOnce();
   expect(backStep('m-replay-viewer', false)).toEqual({ click: 'replay-close' });
   expect(replayTime(3723)).toBe('1:02');
+});
+it('renders Back as the top-left pill, outside the control bar', () => {
+  const html = setup().root.html;
+  const bar = html.slice(html.indexOf('class="replay-buttons"'));
+  expect(html).toMatch(/<button id="replay-close" class="back btn"/);
+  expect(bar).not.toContain('replay-close');
+  expect(html.indexOf('replay-close')).toBeLessThan(html.indexOf('class="replay-controls"'));
 });
