@@ -55,8 +55,8 @@ const homeCases: LibraryCase[] = [
   home('home-news', 'Home · news panel and unread icon', 'Latest posts panel (desktop) and the round news icon with its unread badge (phones and short screens, shown by the CSS media query; the viewport check lives in t3.spec). The clock is pinned to the day after the newest post.', {},
     ['news-panel', 'news-icon-badge'], [
       { state: 'news-panel', selector: '#m-news-panel #m-news-heading', text: () => t('menu.news.title') },
-      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="hello-world"]', text: newestHeadline },
-      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '1' },
+      { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-11-0"]', text: newestHeadline },
+      { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '2' },
     ], true),
   home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
@@ -217,25 +217,25 @@ const creditsCase: LibraryCase = {
 
 // ---------------------------------------------------------------- News
 const newsCase: LibraryCase = {
-  id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the newest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
+  id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the oldest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
   sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
-  obligations: ['The catalog has one post, so older and newer are both disabled; the enabled state and stepping are covered by unit tests of the data helpers, not shown here.'],
+  obligations: ['The catalog opens the oldest of two posts: older is disabled and newer is enabled (the state name next-disabled is historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
   capabilities: 'Real news factory.',
   expectations: [
     { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
     { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
-    { state: 'entry-hello-world', selector: '#m-news-headline', text: newestHeadline },
-    { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-08"]' },
+    { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },
+    { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-09"]' },
     { state: 'prev-disabled', selector: '#m-news-prev:disabled', text: () => t('menu.news.prev') },
-    { state: 'next-disabled', selector: '#m-news-next:disabled', text: () => t('menu.news.next') },
+    { state: 'next-disabled', selector: '#m-news-next:not(:disabled)', text: () => t('menu.news.next') },
   ],
   async mount(fixture) {
     const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);
     model.ctx.session.newsRead.push(...NEWS.map(e => e.id));   // already read: opening would otherwise re-render the home badge through a port this frame does not mount
     const news = mountNews(cardRoot(), model.ctx);
     model.ctx.router.register(news.def, news.el);
-    news.open();
+    news.open('hello-world');
   },
 };
 

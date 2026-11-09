@@ -221,6 +221,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled'], ['news']),
   at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled'], ['news']),
   at('src/data/news.ts', 'registry:NEWS.hello-world', 'news entry', ['entry-hello-world'], ['news']),
+  at('src/data/news.ts', 'registry:NEWS.v0-11-0', 'news entry', ['entry-hello-world'], ['news']),
   at('src/ui/markdown.ts', 'control:a', 'markdown link', ['default'], ['news']),
 
   // --- Wardrobe and hidden shop ---
