@@ -2,9 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 
 const NOW = new Date('2026-11-05T12:00:00');
+const CLOCK_HEADROOM_MS = 60 * 60 * 1000;
 async function boot(page: Page, options: { cloud?: boolean; signedIn?: boolean; purist?: boolean; xp?: number; games?: number; last?: number } = {}) {
   const { cloud = true, signedIn = false, purist = false, xp = 100, games = 0, last = 0 } = options;
-  await page.clock.install({ time: NOW });
+  // Install well before NOW: the clock runs in real time until pauseAt, so under load an install at NOW
+  // has already passed NOW and pauseAt throws 'Cannot fast-forward to the past'. Pausing at NOW stays a forward jump.
+  await page.clock.install({ time: new Date(NOW.getTime() - CLOCK_HEADROOM_MS) });
   await page.clock.pauseAt(NOW);
   await page.addInitScript(({ preset, xp, games, purist, last }) => {
     // Reloads retain the timestamp written by the app.
