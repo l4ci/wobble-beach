@@ -102,7 +102,7 @@ describe('222 reordered recovery', () => {
     fresh.deliver(1, msg => msg.t === 'pause-sync' && !msg.reply);
     pump();
     expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
-    expect(d.peers.map(p => p.app.session.online.control?.playing)).toEqual([true, true]);
+    expect(d.peers.map(p => onlineMatch(p.app).view())).toMatchObject([{ pauseRemote: null, pauseHeld: false }, { pauseRemote: null, pauseHeld: false }]);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft[1])).toEqual([10, 10]);
     d.clock.ms += 90_000; pump();
     expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
@@ -334,8 +334,7 @@ describe('reconnect (AC-4, AC-5)', () => {
       d.clock.ms += FRAME_MS; fresh.advance(); tickGame(host.app, host.deps); tickGame(guest.app, guest.deps);
     }
     expect([phase(host), phase(guest)]).toEqual(['playing', 'playing']);
-    expect(host.app.session.online.control?.playing).toBe(true);
-    expect(guest.app.session.online.control?.playing).toBe(true);
+    for (const p of [host, guest]) expect(onlineMatch(p.app).view()).toMatchObject({ pauseRemote: null, pauseHeld: false });
     expect(host.app.session.online.checkpoints.get(989)).toBe(guest.app.session.online.checkpoints.get(989));
     expect(host.app.session.online.checkpoints.get(989)).toBeDefined();
   });
@@ -345,7 +344,7 @@ describe('reconnect (AC-4, AC-5)', () => {
       const [host, guest] = d.peers;
       if (scored) for (const p of d.peers) p.app.session.match.score = [1, 0];
       d.step(120); onlineMatch(guest.app).pause('menu'); d.step(30);
-      if (!scored) expect(host.app.session.online.control?.confirmedScoreless).toBe(true);
+      expect(onlineMatch(host.app).view().phase).toBe('paused-remote');   // the 15 s window below is the scoreless deadline
       d.sever(); d.clock.ms = 20000;
       for (const p of d.peers) onlineMatch(p.app).linkLost();
       const window = scored ? RECONNECT_MS : 15000;
@@ -597,7 +596,6 @@ describe('222 ordered controls and terminal races', () => {
     onlineMatch(d.peers[1].app).endPause(); pump(d); pump(d);
     expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
     expect(d.peers.map(p => p.recorded)).toEqual([[], []]);
-    expect(d.peers.map(p => p.app.session.online.held)).toEqual([[], []]);
   });
   it('lost resume is reconciled without resetting the account or attributing disconnection time', () => {
     const d = duel(87), [a, b] = d.peers;

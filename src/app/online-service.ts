@@ -540,7 +540,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (!link || !linkAlive || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       const g = gen;
       c.rematch.mine = true;
-      o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
+      match.disposeRunner();   // whichever way the match ended, the channel is the handshake's now
       profiles.get(link)?.reset();
       askRematch(g, link);
     },
