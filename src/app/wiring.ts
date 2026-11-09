@@ -22,7 +22,8 @@ import { matchStatusView } from './match-status';
 import { matchOverview } from './match-overview';
 import { createAdminService } from './admin-service';
 import { mountAdmin } from '../ui/screens/admin';
-import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
+import { accountApiOrigin, takeAccountLinks } from './account-service';
+import { createIdentity } from './identity';
 import { effectiveInputs } from '../profile/input-selection';
 import { inputSelection } from './profile-service';
 import * as G from '../game/session';
@@ -132,38 +133,25 @@ export function wire(): Wired {
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
   let accountReady = false;
-  let identityKey: string | undefined;
-  let accountConnection = Promise.resolve();
-  const accountService = createAccountService({
+  const identity = createIdentity({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), token: accountToken, deletionToken: accountLinks.deletion,
-    deviceToken: () => accountCloud?.deviceSecret() ?? null,
-    wasSignedOut: () => { try { return !!accountCloud?.repo.root().signedOut; } catch { return false; } },
-    onSignedOut: async () => { await accountCloud?.signOut(); },
-    beforeDelete: () => accountCloud?.prepareDeletion() ?? Promise.resolve(false),
-    onCloudDeleted: async device => {
-      if (!accountCloud) return false;
-      if (device && device !== accountCloud.deviceSecret() && !accountCloud.repo.root().disabled) return false;
-      return accountCloud.prepareDeletion();
-    },
-    changed: () => {
-      profileScreen.renderAccount();
-      adminService.syncAuth();
-      mainMenu.render();
-      const v = accountService.view;
-      if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
-      const key = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
-      if (key !== identityKey) { identityKey = key; replayService.connect(v.session); if (!replays.el.hidden) replays.render(); accountConnection = accountCloud?.connect(v.session) ?? Promise.resolve(); }
-    },
+    cloud: accountCloud,
   });
+  // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
+  identity.onChange(() => profileScreen.renderAccount());
+  identity.onChange(() => adminService.syncAuth());
+  identity.onChange(() => mainMenu.render());
+  identity.subscribe(who => { replayService.connect(who); if (!replays.el.hidden) replays.render(); });
+  identity.subscribe(who => accountCloud?.connect(who));
   const replayOrigin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
   if (replayOrigin !== null) replayService.setCloud(new ReplayCloud({ origin: replayOrigin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null }));
   const accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
-    account: () => accountService.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
+    account: () => identity.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
   });
   const adminService = createAdminService({
     origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args),
-    account: () => accountService.view, refreshAccount: () => accountService.refresh(),
+    account: () => identity.view, refreshAccount: () => identity.refresh(),
     changed: () => { mainMenu.render(); adminScreen.render(); },
   });
   // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
@@ -306,14 +294,14 @@ export function wire(): Wired {
     hasGamepadApi,
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
-      view: accountService.view,
-      actions: { ...accountService, refresh: async () => {
-        await accountService.refresh(); await accountConnection;
-        if (accountService.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(accountService.view.session);
-      }, requestLink: async email => { await accountCloud?.hold(); await accountService.requestLink(email); } },
+      view: identity.view,
+      actions: { ...identity, refresh: async () => {
+        await identity.refresh(); await identity.settled();
+        if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
+      }, requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },
       saves: accountCloud ? { view: accountCloud.view, actions: { ...accountCloud, playAsGuest: async () => {
-        if (accountService.view.session) { await accountService.logout(); await accountConnection; if (accountService.view.session) return; }
-        accountService.discardToken(); await accountCloud?.playAsGuest();
+        if (identity.view.session) { await identity.logout(); await identity.settled(); if (identity.view.session) return; }
+        identity.discardToken(); await accountCloud?.playAsGuest();
       } } } : undefined,
       open: () => { profileScreen.show('step1', 'account'); void accountCloud?.refresh(); },
     },
@@ -389,7 +377,7 @@ export function wire(): Wired {
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => {
     profileScreen.renderAccount();
-    if (accountCloud?.view.status === 'signed-out' && accountService.view.session) void accountService.refresh();
+    if (accountCloud?.view.status === 'signed-out' && identity.view.session) void identity.refresh();
   });
   const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
@@ -476,7 +464,7 @@ export function wire(): Wired {
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: nav.openInventory, openReplays: nav.openReplays,
     openAdmin: () => adminScreen.show(),
-    accountEnabled: () => accountService.view.enabled, adminAllowed: () => adminService.view.allowed,
+    accountEnabled: () => identity.view.enabled, adminAllowed: () => adminService.view.allowed,
     closeSettings: () => $('m-settings-back').click(),
     closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
     notice: text => toast(text), pause: () => pauseGame('menu'),
@@ -521,7 +509,7 @@ export function wire(): Wired {
     const links = source === 'initial' ? initialLinks : incoming;
     initialLinks = { login: null, deletion: null };
     url.href = location.href;
-    if ((links.login || links.deletion) && accountService.view.enabled) {
+    if ((links.login || links.deletion) && identity.view.enabled) {
       confirmLeave.cancel(); pendingSharedReplay = null;
       replayLinks.cancel(); replayLinks.capture(); url.href = location.href;
       // Retain only the sanitized destination; credentials remain inside AccountService.
@@ -534,8 +522,8 @@ export function wire(): Wired {
       if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : routes.route();
       pendingDestination ??= { url: next.href, source, returnToOrigin };
       void accountCloud?.hold();
-      if (incoming.login) accountService.receiveToken(incoming.login);
-      if (incoming.deletion) accountService.receiveDeletionToken(incoming.deletion);
+      if (incoming.login) identity.receiveToken(incoming.login);
+      if (incoming.deletion) identity.receiveDeletionToken(incoming.deletion);
       if (!['menu', 'tourney'].includes(S.match.phase)) settingsUi.showSettings();
       menu.showContainer();
       // An open profile keeps its opener; the Konto tab reads the session either way.
@@ -544,7 +532,7 @@ export function wire(): Wired {
     }
     if ((source === 'initial' && replayLinks()) || replayLinks.intake()) { confirmLeave.cancel(); return false; }
     if (pendingSharedReplay && url.hash === '#/replays/view') return true;
-    if (url.hash === '#/admin' && !roomFromSearch(url.search) && !accountReady && accountService.view.enabled) {
+    if (url.hash === '#/admin' && !roomFromSearch(url.search) && !accountReady && identity.view.enabled) {
       pendingAdmin = url.href; return false;
     }
     // Without a profile every destination, the Konto tab included, waits for the onboarding.
@@ -646,10 +634,10 @@ export function wire(): Wired {
   }));
   const openRoomLink = (): void => { navigation.start(); };
   const startAccount = async (): Promise<void> => {
-    if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
-    await accountService.refresh();
-    if (accountService.view.status === 'error' || accountService.view.status === 'unavailable' || accountService.view.status === 'rate-limited' || accountService.view.status === 'cloud-deleted') await accountCloud?.hold();
-    await accountConnection;
+    if (identity.view.pendingConfirmation || identity.view.pendingDeletion) await accountCloud?.hold();
+    await identity.refresh();
+    if (identity.view.status === 'error' || identity.view.status === 'unavailable' || identity.view.status === 'rate-limited' || identity.view.status === 'cloud-deleted') await accountCloud?.hold();
+    await identity.settled();
     accountReady = true; mainMenu.render();
     if (pendingAdmin) { const url = pendingAdmin; pendingAdmin = null; history.replaceState(history.state, '', url); navigation.resume(); }
   };
