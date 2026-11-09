@@ -79,7 +79,6 @@ import { mountCredits } from '../ui/screens/credits';
 import { mountNews } from '../ui/screens/news';
 import { NEWS, type NewsEntry } from '../data/news';
 import { mountInventory } from '../ui/screens/inventory';
-import { mountShop } from '../ui/screens/shop';
 import { mountSettings } from '../ui/screens/settings';
 import { mountTournamentOverlay } from '../ui/screens/tournament-overlay';
 import { mountTouchSticks } from '../ui/screens/touch-sticks';
@@ -266,7 +265,7 @@ export function wire(): Wired {
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
   const scene = createSceneInteraction({ view, fx, fxState, rng: fxRng, session: S, match, blobs, gimmicks, clouds: CLOUDS, menuOpen: () => menu.menuOpen(), secret,
     menuBallAt: () => match.phase === 'menu' && router.visible() === 'm-step1' ? menuSceneLayout.ball('m-step1', blobs[0].x) : undefined, rerollPicks: rerollRandomPicks });
-  const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, shop: { open: () => shop.open() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S), setMenuTitle: t => { $('m-title').textContent = t; } });
+  const nav = createScreenNav({ router, mainMenu: { render: () => mainMenu.render() }, inventory: { show: () => inventory.show() }, replays: { open: () => replays.open() }, features: () => visibleFeatures(S) });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
@@ -323,7 +322,6 @@ export function wire(): Wired {
       get matchSetup() { return matchSetup; },
       get tournamentSetup() { return tournamentSetup; },
       get gameOver() { return gameOver; },
-      get shop() { return shop; },
       get modeSelect() { return modeSelect; },
       get onlineLobby() { return onlineLobby; },
       get onlineStatus() { return onlineStatus; },
@@ -338,7 +336,7 @@ export function wire(): Wired {
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom) => profileScreen.show(from), showStats: (from, tab) => statsScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
       returnFromSettings: target => { settingsUi.returnFromSettings(target); },
-      openCredits: () => credits.open(), openNews: id => { news.open(id); }, openShop: nav.openShop, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
+      openCredits: () => credits.open(), openNews: id => { news.open(id); }, openInventory: nav.openInventory, openReplays: nav.openReplays, focusMenuFigure: wardrobe.focus, setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
       applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, online: onlineActions() },
     profileActions,
   };
@@ -355,7 +353,7 @@ export function wire(): Wired {
   const onlineStatus = mountOnlineStatus(menuEl, uiCtx);
   const tournamentSetup = mountTournamentSetup(menuEl, uiCtx);
   const pauseMenu = mountPause(menuEl, uiCtx);
-  // Karten-Screens in #cardwrap (bleibt samt .ptitle in index.html), dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
+  // Karten-Screens in #cardwrap, dann die Body-Geschwister nach #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
   const cardwrap = $('cardwrap');
   const onboarding = mountOnboarding(cardwrap, uiCtx);
   const profileScreen = mountProfile(cardwrap, uiCtx, () => closePlayer());
@@ -391,7 +389,6 @@ export function wire(): Wired {
     profileScreen.renderAccount();
     if (accountCloud?.view.status === 'signed-out' && identity.view.session) void identity.refresh();
   });
-  const shop = mountShop(cardwrap, uiCtx);
   const tournamentOverlay = mountTournamentOverlay(uiCtx);
   const controlHint = mountControlHint();
   /** Sets the touch layout from the current settings and flashes the hint; shared by the session and online start paths. */
@@ -409,7 +406,7 @@ export function wire(): Wired {
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { router.register(s.def, host); screenHandles.set(s.def.id, s); };
   register(tournamentOverlay, tournamentOverlay.host);
-  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, news, shop, inventory, replays, replayViewer]) register(s, s.el);
+  for (const s of [onboarding, profileScreen, statsScreen, settingsScreen, adminScreen, credits, news, inventory, replays, replayViewer]) register(s, s.el);
   for (const s of [tournamentSetup, matchSetup, onlineStatus, onlineLobby, pauseMenu, modeSelect, mainMenu]) register(s, s.el);
   // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);
@@ -472,7 +469,6 @@ export function wire(): Wired {
     render: id => {
       const screens = [mainMenu, modeSelect, matchSetup, tournamentSetup, onlineLobby, onlineStatus, credits, replayViewer, tournamentOverlay];
       screens.find(screen => screen.def.id === id)?.render();
-      if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
     },
     replayScreen: (id, returning) => replay($(id), returning),
     openInventory: nav.openInventory, openReplays: nav.openReplays,
@@ -617,9 +613,9 @@ export function wire(): Wired {
       else closePlayer();
       return;
     }
+    // Back goes to the structural parent route; Settings, profile and match setup keep their opener (parent undefined).
+    const parent = routes.parent();
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
-    // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
-    const parent = button.id === 'st-back' ? (statsScreen.from() === 'profile' ? '/profile' : '') : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
     navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.

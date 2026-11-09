@@ -17,7 +17,7 @@ test('an atom case renders each declared state alone on a white sheet, one label
     await expect(cell.locator('iframe')).toHaveAttribute('src', /sheet=white/);
     const frame = cell.frameLocator('iframe');
     await expect(frame.locator('body')).toHaveCSS('background-color', white);
-    await expect(frame.locator('#m-title')).toBeHidden();
+    await expect(frame.locator('.mhead')).toBeHidden();
     await expect(frame.locator('#cardwrap')).toHaveCSS('border-top-width', '0px');
     const painted = await frame.locator('#c').evaluate((canvas: HTMLCanvasElement) =>
       getComputedStyle(canvas).display !== 'none' && canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(byte => byte !== 0));
@@ -36,7 +36,7 @@ test('a composition keeps one frame with the game context behind it', async ({ p
   await expect(page.locator('#preview iframe')).toHaveCount(1);
   await expect(cells(page)).toHaveCount(0);
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  await expect(frame.locator('#m-title')).toHaveText('Einstellungen');
+  await expect(frame.locator('#m-settings-title')).toHaveText('Einstellungen');
   const painted = await frame.locator('#c').evaluate((canvas: HTMLCanvasElement) =>
     canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some(byte => byte !== 0));
   expect(painted, 'the noon backdrop is painted behind the composition').toBe(true);

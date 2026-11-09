@@ -4,15 +4,16 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
+import { menuHeader } from '../components/menu-header';
 import { getLang, t, type TextKey } from '../../i18n';
 
 const HTML = `<div id="m-admin" class="cv" hidden>
+  ${menuHeader({ backId: 'admin-back', titleId: 'admin-title', title: 'admin.title' })}
   <p id="admin-status" role="status" aria-live="polite"></p>
   <p id="admin-asof"></p>
   <div id="admin-figures"></div>
   <div class="actions">
     <button id="admin-refresh" data-i18n="admin.refresh"></button>
-    <button id="admin-back" class="primary" data-i18n="screens.common.close"></button>
   </div>
 </div>`;
 export const ADMIN_DEF: ScreenDef = { id: 'm-admin', group: 'menu', primary: 'admin-back' };
@@ -63,7 +64,6 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   const el = insertCard(root, ADMIN_DEF.id, HTML);
   function render(): void {
     applyI18n(el);
-    if (!el.hidden) $('m-title').textContent = t('admin.title');
     const view = ctx.admin?.view, allowed = !!view?.allowed;
     const stats = allowed ? view.stats : null;
     $('admin-figures').innerHTML = stats ? adminFigures(stats) : '';

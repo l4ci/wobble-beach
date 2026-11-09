@@ -48,7 +48,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#admin-asof')).toContainText(lang === 'de' ? 'Datenstand' : 'As of');
     await expect(page.locator('#admin-refresh')).toBeEnabled();
     await page.locator('#cardwrap').evaluate(el => { el.scrollTop = el.scrollHeight; });
-    await insideViewport(page, '#admin-back'); await insideViewport(page, '#m-title');
+    await insideViewport(page, '#admin-back'); await insideViewport(page, '#admin-title');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`admin-${lang}.png`) });
     await page.keyboard.press('Escape'); await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

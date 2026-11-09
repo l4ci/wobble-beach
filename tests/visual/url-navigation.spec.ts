@@ -113,7 +113,7 @@ const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
   ['/profile', 'm-profile'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
-  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
+  ['/wardrobe', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
 ] as const;
 
 test('URL navigation stable destinations: direct, reload, guarded fallbacks and history @desktop', async ({ page }) => {
@@ -125,6 +125,10 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await page.reload();
     await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
   }
+  // `/inventory` is the old address of the wardrobe: it opens it and the address becomes `/wardrobe`.
+  await page.goto('/dist/de/#/inventory');
+  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/wardrobe$/);
   for (const route of ['/shop', '/unknown', '/admin', '/onboarding']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
@@ -140,6 +144,16 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   await page.click('#m-back');
   await expect(page).toHaveURL(/#\/play$/);
+});
+
+test('URL navigation structural Back: a deep link steps through its parents @desktop', async ({ page }) => {
+  await boot(page, '#/play/online');
+  await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
+  await page.click('#ol-back');
+  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/play$/);
+  await page.click('#m-sub-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 
 test('URL navigation stateful replay viewer falls back to the library on fresh load @desktop', async ({ page }) => {

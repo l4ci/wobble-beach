@@ -36,12 +36,12 @@ describe('local replay list (#377)', () => {
     expect(visibleFeatures({ purist: false })).toHaveProperty('replays', true);
     expect(visibleFeatures({ purist: true })).toHaveProperty('replays', false);
   });
-  it('places a working replay dock button between inventory and achievements, preserving the hidden shop', () => {
+  it('places a working replay dock button between inventory and achievements', () => {
     const d = dom(), c = context(); mountMainMenu(d.root, c.ctx);
     expect(d.markup()).toContain('id="m-replays1"');
     expect(d.markup().indexOf('id="m-replays1"')).toBeGreaterThan(d.markup().indexOf('id="m-inv1"'));
     expect(d.markup().indexOf('id="m-replays1"')).toBeLessThan(d.markup().indexOf('id="m-ach1"'));
-    expect(d.markup()).toContain('id="m-shop1" hidden');
+    expect(d.markup()).not.toContain('m-shop1');
     d.get('m-replays1').fire('click'); expect(c.openReplays).toHaveBeenCalledOnce();
   });
   it('updates replay visibility when purist mode changes', () => {
@@ -78,9 +78,7 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
   docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
   screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
   expect(d.get('replays-list').innerHTML).toContain('Latest');
-  expect(d.get('m-title').textContent).toBe('Replays');
   d.get('m-replays-back').fire('click'); expect(c.show).toHaveBeenLastCalledWith('m-step1');
-  expect(d.get('m-title').textContent).toBe('Wobble Beach');
   expect(screen.def.primary).toBe('m-replays-back');
 });
 

@@ -54,9 +54,8 @@ then compares four representative poses per direction against `heron-poses-<proj
 size against the daytime sky, with separate output paths for projects, repeats and retries.
 
 `main-menu-shortcuts.spec.ts` covers the title/credits/footer text in both languages, the Online shortcut by
-mouse, touch and keyboard, and the hidden Shop entry across settings changes and menu returns. It also buys,
-previews and equips through Inventory. The `shop` pixel scenarios invoke the hidden dock entry's handler
-programmatically so the retained Shop still has visual coverage (#243).
+mouse, touch and keyboard, and the dock across settings changes and menu returns. It also buys,
+previews and equips through the wardrobe, which shows the gold balance (#612).
 
 Pixel comparisons cover animation end states: finite CSS animations jump to their end and infinite ones
 freeze at t=0. `ui-polish.spec.ts` separately checks mode-card transition interruption, the 150ms

@@ -36,7 +36,6 @@ export function createSettingsUi(d: SettingsUiDeps) {
   const doc = d.doc ?? document, s = d.app.session;
   const tourVisible = () => !d.tournament.host.hidden;
   const menuVisible = () => !d.menuEl.classList.contains('hidden');
-  const title = () => { doc.getElementById('m-title')!.textContent = 'Wobble Beach'; };
   const nav = createSettingsNavigation({
     state: () => ({
       menuVisible: menuVisible(), visibleScreen: d.router.visible(), tournamentVisible: tourVisible(),
@@ -52,7 +51,6 @@ export function createSettingsUi(d: SettingsUiDeps) {
       if (target.kind === 'screen') {
         d.menu.showContainer(); d.router.show(target.screen);
         if (target.screen === 'm-online-status') d.onlineStatus.render();
-        title();
         const screen = doc.getElementById(target.screen);
         if (screen) replay(screen, true);
       } else if (target.kind === 'tournament') {
@@ -73,13 +71,13 @@ export function createSettingsUi(d: SettingsUiDeps) {
         if (!s.profile) { d.menu.openMenu('start'); return; }
         d.menu.showContainer();
         if (s.online.conn.phase !== 'idle') { d.router.show('m-online-status'); d.onlineStatus.render(); }
-        else { d.router.show('m-step1'); d.mainMenu.render(); title(); }
+        else { d.router.show('m-step1'); d.mainMenu.render(); }
       } else if (s.match.phase === 'tourney') {
         d.menu.closeMenu(); d.menuButton.classList.add('hidden'); d.router.show('tour'); d.tournament.render();
       } else d.menu.closeMenu();
     },
   });
-  const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); title(); };
+  const showMenuHome = (): void => { d.menu.showContainer(); d.router.show('m-step1'); d.mainMenu.render(); };
   const showSettingsEditor = (): void => { d.router.show('m-settings'); d.settings.render(); d.settings.el.querySelector<HTMLElement>('button:not([disabled])')?.focus(); };
   /** Email links can enter the Konto tab without a Settings origin; seed its existing Back chain safely. */
   function backToSettings(): void {

@@ -62,7 +62,7 @@ test('tracer navigation/search and real help-tip hover, sticky, Escape and upwar
 test('tracer Settings production composition, permission and paused participants', async ({ page }) => {
   await openCase(page, 'settings-default');
   await expect(preview(page).locator('#m-settings')).toBeVisible();
-  await expect(preview(page).locator('#m-title')).toHaveText('Einstellungen');
+  await expect(preview(page).locator('#m-settings-title')).toHaveText('Einstellungen');
   await page.screenshot({ path: 'tests/visual/__out__/ui-library/tracer-settings.png', fullPage: true });
   await preview(page).locator('#c-purist button').nth(1).click();
   await expect(page.locator('#events')).toContainText('settings.purist: true');

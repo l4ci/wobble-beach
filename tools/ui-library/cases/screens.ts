@@ -36,10 +36,10 @@ const home = (id: string, title: string, description: string, options: ScreenOpt
 });
 
 const homeCases: LibraryCase[] = [
-  home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, shop/admin docks hidden, no account state on the profile pill.', {},
-    ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'], [
+  home('home-guest', 'Home · guest', 'No active profile: wardrobe tile locked, admin dock hidden, no account state on the profile pill.', {},
+    ['profile-guest', 'inventory-locked', 'admin-hidden', 'account-hidden'], [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' }, { state: 'inventory-locked', selector: '#m-wardrobe.locked[aria-disabled="true"]' },
-      { state: 'shop-hidden', selector: '#m-shop1[hidden]' }, { state: 'admin-hidden', selector: '#m-admin1[hidden]' },
+      { state: 'admin-hidden', selector: '#m-admin1[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-signed-in):not(.account-signed-out)' },
     ]),
   home('home-profile', 'Home · active profile', 'Profile pill with colour and name, wardrobe tile unlocked.', { profile: true },
@@ -58,7 +58,7 @@ const homeCases: LibraryCase[] = [
       { state: 'news-panel', selector: '#m-news-list .news-item[data-news-id="v0-11-0"]', text: newestHeadline },
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '2' },
     ], true),
-  home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin. The separate shop dock stays hidden by design (#243).',
+  home('home-admin', 'Home · admin dock', 'Admin dock visible for an allowed admin.',
     { admin: true }, ['admin-visible'], [{ state: 'admin-visible', selector: '#m-admin1:not([hidden])' }]),
   home('home-account-signed-out', 'Home · account signed out, nudge', 'Signed-out profile pill with the save-progress nudge; any key dismisses it.',
     { account: 'signed-out', nudgeDue: true }, ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'], [
@@ -205,7 +205,7 @@ const onboardingCase: LibraryCase = {
 const creditsCase: LibraryCase = {
   id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
   sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
-  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.close') }],
+  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.back') }],
   async mount(fixture) {
     const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);
     const credits = mountCredits(cardRoot(), model.ctx);
@@ -222,7 +222,7 @@ const newsCase: LibraryCase = {
   obligations: ['The catalog opens the oldest of two posts: older is disabled and newer is enabled (the state name next-disabled is historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
   capabilities: 'Real news factory.',
   expectations: [
-    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
+    { state: 'default', selector: '#m-news-back', text: () => t('screens.common.back') },
     { state: 'default', selector: '#m-news-article a[href]', role: 'link' },
     { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
     { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },

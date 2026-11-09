@@ -6,13 +6,14 @@ import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { toast } from '../components/toast';
+import { menuHeader } from '../components/menu-header';
 import { insertCard, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-replays" class="cv" hidden>
+  ${menuHeader({ backId: 'm-replays-back', titleId: 'm-replays-title', title: 'screens.title.replays' })}
   <p id="replays-notice" role="status" hidden data-i18n="screens.replays.refused"></p>
   <p id="replays-offline" role="status" hidden data-i18n="screens.replays.offline"></p>
   <div id="replays-list" aria-live="polite"></div>
-  <div class="actions"><button id="m-replays-back" class="primary" data-i18n="screens.common.close"></button></div>
 </div>`;
 export const REPLAYS_DEF: ScreenDef = { id: 'm-replays', group: 'menu', primary: 'm-replays-back' };
 export interface ReplaysHandle extends ScreenHandle { open(): void }
@@ -68,7 +69,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function render(): void {
     applyI18n(el);
     shown.forEach((_, i) => resetConfirmIdle(delId(i)));
-    if (!el.hidden) $('m-title').textContent = t('screens.title.replays');
     $('replays-notice').hidden = !ctx.replays.refused?.();
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
     const docs = newestFirst(ctx.replays.list());
@@ -84,7 +84,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   function open(): void {
     ctx.router.show(REPLAYS_DEF.id);
     render();
-    $('m-title').textContent = t('screens.title.replays');
     void ctx.replays.refresh?.().then(() => render());
   }
   async function share(id: string): Promise<void> {
@@ -112,7 +111,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   });
   $('m-replays-back').addEventListener('click', () => {
     ctx.router.show('m-step1');
-    $('m-title').textContent = 'Wobble Beach';
     replay($('m-step1'), true);
   });
   render();

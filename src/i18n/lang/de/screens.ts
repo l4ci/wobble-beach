@@ -17,7 +17,6 @@ export const deScreens = {
 
   // ----- gemeinsam -----
   'screens.common.back': 'Zurück',
-  'screens.common.close': 'Schließen',
   'screens.common.yourGold': 'Dein Gold',
   'screens.common.gold': '{n} Gold',
   'screens.common.color': 'Farbe',
@@ -29,7 +28,6 @@ export const deScreens = {
   'screens.common.cancel': 'Abbrechen',
   'screens.common.off': 'Aus',
   'screens.title.settings': 'Einstellungen',
-  'screens.title.shop': 'Shop',
   'screens.title.wardrobe': 'Umkleide',
   'screens.title.replays': 'Replays',
   'screens.replays.offline': 'Offline: Die fünf neuesten Replays auf diesem Gerät werden angezeigt.',

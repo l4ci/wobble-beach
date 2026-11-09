@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
 import { seededRng } from '../../../src/sim/rng';
-import { createScreenRoutes } from '../../../src/app/screen-routes';
+import { createScreenRoutes, parentRoute } from '../../../src/app/screen-routes';
 
 describe('match route prerequisites', () => {
   function setup() {
@@ -60,7 +60,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), notice: vi.fn(), accountEnabled: () => true,
+    render: vi.fn(), replayScreen: vi.fn(), openInventory: () => { visible = 'm-inventory'; }, notice: vi.fn(), accountEnabled: () => true,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { app, routes, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
 }
@@ -98,6 +98,15 @@ describe('stats screen routes', () => {
   });
 });
 
+describe('wardrobe routes (#612)', () => {
+  it.each(['/wardrobe', '/inventory'])('opens %s on the wardrobe and reports /wardrobe', path => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-inventory');
+    expect(f.routes.route()).toBe('/wardrobe');
+  });
+});
+
 describe('account tab routes', () => {
   it.each(['/account', '/profile/account'])('opens %s on the Konto tab of the profile', path => {
     const f = routeFixture();
@@ -124,5 +133,21 @@ describe('account tab routes', () => {
     f.routes.apply(at('/account'), 'initial');
     expect(f.menu.openMenu).toHaveBeenCalledWith('start');
     expect(f.profile.show).not.toHaveBeenCalled();
+  });
+});
+
+describe('parentRoute: structural Back target (#607)', () => {
+  it.each([
+    ['/play', ''], ['/play/bot', '/play'], ['/play/local', '/play'], ['/play/bots', '/play'],
+    ['/play/tournament', '/play'], ['/play/online', '/play'], ['/play/online/status', '/play/online'],
+    ['/wardrobe', ''], ['/inventory', ''], ['/replays', ''], ['/replays/view', '/replays'], ['/admin', ''], ['/news/abc', ''],
+  ])('%s → %j', (route, parent) => expect(parentRoute(route)).toBe(parent));
+  it('stats returns to its opener, home for a deep link', () => {
+    expect(parentRoute('/profile/stats', 'profile')).toBe('/profile');
+    expect(parentRoute('/profile/achievements', 'menu')).toBe('');
+    expect(parentRoute('/profile/stats')).toBe('');
+  });
+  it('home, onboarding, Settings, profile and pause keep their opener (no parent)', () => {
+    for (const route of ['', '/onboarding', '/settings', '/profile', '/profile/account', '/match/bot/pause']) expect(parentRoute(route)).toBeUndefined();
   });
 });

@@ -104,7 +104,6 @@ export const discoveredFiles = [
   "src/ui/screens/replay-viewer.ts",
   "src/ui/screens/replays.ts",
   "src/ui/screens/settings.ts",
-  "src/ui/screens/shop.ts",
   "src/ui/screens/tilt-hud.ts",
   "src/ui/screens/touch-sticks.ts",
   "src/ui/screens/tournament-overlay.ts",

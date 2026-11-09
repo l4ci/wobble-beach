@@ -71,7 +71,7 @@ export function createMenu(d: MenuDeps): Menu {
     app.ui.menuMode = kind; showContainer();
     router.show(kind === 'pause' ? 'm-pause' : !S.profile ? 'm-onboard' : 'm-step1');
     if (kind !== 'pause' && !S.profile) s.onboarding.render();
-    if (kind !== 'pause') { s.mainMenu.render(); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1')); replay($('m-brand')); } else { s.pauseMenu.render(); replay($('m-pause')); }
+    if (kind !== 'pause') { s.mainMenu.render(); replay($('m-step1')); replay($('m-brand')); } else { s.pauseMenu.render(); replay($('m-pause')); }
     d.releasePointerLock();
     d.resetInput();
   }

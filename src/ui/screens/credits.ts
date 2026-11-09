@@ -3,9 +3,10 @@ import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
-import { t } from '../../i18n';
+import { menuHeader } from '../components/menu-header';
 
 const HTML = `<div id="m-credits" class="cv" hidden>
+      ${menuHeader({ backId: 'm-credits-back', titleId: 'm-credits-title', title: 'screens.title.credits' })}
       <div class="credits">
         <p class="big">Wobble Beach</p>
         <p data-i18n="screens.credits.tagline"></p>
@@ -14,7 +15,6 @@ const HTML = `<div id="m-credits" class="cv" hidden>
         <h3 data-i18n="screens.credits.devTitle"></h3>
         <p data-i18n-html="screens.credits.dev"></p>
       </div>
-      <div class="actions"><button id="m-credits-back" class="primary" data-i18n="screens.common.close"></button></div>
     </div>`;
 
 export const CREDITS_DEF: ScreenDef = { id: 'm-credits', group: 'menu', primary: 'm-credits-back' };
@@ -31,12 +31,11 @@ export interface CreditsPorts {
 export function mountCredits(root: HTMLElement, ctx: CreditsPorts): CreditsHandle {
   const el = insertCard(root, CREDITS_DEF.id, HTML);
   const s = ctx.session;
-  function title(): void { if (!el.hidden) $('m-title').textContent = t('screens.title.credits'); }
   function open(): void {
-    ctx.router.show('m-credits'); title();
+    ctx.router.show('m-credits');
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).credits) ctx.actions.secret('credits');
   }
-  $('m-credits-back').addEventListener('click', () => { ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; replay($('m-step1'), true); });
+  $('m-credits-back').addEventListener('click', () => { ctx.router.show('m-step1'); replay($('m-step1'), true); });
   applyI18n(el);
-  return { el, def: CREDITS_DEF, render: title, open };
+  return { el, def: CREDITS_DEF, render: () => {}, open };
 }

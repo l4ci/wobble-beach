@@ -2,6 +2,7 @@ import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../conte
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $, replay } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
+import { menuHeader } from '../components/menu-header';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
 import { NEWS, neighbours, newestFirst } from '../../data/news';
@@ -9,7 +10,7 @@ import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
 const HTML = `<div id="m-news" class="cv" hidden>
-      <div class="news-top"><button id="m-news-back" class="btn" data-i18n="screens.common.close"></button></div>
+      ${menuHeader({ backId: 'm-news-back' })}
       <article id="m-news-article" class="news-article" aria-labelledby="m-news-headline">
         <p class="news-date"><time id="m-news-date"></time></p>
         <h2 id="m-news-headline" tabindex="-1"></h2>
@@ -59,7 +60,6 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     ($('m-news-next') as HTMLButtonElement).disabled = !next;
     $('m-news-pos').textContent = t('menu.news.position', { n: NEWS.length - newestFirst(NEWS).findIndex(e => e.id === entry.id), total: NEWS.length });
     $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
-    if (!el.hidden) $('m-title').textContent = '';
   }
   function markRead(entryId: string): void {
     const read = ctx.session.newsRead;
@@ -87,7 +87,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
       if ((document.activeElement as HTMLButtonElement).disabled) $('m-news-headline').focus();
     }
   }
-  $('m-news-back').addEventListener('click', () => { id = null; ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; ctx.screens.mainMenu.render(); replay($('m-step1'), true); });
+  $('m-news-back').addEventListener('click', () => { id = null; ctx.router.show('m-step1'); ctx.screens.mainMenu.render(); replay($('m-step1'), true); });
   $('m-news-prev').addEventListener('click', () => step('prev'));
   $('m-news-next').addEventListener('click', () => step('next'));
   // Focus stays inside the overlay while it is open: Tab wraps between its first and last control.

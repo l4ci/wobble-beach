@@ -43,11 +43,11 @@ The catalog shows the same four counters in "Coverage and known gaps", links eve
 
 ## Menu, profile, wardrobe and registry cases
 
-`cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (Profil/Konto tabs, danger-link delete confirmation, wardrobe incl. colour tiers, hidden shop), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
+`cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (Profil/Konto tabs, danger-link delete confirmation, wardrobe incl. colour tiers), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
 
 - **Registries.** `registry-*` cases render one specimen per live member (colours, balls, items, countries, achievements, devices) tagged `data-registry-member`. `ITEMS` is built by `flatMap`, so the AST reports it as a `*computed` candidate and the committed snapshot in `obligations.ts` carries the runtime list. `t3-contract.test.ts` compares every snapshot list with the live registry.
 - **State acts.** A `StateExpectation` may carry `act`, a native interaction run in the frame before that state is read (a key press that dismisses the account nudge, the delete countdown, opening the buy bar). Acts change the preview, so add `&verify=off` to the catalog URL to get the pristine interactive case; `t3.spec.ts` does this for its interaction tests.
-- **Known inert markup.** `#m-main` and `#m-resume` in match setup, and the `#m-shop1` dock button, are `hidden` and never unhidden by any code path; they are catalogued as exclusions or hidden states, not as visible controls.
+- **Known inert markup.** `#m-main` and `#m-resume` in match setup are `hidden` and never unhidden by any code path; they are catalogued as exclusions or hidden states, not as visible controls.
 
 ## Account, admin, replay and online cases
 
@@ -94,7 +94,7 @@ Every case declares `presentation: 'atom' | 'composition'` (default `composition
 Classification (34 atoms, of which 25 have state frames and 9 are single-sheet, and 77 compositions at the time of writing; `presentation.spec.ts` requires every Foundations, Controls and Feedback case to be an atom):
 
 - **Atoms.** Foundations (headings, text, links, buttons, tabs, icons, fields, selection, layout, motion); chips (basic, locked, colours); help tip (two cases); toast, destructive confirmation, danger link, navigation-leave dialog, boot-error notice; menu button, touch sticks and jump button, level ring, menu brand (logo), tilt permission button; the six registries; canvas daytimes, seasons and faces.
-- **Compositions.** All screens (home, mode select, setup, tournament setup, onboarding, credits, Settings, profile, stats, wardrobe, shop, account, admin, replays, online), pause, tournament overlay, game over, control hint, canvas HUD and HUD announcements, online AFK views.
+- **Compositions.** All screens (home, mode select, setup, tournament setup, onboarding, credits, Settings, profile, stats, wardrobe, account, admin, replays, online), pause, tournament overlay, game over, control hint, canvas HUD and HUD announcements, online AFK views.
 
 Limits: the boot-error notice and the touch sticks are fixed full-viewport layers in production, so their frames show them at the frame size. A state that is a result of interaction (`stay`, `leave`, `closed`) shows the state after the interaction, which can be an empty sheet.
 
