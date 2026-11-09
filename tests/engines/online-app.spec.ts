@@ -1390,11 +1390,12 @@ test('URL navigation keeps code rooms through kickoff and pause, then clears the
   await a.page.goBack();
   await shown(a.page, '#m-pause');
   await expect(a.page.locator('#navigation-leave')).not.toBeVisible();
-  await a.page.evaluate(() => { location.hash = '/credits'; });
+  // /credits is now an alias of Settings > About and as safe as /settings (menu navigation design note, #613), so it no longer asks.
+  await a.page.evaluate(() => { location.hash = '/replays'; });
   await expect(a.page.locator('#navigation-leave')).toBeVisible();
   await a.page.click('#navigation-confirm-leave');
-  await shown(a.page, '#m-settings');
-  await expect(a.page).toHaveURL(/#\/settings\/about$/);
+  await shown(a.page, '#m-replays');
+  await expect(a.page).toHaveURL(/#\/replays$/);
   expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
   await expect.poll(() => phase(b.page), { timeout: 30_000 }).toBe('ended');
   expect([...a.errors, ...b.errors]).toEqual([]);
