@@ -113,7 +113,7 @@ const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
   ['/profile', 'm-profile'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
-  ['/wardrobe', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
+  ['/wardrobe', 'm-inventory'], ['/settings/about', 'm-settings'], ['/replays', 'm-replays'],
 ] as const;
 
 test('URL navigation stable destinations: direct, reload, guarded fallbacks and history @desktop', async ({ page }) => {
@@ -283,9 +283,9 @@ for (const initial of [true, false]) {
     if (!initial) await page.addInitScript(preset => {
       for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
     }, PRESETS.player);
-    await page.goto(`/dist-cloud/en/${initial ? `#replay=${token}` : '#/credits'}`);
+    await page.goto(`/dist-cloud/en/${initial ? `#replay=${token}` : '#/settings/about'}`);
     if (!initial) {
-      await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+      await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
       await page.evaluate(token => { location.hash = `replay=${token}`; }, token);
     }
     await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', false);
@@ -300,7 +300,7 @@ for (const initial of [true, false]) {
       await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
     } else {
       await page.goBack();
-      await expect(page.locator('#m-credits')).toHaveJSProperty('hidden', false);
+      await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
     }
   });
 }

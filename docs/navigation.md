@@ -28,7 +28,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile/stats` | Profile statistics |
 | `#/profile/achievements` | Achievements when enabled |
 | `#/wardrobe` (alias `#/inventory`) | Wardrobe with the gold balance and buy bar, when enabled and a profile exists; the alias is rewritten to `#/wardrobe` |
-| `#/credits` | Credits |
+| `#/settings/about` (alias `#/credits`) | Settings, About tab (the credits); the alias is rewritten to `#/settings/about`. Back follows the Settings opener like `#/settings` |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/replays` | Replay library when enabled |
 | `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |

@@ -395,7 +395,8 @@ export const SCENARIOS: Scenario[] = [
     viewport: 'desktop',
     compare: 'ref',
     run: async (page) => {
-      await click(page, '#m-credits1');
+      await click(page, '#settings-button');
+      await click(page, '#set-tab-about');
       await tick(page, 2);
     },
   },

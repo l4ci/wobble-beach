@@ -5,7 +5,7 @@ import type { ScreenId } from '../../../src/config/screens';
 describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
   const clicks: [ScreenId, string][] = [
     ['m-step2', 'm-back'], ['m-sub', 'm-sub-back'], ['m-online', 'ol-back'], ['m-online-status', 'os-back'], ['m-settings', 'm-settings-back'], ['m-profile', 'pf-back'],
-    ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-tour', 't-back'],
+    ['m-inventory', 'inv-back'], ['m-tour', 't-back'],
   ];
   for (const [screen, btn] of clicks) it(`${screen} klickt ${btn}`, () => expect(backStep(screen, false)).toEqual({ click: btn }));
   it('Pause setzt das Spiel fort', () => expect(backStep('m-pause', false)).toBe('resume'));

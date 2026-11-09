@@ -32,7 +32,6 @@ export const deMenu = {
   'menu.main.quick2p': '👥 2 Spieler',
   'menu.main.quickTour': '🏆 Turnier',
   'menu.main.online': '🌐 Online',
-  'menu.main.credits': 'Credits',
 
   // News (#509)
   'menu.news.title': 'News',

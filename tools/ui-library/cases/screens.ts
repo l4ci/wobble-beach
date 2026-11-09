@@ -201,17 +201,17 @@ const onboardingCase: LibraryCase = {
   },
 };
 
-// ---------------------------------------------------------------- Credits
+// ---------------------------------------------------------------- Credits (Settings About tab)
 const creditsCase: LibraryCase = {
-  id: 'credits', title: 'Credits · native anchors', group: 'Screens', description: `The real Credits screen with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
-  sources: [src('credits.ts', 'mountCredits', '#m-credits')], owners: ['m-credits'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
-  capabilities: 'Real credits factory.', expectations: [{ state: 'default', selector: '#m-credits a[href]', role: 'link' }, { state: 'default', selector: '#m-credits-back', text: () => t('screens.common.back') }],
+  id: 'credits', title: 'Credits · Settings About tab', group: 'Screens', description: `The credits as the About tab of the real Settings screen, with its shared title and external anchors (navigation is denied by the frame). ${FIXTURE_NOTE}`,
+  sources: [src('settings.ts', 'mountSettings', '#set-about')], owners: ['m-settings'], states: ['default'], obligations: ['Return origin (home vs pause) and long translations are visible at the narrow viewport; the origin itself is not asserted here.'],
+  capabilities: 'Real settings factory, About tab selected.', expectations: [{ state: 'default', selector: '#set-about a[href]', role: 'link' }, { state: 'default', selector: '#m-settings-back', text: () => t('screens.common.back') }],
   async mount(fixture) {
-    const [{ mountCredits }, model] = await Promise.all([import('../../../src/ui/screens/credits'), screenModel(fixture, {})]);
-    const credits = mountCredits(cardRoot(), model.ctx);
-    model.ctx.router.register(credits.def, credits.el);
-    model.ctx.router.show('m-credits');
-    credits.render();
+    const [{ mountSettings }, model] = await Promise.all([import('../../../src/ui/screens/settings'), screenModel(fixture, {})]);
+    const settings = mountSettings(cardRoot(), model.ctx);
+    model.ctx.router.register(settings.def, settings.el);
+    model.ctx.router.show('m-settings');
+    settings.setTab('about');
   },
 };
 

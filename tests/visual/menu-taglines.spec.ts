@@ -147,7 +147,7 @@ for (const [random, en, de] of [
 // #510: on a 375×667 phone the profile pill sat inside the tagline.
 for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () => {
   test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
-  test(`main menu stack clears tagline, dock and credits at 375×667 (${lang}) @mobile`, async ({ page }) => {
+  test(`main menu stack clears tagline and dock at 375×667 (${lang}) @mobile`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.addInitScript(({ preset }) => {
       for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
@@ -162,7 +162,7 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
       // Un-tilt the brand/stack to compare in screen space as the user sees them.
       return [
         ...b('#m-main-tagline'), ...b('#m-profile1'), ...b('#m-playbig'),
-        ...b('#m-step1 .sub button'), ...b('#m-credits1'), ...b('#m-step1 .dock button'),
+        ...b('#m-step1 .sub button'), ...b('#m-step1 .dock button'),
         { vh: innerHeight },
       ];
     });

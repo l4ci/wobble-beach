@@ -2,20 +2,21 @@ import type { FixtureContext, LibraryCase, SourceRef } from '../types';
 import { specimen } from '../scaffold';
 
 const style = (file: string, selector: string): SourceRef => ({ file: `src/styles/${file}`, symbol: 'production stylesheet', selector });
-const creditsSource: SourceRef = { file: 'src/ui/screens/credits.ts', symbol: 'mountCredits', selector: '.credits' };
+const creditsSource: SourceRef = { file: 'src/ui/screens/settings.ts', symbol: 'mountSettings', selector: '#set-about' };
 const LATER = {
   menus: 'Class specimen only: the headings, labels and links as they sit in the menu, mode-select, setup and profile compositions are shown by the screen cases.',
   chrome: 'Class specimen only: pause, result and tournament titles, toolbar and in-game text appear in the chrome cases on their real backdrops.',
   accounts: 'Class specimen only: account, replay and online links, status text and notices appear in the account, replay and online cases.',
 };
 
-/** The real Credits screen is a contextual live crop (headings, paragraphs, anchors) rather than a copy of its markup. */
+/** The About tab of the real Settings screen is a contextual live crop (headings, paragraphs, anchors) rather than a copy of its markup. */
 async function creditsCrop(fixture: FixtureContext): Promise<HTMLElement> {
-  const [{ mountCredits }, { settingsFixture }] = await Promise.all([import('../../../src/ui/screens/credits'), import('../fixtures')]);
+  const [{ mountSettings }, { settingsFixture }] = await Promise.all([import('../../../src/ui/screens/settings'), import('../fixtures')]);
   const { ctx } = settingsFixture(fixture, 'default');
-  const credits = mountCredits(fixture.card, ctx);
-  credits.el.hidden = false;
-  return credits.el;
+  const settings = mountSettings(fixture.card, ctx);
+  settings.el.hidden = false;
+  settings.setTab('about');
+  return settings.el;
 }
 const html = (root: HTMLElement, markup: string) => { const host = document.createElement('div'); host.innerHTML = markup; root.append(...host.children); };
 
@@ -32,7 +33,7 @@ export const foundations: LibraryCase[] = [
     obligations: [LATER.menus, LATER.chrome],
     expectations: [
       { state: 'page-title', selector: '#library-specimen .mtitle' }, { state: 'display-head', selector: '#library-specimen .head' },
-      { state: 'section-label', selector: '#library-specimen .label' }, { state: 'credits-live', selector: '#m-credits h3' },
+      { state: 'section-label', selector: '#library-specimen .label' }, { state: 'credits-live', selector: '#set-about h3' },
     ],
     async mount(fixture) {
       const root = specimen(fixture.card, 'Wobble Beach');
@@ -47,7 +48,7 @@ export const foundations: LibraryCase[] = [
     states: ['row-label', 'body-paragraph'],
     capabilities: 'Production CSS and i18n; DOM only.',
     obligations: [LATER.menus, LATER.accounts, 'Canvas text that copies DOM text is not exercised here.'],
-    expectations: [{ state: 'row-label', selector: '#library-specimen .rl' }, { state: 'body-paragraph', selector: '#m-credits p' }],
+    expectations: [{ state: 'row-label', selector: '#library-specimen .rl' }, { state: 'body-paragraph', selector: '#set-about p' }],
     async mount(fixture) {
       const root = specimen(fixture.card, 'Text');
       html(root, '<div class="row"><span class="rl" data-i18n="screens.common.name"></span><span class="rl" data-i18n="screens.common.color"></span></div>');
@@ -62,8 +63,8 @@ export const foundations: LibraryCase[] = [
     capabilities: 'Native focus (actual focus is asserted by the browser spec); external navigation is blocked by the frame adapter.',
     obligations: [LATER.accounts, 'Share and copy affordances and their clipboard outcomes are shown by the replay share cases; clipboard writes stay denied.'],
     expectations: [
-      { state: 'external-anchor', selector: '#m-credits a[href]', role: 'link' },
-      { state: 'keyboard-focus', selector: '#m-credits a[href]:not([tabindex="-1"])', role: 'link' },
+      { state: 'external-anchor', selector: '#set-about a[href]', role: 'link' },
+      { state: 'keyboard-focus', selector: '#set-about a[href]:not([tabindex="-1"])', role: 'link' },
     ],
     async mount(fixture) { specimen(fixture.card, 'Links'); await creditsCrop(fixture); },
   }),

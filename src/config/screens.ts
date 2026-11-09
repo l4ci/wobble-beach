@@ -29,7 +29,6 @@ const SCREEN_META = {
   'm-admin': { path: '/admin', backButton: 'admin-back', rerender: true },
   'm-onboard': { path: '/onboarding', deviceBound: true, rerender: true },
   'm-inventory': { path: '/wardrobe', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
-  'm-credits': { path: '/credits', backButton: 'm-credits-back', rerender: true },
   'm-replays': { path: '/replays', backButton: 'm-replays-back', brand: true, rerender: true },
   'm-replay-viewer': { path: '/replays/view', backButton: 'replay-close', rerender: true },
   'm-profile': { backButton: 'pf-back', brand: true, rerender: true },

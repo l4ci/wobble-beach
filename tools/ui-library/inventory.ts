@@ -87,7 +87,6 @@ export const discoveredFiles = [
   "src/ui/screens/account.ts",
   "src/ui/screens/admin.ts",
   "src/ui/screens/control-hint.ts",
-  "src/ui/screens/credits.ts",
   "src/ui/screens/game-over.ts",
   "src/ui/screens/inventory.ts",
   "src/ui/screens/main-menu.ts",

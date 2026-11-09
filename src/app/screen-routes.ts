@@ -17,7 +17,7 @@ const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : [
 /** Fixed parents of the structural routes (design note #453 §1). Home is ''. */
 const PARENTS: Readonly<Record<string, string>> = {
   '/play': '', '/play/tournament': '/play', '/play/online': '/play', '/play/online/status': '/play/online',
-  '/wardrobe': '', '/inventory': '', '/replays': '', '/replays/view': '/replays', '/admin': '', '/credits': '',
+  '/wardrobe': '', '/inventory': '', '/replays': '', '/replays/view': '/replays', '/admin': '',
 };
 
 /**
@@ -39,7 +39,7 @@ interface RouteDeps {
   menu: Pick<Menu, 'menuOpen' | 'openMenu' | 'showContainer' | 'closeMenu'>;
   profile: ProfileHandle;
   stats: StatsHandle;
-  settings: Pick<SettingsHandle, 'target'>;
+  settings: Pick<SettingsHandle, 'target' | 'tab' | 'setTab'>;
   settingsUi: { showSettings(): void; backToSettings(): void; returnFromSettings(target: NonNullable<ReturnType<SettingsHandle['target']>>): void };
   selectMode(mode: GameMode): boolean;
   render(id: ScreenId): void;
@@ -67,8 +67,10 @@ export function createScreenRoutes(d: RouteDeps) {
   const hasMatch = () => !['menu', 'tourney'].includes(s.match.phase);
   /** Paths of the profile and stats overlays; `/account` is the e-mail and bookmark alias of the Konto tab. */
   const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';
+  /** `/credits` is the old address of the About tab; `route()` writes `/settings/about`. */
+  const settingsPath = (path: string) => path === '/settings' || path === '/settings/about' || path === '/credits';
   /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */
-  const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account';
+  const editorPath = (path: string) => settingsPath(path) || path === '/account' || path === '/profile' || path === '/profile/account';
   /** `/inventory` is the old address of the wardrobe; `route()` writes `/wardrobe`. */
   const wardrobePath = (path: string) => path === '/wardrobe' || path === '/inventory';
   function route(): string {
@@ -79,6 +81,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
       if (id === 'm-news') { const news = d.news.current(); return news ? `/news/${news}` : ''; }
+      if (id === 'm-settings') return d.settings.tab() === 'about' ? '/settings/about' : '/settings';
       const path = id ? screenMeta(id).path : undefined;
       if (path !== undefined) return path;
     }
@@ -107,12 +110,14 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!s.profile) { d.menu.openMenu('start'); return; }
     if (!path) { show('m-step1'); return; }
     if (path === '/onboarding') { show('m-step1'); return; }
-    if (path === '/settings') {
+    if (settingsPath(path)) {
       if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');
         d.settingsUi.showSettings();
       }
+      // Both tabs share one screen: the path picks the tab, and a tab switch from history follows it.
+      if (d.router.visible() === 'm-settings') d.settings.setTab(path === '/settings' ? 'general' : 'about');
       return;
     }
     if (path === '/play') { show('m-sub'); return; }
@@ -154,7 +159,6 @@ export function createScreenRoutes(d: RouteDeps) {
       if (path.endsWith('/view')) d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
-    if (path === '/credits') { show('m-credits'); return; }
     if (path.startsWith('/news/')) {
       // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
       const news = newsIdFromPath(path);
@@ -185,7 +189,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!live) return false;
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
-    if (path === '/settings' || (editorPath(path) && d.settings.target())) return false;
+    if (settingsPath(path) || (editorPath(path) && d.settings.target())) return false;
     const identity = d.entryIdentity();
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);

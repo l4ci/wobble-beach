@@ -112,7 +112,6 @@ export interface UiActions {
   showStats(from: 'menu' | 'profile', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
-  openCredits(): void;
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
   openReplays(): void;

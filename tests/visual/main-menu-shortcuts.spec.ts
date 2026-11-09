@@ -23,19 +23,21 @@ for (const locale of ['de-DE', 'en-US'] as const) {
     test('title and credits omit the version; footer keeps VERSION @desktop @mobile', async ({ page }) => {
       await expect(page.locator('#m-brand .logo')).toHaveAttribute('aria-label', 'Wobble Beach');
       await expect(page.locator('#version')).toHaveText(`v${readFileSync('VERSION', 'utf8').trim()}`);
-      await page.click('#m-credits1');
-      await shown(page, '#m-credits');
-      await expect(page.locator('#m-credits .big')).toHaveText('Wobble Beach');
+      await expect(page.locator('#m-credits1')).toHaveCount(0);   // the home link is gone; credits live in Settings, About
+      await page.click('#settings-button');
+      await shown(page, '#m-settings');
+      await page.click('#set-tab-about');
+      await expect(page.locator('#set-about .big')).toHaveText('Wobble Beach');
     });
 
     test('wardrobe is a play-style text link below PLAY, clear of the dock @desktop @mobile', async ({ page }) => {
       const link = page.locator('#m-wardrobe'), play = page.locator('#m-playbig');
       await expect(link).toBeVisible();
       await expect(page.locator('#m-step1 .sub #m-wardrobe')).toHaveCount(0);   // no longer a chip in a quick-mode row
-      const [l, p, d, c] = await Promise.all(['#m-wardrobe', '#m-playbig', '#m-step1 .dock', '#m-credits1'].map(s => page.locator(s).boundingBox()));
+      const [l, p, d] = await Promise.all(['#m-wardrobe', '#m-playbig', '#m-step1 .dock'].map(s => page.locator(s).boundingBox()));
       expect(l!.y).toBeGreaterThan(p!.y + p!.height - 1);
       expect(l!.height).toBeLessThan(p!.height);
-      for (const other of [d!, c!]) {
+      for (const other of [d!]) {
         const apart = l!.x + l!.width <= other.x || other.x + other.width <= l!.x || l!.y + l!.height <= other.y || other.y + other.height <= l!.y;
         expect(apart).toBe(true);
       }
