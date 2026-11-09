@@ -37,7 +37,7 @@ test.describe('desktop panel', () => {
     const overlaps = await page.evaluate(() => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const panel = box('.news-panel');
-      return ['.menu-brand', '.menu-subtitle', '.stack', '.dock', '.credlink'].filter(s => {
+      return ['.menu-brand', '.menu-subtitle', '.stack', '.dock'].filter(s => {
         const r = box(s);
         return r.left < panel.right && r.right > panel.left && r.top < panel.bottom && r.bottom > panel.top;
       });

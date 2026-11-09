@@ -48,7 +48,7 @@ for (const locale of ['de-DE', 'en-US']) {
       await page.screenshot({ path: info.outputPath('account-nudge.png') });
       if (info.project.use.hasTouch) await bubble.tap(); else await bubble.click();
       await expect(page.locator('#pf-account')).toBeVisible();
-      await expect(page.locator('#pf-tab-account')).toHaveClass(/on/);
+      await expect(page.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');   // tab row atom (#532)
       await expect(bubble).toBeHidden();
       await page.click('#pf-back');
       await expect(bubble).toBeHidden();

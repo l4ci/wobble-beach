@@ -59,8 +59,11 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await target.evaluate(el => {
         const root = el.closest('#m-step2,#m-tour')!;
         const area = root.closest<HTMLElement>('.cardwrap')!;
+        const head = root.querySelector('.mhead')!.getBoundingClientRect();
         const bounds = area.getBoundingClientRect(), control = el.getBoundingClientRect();
-        area.scrollTop += control.top - bounds.top - (bounds.height - control.height) / 2;
+        // The sticky header covers the top of the card: centre the control in the part below it.
+        const top = Math.max(bounds.top, head.bottom);
+        area.scrollTop += control.top - top - (bounds.bottom - top - control.height) / 2;
       });
       await expect.poll(() => target.evaluate(el => {
         window.__tick(1);
@@ -70,8 +73,12 @@ for (const mode of ['bot', '2p', 'tournament']) {
         const back = root.querySelector('.back')!.getBoundingClientRect();
         const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
         const hit = document.elementFromPoint(control.left + control.width / 2, control.top + control.height / 2);
-        return control.top >= Math.max(bounds.top, back.bottom, settings.bottom) && control.bottom <= Math.min(bounds.bottom, innerHeight)
-          && control.height >= 24 && (hit === el || el.contains(hit));
+        const top = Math.max(bounds.top, back.bottom, settings.bottom), bottom = Math.min(bounds.bottom, innerHeight);
+        // A control as tall as its flex row (the add slot next to a full player slot in the narrower card) can exceed the
+        // space between the sticky header and the card bottom; it then counts as reachable once its centre sits inside that space.
+        const centre = (control.top + control.bottom) / 2;
+        const inside = control.top >= top && control.bottom <= bottom || control.height > bottom - top && centre >= top && centre <= bottom;
+        return inside && control.height >= 24 && (hit === el || el.contains(hit));
       })).toBe(true);
     }
     for (const height of [240, 390]) {
@@ -122,9 +129,13 @@ test('header flow: visible content follows the complete title at every height @d
         await page.setViewportSize({ width, height });
         await settle(page);
         const geometry = await page.locator(screen.root).evaluate((root, s) => {
-          const title = root.querySelector(s.title)!.getBoundingClientRect();
+          // Card header (menu navigation design note, section 1): the sticky header holds the Back pill and the title,
+          // the mode select adds a subtitle line. Together they are the complete title block.
+          const card = root.closest<HTMLElement>('.cardwrap')!;
+          card.scrollTop = 0;
           const content = root.querySelector<HTMLElement>(s.content)!;
           content.scrollTop = 0;
+          const titleBlock = [...root.querySelectorAll('.mhead, .menu-subtitle')].map(e => e.getBoundingClientRect());
           const first = root.querySelector(s.first)!.getBoundingClientRect();
           const back = root.querySelector('.back')!.getBoundingClientRect();
           const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
@@ -135,19 +146,21 @@ test('header flow: visible content follows the complete title at every height @d
             const range = document.createRange(); range.selectNodeContents(walker.currentNode);
             ink.push(...range.getClientRects());
           }
-          return { gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
-            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, width: innerWidth };
+          const clear = (r: DOMRect, c: DOMRect) => r.left >= c.right + 4 || r.right <= c.left - 4 || r.top >= c.bottom + 4 || r.bottom <= c.top - 4;
+          return { gap: first.top - Math.max(...titleBlock.map(r => r.bottom)),
+            titleClear: ink.every(r => clear(r, back) && clear(r, settings)), settingsRight: settings.right, width: innerWidth };
         }, screen);
         gaps.push(geometry.gap);
         if (!process.env.MEASURE_HEADERS) {
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
           expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36);
-          expect(geometry.titleTop).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
+          expect(geometry.titleClear, 'title ink stays clear of the Back pill and the settings button').toBe(true);
           expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);
           const last = page.locator(screen.root).locator(screen.last);
-          await page.locator(screen.root).locator(screen.content).evaluate(el => { el.scrollTop = el.scrollHeight; });
+          // The card scrolls (the header sticks); the last control must be reachable at the end of that scroll surface.
+          await page.locator(screen.root).evaluate(root => { const card = root.closest<HTMLElement>('.cardwrap')!; card.scrollTop = card.scrollHeight; });
           const bounds = await last.boundingBox();
-          const scroll = await page.locator(screen.root).locator(screen.content).boundingBox();
+          const scroll = await page.locator(screen.root).evaluate(root => { const r = root.closest<HTMLElement>('.cardwrap')!.getBoundingClientRect(); return { y: r.y, height: r.height }; });
           expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(scroll!.y + scroll!.height + 1);
         }
       }
@@ -158,7 +171,7 @@ test('header flow: visible content follows the complete title at every height @d
   console.log(`HEADER-MEASUREMENTS ${info.project.name} ${JSON.stringify(measurements)}`);
 });
 
-test('match titles: desktop shares a size and fits long names without changing compact type @desktop @mobile', async ({ page }, info) => {
+test('match titles: desktop keeps the header title scale and fits long names within two lines @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   await page.click('#m-playbig');
   await page.click('.modebtn[data-mode="bot"]');
@@ -178,22 +191,24 @@ test('match titles: desktop shares a size and fits long names without changing c
           const names = [...el.querySelectorAll('i,em')].map(name => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect(); });
           return { size: parseFloat(getComputedStyle(el).fontSize), gap: document.querySelector('#m-step2 .setup')!.getBoundingClientRect().top - title.bottom,
             left: Math.min(...names.map(r => r.left)), right: Math.max(...names.map(r => r.right)),
-            height: el.clientHeight, singleLineHeight: parseFloat(getComputedStyle(el).lineHeight) + el.querySelector<HTMLElement>('small')!.offsetHeight + 6 };
+            height: el.clientHeight, singleLineHeight: parseFloat(getComputedStyle(el).lineHeight) + el.querySelector<HTMLElement>('small')!.offsetHeight + 6,
+            lineHeight: parseFloat(getComputedStyle(el).lineHeight) };
         }, { bot, locale });
         sizes.push(geometry.size); gaps.push(geometry.gap);
         fits.push(geometry.height <= geometry.singleLineHeight + 1 && geometry.left >= 0 && geometry.right <= width);
         if (!process.env.MEASURE_HEADERS && width > 700 && height > 600) {
-          expect(geometry.size).toBeGreaterThan(26);
-          expect(geometry.size).toBeLessThan(86);
-          expect(geometry.height).toBeLessThanOrEqual(geometry.singleLineHeight + 1);
+          // Menu navigation design note, section 1: the title shares the card header row with the Back pill, so a long
+          // pair of names wraps. It must stay within two lines; the bot title uses the smaller size (#609).
+          expect(geometry.size).toBe(bot ? 22 : 32);
+          expect(geometry.height).toBeLessThanOrEqual(geometry.singleLineHeight + geometry.lineHeight + 1);
           expect(geometry.left).toBeGreaterThanOrEqual(0);
           expect(geometry.right).toBeLessThanOrEqual(width);
         }
       }
       measurements.push({ locale, width, height, sizes, gaps, fits });
       if (!process.env.MEASURE_HEADERS) {
-        if (width > 700 && height > 600) expect(sizes[0]).toBe(sizes[1]);
-        else { expect(sizes[0]).toBe(20); expect(sizes[1]).toBeCloseTo(width < 700 ? 34 : 59.08, 4); }
+        // The card header has one title scale on every viewport: 22 px with a bot, 32 px otherwise (#609).
+        expect(sizes).toEqual([22, 32]);
         expect(Math.abs(gaps[0] - gaps[1])).toBeLessThan(1);
       }
     }
