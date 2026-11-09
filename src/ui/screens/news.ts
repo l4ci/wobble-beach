@@ -9,16 +9,18 @@ import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
 const HTML = `<div id="m-news" class="cv" hidden>
-      <div class="news-top"><button id="m-news-back" class="btn" data-i18n="screens.common.close"></button></div>
       <article id="m-news-article" class="news-article" aria-labelledby="m-news-headline">
         <p class="news-date"><time id="m-news-date"></time></p>
         <h2 id="m-news-headline" tabindex="-1"></h2>
         <div id="m-news-body" class="news-body"></div>
       </article>
       <div class="actions news-nav">
-        <button id="m-news-prev" data-i18n="menu.news.prev"></button>
-        <span id="m-news-pos" class="news-pos" aria-live="polite"></span>
-        <button id="m-news-next" class="primary" data-i18n="menu.news.next"></button>
+        <span class="left">
+          <button id="m-news-prev" data-i18n="menu.news.prev"></button>
+          <button id="m-news-next" data-i18n="menu.news.next"></button>
+          <span id="m-news-pos" class="news-pos" aria-live="polite"></span>
+        </span>
+        <button id="m-news-back" class="primary" data-i18n="screens.common.close"></button>
       </div>
     </div>`;
 
@@ -40,7 +42,7 @@ export interface NewsPorts {
   session: Pick<SessionView, 'newsRead'>;
 }
 
-/** News overlay: one article, a leave pill top-left, older/newer in the bottom row. Opening an entry marks it read on this device. */
+/** News overlay: one article; the bottom row has older/newer at the left (only the available ones) and Close at the right. Opening an entry marks it read on this device. */
 export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   const el = insertCard(root, NEWS_DEF.id, HTML);
   let id: string | null = null;
@@ -55,8 +57,8 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
     const time = $('m-news-date') as HTMLTimeElement;
     time.dateTime = entry.date; time.textContent = newsDate(entry.date, getLang());
     $('m-news-body').innerHTML = renderMarkdown(text.body);   // renderMarkdown escapes the source; see ui/markdown
-    ($('m-news-prev') as HTMLButtonElement).disabled = !prev;
-    ($('m-news-next') as HTMLButtonElement).disabled = !next;
+    ($('m-news-prev') as HTMLButtonElement).hidden = !prev;
+    ($('m-news-next') as HTMLButtonElement).hidden = !next;
     $('m-news-pos').textContent = t('menu.news.position', { n: NEWS.length - newestFirst(NEWS).findIndex(e => e.id === entry.id), total: NEWS.length });
     $('m-news-article').setAttribute('aria-label', t('menu.news.article'));
     if (!el.hidden) $('m-title').textContent = '';
@@ -70,7 +72,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   }
   function show(entryId: string): void {
     id = entryId; markRead(entryId); render();
-    $('m-news-article').scrollIntoView?.({ block: 'start' });
+    el.closest('.cardwrap')?.scrollTo?.(0, 0);   // the card scrolls, not the page: always start at the headline
   }
   function open(entryId?: string): boolean {
     const target = entryId ?? newestFirst(NEWS)[0]?.id;
@@ -81,11 +83,11 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   function step(to: 'prev' | 'next'): void {
     const target = id && neighbours(NEWS, id)[to];
     if (!target) return;
+    const pager = [$('m-news-prev'), $('m-news-next')];
+    const hadFocus = pager.includes(document.activeElement as HTMLElement);
     show(target.id); handle.onChange?.();
-    // A disabled button cannot keep focus: move it to the headline so a keyboard user keeps their place.
-    if (document.activeElement === $('m-news-prev') || document.activeElement === $('m-news-next')) {
-      if ((document.activeElement as HTMLButtonElement).disabled) $('m-news-headline').focus();
-    }
+    // A hidden button drops focus (the browser may already have moved it to the body): move it to the headline so a keyboard user keeps their place.
+    if (hadFocus && pager.some(b => b.hidden && b.contains(document.activeElement) || !el.contains(document.activeElement))) $('m-news-headline').focus();
   }
   $('m-news-back').addEventListener('click', () => { id = null; ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; ctx.screens.mainMenu.render(); replay($('m-step1'), true); });
   $('m-news-prev').addEventListener('click', () => step('prev'));
@@ -93,7 +95,7 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts): NewsHandle {
   // Focus stays inside the overlay while it is open: Tab wraps between its first and last control.
   el.addEventListener('keydown', e => {
     if (e.key !== 'Tab' || el.hidden) return;
-    const items = [...el.querySelectorAll<HTMLElement>('button, a[href]')].filter(b => !(b as HTMLButtonElement).disabled);
+    const items = [...el.querySelectorAll<HTMLElement>('button, a[href]')].filter(b => !b.hidden);
     if (!items.length) return;
     const first = items[0], last = items[items.length - 1], active = document.activeElement;
     if (e.shiftKey && (active === first || !el.contains(active))) { e.preventDefault(); last.focus(); }

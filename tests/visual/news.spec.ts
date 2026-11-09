@@ -63,13 +63,13 @@ test.describe('desktop panel', () => {
     await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
     await expect(page.locator('#m-news-body a')).toHaveAttribute('target', '_blank');
     expect(await hash(page)).toBe(`#/news/${ENTRY}`);
-    await expect(page.locator('#m-news-prev')).toBeDisabled();   // the oldest entry
-    await expect(page.locator('#m-news-next')).toBeEnabled();   // the newer real post sits above it
+    await expect(page.locator('#m-news-prev')).toBeHidden();   // the oldest entry
+    await expect(page.locator('#m-news-next')).toBeVisible();   // the newer real post sits above it
     await page.click('#m-news-next');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
     expect(await hash(page)).toBe(`#/news/${NEWEST}`);
-    await expect(page.locator('#m-news-next')).toBeDisabled();   // the newest entry
-    await expect(page.locator('#m-news-prev')).toBeEnabled();
+    await expect(page.locator('#m-news-next')).toBeHidden();   // the newest entry
+    await expect(page.locator('#m-news-prev')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     expect(await hash(page)).toBe('');
@@ -84,13 +84,13 @@ test.describe('desktop panel', () => {
     await page.click('#m-news-next');
     await expect(page.locator('#m-news-headline')).toHaveText('Third post');
     expect(await hash(page)).toBe('#/news/third');
-    await expect(page.locator('#m-news-next')).toBeDisabled();
+    await expect(page.locator('#m-news-next')).toBeHidden();
     await page.click('#m-news-prev');
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
-    await expect(page.locator('#m-news-prev')).toBeDisabled();
+    await expect(page.locator('#m-news-prev')).toBeHidden();
     await page.click('#m-news-back');
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     expect(await hash(page)).toBe('');
@@ -170,4 +170,57 @@ test('compact landscape swaps the panel for the icon without touching the logo @
   await expect(page.locator('.news-panel')).toBeHidden();
   const [i, b] = await page.evaluate(() => [document.getElementById('m-news-icon')!, document.querySelector('.menu-brand .logo .L')!].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
   expect(i.r <= b.l + 2 || i.b <= b.t, JSON.stringify({ i, b })).toBe(true);   // vs the first letter: the rotated logo box itself is wider
+});
+
+test.describe('overlay layout and scroll', () => {
+  test.use({ locale: 'en-US' });
+  const longPost = (page: Page) => page.evaluate(() => {
+    const body = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} of a very long post.`).join('\n\n');
+    const text = (headline: string) => ({ headline, extract: `${headline} extract`, body });
+    window.__wbDebug!.addNews!({ id: 'long-a', date: '2026-11-10', de: text('Long A'), en: text('Long A') });
+    window.__wbDebug!.addNews!({ id: 'long-b', date: '2026-11-11', de: text('Long B'), en: text('Long B') });
+  });
+  const scrollTop = (page: Page) => page.locator('#menu .cardwrap').evaluate(el => el.scrollTop);
+  const box = (page: Page, sel: string) => page.locator(sel).evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+
+  test('opening and paging show the post scrolled to the top @desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await boot(page);
+    await longPost(page);
+    await page.locator('.news-item').filter({ hasText: 'Long B' }).click();
+    await expect(page.locator('#m-news-headline')).toHaveText('Long B');
+    expect(await scrollTop(page)).toBe(0);
+    await page.locator('#menu .cardwrap').evaluate(el => { el.scrollTop = 600; });
+    expect(await scrollTop(page)).toBeGreaterThan(0);
+    await page.click('#m-news-prev');
+    await expect(page.locator('#m-news-headline')).toHaveText('Long A');
+    expect(await scrollTop(page)).toBe(0);
+  });
+
+  test('bottom row: prev and next at the left, yellow Close at the right @desktop', async ({ page }) => {
+    await boot(page);
+    await addPosts(page);
+    await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
+    await expect(page.locator('#m-news-back')).toHaveClass(/primary/);
+    await expect(page.locator('#m-news-next')).not.toHaveClass(/primary/);
+    const [prev, next, close, card] = await Promise.all([box(page, '#m-news-prev'), box(page, '#m-news-next'), box(page, '#m-news-back'), box(page, '#m-news')]);
+    expect(prev.r).toBeLessThanOrEqual(next.l + 1);
+    expect(Math.abs(prev.t - next.t)).toBeLessThan(2);
+    expect(Math.abs(prev.t - close.t)).toBeLessThan(2);
+    expect(next.r).toBeLessThan(close.l);
+    expect(prev.l - card.l).toBeLessThan(card.r - close.r + 40);
+    expect(close.t).toBeGreaterThan((await box(page, '#m-news-article')).b - 1);   // below the article, not a top pill
+  });
+
+  test('only available directions are shown @desktop', async ({ page }) => {
+    await boot(page);
+    await page.locator('.news-item').filter({ hasText: 'Hello world, hello beach' }).click();
+    await expect(page.locator('#m-news-prev')).toBeHidden();
+    await expect(page.locator('#m-news-next')).toBeVisible();
+    await page.locator('#m-news-next').focus();   // keyboard user: Next holds focus and hides on the newest post
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#m-news-next')).toBeHidden();
+    await expect(page.locator('#m-news-prev')).toBeVisible();
+    expect(await page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return !!a && a.offsetParent !== null && !!a.closest('#m-news'); })).toBe(true);   // focus never sits on a hidden button
+  });
 });
