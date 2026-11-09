@@ -10,9 +10,10 @@ function rule(selector: string): string {
 }
 
 describe('Pick your game group labels', () => {
-  it('keep the white outlined .label look, not black text', () => {
+  // Mode select is a card now (#609): the labels sit on the card surface, so they use ink text, not white.
+  it('use ink text on the card surface without their own background', () => {
     const decl = rule('.group>.label');
-    expect(decl).not.toMatch(/(^|;)\s*color\s*:\s*var\(--ink\)/);
+    expect(decl).toMatch(/(^|;)\s*color\s*:\s*var\(--ink\)/);
     expect(decl).not.toMatch(/background\s*:/);
   });
 });

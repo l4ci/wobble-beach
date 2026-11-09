@@ -20,9 +20,12 @@ describe('match route prerequisites', () => {
   it('keeps settings safe over a live match and permits leaving a finished result', () => {
     const f = setup();
     expect(f.routes.requiresLeave(new URL('https://game.test/de/#/settings'))).toBe(false);
-    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(true);
-    f.app.session.match.phase = 'over';
+    // /credits is the old address of the Settings About tab (#613), so it is as safe as /settings.
     expect(f.routes.requiresLeave(new URL('https://game.test/de/#/credits'))).toBe(false);
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/settings/about'))).toBe(false);
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/replays'))).toBe(true);
+    f.app.session.match.phase = 'over';
+    expect(f.routes.requiresLeave(new URL('https://game.test/de/#/replays'))).toBe(false);
   });
 });
 
