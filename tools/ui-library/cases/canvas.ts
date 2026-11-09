@@ -67,7 +67,7 @@ const hudBase: LibraryCase[] = [{
     const skin = resolveSkin(DEFAULT_SKIN_REF);
     const scene: import('../../../src/render/draw').Scene = {
       match, view, hud: createHud(), names: ['Ada', 'Bo'], levels: [4, 7], countries: ['DE', 'GB'],
-      showLevel: true, streak: undefined, rng: seededRng(490), compactDesktop: false,
+      showLevel: true, streak: undefined, rng: seededRng(490), trailIntensity: 0,
       rules: { mode: '2p', ballR: 28, sets: 3, twoHumans: true, levelName: '', level: 1, maxTouches: 3 },
       fx: { gimmicks: false, clouds: false, sun: true, sea: true, shadows: true, particles: false, fps: false },
       decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
@@ -115,7 +115,7 @@ export const canvasHudLive: LibraryCase = {
       if (state === 'score-pulse') hudState.showScoreFx(hud, 0);
       return {
         match, view: fullView(0.5), hud, names: ['Ada', 'Bot'], levels: [4, null], countries: ['DE', null], showLevel: true,
-        streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), compactDesktop: false,
+        streak: state === 'streak-line' ? { cur: 3, best: 7 } : { cur: 0, best: 0 }, rng: seededRng(490), trailIntensity: 0,
         rules: { mode: 'bot', ballR: 28, sets: 3, twoHumans: false, levelName: 'Mittel', level: 1, maxTouches: 3 }, fx: { ...BACKDROP_FX },
         decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
         ballStyle: BALL_STYLES[14], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
