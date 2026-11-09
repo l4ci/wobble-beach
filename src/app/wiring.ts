@@ -49,6 +49,8 @@ import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
+import { createSessionFacade } from './session-facade';
+import { late } from './late';
 import { ScreenRouter, type ScreenDef, type HiddenHost } from '../ui/router';
 import { screensWhere, type ScreenId } from '../config/screens';
 import { createMenuBrand } from '../ui/components/menu-brand';
@@ -163,25 +165,18 @@ export function wire(): Wired {
     account: () => accountService.view, refreshAccount: () => accountService.refresh(),
     changed: () => { mainMenu.render(); adminScreen.render(); },
   });
-  // Wrapper mit Host-deps (deps unten; lazy, daher Reihenfolge unkritisch)
-  const newGame = () => { const started = G.newGame(app, deps); navigation?.changed(true); return started; };
-  const pauseGame = (reason?: PauseReason) => { G.pauseGame(app, deps, reason); navigation?.changed(true); };
-  const resumeGame = () => { G.resumeGame(app, deps); navigation?.changed(true); };
-  const startOrRestart = () => { G.startOrRestart(app, deps); navigation?.changed(true); };
-  const startMatch = () => { G.startMatch(app, deps); navigation?.changed(); };
-  const toMainMenu = () => G.toMainMenu(app, deps);
-  const showTournament = () => { G.showTournament(app, deps); navigation?.changed(true); };
-  const leaveTournament = () => G.leaveTournament(app, deps);
+  // Session-Wechsel laufen über die Fassade: sie meldet jede Änderung genau einmal an die URL-Navigation (Deps unten, lazy)
+  const navigationSlot = late<ReturnType<typeof createUrlNavigation>>('navigation');
+  const navigation = navigationSlot.ref;
+  const session = createSessionFacade({ app, deps: () => deps, navigation: () => navigation, game: G });
+  const { newGame, pauseGame, resumeGame, startOrRestart, startMatch, toMainMenu, showTournament, leaveTournament } = session;
   // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
   const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
   const deps: SessionDeps = {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
-    buzz, tourRecord, recordProfileGame: (winner, stats) => {
-      if (S.mode === 'online') onlineService?.recordReplay();
-      recordProfileGame(winner, stats);
-    }, recordBotWatchTime,
+    buzz, tourRecord, recordProfileGame, recordBotWatchTime,
     inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt, hasGamepadApi }), gamepads: deviceEnv().gamepads }),
     showInputAssignments: () => {
       inputApi.resetAll(); releasePointerLock();
@@ -203,7 +198,8 @@ export function wire(): Wired {
     landNear: x => reactToLanding(fxState, fxRng, fx.particles, x),
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
-    onGameOver: winner => { G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
+    // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
+    onGameOver: winner => { if (S.mode === 'online') onlineService?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); if (S.mode !== 'bots') releasePointerLock(); },
     onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
@@ -242,11 +238,11 @@ export function wire(): Wired {
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
         if (settingsUi.matchStarted()) return;
-        menu.closeMenu(); showControlHint(true); navigation?.changed(true); },
+        menu.closeMenu(); showControlHint(true); session.announce(); },
       changed: () => {
         if (!onlineStatus.el.hidden) onlineStatus.render();
         // Let an explicit lobby action publish its destination before automatic room/status replacement.
-        queueMicrotask(() => queueMicrotask(() => { syncRoomAddress(); navigation?.changed(true); }));
+        queueMicrotask(() => queueMicrotask(() => { syncRoomAddress(); session.announce(); }));
       },
       download: saveFile,
       startBot: () => { S.mode = 'bot'; menu.applyModeDefaults(); startMatch(); },   // nothing saved: a bot match for the wait, not a new default
@@ -258,19 +254,18 @@ export function wire(): Wired {
 
   let updateSettingsUi = (): void => {};
   let menuBrand: ReturnType<typeof createMenuBrand> | undefined;
-  let navigation: ReturnType<typeof createUrlNavigation> | undefined;
   let replayLinks: ReturnType<typeof bindReplayLinks> | undefined;
   const router = new ScreenRouter();
   router.onShow = id => {
-    if (navigation && id === 'm-step1' && !S.profile) { menu.openMenu('start'); return; }
-    if (!navigation?.applying) replayLinks?.cancel();
+    if (navigationSlot.bound && id === 'm-step1' && !S.profile) { menu.openMenu('start'); return; }
+    if (!navigation.applying) replayLinks?.cancel();
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
     menuBrand?.show(id);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
     menu.syncButton();   // the X names what it does on the screen now visible
-    navigation?.schedule();
+    navigation.schedule();
     document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
@@ -301,7 +296,7 @@ export function wire(): Wired {
 
   // Die UI liest und schreibt das Session-Objekt direkt (Typ: SessionView); abgeleitete Werte über `query`
   let replayLoading = false;
-  const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation?.replaceLanguage() });
+  const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation.replaceLanguage() });
   const uiCtx: UiContext = {
     router, deviceEnv, accountNudge, replays: { share: id => replayService.share(id), refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
     replayViewer: {
@@ -375,7 +370,7 @@ export function wire(): Wired {
   });
   const credits = mountCredits(cardwrap, uiCtx);
   const news = mountNews(cardwrap, uiCtx);
-  news.onChange = () => navigation?.schedule();
+  news.onChange = () => navigation.schedule();
   const inventory = mountInventory(cardwrap, uiCtx);
   const replays = mountReplays(cardwrap, uiCtx);
   const replayViewer = mountReplayViewer(menuEl, uiCtx);
@@ -510,12 +505,12 @@ export function wire(): Wired {
     if (!pendingDestination) return false;
     if (!S.profile) {
       if (replayLinks?.()) { pendingDestination = null; return true; }
-      menu.openMenu('start'); navigation?.changed(true); return true;
+      menu.openMenu('start'); session.announce(); return true;
     }
     const pending = pendingDestination;
     pendingDestination = null; resumedSource = pending.source;
     history.replaceState(history.state, '', pending.url);
-    navigation?.resume();
+    navigation.resume();
     return true;
   }
   /** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
@@ -603,33 +598,33 @@ export function wire(): Wired {
     routes.apply(url, source);
     if (!code && offeredRoom) offeredRoom = null;
   }
-  navigation = createUrlNavigation({
+  navigationSlot.bind(createUrlNavigation({
     location, history, language: lang => setLanguage.applyFromUrl(lang),
     route: () => pendingAdmin ? '/admin' : routes.route(), apply: applyDestination, beforeIntake, identity: () => S.matchIdentity,
     requiresLeave: routes.requiresLeave, pause: () => pauseGame('menu'),
     confirmLeave: resolve => confirmLeave(leave => { if (!leave) pendingSharedReplay = null; resolve(leave); }),
     leave: () => { pendingDestination = null; offeredRoom = null; uiCtx.actions.online.leave(); toMainMenu(); },
-  });
-  profileScreen.onTabChange = () => navigation?.schedule();
-  statsScreen.onTabChange = () => navigation?.schedule();
-  addEventListener('popstate', () => navigation?.intake());
-  addEventListener('hashchange', () => navigation?.intake());
+  }));
+  profileScreen.onTabChange = () => navigation.schedule();
+  statsScreen.onTabChange = () => navigation.schedule();
+  addEventListener('popstate', () => navigation.intake());
+  addEventListener('hashchange', () => navigation.intake());
   const backButtons = '#m-settings-back, #m-sub-back, #m-back, #t-back, #ol-back, #os-back, #pf-back, #st-back, #m-credits-back, #m-news-back, #inv-back, #m-replays-back, #replay-close, #admin-back';
   document.addEventListener('click', event => {
     const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
-    if (!button || navigation?.applying) return;
+    if (!button || navigation.applying) return;
     event.preventDefault(); event.stopImmediatePropagation();
     if (button.id === 'pf-back' && pendingDestination) {
       // A consumed same-tab token added an entry over the existing origin.
       // Return through that entry instead of replacing the Konto tab with a duplicate Settings URL.
-      if (pendingDestination.returnToOrigin) { pendingDestination = null; navigation?.back(() => closePlayer()); }
+      if (pendingDestination.returnToOrigin) { pendingDestination = null; navigation.back(() => closePlayer()); }
       else closePlayer();
       return;
     }
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
     // Stats opened from the profile return to its entry instead of a sibling chip.
     const parent = button.id === 'st-back' && statsScreen.from() === 'profile' ? '/profile' : button.id === 'm-news-back' ? '' : undefined;   // news Close returns to the home entry, not to the previous article
-    navigation?.back(() => { discardRoomOnBack = false; button.click(); }, parent);
+    navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.
   document.addEventListener('pointerdown', () => { pendingAdmin = null; }, true);
@@ -644,7 +639,7 @@ export function wire(): Wired {
       // The verified payload stays in memory; the usual history transaction guards a live departure.
       pendingSharedReplay = doc;
       const destination = new URL(location.href); destination.hash = '/replays/view';
-      history.replaceState(history.state, '', destination); navigation?.intake();
+      history.replaceState(history.state, '', destination); navigation.intake();
     },
     router: { show: () => {
       const destination = new URL(location.href); destination.hash = '/replays/view';
@@ -654,14 +649,14 @@ export function wire(): Wired {
     } },
     notify: key => toast(t(key)),
   });
-  const openRoomLink = (): void => { navigation?.start(); };
+  const openRoomLink = (): void => { navigation.start(); };
   const startAccount = async (): Promise<void> => {
     if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
     await accountService.refresh();
     if (accountService.view.status === 'error' || accountService.view.status === 'unavailable' || accountService.view.status === 'rate-limited' || accountService.view.status === 'cloud-deleted') await accountCloud?.hold();
     await accountConnection;
     accountReady = true; mainMenu.render();
-    if (pendingAdmin) { const url = pendingAdmin; pendingAdmin = null; history.replaceState(history.state, '', url); navigation?.resume(); }
+    if (pendingAdmin) { const url = pendingAdmin; pendingAdmin = null; history.replaceState(history.state, '', url); navigation.resume(); }
   };
   const refreshAccountViews = (): void => { rerenderMenuCards(); rerenderAllVisible(); };
   const prepareCollectionReload = (): void => {
