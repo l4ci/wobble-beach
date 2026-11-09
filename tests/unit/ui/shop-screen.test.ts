@@ -28,7 +28,7 @@ it('a buy click goes to the buyItem action; unknown ids are ignored', () => {
   click(m, id); click(m, 'no-such-item');
   expect(m.buyItem.mock.calls).toEqual([[id]]);
 });
-it('back returns to the start card without a history entry', () => {
+it('back returns to the start card', () => {
   const m = mount(profile);
   m.d.get('shop-back').fire('click');
   expect(m.show).toHaveBeenCalledWith('m-step1');

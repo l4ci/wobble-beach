@@ -46,7 +46,7 @@ type MovingGimmick = Extract<Gimmick, { v: number }>;
  * Types with weight 0 appear only through NIGHT_SWAP, SEASON_SWAP or a forced spawn; adding them to the day pool would change the legacy draw.
  * Sea gimmicks need the sea effect.
  */
-export const GIMMICKS = {
+const GIMMICKS = {
   gulls,
   swallows,
   heron,

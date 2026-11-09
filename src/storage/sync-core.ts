@@ -109,7 +109,7 @@ export const syncedOf = (stamps: Map<DocKey, Stamp>, marks: Map<DocKey, number>)
 });
 
 /** Nobody wrote `key` since the baseline: its stored stamp is still the one this instance last synced (or both absent). */
-export function stampUnchanged(stored: Outbox, key: DocKey, synced: Synced): boolean {
+function stampUnchanged(stored: Outbox, key: DocKey, synced: Synced): boolean {
   return stampText(stored.stamps.get(key)) === synced.stamps.get(key);
 }
 
@@ -168,9 +168,9 @@ export function hash(body: unknown): string {
 /* ---- Run state: pause, failure counting and the status the host sees ---- */
 
 export type SyncStatus = { kind: 'failing' } | { kind: 'ok' };
-export const BACKOFF_BASE_MS = 1000;
-export const BACKOFF_MAX_MS = 5 * 60 * 1000;
-export const FAILING_AFTER = 5;
+const BACKOFF_BASE_MS = 1000;
+const BACKOFF_MAX_MS = 5 * 60 * 1000;
+const FAILING_AFTER = 5;
 
 /**
  * `active`: this page owns the network. `suspended`: the cloud was switched off for this page's lifetime (the server

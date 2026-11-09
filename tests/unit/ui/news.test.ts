@@ -8,7 +8,7 @@ function mount() {
   const d = stubDom();
   vi.stubGlobal('document', { ...(document as object), activeElement: null, getElementById: d.get });
   const show = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), newsRead: string[] = [];
-  const ctx = { router: { show }, actions: { saveSettings }, screens: { mainMenu: { render } }, session: { newsRead } } as unknown as NewsPorts;
+  const ctx: NewsPorts = { router: { show }, actions: { saveSettings }, screens: { mainMenu: { render } as never }, session: { newsRead } };
   return { d, show, saveSettings, render, newsRead, screen: mountNews(d.root, ctx) };
 }
 
