@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import type { OnlineView } from '../../../src/ui/context';
+import type { OnlineView } from '../../../src/config/online-view';
 import { quickBarModel } from '../../../src/ui/screens/online-quick-bar';
 
 const view = (over: Partial<OnlineView['conn']> = {}, names: [string, string] = ['Ann', 'Ben']): OnlineView => ({

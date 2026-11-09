@@ -5,17 +5,18 @@ import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH
 import { getLang, t } from '../i18n';
 import { COLOR_NAMES } from '../data/colors';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import type { OnlineActions, OnlineFailure } from '../ui/context';
+import type { OnlineFailure } from '../config/online-view';
+import type { OnlineActions } from '../ui/context';
 import type { SessionDeps } from '../game/session';
 import { onlineMatchLog, replayFromOnlineLog } from '../game/online-log';
-import { checkDeadlines, endForPause, holdsResult, isLive, leaveOnline, linkLost, linkRestored, reconnectDeadline, startOnline } from '../game/online';
+import { isLive, onlineMatch } from '../game/online-match';
 import type { AppState } from '../game/state';
 import { guestHandshake, hostHandshake, HandshakeError, type HandshakeGuest, type HandshakeHost, type HandshakeResult } from '../net/handshake';
 import type { Cosmetics } from '../net/protocol';
 import { iceServersReport, summarizeConnectSuccess } from '../net/connect-diagnostics';
 import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATES, CONNECT_GATHERING_STATES,
   CONNECT_CANDIDATE_TYPES, CONNECT_FAILURE_MAX_MS, isConnectReportValue, isConnectReportBuild,
-  isConnectFailureReport, type ConnectFailureReport } from '../net/connect-failure-protocol';
+  isConnectFailureReport, ROUTES, type ConnectFailureReport } from '../../packages/shared/src/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
 import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
@@ -108,7 +109,7 @@ export interface OnlineService extends OnlineActions {
   dropLink(): void;
 }
 
-/** Wires signaling, WebRTC, handshake and the online mode (`game/online.ts`) to the screens' `OnlineActions`. */
+/** Wires signaling, WebRTC, handshake and the online mode (`game/online-match.ts`) to the screens' `OnlineActions`. */
 export function createOnlineService(deps: OnlineDeps): OnlineService {
   const source = deps.net ?? { connectSignaling, connectPeer };
   const profiles = new WeakMap<PeerLink, ProfiledChannel>();
@@ -120,7 +121,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     return wrapped;
   });
   const d = { ...deps, net: { ...source, connectPeer: connectProfiled } };
-  const { app } = d, S = app.session, o = S.online, c = o.conn;
+  const { app } = d, S = app.session, match = onlineMatch(app), o = S.online, c = o.conn;
   let recordedRunner: typeof o.runner = null;
   let link: PeerLink | null = null;
   /** The link is open; false from its close until a reconnect found a new one. */
@@ -169,12 +170,12 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         ...(diag ? { iceServers: iceServersReport(diag) } : {}) };
       if (!isConnectFailureReport(report)) return;
       const body = JSON.stringify(report);
-      const url = new URL('connect-failures', d.signalUrl);
+      const url = new URL(ROUTES.connectFailure.path.slice(1), d.signalUrl);
       if (url.protocol !== 'ws:' && url.protocol !== 'wss:') return;
       url.protocol = url.protocol === 'wss:' ? 'https:' : 'http:';
       url.username = ''; url.password = ''; url.search = ''; url.hash = '';
       // Best effort: the status and body are never read. An older API that rejects the newer report shape (400) is the same no-op as 404, 429 or a network error.
-      void requestDeadline(signal => globalThis.fetch(url.href, { method: 'POST', credentials: 'omit',
+      void requestDeadline(signal => globalThis.fetch(url.href, { method: ROUTES.connectFailure.method, credentials: 'omit',
         referrerPolicy: 'no-referrer', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body, signal }), 5000).catch(() => {});
     } catch { /* Reporting must never change the connection failure or the player's flow. */ }
   }
@@ -186,7 +187,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function disposeAttemptResources(): void {
     hs?.close(); hs = null;
     closeSignaling();
-    link?.close(); link = null; linkAlive = false; o.connectionAlive = false;
+    link?.close(); link = null; linkAlive = false; match.setLink(false);
     inbox?.dispose(); inbox = null;
   }
 
@@ -284,11 +285,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const newSeed = (): number => Math.floor(d.rng.next() * 0x100000000);
 
   function watch(g: number, l: PeerLink): void {
-    linkAlive = true; o.connectionAlive = true; heardReady = undefined;
+    linkAlive = true; match.setLink(true); heardReady = undefined;
     l.onClose(() => {
       if (g !== gen || l !== link) return;
-      linkAlive = false; o.connectionAlive = false;
-      if (isLive(o.phase) || holdsResult(o)) { linkLost(app); void reconnect(g); d.changed(); }
+      linkAlive = false; match.setLink(false);
+      if (isLive(o.phase) || match.holdsResult()) { match.linkLost(); void reconnect(g); d.changed(); }
       else if (o.phase === 'ended') d.changed();   // retain the match's result; the screen offers a new room
       else if (c.phase === 'connecting' || c.phase === 'found') fail(g, new HandshakeError('closed'));
     });
@@ -344,27 +345,27 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     showPair(g, l);
   }
   /** A committed result may need replay after loss; the match stays ended during that bounded recovery. */
-  const canRelink = (): boolean => o.phase === 'reconnecting' || (holdsResult(o) && o.reconnectSince !== null);
+  const canRelink = (): boolean => o.phase === 'reconnecting' || (match.holdsResult() && o.reconnectSince !== null);
   /** Retries a held match or terminal result replay until the shared deadline. */
   async function reconnect(g: number): Promise<void> {
     if (relinking) return;
     relinking = true;
     try {
       while (g === gen && canRelink()) {
-        checkDeadlines(app);
-        const deadline = reconnectDeadline(app);
+        match.checkDeadlines();
+        const deadline = match.reconnectDeadline();
         if (!canRelink() || deadline === null || d.now() >= deadline) { d.changed(); return; }
         try {
           const l = await relink(g, deadline - d.now());
           if (g !== gen) { l.close(); return; }
           // A suspended tab may not have ticked while the transport promise was pending.
-          checkDeadlines(app);
-          const currentDeadline = reconnectDeadline(app);
+          match.checkDeadlines();
+          const currentDeadline = match.reconnectDeadline();
           if (!canRelink() || currentDeadline === null || d.now() >= currentDeadline) {
             l.close(); d.changed(); return;
           }
           adopt(g, l);
-          linkRestored(app, l.channel);
+          match.linkRestored(l.channel);
           d.changed();
           return;
         } catch {
@@ -385,12 +386,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     inbox?.clear();
     c.rematch.mine = false;
     searching = false; selfAccepted = false; peerAccepted = false; clearWatchdog(); clearAlternatives();
-    startOnline(app, { result, side, channel: l.channel, build: d.build(), now: d.now });
+    match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
     d.openMatch();
-  }
-  function show(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void {
-    o.rules = { ...result.rules, custom: { ...result.rules.custom } };
-    o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
@@ -421,7 +418,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const result = await host.result;
     if (g !== gen) return;
     countLinkJoin(host);
-    ready = result; show(result);
+    ready = result; match.preview(result);
     c.phase = 'found'; d.changed();
     showPair(g, l);
     if (!searching) return;
@@ -445,7 +442,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     hs = guest;
     const preview = await guest.preview;
     if (g !== gen) return;
-    show({ rules: preview.rules, cosmetics: [preview.host, own()] });
+    match.preview({ rules: preview.rules, cosmetics: [preview.host, own()] });
     c.phase = 'found'; d.changed();
     showPair(g, l);
     if (searching && c.background) armAccept(g);   // the player decides on the bar; the host starts after our `accept`
@@ -500,14 +497,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   const api: OnlineService = {
-    endPause() { endForPause(app); d.changed(); },
+    endPause() { match.endPause(); d.changed(); },
     dropLink() { link?.close(); },
     host(rules) {
       reset();
       const g = gen;
       c.role = 'host'; c.phase = 'waiting';
       const r: RuleInputs = { ...rules, mode: 'online', custom: { ...rules.custom } };
-      show({ rules: r, cosmetics: [own(), own()] });
+      match.preview({ rules: r, cosmetics: [own(), own()] });
       d.changed();
       runHost(g, r).catch(e => fail(g, e));
     },
@@ -516,7 +513,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const g = gen;
       c.quick = true; searching = true; quickTries = 0;
       altTimer = setTimeout(() => { altTimer = undefined; c.alternatives = true; d.changed(); }, QUICK_ALTERNATIVES_MS);   // survives a failed try (`gen` moves on); reset() clears it
-      show({ rules: QUICK_RULES, cosmetics: [own(), own()] });
+      match.preview({ rules: QUICK_RULES, cosmetics: [own(), own()] });
       startQuickAttempt(g);
     },
     playBotWhileWaiting() {
@@ -543,7 +540,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (!link || !linkAlive || o.phase !== 'ended' || c.rematch.mine || c.error) return;
       const g = gen;
       c.rematch.mine = true;
-      o.runner?.dispose();   // whichever way the match ended, the channel is the handshake's now
+      match.disposeRunner();   // whichever way the match ended, the channel is the handshake's now
       profiles.get(link)?.reset();
       askRematch(g, link);
     },
@@ -565,7 +562,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       const l = isLive(o.phase) ? link : null;
       if (l) { link = null; setTimeout(() => l.close(), LEAVE_GRACE_MS); }
       reset();
-      leaveOnline(app);
+      match.leave();
       d.changed();
     },
   };

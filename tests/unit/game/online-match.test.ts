@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
+import { PAUSE_BUDGET_MS, RECONNECT_MS } from '../../../src/config/net';
+import { isPaused, onlineMatch } from '../../../src/game/online-match';
+import type { TickDeps } from '../../../src/game/session';
+import { createAppState } from '../../../src/game/state';
+import type { HandshakeResult } from '../../../src/net/handshake';
+import type { Cosmetics } from '../../../src/net/protocol';
+import { seededRng } from '../../../src/sim/rng';
+import { handChannel } from '../net/fake-channel';
+
+/** Boundary of the OnlineMatch module: channel messages and a clock go in, `view()` and events come out. */
+const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
+const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
+const HS: HandshakeResult = { rules: RULES, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
+
+function host() {
+  const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+  const channel = handChannel(), clock = { ms: 0 };
+  const m = onlineMatch(app);
+  m.start({ result: HS, side: 0, channel, build: 'b', now: () => clock.ms });
+  return { app, m, channel, clock, tickDeps: {} as TickDeps };
+}
+
+/** The host's pause is abandoned after a point: the other side accepts the proposed forfeit. Returns what the first tick yielded. */
+function forfeited() {
+  const h = host(), { app, m, clock, tickDeps, channel } = h;
+  app.session.match.score = [1, 0];   // a point is on the board, so the abandoned pause is a forfeit
+  m.pause('menu');
+  const state = channel.sent.filter(x => x.t === 'pause-state').at(-1);
+  if (state?.t !== 'pause-state') throw new Error('no pause state sent');
+  channel.deliver({ t: 'pause-state-ack', match: HS.seed, rev: state.rev, seq: state.accounts[1].seq, point: true });
+  clock.ms = 60_000;
+  const events = m.tick(tickDeps);   // the abandoned pause is proposed; the other side accepts it
+  const prepare = channel.sent.find(x => x.t === 'pause-prepare');
+  if (prepare?.t !== 'pause-prepare') throw new Error('no forfeit proposed');
+  channel.deliver({ t: 'pause-accept', match: HS.seed, rev: prepare.rev });
+  return { ...h, events };
+}
+
+describe('OnlineMatch', () => {
+  it('starts playing with a live link and the untouched pause figures', () => {
+    const { m } = host();
+    expect(m.view()).toMatchObject({ phase: 'playing', connectionAlive: true, canEndPause: false, pauseHeld: false, pauseBudgetLeft: [30, 30], pauseRemote: null });
+    expect(m.view().cosmetics.map(c => c.name)).toEqual(['Hanna', 'Gus']);
+  });
+
+  it('is the same object per app, and its view is the live state', () => {
+    const { app, m } = host();
+    expect(onlineMatch(app)).toBe(m);
+    expect(m.view()).toBe(app.session.online);
+  });
+
+  it('pauses and resumes this side; isPaused follows', () => {
+    const { app, m } = host(), o = app.session.online;
+    m.pause('menu');
+    expect(m.view().phase).toBe('paused-local');
+    expect(isPaused(o)).toBe(true);
+    m.resume();
+    expect(m.view().phase).toBe('playing');
+    expect(isPaused(o)).toBe(false);
+  });
+
+  it('derives the pause figures from the control on every read, without a tick', () => {
+    const { m, clock } = host();
+    m.pause('menu');
+    expect(m.view().pauseBudgetLeft).toEqual([30, 30]);
+    clock.ms += 5_000;
+    expect(m.view().pauseBudgetLeft).toEqual([25, 30]);
+    clock.ms += PAUSE_BUDGET_MS;
+    expect(m.view().pauseBudgetLeft).toEqual([0, 30]);
+  });
+
+  it('ends on the other side\'s leave, ignores a leave of another match', () => {
+    const { m, channel, tickDeps } = host();
+    channel.deliver({ t: 'leave', match: 1 });
+    expect(m.view().phase).toBe('playing');
+    channel.deliver({ t: 'leave', match: HS.seed });
+    expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'left' });
+    expect(m.view().message).not.toBe('');
+    expect(m.tick(tickDeps)).toEqual([]);
+  });
+
+  it('holds the match over a lost link and ends it when the window is over', () => {
+    const { m, clock, tickDeps } = host();
+    clock.ms = 1_000;
+    m.setLink(false); m.linkLost();
+    expect(m.view()).toMatchObject({ phase: 'reconnecting', connectionAlive: false });
+    expect(m.reconnectDeadline()).toBe(1_000 + RECONNECT_MS);
+    clock.ms = 1_000 + RECONNECT_MS - 1;
+    expect(m.tick(tickDeps)).toEqual([]);
+    expect(m.view().phase).toBe('reconnecting');
+    clock.ms = 1_000 + RECONNECT_MS;
+    expect(m.tick(tickDeps)).toEqual([]);   // no result: nothing for the rewards seam
+    expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'disconnected' });
+    expect(m.reconnectDeadline()).toBeNull();
+  });
+
+  it('a restored link sends sync and the match plays on', () => {
+    const { m, channel, clock } = host();
+    m.linkLost();
+    const fresh = handChannel();
+    clock.ms += 100;
+    m.linkRestored(fresh);
+    expect(m.view().connectionAlive).toBe(true);
+    expect(fresh.sent.some(msg => msg.t === 'sync' || msg.t === 'pause-sync')).toBe(true);
+    expect(channel.sent.some(msg => msg.t === 'sync')).toBe(false);
+  });
+
+  it('leave tells the other side, goes idle and stops listening', () => {
+    const { m, channel } = host();
+    m.leave();
+    expect(channel.sent).toContainEqual({ t: 'leave', match: HS.seed });
+    expect(m.view()).toMatchObject({ phase: 'idle', connectionAlive: false });
+    channel.deliver({ t: 'leave', match: HS.seed });
+    expect(m.view().phase).toBe('idle');
+  });
+  it('tick yields the forfeit exactly once over many ticks, with no sinks', () => {
+    const { m, tickDeps, events } = forfeited();
+    events.push(...[...Array(20)].flatMap(() => m.tick(tickDeps)));
+    expect(m.view()).toMatchObject({ phase: 'ended', endReason: 'forfeit' });
+    expect(events).toEqual([{ kind: 'forfeit', winner: 1 }]);
+  });
+
+  it('leave resets the pause figures to their defaults', () => {
+    const { m, clock } = host();
+    m.pause('menu'); clock.ms += 5_000;
+    expect(m.view().pauseBudgetLeft).toEqual([25, 30]);
+    m.leave();
+    expect(m.view()).toMatchObject({ pauseBudgetLeft: [30, 30], pauseHeld: false, canEndPause: false, pauseRemote: null, reconnectLeft: 0 });
+  });
+
+  it('preview deep-copies the rules and looks: later edits of the source do not reach the view', () => {
+    const { m } = host();
+    const src = { rules: { ...RULES, custom: { ...CUSTOM_DEFAULT } }, cosmetics: [cos('Ann', 'Rot'), cos('Bo', 'Blau')] as const };
+    m.preview(src);
+    src.rules.custom.gravity = 99; src.cosmetics[0].name = 'changed';
+    expect(m.view().cosmetics[0].name).toBe('Ann');
+    expect(m.view().rules.custom).toEqual(CUSTOM_DEFAULT);
+  });
+
+  it('an ended match with a result holds it, and a lost then restored link replays it', () => {
+    const { m, clock, tickDeps } = forfeited();
+    m.tick(tickDeps);
+    expect(m.view().phase).toBe('ended');
+    expect(m.holdsResult()).toBe(true);
+    m.linkLost();
+    expect(m.view().phase).toBe('ended');
+    const fresh = handChannel();
+    clock.ms += 100;
+    m.linkRestored(fresh);
+    expect(m.view().connectionAlive).toBe(true);
+    expect(fresh.sent.some(msg => msg.t === 'pause-sync' && msg.result?.reason === 'forfeit')).toBe(true);   // the result goes out again on the new link
+  });
+});

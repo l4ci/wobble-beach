@@ -6,7 +6,7 @@ import type pg from 'pg';
 import { pgAccountSaves, type AccountTransactionOptions } from './pg-account-saves';
 import { pgDeletions } from './pg-deletion-store';
 import { AccountSaveError } from './account-save-store';
-import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type PushResult, type SyncDoc } from './store';
+import { QuotaError, CloudDeletedError, CloudUnavailableError, docBytes, type DocKey, type DocStore, type StoreResult, type SyncDoc } from './store';
 
 interface DocRow { key: string; body: string | null; updated_at: string; seq: string }
 
@@ -69,8 +69,8 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
      * client and server can never pick different winners (no second rule in SQL). An accepted update takes a new seq,
      * so it is pulled again.
      */
-    async upsert(deviceId, docs, quota): Promise<PushResult> {
-      const res: PushResult = { accepted: [], rejected: [] };
+    async upsert(deviceId, docs, quota): Promise<StoreResult> {
+      const res: StoreResult = { accepted: [], rejected: [] };
       const client = await pool.connect();
       try {
         await client.query('BEGIN');

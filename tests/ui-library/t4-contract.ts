@@ -1,7 +1,7 @@
 /**
  * Account, admin, replay and online contract: case id -> named states for the account, admin, replay and online catalogs.
  * Status domains come from the exported unions in src/ui/context.ts (AccountView.status, deletionStatus,
- * AccountSaveView.status, AccountSaveCandidate.source, AdminView.status, OnlineView.phase/pauseRemote,
+ * AccountSaveView.status, AccountSaveCandidate.source, AdminView.status) and src/config/online-view.ts (OnlineView.phase/pauseRemote,
  * OnlineConnPhase, OnlineFailure) and src/storage/replay-codec.ts (ReplayVerdict); t4-contract.test.ts
  * additionally requires every scanned member of those domains to be mapped to a declared state.
  * Cases whose first state is the mount state can be opened with &verify=off for pristine interaction.

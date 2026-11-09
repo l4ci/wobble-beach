@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { backStep, chipOwner } from '../../../src/ui/menu-nav';
+import type { ScreenId } from '../../../src/config/screens';
 
 describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
-  const clicks: [string, string][] = [
+  const clicks: [ScreenId, string][] = [
     ['m-step2', 'm-back'], ['m-sub', 'm-sub-back'], ['m-online', 'ol-back'], ['m-online-status', 'os-back'], ['m-settings', 'm-settings-back'], ['m-profile', 'pf-back'],
     ['m-credits', 'm-credits-back'], ['m-inventory', 'inv-back'], ['m-shop', 'shop-back'], ['m-tour', 't-back'],
   ];
@@ -12,8 +13,8 @@ describe('backStep: Esc = eine Ebene zurück (#162 AC-2)', () => {
     expect(backStep('tour', true)).toEqual({ click: 't-abort' });
     expect(backStep('tour', false)).toBeNull();
   });
-  it('Hauptmenü, Onboarding und unbekannte Ansicht: nichts', () => {
-    for (const id of ['m-step1', 'm-onboard', 'nope', null]) expect(backStep(id, true)).toBeNull();
+  it('Hauptmenü, Onboarding und keine Ansicht: nichts', () => {
+    for (const id of (['m-step1', 'm-onboard', null] as const)) expect(backStep(id, true)).toBeNull();
   });
 });
 

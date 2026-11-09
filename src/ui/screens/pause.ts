@@ -1,4 +1,4 @@
-import type { MatchOverview, UiContext } from '../context';
+import type { MatchOverview, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { GameMode } from '../../config/rules';
 import type { ScreenDef } from '../router';
 import { $, esc } from '../dom';
@@ -37,7 +37,14 @@ export function overviewHtml(view: MatchOverview): string {
   return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), `${speed} · ${view.speedFactor}×`)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value)).join('') : ''}</dl>`;
 }
 
-export function mountPause(root: HTMLElement, ctx: UiContext): ScreenHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface PausePorts {
+  actions: Pick<UiActions, 'online' | 'resumeGame' | 'showSettings' | 'toMainMenu'>;
+  query: Pick<SessionQuery, 'matchOverview' | 'phase'>;
+  session: Pick<SessionView, 'mode' | 'pausedFrom'>;
+}
+
+export function mountPause(root: HTMLElement, ctx: PausePorts): ScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
   applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode);
   $('p-resume').addEventListener('click', ctx.actions.resumeGame);

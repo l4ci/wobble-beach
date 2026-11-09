@@ -1,4 +1,3 @@
-import { BOT_FACTOR } from '../data/economy';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -10,8 +9,9 @@ import { mathRng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import type { ScoredAfk } from '../game/online-terminal';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
-import { achTiers, unlocksBetween } from '../profile/achievements';
-import { addAfkReceipt, bumpSecret, hasAfkReceipt, recordAfkSide, recordForfeitSide, recordLinkJoin as addLinkJoin, recordProfileSide, recordTournament } from '../profile/stats';
+import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
+import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
+import { settleGame } from '../profile/settle';
 import { buy, buyStatus } from '../profile/shop';
 import { itemLabel } from '../ui/screens/shop';
 import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
@@ -26,8 +26,7 @@ import { updateProfileButton } from '../ui/screens/profile';
 import { app, S, devs, playerNames, tour, match, repo, applyColors, twoHumans } from './host';
 import { assignMenuSkins, clearPreview, equipSkin, previewSkin } from '../game/skins';
 import { customOn, effSets, effTarget, targetScore, type RuleInputs } from '../config/rules';
-import { nextRewardStreak, setRewardStreak, streakAward, streakEligible } from '../profile/reward-streak';
-import { onlineProfileAt } from '../game/online';
+import { onlineProfileAt } from '../game/online-match';
 import { createFxRng } from './fx-rng';
 import { equip, equipBall, rerollPick, unequip } from '../profile/inventory';
 import { colorOfItem, type ItemSlot } from '../data/items';
@@ -50,7 +49,7 @@ export function inputSelection(id: string | null = S.profile?.id ?? null): Input
 export function setInputs(selection: InputSelection, id: string | null = S.profile?.id ?? null): void {
   const choice = selection.length === 1 ? [...selection] : reduceInputs(selection, inputCaps); // one device per identity, whatever the caller passes
   S.inputPreferences.choices[inputKey(id)] = choice;
-  reportSave(repo.setInputSelection!(id, choice));
+  reportSave(repo.setInputSelection(id, choice));
   if (!twoHumans()) devs[0] = effectiveInputs(inputSelection(), inputCaps, app.ui.tiltDenied)[0];
 }
 export function profileById(id: ProfileRef | undefined): Profile | null { return S.profiles.find(p => p.id === id) || null; }
@@ -71,7 +70,7 @@ export function deleteActiveProfile(): Profile {
   const gone = S.profile as Profile; S.profiles = S.profiles.filter(p => p !== gone);
   delete S.inputPreferences.choices[inputKey(gone.id)]; delete S.inputPreferences.recovery[inputKey(gone.id)];
   if (!S.inputPreferences.deleted.includes(inputKey(gone.id))) S.inputPreferences.deleted.push(inputKey(gone.id));
-  reportSave(repo.deleteInputSelection!(gone.id));
+  reportSave(repo.deleteInputSelection(gone.id));
   delete S.stats[gone.id]; reportSave(repo.deleteStats(gone.id));
   S.coopProf = S.coopProf.map(id => id === gone.id ? null : id) as typeof S.coopProf;
   setActiveProfile(S.profiles[0] ?? null); return gone;
@@ -187,9 +186,12 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   const st = statsOf(p), before = achTiers(st);
   mutate(st);
   saveStatsOf(p.id);
-  // Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`)
+  announceUnlocks(unlocksBetween(before, st, p.name, withName));
+}
+/** Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`). */
+function announceUnlocks(unlocks: readonly AchievementUnlock[]): void {
   const show = () => visibleFeatures(S).achievements;
-  for (const u of unlocksBetween(before, st, p.name, withName)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
+  for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
 }
 
 /** Kauf im Shop: Gold abziehen, Item ins Inventar, Profil UND Statistik speichern, toasten. */
@@ -251,10 +253,7 @@ export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !claimSettlement()) return;
-  const st = statsOf(p);
-  recordForfeitSide(st, side, winIdx);
-  // A scored forfeit breaks the loser's streak; the winner keeps it.
-  if (winIdx !== side && streakEligible(S.mode)) setRewardStreak(st, nextRewardStreak(0, false));
+  settleGame(statsOf(p), { kind: 'forfeit', side, winner: winIdx }, { hour: new Date().getHours() });
   saveStatsOf(p.id);
 }
 
@@ -290,26 +289,16 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   if (!p || pendingAfk?.id === outcome.id) return false;
   const st = statsOf(p);
   if (hasAfkReceipt(st, outcome.id) || !claimSettlement()) return false;
-  const { evidence } = outcome, rules = playedRules(), before = achTiers(st), xpBefore = st.xp;
+  const { evidence } = outcome, rules = playedRules();
   const base = afkAward({
     winner: outcome.winner, side, sets: evidence.sets, setScores: evidence.setScores, score: evidence.score,
     smashes: match.stats.smashes, target: targetScore(rules.turbo), pointsToWin: effTarget(playedRuleInputs()), setsToWin: Math.floor(rules.setsMode / 2) + 1,
   });
   const points: [number, number] = [0, 1].map(i => evidence.setScores.reduce((n, s) => n + s[i], 0) + evidence.score[i]) as [number, number];
-  recordAfkSide(st, side, { winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds });
-  const won = outcome.winner === side, streaming = streakEligible(S.mode);
-  const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
-  const boosted = streaming && won ? streakAward(base, next) : null, award = boosted?.award ?? base;
-  applyAward(st, award);
-  if (streaming) setRewardStreak(st, next);
-  addAfkReceipt(st, outcome.id);
-  const view: GameAwardView | null = { name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: 1,
-    ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
-  };
+  const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: new Date().getHours() });
   const publish = (): void => {
     S.lastAwards = side === 0 ? [view, null] : [null, view];
-    const show = () => visibleFeatures(S).achievements;
-    for (const u of unlocksBetween(before, st, p.name, false)) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
+    announceUnlocks(unlocks);
     if (p === S.profile) refreshProfileButton();
   };
   const saved = repo.saveStats(p.id, st);
@@ -340,21 +329,12 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
   const profiles = [profileAt(0), profileAt(1)] as const;
   const awards = gameAwards({ winner: result.winner, sets: match.sets, setScores: match.setScores, smashes: ms.smashes, mode: S.mode, botLevel: S.level, target: targetScore(result.turbo), pointsToWin: effTarget(playedRuleInputs()) }, [!!profiles[0], !!profiles[1]]);
   const views: [GameAwardView | null, GameAwardView | null] = [null, null];
-  const streaming = streakEligible(S.mode);
   for (let i = 0; i < 2; i++) {
-    const p = profiles[i], base = awards[i]; if (!p) continue;
-    const xpBefore = statsOf(p).xp, won = winIdx === i;
-    const next = streaming ? nextRewardStreak(statsOf(p).rewardStreak ?? 0, won) : 0;
-    const boosted = streaming && won && base ? streakAward(base, next) : null, award = boosted?.award ?? base;
-    mutateStats(p, S.mode === '2p', st => {
-      recordProfileSide(st, i as 0 | 1, { ...result, hour: new Date().getHours() });
-      if (award) applyAward(st, award);
-      if (streaming) setRewardStreak(st, next);
-    });
-    if (award) views[i] = {
-      name: p.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: statsOf(p).xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: S.mode === 'bot' ? (BOT_FACTOR[S.level] ?? 1) : 1,
-      ...(boosted ? { streakCount: boosted.count, streakTenths: boosted.tenths, ...(boosted.extraXp || boosted.extraGold ? { streakExtraXp: boosted.extraXp, streakExtraGold: boosted.extraGold } : {}) } : {}),
-    };
+    const p = profiles[i], base = awards[i]; if (!p || !base) continue;
+    const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours() });
+    saveStatsOf(p.id);
+    announceUnlocks(settled.unlocks);
+    views[i] = settled.view;
     if (p === S.profile) refreshProfileButton();
   }
   S.lastAwards = views;   // neues Tupel pro Spiel: das Game-Over-Overlay baut die Karten nur bei neuer Referenz

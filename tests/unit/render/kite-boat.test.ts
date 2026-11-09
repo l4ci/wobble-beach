@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GROUND } from '../../../src/config/constants';
 import type { Gimmick } from '../../../src/fx/gimmicks';
-import { KITE_BOAT_Y, drawKiteBoats, drawSkyGimmicks, kiteBoatX } from '../../../src/render/gimmicks';
+import { KITE_BOAT_Y, kiteBoatX } from '../../../src/fx/gimmick-geometry';
+import { drawKiteBoats, drawSkyGimmicks } from '../../../src/render/gimmicks';
 import { seededRng } from '../../../src/sim/rng';
 
 type Call = { fn: string; args: unknown[] };

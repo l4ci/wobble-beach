@@ -1,7 +1,6 @@
-import { SAVE_ROUTE_PREFIX } from '../config/net';
 import { KEYS } from '../storage/keys';
 import type { KeyValueStore } from '../storage/kv-repository';
-import type { PushResult, SyncDoc } from '../storage/sync-protocol';
+import { ROUTES, type PushResult, type SyncDoc } from '../../packages/shared/src/protocol';
 import { TransportError, type SyncTransport } from '../storage/syncing-repository';
 import { requestDeadline } from './request-deadline';
 
@@ -25,8 +24,8 @@ export function createTokenSource(origin: string, kv: KeyValueStore, f: typeof f
   let session: string | null = null; // the secret of this page session, even if it could not be stored
   let revoked = false; // the server rejected our secret: no new device until the next boot
   const create = async (): Promise<string> => {
-    const r = await request(f, `${origin}/devices`, { method: 'POST' }, timeoutMs) as { secret?: unknown };
-    if (typeof r?.secret !== 'string' || !r.secret) throw new TransportError('bad reply');
+    const r = await request(f, `${origin}${ROUTES.deviceCreate.path}`, { method: ROUTES.deviceCreate.method }, timeoutMs);
+    if (!ROUTES.deviceCreate.res(r)) throw new TransportError('bad reply');
     session = r.secret;
     try { kv.set(KEYS.syncToken, r.secret); } catch { /* unstored: kept for this session, a new device on the next boot */ }
     return r.secret;
@@ -48,8 +47,6 @@ export function createTokenSource(origin: string, kv: KeyValueStore, f: typeof f
   };
 }
 
-const isArr = Array.isArray;
-
 export function fetchTransport(origin: string, token: TokenSource, f: typeof fetch, timeoutMs = DEADLINE_MS): SyncTransport {
   const call = async (path: string, init: RequestInit = {}): Promise<unknown> => {
     const secret = await token.get();
@@ -63,14 +60,15 @@ export function fetchTransport(origin: string, token: TokenSource, f: typeof fet
   };
   return {
     async push(docs: SyncDoc[]): Promise<PushResult> {
-      const r = await call(`${SAVE_ROUTE_PREFIX}/sync`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs }) }) as Partial<PushResult>;
-      if (!isArr(r?.accepted) || !isArr(r.rejected)) throw new TransportError('bad reply');
-      return { accepted: r.accepted, rejected: r.rejected };
+      const { syncPush: route } = ROUTES;
+      const r = await call(route.path, { method: route.method, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs }) });
+      if (!route.res(r)) throw new TransportError('bad reply');
+      return { accepted: r.accepted, rejected: r.rejected, invalid: r.invalid ?? [] };
     },
     async pull(since: number) {
-      const r = await call(`${SAVE_ROUTE_PREFIX}/sync?since=${since}`) as { docs?: unknown; cursor?: unknown };
-      if (!isArr(r?.docs) || typeof r.cursor !== 'number') throw new TransportError('bad reply');
-      return { docs: r.docs as SyncDoc[], cursor: r.cursor };
+      const r = await call(`${ROUTES.syncPull.path}?since=${since}`);
+      if (!ROUTES.syncPull.res(r)) throw new TransportError('bad reply');
+      return { docs: r.docs, cursor: r.cursor };
     },
   };
 }

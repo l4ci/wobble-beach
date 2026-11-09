@@ -190,7 +190,7 @@ export function createPauseControl(d: {
           if (d.side === 0 && !point) { point = true; rev++; agreed = -1; pending = null; snapshot(); }
           break;
         case 'pause-intent':
-          if (d.side !== 0 || !Number.isSafeInteger(msg.seq) || msg.seq <= remoteSeq) break;
+          if (d.side !== 0 || msg.seq <= remoteSeq) break;
           // A later pause may follow a resume that ends the previous continuous pause.
           // Only pause-sync above reconciles offline gaps; live transitions stay contiguous.
           waiting.set(msg.seq, msg);

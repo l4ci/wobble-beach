@@ -1,7 +1,8 @@
-import type { AccountView, AccountSaveView, AccountSaveCandidateSummary, UiContext } from '../context';
+import type { AccountSaveCandidateSummary, AccountSaveView, AccountUi, AccountView, UiContext } from '../context';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
+import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 
@@ -105,13 +106,14 @@ export function collectionSummary(candidate: AccountSaveCandidateSummary): strin
   for (const doc of candidate.collection) {
     if (!doc.body || typeof doc.body !== 'object') continue;
     const body = doc.body as Record<string, unknown>;
-    if (doc.key.startsWith('profile:') && typeof body.name === 'string') names.push(body.name);
-    if (doc.key.startsWith('stats:')) {
+    const key = parseDocKey(doc.key);
+    if (key?.kind === 'profile' && typeof body.name === 'string') names.push(body.name);
+    if (key?.kind === 'stats') {
       games += typeof body.games === 'number' ? body.games : 0;
       wins += typeof body.wins === 'number' ? body.wins : 0;
       xp += typeof body.xp === 'number' ? body.xp : 0;
     }
-    if (doc.key.startsWith('streak:') && typeof body.best === 'number') best = Math.max(best, body.best);
+    if (key?.kind === 'streak' && typeof body.best === 'number') best = Math.max(best, body.best);
   }
   return t('account.save.summary', { names: names.join(', ') || t('account.save.empty'), count: names.length, games, wins, xp, best });
 }
@@ -162,8 +164,13 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
   return { visible, open, stage: 'request', text: t('account.delete.text'), goLabel: t('account.delete.request') };
 }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface AccountPorts {
+  account?: AccountUi;
+}
+
 /** Renders the account into a pane owned by the profile: sign-in, one status line, explicit save selection and account deletion. */
-export function mountAccountTab(pane: HTMLElement, ctx: UiContext): AccountTabHandle {
+export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTabHandle {
   pane.insertAdjacentHTML('beforeend', HTML);
   kontoSub = 'main';
   let lastText = '';

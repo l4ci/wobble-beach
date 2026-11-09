@@ -59,7 +59,7 @@ function t5(): Obligation[] {
 /** Account, replay and online occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
-  const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, X = 'src/ui/context.ts';
+  const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, X = 'src/ui/context.ts', OV = 'src/config/online-view.ts';
   const saveChoose = ['account-save-choose'];
   return [
     at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
@@ -111,10 +111,10 @@ function account4(): Obligation[] {
     at(E, 'control:button#oe-newroom', 'overlay button', ['connection-lost'], ['online-end']),
     at(E, 'control:button#oe-leave', 'overlay button', ['rematch-available'], ['online-end']),
     ...same(S, 'StatusModel.kind', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'status kind', 'online-status-phases'),
-    ...same(X, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
-    ...same(X, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
-    ...same(X, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
-    ...same(X, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
+    ...same(OV, 'OnlineConnPhase', ['idle', 'waiting', 'connecting', 'found', 'failed'], 'connection phase', 'online-status-phases'),
+    ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
+    ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
+    ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
     ...same(X, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
     ...same(X, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
     ...same(X, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
@@ -285,7 +285,6 @@ export const obligations: readonly Obligation[] = [
   ...FREE_COLOR_NAMES.map(name => at('src/data/colors.ts', `registry:FREE_COLORS.${name}`, 'colour tier', [`free:${name}`], ['wardrobe-colors'])),
   ...['step1', 'step2', 'tour'].map(from => exclusion(`src/ui/context.ts#state:ProfileFrom.${from}`, 'Opener recorded by showProfile(); it only selects the screen Close returns to and the leave side effects. The profile markup is identical for every opener.')),
   ...['tour', 'onboarding', 'profile', 'tournamentSetup', 'settings', 'onlineLobby', 'matchSetup'].map(owner => exclusion(`src/ui/menu-nav.ts#state:ChipOwner.${owner}`, 'Return value of chipOwner() choosing which owning screen re-renders after a chip click. Chip markup is identical in every owner and is shown by that owner\'s own case.')),
-  ...['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'].map(origin => exclusion(`src/ui/settings-return.ts#state:SettingsOriginScreen.${origin}`, 'Presentation origin stored in the Settings return target; it only decides which screen Back reopens. The Settings markup is identical for every origin.')),
   ...['menu', 'overlay'].map(group => exclusion(`src/ui/router.ts#state:ScreenGroup.${group}`, 'Router grouping that decides which sibling panel is hidden on show(); it has no markup, and every panel is covered by its own screen case.')),
   ...['5', '10', '15', '21', '25'].map(target => exclusion(`src/data/economy.ts#registry:SET_EXTRA_BY_TARGET.${target}`, 'Gold bonus per set target read by profile/economy.ts setExtraFor(); the UI renders only the computed award totals of the game-over screen, never this table.')),
   exclusion('src/data/economy.ts#registry:BOT_FACTOR.*computed', 'Gold multiplier per bot level read by profile/economy.ts; the UI renders only the computed award totals of the game-over screen, never this table.'),

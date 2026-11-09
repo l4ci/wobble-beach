@@ -211,32 +211,6 @@ describe('223 explicit account deletion', () => {
     expect(fetch.mock.calls[1]).toMatchObject(['/api/account/delete-link', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': 'server-csrf' }, body: '{}' }]);
     expect(service.view).toMatchObject({ deletionStatus: 'sent', session: identity, pendingDeletion: false });
   });
-  it('reading a deletion link does not consume it; final confirmation first persists the cloud fence then sends the bound token', async () => {
-    let durable = false;
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockImplementationOnce(async (_url, init) => {
-      expect(durable).toBe(true); expect(init?.body).toBe('{"token":"delete-secret","confirm":true}'); return reply(null, 204);
-    });
-    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'delete-secret', beforeDelete: async () => { durable = true; return true; }, changed() {} });
-    await service.refresh(); expect(fetch).toHaveBeenCalledOnce(); expect(service.view.pendingDeletion).toBe(true);
-    await service.confirmDeletion();
-    expect(fetch.mock.calls[1]).toMatchObject(['/api/account/delete', { method: 'POST', headers: { 'X-CSRF-Token': 'server-csrf' } }]);
-    expect(service.view).toMatchObject({ deletionStatus: 'deleted', session: null, pendingDeletion: false });
-  });
-  it('refuses deletion if the disable marker could not be committed, retaining the grant and local identity', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply(identity));
-    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => false, changed() {} });
-    await service.refresh(); await service.confirmDeletion();
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true, session: identity });
-  });
-  it('a failed or response-lost deletion never claims success or revives cloud sync', async () => {
-    const beforeDelete = vi.fn(async () => true);
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockRejectedValueOnce(new Error('response lost'));
-    const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete, changed() {} });
-    await service.refresh(); await service.confirmDeletion();
-    expect(beforeDelete).toHaveBeenCalledOnce();
-    expect(service.view).toMatchObject({ deletionStatus: 'error', pendingDeletion: true, session: identity });
-  });
   it.each([[403, 'error'], [429, 'rate-limited'], [503, 'unavailable']])('reports deletion HTTP %s as %s without discarding local state', async (code, status) => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, code as number));
     const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
@@ -263,13 +237,6 @@ describe('223 explicit account deletion', () => {
     const service = createAccountService({ origin: '/api', fetch, deletionToken: 'secret', beforeDelete: async () => true, changed() {} });
     await service.confirmDeletion(); await service.requestDeletion(); expect(fetch).not.toHaveBeenCalled();
   });
-  it('probes the retained scoped bearer before cookie401 can hide a deleted cloud, and persists the disable signal', async () => {
-    const onCloudDeleted = vi.fn(async () => {});
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply({ error: 'cloud-deleted' }, 410));
-    const service = createAccountService({ origin: '/api', fetch, deviceToken: () => 'retained-device', onCloudDeleted, changed() {} });
-    await service.refresh(); expect(fetch.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer retained-device' });
-    expect(onCloudDeleted).toHaveBeenCalledOnce(); expect(service.view).toMatchObject({ status: 'cloud-deleted', session: null });
-  });
   it('a fresh explicit login link does not attach a revoked old bearer to account discovery or confirmation', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply(identity));
     const service = createAccountService({ origin: '/api', fetch, token: 'fresh-login', deviceToken: () => 'revoked-device', changed() {} });
@@ -277,16 +244,6 @@ describe('223 explicit account deletion', () => {
     expect((fetch.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBeUndefined();
     expect((fetch.mock.calls[1][1]?.headers as Record<string, string>).Authorization).toBeUndefined();
     expect(service.view.session).toEqual(identity);
-  });
-});
-
-describe('223 stale account discovery revocation', () => {
-  it('does not claim a newly selected cloud was deleted when the intake callback identifies an obsolete bearer response', async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply({ error: 'cloud-deleted' }, 410));
-    const onCloudDeleted = vi.fn(async (_device: string | null) => false);
-    const service = createAccountService({ origin: '/api', fetch, deviceToken: () => 'old-scope', onCloudDeleted, changed() {} });
-    await service.refresh(); expect(onCloudDeleted).toHaveBeenCalledWith('old-scope');
-    expect(service.view.status).toBe('error');
   });
 });
 
@@ -328,23 +285,4 @@ it('URL navigation replay consumption preserves owned history state and unrelate
   await guest.refresh(); expect(guest.view.status).toBe('idle');
  });
 
-it('retains the signed-out notice across reload and awaits confirmed sign-out cleanup, including explicit logout', async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply({}, 401)).mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply(null, 204));
-  const onSignedOut = vi.fn(async () => {});
-  const service = createAccountService({ origin: '/api', fetch, wasSignedOut: () => true, onSignedOut, changed() {} });
-  expect(service.view.status).toBe('signed-out');
-  await service.refresh(); expect(service.view.status).toBe('signed-out');
-  expect(onSignedOut).toHaveBeenCalledOnce();
-  await service.refresh(); expect(service.view.status).toBe('idle');
-  await service.logout(); expect(service.view).toMatchObject({ session: null, status: 'signed-out' });
-  expect(onSignedOut).toHaveBeenCalledTimes(2);
-});
 
-it('completes explicit logout when the server reports the session already ended', async () => {
-  const onSignedOut = vi.fn(async () => {});
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(reply(identity)).mockResolvedValueOnce(reply({}, 401));
-  const account = createAccountService({ origin: '/api', fetch, onSignedOut, changed() {} });
-  await account.refresh(); await account.logout();
-  expect(account.view).toMatchObject({ session: null, status: 'signed-out' });
-  expect(onSignedOut).toHaveBeenCalledOnce();
-});

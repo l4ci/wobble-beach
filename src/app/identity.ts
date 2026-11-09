@@ -1,0 +1,71 @@
+import type { AccountSession } from '../ui/context';
+import type { AccountCloud } from './account-cloud';
+import { createAccountService, type AccountService } from './account-service';
+
+/** Who plays right now, as last announced: the signed-in account's session, or `null` for a guest (signed out included). */
+export type IdentitySnapshot = AccountSession | null;
+type Reaction = (identity: IdentitySnapshot) => void | Promise<void>;
+
+interface IdentityDeps {
+  origin: string | null; fetch: typeof fetch; token?: string | null; deletionToken?: string | null;
+  /** The guest/account save cloud that holds the device secret and the local copy; `null` without a cloud. */
+  cloud: AccountCloud | null;
+  timeoutMs?: number;
+}
+export interface Identity extends AccountService {
+  /** Fires only when the identity really changed, never while a request is in flight or failed. Reactions run in subscription order. */
+  subscribe(fn: Reaction): () => void;
+  /** Fires on every change of the account view (status, busy, link state), before any identity reaction. */
+  onChange(fn: () => void): () => void;
+  /** Resolves when the reactions to the latest identity change have settled. */
+  settled(): Promise<void>;
+}
+
+/**
+ * The account lifecycle in one place: sign in, sign out, delete, device handover. The account service speaks to the
+ * server; this module couples it to the cloud (device secret, sign-out and deletion fences) and owns the change
+ * detection that tells every other consumer who plays.
+ */
+export function createIdentity(d: IdentityDeps): Identity {
+  const { cloud } = d;
+  const views = new Set<() => void>(), reactions = new Set<Reaction>();
+  let key: string | undefined, settled: Promise<void> = Promise.resolve();
+  const service = createAccountService({
+    origin: d.origin, fetch: d.fetch, token: d.token, deletionToken: d.deletionToken, timeoutMs: d.timeoutMs,
+    deviceToken: () => cloud?.deviceSecret() ?? null,
+    wasSignedOut: () => { try { return !!cloud?.repo.root().signedOut; } catch { return false; } },
+    onSignedOut: async () => { await cloud?.signOut(); },
+    beforeDelete: () => cloud?.prepareDeletion() ?? Promise.resolve(false),
+    onCloudDeleted: async device => {
+      if (!cloud) return false;
+      if (device && device !== cloud.deviceSecret() && !cloud.repo.root().disabled) return false;
+      return cloud.prepareDeletion();
+    },
+    changed: () => {
+      for (const fn of views) fn();
+      const v = service.view;
+      if (v.busy || v.status === 'error' || v.status === 'unavailable' || v.status === 'rate-limited') return;
+      const next = v.session ? `${v.session.accountId}:${v.session.csrfToken}` : 'guest';
+      if (next === key) return;
+      key = next;
+      settled = Promise.all([...reactions].map(fn => fn(v.session))).then(() => {});
+    },
+  });
+  const add = <T>(set: Set<T>, fn: T): (() => void) => { set.add(fn); return () => { set.delete(fn); }; };
+  return { ...service, subscribe: fn => add(reactions, fn), onChange: fn => add(views, fn), settled: () => settled };
+}
+
+/** The consumers of identity changes. Views run on every account-view change; replays, then cloud, on a real identity change. */
+export interface IdentityConsumers {
+  profile(): void; admin(): void; menu(): void;
+  replays: Reaction; cloud: Reaction;
+}
+
+/** Registers the consumers in the one order that matters (views first; replays before the cloud), shared by `wire()` and the lifecycle test. */
+export function bindIdentityConsumers(identity: Identity, c: IdentityConsumers): void {
+  identity.onChange(c.profile);
+  identity.onChange(c.admin);
+  identity.onChange(c.menu);
+  identity.subscribe(c.replays);
+  identity.subscribe(c.cloud);
+}

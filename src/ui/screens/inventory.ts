@@ -1,7 +1,7 @@
 import { BALL_ITEMS, ballById, DEFAULT_BALL, type BallId } from '../../data/balls';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type ItemSlot, type Tint } from '../../data/items';
 import { COLORS, COLOR_NAMES, FREE_COLORS, HAIR_BASE, colorLabel, paletteFor, type ColorName } from '../../data/colors';
 import { equippedIn, withItem } from '../../profile/inventory';
@@ -121,8 +121,17 @@ const tileInput = (p: Profile, skin: SkinRef) => ({ skin, inventory: p.inventory
 
 export interface InventoryHandle extends ScreenHandle { show(): void; readonly previewBall: BallId | null; readonly previewColor: ColorName | null }
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface InventoryPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'buyItem' | 'focusMenuFigure'>;
+  profileActions: Pick<ProfileActions, 'equip' | 'equipRandom' | 'preview' | 'clearPreview' | 'unequip'>;
+  query: Pick<SessionQuery, 'blobColor'>;
+  session: SessionView;
+}
+
 /** Umkleide: Kategorien und Kachel-Raster; Anziehen wirkt sofort an der Menü-Figur und wird sofort gespeichert. */
-export function mountInventory(root: HTMLElement, ctx: UiContext): InventoryHandle {
+export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let cat: InventoryCategory = 'head-top';   // Screen-lokaler Zustand (D28)

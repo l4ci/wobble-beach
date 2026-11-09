@@ -21,7 +21,7 @@ import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
 import { clearMessage, clearReason, clearZoom, showZoom, tickHud, syncSetAnnouncement } from './hud-state';
 import { resetCamera } from './camera';
-import { checkDeadlines, isLive, pauseOnline, resumeOnline } from './online';
+import { isLive, onlineMatch } from './online-match';
 import { assignMenuSkins, assignSkins } from './skins';
 import type { AppState, Session } from './state';
 
@@ -238,7 +238,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   deps.updateDecor(match.frame + 1);
   tickHud(hud);
   if (match.phase !== 'paused') tickFaces(app.session.faces);   // Gesichter stehen in der Pause still
-  if (app.session.mode === 'online') { app.session.replayRecorder = null; app.session.localRng = null; tickOnline(app, deps); }
+  if (app.session.mode === 'online') { app.session.replayRecorder = null; app.session.localRng = null; for (const e of onlineMatch(app).tick(deps)) { if (e.kind === 'forfeit') deps.sinks.onOnlineForfeit?.(e.winner); else deps.sinks.onOnlineAfk?.(e.outcome); } }
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
@@ -249,47 +249,11 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   syncSetAnnouncement(hud, R.setBreakTicks(rules(app.session)), match.timer);
 }
 
-/**
- * Online tick: admit at most one presentation tick; confirmation can consume up to nine stored actual pairs.
- * `controls()` runs only for a newly admitted sample, never for confirmation or preview rebuilds. Only `[0]` is ours.
- */
-function tickOnline(app: AppState, deps: TickDeps): void {
-  const { online: o, match } = app.session;
-  const consumeForfeit = (): void => {
-    if (o.phase === 'ended' && o.forfeitWinner !== null && !o.forfeitRecorded) {
-      o.forfeitRecorded = true; deps.sinks.onOnlineForfeit?.(o.forfeitWinner);
-    }
-    const afk = o.terminal.takeScored();   // once per match: the rewards seam for a scored AFK end
-    if (afk) deps.sinks.onOnlineAfk?.(afk);
-  };
-  if (o.phase === 'ended') {
-    if (o.reconnectSince !== null) checkDeadlines(app);   // replay a committed terminal without restarting its runner
-    consumeForfeit(); o.runner?.dispose(); return;
-  }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
-  if (!isLive(o.phase) || !o.runner) return;   // idle: nothing to run
-  checkDeadlines(app);   // judged here, so a tab that was hidden (no rAF) finds its pause or reconnect deadline over at the next tick
-  if (!isLive(o.phase)) { consumeForfeit(); o.runner.dispose(); return; }   // a deadline just ended the match
-  o.tickDeps = deps;
-  o.runner.tick();   // holds itself while paused or reconnecting
-  // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
-  // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
-  // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
-  if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
-    o.terminal.settle('over'); o.afkRun = null;
-    o.phase = 'ended'; o.endReason = 'over';
-    const held = o.held; o.held = [];
-    handleSimEvents(held, deps.sinks);
-  }
-  // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
-  // rematch handshake's from now on, so the runner must not swallow its messages.
-  if (o.phase === 'ended') o.runner.dispose();
-}
-
 export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, reason: PauseReason = 'menu'): void {
   const s = app.session;
   if (s.mode === 'online') {   // a net event over the runner: `match.phase` stays, it is in the checksum
     if (!['countdown', 'serve', 'play', 'point', 'setend'].includes(s.match.phase) || !isLive(s.online.phase)) return;
-    pauseOnline(app, reason); deps.openMenu('pause');
+    onlineMatch(app).pause(reason); deps.openMenu('pause');
     return;
   }
   if (!['countdown', 'serve', 'play', 'point', 'setend', 'over'].includes(s.match.phase)) return;
@@ -297,7 +261,7 @@ export function pauseGame(app: AppState, deps: Pick<SessionDeps, 'openMenu'>, re
 }
 export function resumeGame(app: AppState, deps: Pick<SessionDeps, 'closeMenu'>): void {
   const s = app.session;
-  if (s.mode === 'online') { resumeOnline(app); deps.closeMenu(); return; }
+  if (s.mode === 'online') { onlineMatch(app).resume(); deps.closeMenu(); return; }
   if (s.match.phase !== 'paused') return;
   s.match.phase = s.pausedFrom!; deps.closeMenu();
 }

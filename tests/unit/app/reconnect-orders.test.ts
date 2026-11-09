@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRooms, type Member } from '../../../packages/server/src/rooms';
 import { createOnlineService, type OnlineService } from '../../../src/app/online-service';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import { checkDeadlines } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { parseClientMsg, parseServerMsg, type ServerMsg } from '../../../src/net/signal-protocol';
+import { parseClientMsg, parseServerMsg, type ServerMsg } from '../../../packages/shared/src/protocol/signal';
 import type { Signaling } from '../../../src/net/signaling';
 import { connectPeer } from '../../../src/net/webrtc';
 import { seededRng } from '../../../src/sim/rng';
@@ -172,7 +172,7 @@ async function match() {
   const advance = async (ms: number, step = 50) => {
     for (let t = 0; t < ms; t += step) {
       await vi.advanceTimersByTimeAsync(step);
-      checkDeadlines(host.app); checkDeadlines(guest.app);
+      onlineMatch(host.app).checkDeadlines(); onlineMatch(guest.app).checkDeadlines();
     }
   };
   host.svc.host(RULES);

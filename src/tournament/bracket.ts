@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { ColorName } from '../data/colors';
+import { shuffle } from '../sim/rng';
 import type { Rng } from '../sim/rng';
 import { newPlayerStats } from './model';
 import type { Match, Podium, TourPlayer, Tournament } from './model';
@@ -51,7 +52,7 @@ export function dedupeTourColors(players: TourPlayer[], poolOf: ColorPoolOf): vo
 /** Seeds randomly, then builds single or double elimination rounds. Resets all stats. */
 export function buildBracket(tour: Tournament, rng: Rng): void {
   const n = tour.players.length; let size = 1, k = 0; while (size < n) { size *= 2; k++; }
-  const seeds = tour.players.map((_p, i) => i).sort(() => rng.next() - 0.5);
+  const seeds = shuffle(tour.players.map((_p, i) => i), rng);
   tour.rounds = []; tour.lb = []; tour.gf = []; tour.third = null; tour.order = [];
   tour.stage = 'running'; tour.cur = null; tour.lastResult = null;
   for (const p of tour.players) p.stats = newPlayerStats();

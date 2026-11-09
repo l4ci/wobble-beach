@@ -1,5 +1,7 @@
-import { inputKey, legacyInputs, normalizeInputs, reduceInputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
-import { decodeProfiles, encodeProfiles, splitNestedProfiles, unsupportedProfileSchema } from './profile-codec';
+import { inputKey, normalizeInputs, type InputCapabilities, type InputSelection } from '../profile/input-selection';
+import { migrateInputs } from './input-migration';
+import { decodeStreak } from './streak-codec';
+import { decodeProfiles, encodeProfiles, omitDevice, splitNestedProfiles, unsupportedProfileSchema } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import { decodeSettings, decodeTourPlayers, defaultSettings, encodeSettings, encodeTourPlayers } from './settings-codec';
 import { KEYS } from './keys';
@@ -31,39 +33,12 @@ export class KvRepository implements SaveRepository {
       try {
         await this.loadProfilesUnlocked(); // existing nested-profile migration pins IDs before input migration
         if (this.pending) return LOCAL;
-        const rawSettings = this.kv.get(KEYS.settings);
-        const settings = decodeSettings(rawSettings, defaultSettings());
-        if (settings.inputPreferences.version === 2) return OK;
-        const raw = this.kv.get(KEYS.identities);
-        if (settings.inputPreferences.version === 0) {
-          const prefs = settings.inputPreferences;
-          const profiles: unknown = JSON.parse(raw ?? '[]');
-          if (!Array.isArray(profiles)) return LOCAL;
-          for (const profile of profiles) {
-            if (!profile || typeof profile.id !== 'string') continue;
-            const key = inputKey(profile.id);
-            if (prefs.deleted.includes(key)) continue;
-            const old = legacyInputs(profile.device, caps);
-            if (old && !prefs.recovery[key]) prefs.recovery[key] = old;
-          }
-          let guestRaw: unknown;
-          try { const original = JSON.parse(rawSettings ?? 'null'); guestRaw = original?.devs?.[0]; } catch { /* corrupt settings carry no migration source */ }
-          const guest = legacyInputs(guestRaw, caps);
-          if (guest && !prefs.recovery.guest) prefs.recovery.guest = guest;
-          const present = new Set(['guest', ...profiles.filter(p => p && typeof p.id === 'string').map(p => inputKey(p.id))]);
-          for (const [key, value] of Object.entries(prefs.recovery)) {
-            if (present.has(key) && !prefs.deleted.includes(key) && !prefs.choices[key]) prefs.choices[key] = [...value];
-          }
-          this.kv.set(KEYS.settings, encodeSettings(settings)); // durable recovery before destroying old fields
-          if (raw !== null) this.kv.set(KEYS.identities, JSON.stringify(profiles.map(p => {
-            const { device: _device, ...identity } = p;
-            return identity;
-          })));
-          prefs.version = 1;
-        }
-        // v1 -> v2: one device per identity; the original list stays in the local recovery journal.
-        settings.inputPreferences = reduceInputPreferences(settings.inputPreferences, caps);
-        this.kv.set(KEYS.settings, encodeSettings(settings));
+        const migration = migrateInputs(this.kv.get(KEYS.settings), this.kv.get(KEYS.identities), caps);
+        if (!migration) return LOCAL;
+        if (migration.upToDate) return OK;
+        if (migration.journal) this.kv.set(KEYS.settings, encodeSettings(migration.journal)); // durable recovery before destroying old fields
+        if (migration.identities) this.kv.set(KEYS.identities, JSON.stringify(migration.identities));
+        this.kv.set(KEYS.settings, encodeSettings(migration.settings));
         return OK;
       } catch { return LOCAL; }
     });
@@ -162,6 +137,7 @@ export class KvRepository implements SaveRepository {
     } catch { return false; }
   }
 
+  /** `previousIds` comes from a read under the caller's exclusive lock, avoiding a second fallible read during sync adoption: only SyncingRepository, which wraps a KvRepository, passes it. */
   saveProfiles(profiles: Profile[], activeId: string | null, previousIds?: readonly string[]): Promise<SaveResult> {
     return this.exclusive(async () => {
     try {
@@ -174,7 +150,7 @@ export class KvRepository implements SaveRepository {
       const prior = previousIds ?? decodeProfiles(this.kv.get(KEYS.identities), null, this.genId).profiles.map(p => p.id);
       this.invalidateInputs(prior.filter(id => !profiles.some(q => q.id === id)));
       const migrated = decodeSettings(this.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version === 1;
-      this.kv.set(KEYS.identities, migrated ? JSON.stringify(profiles.map(({ device: _device, ...p }) => p)) : encodeProfiles(profiles));
+      this.kv.set(KEYS.identities, migrated ? JSON.stringify(profiles.map(omitDevice)) : encodeProfiles(profiles));
       this.kv.set(KEYS.activeProfile, activeId ?? '');
       return OK;
     } catch { return LOCAL; }
@@ -197,7 +173,7 @@ export class KvRepository implements SaveRepository {
   }
 
   async loadStreak(level: number): Promise<Streak> {
-    try { return JSON.parse(this.kv.get(KEYS.streak(level)) ?? 'null') || { cur: 0, best: 0 }; } catch { return { cur: 0, best: 0 }; }
+    try { return decodeStreak(JSON.parse(this.kv.get(KEYS.streak(level)) ?? 'null')); } catch { return decodeStreak(null); }
   }
 
   async saveStreak(level: number, s: Streak): Promise<SaveResult> {

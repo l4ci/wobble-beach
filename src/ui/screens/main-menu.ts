@@ -1,5 +1,5 @@
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { AccountUi, AdminUi, ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';
 import { twoPlayerLock } from '../device-lock';
@@ -63,8 +63,21 @@ const HTML = `<div id="m-brand" hidden>
 
 export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary: 'm-playbig' };
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface MainMenuPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats'>;
+  query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase'>;
+  screens: Pick<ScreenRegistry, 'modeSelect'>;
+  session: Pick<SessionView, 'newsRead' | 'profile'>;
+  account?: AccountUi;
+  accountNudge?: UiContext['accountNudge'];
+  admin?: AdminUi;
+  deviceEnv: UiContext['deviceEnv'];
+}
+
 /** Hauptmenü (frei über der Szene). The profile pill is refreshed by app.js (updateProfileButton). */
-export function mountMainMenu(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   // Ton wie die Ballberührung im Match (Stumm gilt). Touch aktiviert die Seite erst beim Loslassen:
   // der Thump liegt dann auf einem noch ruhenden Kontext, audioCtx() beim Loslassen setzt ihn fort.

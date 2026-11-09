@@ -1,5 +1,5 @@
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
-import { IDLE_FRAME } from '../../src/net/lockstep';
+import { IDLE } from '../../src/sim/input-frame';
 import { newMatchState, restartMatch, stepMatch } from '../../src/sim/match';
 import { seededRng } from '../../src/sim/rng';
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
@@ -1289,7 +1289,7 @@ test('260 rendered free flight and local input stay responsive through short ord
   const rng = seededRng(1), reference = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(reference, cfg, rng);
   reference.phase = 'play'; Object.assign(reference.ball, { x: 350, y: 100, vx: 2, vy: -2 });
   const trajectory = [{ x: reference.ball.x, y: reference.ball.y }];
-  for (let n = 0; n < 35; n++) { stepMatch(reference, cfg, [IDLE_FRAME, IDLE_FRAME], rng); trajectory.push({ x: reference.ball.x, y: reference.ball.y }); }
+  for (let n = 0; n < 35; n++) { stepMatch(reference, cfg, [IDLE, IDLE], rng); trajectory.push({ x: reference.ball.x, y: reference.ball.y }); }
   const free = rendered.filter(r => r.frame <= 35);
   expect(free.length).toBeGreaterThan(10);
   // Drawn positions blend the previous and the current tick (#575): each lies on the segment between them.

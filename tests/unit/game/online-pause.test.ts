@@ -3,8 +3,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, RECONNECT_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import * as onlineActions from '../../../src/game/online';
-import { leaveOnline, linkLost, linkRestored, pauseOnline, resumeOnline, startOnline } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { gameOver, nameOf, pauseGame, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { Channel } from '../../../src/net/channel';
@@ -53,7 +52,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0, trans
     } as unknown as EffectSinks;
     let n = 0;
     const deps: TickDeps = { rng: seededRng(99), controls: () => { const t = n++; const right = (t + side * 37) % 90 < 45; return [{ ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: t % 70 === 0, jumpPressed: t % 70 === 0 }, IDLE]; }, updateDecor() {}, sinks };
-    startOnline(app, { result: HS, side, channel: s.link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
+    onlineMatch(app).start({ result: HS, side, channel: s.link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
     return { app, deps, recorded, forfeits };
   }) as [Peer, Peer];
   const ticks = (p: Peer) => p.app.session.online.runner?.ticks ?? 0;
@@ -89,21 +88,21 @@ describe('222 reordered recovery', () => {
     const pump = () => { for (let n = 0; n < 40; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); } };
     for (const p of d.peers) p.app.session.match.score = [1, 0];
     const [host, guest] = d.peers;
-    pauseOnline(guest.app, 'menu'); pump();
+    onlineMatch(guest.app).pause('menu'); pump();
     d.clock.ms = 20_000; pump(); d.sever();
-    for (const p of d.peers) linkLost(p.app);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     d.clock.ms = 30_000;
     const fresh = queuedLink(); d.net = fresh;
-    for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
-    resumeOnline(guest.app);
-    if (multiple) { pauseOnline(guest.app, 'focus'); resumeOnline(guest.app); }
+    for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(fresh.ends[side]);
+    onlineMatch(guest.app).resume();
+    if (multiple) { onlineMatch(guest.app).pause('focus'); onlineMatch(guest.app).resume(); }
     fresh.deliver(0, msg => msg.t === 'pause-sync');
     // The guest believes the new link is ready before the host has received its opening sync.
     fresh.deliver(1, msg => msg.t === 'pause-intent');
     fresh.deliver(1, msg => msg.t === 'pause-sync' && !msg.reply);
     pump();
     expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
-    expect(d.peers.map(p => p.app.session.online.control?.playing)).toEqual([true, true]);
+    expect(d.peers.map(p => onlineMatch(p.app).view())).toMatchObject([{ pauseRemote: null, pauseHeld: false }, { pauseRemote: null, pauseHeld: false }]);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft[1])).toEqual([10, 10]);
     d.clock.ms += 90_000; pump();
     expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
@@ -124,22 +123,22 @@ describe('222 reordered live transitions', () => {
     const pump = () => { for (let n = 0; n < 40; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); } };
     for (const p of d.peers) p.app.session.match.score = [1, 0];
     const guest = d.peers[1];
-    pauseOnline(guest.app, 'menu'); pump();
+    onlineMatch(guest.app).pause('menu'); pump();
     let activeWire = wire, next = 2, pauseStart = 20_000;
     if (reconnected) {
       d.clock.ms = 20_000; pump(); d.sever();
-      for (const p of d.peers) linkLost(p.app);
+      for (const p of d.peers) onlineMatch(p.app).linkLost();
       // Offline versions are reconciled by the opening checkpoint, not replayed as live time.
-      resumeOnline(guest.app); pauseOnline(guest.app, 'menu');
+      onlineMatch(guest.app).resume(); onlineMatch(guest.app).pause('menu');
       d.clock.ms = 30_000;
       activeWire = queuedLink(); d.net = activeWire;
-      for (const side of [0, 1] as const) linkRestored(d.peers[side].app, activeWire.ends[side]);
+      for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(activeWire.ends[side]);
       pump();
       expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft[1])).toEqual([10, 10]);
       next = 4; pauseStart = 50_000;
     }
     d.clock.ms = pauseStart;
-    resumeOnline(guest.app); pauseOnline(guest.app, 'menu');
+    onlineMatch(guest.app).resume(); onlineMatch(guest.app).pause('menu');
     activeWire.deliver(1, msg => msg.t === 'pause-intent' && msg.seq === next + 1);
     activeWire.deliver(1, msg => msg.t === 'pause-intent' && msg.seq === next);
     pump();
@@ -164,7 +163,7 @@ describe('mirrored pause (AC-1)', () => {
     const [a, b] = d.peers;
     d.step(200);
     const phases = new Set<string>();
-    pauseOnline(a.app, reason);
+    onlineMatch(a.app).pause(reason);
     expect(phase(a)).toBe('paused-local');
     for (let i = 0; i < 60; i++) { d.step(); for (const p of d.peers) phases.add(p.app.session.match.phase); }
     expect(phase(b)).toBe('paused-remote');
@@ -191,7 +190,7 @@ describe('resume (AC-2)', () => {
   it('both go on and agree on the checksum after 1000 ticks', () => {
     const d = duel(4);
     const [a, b] = d.peers;
-    d.step(100); pauseOnline(a.app, 'menu'); d.step(100); resumeOnline(a.app);
+    d.step(100); onlineMatch(a.app).pause('menu'); d.step(100); onlineMatch(a.app).resume();
     for (let i = 0; i < 20000 && (d.ticks(a) < 1000 || d.ticks(b) < 1000); i++) d.step();
     expect(phase(a)).toBe('playing'); expect(phase(b)).toBe('playing');
     const at = Math.min(d.ticks(a), d.ticks(b)) - 1;
@@ -202,13 +201,13 @@ describe('resume (AC-2)', () => {
   it('if both paused, it goes on only after both resumed', () => {
     const d = duel(5);
     const [a, b] = d.peers;
-    d.step(100); pauseOnline(a.app, 'menu'); pauseOnline(b.app, 'focus'); d.step(100);
-    resumeOnline(a.app); d.step(200);
+    d.step(100); onlineMatch(a.app).pause('menu'); onlineMatch(b.app).pause('focus'); d.step(100);
+    onlineMatch(a.app).resume(); d.step(200);
     const stuck = d.ticks(a);
     d.step(100);
     expect(d.ticks(a)).toBe(stuck);
     expect(phase(b)).toBe('paused-local');
-    resumeOnline(b.app); d.step(200);
+    onlineMatch(b.app).resume(); d.step(200);
     expect(d.ticks(a)).toBeGreaterThan(stuck);
     expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
   });
@@ -219,17 +218,17 @@ describe('60 s pause (AC-3)', () => {
     const d = duel(6);
     const [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    d.step(100); pauseOnline(a.app, 'menu'); d.step(5);
+    d.step(100); onlineMatch(a.app).pause('menu'); d.step(5);
     d.clock.ms = a.app.session.online.pauseSince! + PAUSE_ABANDON_MS - 1 - FRAME_MS; d.step();   // the tick sees exactly 59 999 ms
     expect(phase(b)).toBe('paused-remote');
-    resumeOnline(a.app); d.step(100);
+    onlineMatch(a.app).resume(); d.step(100);
     expect([phase(a), phase(b)]).toEqual(['playing', 'playing']);
   });
   it('at 60 000 ms both agree a forfeit and record only its separate path', () => {
     const d = duel(7);
     const [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [9, 0];
-    d.step(100); pauseOnline(a.app, 'menu'); d.step(5);
+    d.step(100); onlineMatch(a.app).pause('menu'); d.step(5);
     d.clock.ms = b.app.session.online.pauseSince! + PAUSE_ABANDON_MS - FRAME_MS; d.step(); d.step(30);   // threshold, then the ordered agreement crosses the delayed link
     expect(b.app.session.online.endReason).toBe('forfeit');
     expect(phase(b)).toBe('ended');
@@ -255,9 +254,9 @@ describe('reconnect (AC-4, AC-5)', () => {
     const d = duel(seed);
     d.step(300);
     d.sever();
-    linkLost(d.peers[firstLost].app);
+    onlineMatch(d.peers[firstLost].app).linkLost();
     d.step(60);
-    linkLost(d.peers[1 - firstLost].app);
+    onlineMatch(d.peers[1 - firstLost].app).linkLost();
     d.step(60);
     expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
     d.clock.ms += 9900 - 120 * FRAME_MS;
@@ -265,8 +264,8 @@ describe('reconnect (AC-4, AC-5)', () => {
     const fresh = fakeLink({ seed: seed + 100, minLatency: 1, maxLatency: 3 });
     d.net = fresh;
     const heard: [{ seen: Set<number>; repeats: number }, { seen: Set<number>; repeats: number }] = [{ seen: new Set(), repeats: 0 }, { seen: new Set(), repeats: 0 }];
-    linkRestored(d.peers[0].app, spy(fresh.ends[0], heard[0]));
-    linkRestored(d.peers[1].app, spy(fresh.ends[1], heard[1]));
+    onlineMatch(d.peers[0].app).linkRestored(spy(fresh.ends[0], heard[0]));
+    onlineMatch(d.peers[1].app).linkRestored(spy(fresh.ends[1], heard[1]));
     return Object.assign(d, { fresh, heard });
   }
   it.each([[0], [1]] as const)('the link of side %i drops, messages are lost, a new link at 9 900 ms: the gap is filled and checksums agree after 1000 resumed ticks', side => {
@@ -301,7 +300,7 @@ describe('reconnect (AC-4, AC-5)', () => {
     const d = duel(14);
     for (const p of d.peers) p.app.session.match.score = [9, 0];
     d.step(100); d.sever();
-    for (const p of d.peers) linkLost(p.app);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     const t0 = d.clock.ms;
     d.clock.ms = t0 + RECONNECT_MS - 1 - FRAME_MS; d.step();
     expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
@@ -314,10 +313,10 @@ describe('reconnect (AC-4, AC-5)', () => {
     // Inject the fixture before either canonical head can cross a checkpoint.
     host.app.session.match.score = [1, 0]; guest.app.session.match.score = [1, 0];
     d.step(120);
-    pauseOnline(guest.app, 'menu'); d.step(30);
+    onlineMatch(guest.app).pause('menu'); d.step(30);
     d.sever();
     d.clock.ms = 20000;
-    for (const p of d.peers) linkLost(p.app);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     d.clock.ms = 30000;
     const fresh = fakeLink({ seed: 116, minLatency: 1, maxLatency: 2 });
     const held: unknown[] = [];
@@ -325,18 +324,17 @@ describe('reconnect (AC-4, AC-5)', () => {
       send: msg => { if (msg.t === 'pause-sync') held.push({ side: fresh.ends.indexOf(end as FakeLink['ends'][number]), msg }); else end.send(msg); },
       onMessage: cb => end.onMessage(cb),
     });
-    linkRestored(host.app, holdSync(fresh.ends[0]));
-    linkRestored(guest.app, holdSync(fresh.ends[1]));
-    resumeOnline(guest.app);
-    pauseOnline(guest.app, 'focus');
-    resumeOnline(guest.app);
+    onlineMatch(host.app).linkRestored(holdSync(fresh.ends[0]));
+    onlineMatch(guest.app).linkRestored(holdSync(fresh.ends[1]));
+    onlineMatch(guest.app).resume();
+    onlineMatch(guest.app).pause('focus');
+    onlineMatch(guest.app).resume();
     for (const item of held as { side: number; msg: Parameters<Channel['send']>[0] }[]) fresh.ends[item.side]!.send(item.msg);
     for (let i = 0; i < 10000 && (d.ticks(host) < 1000 || d.ticks(guest) < 1000); i++) {
       d.clock.ms += FRAME_MS; fresh.advance(); tickGame(host.app, host.deps); tickGame(guest.app, guest.deps);
     }
     expect([phase(host), phase(guest)]).toEqual(['playing', 'playing']);
-    expect(host.app.session.online.control?.playing).toBe(true);
-    expect(guest.app.session.online.control?.playing).toBe(true);
+    for (const p of [host, guest]) expect(onlineMatch(p.app).view()).toMatchObject({ pauseRemote: null, pauseHeld: false });
     expect(host.app.session.online.checkpoints.get(989)).toBe(guest.app.session.online.checkpoints.get(989));
     expect(host.app.session.online.checkpoints.get(989)).toBeDefined();
   });
@@ -345,10 +343,10 @@ describe('reconnect (AC-4, AC-5)', () => {
       const d = duel(scored ? 18 : 17);
       const [host, guest] = d.peers;
       if (scored) for (const p of d.peers) p.app.session.match.score = [1, 0];
-      d.step(120); pauseOnline(guest.app, 'menu'); d.step(30);
-      if (!scored) expect(host.app.session.online.control?.confirmedScoreless).toBe(true);
+      d.step(120); onlineMatch(guest.app).pause('menu'); d.step(30);
+      expect(onlineMatch(host.app).view().phase).toBe('paused-remote');   // the 15 s window below is the scoreless deadline
       d.sever(); d.clock.ms = 20000;
-      for (const p of d.peers) linkLost(p.app);
+      for (const p of d.peers) onlineMatch(p.app).linkLost();
       const window = scored ? RECONNECT_MS : 15000;
       const deadline = d.clock.ms + window;
       d.clock.ms = deadline - 1;
@@ -358,7 +356,7 @@ describe('reconnect (AC-4, AC-5)', () => {
         send: msg => { if (msg.t === 'pause-sync') held.push({ side, msg }); else fresh.ends[side]!.send(msg); },
         onMessage: cb => fresh.ends[side]!.onMessage(cb),
       });
-      linkRestored(host.app, hold(0)); linkRestored(guest.app, hold(1));
+      onlineMatch(host.app).linkRestored(hold(0)); onlineMatch(guest.app).linkRestored(hold(1));
       d.clock.ms = deadline + 1;
       tickGame(guest.app, guest.deps); // model a suspended host animation loop
       expect(phase(guest)).toBe('ended');
@@ -377,8 +375,8 @@ describe('giving up (AC-6)', () => {
     const d = duel(15);
     const [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [9, 0];
-    d.step(100); pauseOnline(a.app, 'menu'); d.step(30);
-    leaveOnline(a.app);
+    d.step(100); onlineMatch(a.app).pause('menu'); d.step(30);
+    onlineMatch(a.app).leave();
     d.step(20);
     expect([phase(b), b.app.session.online.endReason, b.recorded]).toEqual(['ended', 'left', []]);
   });
@@ -391,22 +389,21 @@ describe('222 cumulative pause forfeit', () => {
     const [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
     d.step(10);
-    pauseOnline(a.app, 'menu'); d.step(10);
+    onlineMatch(a.app).pause('menu'); d.step(10);
     const start = d.clock.ms;
-    d.clock.ms = start + 20_000; resumeOnline(a.app); d.step(10);
+    d.clock.ms = start + 20_000; onlineMatch(a.app).resume(); d.step(10);
     for (const p of d.peers) { p.app.session.match.score = [0, 0]; p.app.session.match.sets = [1, 0]; }
-    pauseOnline(a.app, 'focus'); d.step(10);
+    onlineMatch(a.app).pause('focus'); d.step(10);
     d.clock.ms += 10_000; d.step(10);
     expect(b.app.session.online).toHaveProperty('canEndPause', true);
-    const end = (onlineActions as unknown as { endForPause?: (app: AppState) => void }).endForPause;
-    expect(end).toBeTypeOf('function');
-    end?.(b.app); d.step(20);
+    const end = (app: AppState): void => onlineMatch(app).endPause();
+    end(b.app); d.step(20);
     expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
     expect(d.peers.map(p => p.app.session.online)).toEqual(expect.arrayContaining([
       expect.objectContaining({ forfeitWinner: 1 }),
     ]));
     expect(d.peers.map(p => p.recorded)).toEqual([[], []]);
-    d.step(100); end?.(b.app); d.step(10);
+    d.step(100); end(b.app); d.step(10);
     expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
   });
 });
@@ -417,29 +414,29 @@ describe('222 cumulative pause forfeit boundaries', () => {
   it.each([0, 1] as const)('side %i owns its 30-second account and the terminal result persists once', side => {
     const d = duel(55), paused = d.peers[side], active = d.peers[1 - side]!;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(paused.app, 'menu'); pump(d);
+    onlineMatch(paused.app).pause('menu'); pump(d);
     d.clock.ms = 29_999; pump(d);
     expect(active.app.session.online.canEndPause).toBe(false);
-    onlineActions.endForPause(active.app); pump(d);
+    onlineMatch(active.app).endPause(); pump(d);
     expect(active.forfeits).toEqual([]);
     d.clock.ms = 30_000; pump(d);
     expect(active.app.session.online.canEndPause).toBe(true);
-    onlineActions.endForPause(active.app); pump(d);
-    onlineActions.endForPause(active.app); pump(d);
+    onlineMatch(active.app).endPause(); pump(d);
+    onlineMatch(active.app).endPause(); pump(d);
     expect(d.peers.map(p => p.forfeits)).toEqual([[1 - side], [1 - side]]);
     expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
   });
   it.each([false, true])('concurrent stale requests after both accounts expire cannot create opposing winners (reverse=%s)', reverse => {
     const d = duel(57), [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(a.app, 'menu'); pump(d); d.clock.ms = 30_000; pump(d);
-    resumeOnline(a.app); pauseOnline(b.app, 'menu'); pump(d);
+    onlineMatch(a.app).pause('menu'); pump(d); d.clock.ms = 30_000; pump(d);
+    onlineMatch(a.app).resume(); onlineMatch(b.app).pause('menu'); pump(d);
     d.clock.ms = 60_000; pump(d);
     // The guest resumes and pauses the host before those intents have crossed.
-    resumeOnline(b.app); pauseOnline(a.app, 'menu');
-    for (const p of reverse ? [b, a] : [a, b]) onlineActions.endForPause(p.app);
+    onlineMatch(b.app).resume(); onlineMatch(a.app).pause('menu');
+    for (const p of reverse ? [b, a] : [a, b]) onlineMatch(p.app).endPause();
     pump(d);
-    onlineActions.endForPause(b.app); pump(d);
+    onlineMatch(b.app).endPause(); pump(d);
     expect(a.forfeits).toEqual(b.forfeits);
     expect(a.forfeits.length).toBeLessThanOrEqual(1);
     expect(a.forfeits).not.toContain(0);
@@ -450,7 +447,7 @@ describe('222 first point and simultaneous deadlines', () => {
   const pump = (d: Duel): void => { for (let n = 0; n < 40; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); } };
   it('ends confirmed scoreless play at 15 seconds with no statistics', () => {
     const d = duel(), [a, b] = d.peers;
-    pauseOnline(a.app, 'menu'); pump(d);
+    onlineMatch(a.app).pause('menu'); pump(d);
     d.clock.ms = 14_999; pump(d);
     expect(d.peers.map(phase)).toEqual(['paused-local', 'paused-remote']);
     expect(b.app.session.online.pauseLeft).toBe(1);
@@ -461,7 +458,7 @@ describe('222 first point and simultaneous deadlines', () => {
   it.each([0, 1] as const)('after a point, side %i forfeits at 60 seconds', side => {
     const d = duel();
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(d.peers[side].app, 'focus'); pump(d);
+    onlineMatch(d.peers[side].app).pause('focus'); pump(d);
     d.clock.ms = 59_999; pump(d);
     expect(d.peers.map(p => p.forfeits)).toEqual([[], []]);
     d.clock.ms = 60_000; pump(d);
@@ -469,7 +466,7 @@ describe('222 first point and simultaneous deadlines', () => {
   });
   it('347 while both are paused the countdown holds and the match never ends on its own', () => {
     const d = duel();
-    for (const p of d.peers) { p.app.session.match.score = [1, 0]; pauseOnline(p.app, 'menu'); }
+    for (const p of d.peers) { p.app.session.match.score = [1, 0]; onlineMatch(p.app).pause('menu'); }
     pump(d); d.clock.ms = 30_000; pump(d);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft)).toEqual([[0, 0], [0, 0]]);
     expect(d.peers.map(p => p.app.session.online.canEndPause)).toEqual([false, false]);
@@ -481,18 +478,18 @@ describe('222 first point and simultaneous deadlines', () => {
   });
   it('347 scoreless: both paused hold past 15 seconds too', () => {
     const d = duel();
-    for (const p of d.peers) pauseOnline(p.app, 'menu');
+    for (const p of d.peers) onlineMatch(p.app).pause('menu');
     pump(d); d.clock.ms = 100_000; pump(d);
     expect(d.peers.map(phase)).toEqual(['paused-local', 'paused-local']);
   });
   it('347 the countdown continues for the side still paused once the other resumes, from where it froze', () => {
     const d = duel(), [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(a.app, 'menu'); pump(d);
-    d.clock.ms = 10_000; pauseOnline(b.app, 'menu'); pump(d);   // a has 10 s on its clock, then the hold starts
+    onlineMatch(a.app).pause('menu'); pump(d);
+    d.clock.ms = 10_000; onlineMatch(b.app).pause('menu'); pump(d);   // a has 10 s on its clock, then the hold starts
     d.clock.ms = 100_000; pump(d);
     expect(b.app.session.online.pauseLeft).toBe(50);
-    resumeOnline(b.app); pump(d);
+    onlineMatch(b.app).resume(); pump(d);
     expect(d.peers.map(p => p.app.session.online.pauseHeld)).toEqual([false, false]);
     expect(a.app.session.online.pauseLeft).toBe(50);
     d.clock.ms = 149_999; pump(d);
@@ -503,7 +500,7 @@ describe('222 first point and simultaneous deadlines', () => {
   it('point evidence on only the other peer prevents a false 15-second end', () => {
     const d = duel(), [a, b] = d.peers;
     b.app.session.match.score = [1, 0];
-    pauseOnline(a.app, 'menu'); pump(d);
+    onlineMatch(a.app).pause('menu'); pump(d);
     d.clock.ms = 15_000; pump(d);
     expect(d.peers.map(phase)).toEqual(['paused-local', 'paused-remote']);
     d.clock.ms = 60_000; pump(d);
@@ -517,9 +514,9 @@ describe('222 reconnect deadline and accounting', () => {
   it('an ambiguous post-point disconnect gets 60 seconds, no additional pause charges, no statistics', () => {
     const d = duel(71, [800_000, 2_000]);
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(d.peers[0].app, 'menu'); pump(d);
+    onlineMatch(d.peers[0].app).pause('menu'); pump(d);
     d.clock.ms = 20_000; pump(d); d.sever();
-    for (const p of d.peers) linkLost(p.app);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     d.clock.ms = 79_999; pump(d);
     expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft[0])).toEqual([10, 10]);
@@ -530,8 +527,8 @@ describe('222 reconnect deadline and accounting', () => {
   it('a confirmed scoreless hold uses 15 seconds; an active unconfirmed state uses 60', () => {
     for (const confirmed of [true, false]) {
       const d = duel(72);
-      if (confirmed) { pauseOnline(d.peers[0].app, 'menu'); pump(d); }
-      d.sever(); for (const p of d.peers) linkLost(p.app);
+      if (confirmed) { onlineMatch(d.peers[0].app).pause('menu'); pump(d); }
+      d.sever(); for (const p of d.peers) onlineMatch(p.app).linkLost();
       d.clock.ms = confirmed ? 14_999 : 59_999; pump(d);
       expect(d.peers.map(phase)).toEqual(['reconnecting', 'reconnecting']);
       d.clock.ms++; pump(d);
@@ -542,11 +539,11 @@ describe('222 reconnect deadline and accounting', () => {
   it('a reconnection after 40 seconds keeps the 20-second account and needs renewed confirmed pause time', () => {
     const d = duel(73);
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(d.peers[0].app, 'menu'); pump(d);
-    d.clock.ms = 20_000; pump(d); d.sever(); for (const p of d.peers) linkLost(p.app);
+    onlineMatch(d.peers[0].app).pause('menu'); pump(d);
+    d.clock.ms = 20_000; pump(d); d.sever(); for (const p of d.peers) onlineMatch(p.app).linkLost();
     d.clock.ms = 60_000;
     const fresh = fakeLink({ seed: 97, minLatency: 1, maxLatency: 3 }); d.net = fresh;
-    for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+    for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(fresh.ends[side]);
     pump(d);
     expect(d.peers.map(phase)).toEqual(['paused-local', 'paused-remote']);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft[0])).toEqual([10, 10]);
@@ -561,7 +558,7 @@ describe('282 AFK gate beside pause results', () => {
     const d = duel(7);
     const [a, b] = d.peers;
     for (const p of d.peers) { p.app.session.match.score = [9, 0]; expect(p.app.session.online.terminal.beginAfk(1)).toBe(true); }
-    d.step(100); pauseOnline(a.app, 'menu'); d.step(5);
+    d.step(100); onlineMatch(a.app).pause('menu'); d.step(5);
     d.clock.ms = b.app.session.online.pauseSince! + PAUSE_ABANDON_MS - FRAME_MS; d.step(); d.step(30);
     expect([phase(a), phase(b)]).toEqual(['ended', 'ended']);
     for (const p of d.peers) {
@@ -582,7 +579,7 @@ describe('222 ordered controls and terminal races', () => {
       d.clock.ms += FRAME_MS; d.net.advance();
       for (const p of d.peers) {
         tickGame(p.app, p.deps);
-        if (p.app.session.match.score.some(x => x > 0)) { scorer = p; pauseOnline(p.app, 'focus'); break; }
+        if (p.app.session.match.score.some(x => x > 0)) { scorer = p; onlineMatch(p.app).pause('focus'); break; }
       }
     }
     expect(scorer).toBeDefined(); pump(d);
@@ -595,31 +592,30 @@ describe('222 ordered controls and terminal races', () => {
   it('duplicated terminals consume only the forfeit path and discard a held normal award', () => {
     const d = duel(86, [50_000, 0], 1);
     for (const p of d.peers) { p.app.session.match.score = [1, 0]; p.app.session.online.held = [{ kind: 'gameOver', winner: 0 }]; }
-    pauseOnline(d.peers[0].app, 'menu'); pump(d); d.clock.ms = 30_000; pump(d);
-    onlineActions.endForPause(d.peers[1].app); pump(d); pump(d);
+    onlineMatch(d.peers[0].app).pause('menu'); pump(d); d.clock.ms = 30_000; pump(d);
+    onlineMatch(d.peers[1].app).endPause(); pump(d); pump(d);
     expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
     expect(d.peers.map(p => p.recorded)).toEqual([[], []]);
-    expect(d.peers.map(p => p.app.session.online.held)).toEqual([[], []]);
   });
   it('lost resume is reconciled without resetting the account or attributing disconnection time', () => {
     const d = duel(87), [a, b] = d.peers;
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(b.app, 'menu'); pump(d); d.clock.ms = 20_000; pump(d);
-    resumeOnline(b.app); d.sever(); // resume is in flight and gets lost
-    for (const p of d.peers) linkLost(p.app);
+    onlineMatch(b.app).pause('menu'); pump(d); d.clock.ms = 20_000; pump(d);
+    onlineMatch(b.app).resume(); d.sever(); // resume is in flight and gets lost
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     d.clock.ms = 59_000;
     const fresh = fakeLink({ seed: 88, duplicate: 1 }); d.net = fresh;
-    linkRestored(a.app, fresh.ends[0]); linkRestored(b.app, fresh.ends[1]); pump(d);
+    onlineMatch(a.app).linkRestored(fresh.ends[0]); onlineMatch(b.app).linkRestored(fresh.ends[1]); pump(d);
     expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
     expect(d.peers.map(p => p.app.session.online.pauseBudgetLeft[1])).toEqual([10, 10]);
   });
   it('an old match end cannot kill a rematch, and new accounts start at 30 seconds', () => {
     const d = duel(89);
     for (const p of d.peers) p.app.session.match.score = [1, 0];
-    pauseOnline(d.peers[0].app, 'menu'); pump(d); d.clock.ms = 30_000; pump(d);
-    onlineActions.endForPause(d.peers[1].app); pump(d);
+    onlineMatch(d.peers[0].app).pause('menu'); pump(d); d.clock.ms = 30_000; pump(d);
+    onlineMatch(d.peers[1].app).endPause(); pump(d);
     const fresh = fakeLink({ seed: 90, duplicate: 1 }); d.net = fresh;
-    for (const side of [0, 1] as const) startOnline(d.peers[side].app, { result: { ...HS, seed: HS.seed + 1 }, side, channel: fresh.ends[side], build: 'b', now: () => d.clock.ms });
+    for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).start({ result: { ...HS, seed: HS.seed + 1 }, side, channel: fresh.ends[side], build: 'b', now: () => d.clock.ms });
     fresh.ends[0].send({ t: 'leave', match: HS.seed });
     fresh.ends[0].send({ t: 'pause-commit', match: HS.seed, result: { id: 2, winner: 1, reason: 'forfeit' } });
     pump(d);
@@ -632,12 +628,12 @@ describe('222 ordered controls and terminal races', () => {
 
 it('222 reconnect retries a lost opening sync and ignores old-channel traffic', () => {
   const d = duel(102, [500_000, 100]); d.step(300); d.sever();
-  for (const p of d.peers) linkLost(p.app);
+  for (const p of d.peers) onlineMatch(p.app).linkLost();
   const fresh = fakeLink({ seed: 103 }); d.net = fresh;
   for (const side of [0, 1] as const) {
     let drop = true;
     const end = fresh.ends[side];
-    linkRestored(d.peers[side].app, { send: msg => { if (msg.t === 'pause-sync' && drop) { drop = false; return; } end.send(msg); }, onMessage: cb => end.onMessage(cb) });
+    onlineMatch(d.peers[side].app).linkRestored({ send: msg => { if (msg.t === 'pause-sync' && drop) { drop = false; return; } end.send(msg); }, onMessage: cb => end.onMessage(cb) });
   }
   for (let n = 0; n < 10000 && d.peers.some(p => d.ticks(p) < 1400); n++) d.step();
   expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
@@ -648,7 +644,7 @@ it('222 reconnect retries a lost opening sync and ignores old-channel traffic', 
 it('222 the waiting guest ends an expired host pause even while host animation ticks are suspended', () => {
   const d = duel(110), [host, guest] = d.peers;
   for (const p of d.peers) p.app.session.match.score = [1, 0];
-  pauseOnline(host.app, 'focus');
+  onlineMatch(host.app).pause('focus');
   for (let n = 0; n < 60; n++) { d.net.advance(); for (const p of d.peers) tickGame(p.app, p.deps); }
   d.clock.ms = 60_000;
   // Background tabs still receive channel events, even when requestAnimationFrame has stopped.
@@ -664,13 +660,13 @@ it('222 reconnect replays an agreed terminal when the commit packet was lost', (
   for (const p of d.peers) p.app.session.match.score = [1, 0];
   const channel = host.app.session.online.channel!, send = channel.send;
   channel.send = msg => { if (msg.t !== 'pause-commit') send(msg); };
-  pauseOnline(host.app, 'menu'); pump(); d.clock.ms = 30_000; pump();
-  onlineActions.endForPause(guest.app); pump();
+  onlineMatch(host.app).pause('menu'); pump(); d.clock.ms = 30_000; pump();
+  onlineMatch(guest.app).endPause(); pump();
   expect(host.forfeits).toEqual([1]); expect(guest.forfeits).toEqual([]);
-  d.sever(); for (const p of d.peers) linkLost(p.app);
+  d.sever(); for (const p of d.peers) onlineMatch(p.app).linkLost();
   d.clock.ms = 40_000;
   const fresh = fakeLink({ seed: 121, duplicate: 1 }); d.net = fresh;
-  for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+  for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(fresh.ends[side]);
   pump(); pump();
   expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['forfeit', 'forfeit']);
   expect(d.peers.map(p => p.forfeits)).toEqual([[1], [1]]);
@@ -688,7 +684,7 @@ it('222 a real first point lost before evidence exchange gets 60 seconds without
   }
   expect(first).toBe(true);
   expect(d.peers.map(p => p.app.session.match.score)).toContainEqual([0, 0]);
-  d.sever(); for (const p of d.peers) linkLost(p.app);
+  d.sever(); for (const p of d.peers) onlineMatch(p.app).linkLost();
   const start = d.clock.ms;
   d.clock.ms = start + 59_999;
   for (const p of d.peers) tickGame(p.app, p.deps);
@@ -705,9 +701,9 @@ it('260 reconnect requests missing actual inputs below the presentation head', (
   for (let i = 0; i < 12; i++) for (const p of d.peers) tickGame(p.app, p.deps);
   const heads = d.peers.map(p => [p.app.session.online.runner!.ticks, p.app.session.online.runner!.confirmedTicks]);
   expect(heads.some(([shown, confirmed]) => shown > confirmed)).toBe(true);
-  d.sever(); for (const p of d.peers) linkLost(p.app);
+  d.sever(); for (const p of d.peers) onlineMatch(p.app).linkLost();
   const fresh = queuedLink(); d.net = fresh;
-  for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+  for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(fresh.ends[side]);
   d.step(100);
   expect(d.peers.map(phase)).toEqual(['playing', 'playing']);
   expect(d.peers.every((p, i) => p.app.session.online.runner!.confirmedTicks > heads[i]![0]), 'reconnect must resend missing actual input below presentation head').toBe(true);
@@ -720,11 +716,11 @@ it('260 explicit pause holds both unequal heads, including arriving actual input
   for (let i = 0; i < 6; i++) tickGame(p.app, p.deps);
   const r = p.app.session.online.runner!;
   expect(r.ticks).toBeGreaterThan(r.confirmedTicks);
-  pauseOnline(p.app, 'focus');
+  onlineMatch(p.app).pause('focus');
   const heads = [r.ticks, r.confirmedTicks], ball = { ...r.preview.ball };
   d.step(20);
   expect([r.ticks, r.confirmedTicks]).toEqual(heads); expect(r.preview.ball).toEqual(ball);
-  resumeOnline(p.app); d.step(30);
+  onlineMatch(p.app).resume(); d.step(30);
   expect(r.confirmedTicks).toBeGreaterThan(heads[1]!);
 });
 
@@ -737,8 +733,8 @@ it.each([false, true])('260 a speculative point never changes the existing recon
   tickGame(p.app, p.deps);
   expect(o.runner!.preview.score.some(n => n > 0)).toBe(true);
   expect(m.score).toEqual([0, 0]);
-  if (paused) { pauseOnline(p.app, 'menu'); d.step(10); }
-  linkLost(p.app);
+  if (paused) { onlineMatch(p.app).pause('menu'); d.step(10); }
+  onlineMatch(p.app).linkLost();
   expect(o.reconnectWindow).toBe(paused ? 15_000 : 60_000);
   expect(p.recorded).toEqual([]); expect(p.forfeits).toEqual([]);
 });

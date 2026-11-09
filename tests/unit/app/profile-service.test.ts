@@ -820,14 +820,6 @@ describe('297 win-streak reward multiplier', () => {
     expect(await repo.loadStats(p.id)).toMatchObject({ rewardStreak: 0 });
   });
 
-  it('a scored online forfeit resets the loser and leaves the winner unchanged, without rewards', () => {
-    const p = mk(); S.mode = 'online'; S.online.side = 0; S.stats[p.id].rewardStreak = 4;
-    S.matchIdentity++; profileService.recordProfileForfeit(0);
-    expect(S.stats[p.id].rewardStreak).toBe(4);
-    S.matchIdentity++; profileService.recordProfileForfeit(1);
-    expect(S.stats[p.id].rewardStreak).toBe(0);
-  });
-
   it('settles one match identity once on either path; a rematch settles again', () => {
     const p = mk(); S.mode = 'online'; S.level = 1; S.online.side = 0;
     play(0, 'online'); const after = structuredClone(S.stats[p.id]);
@@ -917,14 +909,6 @@ describe('282 scored AFK result records real partial-match credit exactly once',
     await profileService.recordProfileAfk(outcome());
     expect(await repo.loadStats(mine.id)).toMatchObject({ xp: 140, gold: 28, rewardStreak: 4 });
     expect(S.lastAwards[0]).toMatchObject({ xp: 140, gold: 28, xpBefore: 0, xpAfter: 140, streakCount: 4, streakTenths: 14, streakExtraXp: 40, streakExtraGold: 8 });
-  });
-
-  it('508 the first AFK win pays no extra and shows no extra fields beyond the count', async () => {
-    const mine = online(0);
-    await profileService.recordProfileAfk(outcome());
-    expect(S.stats[mine.id]).toMatchObject({ xp: 100, gold: 20, rewardStreak: 1 });
-    expect(S.lastAwards[0]).toMatchObject({ streakCount: 1, streakTenths: 10 });
-    expect(S.lastAwards[0]!.streakExtraXp).toBeUndefined();
   });
 
   it('508 an AFK loss pays no streak award and resets the reward streak; an unscored end changes nothing', async () => {

@@ -1,5 +1,5 @@
-import type { ClientMsg, ServerMsg } from './signal-protocol';
-import { parseServerMsg } from './signal-protocol';
+import type { ClientMsg, ServerMsg } from '../../packages/shared/src/protocol/signal';
+import { parseServerMsg } from '../../packages/shared/src/protocol/signal';
 
 /** The signaling connection as `connectPeer` needs it. */
 export interface Signaling {

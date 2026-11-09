@@ -21,6 +21,3 @@ export const SCORELESS_ABANDON_MS = 15_000;
 export const PAUSE_ABANDON_MS = 60_000;
 /** After the link dropped, both sides have this long to find each other again in the same room. */
 export const RECONNECT_MS = 60_000;
-
-/** Path prefix of the cloud save routes (guest sync and account saves). The server answers 426 on the older prefixes. */
-export const SAVE_ROUTE_PREFIX = '/v3';

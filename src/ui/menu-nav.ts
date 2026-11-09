@@ -1,22 +1,17 @@
 import { $ } from './dom';
+import { screenMeta, type ScreenId } from '../config/screens';
 import type { ScreenRouter } from './router';
 import type { ScreenHandle } from './screens/types';
 
 /** Was Esc in einer Ansicht tut: einen Button der Ansicht klicken, das Spiel fortsetzen oder nichts. */
 export type BackStep = { click: string } | 'resume' | null;
 
-const BACK_BUTTON: Record<string, string> = {
-  'm-admin': 'admin-back',
-  'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-stats': 'st-back',
-  'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-shop': 'shop-back', 'm-tour': 't-back',
-};
-
 /** Reine Zuordnung Ansicht → Esc-Schritt. `tourDone`: das Turnier ist vorbei (läuft es noch, bricht Esc nicht ab). */
-export function backStep(id: string | null, tourDone: boolean): BackStep {
+export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
   if (!id) return null;
   if (id === 'm-pause') return 'resume';
   if (id === 'tour') return tourDone ? { click: 't-abort' } : null;
-  const click = BACK_BUTTON[id];
+  const click = screenMeta(id).backButton;
   return click ? { click } : null;   // Hauptmenü / Onboarding: nichts
 }
 

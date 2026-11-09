@@ -1,5 +1,6 @@
-import type { OnlineFailure, OnlineView, UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { OnlineFailure, OnlineView } from '../../config/online-view';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { getLang, t } from '../../i18n';
 import { accessibleParticipantLabel, participantLabel, type Participant } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
@@ -126,8 +127,17 @@ const HTML = `<div id="m-online-status" hidden>
 
 export const ONLINE_STATUS_DEF: ScreenDef = { id: 'm-online-status', group: 'menu', primary: 'os-back' };
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface OnlineStatusPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'online'>;
+  query: Pick<SessionQuery, 'online'>;
+  screens: Pick<ScreenRegistry, 'onlineLobby'>;
+  session: SessionView;
+}
+
 /** Waiting, connecting, "Match found" with both looks and the host's rules, and the errors. Reads `query.online`, writes nothing. */
-export function mountOnlineStatus(root: HTMLElement, ctx: UiContext): ScreenHandle {
+export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): ScreenHandle {
   const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
   const set = (id: string, text: string | null, html = false): void => {

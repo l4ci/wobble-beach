@@ -1,5 +1,5 @@
 import type { GameMode } from '../../config/rules';
-import type { UiContext } from '../context';
+import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { getLang, t } from '../../i18n';
@@ -27,8 +27,15 @@ const HTML = `<div id="gameover" hidden>
     <div class="plist"></div>
   </div>`;
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface GameOverPorts {
+  actions: Pick<UiActions, 'exitToMenu' | 'newRound' | 'showTournament'>;
+  query: Pick<SessionQuery, 'features' | 'phase'>;
+  session: Pick<SessionView, 'mode' | 'lastAwards'>;
+}
+
 /** Overlay über dem Canvas; kein Router-Screen (das Menü bleibt zu, die Eingabe läuft weiter). */
-export function mountGameOver(ctx: UiContext): ScreenHandle {
+export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
   const list = el.querySelector<HTMLElement>('.plist')!, presentAwards = createAwardPresenter(el);
   const act: Record<string, () => void> = {
@@ -37,7 +44,7 @@ export function mountGameOver(ctx: UiContext): ScreenHandle {
     'go-plan': () => ctx.actions.showTournament(),
   };
   let shownMode: GameMode | null = null, shownLang = getLang();
-  const def = { id: 'gameover', group: 'overlay' as const };
+  const def = { id: 'gameover' as const, group: 'overlay' as const };
   return {
     el, def,
     /** Pro Frame aufgerufen: Sichtbarkeit aus Phase/Modus ableiten, Buttons nur bei Moduswechsel neu bauen. */

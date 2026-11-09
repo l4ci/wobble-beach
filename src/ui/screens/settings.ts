@@ -3,9 +3,9 @@ import { deviceSelectionChips, inputSelectionChips } from '../components/input-s
 import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
-import type { UiContext } from '../context';
+import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { SettingsReturnTarget } from '../settings-return';
-import type { ScreenDef } from '../router';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
 import type { FxFlags, PointSoundStyle, TouchJump } from '../../config/types';
 import { audio } from '../../audio/context';
@@ -62,7 +62,16 @@ export interface SettingsHandle extends ScreenHandle {
   clear(): void;
 }
 
-export function mountSettings(root: HTMLElement, ctx: UiContext): SettingsHandle {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface SettingsPorts extends DevicePorts {
+  router: Pick<ScreenRouter, 'show'>;
+  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'returnFromSettings' | 'saveSettings' | 'setLanguage' | 'setPurist'>;
+  profileActions: Pick<ProfileActions, 'setInputs'>;
+  query: Pick<SessionQuery, 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
+  session: SessionView;
+}
+
+export function mountSettings(root: HTMLElement, ctx: SettingsPorts): SettingsHandle {
   const el = insertCard(root, SETTINGS_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;

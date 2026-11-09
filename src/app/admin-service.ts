@@ -1,4 +1,5 @@
 import type { AdminStats } from '../../packages/shared';
+import { ROUTES } from '../../packages/shared/src/protocol';
 import type { AccountView, AdminView } from '../ui/context';
 import { requestDeadline } from './request-deadline';
 
@@ -46,15 +47,15 @@ export function createAdminService(d: AdminDeps) {
     const currentRequest = () => { sync(); return auth === generation && current === request && allowed(); };
     try {
       const { res, data } = await requestDeadline(async signal => {
-        const res = await d.fetch(`${d.origin}/admin/stats`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', signal });
-        return { res, data: res.ok ? await res.json() as AdminStats : null };
+        const res = await d.fetch(`${d.origin}${ROUTES.adminStats.path}`, { method: ROUTES.adminStats.method, credentials: 'same-origin', cache: 'no-store', signal });
+        return { res, data: res.ok ? await res.json() as unknown : null };
       }, d.timeoutMs ?? 15_000);
       if (!currentRequest()) return;
       if (res.status === 401 || res.status === 403) {
         deniedSession = d.account().session; stats = null; status = 'denied'; generation++; d.changed();
         await d.refreshAccount(); sync(); return;
       }
-      if (!res.ok || !data || typeof data.asOf !== 'string' || !data.accounts || !data.devices || !data.storage) throw new Error('bad reply');
+      if (!res.ok || !ROUTES.adminStats.res(data)) throw new Error('bad reply');
       stats = data; status = 'ready';
     } catch { if (currentRequest()) { stats = null; status = 'error'; } }
     finally { d.changed(); }

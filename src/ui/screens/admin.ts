@@ -1,6 +1,6 @@
 import type { AdminStats } from '../../../packages/shared';
-import type { UiContext } from '../context';
-import type { ScreenDef } from '../router';
+import type { AdminUi, UiContext } from '../context';
+import type { ScreenDef, ScreenRouter } from '../router';
 import { insertCard, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -53,7 +53,13 @@ function roomFigures(rooms: AdminStats['rooms']): string {
   </section>`;
 }
 
-export function mountAdmin(root: HTMLElement, ctx: UiContext, back: () => void): ScreenHandle & { show(): void } {
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface AdminPorts {
+  router: Pick<ScreenRouter, 'show'>;
+  admin?: AdminUi;
+}
+
+export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void } {
   const el = insertCard(root, ADMIN_DEF.id, HTML);
   function render(): void {
     applyI18n(el);

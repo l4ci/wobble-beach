@@ -26,6 +26,16 @@ export function repositoryContract(name: string, make: (s: BreakableStorage) => 
       expect(await repo.saveStreak(2, { cur: 1, best: 1 })).toEqual(OK);
       expect(await repo.deleteStats('p1')).toEqual(OK);
     });
+    it.each(['"x"', '{"cur":"a"}', '{"cur":1}', '{"cur":-1,"best":2}', 'not json', '5'])('loadStreak decodes invalid stored streak %s to zero', async raw => {
+      const s = new BreakableStorage();
+      s.setItem('bv.streak.2', raw);
+      expect(await make(s).loadStreak(2)).toEqual({ cur: 0, best: 0 });
+    });
+    it('loadStreak returns a stored valid streak', async () => {
+      const repo = make(new BreakableStorage());
+      await repo.saveStreak(2, { cur: 3, best: 7 });
+      expect(await repo.loadStreak(2)).toEqual({ cur: 3, best: 7 });
+    });
     it('saveProfiles meldet Quota-Fehler', async () => {
       const s = new BreakableStorage();
       const repo = make(s);

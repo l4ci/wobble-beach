@@ -1,0 +1,47 @@
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { AccountSaveError } from '../account-save-store';
+import { CloudDeletedError, CloudUnavailableError, QuotaError } from '../store';
+import { AuthError, type Surface, revokedBearerCheck } from './auth';
+import type { AppDeps } from '../app';
+
+declare module 'fastify' { interface FastifyContextConfig { surface?: Surface } }
+
+export interface ErrorReply { status: number; body: { error: string }; headers?: Record<string, string> }
+
+/**
+ * How an `AccountSaveError` code reads as HTTP, per route family. The families drifted apart; each row keeps the
+ * status codes its routes always sent (see the tests).
+ */
+const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorReply> = {
+  device: code => ({ status: 409, body: { error: code } }),
+  saves: code => ({ status: code === 'unauthorized' ? 401 : code === 'not-found' ? 404 : code === 'invalid-choice' ? 400 : 409, body: { error: code } }),
+  replays: code => ({ status: code === 'unauthorized' ? 401 : 409, body: { error: code } }),
+  deletion: code => code === 'unauthorized' ? { status: 401, body: { error: 'unauthorized' } } : { status: 400, body: { error: 'invalid-delete-link' } },
+};
+/** Only the account-bound families look up a revoked device on an unauthorized reply (`replays` never did). */
+const CHECKS_REVOKED: ReadonlySet<Surface> = new Set(['saves', 'deletion']);
+
+/** The HTTP reply of a domain error, or null for anything else (Fastify's own handling applies). */
+export function errorReply(error: unknown, surface: Surface | null = null): ErrorReply | null {
+  if (error instanceof AuthError) return { status: error.status, body: { error: error.code }, ...(error.headers ? { headers: error.headers } : {}) };
+  if (error instanceof CloudDeletedError) return { status: 410, body: { error: 'cloud-deleted' } };
+  if (error instanceof CloudUnavailableError) return { status: 503, body: { error: 'cloud-unavailable' } };
+  if (error instanceof QuotaError) return { status: error.code === 'replay-too-large' ? 413 : 507, body: { error: error.code } };
+  if (error instanceof AccountSaveError && surface) return ACCOUNT_STATUS[surface](error.code);
+  return null;
+}
+
+/** The app's single error handler. Routes throw domain errors and name their family in `config.surface`. */
+export function errorHandler(deps: Pick<AppDeps, 'store' | 'hashSecret'>) {
+  return async (error: unknown, req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    const surface = req.routeOptions.config?.surface ?? null;
+    let out: ErrorReply | null;
+    try {
+      if (error instanceof AccountSaveError && error.code === 'unauthorized' && surface !== null && CHECKS_REVOKED.has(surface)) await revokedBearerCheck(req, deps);
+      out = errorReply(error, surface);
+    } catch (e) { out = errorReply(e, surface); if (!out) throw e; } // the revoked-device lookup itself found a deleted or unavailable cloud
+    if (!out) return reply.send(error);
+    if (out.headers) reply.headers(out.headers);
+    return reply.code(out.status).send(out.body);
+  };
+}

@@ -1,9 +1,9 @@
 import { COLOR_NAMES, COLORS, type ColorName } from '../data/colors';
-import { PAUSE_BUDGET_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
-import { AFK_WIRE_VERSION, parseAfkSettle, parseAfkWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
+import { AFK_WIRE_VERSION, isAfkSettle, isPauseWire, type AfkEvidence, type AfkSettleWire, type Cosmetics, type NetMsg, type PauseReason, type PauseWire } from '../net/protocol';
 import { createRunner } from '../net/runner';
 import { switchChannel } from '../net/switch-channel';
 import { checksumMatch } from '../sim/checksum';
@@ -11,6 +11,7 @@ import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { MatchState, Side } from '../sim/types';
 import type { Profile } from '../config/types';
+import type { RuleInputs } from '../config/rules';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
 import { resetFaces } from './faces';
@@ -21,7 +22,10 @@ import { createPauseControl } from './online-control';
 import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
+import type { OnlineView } from '../config/online-view';
+import type { ScoredAfk } from './online-terminal';
 import type { AppState, OnlineEnd, OnlinePhase, Session } from './state';
+import type { TickDeps } from './session';
 
 /** Ticks between two checksum checkpoints; with the 2–4 tick delay a forged frame is flagged well inside 60 ticks. */
 export const CHECKSUM_EVERY = 30;
@@ -65,6 +69,9 @@ export function resetSimState(m: MatchState): void {
 
 export interface OnlineStart { result: HandshakeResult; side: Side; channel: Channel; /** The build id both sides agreed on; it goes into the input log. */ build: string; /** Monotonic milliseconds; the pause and reconnect deadlines run on it. Default: a clock that stands still. */ now?: () => number }
 
+/** This side has paused (menu or lost focus): the single definition of "the player is paused". Settings and routing add their own conditions on top (e.g. a locked control, the match phase). */
+export const isPaused = (o: Pick<Session['online'], 'pauseLocal'>): boolean => o.pauseLocal !== null;
+
 /** A match is on: playing, or held by a pause or a lost link. */
 export const isLive = (p: OnlinePhase): boolean => p !== 'idle' && p !== 'ended';
 
@@ -74,6 +81,14 @@ const END_MESSAGES: Partial<Record<OnlineEnd, () => string>> = {
   disconnected: () => t('online.msg.disconnected'),
   left: () => t('online.msg.left'),
 };
+
+/** Nobody is paused and the link is not lost: the one reset of the pause and reconnect fields. */
+function clearPause(o: Session['online']): void {
+  o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
+}
+
+/** The one writer of `connectionAlive`: the transport link is open. */
+function setLink(o: Session['online'], alive: boolean): void { o.connectionAlive = alive; }
 
 /** Derives the phase from who is paused and whether the link is there. */
 function refreshPhase(o: Session['online']): void {
@@ -87,43 +102,43 @@ function endOnline(o: Session['online'], reason: Exclude<OnlineEnd, 'over'>, mes
   if (!isLive(o.phase)) return;
   o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
   if (reason !== 'afk') { o.terminal.cancelAfk(); o.afkRun = null; }
-  o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
+  clearPause(o);
 }
 
 /** This side pauses (menu or lost focus): it stops sampling, the other side waits in the lockstep and shows why. */
-export function pauseOnline(app: AppState, reason: PauseReason): void {
+function pauseOnline(app: AppState, reason: PauseReason): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || o.pauseLocal || o.control?.locked) return;
+  if (!isLive(o.phase) || isPaused(o) || o.control?.locked) return;
   o.pauseLocal = reason;
   o.pauseSince ??= o.now();
   o.control?.change(reason);
   refreshPhase(o);
 }
-export function resumeOnline(app: AppState): void {
+function resumeOnline(app: AppState): void {
   const o = app.session.online;
-  if (!isLive(o.phase) || !o.pauseLocal || o.control?.locked) return;
+  if (!isLive(o.phase) || !isPaused(o) || o.control?.locked) return;
   o.pauseLocal = null;
   o.control?.change(null);
   refreshPhase(o);
 }
 
 /** An ended match whose result a peer may still lack (pause result or committed AFK outcome) keeps its transport for replay. */
-export function holdsResult(o: Session['online']): boolean {
+function holdsResult(o: Session['online']): boolean {
   return o.phase === 'ended' && !!(o.control?.result || o.terminal.outcome);
 }
 
 /** An ambiguous link loss freezes attributed pause time and opens the confirmed-scoreless or conservative window. */
-export function linkLost(app: AppState): void {
+function linkLost(app: AppState): void {
   const o = app.session.online;
   if (!isLive(o.phase) && !holdsResult(o)) return;
-  if (o.reconnectSince !== null) { o.connectionAlive = false; o.control?.disconnect(); return; }
+  if (o.reconnectSince !== null) { setLink(o, false); o.control?.disconnect(); return; }
   o.reconnectWindow = o.control?.confirmedScoreless ? SCORELESS_ABANDON_MS : RECONNECT_MS;
   o.reconnectSince = o.now(); o.reconnectLeft = Math.ceil(o.reconnectWindow / 1000);
-  o.connectionAlive = false; o.control?.disconnect();
+  setLink(o, false); o.control?.disconnect();
   refreshPhase(o);
 }
 /** Absolute local deadline, shared by the game tick and transport retry loop. */
-export function reconnectDeadline(app: AppState): number | null {
+function reconnectDeadline(app: AppState): number | null {
   const o = app.session.online;
   return o.reconnectSince === null ? null : o.reconnectSince + o.reconnectWindow;
 }
@@ -131,30 +146,29 @@ export function reconnectDeadline(app: AppState): number | null {
  * A new link stands: from now on the runner talks over it. Both sides say where they are (`sync`) and, on hearing it,
  * send what the other lacks; the old link may have lost frames and checkpoints, and the channel must not lose any.
  */
-export function linkRestored(app: AppState, channel: Channel): void {
+function linkRestored(app: AppState, channel: Channel): void {
   const o = app.session.online;
   if (o.reconnectSince === null || !o.channel || !o.runner) return;
   if (o.phase !== 'reconnecting' && !holdsResult(o)) return;
   checkDeadlines(app);
   if (o.reconnectSince === null) return;
-  o.channel.swap(channel); o.connectionAlive = true;
+  o.channel.swap(channel); setLink(o, true);
   o.control?.reconnect();
   o.channel.send({ t: 'sync', match: o.seed, next: o.runner.ticks, remoteNext: o.lockstep!.remoteNext, verified: o.runner.verifiedThrough });
 }
 
-function onControl(app: AppState, msg: NetMsg): void {
+function receive(app: AppState, msg: NetMsg): void {
   const o = app.session.online;
   const deadline = reconnectDeadline(app);
   if (deadline !== null && o.now() >= deadline) checkDeadlines(app);
   if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-'))))) return;
   if (msg.t === 'afk-state') {
-    const wire = parseAfkWire(msg);
     // The host measures, the guest adopts; a message of another match is no news.
-    if (wire && wire.match === o.seed && o.side === 1 && adoptAfk(o.afkState, wire, o.now())) syncAfkView(o);
+    if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) syncAfkView(o);
     return;
   }
-  if (msg.t.startsWith('afk-')) { onAfkSettle(app, msg); return; }
-  if ('match' in msg && msg.t.startsWith('pause-')) { o.control?.receive(msg as PauseWire); return; }
+  if (isAfkSettle(msg)) { onAfkSettle(app, msg); return; }
+  if (isPauseWire(msg)) { o.control?.receive(msg); return; }
   switch (msg.t) {
     case 'leave':
       if (msg.match !== o.seed) break;
@@ -162,9 +176,8 @@ function onControl(app: AppState, msg: NetMsg): void {
       break;
     case 'sync':
       if (msg.match !== o.seed) break;
-      if (Number.isInteger(msg.next) && o.lockstep) {
+      if (o.lockstep) {
         const from = msg.remoteNext ?? Math.max(0, msg.next - o.delay);
-        if (!Number.isInteger(from) || from < 0) break;
         o.lockstep.resendFrom(from, (msg.verified ?? -1) + 1);
         o.runner?.flush();
       }
@@ -260,9 +273,9 @@ function commitAfk(o: Session['online'], epoch: number): void {
   finishAfk(o, outcome);
 }
 
-function onAfkSettle(app: AppState, raw: NetMsg): void {
-  const o = app.session.online, wire: AfkSettleWire | null = parseAfkSettle(raw), r = o.runner;
-  if (!wire || wire.match !== o.seed) return;   // another match's or a malformed message is no news
+function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
+  const o = app.session.online, r = o.runner;
+  if (wire.match !== o.seed) return;   // another match's message is no news
   const run = o.afkRun;
   switch (wire.t) {
     case 'afk-cross':
@@ -291,15 +304,9 @@ function onAfkSettle(app: AppState, raw: NetMsg): void {
 }
 
 /** Judges the pause and reconnect deadlines against `now()`; called every tick, also while nothing else runs. */
-export function checkDeadlines(app: AppState): void {
+function checkDeadlines(app: AppState): void {
   const o = app.session.online, now = o.now();
   o.control?.tick();
-  if (o.control) {
-    o.canEndPause = o.control.canEnd;
-    o.pauseLeft = o.control.left;
-    o.pauseHeld = o.control.held;
-    o.pauseBudgetLeft = o.control.accounts.map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number];
-  }
   tickAfk(app);
   if (o.reconnectSince !== null) {
     const left = o.reconnectWindow - (now - o.reconnectSince);
@@ -312,7 +319,7 @@ export function checkDeadlines(app: AppState): void {
 }
 
 /** The active player may end an opponent's exhausted pause; agreement precedes persistence. */
-export function endForPause(app: AppState): void {
+function endForPause(app: AppState): void {
   const o = app.session.online;
   if (isLive(o.phase) && o.reconnectSince === null) o.control?.requestEnd();
 }
@@ -321,7 +328,7 @@ export function endForPause(app: AppState): void {
  * Starts the lockstep match of a finished handshake. Rules, seed, colours, skins, names and ball style all come from
  * `result`, nothing from the local settings or `mathRng`, so both sides build the same sim and show each other's looks.
  */
-export function startOnline(app: AppState, { result, side, channel, build, now = () => 0 }: OnlineStart): void {
+function startOnline(app: AppState, { result, side, channel, build, now = () => 0 }: OnlineStart): void {
   const s = app.session, o = s.online;
   o.runner?.dispose(); o.stopControl?.();
   if (s.mode !== 'online') o.prevMode = s.mode;
@@ -336,11 +343,11 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
   o.afkState = createAfk(); syncAfkView(o);
   o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEnd = null; o.afkEpoch = 0; o.afkCross = null;
   o.delay = result.delay; o.seed = result.seed; o.build = build;
-  o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null; o.reconnectLeft = 0;
+  clearPause(o); o.reconnectLeft = 0;
   o.channel = switchChannel(channel);
   o.lockstep = createLockstep({ side, delay: result.delay, checksumEvery: CHECKSUM_EVERY });
-  o.connectionAlive = true;
-  o.forfeitWinner = null; o.forfeitRecorded = false; o.canEndPause = false; o.pauseBudgetLeft = [30, 30];
+  setLink(o, true);
+  o.forfeitWinner = null; o.forfeitRecorded = false;
   o.control = createPauseControl({
     side, match: result.seed, now,
     reconnected: () => {
@@ -362,7 +369,7 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
       endOnline(o, result.reason, result.winner === null ? t(`online.msg.${result.reason === 'scoreless' ? 'scoreless' : 'simultaneous'}`) : t('online.msg.forfeit', { name: o.cosmetics[result.winner].name }));
     },
   });
-  o.stopControl = o.channel.onMessage(msg => onControl(app, msg));
+  o.stopControl = o.channel.onMessage(msg => receive(app, msg));
 
   resetMatchHud(app); applyCustomRules(app);
   const colors = onlineColors(o.cosmetics);
@@ -412,13 +419,118 @@ export function startOnline(app: AppState, { result, side, channel, build, now =
 }
 
 /** Back to the local game: stops listening, restores the mode from before. The channel is the caller's to close. */
-export function leaveOnline(app: AppState): void {
+function leaveOnline(app: AppState): void {
   const s = app.session, o = s.online;
   if (isLive(o.phase)) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side ends, without statistics
   o.runner?.dispose(); o.stopControl?.();
   o.runner = null; o.rng = null; o.tickDeps = null; o.settleAt = null; o.held = [];
   o.channel = null; o.lockstep = null; o.stopControl = null;
-  o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
-  o.phase = 'idle'; o.control = null; o.connectionAlive = false;
+  clearPause(o);
+  o.phase = 'idle'; o.control = null; setLink(o, false);
   if (s.mode === 'online') s.mode = o.prevMode;
+}
+
+/** What the tick hands to the rewards seam, once per match. The caller must consume the returned events: they are latched and never returned again. */
+export type OnlineEvent =
+  | { kind: 'forfeit'; winner: Side }
+  | { kind: 'afk'; outcome: ScoredAfk };
+
+/**
+ * Online tick: admit at most one presentation tick; confirmation can consume up to nine stored actual pairs.
+ * `controls()` runs only for a newly admitted sample, never for confirmation or preview rebuilds. Only `[0]` is ours.
+ */
+function tick(app: AppState, deps: TickDeps): OnlineEvent[] {
+  const { online: o } = app.session;
+  const events: OnlineEvent[] = [];
+  const consume = (): void => {
+    if (o.phase === 'ended' && o.forfeitWinner !== null && !o.forfeitRecorded) {
+      o.forfeitRecorded = true; events.push({ kind: 'forfeit', winner: o.forfeitWinner });
+    }
+    const afk = o.terminal.takeScored();   // once per match: the rewards seam for a scored AFK end
+    if (afk) events.push({ kind: 'afk', outcome: afk });
+  };
+  if (o.phase === 'ended') {
+    if (o.reconnectSince !== null) checkDeadlines(app);   // replay a committed terminal without restarting its runner
+    consume(); o.runner?.dispose(); return events;
+  }   // a desync can arrive between two ticks; the channel belongs to the rematch handshake
+  if (!isLive(o.phase) || !o.runner) return events;   // idle: nothing to run
+  checkDeadlines(app);   // judged here, so a tab that was hidden (no rAF) finds its pause or reconnect deadline over at the next tick
+  if (!isLive(o.phase)) { consume(); o.runner.dispose(); return events; }   // a deadline just ended the match
+  o.tickDeps = deps;
+  o.runner.tick();   // holds itself while paused or reconnecting
+  // Over is not the end: until the checkpoint after the deciding tick agrees on both sides the runner keeps trading
+  // frames and checksums (sim frozen), so a forged frame up to the last tick still ends in a desync, nothing recorded.
+  // A desync reported by this very tick (a mismatching later checkpoint) has already ended the session: not 'over'.
+  if (o.phase === 'playing' && o.settleAt !== null && o.runner.verifiedThrough >= o.settleAt) {
+    o.terminal.settle('over'); o.afkRun = null;
+    o.phase = 'ended'; o.endReason = 'over';
+    const held = o.held; o.held = [];
+    handleSimEvents(held, deps.sinks);
+  }
+  // Ended (result settled or desync): both sides have each other's last frames and checksums, and the channel is the
+  // rematch handshake's from now on, so the runner must not swallow its messages.
+  if (o.phase === 'ended') o.runner.dispose();
+  return events;
+}
+
+/** The one module that writes online match state. Everything else reads `view()` and calls these. */
+export interface OnlineMatch {
+  /** The live state as the deep-readonly view the screens read (live, not a copy); the pause figures are derived from the control on every read. */
+  view(): OnlineView;
+  start(o: OnlineStart): void;
+  /** One game tick: judges the deadlines, runs the runner, settles the result. Returns what the rewards seam must record; the events are latched (once per match), so dropping them loses the reward. */
+  tick(deps: TickDeps): OnlineEvent[];
+  /** A control message from the other side (pause, resume, leave, sync, AFK). The channel feeds it from `start` on. */
+  receive(msg: NetMsg): void;
+  pause(reason: PauseReason): void;
+  resume(): void;
+  /** The active player ends an opponent's exhausted pause. */
+  endPause(): void;
+  /** Gives up: the other side ends. Stops listening; the channel is the caller's to close. */
+  leave(): void;
+  /** The transport link opens or closes. A close during a match is `linkLost`. */
+  setLink(alive: boolean): void;
+  linkLost(): void;
+  linkRestored(channel: Channel): void;
+  /** Absolute local deadline of the reconnect window, null while there is a link. */
+  reconnectDeadline(): number | null;
+  /** Judges the pause and reconnect deadlines against the injected clock. */
+  checkDeadlines(): void;
+  /** An ended match whose result a peer may still lack keeps its transport. */
+  holdsResult(): boolean;
+  /** Stops the runner's line to the other side, whichever way the match ended: the channel is the rematch handshake's now. */
+  disposeRunner(): void;
+  /** Before the match starts: what the status screen shows of the found opponent. */
+  preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics] }): void;
+}
+
+const matches = new WeakMap<AppState, OnlineMatch>();
+export function onlineMatch(app: AppState): OnlineMatch {
+  let m = matches.get(app);
+  if (!m) {
+    m = {
+      view: () => app.session.online,
+      start: opts => startOnline(app, opts),
+      tick: deps => tick(app, deps),
+      receive: msg => receive(app, msg),
+      pause: reason => pauseOnline(app, reason),
+      resume: () => resumeOnline(app),
+      endPause: () => endForPause(app),
+      leave: () => leaveOnline(app),
+      setLink: alive => setLink(app.session.online, alive),
+      linkLost: () => linkLost(app),
+      linkRestored: channel => linkRestored(app, channel),
+      reconnectDeadline: () => reconnectDeadline(app),
+      checkDeadlines: () => checkDeadlines(app),
+      holdsResult: () => holdsResult(app.session.online),
+      disposeRunner: () => app.session.online.runner?.dispose(),
+      preview: result => {
+        const o = app.session.online;
+        o.rules = { ...result.rules, custom: { ...result.rules.custom } };
+        o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
+      },
+    };
+    matches.set(app, m);
+  }
+  return m;
 }

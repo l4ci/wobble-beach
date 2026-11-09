@@ -17,6 +17,7 @@ import type { TwoPlayerEnv } from './device-lock';
 import type { VisibleFeatures } from '../profile/features';
 import type { ReplayDoc, ReplayVerdict } from '../storage/replay-codec';
 import type { RuleInputs } from '../config/rules';
+import type { OnlineView } from '../config/online-view';
 
 /**
  * Sicht der UI auf den geteilten Spielzustand. Wiring reicht das echte `Session`-Objekt (game/state.ts) durch:
@@ -73,56 +74,6 @@ export interface MatchParticipant {
   readonly name: string;
   readonly color: string;
   readonly difficulty: number | null;
-}
-
-/** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
-export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null }
-export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
-
-/** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
-export interface OnlineAfkSide { readonly warning: boolean; readonly left: number }
-export type OnlineAfkEnd = Readonly<
-  | { kind: 'scored'; winner: 0 | 1; basis: 'sets' | 'points' | 'tiebreak'; sets: readonly [number, number]; score: readonly [number, number] }
-  | { kind: 'unscored'; reason: 'untouched' | 'simultaneous' }
->;
-export interface OnlineView {
-  /** 0 = host. */
-  readonly side: number;
-  readonly rules: RuleInputs;
-  /** `[host, guest]`. */
-  readonly cosmetics: readonly [OnlineLook, OnlineLook];
-  /** The match: `idle` (none), `playing`, held by a pause (`paused-local`, `paused-remote`) or a lost link (`reconnecting`), `ended`. */
-  readonly phase: 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
-  /** Why the other side paused (shown while we wait); null when it is not paused. */
-  readonly pauseRemote: 'menu' | 'focus' | null;
-  /** Whole seconds left of the reconnect window. */
-  readonly reconnectLeft: number;
-  /** Whole seconds until the current pause automatically ends the match. */
-  readonly pauseLeft: number;
-  /** Both sides are paused: the auto-end countdown is frozen at `pauseLeft`. */
-  readonly pauseHeld: boolean;
-  /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
-  readonly pauseBudgetLeft: readonly [number, number];
-  readonly canEndPause: boolean;
-  /** Inactivity warning per side `[host, guest]`: `left` = whole seconds until the match would end for inactivity. */
-  readonly afk: readonly [OnlineAfkSide, OnlineAfkSide];
-  /** The agreed AFK end (winner and score, or why none); null for any other ending. */
-  readonly afkEnd?: OnlineAfkEnd | null;
-  readonly connectionAlive: boolean;
-  readonly message: string;
-  readonly conn: {
-    readonly phase: OnlineConnPhase;
-    readonly role: 'host' | 'guest' | null;
-    readonly code: string;
-    readonly error: OnlineFailure | null;
-    readonly pairType: string | null;
-    readonly rematch: { readonly mine: boolean };
-    readonly quick: boolean;
-    readonly alternatives: boolean;
-    readonly background: boolean;
-    readonly acceptLeft: number | null;
-  };
 }
 
 export type ProfileFrom = 'step1' | 'step2' | 'tour';
@@ -289,6 +240,9 @@ export interface ReplayViewerUi {
   readonly view: { readonly tick: number; readonly length: number; readonly playing: boolean; readonly loading: boolean; readonly doc: ReplayDoc | null };
   toggle(): void; pause(): void; seek(tick: number): void; step(n: number): void; close(): void;
 }
+/** Device facts a picker or option list reads (capabilities plus the live environment). */
+export type DevicePorts = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt' | 'hasGamepadApi' | 'deviceEnv'>;
+
 export interface UiContext {
   replayViewer?: ReplayViewerUi;
   replays: { share?(id: string): Promise<string>; list(): readonly ReplayDoc[]; /** Full re-simulation; only the final checksum decides, not the build stamp. */ verify(doc: ReplayDoc): ReplayVerdict; remove(id: string): boolean | Promise<boolean>; refresh?(): Promise<void>; source?(): 'account' | 'local'; signedIn?(): boolean; open?(doc: ReplayDoc): void; /** The latest finished match was refused by the store (size or storage limit). */ refused?(): boolean };

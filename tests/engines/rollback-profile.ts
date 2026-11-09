@@ -1,7 +1,8 @@
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { delayFor } from '../../src/net/handshake';
 import type { Channel } from '../../src/net/channel';
-import { createLockstep, IDLE_FRAME } from '../../src/net/lockstep';
+import { createLockstep } from '../../src/net/lockstep';
+import { IDLE } from '../../src/sim/input-frame';
 import type { NetMsg } from '../../src/net/protocol';
 import { createRunner } from '../../src/net/runner';
 import { checksumMatch } from '../../src/sim/checksum';
@@ -34,7 +35,7 @@ export function runProfile(profile: Profile, speed = 1, prediction = 8, measure:
     },
     onMessage(cb: (msg: NetMsg) => void) { listeners[side]!.add(cb); return () => { listeners[side]!.delete(cb); }; },
   } satisfies Channel));
-  const input = (t: number, side: Side): InputFrame => ({ ...IDLE_FRAME, left: t % 180 >= 90, right: t % 180 < 90, jumpPressed: (t + side * 11) % 79 === 0 });
+  const input = (t: number, side: Side): InputFrame => ({ ...IDLE, left: t % 180 >= 90, right: t % 180 < 90, jumpPressed: (t + side * 11) % 79 === 0 });
   const peers = ([0, 1] as const).map(side => {
     const rng = seededRng(seed), match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(match, cfg, rng);
     const lockstep = createLockstep({ side, delay, checksumEvery: 30 });
@@ -94,10 +95,10 @@ export function correctionFixtures() {
     if (kind === 'net') Object.assign(match.ball, { x: 400 - cfg.ballR - 10, y: 400, vx: 8 });
     const reference = structuredClone(match); refRng.seek(rng.state()); const initialRng = rng.state();
     let receive: (msg: NetMsg) => void = () => {};
-    const runner = createRunner({ match, cfg, rng, lockstep: createLockstep({ side: 0, delay: 0, checksumEvery: 30 }), channel: { send() {}, onMessage(cb) { receive = cb; return () => {}; } }, sampleLocal: () => IDLE_FRAME, onDesync() {} });
+    const runner = createRunner({ match, cfg, rng, lockstep: createLockstep({ side: 0, delay: 0, checksumEvery: 30 }), channel: { send() {}, onMessage(cb) { receive = cb; return () => {}; } }, sampleLocal: () => IDLE, onDesync() {} });
     runner.tick(); const predictedHit = runner.preview.ball.lastHitBy;
-    const remote = { ...IDLE_FRAME, jumpPressed: true, left: kind === 'flight' };
-    const events = stepMatch(reference, cfg, [IDLE_FRAME, remote], refRng);
+    const remote = { ...IDLE, jumpPressed: true, left: kind === 'flight' };
+    const events = stepMatch(reference, cfg, [IDLE, remote], refRng);
     receive({ t: 'input', tick: 0, frame: remote }); runner.tick();
     const result = { kind, sum: checksumMatch(match), replay: checksumMatch(reference), rng: rng.state(), refRng: refRng.state(), initialRng, predictedHit, events: events.map(e => e.kind) };
     runner.dispose(); return result;

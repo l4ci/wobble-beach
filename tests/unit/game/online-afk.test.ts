@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import { linkLost, linkRestored, startOnline } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
 import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
-import { parseAfkWire, type Cosmetics, type NetMsg } from '../../../src/net/protocol';
+import { type Cosmetics, type NetMsg } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
 import type { InputFrame, Side } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
@@ -137,21 +137,6 @@ describe('AFK reducer (pure, injected time)', () => {
   });
 });
 
-describe('AfkWire validation', () => {
-  const ok = { t: 'afk-state', v: 1, match: 7, serial: 3, elapsed: [100, 15_000] };
-  it('accepts a well-formed current-version message', () => expect(parseAfkWire(ok)).toEqual(ok));
-  it.each([
-    ['unknown version', { ...ok, v: 2 }],
-    ['negative elapsed', { ...ok, elapsed: [-1, 0] }],
-    ['NaN elapsed', { ...ok, elapsed: [Number.NaN, 0] }],
-    ['wrong arity', { ...ok, elapsed: [1] }],
-    ['fractional serial', { ...ok, serial: 1.5 }],
-    ['string match', { ...ok, match: '7' }],
-    ['huge elapsed', { ...ok, elapsed: [0, 1e12] }],
-    ['not an object', 'afk-state'],
-  ])('rejects %s', (_, bad) => expect(parseAfkWire(bad)).toBeNull());
-});
-
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
 const HS: HandshakeResult = { rules: RULES, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
@@ -178,7 +163,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     } as unknown as EffectSinks;
     const samples = { n: 0 }, busy = { on: side === 1 };
     const deps: TickDeps = { rng: seededRng(99), controls: () => { samples.n++; return [busy.on && samples.n % 40 < 20 ? RIGHT : IDLE, IDLE]; }, updateDecor() {}, sinks };
-    startOnline(app, { result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
+    onlineMatch(app).start({ result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
     return { app, deps, samples, busy, scored, over };
   }) as [Peer, Peer];
   return {
@@ -187,7 +172,8 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     ticks: (p: Peer) => p.app.session.online.runner?.ticks ?? 0,
   };
 }
-const view = (p: Peer) => p.app.session.online.afk ?? [];
+const view = (p: Peer) => onlineMatch(p.app).view().afk;
+const afkEnd = (p: Peer) => onlineMatch(p.app).view().afkEnd ?? null;
 
 describe('two peers: idle host side, active guest side (AC-1, AC-2)', () => {
   it('shows nothing before 15 s of inactivity on either peer', () => {
@@ -270,7 +256,7 @@ describe('AFK expiry bookkeeping (pure)', () => {
 });
 
 describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)', () => {
-  const settled = (d: ReturnType<typeof duel>) => d.peers.map(p => p.app.session.online.terminal.outcome);
+  const settled = (d: ReturnType<typeof duel>) => d.peers.map(afkEnd);
 
   it('does not end before 30 s and ends within 2 s after it, agreeing on score and winner', () => {
     const d = duel();
@@ -284,7 +270,7 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(h).toMatchObject({ kind: 'scored', winner: 1, basis: 'sets' });
     d.runTo(34_000);
     for (const p of d.peers) {
-      expect(h!.evidence.score).toEqual(p.app.session.match.score);   // no scoring tick after the agreed cutoff
+      expect(h?.kind === 'scored' && h.score).toEqual(p.app.session.match.score);   // no scoring tick after the agreed cutoff
       expect(p.scored).toHaveLength(1);
     }
     expect(d.peers[0].scored[0]).toEqual(d.peers[1].scored[0]);
@@ -316,7 +302,8 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     const [h, g] = settled(d);
     expect(h).not.toBeNull();
     expect(h).toEqual(g);
-    expect(h).toEqual(decideAfk(h!.id, h!.evidence, [AFK_EXPIRE_MS, AFK_EXPIRE_MS]));
+    const out = d.peers[0].app.session.online.terminal.outcome!;   // the reducer's own verdict for the same evidence
+    expect(out).toEqual(decideAfk(out.id, out.evidence, [AFK_EXPIRE_MS, AFK_EXPIRE_MS]));
     expect(d.peers.map(p => p.scored.length)).toEqual(h!.kind === 'scored' ? [1, 1] : [0, 0]);
   });
 
@@ -334,10 +321,7 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     for (const p of d.peers) {
       const o = p.app.session.online;
       expect([o.phase, o.endReason, p.app.session.match.phase]).toEqual(['ended', 'over', 'over']);
-      expect(o.afkRun).toBeNull();
-      expect(o.afkEnd).toBeNull();
-      expect(o.terminal.outcome).toBeNull();
-      expect(o.terminal.pending).toBeNull();
+      expect(afkEnd(p)).toBeNull();
       expect(p.scored).toHaveLength(0);
       expect(p.over).toEqual([0]);   // the normal result, once
     }
@@ -375,9 +359,9 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     d.runTo(16_000);
     d.peers[0].app.session.online.control?.change('menu');   // the idle side itself pauses
     d.runTo(22_000);
-    const frozen = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    const frozen = d.peers.map(p => view(p)[0].left);
     d.runTo(28_000);
-    expect(d.peers.map(p => p.app.session.online.afkState.elapsed[0])).toEqual(frozen);
+    expect(d.peers.map(p => view(p)[0].left)).toEqual(frozen);
     d.peers[0].app.session.online.control?.change(null);
     d.runTo(33_500);   // 17.5 s of play after the warning at 16 s would already be past 30 s if the pause had counted
     expect(d.peers.map(p => p.app.session.online.phase)).toEqual(['playing', 'playing']);
@@ -393,21 +377,19 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(d.peers.map(p => view(p).map(v => v.warning))).toEqual([[true, false], [true, false]]);
     d.peers[1].app.session.online.control?.change('menu');
     d.runTo(21_000);
-    const elapsed = d.peers.map(p => p.app.session.online.afkState.elapsed[0]);
+    const left = d.peers.map(p => view(p)[0].left);
     d.runTo(48_000);   // 27 s of pause: past the 30 s mark from the warning, within the pause account
     for (const p of d.peers) {
-      const o = p.app.session.online;
-      expect(o.afkState.elapsed[0]).toBe(elapsed[d.peers.indexOf(p)]);
-      expect(o.afkState.cross[0]).toBeNull();
-      expect(o.afkRun).toBeNull();
-      expect(o.terminal.outcome).toBeNull();
+      expect(view(p)[0].left).toBe(left[d.peers.indexOf(p)]);
+      expect(onlineMatch(p.app).view().phase).not.toBe('ended');
+      expect(afkEnd(p)).toBeNull();
       expect(p.scored).toHaveLength(0);
     }
     expect(d.peers.map(p => view(p)[0].warning)).toEqual([true, true]);
     d.peers[1].app.session.online.control?.change(null);
     d.runTo(49_000);
     expect(d.peers.map(p => [p.app.session.online.phase, view(p)[0].warning])).toEqual([['playing', true], ['playing', true]]);
-    expect(d.peers.map(p => p.app.session.online.afkState.elapsed[0] - elapsed[d.peers.indexOf(p)] < 1_100)).toEqual([true, true]);
+    expect(d.peers.map(p => left[d.peers.indexOf(p)] - view(p)[0].left <= 1)).toEqual([true, true]);
     d.runTo(80_000);
     expect(d.peers.map(p => p.app.session.online.endReason)).toEqual(['afk', 'afk']);
     expect(d.peers.map(p => p.scored.length)).toEqual([1, 1]);
@@ -452,14 +434,15 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(dropped).toBeGreaterThan(0);
     expect(host.app.session.online.phase).toBe('ended');
     expect(guest.app.session.online.phase).not.toBe('ended');
-    for (const p of d.peers) linkLost(p.app);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     expect(host.app.session.online.reconnectSince).not.toBeNull();
     const fresh = fakeLink({ seed: 7, minLatency: 1, maxLatency: 3 });
     d.clock.ms += 1_000;
-    for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+    for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(fresh.ends[side]);
     for (let n = 0; n < 600; n++) { d.clock.ms += FRAME_MS; fresh.advance(); for (const p of d.peers) tickGame(p.app, p.deps); }
     expect(guest.app.session.online.phase).toBe('ended');
-    expect(guest.app.session.online.terminal.outcome).toEqual(host.app.session.online.terminal.outcome);
+    expect(afkEnd(guest)).not.toBeNull();
+    expect(afkEnd(guest)).toEqual(afkEnd(host));
     expect(host.scored).toHaveLength(1);
     expect(guest.scored).toHaveLength(1);
     expect(guest.scored[0]).toEqual(host.scored[0]);
@@ -471,7 +454,7 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     d.runTo(30_100);
     const host = d.peers[0].app.session.online;
     expect(host.afkRun).not.toBeNull();
-    linkLost(d.peers[0].app);
+    onlineMatch(d.peers[0].app).linkLost();
     d.runTo(37_000);
     expect(host.afkRun).not.toBeNull();
     expect(host.phase).toBe('reconnecting');

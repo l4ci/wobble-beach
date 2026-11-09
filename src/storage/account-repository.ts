@@ -1,13 +1,15 @@
 import { newProfileStats as newStatsFallback } from '../profile/model';
 import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { SaveRepository, SaveResult } from './repository';
-import { normalizeCollection, type AccountCollection } from './account-protocol';
+import { normalizeCollection } from './account-protocol';
+import type { AccountCollection } from '../../packages/shared/src/protocol';
 import { decodeInputPreferences, reduceInputPreferences, type InputPreferences, type InputCapabilities, type InputSelection } from '../profile/input-selection';
 import { decodeSettings, defaultSettings, encodeSettings } from './settings-codec';
 import { fromDocs, toDocs, projectProfile } from './sync-docs';
 import { decodeProfiles } from './profile-codec';
 import { DIFF } from '../config/difficulty';
 import { KEYS } from './keys';
+import { docKey, parseDocKey } from './doc-keys';
 import type { Profile, ProfileStats, Settings, Streak, TourPlayerSeed } from '../config/types';
 
 export const ACCOUNT_STORE_KEY = 'bv.accounts.v1';
@@ -57,11 +59,16 @@ export function guestCloudHeld(kv: KeyValueStore): boolean {
 export function markCloudDisabled(kv: KeyValueStore): boolean {
   try { const r = readAccountRoot(kv); if (!r.disabled || !r.holdGuest) { r.disabled = true; r.holdGuest = true; kv.set(ACCOUNT_STORE_KEY, JSON.stringify(r)); } return true; } catch { return false; }
 }
+/** Ids der lebenden (nicht gelöschten) Profildokumente, in Sammlungsreihenfolge. */
+function liveProfileIds(collection: AccountCollection): string[] {
+  return collection.flatMap(d => { const k = parseDocKey(d.key); return k?.kind === 'profile' && d.body !== null ? [k.id] : []; });
+}
 function invalidate(preferences: InputPreferences, before: AccountCollection, after: AccountCollection): void {
-  const current = new Set(after.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key));
-  for (const doc of before) if (doc.key.startsWith('profile:') && doc.body !== null && !current.has(doc.key)) {
-    delete preferences.choices[doc.key]; delete preferences.recovery[doc.key];
-    if (!preferences.deleted.includes(doc.key)) preferences.deleted.push(doc.key);
+  const current = new Set(liveProfileIds(after));
+  for (const id of liveProfileIds(before)) if (!current.has(id)) {
+    const key = docKey.profile(id);
+    delete preferences.choices[key]; delete preferences.recovery[key];
+    if (!preferences.deleted.includes(key)) preferences.deleted.push(key);
   }
 }
 interface Deps { guest: SaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
@@ -135,7 +142,7 @@ export class AccountRepository implements SaveRepository {
         if (!this.caps) return false;
         Object.assign(preferences, reduceInputPreferences(preferences, this.caps));
       }
-      const ids = collection.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
+      const ids = liveProfileIds(collection);
       const activeId = ids.includes(current.activeId ?? '') ? current.activeId : ids[0] ?? null;
       Object.defineProperty(r.accounts, a.accountId, { value: { collection, base: collection, revision: a.revision, dirty: false, generation: (old?.generation ?? 0) + 1, preferences, activeId, deviceToken: a.deviceToken, conflicts: a.accountId === this.scope ? [] : old?.conflicts ?? [] }, enumerable: true, writable: true, configurable: true });
       if (a.reactivate) r.disabled = false;
@@ -169,7 +176,7 @@ export class AccountRepository implements SaveRepository {
       const e = r.accounts[this.scope]; if (e.dirty || e.conflicts.length || e.generation !== generation || revision < e.revision) return false;
       const normalized = normalizeCollection(collection); if (!normalized) return false;
       invalidate(e.preferences, e.collection, normalized); e.collection = normalized; e.base = normalized; e.revision = revision; e.generation++;
-      const ids = normalized.filter(d => d.key.startsWith('profile:') && d.body !== null).map(d => d.key.slice(8));
+      const ids = liveProfileIds(normalized);
       if (!ids.includes(e.activeId ?? '')) e.activeId = ids[0] ?? null;
       r.epoch++; this.persist(r); this.pinnedEpoch = r.epoch; this.writable = false; return true;
     }); } catch { return false; }
@@ -229,9 +236,9 @@ export class AccountRepository implements SaveRepository {
       if (result.ok) this.d.onWrite(); return result;
     } catch { return bad; }
   }
-  async initializeInputs(c: InputCapabilities): Promise<SaveResult> { this.caps = c; const result = await this.write(r => r.initializeInputs?.(c) ?? Promise.resolve({ ok: true })); this.inputMigrationFailed = !result.ok; return result; }
-  setInputSelection(id: string | null, s: InputSelection): Promise<SaveResult> { return this.write(r => r.setInputSelection?.(id, s) ?? Promise.resolve(bad)); }
-  deleteInputSelection(id: string): Promise<SaveResult> { return this.write(r => r.deleteInputSelection?.(id) ?? Promise.resolve(bad)); }
+  async initializeInputs(c: InputCapabilities): Promise<SaveResult> { this.caps = c; const result = await this.write(r => r.initializeInputs(c)); this.inputMigrationFailed = !result.ok; return result; }
+  setInputSelection(id: string | null, s: InputSelection): Promise<SaveResult> { return this.write(r => r.setInputSelection(id, s)); }
+  deleteInputSelection(id: string): Promise<SaveResult> { return this.write(r => r.deleteInputSelection(id)); }
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.read(r => r.loadSettings(defaults), null); }
   loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.d.guest.loadTourPlayers(); }
   async saveSettings(s: Settings, tour: TourPlayerSeed[]): Promise<SaveResult> {

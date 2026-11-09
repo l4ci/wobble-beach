@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GameMode } from '../../../src/config/rules';
 import { createInputActions, createShowTournamentUi, createRerenderVisible, createResizeHandler, createTiltPermissionHandler, createScreenNav, createSetPurist, createTiltDenied, releasePointerLock } from '../../../src/app/screen-actions';
+import { SCREEN_IDS } from '../../../src/config/screens';
 
 describe('createScreenNav (Puristen-Modus sperrt Shop und Inventar)', () => {
   const mk = (shop: boolean, inventory: boolean) => {
@@ -104,13 +105,19 @@ describe('Verdrahtungs-Helfer', () => {
     createShowTournamentUi({ closeMenu: () => log.push('close'), hideMenuButton: () => log.push('hide'), releasePointerLock: () => log.push('release'), showOverlay: () => log.push('show') })();
     expect(log).toEqual(['close', 'hide', 'release', 'show']);
   });
-  it('rerenderVisible zeichnet nur sichtbare Panels und das sichtbare Turnier', () => {
-    const a = vi.fn(), b = vi.fn(), t = vi.fn();
-    createRerenderVisible({ panels: [{ el: { hidden: false }, render: a }, { el: { hidden: true }, render: b }], tourHidden: () => false, renderTournament: t })();
-    expect([a.mock.calls.length, b.mock.calls.length, t.mock.calls.length]).toEqual([1, 0, 1]);
-    const t2 = vi.fn();
-    createRerenderVisible({ panels: [], tourHidden: () => true, renderTournament: t2 })();
-    expect(t2).not.toHaveBeenCalled();
+  it('rerenderVisible zeichnet nur sichtbare Ansichten mit dem Registry-Flag', () => {
+    const calls: string[] = [];
+    const handles = new Map(SCREEN_IDS.map(id => [id, { render: () => { calls.push(id); } }]));
+    const shown = new Set<string>(['m-settings', 'm-step2', 'm-credits', 'm-pause', 'tour']);
+    const router = { isVisible: (id: string) => shown.has(id) };
+    createRerenderVisible({ flag: 'deviceBound', router, handles })();
+    expect(calls).toEqual(['m-step2', 'm-settings', 'tour']);
+    calls.length = 0;
+    createRerenderVisible({ flag: 'rerender', router, handles })();
+    expect(calls).toEqual(['m-settings', 'm-credits', 'tour']);
+    calls.length = 0;
+    createRerenderVisible({ flag: 'rerender', router: { isVisible: () => false }, handles })();
+    expect(calls).toEqual([]);
   });
   it('resize richtet die Umkleide nur bei offenem Inventar neu aus', () => {
     const resizeCanvas = vi.fn(), reorientWardrobe = vi.fn();

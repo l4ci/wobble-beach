@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import type { OnlineFailure, OnlineView } from '../../../src/ui/context';
+import type { OnlineFailure, OnlineView } from '../../../src/config/online-view';
 import { endModel } from '../../../src/ui/screens/online-end';
 import { pauseNote } from '../../../src/ui/screens/online-pause';
 import { linkLabel, onlineErrorText, ruleLabels, statusModel } from '../../../src/ui/screens/online-status';

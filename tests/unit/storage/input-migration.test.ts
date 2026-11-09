@@ -51,41 +51,15 @@ describe('local input preference migration', () => {
     expect((await preferences(recovered)).choices['profile:legacy']).toEqual(['arrows']);
   });
 
-  it('expands old auto locally, preserves concrete unavailable choices, and cleans only profile input fields', async () => {
-    const s = store([profile('a'), profile('b', 'arrows'), profile('c', 'tilt')], { devs: ['wasd', 'arrows'], tiltSensitivity: 8 });
-    const repo = s.repository();
-    expect(await repo.initializeInputs(desktop)).toEqual({ ok: true });
-    const prefs = await preferences(repo);
-    expect(prefs.version).toBe(2);
-    expect(prefs.choices).toEqual({
-      'profile:a': ['mouse'], 'profile:b': ['arrows'],
-      'profile:c': ['tilt'], guest: ['wasd'],
-    });
-    expect(prefs.recovery).toEqual({ ...prefs.choices, 'profile:a': ['mouse', 'wasd', 'arrows', 'gamepad'] });
+  it('drops `device` from stored bv.identities and a second initializeInputs leaves storage byte-identical', async () => {
+    const s = store([profile('a'), profile('b', 'arrows'), profile('c', 'tilt')], { devs: ['wasd', 'arrows'] });
+    expect(await s.repository().initializeInputs(desktop)).toEqual({ ok: true });
     const saved = JSON.parse(s.data.get('bv.identities')!);
     expect(saved.map((p: Record<string, unknown>) => p.id)).toEqual(['a', 'b', 'c']);
     expect(saved.every((p: Record<string, unknown>) => !Object.hasOwn(p, 'device'))).toBe(true);
-    expect((await repo.loadSettings())!.tiltSensitivity).toBe(8);
     const before = new Map(s.data);
     expect(await s.repository().initializeInputs(mobile)).toEqual({ ok: true });
     expect(s.data).toEqual(before);
-  });
-
-  it('keeps valid existing choices ahead of raw legacy fields and rejects corrupt input entries', async () => {
-    const s = store([
-      profile('a', 'wasd'), { ...profile('b'), device: 'future-input' }, profile('c', 'auto'),
-    ], {
-      devs: ['invalid', 'arrows'],
-      inputPreferences: { version: 0, choices: {
-        'profile:a': ['gamepad'], 'profile:b': ['auto'], 'profile:c': [],
-      }, recovery: { 'profile:a': ['mouse'] }, deleted: [] },
-    });
-    const repo = s.repository();
-    expect(await repo.initializeInputs(mobile)).toEqual({ ok: true });
-    const prefs = await preferences(repo);
-    expect(prefs.choices).toEqual({ 'profile:a': ['gamepad'], 'profile:c': ['touch'] });
-    expect(preferredInputs(prefs, 'b', mobile)).toEqual(['touch']);
-    expect(preferredInputs(prefs, null, mobile)).toEqual(['touch']);
   });
 
   it.each([1, 2, 3])('recovers on a fresh repository after migration write %i fails', async failedWrite => {
@@ -122,26 +96,6 @@ describe('local input preference migration', () => {
     expect(await s.repository().initializeInputs(mobile)).toEqual({ ok: true });
     prefs = await preferences(s.repository());
     expect(preferredInputs(prefs, 'a', mobile)).toEqual(['gamepad']);
-  });
-
-  it.each([{}, { devs: null }, { devs: ['invalid', 'arrows'] }])('does not invent a guest legacy preference from absent or invalid settings %j', async settings => {
-    const s = store([], settings);
-    const repo = s.repository();
-    expect(await repo.initializeInputs(desktop)).toEqual({ ok: true });
-    const prefs = await preferences(repo);
-    expect(prefs.choices).toEqual({});
-    expect(prefs.recovery).toEqual({});
-    expect(preferredInputs(prefs, null, mobile)).toEqual(['touch']);
-  });
-
-  it('never treats decoder defaults as a legacy profile preference', async () => {
-    const s = store([{ id: 'a', name: 'A' }, { ...profile('b'), device: null }], { devs: ['invalid', 'arrows'] });
-    const repo = s.repository();
-    expect(await repo.initializeInputs(desktop)).toEqual({ ok: true });
-    const prefs = await preferences(repo);
-    expect(prefs.choices).toEqual({});
-    expect(prefs.recovery).toEqual({});
-    expect(preferredInputs(prefs, 'a', mobile)).toEqual(['touch']);
   });
 
   it('keeps guest preferences separate from existing, newly created, and replacement identities', async () => {

@@ -1,0 +1,63 @@
+import type { RuleInputs } from './rules';
+
+/** Recursively readonly: what a view hands out, so a screen cannot write through a nested field. */
+export type DeepReadonly<T> = T extends (...a: never[]) => unknown ? T
+  : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+
+/** Online view types: one leaf that `ui` and `game` both import (`ui` may not import `game`). */
+
+/** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
+export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
+/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
+
+/** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
+export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null }
+
+/** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
+export interface OnlineAfkSide { readonly warning: boolean; readonly left: number }
+export type OnlineAfkEnd = Readonly<
+  | { kind: 'scored'; winner: 0 | 1; basis: 'sets' | 'points' | 'tiebreak'; sets: readonly [number, number]; score: readonly [number, number] }
+  | { kind: 'unscored'; reason: 'untouched' | 'simultaneous' }
+>;
+export interface OnlineView {
+  /** 0 = host. */
+  readonly side: number;
+  readonly rules: DeepReadonly<RuleInputs>;
+  /** `[host, guest]`. */
+  readonly cosmetics: DeepReadonly<[OnlineLook, OnlineLook]>;
+  /** The match: `idle` (none), `playing`, held by a pause (`paused-local`, `paused-remote`) or a lost link (`reconnecting`), `ended`. */
+  readonly phase: 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
+  /** Why the other side paused (shown while we wait); null when it is not paused. */
+  readonly pauseRemote: 'menu' | 'focus' | null;
+  /** Whole seconds left of the reconnect window. */
+  readonly reconnectLeft: number;
+  /** Whole seconds until the current pause automatically ends the match. */
+  readonly pauseLeft: number;
+  /** Both sides are paused: the auto-end countdown is frozen at `pauseLeft`. */
+  readonly pauseHeld: boolean;
+  /** Remaining match-wide pause budgets in seconds, `[host, guest]`. */
+  readonly pauseBudgetLeft: readonly [number, number];
+  readonly canEndPause: boolean;
+  /** Inactivity warning per side `[host, guest]`: `left` = whole seconds until the match would end for inactivity. */
+  readonly afk: readonly [OnlineAfkSide, OnlineAfkSide];
+  /** The agreed AFK end (winner and score, or why none); null for any other ending. */
+  readonly afkEnd?: OnlineAfkEnd | null;
+  readonly connectionAlive: boolean;
+  readonly message: string;
+  readonly conn: {
+    readonly phase: OnlineConnPhase;
+    readonly role: 'host' | 'guest' | null;
+    readonly code: string;
+    readonly error: OnlineFailure | null;
+    readonly pairType: string | null;
+    readonly rematch: { readonly mine: boolean };
+    readonly quick: boolean;
+    readonly alternatives: boolean;
+    readonly background: boolean;
+    readonly acceptLeft: number | null;
+  };
+}
+
+/** `idle` = no online match; `ended` = over or aborted. The three between are the net events over the runner. */
+export type OnlinePhase = OnlineView['phase'];

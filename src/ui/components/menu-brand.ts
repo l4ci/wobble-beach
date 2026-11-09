@@ -1,5 +1,7 @@
+import { screensWhere, type ScreenId } from '../../config/screens';
+
 /** Cards that open from the home screen and keep the logo visible behind the dim/blur scrim (#454). */
-export const HOME_BACKED_CARDS: ReadonlySet<string> = new Set(['m-replays', 'm-profile', 'm-stats', 'm-settings', 'm-news']);
+export const HOME_BACKED_CARDS: ReadonlySet<ScreenId> = new Set(screensWhere('brand'));
 
 export interface BrandState { shown: boolean; behindCard: boolean }
 
@@ -8,7 +10,7 @@ export interface BrandState { shown: boolean; behindCard: boolean }
  * happens on the home screen or inside a chain of home-backed cards (home → Settings → Account); every other
  * screen hides it, so setup, pause and match cards never inherit a home origin.
  */
-export function brandAfterShow(wasShown: boolean, id: string): BrandState {
+export function brandAfterShow(wasShown: boolean, id: ScreenId): BrandState {
   if (id === 'm-step1') return { shown: true, behindCard: false };
   if (wasShown && HOME_BACKED_CARDS.has(id)) return { shown: true, behindCard: true };
   return { shown: false, behindCard: false };
@@ -27,6 +29,6 @@ export function createMenuBrand(brand: HTMLElement, menu: HTMLElement) {
   new MutationObserver(() => { if (menu.classList.contains('hidden')) apply({ shown: false, behindCard: false }); })
     .observe(menu, { attributes: true, attributeFilter: ['class'] });
   return {
-    show: (id: string): void => apply(brandAfterShow(!brand.hidden, id)),
+    show: (id: ScreenId): void => apply(brandAfterShow(!brand.hidden, id)),
   };
 }

@@ -1,14 +1,15 @@
+import { screenMeta, type ScreenId } from '../config/screens';
 import type { SettingsOriginScreen, SettingsReturnTarget } from '../ui/settings-return';
 
 export interface SettingsNavigationState {
   menuVisible: boolean;
-  visibleScreen: string | null;
+  visibleScreen: ScreenId | null;
   tournamentVisible: boolean;
   mode: string;
   phase: string;
   matchIdentity: number;
   profileIdentity: object | null;
-  online: { runner: object | null; roomCode: string; phase: string; localPause: string | null; controlLocked: boolean };
+  online: { runner: object | null; roomCode: string; phase: string; paused: boolean; controlLocked: boolean };
 }
 export interface SettingsNavigationDeps {
   state(): SettingsNavigationState;
@@ -20,7 +21,7 @@ export interface SettingsNavigationDeps {
   /** Hide the whole Settings/Account chain and expose the authoritative lifecycle view. */
   yieldToCurrent(): void;
 }
-const ORIGINS: readonly SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
+const isOrigin = (id: ScreenId | null): id is SettingsOriginScreen => id !== null && !!screenMeta(id).toolbar;
 
 /** Presentation navigation only: all game mutations go through the existing pause action. */
 export function createSettingsNavigation(d: SettingsNavigationDeps) {
@@ -38,7 +39,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
     if (target.mode === 'online' && (target.runner !== s.online.runner || target.roomCode !== s.online.roomCode)) return false;
     if (target.kind === 'result') return ended(s);
     return !ended(s) && (s.mode === 'online'
-      ? s.online.localPause !== null && !s.online.controlLocked && s.online.phase !== 'reconnecting'
+      ? s.online.paused && !s.online.controlLocked && s.online.phase !== 'reconnecting'
       : s.phase === 'paused');
   };
   // The status screen can open before Host/Quick receives its first room code.
@@ -55,7 +56,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
     if (ended(s)) return null;
     if (s.mode === 'online') {
       if (!s.online.runner || s.online.controlLocked || s.online.phase === 'reconnecting') return null;
-      if (s.online.localPause === null) d.pauseGame('menu');
+      if (!s.online.paused) d.pauseGame('menu');
     } else if (s.phase !== 'paused') d.pauseGame('menu');
     s = d.state();
     const target = matchTarget('pause', s);
@@ -69,8 +70,8 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
       if (s.tournamentVisible) {
         target = {kind: 'tournament', matchIdentity: s.matchIdentity, profileIdentity: s.profileIdentity};
         d.suspendTournament();
-      } else if (s.menuVisible && ORIGINS.includes(s.visibleScreen as SettingsOriginScreen)) {
-        const screen = s.visibleScreen as SettingsOriginScreen;
+      } else if (s.menuVisible && isOrigin(s.visibleScreen)) {
+        const screen = s.visibleScreen;
         target = {kind: 'screen', screen, profileIdentity: s.profileIdentity,
           ...(screen === 'm-online-status' ? {roomCode: s.online.roomCode} : {})};
       } else if (ended(s)) target = matchTarget('result', s);

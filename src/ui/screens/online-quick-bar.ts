@@ -1,4 +1,5 @@
-import type { OnlineView, UiContext } from '../context';
+import type { OnlineView } from '../../config/online-view';
+import type { SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import type { ScreenHandle } from './types';
@@ -27,8 +28,15 @@ const HTML = `<div id="online-quick-bar" hidden>
     <button id="oq-cancel" tabindex="-1" data-i18n="online.bar.cancel"></button>
   </div>`;
 
+/** The slice of `UiContext` this screen reads; wiring passes the full context. */
+export interface OnlineQuickBarPorts {
+  actions: Pick<UiActions, 'online'>;
+  query: Pick<SessionQuery, 'online'>;
+  session: Pick<SessionView, 'mode'>;
+}
+
 /** Overlay over the canvas like `online-end` (no router screen, no focus: Space and the arrows keep steering the bot match). */
-export function mountOnlineQuickBar(ctx: UiContext): ScreenHandle {
+export function mountOnlineQuickBar(ctx: OnlineQuickBarPorts): ScreenHandle {
   const el = insertBefore('help', 'online-quick-bar', HTML);
   applyI18n(el);
   const text = el.querySelector<HTMLElement>('#oq-text')!, play = el.querySelector<HTMLButtonElement>('#oq-play')!;

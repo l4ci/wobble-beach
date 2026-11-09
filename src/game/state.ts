@@ -2,6 +2,7 @@ import { DEFAULT_BALL, type BallId } from '../data/balls';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs } from '../config/rules';
+import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../config/net';
 import { BALL_R0, DEFAULT_MAX_TOUCHES } from '../config/constants';
 import { COLORS, type ColorName } from '../data/colors';
 import { randomName } from '../data/names';
@@ -28,21 +29,13 @@ import { createAfk, type AfkRun, type AfkSideView, type AfkState } from './onlin
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal } from './online-terminal';
 import type { TickDeps } from './session';
 import type { ReplayRecorder } from './replay-recorder';
+import type { OnlineConnPhase, OnlineFailure, OnlinePhase } from '../config/online-view';
 
-/**
- * `idle` = no online match; `ended` = over or aborted, `endReason` says which. The three between are the net
- * events over the runner: this side paused, the other side paused (both: `paused-local`), the link is lost.
- * `match.phase` is none of them: it is in the checksum.
- */
-export type OnlinePhase = 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
+export type { OnlineConnPhase, OnlineFailure, OnlinePhase };
+
 /** Forfeits count W/L only; scoreless, simultaneous and ambiguous disconnects have no result. */
 export type OnlineEnd = 'forfeit' | 'scoreless' | 'simultaneous' | 'over' | 'afk' | 'desync' | 'abandoned' | 'disconnected' | 'left';
-/** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
-export type OnlineConnPhase = 'idle' | 'waiting' | 'connecting' | 'found' | 'failed';
-/** `no-direct` = timeout or ICE, `version` = the builds differ, `closed` = the other side left, `room-gone` = a rematch found no room under the code any more, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else. */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-gone' | 'queue-full' | 'nobody' | 'other';
-
-/** The way to the other side (app/online-service.ts); the screens `online-lobby` and `online-status` show it. */
+/** The way to the other side, before and after a match. Owned and written only by app/online-service.ts (OnlineMatch never touches it); the screens `online-lobby` and `online-status` show it. */
 export interface OnlineConn {
   phase: OnlineConnPhase;
   role: 'host' | 'guest' | null;
@@ -64,7 +57,8 @@ export interface OnlineConn {
 }
 
 /**
- * Online match (game/online.ts). Created once, mutated in place. The handshake rules live here and never touch the
+ * Online match (game/online-match.ts writes every field except `conn`, which app/online-service.ts owns; the service reaches the
+ * rest only through OnlineMatch). Created once, mutated in place. The handshake rules live here and never touch the
  * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
  */
 export interface OnlineState {
@@ -104,10 +98,11 @@ export interface OnlineState {
   /** Who has paused: this side (`local`) and/or the other (`remote`). */
   control: PauseControl | null;
   connectionAlive: boolean;
-  canEndPause: boolean;
-  pauseLeft: number;
-  pauseHeld: boolean;
-  pauseBudgetLeft: [number, number];
+  /** Derived from `control` on every read, so they never go stale between ticks. Getters on the real state; plain data in test fixtures. */
+  readonly canEndPause: boolean;
+  readonly pauseLeft: number;
+  readonly pauseHeld: boolean;
+  readonly pauseBudgetLeft: [number, number];
   /** Inactivity clock (`online-afk.ts`) and what the screen shows of it, per side `[host, guest]`. */
   afkState: AfkState;
   afk: [AfkSideView, AfkSideView];
@@ -142,8 +137,12 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, build: '', now: () => 0,
-    control: null, connectionAlive: false, canEndPause: false, pauseLeft: 60, pauseHeld: false, pauseBudgetLeft: [30, 30], afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
+    get canEndPause() { return this.control?.canEnd ?? false; },
+    get pauseLeft() { return this.control?.left ?? PAUSE_ABANDON_MS / 1000; },
+    get pauseHeld() { return this.control?.held ?? false; },
+    get pauseBudgetLeft() { return (this.control?.accounts ?? [{ used: 0, elapsed: 0 }, { used: 0, elapsed: 0 }]).map(a => Math.max(0, Math.ceil((PAUSE_BUDGET_MS - a.used - a.elapsed) / 1000))) as [number, number]; },
   };
 }
 

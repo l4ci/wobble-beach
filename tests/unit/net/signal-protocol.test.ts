@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClientMsg } from '../../../src/net/signal-protocol';
+import { parseClientMsg } from '../../../packages/shared/src/protocol/signal';
 
 describe('parseClientMsg create', () => {
   it('keeps a bare create working for old clients', () => {
