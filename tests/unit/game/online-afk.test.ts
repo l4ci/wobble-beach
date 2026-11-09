@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import { linkLost, linkRestored, startOnline } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_WARN_MS, AFK_STALL_MS, noteProgress, advanceAfk, adoptAfk, afkSide, createAfk, noteCross, observeActivity, takeSnapshot } from '../../../src/game/online-afk';
 import { decideAfk, type AfkOutcome } from '../../../src/game/online-terminal';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
@@ -163,7 +163,7 @@ function duel(seed = 3, origins: [number, number] = [0, 0], duplicate = 0) {
     } as unknown as EffectSinks;
     const samples = { n: 0 }, busy = { on: side === 1 };
     const deps: TickDeps = { rng: seededRng(99), controls: () => { samples.n++; return [busy.on && samples.n % 40 < 20 ? RIGHT : IDLE, IDLE]; }, updateDecor() {}, sinks };
-    startOnline(app, { result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
+    onlineMatch(app).start({ result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms + origins[side] });
     return { app, deps, samples, busy, scored, over };
   }) as [Peer, Peer];
   return {
@@ -437,11 +437,11 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     expect(dropped).toBeGreaterThan(0);
     expect(host.app.session.online.phase).toBe('ended');
     expect(guest.app.session.online.phase).not.toBe('ended');
-    for (const p of d.peers) linkLost(p.app);
+    for (const p of d.peers) onlineMatch(p.app).linkLost();
     expect(host.app.session.online.reconnectSince).not.toBeNull();
     const fresh = fakeLink({ seed: 7, minLatency: 1, maxLatency: 3 });
     d.clock.ms += 1_000;
-    for (const side of [0, 1] as const) linkRestored(d.peers[side].app, fresh.ends[side]);
+    for (const side of [0, 1] as const) onlineMatch(d.peers[side].app).linkRestored(fresh.ends[side]);
     for (let n = 0; n < 600; n++) { d.clock.ms += FRAME_MS; fresh.advance(); for (const p of d.peers) tickGame(p.app, p.deps); }
     expect(guest.app.session.online.phase).toBe('ended');
     expect(guest.app.session.online.terminal.outcome).toEqual(host.app.session.online.terminal.outcome);
@@ -456,7 +456,7 @@ describe('two peers: expiry settles once, with the same real score (AC-3, AC-5)'
     d.runTo(30_100);
     const host = d.peers[0].app.session.online;
     expect(host.afkRun).not.toBeNull();
-    linkLost(d.peers[0].app);
+    onlineMatch(d.peers[0].app).linkLost();
     d.runTo(37_000);
     expect(host.afkRun).not.toBeNull();
     expect(host.phase).toBe('reconnecting');

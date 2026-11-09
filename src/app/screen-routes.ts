@@ -1,6 +1,6 @@
 import type { Session } from '../game/state';
 import type { GameMode } from '../config/rules';
-import { isPaused } from '../game/online';
+import { isPaused } from '../game/online-match';
 import { t } from '../i18n';
 import { visibleFeatures } from '../profile/features';
 import type { ScreenRouter } from '../ui/router';

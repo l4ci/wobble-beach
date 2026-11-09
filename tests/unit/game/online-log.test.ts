@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import { leaveOnline, startOnline } from '../../../src/game/online';
+import { onlineMatch } from '../../../src/game/online-match';
 import { onlineMatchLog, replayFromOnlineLog, type OnlineLog } from '../../../src/game/online-log';
 import { gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -54,7 +54,7 @@ function peer(side: Side, link: FakeLink, hs: HandshakeResult, build = 'b1'): Pe
     buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
   } as unknown as EffectSinks;
   const deps: TickDeps = { rng: seededRng(99), controls: () => [script(tick++), IDLE], updateDecor() {}, sinks };
-  startOnline(app, { result: hs, side, channel: link.ends[side], build });
+  onlineMatch(app).start({ result: hs, side, channel: link.ends[side], build });
   return { app, deps, recorded, replays, recordReplay };
 }
 
@@ -153,7 +153,7 @@ describe('other ends, leaving and a rematch (AC-5)', () => {
     const p = peer(0, link, result(TURBO_BO3));
     p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left';
     expect(onlineMatchLog(p.app)).not.toBeNull();
-    leaveOnline(p.app);
+    onlineMatch(p.app).leave();
     expect(onlineMatchLog(p.app)).toBeNull();
   });
   it('after a rematch the log holds the new seed and only the new frames', () => {
@@ -163,7 +163,7 @@ describe('other ends, leaving and a rematch (AC-5)', () => {
     play(link, peers, ended);
     const old = logOf(peers[0]);
     const link2 = fakeLink({ seed: 4 });
-    for (const [i, p] of peers.entries()) startOnline(p.app, { result: second, side: i as Side, channel: link2.ends[i]!, build: 'b1' });
+    for (const [i, p] of peers.entries()) onlineMatch(p.app).start({ result: second, side: i as Side, channel: link2.ends[i]!, build: 'b1' });
     play(link2, peers, ps => ps.every(p => ticks(p) >= 100), 30000, 100);
     for (const p of peers) { p.app.session.online.phase = 'ended'; p.app.session.online.endReason = 'left'; }
     const log = logOf(peers[0]);

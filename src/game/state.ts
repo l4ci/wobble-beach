@@ -57,7 +57,7 @@ export interface OnlineConn {
 }
 
 /**
- * Online match (game/online.ts). Created once, mutated in place. The handshake rules live here and never touch the
+ * Online match (game/online-match.ts, its only writer). Created once, mutated in place. The handshake rules live here and never touch the
  * local `turbo`/`setsMode`/`custom`/`level`, so the local settings survive the match (`rules()` reads this in mode 'online').
  */
 export interface OnlineState {
