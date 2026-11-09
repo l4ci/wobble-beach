@@ -47,6 +47,10 @@ describe('input-frame', () => {
     expect(mixHash(FNV_OFFSET, { ...IDLE, axis: -0 })).toBe(mixHash(FNV_OFFSET, IDLE));
   });
 
+  it('canonical: drops keys that are not frame fields', () => {
+    expect(canonical({ ...IDLE, extra: 1, x: 'y' } as unknown as InputFrame)).toEqual(IDLE);
+    expect(Object.keys(canonical({ ...IDLE, extra: 1 } as unknown as InputFrame))).toEqual(Object.keys(IDLE));
+  });
   it('canonical: survives a JSON round trip, drops -0, keeps the rest', () => {
     for (const f of sample) {
       const c = canonical(f);
