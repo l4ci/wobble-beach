@@ -1,5 +1,5 @@
 import { ROUTES } from '../../packages/shared/src/protocol';
-import type { AccountSession, AccountView, AccountActions } from '../ui/context';
+import type { AccountSession, AccountView, AccountActions } from '../ui/contracts/account';
 import { requestDeadline } from './request-deadline';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */

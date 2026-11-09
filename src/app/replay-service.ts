@@ -11,12 +11,17 @@ export class ReplayService {
   /** True while the latest finished match was refused by the store; the replay list tells the player. */
   refused = false;
 
+  private opener: ((doc: ReplayDoc) => void) | null = null;
   private identity: ReplayIdentity | null = null;
   private generation = 0;
   private accountDocs: ReplayDoc[] | null = null;
   private queue: Promise<void> = Promise.resolve();
   constructor(private readonly store: ReplayStore, private readonly now: () => number = Date.now, private cloud?: ReplayCloudPort) {}
 
+  /** Plays a verified replay; wiring installs the viewer once it exists. */
+  setOpener(opener: (doc: ReplayDoc) => void): void { this.opener = opener; }
+  /** Opens a replay only when its re-simulation verifies. */
+  open(doc: ReplayDoc): void { if (this.verify(doc) === 'ok') this.opener?.(doc); }
   setCloud(cloud: ReplayCloudPort): void { this.cloud = cloud; cloud.connect(this.identity); }
   connect(identity: ReplayIdentity | null): void {
     this.identity = identity; this.generation++; this.accountDocs = null;

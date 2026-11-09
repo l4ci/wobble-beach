@@ -2,7 +2,9 @@ import type { Side } from '../sim/types';
 import { createMenuSceneLayout } from './menu-scene-layout';
 import { fetchIceServers } from './ice-config';
 import { bindReplayLinks } from './replay-links';
-import { ReplayCloud } from './replay-cloud';
+import { attachReplayCloud } from './replay-cloud';
+import { createSeasons } from './seasons';
+import { createShowInputAssignments } from './input-assignments';
 import { t } from '../i18n';
 import { createUrlNavigation } from './url-navigation';
 import { createScreenRoutes } from './screen-routes';
@@ -51,7 +53,8 @@ import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
-import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
+import type { UiContext, ProfileFrom } from '../ui/context';
+import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities } from '../ui/device';
 import { createDebugSession } from './debug-session';
 import { createSessionFacade } from './session-facade';
 import { late } from './late';
@@ -99,7 +102,6 @@ import {
   profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks,
 } from './profile-service';
 import { createFrame } from './frame';
-import { activeSeasons, type SeasonId } from '../data/seasons';
 import { createFxRng, randomFxSeed } from './fx-rng';
 import { sceneryFrom } from '../fx/scenery-plan';
 import { createSceneInteraction, createWardrobeCamera } from './scene-interaction';
@@ -124,16 +126,10 @@ export interface Wired {
 export function wire(): Wired {
   const fxSeed = randomFxSeed();
   const fxRng = createFxRng(fxSeed);
-  let calendarSeasons: readonly SeasonId[] = [];
-  let seasonPin: readonly SeasonId[] | undefined;
-  const seasons = () => G.onlineSky(S)?.seasons ?? seasonPin ?? calendarSeasons;
+  const seasonCalendar = createSeasons({ now: () => new Date(), onlineSeasons: () => G.onlineSky(S)?.seasons });
+  const seasons = seasonCalendar.current;
   const reducedMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = () => reducedMotionQuery.matches;
-  function refreshSeasons(): void {
-    const date = new Date();
-    calendarSeasons = activeSeasons(date.getFullYear(), date.getMonth() + 1, date.getDate());
-  }
-  refreshSeasons();
   const accountLinks = takeAccountLinks(location, history);
   const accountToken = accountLinks.login;
   let accountReady = false;
@@ -147,8 +143,7 @@ export function wire(): Wired {
     replays: who => { replayService.connect(who); if (!replays.el.hidden) replays.render(); },
     cloud: who => accountCloud?.connect(who),
   });
-  const replayOrigin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
-  if (replayOrigin !== null) replayService.setCloud(new ReplayCloud({ origin: replayOrigin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null }));
+  attachReplayCloud(replayService, { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null });
   const accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
     account: () => identity.view, ready: () => accountReady, now: () => new Date(), save: () => { void saveSettings(); },
@@ -176,13 +171,11 @@ export function wire(): Wired {
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, fxRng, fx.particles, x, y, colors, n),
     buzz, tourRecord, recordProfileGame, recordBotWatchTime,
-    inputEnvironment: () => ({ ...(S.mode === '2p' ? localInputCapabilities() : { hasFine, hasCoarse, hasTilt, hasGamepadApi }), gamepads: deviceEnv().gamepads }),
-    showInputAssignments: () => {
-      inputApi.resetAll(); releasePointerLock();
-      if (S.mode === 'tournament') { deps.showTournamentUi(); return; }
-      menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden');
-      app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render();
-    },
+    inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
+    showInputAssignments: createShowInputAssignments({
+      resetInput: () => inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => deps.showTournamentUi(),
+      showMatchSetup: () => { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render(); },
+    }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
     openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: showControlHint,
@@ -200,7 +193,7 @@ export function wire(): Wired {
     onOnlineForfeit: winner => { recordProfileForfeit(winner); releasePointerLock(); },
     onOnlineAfk: outcome => { void recordProfileAfk(outcome); releasePointerLock(); },
     onGameOver: createGameOverHandler({ finish: finishGame, mode: () => S.mode, rerollPicks: () => { rerollRandomPicks(['ball', 'color'], { matchOver: true }); }, releasePointerLock }),
-    onNextSet: () => { refreshSeasons(); G.pickSetDaytime(app, mathRng); },
+    onNextSet: () => { seasonCalendar.refresh(); G.pickSetDaytime(app, mathRng); },
     onMatchRestarted: () => G.onMatchRestarted(app, deps),
     onTournamentDue: () => showTournament(),
   };
@@ -210,7 +203,7 @@ export function wire(): Wired {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: seasons(), reducedMotion: reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, id => { seasonPin = id === null ? [] : [id]; }), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, seasonCalendar.pin), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
@@ -293,17 +286,17 @@ export function wire(): Wired {
   let replayLoading = false;
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => navigation.replaceLanguage() });
   const uiCtx: UiContext = {
-    router, deviceEnv, accountNudge, replays: { share: id => replayService.share(id), refresh: () => replayService.refresh(), source: () => replayService.source(), signedIn: () => replayService.signedIn(), list: () => replayService.list(), verify: d => replayService.verify(d), remove: id => replayService.remove(id), refused: () => replayService.refused, open: doc => { if (replayService.verify(doc) === 'ok') void openReplay(doc); } },
+    router, deviceEnv, accountNudge, replays: replayService,
     replayViewer: {
       get view() { const p = S.replayPlayer; return { tick: p?.tick ?? 0, length: p?.length ?? 0, playing: p?.playing ?? false, loading: replayLoading, doc: p?.doc ?? null }; },
       toggle: () => { const p = S.replayPlayer; if (p?.playing) p.pause(); else p?.play(); },
       pause: () => S.replayPlayer?.pause(), seek: tick => S.replayPlayer?.seek(tick), step: n => S.replayPlayer?.step(n),
       close: () => { S.replayPlayer?.dispose(); S.replayPlayer = null; replayLoading = false; },
     },
-    get hasFine() { return S.mode === '2p' ? localInputCapabilities().hasFine : hasFine; },
-    get hasCoarse() { return S.mode === '2p' ? localInputCapabilities().hasCoarse : hasCoarse; },
-    get hasTilt() { return S.mode === '2p' ? localInputCapabilities().hasTilt : hasTilt; },
-    hasGamepadApi,
+    get hasFine() { return hasFine(); },
+    get hasCoarse() { return hasCoarse(); },
+    get hasTilt() { return hasTilt(); },
+    get hasGamepadApi() { return hasGamepadApi(); },
     admin: { view: adminService.view, refresh: () => adminService.refresh(), open: () => adminScreen.show() },
     account: {
       view: identity.view,
@@ -333,7 +326,7 @@ export function wire(): Wired {
       get matchOverview() { return matchOverview(app); },
       inputSelection,
       get phase() { return S.match.phase; }, get menuMode() { return app.ui.menuMode; }, get features() { return visibleFeatures(S); },
-      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt && inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
+      get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, botName: nameOf,
     },
     actions: { requestTilt: () => inputApi.tilt.request(), recalibrateTilt: () => inputApi.tilt.recalibrate(), saveSettings, applyColors, applyCoopProfiles, applyModeDefaults: () => { menu.applyModeDefaults(); G.prepareBotIdentities(app, deps.generateBot); assignSkins(app, profileAt); },
       showProfile: (from: ProfileFrom) => profileScreen.show(from), showStats: (from, tab) => statsScreen.show(from, tab), showSettings: () => { settingsUi.showSettings(); },
@@ -385,6 +378,7 @@ export function wire(): Wired {
       if (S.replayPlayer === player) { replayLoading = false; replayViewer.render(); }
     }
   }
+  replayService.setOpener(doc => { void openReplay(doc); });
   const settingsScreen = mountSettings(cardwrap, uiCtx);
   const adminScreen = mountAdmin(cardwrap, uiCtx, () => { mainMenu.render(); router.show('m-step1'); });
   onAccountCloudChange(() => {
@@ -421,7 +415,7 @@ export function wire(): Wired {
   });
   const inputActions = createInputActions({ menu: { menuOpen: () => menu.menuOpen(), menuBack: () => menu.menuBack(), kbRefocus: () => menu.kbRefocus() }, state: () => ({ mode: S.mode, phase: match.phase }), toMainMenu, pauseGame });
   const inputApi = attachInput({
-    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), { hasFine, hasCoarse, hasTilt, hasGamepadApi }, app.ui.tiltDenied) },
+    env: { devs, isBot, twoHumans, localCoop: () => S.mode === '2p', selection: () => effectiveInputs(inputSelection(), localInputCapabilities(), app.ui.tiltDenied) },
     touchJump: () => S.touchJump,
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     tiltSensitivity: () => S.tiltSensitivity,

@@ -7,6 +7,8 @@ export interface ChipOption<T> {
 // Wird einmal von app.js gesetzt: läuft nach jedem Klick NACH onPick (saveSettings + passende Ansicht neu zeichnen)
 let afterPick: (el: HTMLElement) => void = () => {};
 export function configureChips(cfg: { afterPick: (el: HTMLElement) => void }): void { afterPick = cfg.afterPick; }
+/** The after-pick hook for controls that are not chips (the toggle switch). */
+export function runAfterPick(el: HTMLElement): void { afterPick(el); }
 
 export function chips<const T>(el: HTMLElement, options: readonly ChipOption<T>[], value: unknown, onPick: (v: T) => void, locked?: boolean): void {
   el.innerHTML = ''; el.classList.toggle('locked', !!locked);

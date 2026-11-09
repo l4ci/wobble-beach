@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 
-/** Browser-Fakten, die über die Sperre des Zwei-Spieler-Modus entscheiden (gesammelt in `deviceEnv()`, ui/context.ts). */
+/** Browser-Fakten, die über die Sperre des Zwei-Spieler-Modus entscheiden (gesammelt in `deviceEnv()`, ui/device.ts). */
 export interface TwoPlayerEnv {
   /** Nur grobe Zeiger: weder `any-pointer:fine` noch `any-hover:hover`. */
   coarseOnly: boolean;

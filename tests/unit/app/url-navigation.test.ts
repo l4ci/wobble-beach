@@ -191,11 +191,12 @@ describe('route parsing and history transactions', () => {
     expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
   });
   it('returns to the home entry across sibling tabs when the parent is the empty home route', () => {
-    const f = fixture(); f.visit('#/profile/achievements'); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
+    // The fixture starts on '#/home'; the real home route is the empty hash, so visit it as its own entry.
+    const f = fixture(); f.visit(''); f.visit('#/profile/achievements'); f.visit('#/profile/stats'); f.visit('#/profile/achievements');
     const fallback = vi.fn(), count = f.stack.length;
     f.nav.back(fallback, ''); f.flush(f.nav);
     expect(new URL(f.location.href).hash).toBe('');
-    expect(f.history.state).toMatchObject({ wbNav: { index: 0 } });
+    expect(f.history.state).toMatchObject({ wbNav: { index: 1 } });
     expect(fallback).not.toHaveBeenCalled();
     expect(f.stack).toHaveLength(count);
   });

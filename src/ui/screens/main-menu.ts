@@ -1,4 +1,6 @@
-import type { AccountUi, AdminUi, ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
+import type { AccountUi } from '../contracts/account';
+import type { AdminUi } from '../contracts/admin';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { $ } from '../dom';
 import { toast } from '../components/toast';

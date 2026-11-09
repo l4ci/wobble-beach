@@ -50,7 +50,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await closeProfile(page);
       await page.click('#settings-button');
       await expect(page.locator('#m-settings-account')).toHaveCount(0);
-      await page.locator('#c-purist .chip').nth(1).click();
+      await page.locator('#c-purist .swt').click();
       await page.click('#m-settings-back');
       await expect(button).toBeVisible();
       await expect(button).not.toHaveClass(/account-signed-out/);
@@ -73,7 +73,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(button).toHaveAttribute('aria-label', guestLabel);
       await closeProfile(page);
       await page.click('#settings-button');
-      await page.locator('#c-purist .chip').first().click();
+      await page.locator('#c-purist .swt').click();
       await page.click('#m-settings-back');
       await expect(button).toHaveClass(/account-signed-out/);
     });

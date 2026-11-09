@@ -29,7 +29,7 @@ export const controls: LibraryCase[] = [
       const host = document.createElement('div'); host.className = 'chips'; row.append(host); root.append(row);
       let value = false;
       const render = () => chips<boolean | 'taken'>(host, [
-        { value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.sound.on') },
+        { value: false, label: t('screens.common.off') }, { value: true, label: t('screens.common.on') },
         { value: 'taken', label: getLang() === 'de' ? 'Belegt' : 'Taken', disabled: true },
       ], value, next => { if (typeof next === 'boolean') value = next; emit({ name: 'chip.pick', value: next }); render(); });
       render();
@@ -44,7 +44,7 @@ export const controls: LibraryCase[] = [
       const { t } = await import('../../../src/i18n');
       const root = specimen(card, 'chips() · locked');
       const host = document.createElement('div'); host.className = 'chips'; root.append(host);
-      chips(host, [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.settings.sound.on') }], false,
+      chips(host, [{ value: false, label: t('screens.common.off') }, { value: true, label: t('screens.common.on') }], false,
         value => emit({ name: 'locked.keyboard-pick', value }), true);
     },
   },
@@ -64,6 +64,81 @@ export const controls: LibraryCase[] = [
       let selected: string = 'random';
       const render = () => chips(host, colorOptions(Object.keys(COLORS) as (keyof typeof COLORS)[], 'Blau'), selected, value => { selected = value; fixture.emit({ name: 'color.pick', value }); render(); });
       render();
+    },
+  },
+  {
+    id: 'toggle-switch', group: 'Controls', presentation: 'atom', owners: ['m-settings'], cellHeight: 120,
+    title: 'Toggle switch · off / on / focus / pressed / disabled / English',
+    description: 'Real toggleSwitch() atoms from the production factory and controls.css, one per state. Focus and pressed use the stylesheet’s `.focus` and `.pressed` helper classes; the click toggle runs through the production handler.',
+    sources: [{ file: 'src/ui/components/toggle-switch.ts', symbol: 'toggleSwitch', selector: '.swt' }],
+    states: ['off', 'on', 'focus-off', 'focus-on', 'pressed', 'disabled-off', 'disabled-on', 'locale-en'],
+    capabilities: 'Native button keyboard and pointer; role="switch" with aria-checked.',
+    expectations: [
+      { state: 'off', selector: '[data-state="off"] .swt[aria-checked="false"]', role: 'switch', text: 'Aus' },
+      { state: 'on', selector: '[data-state="on"] .swt[aria-checked="true"]', role: 'switch', text: 'An' },
+      { state: 'focus-off', selector: '[data-state="focus-off"] .swt.focus[aria-checked="false"]' },
+      { state: 'focus-on', selector: '[data-state="focus-on"] .swt.focus[aria-checked="true"]' },
+      { state: 'pressed', selector: '[data-state="pressed"] .swt.pressed' },
+      { state: 'disabled-off', selector: '[data-state="disabled-off"] .swt:disabled[aria-checked="false"]' },
+      { state: 'disabled-on', selector: '[data-state="disabled-on"] .swt:disabled[aria-checked="true"]' },
+      { state: 'locale-en', selector: '[data-state="locale-en"] .swt[aria-checked="true"]', text: 'On' },
+    ],
+    async mount({ card, emit }) {
+      const [{ toggleSwitch }, { setLang, getLang }] = await Promise.all([import('../../../src/ui/components/toggle-switch'), import('../../../src/i18n')]);
+      const root = specimen(card, 'toggleSwitch()');
+      const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
+      root.append(grid);
+      const add = (state: string, checked: boolean, cls = '', disabled = false, lang?: 'en'): void => {
+        const cell = document.createElement('div'); cell.dataset.state = state;
+        Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' });
+        const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
+        const host = document.createElement('span'); host.className = 'swhost';
+        const before = getLang();
+        if (lang) setLang(lang);
+        const b = toggleSwitch(host, checked, value => emit({ name: 'switch.change', value }), { disabled });
+        if (lang) setLang(before);
+        if (cls) b.classList.add(cls);
+        b.setAttribute('aria-label', state);
+        cell.append(host, label); grid.append(cell);
+      };
+      add('off', false); add('on', true); add('focus-off', false, 'focus'); add('focus-on', true, 'focus'); add('pressed', false, 'pressed');
+      add('disabled-off', false, '', true); add('disabled-on', true, '', true); add('locale-en', true, '', false, 'en');
+    },
+  },
+  {
+    id: 'tab-row', group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-stats'], cellHeight: 120,
+    title: 'Tab row · first / second active / focus / English / three tabs',
+    description: 'Real tabRow() segment pills from the production factory and controls.css. Clicking or using the arrow keys switches the selection through the production handlers.',
+    sources: [{ file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow [role="tab"]' }],
+    states: ['first-active', 'second-active', 'focus-inactive', 'focus-active', 'locale-en', 'three-tabs'],
+    capabilities: 'Native button keyboard and pointer; role="tablist"/"tab", roving tabindex, arrow keys, Home and End.',
+    expectations: [
+      { state: 'first-active', selector: '[data-state="first-active"] .tabrow [role="tab"][aria-selected="true"]', role: 'tab', text: 'Profil' },
+      { state: 'second-active', selector: '[data-state="second-active"] .tabrow [role="tab"][aria-selected="true"]', text: 'Konto' },
+      { state: 'focus-inactive', selector: '[data-state="focus-inactive"] [role="tab"][aria-selected="false"].focus' },
+      { state: 'focus-active', selector: '[data-state="focus-active"] [role="tab"][aria-selected="true"].focus' },
+      { state: 'locale-en', selector: '[data-state="locale-en"] [role="tab"][aria-selected="true"]', text: 'Stats' },
+      { state: 'three-tabs', selector: '[data-state="three-tabs"] .tabrow', absent: '[data-state="three-tabs"] .tabrow [role="tab"]:nth-child(4)' },
+    ],
+    async mount({ card, emit }) {
+      const { tabRow } = await import('../../../src/ui/components/tab-row');
+      const root = specimen(card, 'tabRow()');
+      const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
+      root.append(grid);
+      const add = (state: string, labels: string[], active: number, focusIndex = -1): void => {
+        const cell = document.createElement('div'); cell.dataset.state = state;
+        Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' });
+        const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
+        const host = document.createElement('div');
+        const tabs = labels.map((text, i) => ({ id: String(i), label: text }));
+        const draw = (id: string): void => tabRow(host, tabs, id, next => { emit({ name: 'tab.select', value: next }); draw(next); });
+        draw(String(active));
+        if (focusIndex >= 0) host.children[focusIndex].classList.add('focus');
+        cell.append(host, label); grid.append(cell);
+      };
+      add('first-active', ['Profil', 'Konto'], 0); add('second-active', ['Profil', 'Konto'], 1);
+      add('focus-inactive', ['Profil', 'Konto'], 0, 1); add('focus-active', ['Profil', 'Konto'], 0, 0);
+      add('locale-en', ['Stats', 'Badges'], 0); add('three-tabs', ['Profil', 'Konto', 'Geräte'], 1);
     },
   },
   ...(['help-tip', 'help-tip-upward'] as const).map((id): LibraryCase => ({
