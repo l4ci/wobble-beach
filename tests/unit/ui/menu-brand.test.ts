@@ -11,12 +11,12 @@ describe('brandAfterShow: Logo hinter Karten, die vom Hauptmenü geöffnet werde
     expect(brandAfterShow(true, 'm-step1')).toEqual(home);
   });
   it('Karten vom Hauptmenü behalten das Logo, auch Settings → Account und Profil-Wechsel', () => {
-    for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings']) expect(brandAfterShow(true, id)).toEqual(behind);
+    for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings'] as const) expect(brandAfterShow(true, id)).toEqual(behind);
   });
   it('Karten aus Setup, Pause oder Direkteinstieg bekommen kein Logo', () => {
-    for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings']) expect(brandAfterShow(false, id)).toEqual(hidden);
+    for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings'] as const) expect(brandAfterShow(false, id)).toEqual(hidden);
   });
   it('alle anderen Ansichten verbergen es, auch vom Hauptmenü aus', () => {
-    for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-shop', 'm-credits', 'm-admin']) expect(brandAfterShow(true, id)).toEqual(hidden);
+    for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-shop', 'm-credits', 'm-admin'] as const) expect(brandAfterShow(true, id)).toEqual(hidden);
   });
 });

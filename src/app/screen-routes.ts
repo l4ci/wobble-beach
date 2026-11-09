@@ -89,7 +89,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path === '/settings') {
       if (previous === 'm-profile' && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
-        if (!['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'].includes(previous ?? '') && !hasMatch()) show('m-step1');
+        if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');
         d.settingsUi.showSettings();
       }
       return;

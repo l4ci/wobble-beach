@@ -1,5 +1,5 @@
 import { $ } from './dom';
-import { screenMeta, isScreenId } from '../config/screens';
+import { screenMeta, type ScreenId } from '../config/screens';
 import type { ScreenRouter } from './router';
 import type { ScreenHandle } from './screens/types';
 
@@ -7,11 +7,11 @@ import type { ScreenHandle } from './screens/types';
 export type BackStep = { click: string } | 'resume' | null;
 
 /** Reine Zuordnung Ansicht → Esc-Schritt. `tourDone`: das Turnier ist vorbei (läuft es noch, bricht Esc nicht ab). */
-export function backStep(id: string | null, tourDone: boolean): BackStep {
+export function backStep(id: ScreenId | null, tourDone: boolean): BackStep {
   if (!id) return null;
   if (id === 'm-pause') return 'resume';
   if (id === 'tour') return tourDone ? { click: 't-abort' } : null;
-  const click = isScreenId(id) ? screenMeta(id).backButton : undefined;
+  const click = screenMeta(id).backButton;
   return click ? { click } : null;   // Hauptmenü / Onboarding: nichts
 }
 

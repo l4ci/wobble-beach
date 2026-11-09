@@ -9,5 +9,5 @@ it('shows the counter in a match (menu closed), also paused and in the replay vi
 it('shows the counter on the main menu', () => {
   expect(fpsOverlayVisible(true, 'm-step1')).toBe(true);
 });
-it.each(['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-inventory', 'm-settings', 'm-onboard', 'tour', null])(
+it.each(['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-inventory', 'm-settings', 'm-onboard', 'tour', null] as const)(
   'hides the counter on %s', screen => { expect(fpsOverlayVisible(true, screen)).toBe(false); });
