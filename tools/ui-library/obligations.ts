@@ -35,7 +35,7 @@ const same = (file: string, domain: string, names: readonly string[], family: st
 function t5(): Obligation[] {
   const P = `${U}pause.ts`, O = `${U}tournament-overlay.ts`, G = `${U}game-over.ts`, DAYS = ['dawn', 'noon', 'afternoon', 'dusk', 'night', 'deepnight'];
   const SEASONS = ['newYear', 'valentine', 'stPatrick', 'easter', 'midsummer', 'halloween', 'christmas', 'winter'], FACES = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
-  const nav = `${C}navigation-leave.ts`;
+  const nav = `${C}navigation-leave.ts`, SKY = 'src/config/sky.ts';
   return [
     at(P, 'screen:m-pause', 'pause screen', ['bot', '2p', 'bots', 'online', 'custom-rules', 'bo1', 'bo3', 'bo5', 'other-sets'], ['pause-overview']),
     at(P, 'control:button#p-resume', 'primary button', ['resume'], ['pause-actions']),
@@ -50,8 +50,8 @@ function t5(): Obligation[] {
     at('index.html', 'control:button#menubtn', 'menu button', ['menu', 'in-match', 'close', 'hidden'], ['menu-button']),
     at(nav, 'control:button#navigation-stay', 'primary button', ['open', 'stay'], ['navigation-leave']),
     at(nav, 'control:button#navigation-confirm-leave', 'button', ['open', 'leave'], ['navigation-leave']),
-    ...DAYS.flatMap(d => [at('src/data/daytime.ts', `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at('src/data/daytime.ts', `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
-    ...SEASONS.map(id => at('src/data/seasons.ts', `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons'])),
+    ...DAYS.flatMap(d => [at(SKY, `state:Daytime.${d}`, 'daytime backdrop', [d], ['canvas-daytimes']), at(SKY, `registry:DAYTIMES.${d}`, 'daytime backdrop', [d], ['canvas-daytimes'])]),
+    ...SEASONS.flatMap(id => [at(SKY, `state:SeasonId.${id}`, 'season decoration', [id], ['canvas-seasons']), at(SKY, `registry:SEASON_IDS.${id}`, 'season decoration', [id], ['canvas-seasons'])]),
     ...FACES.map(kind => at('src/storage/replay-codec.ts', `state:ReplayFace.kind.${kind}`, 'face expression', [kind], ['canvas-faces'])),
   ];
 }
@@ -59,7 +59,7 @@ function t5(): Obligation[] {
 /** Account, replay and online occurrences. Status-domain members map one-to-one onto the same-named state of their case. */
 function account4(): Obligation[] {
   const A = `${U}account.ts`, M = `${U}admin.ts`, R = `${U}replays.ts`, V = `${U}replay-viewer.ts`;
-  const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, X = 'src/ui/context.ts', OV = 'src/config/online-view.ts';
+  const L = `${U}online-lobby.ts`, S = `${U}online-status.ts`, P = `${U}online-pause.ts`, Q = `${U}online-quick-bar.ts`, E = `${U}online-end.ts`, XA = 'src/ui/contracts/account.ts', XM = 'src/ui/contracts/admin.ts', OV = 'src/config/online-view.ts';
   const saveChoose = ['account-save-choose'];
   return [
     at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
@@ -115,11 +115,11 @@ function account4(): Obligation[] {
     ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
     ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
-    ...same(X, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
-    ...same(X, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
-    ...same(X, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
-    ...same(X, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
-    ...same(X, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
+    ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+    ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
+    ...same(XA, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
+    ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
+    ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied'], 'admin status', 'admin-status'),
     ...same('src/storage/replay-codec.ts', 'ReplayVerdict', ['ok', 'checksum', 'invalid'], 'replay verdict', 'replays-verdict'),
   ];
 }

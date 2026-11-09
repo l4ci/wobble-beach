@@ -1,5 +1,5 @@
 import type { FixtureContext, LibraryCase, SourceRef, StateExpectation } from '../types';
-import type { AccountView } from '../../../src/ui/context';
+import type { AccountView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
 import { t, type TextKey } from '../../../src/i18n';
@@ -8,7 +8,7 @@ const key = (path: TextKey, params?: Record<string, string | number>) => () => t
 const src = (file: string, symbol: string, selector?: string): SourceRef => ({ file: `src/ui/screens/${file}`, symbol, selector });
 const cardRoot = (): HTMLElement => document.getElementById('cardwrap')!;
 const NOTE = 'View fixture: the real profile screen shows its Konto tab for a controlled AccountView/AccountSaveView; actions are captured as events. This is not a backend or session transition test.';
-const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/context.ts', symbol: 'AccountView / AccountSaveView' }];
+const kontoSources = [src('account.ts', 'mountAccountTab / kontoModel / accountDeleteModel', '#pf-account'), src('profile.ts', 'mountProfile / setProfileTab', '#pf-tab-account'), { file: 'src/ui/contracts/account.ts', symbol: 'AccountView / AccountSaveView' }];
 const kontoObligations = ['Signed-in transitions after a real magic link, cloud migration and conflict resolution happen in the service; only their views are catalogued.'];
 
 interface KontoOptions extends ServiceOptions { /** Open the backup list after mounting, as a click on its status link does. */ backups?: boolean }
@@ -121,7 +121,7 @@ const accountCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Admin
-const adminSources = [src('admin.ts', 'mountAdmin / adminFigures', '#m-admin'), { file: 'src/ui/context.ts', symbol: 'AdminView' }];
+const adminSources = [src('admin.ts', 'mountAdmin / adminFigures', '#m-admin'), { file: 'src/ui/contracts/admin.ts', symbol: 'AdminView' }];
 async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], options: ServiceOptions): Promise<void> {
   const [{ mountAdmin }, svc] = await Promise.all([import('../../../src/ui/screens/admin'), serviceModel(fixture, options)]);
   const handle = mountAdmin(cardRoot(), svc.ctx, () => svc.emit('admin.back'));
