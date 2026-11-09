@@ -12,7 +12,7 @@ const result = (o: Partial<Omit<MatchResult, 'hour'>> = {}): Omit<MatchResult, '
   ({ winner: 0, score: [15, 10], sets: [1, 0], stats: ST, maxDeficit: [0, 0], playSeconds: 60, level: 2, mode: 'bot', turbo: false, setsMode: 1, ...o });
 const game = (o: Partial<Omit<MatchResult, 'hour'>> = {}, side: 0 | 1 = 0): Outcome => ({ kind: 'game', name: 'Ann', side, result: result(o), base: BASE });
 const afk = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'afk', name: 'Ann', side, winner, points: [8, 3], stats: ST, playSeconds: 30, base: BASE, receiptId: 'r1' });
-const forfeit = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'forfeit', side, winner });
+const forfeit = (winner: 0 | 1, side: 0 | 1 = 0): Outcome => ({ kind: 'forfeit', name: 'Ann', side, winner });
 const hour = { hour: 12 };
 
 describe('settleGame game', () => {
@@ -64,18 +64,22 @@ describe('settleGame afk', () => {
 });
 
 describe('settleGame forfeit', () => {
-  it('records the game only: no award, no card, no toasts, no receipt', () => {
+  it('records the game and pays no award, card or receipt', () => {
     const st = newProfileStats();
-    expect(settleGame(st, forfeit(0), hour)).toEqual({ award: null, view: null, unlocks: [] });
+    const r = settleGame(st, forfeit(0), hour);
+    expect(r.award).toBeNull(); expect(r.view).toBeNull();
     expect(st).toMatchObject({ games: 1, wins: 1, xp: 0, gold: 0 });
   });
-  it('the loser loses the streak, the winner keeps it and does not advance it', () => {
+  it('the loser loses the streak, the winner advances it', () => {
     const loser = newProfileStats(), winner = newProfileStats(); loser.rewardStreak = 4; winner.rewardStreak = 4;
     settleGame(loser, forfeit(1), hour); settleGame(winner, forfeit(0), hour);
-    expect(loser.rewardStreak).toBe(0); expect(winner.rewardStreak).toBe(4);
+    expect(loser.rewardStreak).toBe(0); expect(winner.rewardStreak).toBe(5);
   });
-  it('stays silent about tiers its stats cross', () => {
+  it('toasts the tiers its stats cross, without naming the profile', () => {
     const st = newProfileStats();
-    expect(settleGame(st, forfeit(0), hour).unlocks).toEqual([]);
+    const { unlocks, award } = settleGame(st, forfeit(0), hour);
+    expect(unlocks.length).toBeGreaterThan(0);
+    expect(unlocks.every(u => !u.sub.startsWith('Ann · '))).toBe(true);
+    expect(award).toBeNull();
   });
 });

@@ -258,7 +258,7 @@ describe('online statistics count the played rules, not the local settings', () 
         S.matchIdentity++;
         recordForfeit(winner);
 
-        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side) };
+        const expected = { ...before, games: before.games + 1, wins: before.wins + Number(winner === side), losses: before.losses + Number(winner !== side), ...(winner === side ? { rewardStreak: 1 } : {}) };   // the winner's reward streak advances, a loser's zero streak stays unset
         expect(S.stats[mine.id]).toEqual(expected);
         expect(await repo.loadStats(mine.id)).toEqual(expected);
         expect(saveStats).toHaveBeenCalledTimes(1);
@@ -270,7 +270,7 @@ describe('online statistics count the played rules, not the local settings', () 
         expect(await repo.loadProfiles()).toEqual(storedProfilesBefore);
         expect(S.lastAwards).toBe(awardsBefore);
         await afterToasts();
-        expect(toast).not.toHaveBeenCalled();
+        for (const [arg] of vi.mocked(toast).mock.calls) expect(arg.sub).not.toContain('Mine');   // tier toasts may fire, never naming the online profile
 
         saveStats.mockClear();
         S.mode = 'bot';

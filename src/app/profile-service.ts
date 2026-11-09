@@ -253,8 +253,9 @@ export function recordProfileForfeit(winIdx: number): void {
   if (S.mode !== 'online' || (winIdx !== 0 && winIdx !== 1)) return;
   const side = S.online.side, p = onlineProfileAt(S, side);
   if (!p || !claimSettlement()) return;
-  settleGame(statsOf(p), { kind: 'forfeit', side, winner: winIdx }, { hour: new Date().getHours() });
+  const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours() });
   saveStatsOf(p.id);
+  announceUnlocks(unlocks);
 }
 
 /** A scored AFK end whose single stats write failed: the document stays in memory with its credit and receipt. */
