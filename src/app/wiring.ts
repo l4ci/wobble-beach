@@ -23,7 +23,6 @@ import { matchOverview } from './match-overview';
 import { createAdminService } from './admin-service';
 import { mountAdmin } from '../ui/screens/admin';
 import { createAccountService, accountApiOrigin, takeAccountLinks } from './account-service';
-import { profileChannel, type ChannelProfile } from '../net/channel-profile';
 import { effectiveInputs } from '../profile/input-selection';
 import { inputSelection } from './profile-service';
 import * as G from '../game/session';
@@ -49,6 +48,7 @@ import { gameSounds } from '../audio/game-sounds';
 import { $, replay } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities, type UiContext, type ProfileFrom } from '../ui/context';
+import { createDebugSession } from './debug-session';
 import { createSessionFacade } from './session-facade';
 import { late } from './late';
 import { ScreenRouter, type ScreenDef, type HiddenHost } from '../ui/router';
@@ -170,8 +170,8 @@ export function wire(): Wired {
   const navigation = navigationSlot.ref;
   const session = createSessionFacade({ app, deps: () => deps, navigation: () => navigation, game: G });
   const { newGame, pauseGame, resumeGame, startOrRestart, startMatch, toMainMenu, showTournament, leaveTournament } = session;
-  // A fixed debug seed keeps cosmetic visual fixtures reproducible without drawing from mathRng.
-  const botRng = createFxRng(new URLSearchParams(location.search).get('wbdebug') === '1' ? 279 : undefined);
+  const debug = createDebugSession(location.search);
+  const botRng = createFxRng(debug.botSeed);
   const deps: SessionDeps = {
     rng: mathRng, ballStyleCount: BALL_STYLES.length, profileOf: profileAt, generateBot: () => createBotIdentity(botRng),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
@@ -206,34 +206,27 @@ export function wire(): Wired {
   };
 
   // Test-Hook für visuelle Szenarien (nur mit ?wbdebug=1)
-  let buildOverride: string | null = null;
-  let netFixture: 'flight' | 'set-break' | null = null;
-  let netProfile: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
-  installDebugHook(location.search, createDebugApi(S, id => { buildOverride = id; }, (type, x) => {
+  installDebugHook(location.search, createDebugApi(S, debug.setBuild, (type, x) => {
     // Debug fixtures preserve their explicitly controlled legacy RNG; runtime spawning uses fxRng.
     spawnGimmick(fxState, mathRng, { fx, view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: seasons(), reducedMotion: reducedMotion() }, type);
     if (x !== undefined) fxState.gimmicks[fxState.gimmicks.length - 1]!.x = x;
-  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), profile => { netProfile = { ...profile }; }, fixture => { netFixture = fixture; }, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, id => { seasonPin = id === null ? [] : [id]; }), window);
+  }, () => onlineService?.dropLink(), () => onlineService?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => frame.draw(), scene: () => frame.buildScene() }, id => { seasonPin = id === null ? [] : [id]; }), window);
 
   /** Online flow: the service is built on first use, because it needs `menu` and `controlHint`, which mount after the UI context. */
   let onlineService: ReturnType<typeof createOnlineService> | null = null;
   function onlineActions(): UiContext['actions']['online'] {
     const svc = () => onlineService ??= createOnlineService({
-      profileChannel: new URLSearchParams(location.search).get('wbdebug') === '1' ? channel => profileChannel(channel, {
-        now: () => performance.now(), profile: () => netProfile,
-        schedule: (ms, fn) => { const timer = setTimeout(fn, ms); return () => clearTimeout(timer); },
-      }) : undefined,
+      profileChannel: debug.profileChannel,
       app,
-      // The engine app harness owns only signaling, with no API at the page origin; keep its ICE list explicitly STUN-only.
-      iceServers: new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).has('wbsignal')
+      iceServers: debug.stunOnlyIce
         ? ICE_SERVERS : () => fetchIceServers({ fetch: (...args) => globalThis.fetch(...args), origin: '/api' }, ICE_SERVERS),
       rng: mathRng, ballStyleCount: BALL_STYLES.length, now: () => performance.now(),
-      // Tests start their own signaling server on another port; a page link must never redirect the signaling.
-      signalUrl: (new URLSearchParams(location.search).get('wbdebug') === '1' && new URLSearchParams(location.search).get('wbsignal')) || signalUrlFor(location),
-      build: () => buildOverride ?? BUILD_ID, replay: deps.replay,
+      signalUrl: debug.signalUrl || signalUrlFor(location),
+      build: debug.build, replay: deps.replay,
       openMatch: () => {
-        if (netFixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
-        if (netFixture === 'set-break') {
+        const fixture = debug.fixture();
+        if (fixture === 'flight') { S.match.phase = 'play'; Object.assign(S.match.ball, { x: 350, y: 100, vx: 2, vy: -2 }); }
+        if (fixture === 'set-break') {
           S.match.phase = 'play'; S.match.score = [G.effTarget(app) - 1, 0];
           Object.assign(S.match.ball, { x: 500, y: 599, vx: 0, vy: 5 });
         }
@@ -252,16 +245,17 @@ export function wire(): Wired {
     return { endPause: () => svc().endPause(), host: r => svc().host(r), join: (c, v) => { const viaLink = v || offeredRoom === c; offeredRoom = null; svc().join(c, viaLink); }, quick: () => svc().quick(), start: () => svc().start(), rematch: () => svc().rematch(), playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => svc().leave() };
   }
 
-  let updateSettingsUi = (): void => {};
-  let menuBrand: ReturnType<typeof createMenuBrand> | undefined;
-  let replayLinks: ReturnType<typeof bindReplayLinks> | undefined;
+  // Von onShow gelesen, aber erst später gebaut: ein zu früher Zugriff wirft, statt still nichts zu tun.
+  const updateSettingsUiSlot = late<() => void>('settings UI'), updateSettingsUi = updateSettingsUiSlot.ref;
+  const menuBrandSlot = late<ReturnType<typeof createMenuBrand>>('menu brand'), menuBrand = menuBrandSlot.ref;
+  const replayLinksSlot = late<ReturnType<typeof bindReplayLinks>>('replay links'), replayLinks = replayLinksSlot.ref;
   const router = new ScreenRouter();
   router.onShow = id => {
     if (navigationSlot.bound && id === 'm-step1' && !S.profile) { menu.openMenu('start'); return; }
-    if (!navigation.applying) replayLinks?.cancel();
+    if (!navigation.applying) replayLinks.cancel();
     if (id !== 'm-replay-viewer' && S.replayPlayer) { S.replayPlayer.dispose(); S.replayPlayer = null; }
     if (id === 'm-step2') assignSkins(app, profileAt);
-    menuBrand?.show(id);
+    menuBrand.show(id);
     cameraForScreen(S.camera, id);
     updateSettingsUi();
     menu.syncButton();   // the X names what it does on the screen now visible
@@ -353,7 +347,7 @@ export function wire(): Wired {
   // Menü-Screens einhängen (DOM-Reihenfolge wie im alten index.html: vor #cardwrap)
   const mainMenu = mountMainMenu(menuEl, uiCtx);
   if (window.__wbDebug) window.__wbDebug.addNews = entry => { (NEWS as NewsEntry[]).push(entry); mainMenu.render(); };
-  menuBrand = createMenuBrand($('m-brand'), menuEl);
+  menuBrandSlot.bind(createMenuBrand($('m-brand'), menuEl));
   const modeSelect = mountModeSelect(menuEl, uiCtx);
   const matchSetup = mountMatchSetup(menuEl, uiCtx);
   const onlineLobby = mountOnlineLobby(menuEl, uiCtx);
@@ -451,7 +445,7 @@ export function wire(): Wired {
     onlineStatus, tournament: tournamentOverlay, onlinePause, controls: appControls, pauseGame,
     releaseInputs: () => { releasePointerLock(); inputApi.resetAll(); },
   });
-  updateSettingsUi = settingsUi.update;
+  updateSettingsUiSlot.bind(settingsUi.update);
   updateSettingsUi();
   const frame = createFrame({
     seasons, reducedMotion,
@@ -504,7 +498,7 @@ export function wire(): Wired {
   function resumeDestination(): boolean {
     if (!pendingDestination) return false;
     if (!S.profile) {
-      if (replayLinks?.()) { pendingDestination = null; return true; }
+      if (replayLinks()) { pendingDestination = null; return true; }
       menu.openMenu('start'); session.announce(); return true;
     }
     const pending = pendingDestination;
@@ -528,7 +522,7 @@ export function wire(): Wired {
     url.href = location.href;
     if ((links.login || links.deletion) && accountService.view.enabled) {
       confirmLeave.cancel(); pendingSharedReplay = null;
-      replayLinks?.cancel(); replayLinks?.capture(); url.href = location.href;
+      replayLinks.cancel(); replayLinks.capture(); url.href = location.href;
       // Retain only the sanitized destination; credentials remain inside AccountService.
       const next = new URL(url);
       // A hash-only email link retains the current connection's room query.
@@ -547,7 +541,7 @@ export function wire(): Wired {
       if (router.visible() === 'm-profile') profileScreen.reopen('account'); else profileScreen.show('step1', 'account');
       return false;
     }
-    if ((source === 'initial' && replayLinks?.()) || replayLinks?.intake()) { confirmLeave.cancel(); return false; }
+    if ((source === 'initial' && replayLinks()) || replayLinks.intake()) { confirmLeave.cancel(); return false; }
     if (pendingSharedReplay && url.hash === '#/replays/view') return true;
     if (url.hash === '#/admin' && !roomFromSearch(url.search) && !accountReady && accountService.view.enabled) {
       pendingAdmin = url.href; return false;
@@ -557,7 +551,7 @@ export function wire(): Wired {
     return true;
   }
   function applyDestination(url: URL, intakeSource: NavigationSource): void {
-    replayLinks?.cancel(true);
+    replayLinks.cancel(true);
     if (pendingSharedReplay && url.hash === '#/replays/view') {
       const doc = pendingSharedReplay; pendingSharedReplay = null;
       offeredRoom = null; pendingDestination = null; onlineService?.leave();
@@ -632,7 +626,7 @@ export function wire(): Wired {
   $('ol-code').addEventListener('input', () => { offeredRoom = null; });
   $('ob-go').addEventListener('click', () => { if (S.profile) resumeDestination(); });
 
-  replayLinks = bindReplayLinks({
+  replayLinksSlot.bind(bindReplayLinks({
     page: location, history, openShared: token => replayService.openShared(token),
     prepare: () => { const destination = new URL(location.href); destination.hash = '/replays/view'; if (routes.requiresLeave(destination)) pauseGame('menu'); },
     open: doc => {
@@ -648,7 +642,7 @@ export function wire(): Wired {
       else menu.openMenu('start');
     } },
     notify: key => toast(t(key)),
-  });
+  }));
   const openRoomLink = (): void => { navigation.start(); };
   const startAccount = async (): Promise<void> => {
     if (accountService.view.pendingConfirmation || accountService.view.pendingDeletion) await accountCloud?.hold();
