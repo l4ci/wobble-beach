@@ -1,5 +1,6 @@
+import type { ToolbarScreenId } from '../config/screens';
 /** Ephemeral presentation origins; never persisted or used as game commands. */
-export type SettingsOriginScreen = 'm-step1' | 'm-sub' | 'm-step2' | 'm-tour' | 'm-online' | 'm-online-status';
+export type SettingsOriginScreen = ToolbarScreenId;
 
 interface SettingsIdentity { profileIdentity: object | null }
 interface SettingsMatchIdentity extends SettingsIdentity {

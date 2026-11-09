@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SCREEN_IDS, isScreenId, screenMeta, screensWhere, type ScreenId, type ToolbarScreenId } from '../../../src/config/screens';
+import { SCREEN_IDS, isScreenId, screenMeta, screensWhere, type ScreenId } from '../../../src/config/screens';
 import type { SettingsOriginScreen } from '../../../src/ui/settings-return';
 import { backStep } from '../../../src/ui/menu-nav';
 
@@ -23,8 +23,6 @@ describe('screen registry', () => {
   });
   it('keeps the settings origin type in step with the toolbar flag', () => {
     const origins: SettingsOriginScreen[] = ['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status'];
-    const same: [SettingsOriginScreen] extends [ToolbarScreenId] ? ([ToolbarScreenId] extends [SettingsOriginScreen] ? true : false) : false = true;
-    expect(same).toBe(true);
     expect(screensWhere('toolbar')).toEqual(origins);
   });
   it('derives the old lookup tables unchanged', () => {
