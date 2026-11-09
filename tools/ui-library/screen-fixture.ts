@@ -1,4 +1,5 @@
-import type { AccountUi, UiContext } from '../../src/ui/context';
+import type { AccountUi } from '../../src/ui/contracts/account';
+import type { UiContext } from '../../src/ui/context';
 import type { GameMode } from '../../src/config/rules';
 import type { Device, Profile, ProfileStats } from '../../src/config/types';
 import type { ColorName } from '../../src/data/colors';

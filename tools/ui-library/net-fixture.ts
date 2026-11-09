@@ -1,4 +1,7 @@
-import type { AccountSaveCandidate, AccountSaveSnapshot, AccountSaveView, AccountView, AdminView, OnlineView, UiContext } from '../../src/ui/context';
+import type { AccountSaveCandidate, AccountSaveSnapshot, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
+import type { AdminView } from '../../src/ui/contracts/admin';
+import type { OnlineView } from '../../src/config/online-view';
+import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminStats } from '../../packages/shared/admin';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';

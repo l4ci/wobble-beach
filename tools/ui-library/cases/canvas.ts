@@ -134,7 +134,7 @@ const DAYTIME_IDS: readonly Daytime[] = ['dawn', 'noon', 'afternoon', 'dusk', 'n
 export const canvasDaytimes: LibraryCase = {
   id: 'canvas-daytimes', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every daytime backdrop', group: 'Canvas',
   description: 'The six time-of-day backdrops (sky, sun or moon, stars, shadow vector, sea) drawn by the real drawBackground() with the matching daytimeLook(), one per daytime on a white sheet.',
-  sources: [{ file: 'src/data/daytime.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
+  sources: [{ file: 'src/config/sky.ts', symbol: 'Daytime / DAYTIMES' }, { file: 'src/render/daytime.ts', symbol: 'daytimeLook' }, { file: 'src/render/background.ts', symbol: 'drawBackground' }],
   owners: ['backdrop'], states: [...DAYTIME_IDS], obligations: ['Which daytime a set gets is a weighted random pick (pickDaytime) and is covered by unit tests.'],
   capabilities: 'Real background renderer with seeded decor; no clouds, gimmicks or motion.',
   expectations: DAYTIME_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-daytime="${id}"][data-drawn="true"]` })),
@@ -154,7 +154,7 @@ const SEASON_IDS: readonly SeasonId[] = ['newYear', 'valentine', 'stPatrick', 'e
 export const canvasSeasons: LibraryCase = {
   id: 'canvas-seasons', presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · every festive season decoration', group: 'Canvas',
   description: 'Each season swaps one ambient gimmick for a festive one (fireworks, heart birds, rainbow, bunny, fireflies, pumpkins, Santa, snowman). The real spawnGimmick() picks it with the season active, and the real background renderer draws it, one per season on a white sheet.',
-  sources: [{ file: 'src/data/seasons.ts', symbol: 'SeasonId / activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
+  sources: [{ file: 'src/config/sky.ts', symbol: 'SeasonId / SEASON_IDS' }, { file: 'src/data/seasons.ts', symbol: 'activeSeasons' }, { file: 'src/fx/gimmicks.ts', symbol: 'SEASON_SWAP / spawnGimmick' }, { file: 'src/render/gimmicks.ts', symbol: 'drawSkyGimmicks / drawSeaGimmicks' }],
   owners: ['backdrop'], states: [...SEASON_IDS], obligations: ['The calendar windows that activate each season (activeSeasons) are covered by unit tests; the app clock is not used here.'],
   capabilities: 'Real gimmick spawner and renderer with seeded randomness; the gimmick is placed mid-screen and not animated.',
   expectations: SEASON_IDS.map((id): StateExpectation => ({ state: id, selector: `canvas[data-season="${id}"][data-drawn="true"][data-gimmick]` })),
