@@ -13,7 +13,7 @@ import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/ach
 import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
 import { buy, buyStatus } from '../profile/shop';
-import { itemLabel } from '../ui/screens/shop';
+import { itemLabel } from '../ui/screens/inventory';
 import { afkAward, applyAward, gameAwards, tournamentAwards, type GameAwardView } from '../profile/economy';
 import { normProfile as decodeProfile } from '../storage/profile-codec';
 import { visibleFeatures } from '../profile/features';

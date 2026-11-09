@@ -69,7 +69,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const actions = ctx.actions as Mutable<typeof ctx.actions>;
   const event = (name: string) => (...args: unknown[]): void => emit(name, args.length > 1 ? args : args[0]);
   Object.assign(actions, {
-    showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'), openShop: event('shop.open'),
+    showProfile: event('profile.show'), openCredits: event('credits.open'), openReplays: event('replays.open'),
     openInventory: event('inventory.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
     applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
     resumeGame: event('match.resume'), toMainMenu: event('match.toMainMenu'), showTournament: event('tournament.show'), secret: event('secret'),
@@ -94,7 +94,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     get: (_target, key) => typeof key === 'symbol' || key === 'then' ? undefined : (..._args: unknown[]) => { emit(`screens.${name}.${key}`); return undefined; },
   });
   const screens = ctx.screens as Mutable<typeof ctx.screens>;
-  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'shop', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) {
+  for (const name of ['onboarding', 'mainMenu', 'matchSetup', 'tournamentSetup', 'gameOver', 'modeSelect', 'onlineLobby', 'onlineStatus'] as const) {
     (screens as unknown as Record<string, unknown>)[name] = handle(name);
   }
   if (options.phone) {

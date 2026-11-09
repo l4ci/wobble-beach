@@ -48,7 +48,6 @@ const HTML = `<div id="m-brand" hidden>
     <div class="dock fly d2">
       <button id="m-admin1" hidden data-i18n-title="admin.title" data-i18n-aria-label="admin.title"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--o)" d="M4 12h4v8H4zM10 4h4v16h-4zM16 8h4v12h-4z"/><path d="M4 20V12h4v8M10 20V4h4v16M16 20V8h4v12"/></svg></button>
       <button id="m-inv1" data-i18n-aria-label="menu.main.inventory"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/></svg></button>
-      <button id="m-shop1" hidden data-i18n-title="menu.main.shop" data-i18n-aria-label="menu.main.shop"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:#2ecc71" d="M5 7h14l1 14H4z"/><path d="M5 7h14l1 14H4zM8 9V6a4 4 0 0 1 8 0v3"/><path d="m9 14 2 2 4-4"/></svg></button>
       <button id="m-replays1" data-i18n-title="menu.main.replays" data-i18n-aria-label="menu.main.replays"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="3" y="3" width="18" height="18" rx="3"/><path d="m10 8 6 4-6 4zM3 7h4M3 12h4M3 17h4M17 7h4M17 12h4M17 17h4"/></svg></button>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
     </div>
@@ -64,7 +63,7 @@ export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary:
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'openShop' | 'showProfile' | 'showStats'>;
+  actions: Pick<UiActions, 'openCredits' | 'openInventory' | 'openNews' | 'openReplays' | 'showProfile' | 'showStats'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase'>;
   screens: Pick<ScreenRegistry, 'modeSelect'>;
   session: Pick<SessionView, 'newsRead' | 'profile'>;
@@ -119,7 +118,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (b.dataset.quick === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return; } }
     const card = document.querySelector<HTMLElement>(`.modebtn[data-mode="${b.dataset.quick}"]`); if (card) card.click();
   }));
-  $('m-shop1').addEventListener('click', () => ctx.actions.openShop());
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
   $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-profile1').addEventListener('click', () => ctx.actions.showProfile('step1'));

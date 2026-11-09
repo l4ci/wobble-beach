@@ -27,7 +27,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/profile` | Profile editor |
 | `#/profile/stats` | Profile statistics |
 | `#/profile/achievements` | Achievements when enabled |
-| `#/inventory` | Inventory when enabled and a profile exists |
+| `#/wardrobe` (alias `#/inventory`) | Wardrobe with the gold balance and buy bar, when enabled and a profile exists; the alias is rewritten to `#/wardrobe` |
 | `#/credits` | Credits |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/replays` | Replay library when enabled |
@@ -39,7 +39,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/match/bot`, `#/match/bots`, `#/match/local`, `#/match/tournament`, `#/match/online` | Current in-memory match; an expired identity or fresh load opens its setup/lobby |
 | Match fragment plus `/pause` | Current paused match; never resumes it on traversal |
 
-Unsupported or unavailable destinations, including the hidden `#/shop`, replace
+Unsupported or unavailable destinations, including the removed `#/shop`, replace
 with the main menu and an explanation. Onboarding retains a requested destination
 and continues once after profile creation. Replays, profiles, scores, settings
 drafts and match data are not serialized into routes.

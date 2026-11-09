@@ -25,7 +25,7 @@ vi.mock('../../../src/app/host', async () => {
 });
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/screens/profile', () => ({ updateProfileButton: vi.fn() }));
-vi.mock('../../../src/ui/screens/shop', () => ({ itemLabel: (id: string) => id }));
+vi.mock('../../../src/ui/screens/inventory', () => ({ itemLabel: (id: string) => id }));
 vi.mock('../../../src/ui/context', () => ({ hasFine: true, hasCoarse: true, hasTilt: true, hasGamepadApi: true }));
 vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof import('../../../src/game/skins')>()), assignMenuSkins: vi.fn() }));
 
@@ -671,7 +671,7 @@ describe('273 ball equipment authority', () => {
   it('shows purchase and failure feedback from inventory when Shop is hidden', () => {
     const p = create(); S.stats[p.id].gold = 125;
     vi.mocked(toast).mockClear();
-    vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), shop: false, inventory: true });
+    vi.spyOn(features, 'visibleFeatures').mockReturnValue({ ...features.visibleFeatures(S), inventory: true });
     expect(buyItem('ball:white')).toBe(true);
     expect(buyItem('ball:white')).toBe(false);
     expect(buyItem('ball:donut')).toBe(false);

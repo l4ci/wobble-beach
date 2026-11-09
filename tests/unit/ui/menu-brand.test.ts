@@ -17,6 +17,6 @@ describe('brandAfterShow: Logo hinter Karten, die vom Hauptmenü geöffnet werde
     for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings'] as const) expect(brandAfterShow(false, id)).toEqual(hidden);
   });
   it('alle anderen Ansichten verbergen es, auch vom Hauptmenü aus', () => {
-    for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-shop', 'm-credits', 'm-admin'] as const) expect(brandAfterShow(true, id)).toEqual(hidden);
+    for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-credits', 'm-admin'] as const) expect(brandAfterShow(true, id)).toEqual(hidden);
   });
 });

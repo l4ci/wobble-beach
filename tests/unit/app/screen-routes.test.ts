@@ -60,7 +60,7 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), notice: vi.fn(), accountEnabled: () => true,
+    render: vi.fn(), replayScreen: vi.fn(), openInventory: () => { visible = 'm-inventory'; }, notice: vi.fn(), accountEnabled: () => true,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
   return { app, routes, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
 }
@@ -98,6 +98,15 @@ describe('stats screen routes', () => {
   });
 });
 
+describe('wardrobe routes (#612)', () => {
+  it.each(['/wardrobe', '/inventory'])('opens %s on the wardrobe and reports /wardrobe', path => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-inventory');
+    expect(f.routes.route()).toBe('/wardrobe');
+  });
+});
+
 describe('account tab routes', () => {
   it.each(['/account', '/profile/account'])('opens %s on the Konto tab of the profile', path => {
     const f = routeFixture();
@@ -131,7 +140,7 @@ describe('parentRoute: structural Back target (#607)', () => {
   it.each([
     ['/play', ''], ['/play/bot', '/play'], ['/play/local', '/play'], ['/play/bots', '/play'],
     ['/play/tournament', '/play'], ['/play/online', '/play'], ['/play/online/status', '/play/online'],
-    ['/inventory', ''], ['/replays', ''], ['/replays/view', '/replays'], ['/admin', ''], ['/news/abc', ''],
+    ['/wardrobe', ''], ['/inventory', ''], ['/replays', ''], ['/replays/view', '/replays'], ['/admin', ''], ['/news/abc', ''],
   ])('%s → %j', (route, parent) => expect(parentRoute(route)).toBe(parent));
   it('stats returns to its opener, home for a deep link', () => {
     expect(parentRoute('/profile/stats', 'profile')).toBe('/profile');

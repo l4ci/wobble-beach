@@ -17,7 +17,7 @@ const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : [
 /** Fixed parents of the structural routes (design note #453 §1). Home is ''. */
 const PARENTS: Readonly<Record<string, string>> = {
   '/play': '', '/play/tournament': '/play', '/play/online': '/play', '/play/online/status': '/play/online',
-  '/inventory': '', '/replays': '', '/replays/view': '/replays', '/admin': '', '/credits': '',
+  '/wardrobe': '', '/inventory': '', '/replays': '', '/replays/view': '/replays', '/admin': '', '/credits': '',
 };
 
 /**
@@ -69,6 +69,8 @@ export function createScreenRoutes(d: RouteDeps) {
   const playerPath = (path: string) => path.startsWith('/profile') || path === '/account';
   /** The editors of the Settings transaction over a paused match: Settings and the profile with its Konto tab. */
   const editorPath = (path: string) => path === '/settings' || path === '/account' || path === '/profile' || path === '/profile/account';
+  /** `/inventory` is the old address of the wardrobe; `route()` writes `/wardrobe`. */
+  const wardrobePath = (path: string) => path === '/wardrobe' || path === '/inventory';
   function route(): string {
     if (d.menu.menuOpen()) {
       const id = d.router.visible();
@@ -93,7 +95,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (previous === 'm-replay-viewer' && path !== '/replays/view') d.closeReplay();
     if (previous === 'm-stats' && !playerPath(path)) d.stats.leave();
     if ((previous === 'm-profile' || previous === 'm-stats') && !playerPath(path)) d.profile.leave();
-    if (previous === 'm-inventory' && path !== '/inventory') d.clearInventory();
+    if (previous === 'm-inventory' && !wardrobePath(path)) d.clearInventory();
     if ((previous === 'm-settings' || previous === 'm-profile') && !editorPath(path)) {
       const target = d.settings.target();
       if (target) {
@@ -144,7 +146,7 @@ export function createScreenRoutes(d: RouteDeps) {
       else d.stats.show(previous === 'm-profile' ? 'profile' : 'menu', tab);
       return;
     }
-    if (path === '/inventory' && visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); return; }
+    if (wardrobePath(path) && visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); return; }
     if (path === '/replays' || path === '/replays/view') {
       if (!visibleFeatures(s).replays) { unavailable(); return; }
       if (path === '/replays/view' && s.replayPlayer) { show('m-replay-viewer'); return; }

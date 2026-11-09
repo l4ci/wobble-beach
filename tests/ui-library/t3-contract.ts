@@ -5,12 +5,11 @@
  * the live registries so a new colour/item/ball/country/achievement cannot be omitted.
  */
 export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
-  'home-guest': ['profile-guest', 'inventory-locked', 'shop-hidden', 'admin-hidden', 'account-hidden'],
+  'home-guest': ['profile-guest', 'inventory-locked', 'admin-hidden', 'account-hidden'],
   'home-profile': ['profile-active', 'inventory-unlocked'],
   // features.ts: Purist hides inventory, replays and achievements docks and suppresses the account nudge
   'home-purist': ['purist-dock-reduced', 'account-nudge-suppressed'],
   'home-two-player-locked': ['quick-2p-locked'],
-  // #m-shop1 stays `hidden` in every state (main-menu.ts, #243); the m-shop screen itself is catalogued as shop-hidden
   'home-admin': ['admin-visible'],
   'home-account-signed-out': ['account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed'],
   'home-account-signed-in': ['account-signed-in'],
@@ -41,7 +40,6 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'wardrobe-preview-purchase': ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
   'wardrobe-colors': ['free:Orange', 'price:Pink', 'price:Gold'],
   'wardrobe-categories': ['ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'],
-  'shop-hidden': ['shop'],
 };
 /** Registry case id -> the live registry whose every member must be a declared state of that case. */
 export const REGISTRY_CASES = ['registry-colors', 'registry-balls', 'registry-items', 'registry-countries', 'registry-achievements', 'registry-devices'] as const;

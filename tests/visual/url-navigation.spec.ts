@@ -113,7 +113,7 @@ const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
   ['/profile', 'm-profile'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
-  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
+  ['/wardrobe', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
 ] as const;
 
 test('URL navigation stable destinations: direct, reload, guarded fallbacks and history @desktop', async ({ page }) => {
@@ -125,6 +125,10 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await page.reload();
     await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
   }
+  // `/inventory` is the old address of the wardrobe: it opens it and the address becomes `/wardrobe`.
+  await page.goto('/dist/de/#/inventory');
+  await expect(page.locator('#m-inventory')).toHaveJSProperty('hidden', false);
+  await expect(page).toHaveURL(/#\/wardrobe$/);
   for (const route of ['/shop', '/unknown', '/admin', '/onboarding']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
