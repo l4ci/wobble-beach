@@ -270,7 +270,7 @@ const gameOverAwards: LibraryCase = {
   expectations: [
     { state: 'one-award', selector: '#gameover.hasawards:not(.twoawards) .award .xpbar', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true)] })() },
     { state: 'two-awards', selector: '#gameover.twoawards .award:nth-child(2)', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true), await awardView('Bo', 100, false)] })() },
-    { state: 'streak', selector: '.award .streak .streakm', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true, 3), await awardView('Bo', 100, false)] })() },
+    { state: 'streak', selector: '.award .awline.streak', act: async () => setGameOver({ awards: [await awardView('Ada', 100, true, 3), await awardView('Bo', 100, false)] })() },
     { state: 'level-up', selector: '.award .lvnum .old', act: async () => {
       const { thresholdFor } = await import('../../../src/profile/economy');
       setGameOver({ awards: [await awardView('Ada', thresholdFor(3) - 5, true), null] })();
