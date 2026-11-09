@@ -147,7 +147,6 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest'], ['home-guest']),
   ...['bot', 'tournament', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
   at(`${U}main-menu.ts`, 'control:button[data-quick=2p]', 'quick start', ['profile-guest', 'quick-2p-locked'], ['home-guest', 'home-two-player-locked']),
-  at(`${U}main-menu.ts`, 'control:button#m-credits1', 'text link button', ['profile-guest'], ['home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-admin1', 'dock icon', ['admin-hidden', 'admin-visible'], ['home-guest', 'home-admin']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
