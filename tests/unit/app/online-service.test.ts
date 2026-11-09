@@ -7,6 +7,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/net/webrtc';
 import type { NetMsg } from '../../../src/net/protocol';
 import { onlineMatch } from '../../../src/game/online-match';
+import { onlineSky } from '../../../src/game/session';
 import { onlineMatchLog } from '../../../src/game/online-log';
 import { fakeLink as fakeChannelLink, handChannel } from '../net/fake-channel';
 import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
@@ -57,7 +58,7 @@ async function liveGuest() {
   const link = fakeLink();
   t.attempts[0]!.resolve(link);
   await flush();
-  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
+  link.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'dusk', seasons: ['winter'],  cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
   await flush();
   link.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
   await flush();
@@ -235,6 +236,16 @@ describe('222 terminal result reconnect', () => {
     svc.rematch();
     expect(o.conn.rematch.mine).toBe(false);
     svc.leave();
+  });
+});
+
+describe('the host\'s sky', () => {
+  it('shows the host\'s daytime and seasons to the guest during the match and releases them when it ends', async () => {
+    const { app, svc } = await liveGuest();
+    expect(app.session.daytime).toBe('dusk');
+    expect(onlineSky(app.session)).toEqual({ daytime: 'dusk', seasons: ['winter'] });
+    svc.leave();
+    expect(onlineSky(app.session)).toBeNull();
   });
 });
 
@@ -517,7 +528,7 @@ describe('quick match', () => {
 });
 
 describe('exportLog (AC-6)', () => {
-  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, delay: 3, maxPredictionTicks: 8, cosmetics: [{ ball: 'ball:earth', name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'DE', level: null }, { ball: 'ball:swirl', name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'FR', level: null }] as [Cosmetics, Cosmetics] };
+  const hs = { rules: { mode: 'online' as const, turbo: true, setsMode: 3 as const, custom: { ...CUSTOM_DEFAULT } }, seed: 4242, daytime: 'noon' as const, seasons: [] as [], delay: 3, maxPredictionTicks: 8, cosmetics: [{ ball: 'ball:earth', name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, country: 'DE', level: null }, { ball: 'ball:swirl', name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, country: 'FR', level: null }] as [Cosmetics, Cosmetics] };
   it('hands one parsable JSON file named after the seed and the side to download', () => {
     const files: Array<[string, string]> = [];
     const { app, svc } = setup((name, text) => { files.push([name, text]); });
@@ -840,7 +851,7 @@ describe('a premature start (issue 205 bounce 2)', () => {
     t.attempts[0]!.resolve(link);
     await flush();
     const ch = link.channel as ReturnType<typeof handChannel>;
-    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
+    ch.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'noon', seasons: [],  cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
     await flush();
     ch.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
     await flush();
@@ -892,7 +903,7 @@ describe('invite achievement wiring', () => {
     const link = fakeLink();
     t.attempts[0]!.resolve(link);
     await flush();
-    link.channel.deliver({ t: 'hello', build: 'b', rules: RULES, seed: 5, cosmetics: COS, invite: 'hostTok' });
+    link.channel.deliver({ t: 'hello', build: 'b', rules: RULES, seed: 5, daytime: 'noon', seasons: [],  cosmetics: COS, invite: 'hostTok' });
     await flush();
     return link.channel.sent.find(m => m.t === 'welcome');
   }

@@ -1,4 +1,6 @@
 import { equippedBall } from '../data/balls';
+import { pickDaytime } from '../data/daytime';
+import type { SeasonId } from '../data/seasons';
 import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, QUICK_ACCEPT_MS, QUICK_ALTERNATIVES_MS, SIGNAL_PATH, ICE_SERVERS, type IceServer } from '../config/net';
@@ -66,6 +68,8 @@ export interface OnlineDeps {
   now(): number;
   /** The one non-simulation random source: seeds, a random ball. */
   rng: Rng;
+  /** The seasons this device shows now; as host they go to the guest in `hello`. Default: none. */
+  seasons?(): readonly SeasonId[];
   ballStyleCount: number;
   /** Same optional device recorder destination as local matches. */
   replay?: SessionDeps['replay'];
@@ -413,7 +417,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     link = l; watch(g, l);
     if (searching) l.channel.onMessage(m => { if (g === gen && l === link && m.t === 'accept') { peerAccepted = true; tryStart(g); } });
     c.phase = 'connecting'; d.changed();
-    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), cosmetics: own(), now: d.now, invite: inviteOffer() });
+    const host = hostHandshake({ channel: l.channel, build: d.build(), rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
     hs = host;
     const result = await host.result;
     if (g !== gen) return;
@@ -570,7 +574,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The rematch handshake on a link that is up. */
   function askRematch(g: number, l: PeerLink): void {
     if (c.role === 'host') {
-      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), cosmetics: own(), now: d.now, invite: inviteOffer() });
+      const host = hostHandshake({ channel: l.channel, build: d.build(), rules: o.rules, seed: newSeed(), daytime: pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: inviteOffer() });
       hs = host;
       // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
       void host.result.then(result => {

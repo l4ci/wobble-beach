@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_BUDGET_MS, RECONNECT_MS } from '../../../src/config/net';
 import { isPaused, onlineMatch } from '../../../src/game/online-match';
-import type { TickDeps } from '../../../src/game/session';
+import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics } from '../../../src/net/protocol';
@@ -12,7 +12,7 @@ import { handChannel } from '../net/fake-channel';
 /** Boundary of the OnlineMatch module: channel messages and a clock go in, `view()` and events come out. */
 const RULES: RuleInputs = { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } };
 const cos = (name: string, color: string): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
-const HS: HandshakeResult = { rules: RULES, seed: 4242, maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
+const HS: HandshakeResult = { rules: RULES, seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Blau')] };
 
 function host() {
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
@@ -45,6 +45,32 @@ describe('OnlineMatch', () => {
     expect(m.view().cosmetics.map(c => c.name)).toEqual(['Hanna', 'Gus']);
   });
 
+  it('shows the host\'s sky while the match runs and gives the local sky back at every end', () => {
+    const sky = { ...HS, daytime: 'dusk' as const, seasons: ['winter' as const] };
+    const start = () => {
+      const app = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+      app.session.daytime = 'noon';
+      onlineMatch(app).start({ result: sky, side: 1, channel: handChannel(), build: 'b' });
+      return app;
+    };
+    const app = start();
+    expect(app.session.daytime).toBe('dusk');
+    expect(onlineSky(app.session)).toEqual({ daytime: 'dusk', seasons: ['winter'] });
+    pickSetDaytime(app, seededRng(3));   // the next set keeps the host's sky
+    expect(app.session.daytime).toBe('dusk');
+    app.session.online.phase = 'ended'; app.session.online.endReason = 'over';   // a settled game over
+    expect(onlineSky(app.session)).toBeNull();
+    const left = start();
+    onlineMatch(left).leave();
+    expect(onlineSky(left.session)).toBeNull();
+    expect(left.session.daytime).toBe('noon');
+    const dropped = start();
+    dropped.session.online.phase = 'ended'; dropped.session.online.endReason = 'disconnected';
+    expect(onlineSky(dropped.session)).toBeNull();
+    app.session.mode = 'bot';
+    app.session.online.phase = 'playing';
+    expect(onlineSky(app.session)).toBeNull();   // not the online mode: no sky of the host
+  });
   it('is the same object per app, and its view is the live state', () => {
     const { app, m } = host();
     expect(onlineMatch(app)).toBe(m);

@@ -22,6 +22,8 @@ import { normProfile } from '../../../src/storage/profile-codec';
 import { applyColors } from '../../../src/game/session';
 import type { ScreenId } from '../../../src/config/screens';
 
+import { queueDraw } from '../fx/scenery-helpers';
+
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('reads live injected seasons for cosmetic spawns without changing the match RNG', () => {
@@ -36,11 +38,11 @@ it('reads live injected seasons for cosmetic spawns without changing the match R
       input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
       sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
     });
-    s.fxState.nextGimmick = 0; frame.step();
+    queueDraw(s.fxState, 'castle'); frame.step();
     expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['castle']);
     s.fxState.gimmicks.length = 0;
     if (seasonal) seasons = ['halloween'];
-    s.fxState.nextGimmick = 0; frame.step();
+    queueDraw(s.fxState, 'castle'); frame.step();
     expect(s.fxState.gimmicks.map(g => g.type)).toEqual([seasonal ? 'pumpkins' : 'castle']);
     return { rng: rng.state(), match: s.match };
   };
@@ -48,22 +50,22 @@ it('reads live injected seasons for cosmetic spawns without changing the match R
 });
 
 it.each([
-  ['newYear', false, 5, 'fireworks', 'rocket'],
-  ['midsummer', true, 0, 'fireflies', 'bats'],
-] as const)('passes reduced-motion preferences into %s selection', (season: SeasonId, night, index, ordinary, reduced) => {
+  ['newYear', false, 'rocket', 'fireworks', 'rocket'],
+  ['midsummer', true, 'gulls', 'fireflies', 'bats'],
+] as const)('passes reduced-motion preferences into %s selection', (season: SeasonId, night, drawn, ordinary, reduced) => {
   const app = createAppState({ rng: seededRng(8), ballStyleCount: 1 });
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = night ? 'night' : 'noon';
   s.fx.gimmicks = true; s.fx.sea = true;
   let reduce = false;
-  const frame = createFrame({ app, fxRng: { next: () => (index + 0.5) / 21 }, seasons: () => [season], reducedMotion: () => reduce,
+  const frame = createFrame({ app, seasons: () => [season], reducedMotion: () => reduce,
     ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
   for (const [preference, expected] of [[false, ordinary], [true, reduced]] as const) {
     reduce = preference; s.fxState.gimmicks.length = 0;
-    s.fxState.nextGimmick = 0; frame.step();
+    queueDraw(s.fxState, drawn); frame.step();
     expect(s.fxState.gimmicks.map(g => g.type)).toEqual([expected]);
   }
 });
@@ -73,15 +75,14 @@ it('uses the effective daytime for subsequent automatic decorations without rese
   const s = app.session;
   s.match.phase = 'paused'; s.daytime = 'night'; s.daytimePin = 'night'; s.purist = true;
   s.fx.gimmicks = true; s.fx.sea = true;
-  const fxRng = { next: () => 0 }; // explicit fixture source: gulls by day, bats at night
-  const frame = createFrame({ app, fxRng, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+  const frame = createFrame({ app, ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   });
-  s.fxState.nextGimmick = 0; frame.step();
+  queueDraw(s.fxState, 'gulls', { second: true }); frame.step();   // gulls by day, bats at night
   expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls']);
   const gulls = s.fxState.gimmicks[0];
-  s.purist = false; s.fxState.nextGimmick = 0; frame.step();
+  s.purist = false; queueDraw(s.fxState, 'gulls', { second: true }); frame.step();
   expect(s.fxState.gimmicks.map(g => g.type)).toEqual(['gulls', 'bats']);
   expect(s.fxState.gimmicks[0]).toBe(gulls);
   s.purist = true; frame.step();
@@ -173,7 +174,7 @@ it('draws the online preview world and the confirmed score through the real rend
   vi.stubGlobal('Path2D', class { ellipse() {} });
   const app = createAppState({ rng: seededRng(1), ballStyleCount: 1 });
   const channel = handChannel();
-  onlineMatch(app).start({ side: 0, channel, build: 'test', result: {
+  onlineMatch(app).start({ side: 0, channel, build: 'test', result: { daytime: 'noon', seasons: [], 
     seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
     cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null }],
   } });
@@ -222,7 +223,7 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
     s.profile = normProfile({ name: 'Isolation', color: 'Blau' }, () => 'isolation')!;
     s.profiles = [s.profile];
     s.match.phase = 'play'; s.mode = 'bot'; s.fx.gimmicks = true; s.fx.particles = true;
-    s.fxState.nextGimmick = 60;
+    const queued = queueDraw(s.fxState, 'castle', { atTick: 60 });
     s.fxState.gimmicks.push(
       { type: 'castle', x: 150, y: 580, t: 0, dir: 1, done: false, fall: 0 },
       { type: 'rocket', x: 200, y: 200, t: 0, dir: 1, done: false, v: 0, vy: 0, trail: [] },
@@ -260,9 +261,8 @@ it('keeps simulation and rewards identical after decor cleanup, later spawns and
     const checkpoints: unknown[] = [];
     let crossedSpawn = false;
     for (let tick = 0; tick < 1900; tick++) {
-      const before = s.fxState.nextGimmick;
       frame.step();
-      if (tick > 100 && s.fxState.nextGimmick > before) crossedSpawn = true;
+      if (tick > 100 && s.fxState.scenery.next !== queued) crossedSpawn = true;
       if (tick < 60) for (let draw = 0; draw < extraDraws; draw++) frame.draw();
       if (tick % 60 === 0) checkpoints.push({ checksum: checksumMatch(s.match), rng: sim.state() });
     }
@@ -297,7 +297,7 @@ function labelTexts(configure: (app: ReturnType<typeof createAppState>) => void)
   frame.draw();
   return texts;
 }
-const onlineWithMeta = (app: ReturnType<typeof createAppState>) => onlineMatch(app).start({ side: 0, channel: handChannel(), build: 'test', result: {
+const onlineWithMeta = (app: ReturnType<typeof createAppState>) => onlineMatch(app).start({ side: 0, channel: handChannel(), build: 'test', result: { daytime: 'noon', seasons: [], 
   seed: 42, maxPredictionTicks: 8, delay: 2, rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },
   cosmetics: [{ name: 'A', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:earth', country: 'DE', level: 4 }, { name: 'B', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:swirl', country: 'FR', level: 9 }],
 } });

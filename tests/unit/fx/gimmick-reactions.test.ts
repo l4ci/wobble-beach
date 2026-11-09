@@ -10,7 +10,7 @@ describe('direct castle reaction', () => {
     const st = createFxState(), rng = seededRng(17);
     const castle: Gimmick = { type: 'castle', x: 180, y: 575, dir: 1, t: 0, done: false, fall: 0 };
     st.gimmicks.push(castle);
-    st.nextGimmick = 1000;
+    st.scenery.hold = true;
     const env = {
       fx: {
         gimmicks: true,
@@ -45,7 +45,7 @@ it('starts ship sinking once, stops travel and removes it after 150 ticks', () =
   const st = createFxState(), rng = seededRng(9);
   const ship: Gimmick = { type: 'cruise', x: 200, y: 446, dir: 1, t: 10, done: false, v: .25 };
   st.gimmicks.push(ship);
-  st.nextGimmick = 1000;
+  st.scenery.hold = true;
   const horn = vi.spyOn(sfx, 'shipHorn').mockImplementation(() => { }), rngBefore = rng.state();
   const env = {
     fx: {
@@ -100,7 +100,7 @@ it('cuts at the touched curve point once, keeps boat travel separate, and expire
     const st = createFxState(), rng = seededRng(9);
     const kite: Extract<Gimmick, { type: 'kite' }> = { type: 'kite', x: 480, y: 110, dir: 1, t: 20, done: false, v: .6, col: ['red', 'gold'] };
     st.gimmicks.push(kite);
-    st.nextGimmick = 1000;
+    st.scenery.hold = true;
     const env = {
       fx: { gimmicks: true, sea, particles: false, clouds: false, sun: false, shadows: false, fps: false },
       viewY0: 0,
@@ -201,7 +201,7 @@ it('draws cut halves with a gap at the saved cut and leaves the boat on the wate
   const { drawSkyGimmicks, drawKiteBoats } = await import('../../../src/render/gimmicks');
   const st = createFxState(), rng = seededRng(9), kite: Extract<Gimmick, { type: 'kite' }> = { type: 'kite', x: 500, y: 100, dir: 1, t: 0, done: false, v: .6, col: ['red', 'gold'] };
   st.gimmicks.push(kite);
-  st.nextGimmick = 1000;
+  st.scenery.hold = true;
   const c = kiteGeometry(kite, true).string, p = quadraticPoint(c, .5);
   const env = {
     fx: {
@@ -338,7 +338,7 @@ it('retains a frozen cut across sea toggles and removes reactions when gimmicks 
   const { kiteGeometry, quadraticPoint } = await import('../../../src/fx/gimmick-geometry');
   const st = createFxState(), rng = seededRng(1), kite: Extract<Gimmick, { type: 'kite' }> = { type: 'kite', x: 600, y: 100, dir: -1, t: 0, done: false, v: .6, col: ['red', 'gold'] };
   st.gimmicks.push(kite);
-  st.nextGimmick = 1000;
+  st.scenery.hold = true;
   const env = {
     fx: {
       gimmicks: true,

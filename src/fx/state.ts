@@ -1,4 +1,5 @@
 import type { Gimmick } from './gimmicks';
+import type { ScenerySource } from './scenery-plan';
 
 export interface Particle {
   x: number; y: number; vx: number; vy: number; life: number; color: string;
@@ -19,11 +20,12 @@ export interface FxState {
   flagFlapT: [number, number];
   sunFlash: number;
   gimmicks: Gimmick[];
-  nextGimmick: number;
+  /** Cursor into the seeded scenery plan: when the next gimmick enters. */
+  scenery: ScenerySource;
 }
 
 export function createFxState(): FxState {
-  return { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], nextGimmick: 60 * 10 };
+  return { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], scenery: { seed: 1, tick: 0, hold: false, next: null, draws: null } };
 }
 
 /** In-place `arr = arr.filter(pred)`. */
