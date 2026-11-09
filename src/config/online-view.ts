@@ -1,5 +1,9 @@
 import type { RuleInputs } from './rules';
 
+/** Recursively readonly: what a view hands out, so a screen cannot write through a nested field. */
+export type DeepReadonly<T> = T extends (...a: never[]) => unknown ? T
+  : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+
 /** Online view types: one leaf that `ui` and `game` both import (`ui` may not import `game`). */
 
 /** Before the match: `waiting` = host has a room and waits for a guest, `connecting` = link or handshake under way, `found` = both sides know each other. */
@@ -19,9 +23,9 @@ export type OnlineAfkEnd = Readonly<
 export interface OnlineView {
   /** 0 = host. */
   readonly side: number;
-  readonly rules: RuleInputs;
+  readonly rules: DeepReadonly<RuleInputs>;
   /** `[host, guest]`. */
-  readonly cosmetics: readonly [OnlineLook, OnlineLook];
+  readonly cosmetics: DeepReadonly<[OnlineLook, OnlineLook]>;
   /** The match: `idle` (none), `playing`, held by a pause (`paused-local`, `paused-remote`) or a lost link (`reconnecting`), `ended`. */
   readonly phase: 'idle' | 'playing' | 'paused-local' | 'paused-remote' | 'reconnecting' | 'ended';
   /** Why the other side paused (shown while we wait); null when it is not paused. */
