@@ -53,3 +53,15 @@ export class ReplayCloud implements ReplayCloudPort {
   load(id: string): Promise<unknown> { return this.call(ROUTES.accountReplayRead, { id }); }
   async remove(id: string): Promise<void> { await this.call(ROUTES.accountReplayDelete, { id }); }
 }
+
+type CloudDeps = Omit<Deps, 'origin'> & { origin: string | null };
+/** The cloud only exists when the account API has an origin; without one, replays stay local and nothing is attached. */
+export function createReplayCloud(deps: CloudDeps): ReplayCloud | null {
+  return deps.origin === null ? null : new ReplayCloud({ ...deps, origin: deps.origin });
+}
+/** Attaches the replay cloud to the service, if there is one. */
+export function attachReplayCloud(service: { setCloud(cloud: ReplayCloudPort): void }, deps: CloudDeps): ReplayCloud | null {
+  const cloud = createReplayCloud(deps);
+  if (cloud) service.setCloud(cloud);
+  return cloud;
+}

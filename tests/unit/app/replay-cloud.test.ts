@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest';
-import { ReplayCloud } from '../../../src/app/replay-cloud';
+import { describe, expect, it, vi } from 'vitest';
+import { ReplayCloud, attachReplayCloud } from '../../../src/app/replay-cloud';
 it('uses cookie, device and CSRF, accepts 200/204 writes and loads the exact document', async () => {
   const doc = { id: 'a/b' };
   const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(init?.method === 'GET' ? JSON.stringify(_url.endsWith('/a%2Fb') ? doc : { replays: [] }) : null, { status: init?.method === 'GET' ? 200 : 204 }));
@@ -39,4 +39,18 @@ it('includes CSRF on a share with an active account session', async () => {
   cloud.connect({ accountId: 'account', csrfToken: 'csrf' });
   await cloud.share({ id: 'doc' } as never);
   expect(fetch.mock.calls[0][1]).toMatchObject({ credentials: 'same-origin', headers: { 'X-CSRF-Token': 'csrf' } });
+});
+
+describe('attachReplayCloud', () => {
+  it('attaches no cloud without an origin', () => {
+    const setCloud = vi.fn();
+    expect(attachReplayCloud({ setCloud }, { origin: null, fetch: vi.fn(), deviceToken: () => null })).toBeNull();
+    expect(setCloud).not.toHaveBeenCalled();
+  });
+  it('attaches a cloud when the origin is known', () => {
+    const setCloud = vi.fn();
+    const cloud = attachReplayCloud({ setCloud }, { origin: '/api', fetch: vi.fn(), deviceToken: () => null });
+    expect(cloud).toBeInstanceOf(ReplayCloud);
+    expect(setCloud).toHaveBeenCalledWith(cloud);
+  });
 });
