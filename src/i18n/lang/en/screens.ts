@@ -166,7 +166,6 @@ export const enScreens = {
   'screens.inv.state.worn': 'worn',
   'screens.inv.state.owned': 'owned',
   'screens.inv.state.locked': 'locked',
-  'screens.inv.cat.headShape': 'Head shape',
   'screens.inv.cat.hair': 'Hair',
   'screens.inv.cat.head-top': 'Head',
   'screens.inv.cat.eyes': 'Eyes',

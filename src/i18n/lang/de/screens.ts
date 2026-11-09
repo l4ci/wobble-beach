@@ -164,7 +164,6 @@ export const deScreens = {
   'screens.inv.state.worn': 'getragen',
   'screens.inv.state.owned': 'besessen',
   'screens.inv.state.locked': 'gesperrt',
-  'screens.inv.cat.headShape': 'Kopfform',
   'screens.inv.cat.hair': 'Haar',
   'screens.inv.cat.head-top': 'Kopf',
   'screens.inv.cat.eyes': 'Augen',

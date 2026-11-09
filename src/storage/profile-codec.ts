@@ -1,7 +1,7 @@
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, equippedBall, legacyBall } from '../data/balls';
 import { COLORS, FREE_COLORS, type ColorName } from '../data/colors';
 import { countryCode } from '../data/countries';
-import { colorItemId, normInventory, normSkinRef, ownedFromSkin } from '../data/items';
+import { colorItemId, exclusiveHead, normInventory, ownedFromSkin, validSkinRef } from '../data/items';
 import { newProfileStats } from '../profile/model';
 import { defaultSkinRef } from '../config/skin';
 import { normStats } from './stats-codec';
@@ -20,8 +20,8 @@ function normSkin(s: unknown): SkinRef {
   const o = s as Record<string, any> | null;
   if (!o || typeof o.id !== 'string') return defaultSkinRef();
   const parts: string[] = Array.isArray(o.parts) ? o.parts.filter((x: unknown): x is string => typeof x === 'string') : [];
-  // Gültigkeit (unbekannte Kopfform, unbekannte Items) entscheidet allein `normSkinRef` aus dem Katalog
-  return normSkinRef({ id: o.id, parts });
+  // Gültigkeit (unbekannte Kopfform, unbekannte Items) entscheidet allein der Katalog; Haar-oder-Kopfform (`exclusiveHead`) folgt beim Lesen
+  return validSkinRef({ id: o.id, parts });
 }
 
 /** Returns null for entries without a name (legacy filtered those out). `newId` is injected. Builds identity fields one by one: leftover `stats`, `ach` and unknown fields are ignored. */
@@ -32,9 +32,11 @@ export function normProfile(p: unknown, newId: () => string): Profile | null {
   // Unversioned and version-1 profiles are upgrade sources. Future formats must remain unreadable.
   const version = o.ballEquipmentVersion;
   if (version !== undefined && version !== 1 && version !== BALL_EQUIPMENT_VERSION) return null;
-  const skin = normSkin(o.skin);
-  // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen; freie Items sind immer dabei
-  const owned: string[] = Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(skin);
+  const stored = normSkin(o.skin);
+  // Fehlt `inventory` (altes Profil), gilt das ausgerüstete Set als besessen, auch die Kopfform unter Haar; freie Items sind immer dabei
+  const owned: string[] = Array.isArray(o.inventory) ? o.inventory.filter((x: unknown): x is string => typeof x === 'string') : ownedFromSkin(stored);
+  // Haar-oder-Kopfform gilt nur beim Lesen; geschrieben wird erst bei der nächsten echten Änderung (Rückkehr zur alten Version verliert nichts)
+  const skin = exclusiveHead(stored);
   const historicalBall = version === undefined ? legacyBall(o.ball) : undefined;
   const validColor = Object.prototype.hasOwnProperty.call(COLORS, o.color);
   // Upgrade: the five free colours plus the colour the profile wears now. Never charges or refunds gold.

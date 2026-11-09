@@ -1,5 +1,5 @@
 import { BALL_IDS, DEFAULT_BALL, ballById, type BallId } from '../data/balls';
-import { itemById, type ItemSlot } from '../data/items';
+import { exclusiveHead, itemById, type ItemSlot } from '../data/items';
 import { defaultSkinRef } from '../config/skin';
 import type { Profile, SkinRef } from '../config/types';
 import type { ColorName } from '../data/colors';
@@ -13,12 +13,12 @@ export function equippedIn(skin: SkinRef, slot: ItemSlot): string | null {
   return skin.parts.find((id) => slotOf(id) === slot) ?? null;
 }
 
-/** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Prüft keinen Besitz (Vorschau); wirft bei unbekanntem Item. */
+/** Neuer Skin mit dem Item; ersetzt, was im selben Slot saß. Haar und Kopfform schließen sich aus: Haar setzt den Standardkopf, eine Kopfform entfernt das Haar. Prüft keinen Besitz (Vorschau); wirft bei unbekanntem Item. */
 export function withItem(skin: SkinRef, itemId: string): SkinRef {
   const item = itemById(itemId);
   if (!item) throw new Error(`unknown item: ${itemId}`);
-  if (item.slot === 'headShape') return { id: item.id, parts: [...skin.parts] };
-  return { id: skin.id, parts: [...skin.parts.filter((id) => slotOf(id) !== item.slot), item.id] };
+  if (item.slot === 'headShape') return { id: item.id, parts: skin.parts.filter((id) => slotOf(id) !== 'hair') };
+  return exclusiveHead({ id: skin.id, parts: [...skin.parts.filter((id) => slotOf(id) !== item.slot), item.id] });
 }
 
 /** Wie `withItem`, aber nur für besessene Items. Wirft bei nicht besessenem oder unbekanntem Item. */
