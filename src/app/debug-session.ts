@@ -13,9 +13,12 @@ type Fixture = 'flight' | 'set-break';
  * the online match fixture, plus the signaling and ICE overrides of the engine app harness. Outside debug mode
  * every value is inert, so bootstrap reads the query in one place instead of at each use.
  */
-export function createDebugSession(search: string) {
+export function createDebugSession(search: string, dev: boolean = import.meta.env.DEV) {
   const query = new URLSearchParams(search);
   const on = query.get('wbdebug') === '1';
+  const signal = on ? query.get('wbsignal') : null;
+  // Release builds honour the override only for a loopback target, so a shared link cannot redirect signaling.
+  const signalOk = signal !== null && signal !== '' && (dev || isLoopbackWs(signal));
   let build: string | null = null;
   let fixture: Fixture | null = null;
   let link: ChannelProfile = { delayMs: 0, stallMs: 0, every: 0 };
@@ -39,8 +42,15 @@ export function createDebugSession(search: string) {
       schedule: (ms: number, fn: () => void) => { const timer = setTimeout(fn, ms); return () => clearTimeout(timer); },
     }) : undefined,
     /** The engine harness owns only signaling, with no API at the page origin: its ICE list stays STUN-only. */
-    stunOnlyIce: on && query.has('wbsignal'),
+    stunOnlyIce: signalOk,
     /** Tests start their own signaling server on another port; a page link must never redirect the signaling. */
-    signalUrl: (on && query.get('wbsignal')) || null,
+    signalUrl: signalOk ? signal : null,
   };
+}
+
+function isLoopbackWs(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'ws:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+  } catch { return false; }
 }
