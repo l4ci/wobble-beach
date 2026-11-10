@@ -8,7 +8,7 @@ Run from the repository root:
 pnpm ui:library
 ```
 
-This opens `http://127.0.0.1:57961/tools/ui-library/index.html`. The dedicated Vite server has no production API proxy. Port 4173 remains reserved for the normal project gate. Search by case, source, owner or state; use Tab and Enter/Space on the native catalog buttons. The URL retains case, locale and viewport, for example:
+This opens `http://127.0.0.1:57961/tools/ui-library/index.html` (port 57961 by default; `pnpm test:ui-library` takes `PORT` or `ROTA_PORT_BASE` through `tests/support/playwright-ports.ts`). The dedicated Vite server has no production API proxy. Port 4173 remains reserved for the normal project gate. Search by case, source, owner or state; use Tab and Enter/Space on the native catalog buttons. The URL retains case, locale and viewport, for example:
 
 ```text
 http://127.0.0.1:57961/tools/ui-library/index.html?case=settings-default&locale=en&viewport=390x844

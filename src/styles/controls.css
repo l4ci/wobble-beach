@@ -16,18 +16,18 @@
   .swhost{display:flex;margin-left:auto}
   .swt{position:relative;display:inline-flex;align-items:center;flex:none;box-sizing:content-box;width:74px;height:38px;padding:0;border-radius:999px;border:3px solid var(--ink);background:var(--card);cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:var(--ink);box-shadow:0 4px 0 var(--ink);transition:background .15s,transform .08s,box-shadow .08s}
   .swt::before{content:"";position:absolute;inset:-6px}
-  .swt .knob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
-  .swt .knob svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
+  .swt .swknob{position:absolute;top:3px;left:3px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+  .swt .swknob svg{width:16px;height:16px;opacity:0;transition:opacity .12s}
   .swt .txt{position:absolute;right:11px;top:50%;transform:translateY(-50%);letter-spacing:.3px}
   .swt[aria-checked=true]{background:var(--o)}
-  .swt[aria-checked=true] .knob{transform:translateX(36px)}
-  .swt[aria-checked=true] .knob svg{opacity:1}
+  .swt[aria-checked=true] .swknob{transform:translateX(36px)}
+  .swt[aria-checked=true] .swknob svg{opacity:1}
   .swt[aria-checked=true] .txt{left:11px;right:auto;color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
   .swt:active,.swt.pressed{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .swt:focus-visible,.swt.focus{outline:none;box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--o)}
   .swt[aria-checked=true]:focus-visible,.swt[aria-checked=true].focus{box-shadow:0 4px 0 var(--ink),0 0 0 3px #fff,0 0 0 6px var(--sun)}
   .swt:disabled,.swt.disabled{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
-  @media (prefers-reduced-motion:reduce){.swt,.swt .knob,.swt .knob svg{transition:none}}
+  @media (prefers-reduced-motion:reduce){.swt,.swt .swknob,.swt .swknob svg{transition:none}}
   .input-keyboard-icon{display:inline-block;width:24px;height:20px;vertical-align:-4px;margin-right:6px}
   .chips.locked .chip{opacity:.4;pointer-events:none;box-shadow:none;transform:translateY(3px)}
   .chips.locked .chip.on{opacity:.9}
