@@ -10,6 +10,7 @@ import type { MatchStats } from '../sim/types';
 import type { ScoredAfk } from '../game/online-terminal';
 import { newId, newProfileStats, freeColor as pickFreeColor } from '../profile/model';
 import { achTiers, unlocksBetween, type AchievementUnlock } from '../profile/achievements';
+import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, hasAfkReceipt, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
 import { settleGame } from '../profile/settle';
 import { buy, buyStatus } from '../profile/shop';
@@ -209,10 +210,13 @@ function mutateStats(p: Profile, withName: boolean, mutate: (st: ProfileStats) =
   const st = statsOf(p), before = achTiers(st);
   mutate(st);
   saveStatsOf(p.id);
-  announceUnlocks(unlocksBetween(before, st, p.name, withName));
+  announceUnlocks(p.id, unlocksBetween(before, st, p.name, withName));
 }
 /** Puristen-Modus: Erfolge zählen weiter, nur der Toast entfällt; ob er erscheint, entscheidet erst die Anzeige (`show`). */
-function announceUnlocks(unlocks: readonly AchievementUnlock[]): void {
+/** Tiers reached this page session, for the pause-menu achievements order; memory only. */
+export const recentUnlocks = createRecentUnlocks();
+function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
+  recentUnlocks.record(profileId, unlocks.map(u => u.id));
   const show = () => visibleFeatures(S).achievements;
   for (const u of unlocks) setTimeout(() => toast({ ic: u.icon, title: u.title, sub: u.sub, show }), 600);
 }
@@ -278,7 +282,7 @@ export function recordProfileForfeit(winIdx: number): void {
   if (!p || !claimSettlement()) return;
   const { unlocks } = settleGame(statsOf(p), { kind: 'forfeit', name: p.name, side, winner: winIdx }, { hour: new Date().getHours() });
   saveStatsOf(p.id);
-  announceUnlocks(unlocks);
+  announceUnlocks(p.id, unlocks);
 }
 
 /** A scored AFK end whose single stats write failed: the document stays in memory with its credit and receipt. */
@@ -322,8 +326,8 @@ export async function recordProfileAfk(outcome: ScoredAfk): Promise<boolean> {
   const { view, unlocks } = settleGame(st, { kind: 'afk', name: p.name, side, winner: outcome.winner, points, stats: match.stats, playSeconds: match.playSeconds, base, receiptId: outcome.id }, { hour: new Date().getHours() });
   const publish = (): void => {
     S.lastAwards = side === 0 ? [view, null] : [null, view];
-    announceUnlocks(unlocks);
-    if (p === S.profile) refreshProfileButton();
+    announceUnlocks(p.id, unlocks);
+    if (p ===S.profile) refreshProfileButton();
   };
   const saved = repo.saveStats(p.id, st);
   reportSave(saved);
@@ -357,7 +361,7 @@ export function recordProfileGame(winIdx: number, ms: MatchStats): void {
     const p = profiles[i], base = awards[i]; if (!p || !base) continue;
     const settled = settleGame(statsOf(p), { kind: 'game', name: p.name, side: i as 0 | 1, result, base }, { hour: new Date().getHours() });
     saveStatsOf(p.id);
-    announceUnlocks(settled.unlocks);
+    announceUnlocks(p.id, settled.unlocks);
     views[i] = settled.view;
     if (p === S.profile) refreshProfileButton();
   }

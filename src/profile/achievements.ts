@@ -31,3 +31,14 @@ export function unlocksBetween(before: Record<string, number>, st: ProfileStats,
   }
   return out;
 }
+
+/**
+ * The catalogue with recently reached achievements first (given order, newest first); the rest keep catalogue order.
+ * A still-locked hidden achievement never moves up, so its slot gives nothing away.
+ */
+export function recentFirst(defs: readonly AchievementDef[], recentIds: readonly string[], st: ProfileStats): AchievementDef[] {
+  const movable = (a: AchievementDef): boolean => !a.hidden || achTier(a, st) > 0;
+  const byId = new Map(defs.map(a => [a.id, a]));
+  const first = [...new Set(recentIds)].map(id => byId.get(id)).filter((a): a is AchievementDef => !!a && movable(a));
+  return [...first, ...defs.filter(a => !first.includes(a))];
+}

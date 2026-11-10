@@ -227,6 +227,23 @@ describe('match end through the host path (profile-service + MemoryRepository)',
     expect(await repo.loadStats(right.id)).toMatchObject({ games: 1 });
     expect((await repo.loadStats(right.id)).secret.owl).toBeUndefined();
   });
+
+  it('remembers tiers reached this session per profile, newest first, and stores nothing for it', async () => {
+    const left = createProfile({ name: 'Left', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    const right = createProfile({ name: 'Right', color: 'Pink', inputs: ['arrows'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
+    S.mode = '2p'; S.setsMode = 1; S.coopProf = [left.id, right.id];
+    S.match.score = [15, 10]; S.match.sets = [1, 0];
+    vi.spyOn(Date.prototype, 'getHours').mockReturnValueOnce(4).mockReturnValueOnce(5);
+
+    recordProfileGame(0, ST);   // end-of-game tiers count from settlement; only Left gets the owl
+    expect(profileService.recentUnlocks.ids(left.id)).toContain('owl');
+    expect(profileService.recentUnlocks.ids(right.id)).not.toContain('owl');
+
+    S.profile = left;
+    profileService.secret('sun', 10);   // an immediately saved counter counts when reached
+    expect(profileService.recentUnlocks.ids(left.id)[0]).toBe('sun');
+    expect(Object.keys(await repo.loadStats(left.id))).not.toContain('recent');
+  });
 });
 
 describe('online statistics count the played rules, not the local settings', () => {

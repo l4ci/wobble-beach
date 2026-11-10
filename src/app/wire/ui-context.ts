@@ -1,5 +1,5 @@
 import { createSetLanguage } from '../language';
-import { inputSelection, profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem } from '../profile-service';
+import { inputSelection, profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, recentUnlocks } from '../profile-service';
 import { matchOverview } from '../match-overview';
 import { saveSettings } from '../persistence';
 import { app, S, blobs, twoHumans, nameOf, applyColors, accountCloud, replayService } from '../host';
@@ -24,6 +24,7 @@ export function buildUiContext(h: Handles): void {
     get hasGamepadApi() { return hasGamepadApi(); },
     admin: { view: h.adminService.view, refresh: () => h.adminService.refresh(), open: () => h.adminScreen.show() },
     account: accountContext(h),
+    recentUnlocks,
     screens: {
       get onboarding() { return h.onboarding; },
       get mainMenu() { return h.mainMenu; },
