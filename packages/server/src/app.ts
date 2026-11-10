@@ -2,7 +2,7 @@ import { ROUTES, isCloudPath } from '@wobble/shared';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits, type TurnConfig } from './config';
+import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, SIGNAL_PING_MS, type Limits, type TurnConfig } from './config';
 import { clientKey } from './client-ip';
 import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
@@ -35,7 +35,7 @@ export interface AppDeps {
   /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
   trustProxy?: string[] | false;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
-  signal?: { now?: () => number; idleMs?: number };
+  signal?: { now?: () => number; idleMs?: number; pingMs?: number };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
 }
 
@@ -100,7 +100,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
-  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS }, metrics.observe);
+  const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, metrics.observe);
   replaysRoutes(app, deps, deviceOf, limits);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });

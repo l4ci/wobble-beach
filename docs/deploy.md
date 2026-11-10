@@ -93,6 +93,14 @@ A share (`POST /replays/share`) is at most 512 KiB, lives 30 days and costs a de
 
 Trade-off: players behind one shared address share the 16 MiB. That is 32 shares of the maximum size, or hundreds of typical ones. Migration `010_shared_replay_bytes.sql` adds a `bytes` column to `shared_replays` and fills it for existing rows.
 
+### Signaling sockets
+
+- `SIGNAL_SOCKETS_PER_IP` (default 50): open `/signal` sockets one client address may hold. The next upgrade gets 429 until one closes. A normal player holds one socket. IPv6 addresses count per /64.
+- Liveness: the API pings every `/signal` socket every 30 seconds. A socket that sends nothing and does not answer the next ping is terminated, and its room partner hears `peer-left`. Browsers answer pings on their own, so a quiet but connected socket stays open. A paired room is never closed by a timer while both ends answer, so a running match is not affected. The ping interval is a constant (`SIGNAL_PING_MS`).
+- A socket in no room that sends nothing for 5 minutes (`SIGNAL_IDLE_MS`, the same time a one-member room lives) is closed with code 1000 `idle`.
+
+Gap: two sockets that join one room and answer pings stay open without traffic. The per-address cap bounds this; it is not closed by a timer, because that would also cut a live match.
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.

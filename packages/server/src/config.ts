@@ -40,12 +40,15 @@ export interface Limits {
   maxSharedBytes: number;
   /** Bytes of shared replays one client address may upload per 24 hours (429 above). */
   shareBytesPerDayPerIp: number;
+  /** Open /signal sockets one client address may hold at once (the next upgrade gets 429 until one closes). */
+  signalSocketsPerIp: number;
 }
 
 export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
   signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalJoinsPerMinutePerIp: 30, previewPerMinutePerIp: 10, signalQuickKeys: 64, signalQuickPerIp: 2,
   maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000, unusedDeviceDays: 30,
   maxSharedBytes: 256 * 1024 * 1024, shareBytesPerDayPerIp: 16 * 1024 * 1024,
+  signalSocketsPerIp: 50,
 };
 
 const ENV_NAMES: Record<keyof Limits, string> = {
@@ -69,12 +72,16 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   unusedDeviceDays: 'UNUSED_DEVICE_DAYS',
   maxSharedBytes: 'MAX_SHARED_BYTES',
   shareBytesPerDayPerIp: 'SHARE_BYTES_PER_DAY_PER_IP',
+  signalSocketsPerIp: 'SIGNAL_SOCKETS_PER_IP',
 };
 
 /** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */
 export const SIGNAL_MAX_BUFFERED_BYTES = 256 * 1024;
 
-/** How long a signaling room with one member lives without traffic. */
+/** How often the server pings every /signal socket. A socket that did not answer (pong or any message) since the previous ping is terminated. */
+export const SIGNAL_PING_MS = 30_000;
+
+/** How long a signaling room with one member lives without traffic, and how long a /signal socket with no room may stay silent. */
 export const SIGNAL_IDLE_MS = 5 * 60_000;
 
 /** TURN REST credentials must remain valid for allocation refresh throughout a match. */
