@@ -22,7 +22,7 @@ const HTML = `<div id="m-profile" class="cv" hidden>
       <div id="pf-tabs"></div>
       <div class="sect" data-sec="settings" id="pf-pane-settings">
         <div class="row" id="pf-switchrow"><span class="rl" data-i18n="screens.profile.profiles"></span><span class="chips" id="pf-switch"></span></div>
-        <div class="row prow"><span class="rl" data-i18n="screens.common.name"></span><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName">🎲</button></div>
+        <div class="row prow"><label class="rl" for="pf-name" data-i18n="screens.common.name"></label><input id="pf-name" maxlength="18" spellcheck="false"><button class="chip" id="pf-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName"><span aria-hidden="true">🎲</span></button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.country"></span><select id="pf-country"></select></div>
       </div>
       <div class="sect" data-sec="account" id="pf-account" hidden></div>
