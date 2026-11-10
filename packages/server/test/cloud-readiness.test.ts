@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
+import net from 'node:net';
 import { buildApp, type AppDeps } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { ROUTES, routePath } from '@wobble/shared';
@@ -17,7 +18,7 @@ it('223 missing deletion journal keeps cloud and auth closed while the process r
   expect((await app.inject({ method: 'GET', url: '/nope' })).statusCode).toBe(404);
 });
 
-// Percent-encode the first letter of every path segment after a slash, so the raw URL no longer matches the table.
+// Percent-encode every ASCII letter, so the raw URL no longer matches the table.
 const encodeLetters = (path: string): string => path.replace(/[a-z]/gi, c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
 const encodeOne = (path: string): string => path.replace(/[a-z]/i, c => '%' + c.charCodeAt(0).toString(16));
 
@@ -35,9 +36,37 @@ it('705 percent-encoded spellings of every cloud route stay closed while the clo
 
 it('705 percent-encoded legacy save paths still answer 426', async () => {
   const app = await buildApp({ store: memoryStore(), hashSecret: secret => secret, newSecret: () => 'test-705' }); apps.push(app);
-  for (const url of ['/sync', '/v2/sync', '/account/saves', '/v2/account/saves/x']) {
+  for (const url of ['/sync', '/v2/sync', '/account/saves', '/account/saves/x', '/v2/account/saves', '/v2/account/saves/x']) {
     for (const spelled of [url, encodeOne(url), encodeLetters(url)]) {
       expect((await app.inject({ method: 'GET', url: spelled })).statusCode, spelled).toBe(426);
     }
+  }
+});
+
+it('705 double encoding, %2F and malformed escapes never reach a handler while the cloud is not ready', async () => {
+  const app = await buildApp({ store: memoryStore(), hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
+  for (const url of ['/v3/%2573ync', '/v3%2Fsync', '/account%2Fsaves', '/v3/sync%zz', '/v3/%zzsync', '/account/%zz']) {
+    const res = await app.inject({ method: 'GET', url });
+    expect(res.statusCode, url).not.toBe(200);
+  }
+});
+
+// app.inject strips '#' and rewrites absolute targets, so only a real socket shows what the router matches.
+const rawStatus = (port: number, line: string): Promise<number> => new Promise((resolve, reject) => {
+  const sock = net.connect(port, '127.0.0.1');
+  let data = '';
+  sock.on('connect', () => sock.write(`${line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`));
+  sock.on('data', chunk => { data += chunk; });
+  sock.on('end', () => resolve(Number(/^HTTP\/1\.1 (\d+)/.exec(data)?.[1])));
+  sock.on('error', reject);
+});
+
+it('705 fragments and absolute-form targets stay closed on a real socket while the cloud is not ready', async () => {
+  const app = await buildApp({ store: memoryStore(), hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const port = (app.server.address() as net.AddressInfo).port;
+  for (const line of ['GET /v3/sync#x', 'POST /devices#', 'GET /account#a', 'POST /replays/share#', 'GET /admin/stats#',
+    'GET /v3/account/saves#', 'GET /v3/%73ync#%zz', 'GET http://x/v3/sync']) {
+    expect(await rawStatus(port, line), line).toBe(503);
   }
 });

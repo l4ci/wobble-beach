@@ -74,7 +74,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   app.decorate('accountGuard',guard);
   // T2/T3 routes use app.accountGuard.requireSession; successful preHandler checks are cached per request.
   app.addHook('preHandler',async(req,reply)=>{
-    if (!auth || ['GET','HEAD','OPTIONS'].includes(req.method) || req.url.startsWith(ROUTES.accountConfirm.path) || req.url.startsWith(ROUTES.accountLogin.path)) return;
+    if (!auth || ['GET','HEAD','OPTIONS'].includes(req.method) || [ROUTES.accountConfirm.path,ROUTES.accountLogin.path].some(p=>(req.routeOptions.url??'').startsWith(p))) return;
     if (cookieSecret(req)) await guard.requireSession(req);
   });
   app.post(ROUTES.accountLogin.path, { config:{rateLimit:false} }, async (req,reply) => {

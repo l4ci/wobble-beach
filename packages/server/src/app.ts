@@ -38,9 +38,10 @@ export interface AppDeps {
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
 }
 
-/** The request path without its query, percent-decoded. A malformed escape keeps the raw path (the router answers 400). */
+/** The request path as the router reads it: an absolute-form target loses its origin, the path ends at `?` or `#`, and
+ * percent escapes are decoded. A malformed escape keeps the raw path (the router answers 400). */
 function decodedPath(url: string): string {
-  const raw = url.split('?')[0];
+  const raw = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/)[0];
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
@@ -51,8 +52,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
   app.addHook('onRequest', async (req,reply) => {
-    // Classify by the path as the router sees it: it decodes percent escapes before it picks a route.
-    const path=decodedPath(req.url);
+    // Classify by the matched route pattern: the router already decided, so the gate cannot disagree with it. Only a
+    // request with no route (legacy save paths, 404) falls back to the decoded path.
+    const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
     if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
