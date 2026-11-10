@@ -3,6 +3,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
+import { noteCross } from '../../../src/game/online-afk';
 import { createPauseControl } from '../../../src/game/online-control';
 import { onlineMatch } from '../../../src/game/online-match';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
@@ -71,6 +72,25 @@ describe('guest rejects a forged forfeit (pause-state, pause-prepare, pause-comm
     expect(g.ended).toEqual([]);
   });
 
+  it('counts one continuous pause for the automatic forfeit, not the cumulative time', () => {
+    const g = guest();
+    g.local.point = true;
+    g.c.change('menu'); g.clock.ms += PAUSE_ABANDON_MS - 10_000; g.c.change(null);
+    g.c.change('menu'); g.clock.ms += 10_000;   // 60 s paused in total, but only 10 s in a row
+    forge(g, 0, true, forfeitAgainstGuest, 3, PAUSE_ABANDON_MS);
+    expect(g.ended).toEqual([]);
+  });
+
+  it('keeps counting the guest pause across a disconnect and reconnect', () => {
+    const g = guest();
+    g.local.point = true;
+    g.c.change('menu'); g.clock.ms += PAUSE_BUDGET_MS - 5_000;
+    g.c.disconnect(); g.clock.ms += 20_000;   // offline time is not pause time
+    g.c.reconnect();
+    forge(g, PAUSE_BUDGET_MS, true, forfeitAgainstGuest, 1);
+    expect(g.ended).toEqual([]);
+  });
+
   it('still accepts the forfeit when the guest paused past the budget after a point', () => {
     const g = guest();
     g.local.point = true;
@@ -88,7 +108,7 @@ const HS: HandshakeResult = { rules: RULES, seed: 4242, daytime: 'noon', seasons
 const FRAME_MS = 1000 / 60;
 
 /** Two real peers over the fake channel; both move all the time, so nobody is ever idle. */
-function activeDuel() {
+function activeDuel(opt: { guestIdle?: boolean } = {}) {
   const clock = { ms: 0 };
   const link = fakeLink({ seed: 3, minLatency: 1, maxLatency: 3 });
   const peers = ([0, 1] as const).map(side => {
@@ -101,7 +121,7 @@ function activeDuel() {
       buzz() {}, spawnParticles() {}, sandSpray() {}, landNear() {}, onNextSet() {}, onMatchRestarted() {}, onTournamentDue() {},
     } as unknown as EffectSinks;
     let n = 0;
-    const deps: TickDeps = { rng: seededRng(99), controls: () => [n++ % 40 < 20 ? RIGHT : IDLE, IDLE], updateDecor() {}, sinks };
+    const deps: TickDeps = { rng: seededRng(99), controls: () => [side === 1 && opt.guestIdle ? IDLE : n++ % 40 < 20 ? RIGHT : IDLE, IDLE], updateDecor() {}, sinks };
     onlineMatch(app).start({ result: HS, side, channel: link.ends[side], build: 'b', now: () => clock.ms });
     return { app, deps };
   }) as [{ app: AppState; deps: TickDeps }, { app: AppState; deps: TickDeps }];
@@ -138,12 +158,35 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     expect(o.terminal.closed).toBe(false);
   });
 
-  it('still opens a settlement whose deadlines only name the host side', () => {
+  it.each([[[0, null]], [[null, null]], [[0, 0]]] as [[number | null, number | null]][])('rejects deadlines %j while both players are active', deadlines => {
     const d = activeDuel();
     d.runTo(5_000);
     const o = d.peers[1].app.session.online;
-    d.link.ends[0].send(forgedPrepare(d, [0, null]));
+    d.link.ends[0].send(forgedPrepare(d, deadlines));
     d.runTo(5_200);
-    expect(o.afkRun?.epoch).toBe(1);
+    expect(o.afkRun).toBeNull();
+    expect(o.terminal.pending).toBeNull();
+  });
+
+  it('rejects [null,0] once the host reports the guest active again after an expiry', () => {
+    const d = activeDuel();
+    d.runTo(2_000);
+    const o = d.peers[1].app.session.online;
+    o.afkOwn.elapsed[1] = 30_000;
+    noteCross(o.afkOwn, 1, o.runner!.ticks);
+    d.link.ends[0].send({ t: 'afk-state', v: 1, match: o.seed, serial: 9_999, elapsed: [0, 0] } as NetMsg);
+    d.link.ends[0].send(forgedPrepare(d, [null, 0]));
+    d.runTo(2_200);
+    expect(o.afkOwn.elapsed[1]).toBeLessThan(30_000);
+    expect(o.afkRun).toBeNull();
+  });
+
+  it('settles an honest AFK end: guest idle 30 s, host active', () => {
+    const d = activeDuel({ guestIdle: true });
+    d.runTo(40_000);
+    const [h, g] = [d.peers[0].app.session.online, d.peers[1].app.session.online];
+    expect(g.terminal.outcome?.id).toBe(h.terminal.outcome?.id);
+    expect(h.terminal.outcome).not.toBeNull();
+    expect(g.afkOwn.elapsed[1]).toBeGreaterThanOrEqual(30_000);
   });
 });

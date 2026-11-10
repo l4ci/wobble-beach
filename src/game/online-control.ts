@@ -1,4 +1,4 @@
-import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, PEER_CLOCK_SLACK_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { PauseReason, PauseSnapshot, PauseTerminal, PauseWire } from '../net/protocol';
 import type { Side } from '../sim/types';
 
@@ -22,8 +22,6 @@ export interface PauseControl {
   /** Both sides are paused: `left` is frozen and no automatic end can fire. */
   readonly held: boolean;
 }
-/** Offline and latency gaps between the two clocks that an honest host can show. */
-const PAUSE_CLOCK_SLACK_MS = 3_000;
 export function createPauseControl(d: {
   side: Side; match: number; now(): number; hasPoint(): boolean;
   send(msg: PauseWire): void; changed(reasons: [PauseReason | null, PauseReason | null]): void;
@@ -121,7 +119,11 @@ export function createPauseControl(d: {
   /** A forfeit against this guest needs its own proof: its pause intent and its own measured pause time. */
   const supported = (r: PauseTerminal, auto: boolean): boolean => {
     if (r.reason !== 'forfeit' || r.winner === d.side) return true;
-    return ownPoint && desired !== null && ownPaused() + PAUSE_CLOCK_SLACK_MS >= (auto ? PAUSE_ABANDON_MS : PAUSE_BUDGET_MS);
+    // Known limit: a guest that paused before its own sim reached the host's point has no `ownPoint`, so an honest forfeit
+    // is refused and the pause stays open until the guest resumes. A guest cannot tell that from a forged claim.
+    if (!ownPoint || desired === null || ownSince === null) return false;
+    // The automatic end counts one continuous pause; the requested end counts every pause of the match.
+    return auto ? d.now() - ownSince + PEER_CLOCK_SLACK_MS >= PAUSE_ABANDON_MS : ownPaused() + PEER_CLOCK_SLACK_MS >= PAUSE_BUDGET_MS;
   };
   return {
     get result() { return terminal; },

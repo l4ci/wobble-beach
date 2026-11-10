@@ -1,5 +1,5 @@
 import { COLOR_NAMES, COLORS, type ColorName } from '../data/colors';
-import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { PEER_CLOCK_SLACK_MS, RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
 import { createLockstep } from '../net/lockstep';
@@ -20,7 +20,7 @@ import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
-import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, resetSide, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineView } from '../config/online-view';
@@ -165,7 +165,11 @@ function receive(app: AppState, msg: NetMsg): void {
   if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-'))))) return;
   if (msg.t === 'afk-state') {
     // The host measures, the guest adopts; a message of another match is no news.
-    if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) syncAfkView(o);
+    if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) {
+      // The host saw activity that cancelled an expiry: the guest's own latched clock for that side no longer stands.
+      for (const i of [0, 1] as const) if (msg.elapsed[i] < AFK_EXPIRE_MS && o.afkOwn.elapsed[i] >= AFK_EXPIRE_MS) resetSide(o.afkOwn, i);
+      syncAfkView(o);
+    }
     return;
   }
   if (isAfkSettle(msg)) { onAfkSettle(app, msg); return; }
@@ -207,7 +211,11 @@ function tickAfk(app: AppState): void {
   const stalled = !!o.runner && noteProgress(st, o.runner.confirmedTicks, now, flowing && app.session.match.phase !== 'over');
   const counts = live && app.session.match.phase !== 'over' && !afkHold(o) && gap <= AFK_MAX_STEP_MS && !stalled;
   advanceAfk(st, now, counts);
-  if (o.side === 1) advanceAfk(o.afkOwn, now, counts);
+  if (o.side === 1) {
+    advanceAfk(o.afkOwn, now, counts);
+    // Latch the crossing tick like the host does, so activity before it cancels the expiry and a later one cannot revive it.
+    if (o.runner) for (const i of [0, 1] as const) if (o.afkOwn.elapsed[i] >= AFK_EXPIRE_MS) noteCross(o.afkOwn, i, o.runner.ticks);
+  }
   syncAfkView(o);
   if (o.side === 0) {
     const snap = takeSnapshot(st, now);
@@ -276,11 +284,10 @@ function commitAfk(o: Session['online'], epoch: number): void {
   finishAfk(o, outcome);
 }
 
-/** Offline and scheduling gaps between the host's and the guest's clock that an honest settlement can show. */
-const AFK_OWN_SLACK_MS = 3_000;
-/** A deadline against the guest is accepted only when the guest's own clock for its side ran out too. */
+/** Every side a settlement names as expired must have run out on the guest's own clock too, and it must name one. */
 function ownIdleSupports(o: Session['online'], deadlines: readonly [number | null, number | null]): boolean {
-  return deadlines[1] === null || o.afkOwn.elapsed[1] + AFK_OWN_SLACK_MS >= AFK_EXPIRE_MS;
+  if (deadlines[0] === null && deadlines[1] === null) return false;
+  return ([0, 1] as const).every(i => deadlines[i] === null || o.afkOwn.elapsed[i] + PEER_CLOCK_SLACK_MS >= AFK_EXPIRE_MS);
 }
 
 function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
@@ -408,7 +415,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     // Only the host measures; both sides' confirmed frames are identical, so the guest's would add nothing.
     onInputs: side === 0
       ? (tick, inputs) => { observeActivity(o.afkState, 0, tick, inputs[0]); observeActivity(o.afkState, 1, tick, inputs[1]); }
-      : (tick, inputs) => observeActivity(o.afkOwn, 1, tick, inputs[1]),   // the guest's own clock, never the host's word
+      : (tick, inputs) => { observeActivity(o.afkOwn, 0, tick, inputs[0]); observeActivity(o.afkOwn, 1, tick, inputs[1]); },   // the guest's own clock, never the host's word
     onEvents: (events, tick) => {
       if ((tick + 1) % CHECKSUM_EVERY === 0) {
         o.checkpoints.set(tick, checksumMatch(s.match));

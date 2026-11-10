@@ -21,3 +21,5 @@ export const SCORELESS_ABANDON_MS = 15_000;
 export const PAUSE_ABANDON_MS = 60_000;
 /** After the link dropped, both sides have this long to find each other again in the same room. */
 export const RECONNECT_MS = 60_000;
+/** Offline and scheduling gaps between the two peers' clocks that an honest claim can show; the guest allows this much when checking one. */
+export const PEER_CLOCK_SLACK_MS = 3_000;
