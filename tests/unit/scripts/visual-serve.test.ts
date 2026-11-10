@@ -29,10 +29,7 @@ describe('visual harness static server', () => {
     mkdirSync(join(root, 'deploy'));
     writeFileSync(join(root, 'deploy', '.env'), 'SECRET=1');
     child = spawn(process.execPath, [SERVER], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] });
-    await new Promise<void>((ok, fail) => {
-      child.once('error', fail);
-      child.stdout!.once('data', () => ok());
-    });
+    await new Promise<void>((ok) => { child.stdout!.once('data', () => ok()); });
   });
 
   afterAll(() => { child.kill(); rmSync(root, { recursive: true, force: true }); });
