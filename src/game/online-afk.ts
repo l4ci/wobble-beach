@@ -90,6 +90,22 @@ function resetSide(s: AfkState, side: 0 | 1): void {
   s.elapsed[side] = 0; s.deadline[side] = null; s.cross[side] = null; s.late[side] = null;
 }
 
+/** True when `side` showed intentional activity at or after its latched crossing: it played on after running out. */
+export const playedOn = (s: AfkState, side: 0 | 1): boolean => {
+  const c = s.cross[side], last = s.lastActive[side];
+  return c !== null && last !== null && last >= c;
+};
+
+/**
+ * A crossing that was not settled lapses once its side played on: the clock starts over. The host calls it when a proposal
+ * was dropped (the guest refused it, so nothing ends), the guest for its own clock, which then refuses the stale claim too.
+ */
+export function lapseIfPlayedOn(s: AfkState, side: 0 | 1): boolean {
+  if (!playedOn(s, side)) return false;
+  resetSide(s, side);
+  return true;
+}
+
 /**
  * Latches the tick at which `side`'s own clock ran out (the side's own tick count: its inputs are numbered by it).
  * False = not expired here (yet): the report is no news. Activity seen before that tick is pre-deadline and cancels the expiry.

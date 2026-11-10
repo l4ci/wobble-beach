@@ -20,7 +20,7 @@ import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
-import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, lapseIfPlayedOn, noteCross, noteProgress, observeActivity, playedOn, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineView } from '../config/online-view';
@@ -211,6 +211,8 @@ function tickAfk(app: AppState): void {
     advanceAfk(o.afkOwn, now, counts);
     // Latch the crossing tick like the host does, so activity before it cancels the expiry and a later one cannot revive it.
     if (o.runner) for (const i of [0, 1] as const) if (o.afkOwn.elapsed[i] >= AFK_EXPIRE_MS) noteCross(o.afkOwn, i, o.runner.ticks);
+    // A side that played on after that crossing no longer supports a claim, and its next idle span counts from zero.
+    for (const i of [0, 1] as const) lapseIfPlayedOn(o.afkOwn, i);
   }
   syncAfkView(o);
   if (o.side === 0) {
@@ -250,7 +252,12 @@ function settleAfk(app: AppState): void {
   if (o.reconnectSince !== null) { if (run) { run.at = now; run.sentAt = now; } return; }   // offline time is not the proposal's
   if (run) {
     if (o.settleAt !== null || o.terminal.pending !== run.epoch) { dropAfk(o, true); return; }   // a natural result reached by the cutoff comes first
-    if (o.side === 0 && now - run.at > AFK_SETTLE_MS) { dropAfk(o, true); return; }
+    if (o.side === 0 && now - run.at > AFK_SETTLE_MS) {
+      // The guest refuses a side that played on after its crossing: that crossing lapses here too, else it is proposed forever.
+      dropAfk(o, true);
+      for (const i of [0, 1] as const) if (run.deadlines[i] !== null) lapseIfPlayedOn(st, i);
+      return;
+    }
     if (r.confirmedTicks < run.cutoff) { if (o.side === 0 && afkResendDue(run, now)) { run.sentAt = now; o.channel?.send({ t: 'afk-prepare', match: o.seed, epoch: run.epoch, cutoff: run.cutoff, deadlines: run.deadlines }); } return; }
     run.mine ??= evidenceOf(app.session.match);
     if (o.side === 0) {
@@ -281,16 +288,17 @@ function commitAfk(o: Session['online'], epoch: number): void {
 }
 
 /**
- * Every side a settlement names as expired must have run out on the guest's own clock too, and it must name one. The expiry
- * counts only while that side showed no intentional confirmed activity since its own crossing: later play revokes it.
+ * Every side a settlement names as expired must have run out on the guest's own clock too, and it must name one. A latched
+ * expiry counts only while that side showed no intentional confirmed activity since its own crossing: later play revokes it.
+ * Before the guest's own crossing, an idle span within the peers' clock slack of the limit is enough.
  */
 function ownIdleSupports(o: Session['online'], deadlines: readonly [number | null, number | null]): boolean {
   if (deadlines[0] === null && deadlines[1] === null) return false;
   const own = o.afkOwn;
   return ([0, 1] as const).every(i => {
     if (deadlines[i] === null) return true;
-    const cross = own.cross[i], last = own.lastActive[i];
-    return own.elapsed[i] + PEER_CLOCK_SLACK_MS >= AFK_EXPIRE_MS && cross !== null && (last === null || last < cross);
+    if (own.cross[i] !== null) return !playedOn(own, i);
+    return own.elapsed[i] + PEER_CLOCK_SLACK_MS >= AFK_EXPIRE_MS && own.late[i] === null;
   });
 }
 

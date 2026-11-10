@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
-import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../../../src/config/net';
+import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, PEER_CLOCK_SLACK_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { AFK_EXPIRE_MS, createAfk, noteCross, observeActivity } from '../../../src/game/online-afk';
@@ -221,6 +221,59 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
       expect(g.afkRun).toBeNull();
       expect(g.terminal.pending).toBeNull();
     });
+  });
+
+  /** Honest host: idles `side` until the peer that numbers its inputs latched the crossing, then moves it again at once. */
+  const lateReturn = (side: 0 | 1) => {
+    const d = activeDuel();
+    const [h, g] = [d.peers[0].app.session.online, d.peers[1].app.session.online];
+    d.idle[side] = true;
+    const crossed = () => side === 0 ? h.afkState.cross[0] !== null : g.afkOwn.cross[1] !== null;
+    while (!crossed() && h.now() < 40_000) d.runTo(h.now() + FRAME_MS);
+    expect(crossed()).toBe(true);
+    d.idle[side] = false;
+    return { d, h, g };
+  };
+  const agree = (h: AppState['session']['online'], g: AppState['session']['online']) => {
+    expect(g.terminal.outcome?.id ?? null).toBe(h.terminal.outcome?.id ?? null);
+    expect(g.phase).toBe(h.phase);
+  };
+
+  it.each([[0], [1]] as [0 | 1][])('side %i back right after its crossing: ends by AFK once or plays on, no repeated proposals', side => {
+    const { d, h, g } = lateReturn(side);
+    const from = h.runner!.ticks;
+    d.runTo(h.now() + 60_000);
+    expect(h.afkEpoch).toBeLessThanOrEqual(1);
+    agree(h, g);
+    if (!h.terminal.outcome) expect(h.runner!.ticks - from).toBeGreaterThan(55 * 60);   // one dropped proposal holds ~4 s
+  });
+
+  it('a guest that played on after its crossing is caught by a second idle span', () => {
+    const { d, h, g } = lateReturn(1);
+    d.runTo(h.now() + 8_000);
+    expect(h.terminal.outcome).toBeNull();   // the first crossing lapsed on both peers
+    d.idle[1] = true;
+    d.runTo(h.now() + 40_000);
+    expect(h.terminal.outcome).not.toBeNull();
+    expect(h.afkEpoch).toBeLessThanOrEqual(2);
+    agree(h, g);
+  });
+
+  it('accepts a claim that arrives within the clock slack before the guest own crossing, not earlier', () => {
+    const d = activeDuel({ guestIdle: true });
+    const g = d.peers[1].app.session.online;
+    d.peers[0].app.session.online.settleAt = 1e9;   // the honest host proposes nothing: only the guest's own check is under test
+    const prepare = (epoch: number) => d.link.ends[0].send({ t: 'afk-prepare', match: g.seed, epoch, cutoff: g.runner!.ticks + g.delay + 12, deadlines: [null, 0] } as NetMsg);
+    const until = (ms: number) => { while (g.afkOwn.elapsed[1] < ms) d.runTo(g.now() + FRAME_MS); };
+    until(AFK_EXPIRE_MS - PEER_CLOCK_SLACK_MS - 1_000);
+    prepare(1);
+    d.runTo(g.now() + 2 * FRAME_MS);
+    expect(g.afkRun).toBeNull();
+    until(AFK_EXPIRE_MS - PEER_CLOCK_SLACK_MS + 500);
+    expect(g.afkOwn.cross[1]).toBeNull();
+    prepare(2);
+    d.runTo(g.now() + 2 * FRAME_MS);
+    expect(g.afkRun?.epoch).toBe(2);
   });
 
   it('settles an honest AFK end: guest idle 30 s, host active', () => {
