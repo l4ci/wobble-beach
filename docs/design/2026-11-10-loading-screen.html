@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ladebildschirm – Mockup (Issue 669)</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@500;600;700&display=swap");
+:root{--ink:#1d2340;--sky:#1b4fa8;--sky2:#5fb6ff;--sand:#f3e6c8}
+*{box-sizing:border-box}
+body{font-family:Fredoka,system-ui,sans-serif;margin:24px;background:#ece3cf;color:var(--ink)}
+h1{font-family:"Luckiest Guy",Fredoka,sans-serif;font-weight:400;letter-spacing:.02em;margin:0 0 4px}
+h2{margin:32px 0 4px}
+p.note{margin:0 0 12px;max-width:70ch;font-weight:500}
+.grid{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+figure{margin:0}
+figcaption{font-weight:700;font-size:14px;margin:6px 2px}
+.frame{position:relative;overflow:hidden;border:3px solid var(--ink);border-radius:16px;background:linear-gradient(#5fb6ff 0,#bfe6ff 62%,#f2deb4 62%,#e6c98f 100%)}
+.frame.desktop{width:640px;height:400px}
+.frame.phone{width:210px;height:400px}
+/* Spielszene hinter dem In-Game-Spinner */
+.frame.scene .dim{position:absolute;inset:0;background:rgba(29,35,64,.45)}
+.frame.scene .card{position:absolute;inset:0;display:grid;place-items:center}
+/* Spinner-Komponente */
+.ws{display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 12px;text-align:center}
+.ws-ball{width:64px;height:64px;position:relative;flex:none}
+.ws-ball svg{position:absolute;inset:0;width:100%;height:100%}
+.ws-ball .spin{position:absolute;inset:0;animation:ws-spin 1.4s linear infinite}
+.phone .ws-ball{width:48px;height:48px}
+.ws-msg{font-family:Fredoka,sans-serif;font-weight:600;font-size:20px;min-height:1.3em;max-width:22ch;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 6px rgba(29,35,64,.5)}
+.phone .ws-msg{font-size:16px}
+.ws-msg.on-light{color:var(--ink);text-shadow:none}
+.ws-msg span{display:inline-block;animation:ws-in .35s ease-out}
+.ws-brand{font-family:"Luckiest Guy",sans-serif;font-size:34px;color:#fff;text-shadow:0 3px 0 var(--ink);margin-bottom:4px;letter-spacing:.03em}
+.phone .ws-brand{font-size:26px}
+@keyframes ws-spin{to{transform:rotate(360deg)}}
+@keyframes ws-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes ws-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Reduced motion: Ball dreht nicht, ruhiger Puls; Text wechselt weiter, ohne Einblend-Bewegung */
+.reduced .ws-ball .spin{animation:none}
+.reduced .ws-ball{animation:ws-pulse 2.4s ease-in-out infinite}
+.reduced .ws-msg span{animation:none}
+@media (prefers-reduced-motion:reduce){
+  .ws-ball .spin{animation:none}
+  .ws-ball{animation:ws-pulse 2.4s ease-in-out infinite}
+  .ws-msg span{animation:none}
+}
+/* Mini-Szene */
+.net{position:absolute;left:50%;bottom:38%;width:6px;height:70px;background:var(--ink);transform:translateX(-50%)}
+.hudbar{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;font-weight:700;color:var(--ink)}
+.chips{font-size:13px;opacity:.85}
+ul.pool{columns:2;max-width:90ch;padding-left:20px;font-weight:500}
+@media(max-width:700px){.frame.desktop{width:100%}ul.pool{columns:1}}
+</style>
+
+<h1>Ladebildschirm mit drehendem Ball</h1>
+<p class="note">Mockup zu Issue 669, Entwurf zur Freigabe. Der Ball ist der echte Hauptball aus <code>src/ui/components/logo.ts</code> (Felder drehen, Glanz und Kontur stehen still). Die Sprüche wechseln hier alle 2,8 s und wiederholen sich nie direkt. Kein Fortschrittsbalken (außerhalb des Umfangs).</p>
+
+<h2>1. Boot-Ladebildschirm (steht inline in <code>index.html</code>, vor dem JS-Bundle)</h2>
+<p class="note">Sichtbar ab dem ersten Paint, ohne JavaScript-DOM. Sprache aus <code>navigator.language</code>/URL (<code>/de/</code>, <code>/en/</code>), die Sprüche rotieren mit einem winzigen Inline-Skript. Verschwindet per Fade, sobald das Spiel bereit ist; er liegt absolut über der Seite, daher kein Layout-Sprung.</p>
+<div class="grid">
+  <figure><div class="frame desktop"><div class="card-boot" data-boot data-lang="de"></div></div><figcaption>Desktop · de</figcaption></figure>
+  <figure><div class="frame desktop"><div class="card-boot" data-boot data-lang="en"></div></div><figcaption>Desktop · en</figcaption></figure>
+  <figure><div class="frame phone"><div class="card-boot" data-boot data-lang="de"></div></div><figcaption>Phone · de</figcaption></figure>
+  <figure><div class="frame phone"><div class="card-boot" data-boot data-lang="en"></div></div><figcaption>Phone · en</figcaption></figure>
+</div>
+
+<h2>2. In-Game-Spinner (gleiche Komponente, mit Abdunklung)</h2>
+<p class="note">Für lazy geladene Screens und „Verbinde mit Online-Match“. Dieselbe Komponente, nur über der Szene mit halbtransparenter Abdunklung statt Himmel-Vollfläche.</p>
+<div class="grid">
+  <figure><div class="frame desktop scene" data-scene data-lang="de"></div><figcaption>Desktop · de · Online-Match wird verbunden</figcaption></figure>
+  <figure><div class="frame desktop scene" data-scene data-lang="en"></div><figcaption>Desktop · en · Screen wird geladen</figcaption></figure>
+  <figure><div class="frame phone scene" data-scene data-lang="de"></div><figcaption>Phone · de</figcaption></figure>
+  <figure><div class="frame phone scene" data-scene data-lang="en"></div><figcaption>Phone · en</figcaption></figure>
+</div>
+
+<h2>3. Reduzierte Bewegung (<code>prefers-reduced-motion</code>)</h2>
+<p class="note">Der Ball dreht nicht, er pulsiert langsam (scale 1 → 1,08). Die Sprüche wechseln weiter, nur ohne Einblend-Bewegung. Hier per Klasse erzwungen; im Spiel greift die Media-Query.</p>
+<div class="grid reduced">
+  <figure><div class="frame desktop" data-boot data-lang="de"></div><figcaption>Desktop · de · reduziert</figcaption></figure>
+  <figure><div class="frame phone" data-boot data-lang="en"></div><figcaption>Phone · en · reduziert</figcaption></figure>
+</div>
+
+<h2>4. Zustände und Barrierefreiheit</h2>
+<ul>
+  <li><b>Barrierefrei:</b> Nachricht in <code>role="status"</code> + <code>aria-live="polite"</code>; Ball <code>aria-hidden="true"</code>. Der Container hat feste Höhe (<code>min-height</code> für zwei Zeilen), damit ein längerer Spruch nichts verschiebt.</li>
+  <li><b>Zustände in der UI-Bibliothek:</b> Boot (Himmel), Overlay (abgedunkelt), Reduced Motion, de/en, lange Nachricht (Umbruch).</li>
+  <li><b>Ausblenden:</b> 200 ms Fade, danach <code>display:none</code>; Overlay liegt <code>position:fixed</code>, kein Layout-Sprung.</li>
+</ul>
+
+<h2>Spruch-Pool (je 12, de und en)</h2>
+<div class="grid" style="gap:40px">
+  <div><b>de</b><ul class="pool" id="pool-de"></ul></div>
+  <div><b>en</b><ul class="pool" id="pool-en"></ul></div>
+</div>
+
+<script>
+const POOL={
+ de:["Ball wird aufgepumpt…","Sand wird geharkt…","Netz wird gespannt…","Sonnencreme wird verteilt…","Möwen werden verscheucht…","Handtücher werden ausgerollt…","Aufschlag wird geübt…","Wellen werden gezählt…","Sonnenschirm wird aufgestellt…","Eiswagen wird gesucht…","Füße werden eingegraben…","Lieblingsplatz wird reserviert…"],
+ en:["Refilling the ball…","Raking the sand…","Stretching the net…","Applying sunscreen…","Shooing the seagulls…","Rolling out the towels…","Practising the serve…","Counting the waves…","Putting up the umbrella…","Chasing the ice cream truck…","Burying our toes…","Saving the best spot…"]
+};
+const INTERVAL=2800;
+const BALL=`<span class="ws-ball" aria-hidden="true"><span class="spin"><svg viewBox="0 0 100 100" focusable="false"><defs><clipPath id="CLIP"><circle cx="50" cy="50" r="44"/></clipPath></defs><circle cx="50" cy="50" r="44" fill="#fff"/><g clip-path="url(#CLIP)"><path d="M50 6 Q36 46 2 62 L0 0Z" fill="#ffd21f"/><path d="M14 30Q50 25 86 28Q64.9 44.9 62.6 74.0Q48.9 38.1 14 30Z" fill="#2f8cff"/><path d="M86 28 Q60 50 62 96 L100 100 100 0Z" fill="#ffd21f"/><g fill="none" stroke="#1d2340" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 6 Q36 46 6 62"/><path d="M14 30Q44.9 38.1 62.6 74.0"/><path d="M86 28 Q60 50 62 93"/><path d="M14 30Q50 25 86 28"/></g></g></svg></span><svg viewBox="0 0 100 100" focusable="false"><defs><radialGradient id="SHINE" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="44" fill="url(#SHINE)"/><circle cx="50" cy="50" r="44" fill="none" stroke="#1d2340" stroke-width="7"/></svg></span>`;
+let uid=0;
+function spinner(lang,brand){
+  const id=++uid;
+  const el=document.createElement("div");
+  el.className="ws";
+  el.innerHTML=(brand?'<div class="ws-brand" aria-hidden="true">Wobble Beach</div>':'')+BALL.replace(/CLIP/g,"clip"+id).replace(/SHINE/g,"shine"+id)+'<div class="ws-msg" role="status" aria-live="polite"><span></span></div>';
+  const span=el.querySelector(".ws-msg span");
+  const pool=POOL[lang];let last=-1;
+  const next=()=>{let i;do{i=Math.floor(Math.random()*pool.length)}while(i===last);last=i;span.textContent=pool[i];
+    // Animation neu starten
+    span.style.animation="none";void span.offsetWidth;span.style.animation="";};
+  next();setInterval(next,INTERVAL);
+  return el;
+}
+document.querySelectorAll("[data-boot]").forEach(f=>{
+  const host=f.classList.contains("frame")?f:f.parentElement;
+  const wrap=document.createElement("div");
+  wrap.style.cssText="position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(#1b4fa8,#5fb6ff)";
+  wrap.appendChild(spinner(f.dataset.lang,true));
+  f.appendChild(wrap);
+  if(f!==host)f.style.cssText="position:absolute;inset:0";
+});
+document.querySelectorAll("[data-scene]").forEach(f=>{
+  f.innerHTML='<div class="hudbar"><span>0 : 0</span><span class="chips">Online</span></div><div class="dim"></div>';
+  const card=document.createElement("div");card.className="card";
+  card.appendChild(spinner(f.dataset.lang,false));f.appendChild(card);
+});
+for(const l of ["de","en"]){
+  document.getElementById("pool-"+l).innerHTML=POOL[l].map(m=>`<li>${m}</li>`).join("");
+}
+</script>
+</html>

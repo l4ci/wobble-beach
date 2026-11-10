@@ -19,6 +19,11 @@ const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> 
 });
 
 describe('statusModel', () => {
+  it('shows the shared spinner only while the handshake connects', () => {
+    for (const phase of ['idle', 'waiting', 'found', 'failed'] as const) expect(statusModel(view({ phase }), true).busy).toBe(false);
+    expect(statusModel(view({ phase: 'connecting', role: 'host' }), true).busy).toBe(true);
+    expect(statusModel(view({ phase: 'connecting', role: 'guest', code: 'ABCD' }), true).busy).toBe(true);
+  });
   it('labels each peer with their own claimed country and level, host first', () => {
     const m = statusModel(view({ phase: 'found', role: 'guest' }), true);
     expect(m.players.map(p => p.label)).toEqual(['🇩🇪 Ann (Lv 4)', '🏳️ Ben (Lv —)']);

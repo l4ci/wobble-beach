@@ -25,6 +25,30 @@ export const feedback: LibraryCase[] = [
     },
   },
   {
+    id: 'feedback-spinner', presentation: 'atom', atomLayout: 'single-sheet', cellHeight: 520, title: 'Spinner · main ball with rotating status line', group: 'Feedback',
+    description: 'Real mountSpinner(): the main ball spins under a polite status line that rotates through loading.messages. Shown as the boot screen (sky) and as the dimmed in-game overlay used while an online match connects.',
+    sources: [{ file: 'src/ui/components/spinner.ts', symbol: 'mountSpinner', selector: '.ws' }, { file: 'src/styles/spinner.css', symbol: 'production stylesheet', selector: '.ws / .ws-overlay' }, { file: 'index.html', symbol: 'boot loading screen', selector: '#boot-loading' }],
+    owners: ['global', 'm-online-status'], states: ['boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'],
+    capabilities: 'Production timers (a new line every 2.8 s); the spinner is mounted by the component, the boot copy in index.html is kept equal by a unit test.',
+    obligations: ['The `prefers-reduced-motion` rule (no spin, slow pulse) is a media query: compare with the browser emulation, as for foundation-motion.', 'The inline boot copy in index.html and its removal on ready are covered by unit tests, not rendered here.'],
+    expectations: [
+      { state: 'boot-screen', selector: '#spin-boot .ws-ball .spin' },
+      { state: 'in-game-overlay', selector: '#spin-overlay.ws-overlay .ws-msg span' },
+      { state: 'announced-line', selector: '#spin-boot .ws-msg[role="status"][aria-live="polite"] span' },
+      { state: 'ball-hidden', selector: '#spin-boot .ws-ball[aria-hidden="true"]' },
+    ],
+    async mount({ card }) {
+      const { mountSpinner } = await import('../../../src/ui/components/spinner');
+      const root = specimen(card, 'Spinner');
+      const boot = document.createElement('div'); boot.id = 'spin-boot';
+      boot.style.cssText = 'height:220px;display:grid;place-items:center;background:linear-gradient(#1b4fa8,#5fb6ff);border-radius:12px;margin-bottom:12px';
+      const scene = document.createElement('div'); scene.style.cssText = 'position:relative;height:220px;border-radius:12px;overflow:hidden;background:linear-gradient(#5fb6ff 62%,#e6c98f 62%)';
+      const overlay = document.createElement('div'); overlay.id = 'spin-overlay'; overlay.className = 'ws-overlay'; overlay.style.position = 'absolute';
+      scene.append(overlay); root.append(boot, scene);
+      mountSpinner(boot).start(); mountSpinner(overlay).start();
+    },
+  },
+  {
     id: 'feedback-confirm', presentation: 'atom', title: 'Destructive confirmation · cancel and countdown', group: 'Feedback',
     description: 'Real setupConfirm(): the red button arms a five second countdown, Cancel resets, and the final button only emits after the countdown ends.',
     sources: [{ file: 'src/ui/components/confirm.ts', symbol: 'setupConfirm', selector: '-cancel / -go' }, { file: 'src/ui/screens/profile.ts', symbol: 'pf-del', selector: '#pf-delgrp' }],

@@ -11,6 +11,7 @@ import { $, esc, replay } from '../dom';
 import { toast } from '../components/toast';
 import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
+import { mountSpinner } from '../components/spinner';
 import { insertScreen, type ScreenHandle } from './types';
 
 /** What a failed connection says; follows the active language. */
@@ -68,11 +69,13 @@ export interface StatusModel {
   showLink: boolean;
   /** The same: a bot match can fill the wait. */
   canBot: boolean;
+  /** The shared spinner is up: the handshake runs and nothing else changes on screen. */
+  busy: boolean;
 }
 
 export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
   const { conn } = v, host = conn.role === 'host';
-  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false };
+  const base: StatusModel = { kind: conn.phase, title: '', detail: '', code: null, players: [], rules: [], link: null, canStart: false, canReload: false, canShare: false, showLink: false, canBot: false, busy: false };
   switch (conn.phase) {
     case 'failed': {
       const error = conn.error ?? 'other';
@@ -85,7 +88,7 @@ export function statusModel(v: OnlineView, showLevel: boolean): StatusModel {
       }
       return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
     case 'connecting':
-      return { ...base, title: t('online.status.connecting'), detail: host || conn.quick ? '' : t('online.status.room', { code: conn.code }) };
+      return { ...base, busy: true, title: t('online.status.connecting'), detail: host || conn.quick ? '' : t('online.status.room', { code: conn.code }) };
     case 'found':
       return {
         ...base, title: t('online.status.found'),
@@ -123,6 +126,7 @@ const HTML = `<div id="m-online-status" hidden>
         <button class="go" id="os-reload" data-i18n="online.status.reload" hidden></button>
       </div>
     </div>
+    <div class="ws-overlay" id="os-spinner" hidden></div>
   </div>`;
 
 export const ONLINE_STATUS_DEF: ScreenDef = { id: 'm-online-status', group: 'menu', primary: 'os-back' };
@@ -140,6 +144,7 @@ export interface OnlineStatusPorts {
 export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): ScreenHandle {
   const el = insertScreen(root, ONLINE_STATUS_DEF.id, HTML);
   applyI18n(el);
+  const spinner = mountSpinner($('os-spinner'));
   const set = (id: string, text: string | null, html = false): void => {
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
@@ -152,6 +157,8 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): Sc
     set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8'}" role="img" aria-label="${esc(p.spoken)}">${esc(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     set('os-rules', m.rules.length ? m.rules.map(r => `<span class="pill">${esc(r)}</span>`).join('') : null, true);
     set('os-link', m.link);
+    $('os-spinner').hidden = !m.busy;
+    if (m.busy) spinner.start(); else spinner.stop();
     $('os-start').hidden = !m.canStart;
     $('os-reload').hidden = !m.canReload;
     $('os-share').hidden = !m.canShare;

@@ -314,6 +314,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('foundation-icons', 'settings-cog', 'emoji-icon'), kase('foundation-fields', 'text-field', 'range-field', 'disabled-field'),
   kase('foundation-selection', 'selected', 'unselected', 'locked-group'), kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
   kase('foundation-motion', 'animated', 'reduced-motion'), kase('feedback-toast', 'text-toast', 'achievement-toast'),
+  kase('feedback-spinner', 'boot-screen', 'in-game-overlay', 'announced-line', 'ball-hidden'),
   kase('feedback-confirm', 'idle', 'armed-countdown', 'confirm-ready'),
   kase('feedback-danger-link', 'link', 'box-open', 'final-ready', 'cancelled'),
   // home
