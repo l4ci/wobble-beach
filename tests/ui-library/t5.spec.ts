@@ -37,6 +37,8 @@ test('pause: resume and settings emit their ports; leaving an offline match does
   await event(page, 'match.resume');
   await frame.locator('#p-settings').click();
   await event(page, 'settings.open');
+  await frame.locator('#p-stats').click();
+  await event(page, 'stats.show');
   await frame.locator('#p-main').click();
   await event(page, 'match.toMainMenu');
   await expect(page.locator('#events li', { hasText: 'online.leave' })).toHaveCount(0);

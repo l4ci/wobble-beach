@@ -64,6 +64,7 @@ export function mountProfileScreens(h: Handles): void {
   h.profileScreen = mountProfile(cardwrap, uiCtx, () => h.closePlayer());
   h.statsScreen = mountStats(cardwrap, uiCtx, from => {
     if (from === 'profile') h.profileScreen.reopen('settings');
+    else if (from === 'pause') { h.router.show('m-pause'); h.pauseMenu.render(); h.menu.syncButton(); replay($('m-pause'), true); $('p-stats').focus(); }
     else { h.router.show('m-step1'); h.mainMenu.render(); replay($('m-step1'), true); }
   });
   h.credits = mountCredits(cardwrap, uiCtx);

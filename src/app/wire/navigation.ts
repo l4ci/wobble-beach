@@ -56,6 +56,7 @@ function createRoutes(h: Handles): ReturnType<typeof createScreenRoutes> {
     closeSettings: () => $('m-settings-back').click(),
     closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
+    focusPauseStats: () => $('p-stats').focus(),
     entryIdentity: () => history.state?.wbNav?.identity,
     news: { current: () => h.news.current(), open: id => { h.news.open(id); } },
   });
@@ -202,7 +203,7 @@ function onBackClick(h: Handles, event: MouseEvent, backButtons: string): void {
   }
   if (button.id === 'os-back') { dest.offeredRoom = null; dest.pendingDestination = null; dest.discardRoomOnBack = true; h.uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
   // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
-  const parent = closeParent({ button: button.id, statsFrom: h.statsScreen.from(), profileFrom: h.profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`,
+  const parent = closeParent({ button: button.id, statsFrom: h.statsScreen.from(), profileFrom: h.profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`, pauseRoute: `/match/${S.mode === '2p' ? 'local' : S.mode}/pause`,
     profileClosesToOpener: profileClosesToMenuOpener(profileCloseInputs(h)) });
   navigation.back(() => { dest.discardRoomOnBack = false; button.click(); }, parent);
 }

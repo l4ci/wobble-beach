@@ -35,6 +35,8 @@ interface RouteDeps {
   clearInventory(): void;
   notice(text: string): void;
   pause(): void;
+  /** Focus the pause entry that opened the stats screen once the pause list is back. */
+  focusPauseStats(): void;
   entryIdentity(): unknown;
   /** News overlay: the entry shown now (null when closed) and the opener. */
   news: { current(): string | null; open(id: string): void };
@@ -127,7 +129,7 @@ export function createScreenRoutes(d: RouteDeps) {
       const tab = path.endsWith('/stats') ? 'stats' : 'ach';
       d.menu.showContainer();
       if (previous === 'm-stats') d.stats.setTab(tab);
-      else d.stats.show(previous === 'm-profile' ? 'profile' : 'menu', tab);
+      else d.stats.show(previous === 'm-profile' ? 'profile' : previous === 'm-pause' ? 'pause' : 'menu', tab);
       return;
     }
     if (path === '/inventory') {
@@ -163,7 +165,7 @@ export function createScreenRoutes(d: RouteDeps) {
       const mode = routeMode(match[1])!;
       const owned = d.entryIdentity();
       if (hasMatch() && s.mode === mode && (owned === undefined || owned === s.matchIdentity)) {
-        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); }
+        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats') d.focusPauseStats(); }
         else d.menu.closeMenu();
       } else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
       return;
@@ -177,6 +179,8 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
     if (path === '/settings' || (editorPath(path) && d.settings.target())) return false;
+    // Stats over the paused match is the same kind of detour.
+    if ((path === '/profile/stats' || path === '/profile/achievements') && (d.stats.from() === 'pause' || d.router.visible() === 'm-pause')) return false;
     const identity = d.entryIdentity();
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);

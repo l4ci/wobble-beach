@@ -66,13 +66,36 @@ test('Settings sits in the pause list and returns to the paused match @desktop',
   await startBotMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);
   const order = await page.locator('#m-pause .plist button').evaluateAll(list => list.map(b => b.id));
-  expect(order).toEqual(['p-resume', 'p-settings', 'p-main']);
+  expect(order).toEqual(['p-resume', 'p-settings', 'p-stats', 'p-main']);
   await page.click('#p-settings');
   await expect(page.locator('#m-settings')).toBeVisible();
   await page.click('#m-settings-back');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
 });
+
+for (const how of ['button', 'Escape'] as const) {
+  test(`Stats & achievements sits below Settings, keeps the match paused and returns via ${how} @desktop`, async ({ page }) => {
+    await boot(page);
+    await startBotMatch(page);
+    await page.click('#menubtn'); await finishAnimations(page);
+    await expect(page.locator('#p-stats')).toHaveText('Stats & achievements');
+    await page.click('#p-stats');
+    await expect(page.locator('#m-stats')).toBeVisible();
+    await expect(page.locator('#st-tabs button')).toHaveCount(2);
+    // Switching chips does not change where Back goes.
+    await page.click('#st-tab-ach');
+    await page.click('#st-tab-stats');
+    expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
+    if (how === 'button') await page.click('#st-back'); else await page.keyboard.press('Escape');
+    await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#m-stats')).toBeHidden();
+    await expect(page.locator('#p-stats')).toBeFocused();
+    expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
+    await page.click('#p-resume');
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  });
+}
 
 test('the X is named Back while Settings is open and returns to the pause list @desktop', async ({ page }) => {
   await boot(page);

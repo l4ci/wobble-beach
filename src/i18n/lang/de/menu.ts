@@ -180,6 +180,7 @@ export const deMenu = {
   'menu.pause.title': 'PAUSE',
   'menu.pause.resume': 'WEITER',
   'menu.pause.settings': 'Einstellungen',
+  'menu.pause.stats': 'Statistik & Erfolge',
   'menu.pause.giveUp': 'Aufgeben',
   'menu.pause.endGame': 'Spiel beenden',
   'menu.pause.leave': 'Verlassen',

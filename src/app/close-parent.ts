@@ -9,6 +9,8 @@ export interface CloseContext {
   /** Opener of the profile, and the route of that opener's entry. */
   profileFrom: ProfileFrom;
   matchSetupRoute: string;
+  /** Route of the pause list of the running match; stats opened from it return there. */
+  pauseRoute: string;
   /** True while Close would end in the profile's own opener (no link, onboarding, Settings or live-match rule applies). */
   profileClosesToOpener: boolean;
 }
@@ -18,7 +20,7 @@ export interface CloseContext {
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
  */
 export function closeParent(c: CloseContext): string | undefined {
-  if (c.button === 'st-back') return c.statsFrom === 'profile' ? '/profile' : '';
+  if (c.button === 'st-back') return c.statsFrom === 'profile' ? '/profile' : c.statsFrom === 'pause' ? c.pauseRoute : '';
   if (c.button === 'm-news-back') return '';
   // Profile Close leaves both tabs for the entry that opened the profile. Link, onboarding, Settings and live-match closes keep their own rules.
   if (c.button === 'pf-back' && c.profileClosesToOpener) {

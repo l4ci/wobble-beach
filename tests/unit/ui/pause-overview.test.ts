@@ -4,8 +4,8 @@ import { setLang } from '../../../src/i18n';
 import { overviewHtml, mountPause } from '../../../src/ui/screens/pause';
 import type { UiContext } from '../../../src/ui/context';
 
-function fixture(mode = '2p') {
-  const nodes = new Map<string, { textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void }>();
+function fixture(mode = '2p', purist = false) {
+  const nodes = new Map<string, { hidden?: boolean; textContent: string; innerHTML: string; querySelectorAll(): never[]; addEventListener(event: string, fn: () => void): void; click(): void }>();
   let markup = '';
   const root = {
     querySelector: () => null,
@@ -19,9 +19,9 @@ function fixture(mode = '2p') {
     },
   };
   vi.stubGlobal('document', { getElementById: (id: string) => nodes.get(id) });
-  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
+  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), online: { leave: vi.fn() } };
   const ctx = { session: { mode, pausedFrom: 'play' }, actions,
-    query: { phase: 'paused', matchOverview: {
+    query: { features: { achievements: !purist }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
       maxSets: 5, speedFactor: 1.25, custom: true, customRules: null,
     } },
@@ -33,9 +33,19 @@ afterEach(() => vi.unstubAllGlobals());
 it('lists Settings between Resume and the leave action and opens Settings', () => {
   const f = fixture();
   const order = [...f.markup.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
-  expect(order).toEqual(['p-resume', 'p-settings', 'p-main']);
+  expect(order).toEqual(['p-resume', 'p-settings', 'p-stats', 'p-main']);
   f.nodes.get('p-settings')!.click();
   expect(f.actions.showSettings).toHaveBeenCalledOnce();
+});
+it('opens stats and achievements from the entry below Settings, hidden in purist mode', () => {
+  const f = fixture();
+  f.screen.render();
+  expect(f.nodes.get('p-stats')!.hidden).toBe(false);
+  f.nodes.get('p-stats')!.click();
+  expect(f.actions.showStats).toHaveBeenCalledExactlyOnceWith('pause', 'stats');
+  const purist = fixture('2p', true);
+  purist.screen.render();
+  expect(purist.nodes.get('p-stats')!.hidden).toBe(true);
 });
 it('replaces setup with a read-only semantic overview', () => {
   const f = fixture();

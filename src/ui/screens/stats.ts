@@ -26,7 +26,7 @@ const HTML = `<div id="m-stats" class="cv" hidden>
 export const STATS_DEF: ScreenDef = { id: 'm-stats', group: 'menu', primary: 'st-back' };
 
 export type StatsTab = 'stats' | 'ach';
-export type StatsFrom = 'menu' | 'profile';
+export type StatsFrom = 'menu' | 'profile' | 'pause';
 
 export interface StatsHandle extends ScreenHandle {
   show(from: StatsFrom, tab: StatsTab): void;
@@ -107,7 +107,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';
-    if (from === 'menu') $('m-title').textContent = 'Wobble Beach';
+    if (from !== 'profile') $('m-title').textContent = 'Wobble Beach';
     back(from);
   });
   applyI18n(el);
