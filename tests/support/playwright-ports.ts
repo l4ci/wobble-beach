@@ -1,5 +1,5 @@
 type Environment = Readonly<Record<string, string | undefined>>;
-type Suite = 'visual' | 'engines';
+type Suite = 'visual' | 'engines' | 'ui-library';
 
 function integer(name: string, raw: string, min: number, max: number): number {
   const value = Number(raw);
@@ -11,12 +11,12 @@ function integer(name: string, raw: string, min: number, max: number): number {
 
 /** Reserve only this invocation's listeners: suites run sequentially and share their static server. */
 export function playwrightPorts(suite: Suite, env: Environment = process.env, actualWorkers?: number) {
-  const configuredWorkers = integer('PW_WORKERS', env.PW_WORKERS ?? (suite === 'visual' ? '3' : '4'), 1, 4);
+  const configuredWorkers = integer('PW_WORKERS', env.PW_WORKERS ?? (suite === 'visual' ? '3' : suite === 'ui-library' ? '1' : '4'), 1, 4);
   // Playwright's CLI can override the config; fixtures must validate the effective reservation too.
   const workers = actualWorkers === undefined ? configuredWorkers : integer('Playwright workers', String(actualWorkers), 1, 4);
   const suppliedPort = env.PORT ?? env.ROTA_PORT_BASE;
-  const port = integer('PORT', suppliedPort ?? (suite === 'visual' ? '4173' : '4175'), 1, 65535);
-  const workerBase = suite === 'visual' ? port + 1 : integer('SIGNAL_PORT',
+  const port = integer('PORT', suppliedPort ?? (suite === 'visual' ? '4173' : suite === 'ui-library' ? '57961' : '4175'), 1, 65535);
+  const workerBase = suite !== 'engines' ? port + 1 : integer('SIGNAL_PORT',
     env.SIGNAL_PORT ?? (suppliedPort === undefined ? '3175' : String(port + 1)), 1, 65535);
   const workerPorts = Array.from({ length: workers }, (_, index) =>
     integer(`${suite} worker port`, String(workerBase + index), 1, 65535));

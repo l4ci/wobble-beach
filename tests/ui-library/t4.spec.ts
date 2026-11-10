@@ -83,7 +83,7 @@ test('account: status actions and the held guest save emit their ports', async (
 test('account: the Konto tab lives in the production profile card', async ({ page }) => {
   const frame = await openCase(page, 'account-form', pristine);
   await expect(frame.locator('#m-profile #pf-account #account-form')).toBeVisible();
-  await expect(frame.locator('#pf-tab-account')).toHaveClass(/on/);
+  await expect(frame.locator('#pf-tab-account')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator('#pf-delgrp')).toBeHidden();
 });
 
