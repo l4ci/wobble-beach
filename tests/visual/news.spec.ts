@@ -46,6 +46,21 @@ test.describe('desktop panel', () => {
     await expect(page.locator('.news-item time').last()).toHaveText('Nov 9, 2026');
   });
 
+  test('heading badge shows the unread count and drops once a post is read @desktop', async ({ page }) => {
+    await boot(page);
+    const badge = page.locator('#m-news-heading-badge'), heading = page.locator('#m-news-heading');
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveText('2');
+    await expect(heading).toHaveAttribute('aria-label', 'News, 2 unread');
+    await page.locator('.news-item').first().click();
+    await page.click('#m-news-back');
+    await expect(badge).toHaveText('1');
+    await page.locator('.news-item').last().click();
+    await page.click('#m-news-back');
+    await expect(badge).toBeHidden();
+    await expect(heading).not.toHaveAttribute('aria-label');
+  });
+
   test('panel entries follow the dock in tab order @desktop', async ({ page }) => {
     await boot(page);
     const order = await page.evaluate(() => {

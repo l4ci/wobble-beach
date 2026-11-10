@@ -62,6 +62,8 @@
   /* News (#509): panel left below the logo on roomy layouts, a round icon top-left on phones and short screens (see transitions-mobile.css). */
   .news-icon{display:none;padding:0;position:absolute;left:12px;top:max(12px,env(safe-area-inset-top));z-index:2}
   .news-badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+  .news-badge-inline{position:static;display:inline-block;vertical-align:middle;margin-left:8px;letter-spacing:0}
+  .news-badge[hidden]{display:none}
   .news-icon:focus-visible,.news-item:focus-visible{outline:3px solid var(--o);outline-offset:3px}
   .news-panel{position:absolute;left:5vw;bottom:max(52px,calc(env(safe-area-inset-bottom) + 40px));width:min(250px,19vw);display:flex;flex-direction:column;gap:8px}
   .news-heading{margin:0 0 0 4px;font:700 13px/1 Fredoka,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
