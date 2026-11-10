@@ -5,8 +5,12 @@ import { clientKey } from '../client-ip';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthSession, AuthStore } from '../auth-store';
 import type { Mailer } from '../mailer';
+import { timingSafeEqual } from 'node:crypto';
+import { isLoginCode, newLoginCode } from '../login-code';
 import { AuthError, SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret, revokedBearerCheck } from '../http/auth';
-export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer; now?: () => number }
+export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer; now?: () => number;
+  /** The 6-digit sign-in code; tests inject fixed values. Defaults to a uniform CSPRNG draw. */
+  newCode?: () => string }
 export interface AccountGuard {
   /** The live session of a request; throws `AuthError` (rate limit, origin, CSRF, no or unknown session). */
   requireSession(req: FastifyRequest): Promise<AuthSession>;
@@ -61,6 +65,9 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = auth?.now ?? Date.now;
   const budgets = new AuthBudgets(policy.bucketCapacity);
   const hash = deps.hashSecret;
+  /** The code is hashed together with this browser's binding secret, so a leaked table holds nothing to brute-force: 10^6 codes times a 256-bit secret. */
+  const codeHash = (requestSecret: string, code: string): string => hash(`login-code:${requestSecret}:${code}`);
+  const sameHash = (a: string, b: string): boolean => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
   const cookie = (secret: string, maxAge = Math.floor(policy.absoluteMs/1000)) => `${COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   const loginCookie = (secret: string, maxAge = Math.ceil(policy.loginTtlMs/1000)) => `${LOGIN_COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   const origin = (req: FastifyRequest): void => {
@@ -113,12 +120,21 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
     // The grant is bound to this browser: the link only completes where this cookie is present.
     // The secret is always minted here, never taken from the request, so a client cannot plant a value (fixation).
-    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const account=await auth.store.accountByEmail(email);
-    await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret)},now());
-    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`); }
+    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const code=(auth.newCode??newLoginCode)(); const account=await auth.store.accountByEmail(email);
+    // The code lives in the same grant as the link token, so both expire together and the first use of either ends both.
+    await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret),codeHash:codeHash(requestSecret,code)},now());
+    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code); }
     catch { return reply.code(503).send({error:'account-unavailable'}); }
     return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
+  /** Completes a login for a grant whose token hash is known: the one place that mints a session, for the link and for the code. */
+  const completeLogin = async (req: FastifyRequest, tokenHash: string, requestSecret: string): Promise<{ secret: string; body: object } | null> => {
+    const prior=cookieSecret(req);
+    if (prior) limit(sessionKeys(req,prior));
+    const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
+    const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
+    return account?{secret,body:{...account,csrfToken}}:null;
+  };
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
     if (req.headers['x-wobble-confirm']!=='1') return reply.code(403).send({error:'confirmation-required'});
@@ -127,13 +143,29 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     guard.allowToken(req,token);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
     const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
-    const prior=cookieSecret(req);
-    if (prior) limit(sessionKeys(req,prior));
-    const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
-    const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,requestHash:hash(requestSecret)},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
+    const account=await completeLogin(req,hash(token),requestSecret);
     // A bound grant that exists but did not match came from another browser; otherwise the link is expired or used.
     if (!account) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
-    return reply.header('Set-Cookie',[cookie(secret),loginCookie('',0)]).send({...account,csrfToken});
+    return reply.header('Set-Cookie',[cookie(account.secret),loginCookie('',0)]).send(account.body);
+  });
+  app.post(ROUTES.accountLoginCode.path, { config:{rateLimit:false} }, async (req,reply) => {
+    reply.header('Cache-Control','no-store'); origin(req);
+    const code=(req.body as {code?: unknown}|null)?.code;
+    if (!isLoginCode(code)) return reply.code(400).send({error:'code'});
+    const requestSecret=loginRequestSecret(req);
+    // Same budgets as the link: per address, and per login request instead of per token (the code request has no token).
+    guard.allowToken(req,requestSecret??'');
+    if (!auth) return reply.code(503).send({error:'account-unavailable'});
+    // Without the binding there is nothing to try. The answer matches a request whose grant is gone.
+    if (!requestSecret) return reply.code(401).send({error:'expired'});
+    const attempt=await auth.store.attemptCode(hash(requestSecret),now(),policy.loginCodeAttempts);
+    if (attempt.status==='locked') return reply.code(429).send({error:'too-many-attempts'});
+    if (attempt.status==='none') return reply.code(401).send({error:'expired'});
+    if (!sameHash(attempt.codeHash,codeHash(requestSecret,code))) return reply.code(attempt.attempts>=policy.loginCodeAttempts?429:401).send({error:attempt.attempts>=policy.loginCodeAttempts?'too-many-attempts':'wrong-code'});
+    // A right code finishes exactly like the link: the same redeem, which consumes the whole grant.
+    const account=await completeLogin(req,attempt.tokenHash,requestSecret);
+    if (!account) return reply.code(401).send({error:'expired'});
+    return reply.header('Set-Cookie',[cookie(account.secret),loginCookie('',0)]).send(account.body);
   });
   app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');

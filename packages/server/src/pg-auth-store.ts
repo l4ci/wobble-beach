@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { DAY_MS } from './admin-store';
-import type { AuthStore } from './auth-store';
+import type { AuthStore, CodeAttempt } from './auth-store';
 import { DELETION_JOURNAL_LOCK } from './deletion-store';
 import { assertAccountNotFenced } from './pg-account-transaction';
 import { CloudUnavailableError } from './store';
@@ -24,10 +24,20 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
     let a=(await c.query<{id:string;auth_epoch:string}>('SELECT id,auth_epoch FROM accounts WHERE email=$1 FOR UPDATE',[g.email])).rows[0];
     if(a)await assertAccountNotFenced(c,a.id);if(g.accountId&&a?.id!==g.accountId)throw new CloudUnavailableError();
     if(!a)a=(await c.query<{id:string;auth_epoch:string}>('INSERT INTO accounts(email,activated,created_at) VALUES($1,false,NULL) RETURNING id,auth_epoch',[g.email])).rows[0];
-    await c.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch,request_hash) VALUES($1,$2,$3,$4,$5,$6)',[g.hash,g.email,a.id,g.expiresAt,a.auth_epoch,g.requestHash]);await options.beforeCommit?.('issue');await c.query('COMMIT');
+    await c.query('INSERT INTO account_login_grants(token_hash,email,account_id,expires_at,auth_epoch,request_hash,code_hash) VALUES($1,$2,$3,$4,$5,$6,$7)',[g.hash,g.email,a.id,g.expiresAt,a.auth_epoch,g.requestHash,g.codeHash??null]);await options.beforeCommit?.('issue');await c.query('COMMIT');
    }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   },
   async hasGrant(hash,now){return (await pool.query('SELECT 1 FROM account_login_grants WHERE token_hash=$1 AND expires_at>$2',[hash,now])).rowCount===1;},
+  async attemptCode(requestHash,now,maxAttempts):Promise<CodeAttempt>{
+   // One statement: the row lock serialises concurrent guesses and the limit is re-checked on the updated row,
+   // so parallel requests cannot count past `maxAttempts`.
+   const r=await pool.query<{token_hash:string;code_hash:string;code_attempts:number}>(`UPDATE account_login_grants SET code_attempts=code_attempts+1
+    WHERE token_hash=(SELECT token_hash FROM account_login_grants WHERE request_hash=$1 AND code_hash IS NOT NULL AND expires_at>$2 ORDER BY expires_at DESC,token_hash LIMIT 1)
+    AND code_attempts<$3 RETURNING token_hash,code_hash,code_attempts`,[requestHash,now,maxAttempts]);
+   const row=r.rows[0];if(row)return {status:'counted',tokenHash:row.token_hash,codeHash:row.code_hash,attempts:row.code_attempts};
+   const spent=await pool.query('SELECT 1 FROM account_login_grants WHERE request_hash=$1 AND code_hash IS NOT NULL AND expires_at>$2 AND code_attempts>=$3 LIMIT 1',[requestHash,now,maxAttempts]);
+   return {status:spent.rowCount?'locked':'none'};
+  },
   async redeem(hash,s,replaced){
    if(!s.requestHash)throw new Error('redeem needs a requestHash');
    const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock($1)',[DELETION_JOURNAL_LOCK]);
