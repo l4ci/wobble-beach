@@ -22,6 +22,18 @@ export class ReplayStore {
   constructor(private readonly kv: KeyValueStore) {
     // A crash between the reserve write and its release would leave a stale filler.
     try { kv.remove(RESERVE_KEY); } catch { /* storage may be disabled */ }
+    this.sweep();
+  }
+
+  /** Remove bodies the index no longer lists (a lost cross-tab index write, a crash). Unindexed bodies are unreachable. */
+  private sweep(): void {
+    try {
+      // An unreadable index says nothing about which bodies are lost: never sweep on it.
+      const raw = this.kv.get(KEYS.replays);
+      if (raw !== null && !Array.isArray(JSON.parse(raw))) return;
+      const listed = new Set(this.ids()), prefix = KEYS.replay('');
+      for (const key of this.kv.keys?.() ?? []) if (key.startsWith(prefix) && !listed.has(key.slice(prefix.length))) this.kv.remove(key);
+    } catch { /* storage may be disabled */ }
   }
 
   private ids(): string[] {
