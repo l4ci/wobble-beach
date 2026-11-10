@@ -173,4 +173,9 @@ describe('client reply guards against the real app', () => {
     expect(routePath(ROUTES.accountReplayRead.path, { id: 'a/b' })).toBe('/account/replays/a%2Fb');
     expect(routePath(ROUTES.accountSession.path)).toBe('/account');
   });
+  it('rejects dot segments as path parameters', () => {
+    expect(() => routePath(ROUTES.accountReplayRead.path, { id: '.' })).toThrow();
+    expect(() => routePath(ROUTES.replayShared.path, { shareId: '..' })).toThrow();
+    expect(routePath(ROUTES.accountReplayRead.path, { id: '..a' })).toBe('/account/replays/..a');
+  });
 });
