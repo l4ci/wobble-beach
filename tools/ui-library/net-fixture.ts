@@ -96,7 +96,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     list: () => docs, verify: doc => options.verdicts?.[doc.id] ?? 'ok',
     remove: id => { emit('replays.remove', id); docs = docs.filter(doc => doc.id !== id); return true; },
     refresh: async () => emit('replays.refresh'), source: () => (flags.offline ? 'local' : 'account'), signedIn: () => !!flags.offline,
-    open: doc => emit('replays.open', doc.id), refused: !!flags.refused,
+    open: doc => emit('replays.open', doc.id), get refused() { return !!flags.refused; },
     share: async id => {
       emit('replays.share', id);
       if (flags.share === 'too-large') throw Object.assign(new Error('too large'), { status: 413 });

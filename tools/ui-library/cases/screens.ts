@@ -219,7 +219,7 @@ const creditsCase: LibraryCase = {
 const newsCase: LibraryCase = {
   id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the oldest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
   sources: [src('news.ts', 'mountNews', '#m-news')], owners: ['m-news'], states: ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
-  obligations: ['The catalog opens the oldest of two posts: older is disabled and newer is enabled (the state name next-disabled is historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
+  obligations: ['The catalog opens the oldest of two posts: the older step is hidden and the newer step is shown (the state names prev-disabled and next-disabled are historic). Stepping is covered by unit tests of the data helpers, not shown here.'],
   capabilities: 'Real news factory.',
   expectations: [
     { state: 'default', selector: '#m-news-back', text: () => t('screens.common.close') },
@@ -227,8 +227,8 @@ const newsCase: LibraryCase = {
     { state: 'default', selector: '#m-news-pos', text: () => t('menu.news.position', { n: 1, total: NEWS.length }) },
     { state: 'entry-hello-world', selector: '#m-news-headline', text: () => NEWS[0][getLang()].headline },
     { state: 'entry-hello-world', selector: '#m-news-date[datetime="2026-11-09"]' },
-    { state: 'prev-disabled', selector: '#m-news-prev:disabled', text: () => t('menu.news.prev') },
-    { state: 'next-disabled', selector: '#m-news-next:not(:disabled)', text: () => t('menu.news.next') },
+    { state: 'prev-disabled', selector: '#m-news-prev[hidden]', text: () => t('menu.news.prev') },
+    { state: 'next-disabled', selector: '#m-news-next:not([hidden])', text: () => t('menu.news.next') },
   ],
   async mount(fixture) {
     const [{ mountNews }, model] = await Promise.all([import('../../../src/ui/screens/news'), screenModel(fixture, {})]);

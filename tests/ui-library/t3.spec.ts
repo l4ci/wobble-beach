@@ -263,7 +263,7 @@ test('news: desktop shows the panel, a phone viewport swaps it for the round ico
 test('news: overlay shows the entry, the oldest post has no older step and the leave pill returns', async ({ page }) => {
   const frame = await openCase(page, 'news', '&verify=off');
   await expect(frame.locator('#m-news-headline')).not.toBeEmpty();
-  await expect(frame.locator('#m-news-prev')).toBeDisabled();
-  await expect(frame.locator('#m-news-next')).toBeEnabled();   // the newer real post exists
+  await expect(frame.locator('#m-news-prev')).toBeHidden();
+  await expect(frame.locator('#m-news-next')).toBeVisible();   // the newer real post exists
   await expect(frame.locator('#m-news-back')).toBeVisible();
 });

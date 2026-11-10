@@ -31,7 +31,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -1015,6 +1015,27 @@ describe('Random ball and colour (#577)', () => {
     expect(rerollRandomPicks(['ball'])).toBe(false);
     expect(p.color).toBe(before);
   });
+  it('rerollAfterQuit draws a pick only after a match that ran, and never in bot mode', () => {
+    const p = owner(); p.color = 'Rot'; p.colorRandom = true;
+    S.mode = 'bot';
+    for (const phase of ['menu', 'tourney', 'over'] as const) {
+      S.match.phase = phase; rerollAfterQuit();
+      expect(p.color).toBe('Rot');
+    }
+    S.match.phase = 'play'; S.mode = 'bots'; rerollAfterQuit();
+    expect(p.color).toBe('Rot');
+    S.mode = 'bot'; rerollAfterQuit();
+    expect(p.color).not.toBe('Rot');
+    S.match.phase = 'menu';
+  });
+  it('refreshMenuBlobColor re-applies the pick only for a random-colour active profile on side 0', () => {
+    const p = owner(); p.color = 'Gelb'; S.playerColor = 'Rot'; S.mode = 'bot'; vi.mocked(applyColors).mockClear();
+    refreshMenuBlobColor();
+    expect(S.playerColor).toBe('Rot'); expect(applyColors).not.toHaveBeenCalled();
+    p.colorRandom = true;
+    refreshMenuBlobColor();
+    expect(S.playerColor).toBe('Gelb'); expect(applyColors).toHaveBeenCalledWith(false);
+  });
   it('a match-over reroll draws the next pick before any new round, tournament match or rematch, and leaves the finished match colours alone', () => {
     const p = owner();
     p.ball = 'ball:white'; p.color = 'Rot'; p.ballRandom = true; p.colorRandom = true;
@@ -1032,5 +1053,34 @@ describe('Random ball and colour (#577)', () => {
     rerollRandomPicks(['color'], { matchOver: true });
     expect(S.playerColor).toBe('Gelb');
     S.mode = 'bot';
+  });
+});
+
+describe('profile close rules (#680)', () => {
+  const base = { pendingDestination: false, hasProfile: true, settingsTarget: false };
+  it('profileCloseTarget orders link, onboarding, Settings (target or live match), opener', () => {
+    S.match.phase = 'menu';
+    expect(profileCloseTarget({ ...base, pendingDestination: true, hasProfile: false })).toBe('destination');
+    expect(profileCloseTarget({ ...base, hasProfile: false })).toBe('onboarding');
+    expect(profileCloseTarget({ ...base, settingsTarget: true })).toBe('settings');
+    expect(profileCloseTarget(base)).toBe('opener');
+    S.match.phase = 'play';
+    expect(profileCloseTarget(base)).toBe('settings');
+    S.match.phase = 'menu';
+  });
+  it('profileClosesToMenuOpener needs a profile, no link, no Settings target and the menu phase', () => {
+    S.match.phase = 'menu';
+    expect(profileClosesToMenuOpener(base)).toBe(true);
+    expect(profileClosesToMenuOpener({ ...base, pendingDestination: true })).toBe(false);
+    expect(profileClosesToMenuOpener({ ...base, hasProfile: false })).toBe(false);
+    expect(profileClosesToMenuOpener({ ...base, settingsTarget: true })).toBe(false);
+    S.match.phase = 'tourney';
+    expect(profileClosesToMenuOpener(base)).toBe(false);
+    S.match.phase = 'menu';
+  });
+  it('accountLinkShowsSettings is false only in the menu and tourney phases', () => {
+    for (const phase of ['menu', 'tourney'] as const) { S.match.phase = phase; expect(accountLinkShowsSettings()).toBe(false); }
+    for (const phase of ['play', 'over'] as const) { S.match.phase = phase; expect(accountLinkShowsSettings()).toBe(true); }
+    S.match.phase = 'menu';
   });
 });
