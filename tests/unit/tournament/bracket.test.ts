@@ -218,7 +218,7 @@ describe('pool', () => {
   it('six free-only entrants: five get distinct free colours, the sixth needs per-match draws', () => {
     const ps = players(6, ['Rot', 'Rot', 'Rot', 'Rot', 'Rot', 'Rot']);
     dedupeTourColors(ps, free);
-    expect(ps.slice(0, 5).map(p => p.color)).toEqual(['Rot', 'Blau', 'Grün', 'Gelb', 'Orange']);
+    expect(ps.slice(0, 5).map(p => p.color)).toEqual(['Rot', 'Orange', 'Blau', 'Grün', 'Gelb']);
     expect(ps[5].color).toBe('Rot');
     expect(tourRandomColors(ps, free)).toBe(true);
   });
@@ -232,7 +232,7 @@ describe('pool', () => {
   it('a detached entrant (host pool, free five) loses a paid colour it held', () => {
     const ps = players(2, ['Gold', 'Rot']);
     dedupeTourColors(ps, free);
-    expect(ps.map(p => p.color)).toEqual(['Rot', 'Blau']);
+    expect(ps.map(p => p.color)).toEqual(['Orange', 'Rot']);
   });
   it('an entrant whose pool shrinks before a later match is drawn inside the new pool', () => {
     const t = make(2, 'single');

@@ -16,9 +16,9 @@ describe('applyColors: Farbpool des Hosts', () => {
     const p = profile(); p.color = 'Gold';
     s.profile = p; s.mode = 'bot'; s.playerColor = 'Gold'; s.botColorChoice = 'random';
     applyColors(app, true, rng);
-    expect(s.resolvedColor[0]).toBe('Rot');
+    expect(s.resolvedColor[0]).toBe('Orange');
     expect(FREE).toContain(s.resolvedColor[1]);
-    expect(s.resolvedColor[1]).not.toBe('Rot');
+    expect(s.resolvedColor[1]).not.toBe('Orange');
     expect(p.color).toBe('Gold');
     expect(s.playerColor).toBe('Gold');
   });

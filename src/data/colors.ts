@@ -22,6 +22,17 @@ export const DEFAULT_COLOR: ColorName = 'Orange';
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
 
+/** Reihenfolge der Ausweichfarben bei Farbkonflikten: kontrastreich, unabhängig vom Farbverlauf der Anzeige (`COLORS`). */
+const FALLBACK_ORDER: readonly ColorName[] = [
+  'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß', 'Hellblau', 'Mint', 'Rosa', 'Koralle',
+  'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
+  'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf',
+];
+
+/** Erste Farbe aus `pool` (Standard: alle) in `FALLBACK_ORDER`, die nicht in `taken` ist. */
+export const fallbackColor = (taken: readonly (ColorName | string | null)[], pool: readonly ColorName[] = COLOR_NAMES): ColorName | undefined =>
+  FALLBACK_ORDER.find(c => pool.includes(c) && !taken.includes(c));
+
 /** Gold-Preis je Farbe als Wardrobe-Item (Stufen: frei 0, häufig 75, selten 125, besonders 200, Premium 300). */
 export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
   Rot: 0, Blau: 0, Grün: 0, Gelb: 0, Orange: 0,
@@ -76,7 +87,7 @@ export const PALETTES: Record<ColorName, Palette> = {
 };
 
 export function paletteFor(fill: string): Palette {
-  return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES.Orange;
+  return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES[DEFAULT_COLOR];
 }
 
 /** Haarfarbe als Füll- und Konturfarbe eines Teils. Auch Variantenfarbe (`Tint`) von Items. */

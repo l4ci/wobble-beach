@@ -84,4 +84,11 @@ describe('474 colour save upgrade', () => {
     expect(ownedColors(p)).toEqual(['Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau']);
     expect(ownedColors(null)).toEqual(['Rot', 'Orange', 'Gelb', 'Grün', 'Blau']);
   });
+  it('round-trips a profile wearing a new colour', () => {
+    const p = decode({ ...legacy, color: 'Senf', inventory: [...legacy.inventory, 'color:Senf'] });
+    expect(p.color).toBe('Senf');
+    const back = decodeProfiles(encodeProfiles([p]), 'p', () => 'new').profiles[0];
+    expect(back.color).toBe('Senf');
+    expect(back.inventory).toContain('color:Senf');
+  });
 });

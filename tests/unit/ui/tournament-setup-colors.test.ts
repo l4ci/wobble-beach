@@ -39,12 +39,12 @@ describe('tournament setup colour pools', () => {
     ];
     handle.syncProfiles();
     expect(tour.players[0].color).toBe('Gold');
-    expect(tour.players[1].color).toBe('Rot');
+    expect(tour.players[1].color).toBe('Orange');
   });
   it('a host without a profile limits detached entrants to the free five', () => {
     const { session, handle } = setup([], null);
     session.tour.players = [{ name: 'Guest', color: 'Pink', device: 'wasd', stats: newPlayerStats(), profileId: null }];
     handle.syncProfiles();
-    expect(session.tour.players[0].color).toBe('Rot');
+    expect(session.tour.players[0].color).toBe('Orange');
   });
 });

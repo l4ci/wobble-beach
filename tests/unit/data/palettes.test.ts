@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_NAMES, COLORS, PALETTES, paletteFor } from '../../../src/data/colors';
+import { COLOR_NAMES, COLORS, DEFAULT_COLOR, PALETTES, fallbackColor, paletteFor } from '../../../src/data/colors';
 
 const lum = (hex: string): number => {
   const ch = (i: number): number => {
@@ -54,5 +54,17 @@ describe('palettes', () => {
   it('paletteFor finds by fill and falls back to Orange', () => {
     expect(paletteFor('#2f8cff')).toBe(PALETTES['Blau']);
     expect(paletteFor('#000000')).toBe(PALETTES['Orange']);
+  });
+});
+
+describe('fallback colours', () => {
+  it('pick by contrast order, not display order, and stay inside the pool', () => {
+    expect(fallbackColor(['Rot'])).toBe('Orange');
+    expect(fallbackColor(['Orange'])).toBe('Blau');
+    expect(fallbackColor(['Orange', 'Blau', 'Rot'], ['Rot', 'Orange', 'Blau', 'Gold'])).toBe('Gold');
+    expect(fallbackColor(['Rot'], ['Rot'])).toBeUndefined();
+  });
+  it('paletteFor falls back to the default colour palette', () => {
+    expect(paletteFor('#000001')).toBe(PALETTES[DEFAULT_COLOR]);
   });
 });
