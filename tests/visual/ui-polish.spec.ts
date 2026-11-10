@@ -204,7 +204,8 @@ test('toast exit and touch feedback remain subtle and reduced motion hides the r
 });
 
 test('logo shadow stays behind the opaque ball panels @desktop @mobile', async ({ page }) => {
-  const clip = await page.locator('.logo-ball').boundingBox();
+  // The 404 screen reuses the logo ball, so target the home logo's own ball by id.
+  const clip = await page.locator('#m-logo-ball').boundingBox();
   const png = PNG.sync.read(await page.screenshot({ clip: clip! }));
   // A white panel away from seams stays white when the static silhouette casts its shadow.
   const i = (Math.floor(png.height * .65) * png.width + Math.floor(png.width * .45)) * 4;
