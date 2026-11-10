@@ -138,15 +138,15 @@ describe('Match-Setup: Farbpool der lokalen Reihen', () => {
   });
   it('listet Zufall plus besessene Farben in Katalogreihenfolge', () => {
     const dom = mount(owner(), '2p');
-    for (const id of ['c-col1', 'c-col2']) expect(chipTitles(dom.get(id))).toEqual(['Zufall', 'Orange', 'Blau', 'Grün', 'Gelb', 'Rot', 'Gold']);
+    for (const id of ['c-col1', 'c-col2']) expect(chipTitles(dom.get(id))).toEqual(['Zufall', 'Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau']);
   });
   it('bietet ohne Profil nur Zufall und die fünf freien Farben', () => {
     const dom = mount(null, '2p');
-    expect(chipTitles(dom.get('c-col2'))).toEqual(['Zufall', 'Orange', 'Blau', 'Grün', 'Gelb', 'Rot']);
+    expect(chipTitles(dom.get('c-col2'))).toEqual(['Zufall', 'Rot', 'Orange', 'Gelb', 'Grün', 'Blau']);
   });
   it('gibt einem Gast neben angemeldetem Host dessen Pool (Slot 2 und #c-col2)', () => {
     const dom = mount(owner(), '2p');
-    const expected = ['Zufall', 'Orange', 'Blau', 'Grün', 'Gelb', 'Rot', 'Gold'];
+    const expected = ['Zufall', 'Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau'];
     expect(chipTitles(dom.get('c-col2'))).toEqual(expected);
     expect(chipTitles(dom.get('m-slots').children[1].children[1])).toEqual(expected);
   });

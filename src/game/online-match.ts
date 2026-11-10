@@ -1,4 +1,4 @@
-import { COLOR_NAMES, COLORS, type ColorName } from '../data/colors';
+import { COLOR_NAMES, COLORS, DEFAULT_COLOR, type ColorName } from '../data/colors';
 import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { Channel } from '../net/channel';
 import type { HandshakeResult } from '../net/handshake';
@@ -37,7 +37,7 @@ const firstFree = (taken: ColorName): ColorName => COLOR_NAMES.find(c => c !== t
 
 /** `[host, guest]` colours: the host keeps its own; the guest too, unless it is equal or unknown, then the first free one in `COLORS` order. */
 export function onlineColors(c: readonly [Pick<Cosmetics, 'color'>, Pick<Cosmetics, 'color'>]): [ColorName, ColorName] {
-  const host = isColor(c[0].color) ? c[0].color : COLOR_NAMES[0];
+  const host = isColor(c[0].color) ? c[0].color : DEFAULT_COLOR;
   const guest = isColor(c[1].color) && c[1].color !== host ? c[1].color : firstFree(host);
   return [host, guest];
 }

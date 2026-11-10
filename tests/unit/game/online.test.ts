@@ -150,14 +150,14 @@ describe('cosmetics per side (AC-3)', () => {
     const hs = result({ cosmetics: [cos('Hanna', 'Orange', 'crown'), cos('Gus', 'Orange', 'wave')] });
     const [host, guest] = [peer(0, link, hs), peer(1, link, hs)];
     for (const p of [host, guest]) {
-      expect(p.app.session.resolvedColor).toEqual(['Orange', 'Blau']);
+      expect(p.app.session.resolvedColor).toEqual(['Orange', 'Bordeaux']);
       expect(p.app.session.skins.map(k => k.id)).toEqual(['crown', 'wave']);
       expect([nameOf(p.app, 0), nameOf(p.app, 1)]).toEqual(['Hanna', 'Gus']);
       expect(p.app.session.ballBySide).toEqual(['ball:logo', 'ball:logo']);
     }
   });
   it('an unknown guest colour counts as taken', () => {
-    expect(onlineColors([cos('a', 'Blau'), cos('b', 'Nope')])).toEqual(['Blau', 'Orange']);
+    expect(onlineColors([cos('a', 'Blau'), cos('b', 'Nope')])).toEqual(['Blau', 'Bordeaux']);
     expect(onlineColors([cos('a', 'Orange'), cos('b', 'Blau')])).toEqual(['Orange', 'Blau']);
   });
 });

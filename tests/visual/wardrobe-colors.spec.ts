@@ -19,7 +19,7 @@ async function canvasHasColor(page: Page, rgb: readonly number[]): Promise<boole
  * Browser projects (playwright.config.ts): every test carries @desktop or @mobile, so it runs on the
  * desktop and webkit projects (1280x800) or the mobile and webkit-mobile projects (393x851).
  * Both sizes are needed because the wardrobe has a separate compact layout on mobile (#268) whose
- * 21 swatches must not clip; the webkit twins check the same layout in Safari's engine.
+ * 30 swatches must not clip; the webkit twins check the same layout in Safari's engine.
  */
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]);
 

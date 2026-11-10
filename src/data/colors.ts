@@ -5,16 +5,20 @@ export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' |
   | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf';
 
 // [Füllfarbe, helle Farbe]
+// Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
 export const COLORS: Record<ColorName, readonly [string, string]> = {
-  Orange: ['#ff7a1a', '#ffb066'], Blau: ['#2f8cff', '#8ac2ff'], Grün: ['#2ecc71', '#8ff0b4'],
-  Pink: ['#ff4fa3', '#ffa3d1'], Gelb: ['#ffd21f', '#fff09a'], Lila: ['#9b5cff', '#cdb0ff'],
-  Rot: ['#e63946', '#ff8a94'], Türkis: ['#1fc8c8', '#8af0f0'], Weiß: ['#e8e8e8', '#ffffff'],
-  Hellblau: ['#7fd3ff', '#c6ecff'], Mint: ['#6ff2c4', '#c4fde8'], Rosa: ['#ffa6c9', '#ffd6e6'], Koralle: ['#ff6f59', '#ffb0a3'],
-  Gold: ['#d9a400', '#ffd95c'], Dunkelgrün: ['#1e7a46', '#5fbf85'], Oliv: ['#8a9a2b', '#c9d66b'], Navy: ['#1d3f8f', '#6f8fd8'],
-  Beere: ['#8e2a6b', '#d070b4'], Braun: ['#8a5a2a', '#c9955c'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
-  Limette: ['#9ad81f', '#d4f58a'], Lavendel: ['#a98bf0', '#d9ccfb'], Pfirsich: ['#ff9f6b', '#ffd2b8'], Bordeaux: ['#8b1e3f', '#d0607f'],
-  Petrol: ['#0f6e7a', '#5fb3bd'], Sand: ['#d9b77a', '#f2deb4'], Magenta: ['#d6249f', '#f08ad0'], Senf: ['#c49a12', '#ead27a'],
+  Bordeaux: ['#8b1e3f', '#d0607f'], Rot: ['#e63946', '#ff8a94'], Koralle: ['#ff6f59', '#ffb0a3'], Pfirsich: ['#ff9f6b', '#ffd2b8'],
+  Orange: ['#ff7a1a', '#ffb066'], Braun: ['#8a5a2a', '#c9955c'], Sand: ['#d9b77a', '#f2deb4'], Gold: ['#d9a400', '#ffd95c'],
+  Senf: ['#c49a12', '#ead27a'], Gelb: ['#ffd21f', '#fff09a'], Oliv: ['#8a9a2b', '#c9d66b'], Limette: ['#9ad81f', '#d4f58a'],
+  Grün: ['#2ecc71', '#8ff0b4'], Dunkelgrün: ['#1e7a46', '#5fbf85'], Mint: ['#6ff2c4', '#c4fde8'], Türkis: ['#1fc8c8', '#8af0f0'],
+  Petrol: ['#0f6e7a', '#5fb3bd'], Hellblau: ['#7fd3ff', '#c6ecff'], Blau: ['#2f8cff', '#8ac2ff'], Navy: ['#1d3f8f', '#6f8fd8'],
+  Lavendel: ['#a98bf0', '#d9ccfb'], Lila: ['#9b5cff', '#cdb0ff'], Beere: ['#8e2a6b', '#d070b4'], Magenta: ['#d6249f', '#f08ad0'],
+  Pink: ['#ff4fa3', '#ffa3d1'], Rosa: ['#ffa6c9', '#ffd6e6'],
+  Weiß: ['#e8e8e8', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
 };
+
+/** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
+export const DEFAULT_COLOR: ColorName = 'Orange';
 
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
 

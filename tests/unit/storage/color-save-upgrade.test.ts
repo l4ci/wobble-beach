@@ -81,7 +81,7 @@ describe('474 colour save upgrade', () => {
   });
   it('resolves owned colours in catalogue order, and the free five without a profile', () => {
     const p = { inventory: ['color:Gold', ...FREE_IDS] } as Profile;
-    expect(ownedColors(p)).toEqual(['Orange', 'Blau', 'Grün', 'Gelb', 'Rot', 'Gold']);
-    expect(ownedColors(null)).toEqual(['Orange', 'Blau', 'Grün', 'Gelb', 'Rot']);
+    expect(ownedColors(p)).toEqual(['Rot', 'Orange', 'Gold', 'Gelb', 'Grün', 'Blau']);
+    expect(ownedColors(null)).toEqual(['Rot', 'Orange', 'Gelb', 'Grün', 'Blau']);
   });
 });
