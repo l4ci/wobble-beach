@@ -29,6 +29,12 @@ import { vampirecape } from './parts/vampirecape';
 import { wizard } from './parts/wizard';
 import { scarf } from './parts/scarf';
 import { bandana } from './parts/bandana';
+import { tongue } from './parts/tongue';
+import { lollipop } from './parts/lollipop';
+import { fangs } from './parts/fangs';
+import { whistle } from './parts/whistle';
+import { bowtie } from './parts/bowtie';
+import { goldmedal } from './parts/goldmedal';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
@@ -40,7 +46,8 @@ export const PARTS: Record<string, SkinPart> = {
   walrus, handlebar, pencil, chevron, fumanchu,
   scarf, bandana,
   nerdglasses, monocle,
-  lipstick, biggrin,
+  lipstick, biggrin, tongue, lollipop, fangs,
+  whistle, bowtie, goldmedal,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();
