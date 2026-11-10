@@ -24,6 +24,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#m-notfound h3')).toHaveText(COPY[locale].title);
       await expect(page.locator('#m-notfound-back')).toHaveText(COPY[locale].back);
       await expect(page.locator('#m-notfound-back')).toBeVisible();
+      expect(await page.evaluate(() => location.hash), 'address bar keeps the unknown route').toBe('#/foo');
       await page.click('#m-notfound-back');
       await shown(page, '#m-step1');
       await expect(page.locator('#m-notfound')).toBeHidden();

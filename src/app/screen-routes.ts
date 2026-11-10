@@ -57,6 +57,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (id === 'm-profile') return d.profile.tab() === 'account' ? '/profile/account' : '/profile';
       if (id === 'm-stats') return d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats';
       if (id === 'm-pause') return `${matchRoute()}/pause`;
+      if (id === 'm-notfound') return missing;
       if (id === 'm-news') { const news = d.news.current(); return news ? `/news/${news}` : ''; }
       const path = id ? screenMeta(id).path : undefined;
       if (path !== undefined) return path;
@@ -65,8 +66,12 @@ export function createScreenRoutes(d: RouteDeps) {
     return s.match.phase === 'tourney' ? '/tournament' : !s.profile ? '/onboarding' : '';
   }
   let returning = false;
+  /** Address of the unknown route on the 404 screen; route() reports it so the address bar keeps it and a reload shows 404 again. */
+  let missing = '';
   function show(id: ScreenId): void { d.menu.showContainer(); d.router.show(id); d.render(id); d.replayScreen(id, returning); }
   function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
+  /** Truly unknown paths only; known-but-gated routes keep `unavailable()`. */
+  function notFound(path: string): void { missing = path; show('m-notfound'); }
   function apply(url: URL, source: NavigationSource): void {
     returning = source === 'history';
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
@@ -102,7 +107,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path.startsWith('/play/')) {
       const mode = routeMode(path.slice(6));
-      if (!mode) unavailable();
+      if (!mode) notFound(path);
       else if (!d.selectMode(mode)) show('m-sub');
       return;
     }
@@ -125,7 +130,10 @@ export function createScreenRoutes(d: RouteDeps) {
       else d.stats.show(previous === 'm-profile' ? 'profile' : 'menu', tab);
       return;
     }
-    if (path === '/inventory' && visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); return; }
+    if (path === '/inventory') {
+      if (visibleFeatures(s).inventory) { d.menu.showContainer(); d.openInventory(); } else unavailable();
+      return;
+    }
     if (path === '/replays' || path === '/replays/view') {
       if (!visibleFeatures(s).replays) { unavailable(); return; }
       if (path === '/replays/view' && s.replayPlayer) { show('m-replay-viewer'); return; }
@@ -138,10 +146,13 @@ export function createScreenRoutes(d: RouteDeps) {
       // Home stays the origin of the overlay; an unknown or malformed id opens nothing.
       const news = newsIdFromPath(path);
       if (news && NEWS.some(e => e.id === news)) { show('m-step1'); d.news.open(news); }
-      else unavailable();
+      else notFound(path);
       return;
     }
-    if (path === '/admin' && d.adminAllowed()) { d.menu.showContainer(); d.openAdmin(); return; }
+    if (path === '/admin') {
+      if (d.adminAllowed()) { d.menu.showContainer(); d.openAdmin(); } else unavailable();
+      return;
+    }
     if (path === '/tournament') {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); d.render('tour'); }
       else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
@@ -158,7 +169,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     // Unknown address: the 404 screen with its way home instead of silently staying on the current screen.
-    show('m-notfound');
+    notFound(path);
   }
   function requiresLeave(url: URL): boolean {
     const live = hasMatch() && (s.mode === 'online' ? s.online.phase !== 'ended' : s.match.phase !== 'over' && s.pausedFrom !== 'over');

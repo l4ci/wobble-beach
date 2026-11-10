@@ -21,6 +21,7 @@ if (!native && spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) 
 let forwarded;
 const api = createServer((req, res) => {
   forwarded = req.url;
+  if (req.url === '/missing-probe') { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{"error":"not found"}'); return; }
   res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
   res.end('<!doctype html><title>preview routing probe</title>');
 });
@@ -98,6 +99,24 @@ try {
   assert.equal(missing.headers.get('cache-control'), 'no-cache');
   assert.match(missing.headers.get('content-type'), /text\/html/);
   assert.equal((await fetch(`${origin}/de/nope`)).status, 404);
+  // The API's own 404 passes through untouched: no static 404 page for /api/*.
+  const apiMissing = await fetch(`${origin}/api/missing-probe`);
+  assert.equal(apiMissing.status, 404);
+  assert.match(apiMissing.headers.get('content-type'), /application\/json/);
+  assert.equal(await apiMissing.text(), '{"error":"not found"}', 'API 404 is not replaced by the static 404 page');
+  // The static page in a real browser with scripts: language by path prefix, and the 0 spins on click.
+  const live = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
+  const nf = await live.newPage();
+  for (const [lang, title] of [['de', 'Ball im Aus!'], ['en', 'Ball out of bounds!']]) {
+    const res = await nf.goto(`${origin}/${lang}/x`, { waitUntil: 'domcontentloaded' });
+    assert.equal(res.status(), 404);
+    assert.equal(await nf.locator('html').getAttribute('lang'), lang, 'Path prefix beats browser language');
+    assert.deepEqual(await nf.locator('h1:visible').allTextContents(), [title]);
+  }
+  const ball = nf.locator('.logo-ball');
+  await ball.dispatchEvent('pointerdown');
+  await nf.waitForFunction(() => /rotate\(/.test(document.querySelector('.logo-ball .spin')?.style.transform ?? ''));
+  await live.close();
   console.log(`PASS production Caddy language entries, assets, caching and preview rewrites (${native ? 'native' : 'Docker'})`);
 } finally {
   await browser?.close();

@@ -1,9 +1,9 @@
 // Renders public/404.html: the static server 404 page (served by deploy/Caddyfile `handle_errors`, no SPA boot).
 // The 0 is the menu logo ball: markup from src/ui/components/logo.ts (ballHtml), CSS copied from main-menu.css.
 // Copy lives in this file (de/en); language comes from the path prefix /de/ /en/, else the browser language.
-// Run: node scripts/gen-not-found.mjs (output is committed; not part of the build).
-import { writeFileSync } from 'node:fs';
-import { ballHtml } from '../src/ui/components/logo.ts';
+// Run: pnpm gen:not-found writes; pnpm gen:not-found --check fails when public/404.html drifts (part of pnpm check).
+import { readFileSync, writeFileSync } from 'node:fs';
+import { ballHtml, SPIN } from '../src/ui/components/logo.ts';
 
 const COPY = {
   de: { lang: 'de', title: 'Ball im Aus!', text: 'Diese Seite ist im Sand versunken. Vielleicht hat sie jemand beim Baggern erwischt.', back: 'Zurück ans Netz', href: '/de/' },
@@ -53,16 +53,19 @@ ${block(COPY.en)}
   var angle = 0, vel = 0, pop = 0, last = 0, run = false;
   function frame(now) {
     var dt = Math.min((now - last) / 1000, 0.05); last = now;
-    angle = (angle + vel * dt) % 360; vel = vel * Math.exp(-dt * 0.9); if (vel < 5) vel = 0; pop = Math.max(0, pop - dt * 5);
+    angle = (angle + vel * dt) % 360; vel = vel * Math.exp(-dt * ${SPIN.friction}); if (vel < ${SPIN.stop}) vel = 0; pop = Math.max(0, pop - dt * 5);
     spin.style.transform = 'rotate(' + angle + 'deg)'; ball.style.scale = String(1 + 0.18 * Math.sin(pop * Math.PI));
     if (vel > 0 || pop > 0) requestAnimationFrame(frame); else run = false;
   }
   ball.addEventListener('pointerdown', function () {
-    vel = Math.min(vel + 540, 5400); pop = 1;
+    vel = Math.min(vel + ${SPIN.kick}, ${SPIN.max}); pop = 1;
     if (!run) { run = true; last = performance.now(); requestAnimationFrame(frame); }
   });
 })();
 </script>
 </body></html>
 `;
-writeFileSync('public/404.html', html);
+if (process.argv.includes('--check')) {
+  if (readFileSync('public/404.html', 'utf8') !== html) { console.error('public/404.html is stale: run pnpm gen:not-found'); process.exit(1); }
+  console.log('public/404.html is up to date');
+} else writeFileSync('public/404.html', html);
