@@ -168,6 +168,25 @@ describe('podium / elimination', () => {
     expect(isEliminated(t, lb1.b as number)).toBe(true);
     expect(isEliminated(t, lb1.a as number)).toBe(false);
   });
+  it('double: the WB champion who loses the grand final is not out before the decider', () => {
+    const t = make(4, 'double');
+    // Side a wins every match except the grand final, which side b (the LB winner) wins.
+    while (t.gf.length === 1 && !t.gf[0].done) {
+      const next = beginMatch(t)!.m;
+      play(t, next === t.gf[0] ? 1 : 0);
+    }
+    expect(t.gf).toHaveLength(2);
+    const [gf, decider] = t.gf;
+    const wbChamp = gf.a as number, lbChamp = gf.b as number;
+    // One real loss each: the champion is still in, heading to the decider.
+    expect(isEliminated(t, wbChamp)).toBe(false);
+    expect(isEliminated(t, lbChamp)).toBe(false);
+    expect(beginMatch(t)!.m).toBe(decider);
+    play(t, 1);
+    expect(t.stage).toBe('done');
+    expect(isEliminated(t, wbChamp)).toBe(true);
+    expect(isEliminated(t, lbChamp)).toBe(false);
+  });
   it('double: after a full run everyone but the champion is eliminated', () => {
     const t = make(4, 'double');
     playAll(t);
