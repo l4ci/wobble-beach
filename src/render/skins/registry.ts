@@ -21,6 +21,11 @@ import { soldierhelmet } from './parts/soldierhelmet';
 import { sunglasses } from './parts/sunglasses';
 import { nerdglasses } from './parts/nerdglasses';
 import { monocle } from './parts/monocle';
+import { divingmask } from './parts/divingmask';
+import { heartglasses } from './parts/heartglasses';
+import { starglasses } from './parts/starglasses';
+import { glasses3d } from './parts/glasses3d';
+import { skigoggles } from './parts/skigoggles';
 import { tutu } from './parts/tutu';
 import { overalls } from './parts/overalls';
 import { spacesuit } from './parts/spacesuit';
@@ -39,7 +44,7 @@ export const PARTS: Record<string, SkinPart> = {
   pompadour,
   walrus, handlebar, pencil, chevron, fumanchu,
   scarf, bandana,
-  nerdglasses, monocle,
+  nerdglasses, monocle, divingmask, heartglasses, starglasses, glasses3d, skigoggles,
   lipstick, biggrin,
 };
 
