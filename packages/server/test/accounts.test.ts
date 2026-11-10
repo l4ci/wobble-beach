@@ -167,8 +167,26 @@ describe('728 login mail caps',()=>{
     await f.request();for(let i=0;i<5;i++)expect(ok(await f.request())).toBe(429);
     expect(ok(await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'other@example.com'}}))).toBe(202);await f.app.close();
   });
+  it('caps one IP per hour and per day across addresses, so one IP cannot drain the global cap',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_MAIL_PER_IP_PER_HOUR:'2',AUTH_MAIL_PER_IP_PER_DAY:'3'});
+    const to=(email:string,remoteAddress='10.0.0.1')=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},remoteAddress,payload:{email}});
+    expect(ok(await to('a@example.com'))).toBe(202);expect(ok(await to('b@example.com'))).toBe(202);
+    const hit=await to('c@example.com');expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});
+    expect(ok(await to('c@example.com','10.0.0.2'))).toBe(202);expect(f.mails).toHaveLength(3);
+    f.advance(3600000);expect(ok(await to('d@example.com'))).toBe(202);
+    f.advance(3600000);expect(ok(await to('e@example.com'))).toBe(429);
+    f.advance(86400000);expect(ok(await to('e@example.com'))).toBe(202);await f.app.close();
+  });
+  it('expires each bucket after its own window, whatever the creation order',()=>{
+    const b=new AuthBudgets(100);
+    expect(b.take([['day',1,86400000]],0)).toBe(true);expect(b.take([['min',1]],1)).toBe(true);expect(b.take([['hour',1,3600000]],2)).toBe(true);
+    expect(b.take([['probe',1]],60001)).toBe(true);expect(b.size).toBe(3);
+    expect(b.take([['min',1]],60001)).toBe(true);expect(b.take([['hour',1,3600000]],60001)).toBe(false);
+    expect(b.take([['hour',1,3600000]],3600002)).toBe(true);expect(b.take([['day',1,86400000]],3600002)).toBe(false);
+    expect(b.take([['day',1,86400000]],86400000)).toBe(true);expect(b.size).toBe(1);
+  });
   it('has defaults and rejects bad values',()=>{
-    const p=loadAuthPolicy({});expect([p.mailPerAddressPerHour,p.mailPerAddressPerDay,p.mailGlobalPerHour,p.mailGlobalPerDay]).toEqual([10,20,500,2000]);
+    const p=loadAuthPolicy({});expect([p.mailPerIpPerHour,p.mailPerIpPerDay]).toEqual([30,100]);expect([p.mailPerAddressPerHour,p.mailPerAddressPerDay,p.mailGlobalPerHour,p.mailGlobalPerDay]).toEqual([10,20,500,2000]);
     expect(()=>loadAuthPolicy({AUTH_MAIL_GLOBAL_PER_DAY:'0'})).toThrow(/AUTH_MAIL_GLOBAL_PER_DAY/);
   });
 });

@@ -1,7 +1,7 @@
 export interface AuthPolicy {
   origin: string; loginTtlMs: number; idleMs: number; absoluteMs: number;
   requestsPerIp: number; requestsPerAddress: number; confirmPerIp: number; confirmPerToken: number;
-  mailPerAddressPerHour: number; mailPerAddressPerDay: number; mailGlobalPerHour: number; mailGlobalPerDay: number;
+  mailPerIpPerHour: number; mailPerIpPerDay: number; mailPerAddressPerHour: number; mailPerAddressPerDay: number; mailGlobalPerHour: number; mailGlobalPerDay: number;
   sessionPerIp: number; sessionPerSession: number; bucketCapacity: number;
 }
 export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>): AuthPolicy {
@@ -18,6 +18,7 @@ export function loadAuthPolicy(env: Readonly<Record<string, string | undefined>>
     absoluteMs: bounded('AUTH_ABSOLUTE_MS', 2592000000, 7776000000),
     requestsPerIp: bounded('AUTH_REQUESTS_PER_IP', 10, 1000), requestsPerAddress: bounded('AUTH_REQUESTS_PER_ADDRESS', 3, 100),
     confirmPerIp: bounded('AUTH_CONFIRM_PER_IP', 30, 1000), confirmPerToken: bounded('AUTH_CONFIRM_PER_TOKEN', 5, 100),
+    mailPerIpPerHour: bounded('AUTH_MAIL_PER_IP_PER_HOUR', 30, 10000), mailPerIpPerDay: bounded('AUTH_MAIL_PER_IP_PER_DAY', 100, 100000),
     mailPerAddressPerHour: bounded('AUTH_MAIL_PER_ADDRESS_PER_HOUR', 10, 1000), mailPerAddressPerDay: bounded('AUTH_MAIL_PER_ADDRESS_PER_DAY', 20, 10000),
     mailGlobalPerHour: bounded('AUTH_MAIL_GLOBAL_PER_HOUR', 500, 1000000), mailGlobalPerDay: bounded('AUTH_MAIL_GLOBAL_PER_DAY', 2000, 10000000),
     sessionPerIp: bounded('AUTH_SESSION_PER_IP', 120, 10000), sessionPerSession: bounded('AUTH_SESSION_PER_SESSION', 60, 10000),
