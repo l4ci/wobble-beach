@@ -14,7 +14,7 @@ import type { InputFrame, Side } from '../../../src/sim/types';
 import { fakeLink } from '../net/fake-channel';
 
 const MATCH = 7;
-const acct = (reason: 'menu' | null, used: number, seq: number) => ({ reason, used, elapsed: 0, held: 0, seq });
+const acct = (reason: 'menu' | null, used: number, seq: number, elapsed = 0) => ({ reason, used, elapsed, held: 0, seq });
 
 /** A guest pause module with a hand-driven clock. `local.point` is what the guest's own sim has seen. */
 function guest() {
@@ -32,8 +32,8 @@ function guest() {
   return { c, clock, local, sent, ended, feed };
 }
 const forfeitAgainstGuest = { id: 1, winner: 0 as const, reason: 'forfeit' as const };
-const forge = (g: ReturnType<typeof guest>, guestUsed: number, point: boolean, result: PauseTerminal, seq = 0) => {
-  g.feed({ t: 'pause-state', match: MATCH, serial: 1, rev: 1, accounts: [acct(null, 0, 0), acct('menu', guestUsed, seq)], point });
+const forge = (g: ReturnType<typeof guest>, guestUsed: number, point: boolean, result: PauseTerminal, seq = 0, guestElapsed = 0) => {
+  g.feed({ t: 'pause-state', match: MATCH, serial: 1, rev: 1, accounts: [acct(null, 0, 0), acct('menu', guestUsed, seq, guestElapsed)], point });
   g.feed({ t: 'pause-prepare', match: MATCH, rev: 1, result });
   g.feed({ t: 'pause-commit', match: MATCH, result });
 };
@@ -45,7 +45,6 @@ describe('guest rejects a forged forfeit (pause-state, pause-prepare, pause-comm
     expect(g.ended).toEqual([]);
     expect(g.c.result).toBeNull();
     expect(g.sent.some(m => m.t === 'pause-accept')).toBe(false);
-    expect(g.c.point).toBe(false);
   });
 
   it('ignores a forfeit when the guest paused briefly and the host claims a long pause', () => {
@@ -68,7 +67,7 @@ describe('guest rejects a forged forfeit (pause-state, pause-prepare, pause-comm
     const g = guest();
     g.local.point = true;
     g.c.change('menu'); g.clock.ms += PAUSE_BUDGET_MS + 1_000;
-    forge(g, PAUSE_ABANDON_MS, true, forfeitAgainstGuest, 1);
+    forge(g, 0, true, forfeitAgainstGuest, 1, PAUSE_ABANDON_MS);   // the host's clock says the abandon limit passed
     expect(g.ended).toEqual([]);
   });
 
