@@ -3,6 +3,7 @@ export const BALL_IDS = [
   'ball:white', 'ball:swirl', 'ball:beach', 'ball:panels', 'ball:leather',
   'ball:sunset', 'ball:football', 'ball:basketball', 'ball:tennis', 'ball:watermelon',
   'ball:rainbow', 'ball:earth', 'ball:smiley', 'ball:donut', 'ball:logo',
+  'ball:coconut', 'ball:pufferfish', 'ball:disco', 'ball:eight',
 ] as const;
 export type BallId = typeof BALL_IDS[number];
 export const DEFAULT_BALL: BallId = 'ball:logo';

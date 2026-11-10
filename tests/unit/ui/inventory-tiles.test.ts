@@ -167,7 +167,7 @@ describe('ball inventory', () => {
     const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
     const before = structuredClone(p);
     const balls = tilesFor('ball', p);
-    expect(balls).toHaveLength(16);
+    expect(balls).toHaveLength(20);
     const white = balls.find(t => t.id === 'ball:white')!;
     expect(white).toMatchObject({ owned: true, worn: true, price: 125 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
