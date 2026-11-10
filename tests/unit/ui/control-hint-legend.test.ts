@@ -7,7 +7,7 @@ describe('control hint legend per chosen device', () => {
     expect(keyLegend('wasd', generic).left).toContain('>A<');
     expect(keyLegend('wasd', generic).right).toContain('>W<');
     expect(keyLegend('arrows', generic).left).toContain('←');
-    expect(keyLegend('mouse', generic).right).toContain('rightClick');
+    expect(keyLegend('mouse', generic).right).toContain('leftClick');
   });
   it('restores the generic legend after a solo device for 2p/tournament (null) and for devices without one', () => {
     const solo = keyLegend('wasd', generic);
