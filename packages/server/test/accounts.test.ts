@@ -64,7 +64,7 @@ describe('223 email login and server role',()=>{
     const idle=await f.login();f.advance(100);expect((await f.app.inject({url:'/account',headers:{cookie:idle.cookie}})).statusCode).toBe(401);await f.app.close();
   });
   it('bounds IP/address mail budgets with neutral known/unknown responses and no extra sends',async()=>{
-    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'2',AUTH_REQUESTS_PER_IP:'3'});await f.login();expect((await f.request()).json()).toEqual({status:'sent'});expect((await f.request()).statusCode).toBe(429);expect(f.mails).toHaveLength(2);
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'2',AUTH_REQUESTS_PER_IP:'2'});await f.login();expect((await f.request()).json()).toEqual({status:'sent'});expect((await f.request()).statusCode).toBe(429);expect(f.mails).toHaveLength(2);
     expect((await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'unknown@example.com'}})).statusCode).toBe(429);
     f.advance(60000);expect((await f.request()).statusCode).toBe(202);await f.app.close();
   });
@@ -134,5 +134,13 @@ describe('223 email login and server role',()=>{
   });
   it('bounds registry cardinality and removes expired buckets',()=>{
     const b=new AuthBudgets(2);expect(b.take([['a',1],['b',1]],0)).toBe(true);expect(b.take([['c',1]],0)).toBe(false);expect(b.size).toBe(2);expect(b.take([['c',1]],60000)).toBe(true);expect(b.size).toBe(1);
+  });
+  it('stops growing and keeps other clients working once one address is over its limit',()=>{
+    const b=new AuthBudgets(100);let ok=0;
+    for(let i=0;i<500;i++) if(b.take([['confirm-ip:a',5],['confirm-token:'+i,3]],0)) ok++;
+    expect(ok).toBe(5);expect(b.size).toBe(6);
+    expect(b.take([['confirm-ip:b',5],['confirm-token:x',3]],0)).toBe(true);
+    expect(b.take([['x',2]],1)).toBe(true);expect(b.take([['x',2]],1)).toBe(true);expect(b.take([['x',2]],1)).toBe(false);
+    expect(b.take([['y',0]],1)).toBe(false);expect(b.size).toBe(9);
   });
 });

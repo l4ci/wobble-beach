@@ -17,16 +17,25 @@ declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuar
 export class AuthBudgets {
   private readonly buckets = new Map<string, { until: number; count: number }>();
   constructor(private readonly capacity: number) {}
+  /** Buckets in creation order; every bucket lives 60 s, so the head always expires first. */
+  private readonly queue: string[] = [];
+  private head = 0;
   take(keys: [string, number][], now: number): boolean {
-    for (const [key,b] of this.buckets) if (b.until <= now) this.buckets.delete(key);
+    while (this.head < this.queue.length) {
+      const key = this.queue[this.head], b = this.buckets.get(key);
+      if (b && b.until > now) break;
+      this.buckets.delete(key); this.head++;
+    }
+    if (this.head > 1024 && this.head * 2 > this.queue.length) { this.queue.splice(0, this.head); this.head = 0; }
+    // Refuse before any insert or increment when a bucket of this call is already at its limit.
+    for (const [key,max] of keys) if ((this.buckets.get(key)?.count ?? 0) + 1 > max) return false;
     const missing = keys.filter(([k]) => !this.buckets.has(k)).length;
     if (this.buckets.size + missing > this.capacity) return false;
-    let allowed = true;
-    for (const [key,max] of keys) {
-      const b = this.buckets.get(key) ?? { until: now+60000, count: 0 };
-      b.count++; this.buckets.set(key,b); if (b.count>max) allowed=false;
+    for (const [key] of keys) {
+      const b = this.buckets.get(key);
+      if (b) b.count++; else { this.buckets.set(key,{ until: now+60000, count: 1 }); this.queue.push(key); }
     }
-    return allowed;
+    return true;
   }
   get size(): number { return this.buckets.size; }
 }
