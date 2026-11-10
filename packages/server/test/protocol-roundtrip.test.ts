@@ -160,13 +160,13 @@ describe('client reply guards against the real app', () => {
     await s.store.createDevice(hash('device-secret'));
     const cloud = new ReplayCloud({ origin: '', fetch: s.f, deviceToken: () => 'device-secret' });
     cloud.connect({ accountId: service.view.session!.accountId, csrfToken: service.view.session!.csrfToken });
-    const doc = { id: 'a/b', rules: { mode: 'bot' }, names: ['A', 'B'], score: [2, 0] } as never;
+    const doc = { id: 'a2b', rules: { mode: 'bot' }, names: ['A', 'B'], score: [2, 0] } as never;
     await cloud.upload(doc);
-    expect((await cloud.list()).map(r => r.id)).toEqual(['a/b']); // accountReplays, accountReplayPut
-    expect(await cloud.load('a/b')).toMatchObject({ id: 'a/b' }); // accountReplayRead
+    expect((await cloud.list()).map(r => r.id)).toEqual(['a2b']); // accountReplays, accountReplayPut
+    expect(await cloud.load('a2b')).toMatchObject({ id: 'a2b' }); // accountReplayRead
     const shareId = await cloud.share(doc); // replayShare
-    expect(await cloud.loadShared(shareId)).toMatchObject({ id: 'a/b' }); // replayShared
-    await cloud.remove('a/b'); // accountReplayDelete: bodyless, so no JSON content type
+    expect(await cloud.loadShared(shareId)).toMatchObject({ id: 'a2b' }); // replayShared
+    await cloud.remove('a2b'); // accountReplayDelete: bodyless, so no JSON content type
     expect(await cloud.list()).toEqual([]);
   });
   it('fills path parameters URL-encoded', () => {

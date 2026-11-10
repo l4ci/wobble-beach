@@ -32,6 +32,17 @@ describe('378 replay routes',()=>{
   }
   expect((await f.app.inject({method:'POST',url:'/replays/share',payload:doc})).statusCode).toBe(401);
  });
+ it('rejects non-UUID share ids and unsafe account ids before the store',async()=>{
+  const f=await fixture();
+  for(const id of ['x','not-a-uuid','%00','a%00b','00000000-0000-0000-0000-00000000000g'])expect((await f.app.inject({url:`/replays/${id}`})).statusCode,id).toBe(404);
+  const ok=await f.app.inject({method:'POST',url:'/replays/share',headers:f.headers,payload:doc});
+  expect((await f.app.inject({url:`/replays/${ok.json().shareId}`})).statusCode).toBe(200);
+  for(const id of ['a%00b','a.b','a%20b','x'.repeat(65)])for(const method of ['GET','PUT','DELETE'] as const){
+   const res=await f.app.inject({method,url:`/account/replays/${id}`,headers:f.headers,...(method==='PUT'?{payload:doc}:{})});
+   expect(res.statusCode,`${method} ${id}`).toBe(400);expect(res.json()).toEqual({error:'invalid-id'});
+  }
+  expect((await f.app.inject({method:'PUT',url:'/account/replays/k3j9x0ab',headers:f.headers,payload:doc})).statusCode).toBe(204);
+ });
  it('keeps the latest 20 after 21 puts, preserves creation time on overwrite and scopes deletion',async()=>{
   const f=await fixture();
   for(let i=0;i<21;i++){f.advance(1);expect((await f.app.inject({method:'PUT',url:`/account/replays/r${i}`,headers:f.headers,payload:doc})).statusCode).toBe(204);}
