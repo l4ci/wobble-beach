@@ -1,0 +1,227 @@
+import { createUrlNavigation } from '../url-navigation';
+import type { NavigationSource } from '../url-navigation';
+import { createScreenRoutes } from '../screen-routes';
+import { roomCodeForAddress, updateRoomAddress } from '../room-url';
+import { closeParent } from '../close-parent';
+import { bindReplayLinks } from '../replay-links';
+import { takeAccountLinks } from '../account-service';
+import { isSameRoom, leavesRoomOnNavigation } from '../match-phase';
+import { profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings } from '../profile-service';
+import { S, accountCloud, replayService } from '../host';
+import { mountNavigationLeave } from '../../ui/components/navigation-leave';
+import { roomFromSearch } from '../../ui/screens/online-status';
+import { $, replay } from '../../ui/dom';
+import { toast } from '../../ui/components/toast';
+import { historyBackSelector } from '../../config/screens';
+import { t } from '../../i18n';
+import type { AccountLinks, DestinationState, Handles } from './handles';
+
+export function createDestinationState(initialLinks: AccountLinks): DestinationState {
+  return { pendingDestination: null, offeredRoom: null, pendingAdmin: null, discardRoomOnBack: false, pendingSharedReplay: null, resumedSource: null, initialLinks };
+}
+
+/** Navigation area: screen routes, the deferred link destination rules and the URL navigation they plug into. */
+export function buildNavigation(h: Handles): void {
+  h.routes = createRoutes(h);
+  h.confirmLeave = mountNavigationLeave(document.body);
+  h.syncRoomAddress = () => {
+    const { dest } = h;
+    const pendingCode = dest.pendingDestination ? roomFromSearch(new URL(dest.pendingDestination.url).search) : dest.offeredRoom;
+    updateRoomAddress(location, history, roomCodeForAddress(S.online.conn) ?? pendingCode);
+  };
+  h.closePlayer = () => closePlayer(h);
+  h.navigationSlot.bind(createUrlNavigation({
+    location, history, language: lang => h.setLanguage.applyFromUrl(lang),
+    route: () => h.dest.pendingAdmin ? '/admin' : h.routes.route(), apply: (url, source) => applyDestination(h, url, source), beforeIntake: (url, source) => beforeIntake(h, url, source), identity: () => S.matchIdentity,
+    requiresLeave: h.routes.requiresLeave, pause: () => h.session.pauseGame('menu'),
+    confirmLeave: resolve => h.confirmLeave(leave => { if (!leave) h.dest.pendingSharedReplay = null; resolve(leave); }),
+    leave: () => { h.dest.pendingDestination = null; h.dest.offeredRoom = null; h.uiCtx.actions.online.leave(); h.session.toMainMenu(); },
+  }));
+}
+
+function createRoutes(h: Handles): ReturnType<typeof createScreenRoutes> {
+  const { router, menu } = h;
+  return createScreenRoutes({
+    session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
+    selectMode: mode => h.modeSelect.select(mode, false),
+    render: id => {
+      const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.replayViewer, h.tournamentOverlay];
+      screens.find(screen => screen.def.id === id)?.render();
+      if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
+    },
+    replayScreen: (id, returning) => replay($(id), returning),
+    openInventory: h.screenNav.openInventory, openReplays: h.screenNav.openReplays,
+    openAdmin: () => h.adminScreen.show(),
+    accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
+    closeSettings: () => $('m-settings-back').click(),
+    closeReplay: () => $('replay-close').click(), clearInventory: () => $('inv-back').click(),
+    notice: text => toast(text), pause: () => h.session.pauseGame('menu'),
+    entryIdentity: () => history.state?.wbNav?.identity,
+    news: { current: () => h.news.current(), open: id => { h.news.open(id); } },
+  });
+}
+
+function resumeDestination(h: Handles): boolean {
+  const { dest } = h;
+  if (!dest.pendingDestination) return false;
+  if (!S.profile) {
+    if (h.replayLinksSlot.ref()) { dest.pendingDestination = null; return true; }
+    h.menu.openMenu('start'); h.session.announce(); return true;
+  }
+  const pending = dest.pendingDestination;
+  dest.pendingDestination = null; dest.resumedSource = pending.source;
+  history.replaceState(history.state, '', pending.url);
+  h.navigation.resume();
+  return true;
+}
+
+const profileCloseInputs = (h: Handles) => ({ pendingDestination: !!h.dest.pendingDestination, hasProfile: !!S.profile, settingsTarget: !!h.settingsScreen.target() });
+
+/** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
+function closePlayer(h: Handles): void {
+  const { profileScreen } = h;
+  switch (profileCloseTarget(profileCloseInputs(h))) {
+    case 'destination': profileScreen.leave(); resumeDestination(h); return;
+    case 'onboarding': profileScreen.leave(); h.router.show('m-onboard'); h.onboarding.render(); return;
+    case 'settings': profileScreen.leave(); h.settingsUi.backFromPlayer(); return;
+    case 'opener': profileScreen.close();
+  }
+}
+
+function beforeIntake(h: Handles, url: URL, source: NavigationSource): boolean {
+  const { dest, identity, replayLinksSlot } = h;
+  const replayLinks = replayLinksSlot.ref;
+  if (dest.discardRoomOnBack) { dest.discardRoomOnBack = false; updateRoomAddress(location, history, null); }
+  const incoming = takeAccountLinks(location, history);
+  const links = source === 'initial' ? dest.initialLinks : incoming;
+  dest.initialLinks = { login: null, deletion: null };
+  url.href = location.href;
+  if ((links.login || links.deletion) && identity.view.enabled) {
+    h.confirmLeave.cancel(); dest.pendingSharedReplay = null;
+    replayLinks.cancel(); replayLinks.capture(); url.href = location.href;
+    // Retain only the sanitized destination; credentials remain inside AccountService.
+    const next = new URL(url);
+    // A hash-only email link retains the current connection's room query.
+    // That code describes its origin; a different code remains an invitation.
+    const code = roomFromSearch(next.search);
+    const invitation = code !== null && code !== roomCodeForAddress(S.online.conn);
+    const returnToOrigin = source === 'history' && !next.hash.startsWith('#/') && !invitation;
+    if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : h.routes.route();
+    dest.pendingDestination ??= { url: next.href, source, returnToOrigin };
+    void accountCloud?.hold();
+    if (incoming.login) identity.receiveToken(incoming.login);
+    if (incoming.deletion) identity.receiveDeletionToken(incoming.deletion);
+    if (accountLinkShowsSettings()) h.settingsUi.showSettings();
+    h.menu.showContainer();
+    // An open profile keeps its opener; the Konto tab reads the session either way.
+    if (h.router.visible() === 'm-profile') h.profileScreen.reopen('account'); else h.profileScreen.show('step1', 'account');
+    return false;
+  }
+  if ((source === 'initial' && replayLinks()) || replayLinks.intake()) { h.confirmLeave.cancel(); return false; }
+  if (dest.pendingSharedReplay && url.hash === '#/replays/view') return true;
+  if (url.hash === '#/admin' && !roomFromSearch(url.search) && !h.account.ready && identity.view.enabled) {
+    dest.pendingAdmin = url.href; return false;
+  }
+  // Without a profile every destination, the Konto tab included, waits for the onboarding.
+  if (!S.profile && url.hash !== '#/onboarding') dest.pendingDestination = { url: url.href, source };
+  return true;
+}
+
+function applyDestination(h: Handles, url: URL, intakeSource: NavigationSource): void {
+  const { dest, routes } = h;
+  h.replayLinksSlot.ref.cancel(true);
+  if (dest.pendingSharedReplay && url.hash === '#/replays/view') {
+    const doc = dest.pendingSharedReplay; dest.pendingSharedReplay = null;
+    dest.offeredRoom = null; dest.pendingDestination = null; h.online.service?.leave();
+    updateRoomAddress(location, history, null); h.session.toMainMenu(); void h.openReplay(doc); return;
+  }
+  dest.pendingSharedReplay = null;
+  const source = dest.resumedSource ?? intakeSource;
+  dest.resumedSource = null;
+  if (!S.profile) { routes.apply(url, source); return; }
+  const code = roomFromSearch(url.search), conn = S.online.conn;
+  const sameRoom = isSameRoom(code, conn);
+  if (code && source === 'initial' && !sameRoom) {
+    dest.offeredRoom = null;
+    h.router.show('m-online-status'); h.uiCtx.actions.online.join(code, true);
+    h.onlineStatus.render(); replay($('m-online-status'));
+    return;
+  }
+  const path = url.hash.replace(/^#/, '');
+  // Leaving a pre-match room closes its connection; Settings retains the room origin.
+  if (leavesRoomOnNavigation(conn, !!S.online.runner, path, sameRoom)) {
+    dest.offeredRoom = null; h.uiCtx.actions.online.leave();
+  }
+  if (code && !sameRoom && (!path || /^\/(play\/online|match\/online)(?:\/|$)/.test(path))) {
+    dest.offeredRoom = code;
+    const lobby = new URL(url); lobby.hash = '/play/online'; routes.apply(lobby, source);
+    ($('ol-code') as HTMLInputElement).value = code; h.onlineLobby.render();
+    return;
+  }
+  if (code && !sameRoom) updateRoomAddress(location, history, null);
+  if (sameRoom && (path === '/play/online' || !path)) {
+    const status = new URL(url); status.hash = '/play/online/status'; routes.apply(status, source); return;
+  }
+  if (url.searchParams.has('room') && !code) {
+    updateRoomAddress(location, history, null);
+    const lobby = new URL(url); lobby.hash = '/play/online'; routes.apply(lobby, source);
+    toast(t('screens.navigation.unavailable')); return;
+  }
+  routes.apply(url, source);
+  if (!code && dest.offeredRoom) dest.offeredRoom = null;
+}
+
+/** Browser events that feed the URL navigation, plus the shared replay links. */
+export function bindNavigationEvents(h: Handles): void {
+  const { dest, navigation } = h;
+  h.profileScreen.onTabChange = () => navigation.schedule();
+  h.statsScreen.onTabChange = () => navigation.schedule();
+  addEventListener('popstate', () => navigation.intake());
+  addEventListener('hashchange', () => navigation.intake());
+  const backButtons = historyBackSelector();
+  document.addEventListener('click', event => onBackClick(h, event, backButtons), true);
+  // A user destination chosen while authorization resolves supersedes the pending Admin entry.
+  document.addEventListener('pointerdown', () => { dest.pendingAdmin = null; }, true);
+  document.addEventListener('keydown', () => { dest.pendingAdmin = null; }, true);
+  $('ol-code').addEventListener('input', () => { dest.offeredRoom = null; });
+  $('ob-go').addEventListener('click', () => { if (S.profile) resumeDestination(h); });
+  h.replayLinksSlot.bind(createReplayLinks(h));
+}
+
+function onBackClick(h: Handles, event: MouseEvent, backButtons: string): void {
+  const { dest, navigation } = h;
+  const button = (event.target as Element).closest?.(backButtons) as HTMLElement | null;
+  if (!button || navigation.applying) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  if (button.id === 'pf-back' && dest.pendingDestination) {
+    // A consumed same-tab token added an entry over the existing origin.
+    // Return through that entry instead of replacing the Konto tab with a duplicate Settings URL.
+    if (dest.pendingDestination.returnToOrigin) { dest.pendingDestination = null; navigation.back(() => h.closePlayer()); }
+    else h.closePlayer();
+    return;
+  }
+  if (button.id === 'os-back') { dest.offeredRoom = null; dest.pendingDestination = null; dest.discardRoomOnBack = true; h.uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
+  // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
+  const parent = closeParent({ button: button.id, statsFrom: h.statsScreen.from(), profileFrom: h.profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`,
+    profileClosesToOpener: profileClosesToMenuOpener(profileCloseInputs(h)) });
+  navigation.back(() => { dest.discardRoomOnBack = false; button.click(); }, parent);
+}
+
+function createReplayLinks(h: Handles): ReturnType<typeof bindReplayLinks> {
+  const destination = (): URL => { const url = new URL(location.href); url.hash = '/replays/view'; return url; };
+  return bindReplayLinks({
+    page: location, history, openShared: token => replayService.openShared(token),
+    prepare: () => { if (h.routes.requiresLeave(destination())) h.session.pauseGame('menu'); },
+    open: doc => {
+      // The verified payload stays in memory; the usual history transaction guards a live departure.
+      h.dest.pendingSharedReplay = doc;
+      history.replaceState(history.state, '', destination()); h.navigation.intake();
+    },
+    router: { show: () => {
+      if (h.routes.requiresLeave(destination())) h.menu.openMenu('pause');
+      else if (S.online.conn.phase !== 'idle' && !S.online.runner) { h.menu.showContainer(); h.router.show('m-online-status'); h.onlineStatus.render(); }
+      else h.menu.openMenu('start');
+    } },
+    notify: key => toast(t(key)),
+  });
+}

@@ -1,0 +1,46 @@
+import { createAccountNudge } from '../account-nudge';
+import { createAdminService } from '../admin-service';
+import { accountApiOrigin, takeAccountLinks } from '../account-service';
+import { bindIdentityConsumers, createIdentity } from '../identity';
+import { attachReplayCloud } from '../replay-cloud';
+import { saveSettings } from '../persistence';
+import { S, accountCloud, replayService } from '../host';
+import type { Handles } from './handles';
+
+/** Account area: the identity, its consumers (profile, admin, menu, replays, cloud), the sign-in nudge and the admin service. */
+export function buildAccount(h: Handles): void {
+  h.accountLinks = takeAccountLinks(location, history);
+  h.account = { ready: false };
+  const origin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
+  h.identity = createIdentity({
+    origin, fetch: (...args) => fetch(...args), token: h.accountLinks.login, deletionToken: h.accountLinks.deletion,
+    cloud: accountCloud,
+  });
+  // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
+  bindIdentityConsumers(h.identity, {
+    profile: () => h.profileScreen.renderAccount(), admin: () => h.adminService.syncAuth(), menu: () => h.mainMenu.render(),
+    replays: who => { replayService.connect(who); if (!h.replays.el.hidden) h.replays.render(); },
+    cloud: who => accountCloud?.connect(who),
+  });
+  attachReplayCloud(replayService, { origin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null });
+  h.accountNudge = createAccountNudge({
+    settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
+    account: () => h.identity.view, ready: () => h.account.ready, now: () => new Date(), save: () => { void saveSettings(); },
+  });
+  h.adminService = createAdminService({
+    origin, fetch: (...args) => fetch(...args),
+    account: () => h.identity.view, refreshAccount: () => h.identity.refresh(),
+    changed: () => { h.mainMenu.render(); h.adminScreen.render(); },
+  });
+}
+
+/** Resolves the account once at startup; a pending admin link waits for it. */
+export async function startAccount(h: Handles): Promise<void> {
+  const { identity } = h;
+  if (identity.view.pendingConfirmation || identity.view.pendingDeletion) await accountCloud?.hold();
+  await identity.refresh();
+  if (identity.view.status === 'error' || identity.view.status === 'unavailable' || identity.view.status === 'rate-limited' || identity.view.status === 'cloud-deleted') await accountCloud?.hold();
+  await identity.settled();
+  h.account.ready = true; h.mainMenu.render();
+  if (h.dest.pendingAdmin) { const url = h.dest.pendingAdmin; h.dest.pendingAdmin = null; history.replaceState(history.state, '', url); h.navigation.resume(); }
+}
