@@ -109,7 +109,7 @@ describe('GET /preview', () => {
     const ws: WebSocket = await a.injectWS('/signal');
     const code = await new Promise<string>(resolve => {
       ws.on('message', raw => { const m = JSON.parse(String(raw)) as ServerMsg; if (m.t === 'room') resolve(m.code); });
-      ws.send(JSON.stringify({ t: 'quick', build: 'b1', name: 'Volker', lang: 'en' }));
+      ws.send(JSON.stringify({ t: 'quick', build: 'aaaaaaaaaaaa', name: 'Volker', lang: 'en' }));
     });
     const res = await a.inject({ method: 'GET', url: `/preview?room=${code}` });
     expect(meta(res.body, 'og:title')).toBe("You've been challenged on the beach. Scared?");

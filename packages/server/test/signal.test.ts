@@ -113,10 +113,10 @@ describe('GET /signal', () => {
     it('opens a room for the first seeker and seats the second as guest', async () => {
       const a = await start();
       const first = await connect(a), second = await connect(a);
-      first.send({ t: 'quick', build: 'b1' });
+      first.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       const room = (await first.next()) as { t: string; code: string };
       expect(room).toMatchObject({ t: 'room' });
-      second.send({ t: 'quick', build: 'b1' });
+      second.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       expect(await second.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' });
       expect(await first.next()).toEqual({ t: 'peer-joined' });
     });
@@ -128,14 +128,38 @@ describe('GET /signal', () => {
       expect(await c.next()).toEqual({ t: 'error', code: 'bad-request' });
     });
 
+    it('lists only a build id of 12 lowercase hex characters, the client build id', async () => {
+      const a = await start();
+      const c = await connect(a);
+      for (const build of ['x', 'abc', '0123456789abc', '0123456789AB', 'ABCDEF012345', '0123456789ag']) {
+        c.send({ t: 'quick', build });
+        expect(await c.next()).toEqual({ t: 'error', code: 'bad-request' });
+      }
+      c.send({ t: 'quick', build: '0123456789ab' });
+      expect(await c.next()).toMatchObject({ t: 'room' });
+    });
+
+    it('caps the listings of one address: two succeed, the third gets queue-full, a matching build still pairs', async () => {
+      const a = await start();
+      const c1 = await connect(a), c2 = await connect(a), c3 = await connect(a), c4 = await connect(a);
+      c1.send({ t: 'quick', build: '111111111111' });
+      const room = (await c1.next()) as { code: string };
+      c2.send({ t: 'quick', build: '222222222222' });
+      expect(await c2.next()).toMatchObject({ t: 'room' });
+      c3.send({ t: 'quick', build: '333333333333' });
+      expect(await c3.next()).toEqual({ t: 'error', code: 'queue-full' });
+      c4.send({ t: 'quick', build: '111111111111' });
+      expect(await c4.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' });
+    });
+
     it('counts quick against the join budget together with join', async () => {
       const a = await start({ signalJoinsPerMinute: 2 });
       const c = await connect(a);
       c.send({ t: 'join', code: 'ZZZZ' });
       expect(await c.next()).toEqual({ t: 'error', code: 'not-found' });
-      c.send({ t: 'quick', build: 'b1' });
+      c.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       expect(await c.next()).toMatchObject({ t: 'room' });
-      c.send({ t: 'quick', build: 'b2' });
+      c.send({ t: 'quick', build: 'bbbbbbbbbbbb' });
       expect(await c.closed).toBe(1008);
     });
 
@@ -143,10 +167,10 @@ describe('GET /signal', () => {
       let now = 0;
       const a = await start({}, { now: () => now, idleMs: 1000 });
       const first = await connect(a), second = await connect(a);
-      first.send({ t: 'quick', build: 'b1' });
+      first.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       await first.next();
       now = 1000;
-      second.send({ t: 'quick', build: 'b1' });
+      second.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       expect(await second.next()).toMatchObject({ t: 'room' });
       expect(await first.closed).toBe(1000);
     });
@@ -227,8 +251,8 @@ it('224 room creation metrics count only successful allocations, with current ro
   host.send({ t: 'create' }); expect(await host.next()).toEqual({ t: 'error', code: 'bad-request' });
   guest.send({ t: 'join', code: 'ZZZZ' }); expect(await guest.next()).toEqual({ t: 'error', code: 'not-found' });
   guest.send({ t: 'join', code: room.code }); await guest.next(); await host.next();
-  quick.send({ t: 'quick', build: '224' }); await quick.next();
-  partner.send({ t: 'quick', build: '224' }); await partner.next(); await quick.next();
+  quick.send({ t: 'quick', build: '224224224224' }); await quick.next();
+  partner.send({ t: 'quick', build: '224224224224' }); await partner.next(); await quick.next();
   const r = await app.inject({ url: '/admin/stats', headers: { cookie: 'wobble_session=admin-session' } });
   expect(r.statusCode).toBe(200);
   expect(r.json().rooms).toMatchObject({ current: 2, scope: 'instance', days: expect.arrayContaining([{ day: '2026-11-03', code: 1, quick: 1, coverage: 'incomplete' }]) });
@@ -264,8 +288,8 @@ it('224 metric storage never blocks code/quick admission or peer signaling durin
     expect(await guest.next()).toEqual({ t: 'joined', code: room.code, role: 'guest' }); await host.next();
     host.send({ t: 'signal', data: { kind: 'offer', sdp: 'still playable' } });
     expect(await guest.next()).toEqual({ t: 'signal', data: { kind: 'offer', sdp: 'still playable' } });
-    quick.send({ t: 'quick', build: 'outage' }); const queued = await quick.next() as { code: string };
-    partner.send({ t: 'quick', build: 'outage' });
+    quick.send({ t: 'quick', build: 'cccccccccccc' }); const queued = await quick.next() as { code: string };
+    partner.send({ t: 'quick', build: 'cccccccccccc' });
     expect(await partner.next()).toEqual({ t: 'joined', code: queued.code, role: 'guest' }); await quick.next();
     quick.send({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
     expect(await partner.next()).toEqual({ t: 'signal', data: { kind: 'answer', sdp: 'quick still playable' } });
