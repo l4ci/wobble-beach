@@ -28,6 +28,7 @@ export const enAccount = {
   "account.status.cloud-deleted.hint": "Local copies stay; automatic upload is blocked.",
   "account.status.pending": "Sign-in link received",
   "account.status.pending.hint": "Sign this browser in to the account from the email.",
+  "account.status.pending.for": "Sign this browser in as {account}.",
   "account.status.choose": "Which save should count?",
   "account.status.choose.hint": "The other one stays as a backup. Nothing is merged.",
   "account.status.device-bound": "This device is not connected to the account yet",

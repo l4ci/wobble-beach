@@ -64,6 +64,7 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['cloud-deleted', { ...guest, status: 'cloud-deleted' }, undefined, { form: 'send', text: 'account.status.cloud-deleted' }],
     ['guest, disabled save reads as guest', guest, saveView('disabled', { scope: null }), { form: 'send', text: 'account.status.guest' }],
     ['pending confirmation', { ...guest, pendingConfirmation: true }, undefined, { form: 'resend', text: 'account.status.pending', action: 'confirm' }],
+    ['pending confirmation names the target address', { ...guest, pendingConfirmation: true, pendingAccount: 'p***@example.com' }, undefined, { form: 'resend', text: 'account.status.pending', action: 'confirm' }],
     ['pending confirmation wins over a session', { ...signedIn, pendingConfirmation: true }, saveView('ready'), { form: 'resend', text: 'account.status.pending', action: 'confirm', identity: 'Angemeldet als p@example.com' }],
     ['invalid-link with a session', { ...signedIn, status: 'invalid-link' }, saveView('ready'), { form: 'resend', text: 'account.status.invalid-link' }],
     ['choose', signedIn, saveView('choose'), { form: 'hidden', text: 'account.status.choose' }],
@@ -90,6 +91,11 @@ describe('kontoModel', () => {
     expect(model.identity).not.toContain('a1');
     expect(model.showCandidates).toBe(saves?.status === 'choose' || saves?.status === 'conflict' ? !!view.session && !view.pendingConfirmation && view.status !== 'invalid-link' : false);
     expect(model.showLogout).toBe(!!view.session);
+  });
+  it('shows the masked target address in the pending-confirmation prompt', () => {
+    setLang('en');
+    const { status } = kontoModel({ ...guest, pendingConfirmation: true, pendingAccount: 'p***@example.com' }, undefined);
+    expect(t(status.hint!, status.hintArgs)).toBe('Sign this browser in as p***@example.com.');
   });
   it('gates the guest link on a session and a held guest save', () => {
     expect(kontoModel(signedIn, saveView('ready', { guestHeld: true })).showGuestLink).toBe(true);

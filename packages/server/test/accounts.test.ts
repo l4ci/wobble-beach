@@ -9,9 +9,10 @@ const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(overrides: Record<string,string> = {}) {
   let time=1000; const mails: {email:string;token:string}[]=[]; const store=memoryStore(); const authStore=memoryAuthStore();
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,mailer:{async sendLogin(email,link){ mails.push({email,token:decodeURIComponent(link.split('=')[1])}); }}}});
-  const request=()=>app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'Player@Example.com'}});
-  const confirm=(token=mails.at(-1)!.token,cookie?:string)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',...(cookie?{cookie}:{})},payload:{token,isAdmin:true}});
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('base64url'),auth:{store:authStore,policy:loadAuthPolicy(overrides),now:()=>time,mailer:{async sendLogin(email,link){ mails.push({email,token:decodeURIComponent(link.split('=')[1].split('&')[0])}); }}}});
+  let requested=''; // this browser's login-request cookie, as a cookie jar would hold it
+  const request=async(cookie=requested)=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(cookie?{cookie}:{})},payload:{email:'Player@Example.com'}});const set=r.headers['set-cookie'];if(set)requested=String(set).split(';')[0];return r;};
+  const confirm=(token=mails.at(-1)!.token,cookie?:string,bound=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bound,cookie].filter(Boolean).join('; ')},payload:{token,isAdmin:true}});
   const login=async(cookie?:string)=>{await request();const r=await confirm(undefined,cookie);return {response:r,cookie:String(r.headers['set-cookie']).split(';')[0],...r.json<{accountId:string;isAdmin:boolean;csrfToken:string}>()};};
   return {app,store,authStore,mails,request,confirm,login,advance:(n:number)=>{time+=n;}};
 }
@@ -28,7 +29,7 @@ describe('223 email login and server role',()=>{
     expect((await f.app.inject({url:'/account'})).statusCode).toBe(401);
     const r=await f.confirm();expect(r.statusCode).toBe(200);expect(r.json().isAdmin).toBe(false);expect(r.json().email).toBe('player@example.com');
     const me=await f.app.inject({url:'/account',headers:{cookie:String(r.headers['set-cookie']).split(';')[0]}});expect(me.statusCode).toBe(200);expect(me.json().email).toBe('player@example.com');
-    expect(r.headers['set-cookie']).toMatch(/Path=\/api; HttpOnly; Secure; SameSite=Strict/);
+    expect(String(r.headers['set-cookie'])).toMatch(/Path=\/api; HttpOnly; Secure; SameSite=Strict/);
     expect((await f.confirm()).statusCode).toBe(401);
     const second=await f.login();expect(second.accountId).toBe(r.json().accountId);
     expect(await f.store.since(d,0,99)).toEqual(before);
@@ -37,6 +38,15 @@ describe('223 email login and server role',()=>{
     const admin=await f.login();expect(admin.isAdmin).toBe(true);
     await f.authStore.setRole(admin.accountId,false);expect((await f.app.inject({url:'/account',headers:{cookie:admin.cookie}})).statusCode).toBe(401);
     expect((await f.login()).isAdmin).toBe(false);await f.app.close();
+  });
+  it('completes a login link only in the browser that requested it',async()=>{
+    const f=await fixture();const r=await f.request();expect(r.statusCode).toBe(202);
+    expect(String(r.headers['set-cookie'])).toMatch(/^wobble_login=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict/);
+    const token=f.mails[0].token;
+    expect((await f.confirm(token,undefined,'')).statusCode).toBe(401);
+    expect((await f.confirm(token,undefined,'wobble_login=other-browser')).statusCode).toBe(401);
+    const ok=await f.confirm(token);expect(ok.statusCode).toBe(200);
+    await f.app.close();
   });
   it('allows exactly one concurrent redemption and rotates/revokes the replaced session only on success',async()=>{
     const f=await fixture();const first=await f.login();await f.request();const results=await Promise.all([f.confirm(undefined,first.cookie),f.confirm(undefined,first.cookie)]);

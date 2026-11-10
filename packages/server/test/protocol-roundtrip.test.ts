@@ -44,7 +44,7 @@ async function accountServer() {
   const links: string[] = [], store = memoryStore(), authStore = memoryAuthStore();
   const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
   const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
-    auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1])); } } } });
+    auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1].split('&')[0])); } } } });
   apps.push(app);
   const f = via(app);
   const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ origin: '', fetch: f, deviceToken: () => 'device-secret', changed() {}, ...extra });

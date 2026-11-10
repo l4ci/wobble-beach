@@ -15,7 +15,7 @@ accountSaveContract('postgres',async()=>{await pool.query('TRUNCATE accounts,dev
 describe('223 postgres account revision CAS',()=>{
  it('rejects stale account selection instead of accepting client timestamp replacement',async()=>{
   await pool.query('TRUNCATE accounts,devices CASCADE');const hash=(s:string)=>createHash('sha256').update(s).digest('hex');const store=pgStore(pool);let token='';
-  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:pgAuthStore(pool),policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});
+  const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:pgAuthStore(pool),policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
   await app.inject({method:'POST',url:'/account/login',headers:{origin:'https://wobble-beach.gg'},payload:{email:'p@example.com'}});
   const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin:'https://wobble-beach.gg','x-wobble-confirm':'1'},payload:{token}});
   await store.createDevice(hash('device'));

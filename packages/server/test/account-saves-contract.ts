@@ -44,7 +44,7 @@ export function accountSaveContract(name:string,make:()=>Promise<Awaited<ReturnT
    const second=await store.createDevice('device-two');
    await store.accounts.select(proof,second,{local:collection(2),accountRevision:1,deviceRevision:0,choice:'account'},limits);
    expect((await store.accounts.read(proof,second)).account).toEqual({collection:collection(1),revision:2});
-   const archives=await store.accounts.snapshots(proof,second);expect(archives).toHaveLength(3);expect(archives.map(s=>s.collection)).toEqual(expect.arrayContaining([[],collection(1),collection(2)]));
+   const archives=await store.accounts.snapshots(proof,second);expect(archives).toHaveLength(2);expect(archives.map(s=>s.collection)).toEqual(expect.arrayContaining([[],collection(1)]));expect(archives.map(s=>s.collection)).not.toContainEqual(collection(2));
   });
   it('does not silently overwrite an arriving guest push or a newer account revision',async()=>{
    const {store,proof,device}=await make();const displayed=await store.accounts.read(proof,device);await store.upsert(device,collection(1));

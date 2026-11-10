@@ -13,7 +13,11 @@ export class AuthError extends Error {
 type Deps = Pick<AppDeps, 'store' | 'hashSecret'>;
 const COOKIE = 'wobble_session';
 export const SESSION_COOKIE = COOKIE;
-export const cookieSecret = (req: FastifyRequest): string | undefined => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+export const LOGIN_COOKIE = 'wobble_login';
+const cookieValue = (req: FastifyRequest, name: string): string | undefined => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length + 1);
+export const cookieSecret = (req: FastifyRequest): string | undefined => cookieValue(req, COOKIE);
+/** The secret that ties a login link to the browser that requested it. */
+export const loginRequestSecret = (req: FastifyRequest): string | undefined => cookieValue(req, LOGIN_COOKIE) || undefined;
 
 /** The secret of an `Authorization: Bearer` header. */
 export function bearer(req: FastifyRequest): string | null {

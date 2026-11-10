@@ -28,6 +28,7 @@ export const deAccount = {
   "account.status.cloud-deleted.hint": "Lokale Kopien bleiben; ein automatischer Upload ist gesperrt.",
   "account.status.pending": "Anmeldelink empfangen",
   "account.status.pending.hint": "Diesen Browser mit dem Konto aus der E-Mail anmelden.",
+  "account.status.pending.for": "Diesen Browser als {account} anmelden.",
   "account.status.choose": "Welcher Spielstand soll gelten?",
   "account.status.choose.hint": "Der andere bleibt als Backup erhalten. Nichts wird zusammengerechnet.",
   "account.status.device-bound": "Dieses Gerät ist noch nicht mit dem Konto verbunden",

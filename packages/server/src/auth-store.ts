@@ -6,8 +6,8 @@ import { AccountSaveError } from './account-save-store';
 import { CloudUnavailableError } from './store';
 import type { MemoryDeletionAuth } from './deletion-store';
 export interface Account { accountId:string; isAdmin:boolean; email:string }
-export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number }
-export interface SessionInput { hash:string; csrfHash:string; now:number; idleMs:number; absoluteMs:number; clock?:()=>number }
+export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number; requestHash?:string }
+export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash?:string; idleMs:number; absoluteMs:number; clock?:()=>number }
 export interface AuthSession extends Account { csrfHash:string }
 export interface AuthStore {
  stats(now:number):Promise<AdminStats['accounts']>;
@@ -67,7 +67,7 @@ export function memoryAuthStore():AuthStore {
    grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0});
   },
   async redeem(hash,s,replaced){
-   if(pending)await pending;const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant)return null;
+   if(pending)await pending;const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant||grant.requestHash!==s.requestHash)return null;
    const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    grants.delete(hash);if(!a||a.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0))return null;
    if(!activated.has(a.accountId))createdAt.set(a.accountId,at);activated.add(a.accountId);

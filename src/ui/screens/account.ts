@@ -39,6 +39,7 @@ export interface KontoStatus {
   /** i18n key of the status text; `hint` is the key of the second line. */
   readonly text: TextKey;
   readonly hint?: TextKey;
+  readonly hintArgs?: Record<string, string>;
   readonly action?: KontoAction;
   readonly link?: 'backups';
 }
@@ -86,7 +87,11 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
     : (session.email ? t('account.identity.signedIn', { email: session.email }) : t('account.identity.signedInNoEmail')) + (session.isAdmin ? t('account.identity.adminSuffix') : '');
   const base = { identity, showLogout: !!session, showCandidates: false, showGuestLink: false, showLocalNote: false };
   // A received link wins over everything, also in a browser that is already signed in.
-  if (view.pendingConfirmation) return { ...base, form: 'resend', status: st('info', 'account.status.pending', { action: 'confirm' }) };
+  if (view.pendingConfirmation) {
+    const pending = st('info', 'account.status.pending', { action: 'confirm' });
+    // The link names the account it was sent to, so a link meant for someone else is visible before it is confirmed.
+    return { ...base, form: 'resend', status: view.pendingAccount ? { ...pending, hint: 'account.status.pending.for' as TextKey, hintArgs: { account: view.pendingAccount } } : pending };
+  }
   if (!session) {
     if (view.status === 'idle') return { ...base, form: 'send', status: { tone: 'neutral', text: 'account.status.guest' }, showLocalNote: true };
     return { ...base, form: view.status === 'sent' ? 'resend' : 'send', status: ACCOUNT_STATUS[view.status] };
@@ -139,7 +144,7 @@ function setHtml(el: HTMLElement, html: string): boolean {
 }
 
 function statusHtml(status: KontoStatus, disabled: boolean): string {
-  const hint = status.hint ? t(status.hint) : '';
+  const hint = status.hint ? t(status.hint, status.hintArgs) : '';
   const off = disabled ? ' disabled' : '';
   const action = status.action
     ? `<button class="btn${status.action === 'confirm' || status.action === 'connect' ? ' primary' : ''}" data-action="${status.action}"${off}>${esc(t(`account.action.${status.action}`))}</button>` : '';
