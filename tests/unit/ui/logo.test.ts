@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LOGO_HTML, SPIN, bindLogoSpin, kickSpin, letterTilt, spinStep } from '../../../src/ui/components/logo';
+import { LOGO_HTML, SPIN, bindLogoSpin, kickSpin, letterTilt, logoHtml, spinStep } from '../../../src/ui/components/logo';
+
+describe('logoHtml', () => {
+  it('gives a second logo its own ball and clip ids', () => {
+    const html = logoHtml('ob-logo-ball', 'wb-ob');
+    expect(html).toContain('id="ob-logo-ball"');
+    expect(html).not.toContain('m-logo-ball');
+    expect(html).not.toContain('wb-logo-');
+    expect(html).toContain('role="img" aria-label="Wobble Beach"');
+  });
+});
 
 describe('Menü-Logo', () => {
   it('nennt den Namen nur einmal für Screenreader, Buchstaben sind dekorativ', () => {

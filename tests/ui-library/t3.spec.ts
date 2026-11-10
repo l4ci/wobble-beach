@@ -164,6 +164,7 @@ test('profile: Profil and Konto tabs, stats button, purist; delete confirmation 
 test('onboarding: draft fields, random name and localized selects', async ({ page }) => {
   const frame = await openCase(page, 'onboarding', '&verify=off');
   await expect(frame.locator('#m-onboard')).toBeVisible();
+  await frame.locator('#ob-new').click();
   await expect(frame.locator('#ob-name')).toBeVisible();
   await expect(frame.locator('#ob-country')).toBeVisible();
   await expect(frame.locator('#ob-lang')).toBeVisible();

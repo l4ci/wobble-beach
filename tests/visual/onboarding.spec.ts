@@ -5,6 +5,7 @@ test.use({ locale: 'de-DE' });
 test('welcome language preserves the draft and persists into Settings @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await page.click('#ob-new');
   const language = page.getByRole('combobox', { name: 'Sprache', exact: true });
   await expect(language).toHaveValue('de');
   await expect(language.locator('option')).toHaveText(['Deutsch', 'English']);
@@ -63,6 +64,7 @@ test('welcome color previews the draft immediately without saving it @desktop @m
   });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await page.click('#ob-new');
   await expect(page.locator('#ob-lang')).toHaveValue('en');
   await expect(page.locator('#ob-country')).toHaveValue('DE');
   await expect(page.locator('#ob-color .on')).toHaveAttribute('title', 'Orange');
@@ -97,6 +99,8 @@ test('welcome color previews the draft immediately without saving it @desktop @m
 test('welcome language and continue control fit a narrow viewport @mobile', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/dist/index.html');
+  await expect(page.locator('#ob-new')).toBeVisible();
+  await page.click('#ob-new');
   for (const lang of ['en', 'de']) {
     await page.locator('#ob-lang').selectOption(lang);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
@@ -111,4 +115,41 @@ test('welcome language and continue control fit a narrow viewport @mobile', asyn
     }
     expect(await page.locator('#cardwrap').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+});
+
+test('onboarding opens on a start screen with the logo and two choices @desktop @mobile', async ({ page }) => {
+  await page.goto('/dist/index.html');
+  await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#ob-start')).toBeVisible();
+  await expect(page.locator('#ob-start').getByRole('img', { name: 'Wobble Beach' })).toBeVisible();
+  await expect(page.locator('#ob-new')).toHaveText('Neu hier');
+  await expect(page.locator('#ob-login')).toHaveText('Schon ein Konto - anmelden');
+  await expect(page.locator('#ob-profile')).toBeHidden();
+  await expect(page.locator('#ob-loginview')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBeNull();
+});
+
+test('New here opens the profile form and Back returns to the start screen @desktop @mobile', async ({ page }) => {
+  await page.goto('/dist/index.html');
+  await page.click('#ob-new');
+  await expect(page.locator('#ob-profile')).toBeVisible();
+  await expect(page.locator('#ob-start')).toBeHidden();
+  await expect(page.locator('#ob-name')).toBeVisible();
+  await page.click('#ob-back');
+  await expect(page.locator('#ob-start')).toBeVisible();
+  await expect(page.locator('#ob-profile')).toBeHidden();
+});
+
+test('login opens the e-mail view and Back returns to the start screen @desktop @mobile', async ({ page }) => {
+  await page.goto('/dist/index.html');
+  await page.click('#ob-login');
+  await expect(page.locator('#ob-loginview')).toBeVisible();
+  await expect(page.locator('#ob-start')).toBeHidden();
+  await expect(page.locator('#ob-email')).toBeVisible();
+  await page.fill('#ob-email', 'not-an-address');
+  await page.click('#ob-login-send');
+  await expect(page.locator('#ob-mail')).toBeHidden();
+  await page.click('#ob-login-back');
+  await expect(page.locator('#ob-start')).toBeVisible();
+  await expect(page.locator('#ob-loginview')).toBeHidden();
 });

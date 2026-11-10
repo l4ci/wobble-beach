@@ -17,7 +17,7 @@ async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'a
   }, permission);
   await page.goto(BUILD + '?wbdebug=1');
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
-  await page.fill('#ob-name', 'Calibration'); await page.click('#ob-go');
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Calibration'); await page.click('#ob-go');
   await page.click('#settings-button');
   if (selectTilt) await tiltChip(page).tap();
 }

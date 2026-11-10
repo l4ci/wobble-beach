@@ -200,7 +200,7 @@ test('URL navigation settings Back restores a paused match and tournament withou
 test('URL navigation retains a setup destination through onboarding @desktop', async ({ page }) => {
   await page.goto('/dist/en/#/play/local');
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-  await page.fill('#ob-name', 'Route Player');
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Route Player');
   await page.click('#ob-go');
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   await expect(page).toHaveURL(/#\/play\/local$/);

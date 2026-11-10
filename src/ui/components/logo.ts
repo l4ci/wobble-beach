@@ -36,9 +36,9 @@ export function ballHtml(id = 'm-logo-ball', defs = 'wb-logo'): string {
 const BALL = ballHtml();
 
 /** Ein Logo-Wort; ● steht für den Ball. Klassen w1 (gelb) / w2 (weiß). */
-export function logoWord(text: string, cls: string): string {
+export function logoWord(text: string, cls: string, ball = BALL): string {
   const parts = [...text].map((ch, i) => {
-    if (ch === '●') return BALL;
+    if (ch === '●') return ball;
     return `<span class="L" data-t="${ch}" style="--r:${letterTilt(i)}deg;--d:${(i * -0.3).toFixed(1)}s">${ch}</span>`;
   });
   return `<span class="w ${cls}" aria-hidden="true">${parts.join('')}</span>`;
@@ -46,6 +46,12 @@ export function logoWord(text: string, cls: string): string {
 
 /** Markup des Logos; der Name steht für Screenreader im aria-label. */
 export const LOGO_HTML = `<div class="logo fly" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE', 'w1')}${logoWord('BEACH', 'w2')}</div>`;
+
+/** Zweites Logo im DOM (Onboarding-Start): eigene Ball- und Clip-IDs, damit das Menü-Logo seine behält. */
+export function logoHtml(ballId: string, defs: string): string {
+  const ball = ballHtml(ballId, defs);
+  return `<div class="logo fly" role="img" aria-label="Wobble Beach">${logoWord('W●BBLE', 'w1', ball)}${logoWord('BEACH', 'w2', ball)}</div>`;
+}
 
 /** Drall-Physik des Klick-Gimmicks: jeder Stoß addiert Tempo, Reibung bremst exponentiell. */
 export const SPIN = { kick: 540, max: 5400, friction: 0.9, stop: 5 } as const;

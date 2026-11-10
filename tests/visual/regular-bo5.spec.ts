@@ -28,7 +28,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
     };
   }, lang);
   await page.goto('/dist/index.html');
-  await page.fill('#ob-name', 'Five sets'); await page.click('#ob-go');
+  await page.click('#ob-new'); await page.fill('#ob-name', 'Five sets'); await page.click('#ob-go');
   await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]');
   for (const id of ['c-sets', 't-sets', 'ol-sets']) {
     if (id === 't-sets') { await page.click('#m-back'); await page.click('.modebtn[data-mode="tournament"]'); }

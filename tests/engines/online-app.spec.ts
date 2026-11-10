@@ -60,7 +60,7 @@ async function openApp(browser: Browser, name: string, nth: number, options: Bro
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await shown(page, '#m-onboard');
-  await page.fill('#ob-name', name);
+  await page.click('#ob-new'); await page.fill('#ob-name', name);
   await page.locator('#ob-color .chip').nth(nth).click();   // onboarding offers the five free colours only: nth 0..4
   await page.click('#ob-go');
   await shown(page, '#m-step1');
@@ -1225,7 +1225,7 @@ test.describe('online duel in the app', () => {
       await page.goto(`${appUrl()}&room=${code}`);
       await shown(page, '#m-onboard');
       expect(page.url()).toContain(`room=${code}`);
-      await page.fill('#ob-name', 'Ben');
+      await page.click('#ob-new'); await page.fill('#ob-name', 'Ben');
       await page.click('#ob-go');
       for (const p of [a.page, page]) await expect.poll(() => phase(p), { timeout: 30_000 }).toBe('playing');
       expect(page.url()).toContain(`room=${code}`);
