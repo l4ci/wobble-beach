@@ -29,7 +29,7 @@ describe('273 ball save upgrade', () => {
     expect(p.ball).toBe(expected);
     expect(p.inventory.filter(id => id.startsWith('ball:'))).toEqual(expected === 'ball:logo' ? ['ball:logo'] : ['ball:logo', expected]);
   });
-  it.each(['random', undefined, null, -1, 15, 0.5, '0', {}, false])('does not grant malformed/Random historical selection %j', ball => {
+  it.each(['random', undefined, null, -1, 19, 0.5, '0', {}, false])('does not grant malformed/Random historical selection %j', ball => {
     const p = normProfile({ ...legacy, ball }, () => 'new')!;
     expect(p.ball).toBe('ball:logo');
     expect(p.inventory.filter(id => id.startsWith('ball:'))).toEqual(['ball:logo']);

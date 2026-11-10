@@ -42,6 +42,10 @@ export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'body', ic: '🥋' },
 ];
 
+/** Tabs der Kategorie-Zeile; leere Slots fehlen. */
+const visibleCategories = (): InventoryCategory[] =>
+  SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
+
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
 function partLabel(part: string): string {
   const key = part === 'bumps' || part === 'plain' ? `screens.part.${part}` : `screens.item.${part}`;
@@ -137,7 +141,7 @@ export interface InventoryPorts {
 export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let cat: InventoryCategory = 'head-top';   // Screen-lokaler Zustand (D28)
+  let cat: InventoryCategory = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
   /** Nur Teile werden an der Figur probeweise getragen; Ball und Farbe haben eigene Vorschauen. */
@@ -190,7 +194,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
-    cats.innerHTML = SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    const visible = new Set(visibleCategories());
+    cats.innerHTML = SLOTS.filter(c => visible.has(c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
     const none = cat === 'hair' || cat === 'ball' || cat === 'color' ? '' :
@@ -212,7 +217,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+    cat = visibleCategories()[0]; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
