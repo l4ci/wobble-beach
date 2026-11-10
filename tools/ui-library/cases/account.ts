@@ -29,7 +29,7 @@ const account = (id: string, title: string, description: string, options: KontoO
   capabilities: 'Real profile + Konto tab factories; email validity is the native input behavior; no network.', mount: fixture => mountKonto(fixture, options),
 });
 
-const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
+const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
 const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'] as const;
 const SAVE_STATUSES = ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
 /** The status line the Konto model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */
@@ -68,6 +68,15 @@ const accountCases: LibraryCase[] = [
     { account: 'signed-out', accountView: { pendingConfirmation: true } }, ['pending-confirmation'], [
       { state: 'pending-confirmation', selector: '#account-status [data-action="confirm"]', text: key('account.action.confirm') },
       { state: 'pending-confirmation', selector: '#account-status', text: key('account.status.pending') },
+    ]),
+  account('account-code', 'Konto · sign-in code field', 'The code from the mail: the field shows while a mail is on its way and after a wrong code, locks while busy, and is gone once the code is locked or expired (the form then asks for a new mail).', { account: 'signed-out' },
+    ['code-field', 'code-wrong', 'code-locked', 'code-busy'], [
+      { state: 'code-field', selector: '#account-code-form:not([hidden]) #account-code', also: '#account-code-send', act: setView({ status: 'sent', busy: false }) },
+      { state: 'code-wrong', selector: '#account-code-form:not([hidden]) #account-code:not(:disabled)', act: setView({ status: 'wrong-code', busy: false }) },
+      { state: 'code-wrong', selector: '#account-status', text: key('account.status.wrong-code') },
+      { state: 'code-locked', selector: '#account-code-form[hidden]', act: setView({ status: 'code-locked', busy: false }) },
+      { state: 'code-locked', selector: '#account-form:not([hidden]) #account-send', text: key('account.send') },
+      { state: 'code-busy', selector: '#account-code:disabled', also: '#account-code-send:disabled', act: setView({ status: 'sent', busy: true }) },
     ]),
   account('account-busy', 'Konto · busy', 'A request is in flight: the form, logout and status actions are disabled.',
     { account: 'signed-out', accountView: { busy: true } }, ['busy'], [{ state: 'busy', selector: '#account-send:disabled' }, { state: 'busy', selector: '#account-email:disabled' }, { state: 'busy', selector: '#account-logout:disabled' }]),

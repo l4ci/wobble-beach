@@ -78,7 +78,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   ctx.account = {
     get view() { return accountView; },
     actions: {
-      refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), logout: note('account.logout'),
+      refresh: note('account.refresh'), requestLink: note('account.requestLink'), confirm: note('account.confirm'), submitCode: note('account.submitCode'), logout: note('account.logout'),
       requestDeletion: note('account.requestDeletion'), confirmDeletion: note('account.confirmDeletion'),
     },
     saves: saves ? { get view() { return saves; }, actions: {

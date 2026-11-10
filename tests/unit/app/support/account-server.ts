@@ -28,6 +28,7 @@ export function server() {
       const account410 = web.deleted && init.method !== 'POST';
       if (path === '/account') return account410 ? json({}, 410) : web.session ? json(web.session) : json({}, 401);
       if (path === '/account/login' || path === '/account/delete-link') return json({ status: 'sent' }, 202);
+      if (path === '/account/login/code') { web.session = { ...web.nextAccount }; return json(web.session); }
       if (path === '/account/confirm') { web.session = { ...web.nextAccount }; return json(web.session); }
       if (path === '/account/logout') { web.session = null; return new Response(null, { status: 204 }); }
       if (path === '/account/delete') { web.session = null; web.deleted = true; return new Response(null, { status: 204 }); }

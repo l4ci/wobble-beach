@@ -13,7 +13,9 @@ import { renderCountrySelect } from './profile';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langName, t, type TextKey } from '../../i18n';
 import { logoHtml } from '../components/logo';
-import type { AccountActions, AccountView } from '../contracts/account';
+import type { AccountActions, AccountSaveCandidate, AccountSaveActions, AccountSaveView, AccountView } from '../contracts/account';
+import { loginCodeHtml, mountLoginCode } from '../components/login-code';
+import { parseDocKey } from '../../storage/doc-keys';
 
 const HTML = `<div id="m-onboard" class="cv" hidden>
       <div id="ob-start">
@@ -43,6 +45,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <div id="ob-mail" hidden>
           <div class="label" data-i18n="screens.onboard.mailTitle"></div>
           <p id="ob-mail-text"></p>
+          ${loginCodeHtml('ob-code')}
         </div>
         <p id="ob-login-status" class="kstatus" role="status" aria-live="polite"></p>
         <div class="actions"><button id="ob-login-back" data-i18n="screens.onboard.back"></button></div>
@@ -72,14 +75,21 @@ export interface OnboardingPorts extends DevicePorts {
   profileActions: Pick<ProfileActions, 'createFromDraft' | 'refreshButton'>;
   query: Pick<SessionQuery, 'tiltDenied'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
-  /** The sign-in link request; the view's status tells whether the mail went out. */
-  account?: { readonly view: Pick<AccountView, 'status'>; readonly actions: Pick<AccountActions, 'requestLink'> };
+  /** The sign-in request (link and code); the view's status tells whether the mail went out and how a code was received. `saves` lets a finished sign-in load the account profile; `open` is the fallback to the account tab. */
+  account?: {
+    readonly view: Pick<AccountView, 'status' | 'session'>;
+    readonly actions: Pick<AccountActions, 'requestLink' | 'submitCode'>;
+    readonly saves?: { readonly view: Pick<AccountSaveView, 'status' | 'candidates'>; readonly actions: Pick<AccountSaveActions, 'newDevice' | 'select'> };
+    open?(): void;
+  };
 }
 
 export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): OnboardingHandle {
   const el = insertCard(root, ONBOARDING_DEF.id, HTML);
   let draft: OnboardDraft | null = null;
   let view: OnboardView = 'start';
+  const code = mountLoginCode('ob-code', raw => { void signInWithCode(raw); });
+  code.show(true);
   /** Shows one view; leaving the login also drops its mail state so it opens on the e-mail form again. */
   function showView(next: OnboardView): void {
     view = next;
@@ -94,6 +104,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   function resetLogin(): void {
     $('ob-login-form').hidden = false; $('ob-mail').hidden = true;
     $('ob-login-status').textContent = '';
+    code.clear();
   }
   const language = $('ob-lang') as HTMLSelectElement;
   for (const lang of LANGS) language.add(new Option(langName(lang), lang));
@@ -137,6 +148,44 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
       // Not sent: keep the form so the player can try again, and say why.
       $('ob-login-status').textContent = t((status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error') as TextKey);
     }
+  }
+  /** One line in the login status: the title of a status and its hint, so the player learns what to do next. */
+  function say(key: 'account.status.wrong-code' | 'account.status.code-locked' | 'account.status.code-expired' | 'account.status.rate-limited' | 'account.status.unavailable' | 'account.status.error'): void {
+    $('ob-login-status').textContent = `${t(key as TextKey)} ${key === 'account.status.error' ? '' : t(`${key}.hint` as TextKey)}`.trim();
+  }
+  async function signInWithCode(raw: string): Promise<void> {
+    const account = ctx.account;
+    code.setBusy(true);
+    try { await account?.actions.submitCode(raw); } finally { code.setBusy(false); }
+    if (view !== 'login') return;
+    const status = account?.view.status;
+    if (account?.view.session && status === 'idle') { await finishSignIn(); return; }
+    if (status === 'wrong-code') { say('account.status.wrong-code'); code.retry(); return; }
+    if (status === 'code-locked' || status === 'code-expired') {
+      // The code is dead: back to the e-mail form, which asks for a new mail.
+      $('ob-login-form').hidden = false; $('ob-mail').hidden = true; code.clear();
+      say(`account.status.${status}`); return;
+    }
+    say(status === 'rate-limited' || status === 'unavailable' ? `account.status.${status}` : 'account.status.error');
+  }
+  const hasProfile = (c: AccountSaveCandidate): boolean => c.collection.some(doc => parseDocKey(doc.key)?.kind === 'profile');
+  /**
+   * A signed-in player without a local profile gets the account profile, not the profile form: the one save that
+   * holds a profile is chosen, and the page reloads with it. If the choice is not clear (no saved profile, or a
+   * second save with one), the account tab opens with the choice, as a sign-in link does.
+   */
+  async function finishSignIn(): Promise<void> {
+    const account = ctx.account, saves = account?.saves;
+    $('ob-login-status').textContent = t('screens.onboard.signedIn');
+    if (saves?.view.status === 'device-bound') await saves.actions.newDevice();
+    const candidates = saves?.view.status === 'choose' ? saves.view.candidates : [];
+    const mine = candidates.find(c => c.source === 'account' && !c.localId);
+    if (saves && mine && hasProfile(mine) && !candidates.some(c => c !== mine && hasProfile(c))) {
+      await saves.actions.select('account');
+      if (saves.view.status === 'ready') return;
+    }
+    $('ob-login-status').textContent = '';
+    account?.open?.();
   }
   $('ob-go').addEventListener('click', () => {
     const completed = draft;

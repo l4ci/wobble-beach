@@ -302,3 +302,74 @@ it('URL navigation replay consumption preserves owned history state and unrelate
  });
 
 
+
+describe('sign-in code', () => {
+  const codeCall = (fetch: ReturnType<typeof setup>['fetch'], at = 0) => fetch.mock.calls[at];
+  it('posts the six digits with same-origin cookies and signs in like the link', async () => {
+    const { service, fetch } = setup([reply({ status: 'sent' }, 202), reply(identity)]);
+    await service.requestLink('a@example.com');
+    await service.submitCode('123456');
+    expect(codeCall(fetch, 1)).toMatchObject(['/api/account/login/code', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{"code":"123456"}' }]);
+    expect(service.view).toMatchObject({ session: identity, status: 'idle', pendingConfirmation: false, busy: false });
+  });
+  it('strips spaces and dashes between the digits before it sends', async () => {
+    for (const pasted of ['123 456', '123-456', ' 123456 ', '1 2 3 - 4 5 6', '123\u2013456', '123\n456']) {
+      const { service, fetch } = setup([reply(identity)]);
+      await service.submitCode(pasted);
+      expect(codeCall(fetch).at(1)).toMatchObject({ body: '{"code":"123456"}' });
+    }
+  });
+  it('keeps leading zeros as text', async () => {
+    const { service, fetch } = setup([reply(identity)]);
+    await service.submitCode('000042');
+    expect(codeCall(fetch).at(1)).toMatchObject({ body: '{"code":"000042"}' });
+  });
+  it('treats anything that is not six digits as a wrong code without a request', async () => {
+    for (const bad of ['', '12345', '1234567', 'abcdef', '12a456']) {
+      const { service, fetch } = setup();
+      await service.submitCode(bad);
+      expect(fetch, bad).not.toHaveBeenCalled();
+      expect(service.view.status).toBe('wrong-code');
+    }
+  });
+  it.each([
+    [401, { error: 'wrong-code' }, 'wrong-code'],
+    [401, { error: 'expired' }, 'code-expired'],
+    [429, { error: 'too-many-attempts' }, 'code-locked'],
+    [429, { error: 'rate-limit' }, 'rate-limited'],
+    [400, { error: 'code' }, 'wrong-code'],
+    [503, { error: 'account-unavailable' }, 'unavailable'],
+    [500, {}, 'error'],
+  ] as const)('maps %i %j to %s and stays signed out', async (code, body, want) => {
+    const { service } = setup([reply(body, code)]);
+    await service.submitCode('123456');
+    expect(service.view).toMatchObject({ status: want, session: null, busy: false });
+  });
+  it('keeps the field usable after a wrong code: the next try goes out and can sign in', async () => {
+    const { service, fetch } = setup([reply({ error: 'wrong-code' }, 401), reply(identity)]);
+    await service.submitCode('111111');
+    await service.submitCode('222222');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(service.view).toMatchObject({ session: identity, status: 'idle' });
+  });
+  it('reports a network failure as an error and does not sign in', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('offline'));
+    const service = createAccountService({ origin: '/api', fetch, changed: vi.fn() });
+    await service.submitCode('123456');
+    expect(service.view).toMatchObject({ status: 'error', session: null, busy: false });
+  });
+  it('does nothing without an API, and one request at a time', async () => {
+    const off = setup([], null, null);
+    await off.service.submitCode('123456');
+    expect(off.fetch).not.toHaveBeenCalled();
+    const { service, fetch } = setup([reply(identity)]);
+    await Promise.all([service.submitCode('123456'), service.submitCode('123456')]);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+  it('drops a received link token once the code has signed in', async () => {
+    const { service } = setup([reply(identity)], 'secret');
+    expect(service.view.pendingConfirmation).toBe(true);
+    await service.submitCode('123456');
+    expect(service.view).toMatchObject({ session: identity, pendingConfirmation: false });
+  });
+});

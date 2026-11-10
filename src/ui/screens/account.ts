@@ -6,6 +6,7 @@ import { t } from '../../i18n';
 import { parseDocKey } from '../../storage/doc-keys';
 import type { TextKey } from '../../i18n';
 import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
+import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 
 /** Content of the profile's Konto tab; the profile owns the pane and its Close button. */
 const HTML = `
@@ -16,6 +17,7 @@ const HTML = `
       <input id="account-email" type="email" autocomplete="email" maxlength="254" required>
       <button id="account-send" class="btn" type="submit"></button>
     </form>
+    ${loginCodeHtml('account-code')}
     <div id="account-candidates"></div>
     <p id="account-guest-link" hidden><button class="link" data-link="guest" data-i18n="account.link.guest"></button></p>
     <p id="account-note" class="mute"></p>
@@ -46,6 +48,8 @@ export interface KontoStatus {
 export interface KontoModel {
   readonly identity: string;
   readonly form: 'hidden' | 'send' | 'resend';
+  /** The field for the code from the sign-in mail: only while a mail is on its way and a code can still be tried. */
+  readonly showCode: boolean;
   readonly status: KontoStatus;
   readonly showCandidates: boolean;
   readonly showGuestLink: boolean;
@@ -61,6 +65,9 @@ const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus
   error: st('error', 'account.status.error'),
   'invalid-link': st('error', 'account.status.invalid-link'),
   'wrong-browser': st('error', 'account.status.wrong-browser'),
+  'wrong-code': st('error', 'account.status.wrong-code'),
+  'code-locked': st('error', 'account.status.code-locked'),
+  'code-expired': st('error', 'account.status.code-expired'),
   'rate-limited': st('warn', 'account.status.rate-limited'),
   unavailable: st('warn', 'account.status.unavailable'),
   'cloud-deleted': st('warn', 'account.status.cloud-deleted'),
@@ -86,7 +93,7 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
   const session = view.session;
   const identity = !session ? t('account.identity.guest')
     : (session.email ? t('account.identity.signedIn', { email: session.email }) : t('account.identity.signedInNoEmail')) + (session.isAdmin ? t('account.identity.adminSuffix') : '');
-  const base = { identity, showLogout: !!session, showCandidates: false, showGuestLink: false, showLocalNote: false };
+  const base = { identity, showLogout: !!session, showCode: false, showCandidates: false, showGuestLink: false, showLocalNote: false };
   // A received link wins over everything, also in a browser that is already signed in.
   if (view.pendingConfirmation) {
     const pending = st('info', 'account.status.pending', { action: 'confirm' });
@@ -95,7 +102,9 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
   }
   if (!session) {
     if (view.status === 'idle') return { ...base, form: 'send', status: { tone: 'neutral', text: 'account.status.guest' }, showLocalNote: true };
-    return { ...base, form: view.status === 'sent' ? 'resend' : 'send', status: ACCOUNT_STATUS[view.status] };
+    // A wrong code keeps the field: the mail is still valid. A locked or expired code asks for a new mail instead.
+    const codeOpen = view.status === 'sent' || view.status === 'wrong-code';
+    return { ...base, form: codeOpen ? 'resend' : 'send', showCode: codeOpen && view.enabled, status: ACCOUNT_STATUS[view.status] };
   }
   if (view.status === 'invalid-link' || view.status === 'wrong-browser') return { ...base, form: 'resend', status: ACCOUNT_STATUS[view.status] };
   const status = saveStatus(session, saves);
@@ -182,6 +191,8 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
   kontoSub = 'main';
   let lastText = '';
   let deleteOpened = false;
+  const code = mountLoginCode('account-code', raw => { void ctx.account?.actions.submitCode(raw); });
+  let wasBusy = false, lastStatus: AccountView['status'] | null = null;
   function render(): void {
     const account = ctx.account;
     if (!account) return;
@@ -200,6 +211,11 @@ export function mountAccountTab(pane: HTMLElement, ctx: AccountPorts): AccountTa
     const html = statusHtml(model.status, disabled);
     const text = t(model.status.text);
     if (lastHtml.get(live) !== html) { live.setAttribute('aria-live', text === lastText ? 'off' : 'polite'); setHtml(live, html); lastText = text; }
+    code.show(model.showCode); code.setBusy(account.view.busy);
+    // A busy field is disabled and loses focus. After a wrong code the player can type again at once; a new mail clears the old digits.
+    if (wasBusy && !account.view.busy && account.view.status === 'wrong-code') code.retry();
+    if (account.view.status === 'sent' && lastStatus !== 'sent') code.clear();
+    wasBusy = account.view.busy; lastStatus = account.view.status;
     $('account-form').hidden = model.form === 'hidden';
     $('account-form').style.display = model.form === 'hidden' ? 'none' : '';
     $('account-send').textContent = t(model.form === 'resend' ? 'account.resend' : 'account.send');

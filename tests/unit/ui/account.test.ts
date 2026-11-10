@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accountDeleteModel, kontoModel, mountAccountTab, snapshotTitle } from '../../../src/ui/screens/account';
+import { loginCodeHtml } from '../../../src/ui/components/login-code';
 import { mountSettings } from '../../../src/ui/screens/settings';
 import { backStep } from '../../../src/ui/menu-nav';
 import { setLang, t } from '../../../src/i18n';
@@ -27,7 +28,7 @@ function dom() {
       fire: (name: string, target?: Target) => listeners.get(name)?.({ preventDefault() {}, target }),
       checkValidity() { return this.valid; },
       querySelectorAll: () => [], querySelector: () => ({ insertAdjacentHTML: insert }),
-      insertAdjacentHTML: insert, append() {}, replaceChildren() {}, setAttribute(name: string, value: string) { self.attrs[name] = value; }, focus() {},
+      insertAdjacentHTML: insert, append() {}, replaceChildren() {}, setAttribute(name: string, value: string) { self.attrs[name] = value; }, focus: vi.fn(), select: vi.fn(),
     };
     return self;
   }
@@ -45,7 +46,7 @@ function saveView(status: AccountSaveView['status'], extra: Partial<AccountSaveV
   return { scope: 'a1', epoch: 1, busy: false, guestHeld: false, status, candidates: [], snapshots: [], ...extra };
 }
 function context(view: AccountView = guest, saves?: { view: AccountSaveView; actions?: Record<string, unknown> }) {
-  const actions = { refresh: vi.fn(async () => {}), requestLink: vi.fn(async (_email: string) => {}), confirm: vi.fn(async () => {}), logout: vi.fn(async () => {}) };
+  const actions = { refresh: vi.fn(async () => {}), requestLink: vi.fn(async (_email: string) => {}), confirm: vi.fn(async () => {}), submitCode: vi.fn(async (_code: string) => {}), logout: vi.fn(async () => {}) };
   const open = vi.fn();
   const router = { show: vi.fn() };
   const account = { view, actions, open, ...(saves ? { saves: { view: saves.view, actions: { ...noActions, ...saves.actions } } } : {}) };
@@ -58,6 +59,9 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['signed-out', { ...guest, status: 'signed-out' }, undefined, { form: 'send', text: 'account.status.signed-out' }],
     ['sent', { ...guest, status: 'sent' }, undefined, { form: 'resend', text: 'account.status.sent' }],
     ['error', { ...guest, status: 'error' }, undefined, { form: 'send', text: 'account.status.error' }],
+    ['wrong-code keeps the mail form as resend', { ...guest, status: 'wrong-code' }, undefined, { form: 'resend', text: 'account.status.wrong-code' }],
+    ['code-locked asks for a new mail', { ...guest, status: 'code-locked' }, undefined, { form: 'send', text: 'account.status.code-locked' }],
+    ['code-expired asks for a new mail', { ...guest, status: 'code-expired' }, undefined, { form: 'send', text: 'account.status.code-expired' }],
     ['invalid-link', { ...guest, status: 'invalid-link' }, undefined, { form: 'send', text: 'account.status.invalid-link' }],
     ['wrong-browser', { ...guest, status: 'wrong-browser' }, undefined, { form: 'send', text: 'account.status.wrong-browser' }],
     ['rate-limited', { ...guest, status: 'rate-limited' }, undefined, { form: 'send', text: 'account.status.rate-limited' }],
@@ -270,6 +274,64 @@ describe('Konto candidates, backups and guest link', () => {
     d.press({ action: 'connect' }); expect(newDevice).toHaveBeenCalledOnce();
     d.press({ action: 'reactivate' }); expect(reactivate).toHaveBeenCalledOnce();
     d.press({ action: 'refresh' }); expect(c.actions.refresh).toHaveBeenCalledOnce(); expect(refresh).toHaveBeenCalledOnce();
+  });
+});
+
+describe('sign-in code field in the Konto tab', () => {
+  it('is offered only while a mail is on its way and a code can still be tried', () => {
+    const open = (view: AccountView) => kontoModel(view, undefined).showCode;
+    expect(open({ ...guest, status: 'sent' })).toBe(true);
+    expect(open({ ...guest, status: 'wrong-code' })).toBe(true);
+    for (const status of ['idle', 'error', 'code-locked', 'code-expired', 'invalid-link', 'wrong-browser', 'rate-limited'] as const) expect(open({ ...guest, status }), status).toBe(false);
+    expect(open({ ...guest, status: 'sent', enabled: false })).toBe(false);
+    expect(open({ ...guest, status: 'sent', pendingConfirmation: true })).toBe(false);
+    expect(kontoModel({ ...signedIn, status: 'sent' }, saveView('ready')).showCode).toBe(false);
+  });
+  it('shows the field after a sent mail, hides it otherwise, and hands the raw input to submitCode', () => {
+    const d = dom(), c = context({ ...guest, status: 'sent' });
+    mountAccountTab(d.root, c.ctx).render();
+    expect(d.get('account-code-form').hidden).toBe(false);
+    d.get('account-code').value = '123 456';
+    d.get('account-code-form').fire('submit');
+    expect(c.actions.submitCode).toHaveBeenCalledWith('123 456');
+    const idle = dom(), ci = context(guest); mountAccountTab(idle.root, ci.ctx).render();
+    expect(idle.get('account-code-form').hidden).toBe(true);
+  });
+  it('does not submit an empty field', () => {
+    const d = dom(), c = context({ ...guest, status: 'sent' });
+    mountAccountTab(d.root, c.ctx).render();
+    d.get('account-code').value = '  ';
+    d.get('account-code-form').fire('submit');
+    expect(c.actions.submitCode).not.toHaveBeenCalled();
+  });
+  it('locks the field while busy and, after a wrong code, keeps it usable with its digits selected', () => {
+    const d = dom(), c = context({ ...guest, status: 'sent', busy: true });
+    const tab = mountAccountTab(d.root, c.ctx);
+    tab.render();
+    expect(d.get('account-code').disabled).toBe(true);
+    (c.ctx.account as { view: AccountView }).view = { ...guest, status: 'wrong-code', busy: false };
+    tab.render();
+    expect(d.get('account-code').disabled).toBe(false);
+    expect(d.get('account-code-form').hidden).toBe(false);
+    expect(d.get('account-code').focus).toHaveBeenCalled();
+    expect(d.get('account-code').select).toHaveBeenCalled();
+    expect(d.get('account-status').innerHTML).toContain('kdot error');
+  });
+  it('says what to do when the code is locked or expired', () => {
+    for (const lang of ['de', 'en'] as const) {
+      setLang(lang);
+      for (const status of ['code-locked', 'code-expired'] as const) {
+        const d = dom(), c = context({ ...guest, status });
+        mountAccountTab(d.root, c.ctx).render();
+        expect(d.get('account-status').innerHTML).toContain(t(`account.status.${status}.hint`));
+        expect(d.get('account-code-form').hidden).toBe(true);
+      }
+    }
+  });
+  it('uses a numeric keyboard and one-time-code autofill', () => {
+    const html = loginCodeHtml('x');
+    expect(html).toContain('inputmode="numeric"');
+    expect(html).toContain('autocomplete="one-time-code"');
   });
 });
 

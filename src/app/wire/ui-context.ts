@@ -63,7 +63,7 @@ function accountContext(h: Handles): UiContext['account'] {
     actions: { logout: () => identity.logout(), confirm: () => identity.confirm(), requestDeletion: () => identity.requestDeletion(), confirmDeletion: () => identity.confirmDeletion(), dismissDeletion: () => identity.dismissDeletion(), refresh: async () => {
       await identity.refresh(); await identity.settled();
       if (identity.view.session && accountCloud?.view.status === 'signed-out') await accountCloud.connect(identity.view.session);
-    }, requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },
+    }, submitCode: code => identity.submitCode(code), requestLink: async email => { await accountCloud?.hold(); await identity.requestLink(email); } },
     saves: accountCloud ? { view: accountCloud.view, actions: { ...accountCloud, playAsGuest: async () => {
       if (identity.view.session) { await identity.logout(); await identity.settled(); if (identity.view.session) return; }
       identity.discardToken(); await accountCloud?.playAsGuest();

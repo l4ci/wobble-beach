@@ -86,7 +86,8 @@ export const deScreens = {
   'screens.onboard.loginTitle': 'Mit deiner E-Mail anmelden',
   'screens.onboard.loginText': 'Wir schicken dir einen Anmeldelink. Dein Profil und dein Fortschritt kommen aus deinem Konto.',
   'screens.onboard.mailTitle': 'Prüfe dein Postfach',
-  'screens.onboard.mailText': 'Wir haben einen Anmeldelink an {email} geschickt. Öffne ihn, um weiterzumachen.',
+  'screens.onboard.mailText': 'Wir haben einen Anmeldelink und einen 6-stelligen Code an {email} geschickt. Öffne den Link oder gib hier den Code ein.',
+  'screens.onboard.signedIn': 'Angemeldet. Dein Profil wird geladen.',
 
   // ----- Einstellungen -----
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',
