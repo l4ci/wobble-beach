@@ -34,6 +34,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'stats-origin': ['from-menu', 'from-profile'],
   'feedback-danger-link': ['link', 'box-open', 'final-ready', 'cancelled'],
   'credits': ['default'],
+  'not-found': ['default'],
   'home-news': ['news-panel', 'news-icon-badge'],
   'news': ['default', 'entry-hello-world', 'prev-disabled', 'next-disabled'],
   // PR484: back button is a top .back.btn outside .actions

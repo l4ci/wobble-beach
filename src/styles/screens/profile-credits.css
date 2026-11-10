@@ -147,3 +147,7 @@
   .news-nav .left{align-items:center}
   .news-nav button[hidden]{display:none}
   .news-pos{font-size:14px;font-weight:600;color:#6b7390;font-variant-numeric:tabular-nums}
+  /* 404: the 0 is the logo ball (.logo-ball in main-menu.css), sized by the font size of .nf-code. */
+  .notfound{text-align:center;color:var(--ink);padding:8px 0}
+  .notfound .nf-code{margin:0;font-family:"Luckiest Guy",Impact,sans-serif;font-size:72px;line-height:1.1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .notfound h3{margin:8px 0 4px;font-size:22px}

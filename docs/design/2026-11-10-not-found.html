@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Wobble Beach: 404 (Mockup)</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap");
+*{box-sizing:border-box}
+body{font-family:Fredoka,system-ui,sans-serif;margin:20px;background:#fff;color:#1d2340}
+h1{margin:0 0 4px}h2{margin:32px 0 4px}h3{margin:0 0 8px;font-size:14px;opacity:.7}
+p.note{margin:0 0 12px;max-width:70ch}
+.grid{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.frame{border:3px solid #1d2340;border-radius:14px;overflow:hidden;background:#000}
+.desk{width:640px;height:400px}.phone{width:260px;height:520px}
+.bar{background:#1d2340;color:#f3e6c8;font-size:12px;padding:4px 10px;font-family:ui-monospace,monospace}
+/* the page itself */
+.page{height:calc(100% - 24px);display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;
+  background:linear-gradient(#8fd3ff 0 55%,#f3e6c8 55%)}
+.card{background:#fff;border:4px solid #1d2340;border-radius:22px;padding:18px 22px;box-shadow:0 6px 0 #1d2340;max-width:420px}
+.phone .card{padding:14px 14px}
+.code{font-size:64px;font-weight:700;line-height:1;display:flex;justify-content:center;align-items:center;gap:6px}
+.phone .code{font-size:48px}
+.code svg{width:.9em;height:.9em}
+.card h4{margin:8px 0 4px;font-size:22px}
+.phone .card h4{font-size:18px}
+.card p{margin:0 0 14px;font-size:15px;font-weight:500}
+.btn{display:inline-block;background:#ffd21f;border:3px solid #1d2340;border-radius:999px;padding:8px 22px;font-weight:700;color:#1d2340;text-decoration:none;box-shadow:0 3px 0 #1d2340}
+.ingame{background:#1d2340cc;width:100%;height:calc(100% - 24px);display:flex;align-items:center;justify-content:center;padding:16px}
+.ingame .scene{position:absolute}
+</style>
+
+<h1>404: Seite nicht gefunden / page not found</h1>
+<p class="note">Zwei Orte: (A) statische Server-Seite für unbekannte Pfade, (B) Bildschirm im Spiel für unbekannte <code>#/…</code>-Routen. Gleicher Stil, gleiche Sprüche. Server-Seite: Sprache aus Pfadpräfix <code>/de/</code> / <code>/en/</code>, sonst Browsersprache. Im Spiel: Spielsprache.</p>
+
+<script>
+// Ball icon used in the "0" of 404
+const ball=`<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="35" fill="#fff" stroke="#1d2340" stroke-width="5"/><path d="M40 5c10 14 10 56 0 70M8 28c20 4 44 4 64 0M10 58c20-6 40-6 60 0" fill="none" stroke="#1d2340" stroke-width="4"/><circle cx="29" cy="34" r="4" fill="#1d2340"/><circle cx="51" cy="34" r="4" fill="#1d2340"/></svg>`;
+const copy={
+ de:{title:'Ball im Aus!',text:'Diese Seite ist im Sand versunken. Vielleicht hat sie jemand beim Baggern erwischt.',btn:'Zurück ans Netz',bar:'wobble-beach.gg/foo'},
+ en:{title:'Ball out of bounds!',text:'This page sank into the sand. Maybe someone dug it a bit too hard.',btn:'Back to the net',bar:'wobble-beach.gg/foo'}
+};
+function page(l,cls,inGame){
+ const c=copy[l];
+ const inner=`<div class="card"><div class="code">4${ball}4</div><h4>${c.title}</h4><p>${c.text}</p><a class="btn" href="#">${c.btn}</a></div>`;
+ return `<div class="frame ${cls}"><div class="bar">${inGame?'wobble-beach.gg/#/foo':c.bar}</div>`+
+  (inGame?`<div class="ingame" style="background:linear-gradient(#8fd3ff 0 55%,#f3e6c8 55%)">${inner}</div>`:`<div class="page">${inner}</div>`)+`</div>`;
+}
+function section(title,note,inGame){
+ let h=`<h2>${title}</h2><p class="note">${note}</p><div class="grid">`;
+ for(const l of['de','en']){
+  h+=`<div><h3>Desktop ${l}</h3>${page(l,'desk',inGame)}</div><div><h3>Phone ${l}</h3>${page(l,'phone',inGame)}</div>`;
+ }
+ document.body.insertAdjacentHTML('beforeend',h+'</div>');
+}
+section('A. Server-404 (statisch, kein SPA-Boot)','HTTP 404, eigenständiges HTML, Fredoka-Fallback system-ui. Button führt auf <code>/</code>.',false);
+section('B. Im Spiel (unbekannte Hash-Route)','Gleicher Text als Spiel-Screen mit Button „Zurück ans Netz“ zum Startmenü. Zurück/Schließen folgen den bestehenden Navigationsregeln.',true);
+</script>
