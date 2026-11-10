@@ -6,13 +6,13 @@ import { createBudget, sendBounded } from '../signal-budget';
 
 const SWEEP_EVERY_MS = 10_000;
 
+/** The build id the client sends: `buildId` in vite.config.ts, 12 lowercase hex. Anything else cannot match a real player and would only fill the quick queue. */
+const CLIENT_BUILD_ID = /^[0-9a-f]{12}$/;
+
 /**
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-/** The build id the client sends: `buildId` in vite.config.ts, 12 lowercase hex. Anything else cannot match a real player and would only fill the quick queue. */
-const CLIENT_BUILD_ID = /^[0-9a-f]{12}$/;
-
 export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
   const sockets = new Map<Member, { close(code: number, reason: string): void }>();
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
