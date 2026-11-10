@@ -26,6 +26,11 @@ import { overalls } from './parts/overalls';
 import { spacesuit } from './parts/spacesuit';
 import { jumpsuit } from './parts/jumpsuit';
 import { vampirecape } from './parts/vampirecape';
+import { swimring } from './parts/swimring';
+import { stripedswimsuit } from './parts/stripedswimsuit';
+import { hawaiishirt } from './parts/hawaiishirt';
+import { lifevest } from './parts/lifevest';
+import { herocape } from './parts/herocape';
 import { wizard } from './parts/wizard';
 import { scarf } from './parts/scarf';
 import { bandana } from './parts/bandana';
@@ -35,6 +40,7 @@ import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 export const PARTS: Record<string, SkinPart> = {
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
   piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu, spacesuit, jumpsuit,
+  swimring, stripedswimsuit, hawaiishirt, lifevest, herocape,
   shorthair, sidepart, curls, mohawk, longhair, bun,
   pompadour,
   walrus, handlebar, pencil, chevron, fumanchu,
