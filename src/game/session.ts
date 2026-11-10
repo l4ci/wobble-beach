@@ -3,7 +3,7 @@ import type { BotIdentity } from '../profile/bot-identity';
 import { inputConflict, type InputEnvironment } from '../profile/player-slots';
 import { DIFF } from '../config/difficulty';
 import * as R from '../config/rules';
-import { COLORS, type ColorName } from '../data/colors';
+import { COLORS, fallbackColor, type ColorName } from '../data/colors';
 import { pickDaytime, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { levelFor } from '../profile/economy';
@@ -109,7 +109,7 @@ export function applyColors(app: AppState, reroll: boolean, rng: Rng): void {
     let c = choice[i] as ColorName;
     if (!keys.includes(c)) {
       const taken = [choice[1 - i], i === 1 ? resolvedColor[0] : null];
-      c = keys.find(k => !taken.includes(k)) ?? keys[0];
+      c = fallbackColor(taken, keys) ?? keys[0];
     }
     resolvedColor[i] = c;
   }

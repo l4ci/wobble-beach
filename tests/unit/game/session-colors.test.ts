@@ -47,7 +47,7 @@ describe('applyColors: Farbpool des Hosts', () => {
     expect(s.resolvedColor[0]).toBe('Gold');
   });
 
-  it('Bot vs Bot würfelt weiter aus allen 21 Farben', () => {
+  it('Bot vs Bot würfelt weiter aus allen 29 Farben', () => {
     const rng = seededRng(7), app = createAppState({ rng, ballStyleCount: 3 }), s = app.session;
     s.profile = null; s.mode = 'bots';
     const seen = new Set<string>();

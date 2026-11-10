@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import type { ColorName } from '../data/colors';
+import { fallbackColor, type ColorName } from '../data/colors';
 import { shuffle } from '../sim/rng';
 import type { Rng } from '../sim/rng';
 import { newPlayerStats } from './model';
@@ -41,7 +41,7 @@ export function dedupeTourColors(players: TourPlayer[], poolOf: ColorPoolOf): vo
   const ordered = [...players].sort((a, b) => (b.profileId ? 1 : 0) - (a.profileId ? 1 : 0));
   for (const p of ordered) {
     if (!poolOf(p).includes(p.color) || used.has(p.color)) {
-      const free = poolOf(p).find(k => !used.has(k));
+      const free = fallbackColor([...used], poolOf(p));
       if (!free) continue;
       p.color = free;
     }

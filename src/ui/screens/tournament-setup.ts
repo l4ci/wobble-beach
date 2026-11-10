@@ -8,7 +8,7 @@ import { dedupeTourColors, tourRandomColors, type ColorPoolOf } from '../../tour
 import { ownedColors } from '../../profile/colors';
 import { startRun } from '../../tournament/run';
 import { mathRng } from '../../sim/rng';
-import { COLORS, colorLabel } from '../../data/colors';
+import { COLORS, colorLabel, fallbackColor } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $, replay } from '../dom';
 import { chips } from '../components/chips';
@@ -72,7 +72,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   function addTourPlayer(persist = true): void {
     const keys = ownedColors(s.profile);
     const used = new Set(tour.players.map(p => p.color));
-    const color = keys.find(k => !used.has(k)) || keys[Math.floor(Math.random() * keys.length)];
+    const color = fallbackColor([...used], keys) || keys[Math.floor(Math.random() * keys.length)];
     const device = effectiveDevice(ctx.query.inputSelection(null)[0], ctx.query.tiltDenied);
     tour.players.push({ name: randomName(Math.random), color, device, stats: newPlayerStats(), profileId: null });
     if (persist) ctx.actions.saveSettings();
