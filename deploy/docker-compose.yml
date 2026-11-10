@@ -87,8 +87,8 @@ services:
         umask 077
         printf 'static-auth-secret=%s\n' "$$TURN_SECRET" > /run/coturn/secret.conf
         unset TURN_SECRET
-        exec turnserver -n --log-file=stdout --use-auth-secret \
-          --config-file=/run/coturn/secret.conf --realm=wobble-beach.gg \
+        exec turnserver -c /run/coturn/secret.conf --log-file=stdout --use-auth-secret \
+          --realm=wobble-beach.gg \
           --listening-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_EXTERNAL_IP" \
           --listening-port=3478 --min-port=49160 --max-port=49200 --no-cli --no-tls --fingerprint \
           --no-multicast-peers --no-tcp-relay \
