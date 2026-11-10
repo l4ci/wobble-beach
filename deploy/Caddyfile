@@ -3,6 +3,9 @@
 	root * {$WEB_ROOT:/srv}
 	encode gzip zstd
 
+	# Nur Bericht (Konsole), blockiert nichts; der Edge setzt denselben Header. Begründung in docs/deploy.md.
+	header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' wss://wobble-beach.gg; object-src 'none'; base-uri 'self'; form-action 'self'"
+
 	# /api/* geht ohne Präfix an den api-Container (/api/sync -> /sync).
 	handle_path /api/* {
 		reverse_proxy {$API_UPSTREAM:api:3000}
