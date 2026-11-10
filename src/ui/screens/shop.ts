@@ -63,6 +63,12 @@ const PART_ICON: Record<string, string> = {
   bandana: '🏴',
   lipstick: '💄',
   biggrin: '😁',
+  tongue: '😛',
+  lollipop: '🍭',
+  fangs: '🧛',
+  whistle: '📯',
+  bowtie: '🎀',
+  goldmedal: '🥇',
 };
 
 /** Übersetzter Text zum Schlüssel, falls es ihn gibt (sonst der Rohwert: unbekannte Teile/Varianten zeigen ihre ID). */
