@@ -17,19 +17,22 @@ declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuar
 export class AuthBudgets {
   private readonly buckets = new Map<string, { until: number; count: number }>();
   constructor(private readonly capacity: number) {}
-  take(keys: [string, number][], now: number): boolean {
+  /** Each key is `[key, max, windowMs]`; the window defaults to one minute. */
+  take(keys: [string, number, number?][], now: number, chargeRefused = true): boolean {
     for (const [key,b] of this.buckets) if (b.until <= now) this.buckets.delete(key);
     const missing = keys.filter(([k]) => !this.buckets.has(k)).length;
     if (this.buckets.size + missing > this.capacity) return false;
+    if (!chargeRefused && keys.some(([k,max]) => (this.buckets.get(k)?.count ?? 0) >= max)) return false;
     let allowed = true;
-    for (const [key,max] of keys) {
-      const b = this.buckets.get(key) ?? { until: now+60000, count: 0 };
+    for (const [key,max,windowMs] of keys) {
+      const b = this.buckets.get(key) ?? { until: now+(windowMs ?? 60000), count: 0 };
       b.count++; this.buckets.set(key,b); if (b.count>max) allowed=false;
     }
     return allowed;
   }
   get size(): number { return this.buckets.size; }
 }
+const HOUR = 3600000, DAY = 86400000;
 /** A bare ASCII addr-spec; no display-name parser or header syntax reaches the mail transport. */
 function normalizedEmail(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 254 || /[\s\u0000-\u001f\u007f]/.test(value) || !/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9.-]+$/.test(value)) return null;
@@ -47,15 +50,21 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const origin = (req: FastifyRequest): void => {
     if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
   };
-  const limit = (keys: [string, number][]): void => {
-    if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
+  const limit = (keys: [string, number, number?][], chargeRefused = true): void => {
+    if (!budgets.take(keys,now(),chargeRefused)) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
   const sessionKeys = (req: FastifyRequest, secret: string): [string,number][] => [
     ['session-ip:'+hash(req.ip),policy.sessionPerIp],['session:'+hash(secret),policy.sessionPerSession]];
   const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
   const guard: AccountGuard = {
-    allowMail(req,email){limit([['mail-ip:'+hash(req.ip),policy.requestsPerIp],['mail-address:'+hash(email),policy.requestsPerAddress]]);},
+    allowMail(req,email){
+      const a=hash(email);
+      limit([['mail-ip:'+hash(req.ip),policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress]]);
+      // Long-window caps are only charged for requests that every cap lets through, so refused traffic cannot drain the shared global cap.
+      limit([['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY],
+        ['mail-global-hour',policy.mailGlobalPerHour,HOUR],['mail-global-day',policy.mailGlobalPerDay,DAY]],false);
+    },
     allowToken(req,token){limit([['confirm-ip:'+hash(req.ip),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     async requireSession(req) {
     const cached=authenticated.get(req); if (cached) return cached;

@@ -136,3 +136,31 @@ describe('223 email login and server role',()=>{
     const b=new AuthBudgets(2);expect(b.take([['a',1],['b',1]],0)).toBe(true);expect(b.take([['c',1]],0)).toBe(false);expect(b.size).toBe(2);expect(b.take([['c',1]],60000)).toBe(true);expect(b.size).toBe(1);
   });
 });
+describe('728 login mail caps',()=>{
+  const ok=(r:{statusCode:number})=>r.statusCode;
+  it('caps one address per hour and per day without sending mail, with the usual 429 shape',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'100',AUTH_REQUESTS_PER_IP:'1000',AUTH_MAIL_PER_ADDRESS_PER_HOUR:'2',AUTH_MAIL_PER_ADDRESS_PER_DAY:'3'});
+    expect(ok(await f.request())).toBe(202);expect(ok(await f.request())).toBe(202);
+    const hit=await f.request();expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});expect(hit.headers['retry-after']).toBe('60');expect(f.mails).toHaveLength(2);
+    f.advance(3600000);expect(ok(await f.request())).toBe(202);
+    f.advance(3600000);expect(ok(await f.request())).toBe(429);expect(f.mails).toHaveLength(3);
+    f.advance(86400000);expect(ok(await f.request())).toBe(202);await f.app.close();
+  });
+  it('caps all addresses together per hour and per day',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_IP:'1000',AUTH_MAIL_GLOBAL_PER_HOUR:'2',AUTH_MAIL_GLOBAL_PER_DAY:'3'});
+    const to=(email:string)=>f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
+    expect(ok(await to('a@example.com'))).toBe(202);expect(ok(await to('b@example.com'))).toBe(202);
+    const hit=await to('c@example.com');expect(hit.statusCode).toBe(429);expect(hit.json()).toEqual({error:'rate-limit'});expect(f.mails).toHaveLength(2);
+    f.advance(3600000);expect(ok(await to('c@example.com'))).toBe(202);
+    f.advance(3600000);expect(ok(await to('d@example.com'))).toBe(429);expect(f.mails).toHaveLength(3);await f.app.close();
+  });
+  it('does not let refused requests drain the global cap',async()=>{
+    const f=await fixture({AUTH_REQUESTS_PER_ADDRESS:'1',AUTH_MAIL_GLOBAL_PER_HOUR:'2'});
+    await f.request();for(let i=0;i<5;i++)expect(ok(await f.request())).toBe(429);
+    expect(ok(await f.app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'other@example.com'}}))).toBe(202);await f.app.close();
+  });
+  it('has defaults and rejects bad values',()=>{
+    const p=loadAuthPolicy({});expect([p.mailPerAddressPerHour,p.mailPerAddressPerDay,p.mailGlobalPerHour,p.mailGlobalPerDay]).toEqual([10,20,500,2000]);
+    expect(()=>loadAuthPolicy({AUTH_MAIL_GLOBAL_PER_DAY:'0'})).toThrow(/AUTH_MAIL_GLOBAL_PER_DAY/);
+  });
+});
