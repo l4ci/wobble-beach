@@ -94,7 +94,7 @@ function beforeIntake(h: Handles, url: URL, source: NavigationSource): boolean {
   if (dest.discardRoomOnBack) { dest.discardRoomOnBack = false; updateRoomAddress(location, history, null); }
   const incoming = takeAccountLinks(location, history);
   const links = source === 'initial' ? dest.initialLinks : incoming;
-  dest.initialLinks = { login: null, deletion: null };
+  dest.initialLinks = { login: null, deletion: null, hint: null };
   url.href = location.href;
   if ((links.login || links.deletion) && identity.view.enabled) {
     h.confirmLeave.cancel(); dest.pendingSharedReplay = null;
@@ -109,7 +109,7 @@ function beforeIntake(h: Handles, url: URL, source: NavigationSource): boolean {
     if (!next.hash.startsWith('#/')) next.hash = invitation ? '/play/online' : source === 'initial' ? '' : h.routes.route();
     dest.pendingDestination ??= { url: next.href, source, returnToOrigin };
     void accountCloud?.hold();
-    if (incoming.login) identity.receiveToken(incoming.login);
+    if (incoming.login) identity.receiveToken(incoming.login, incoming.hint);
     if (incoming.deletion) identity.receiveDeletionToken(incoming.deletion);
     if (accountLinkShowsSettings()) h.settingsUi.showSettings();
     h.menu.showContainer();

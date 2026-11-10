@@ -5,8 +5,8 @@ import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits } from '../src/account-save-store
 export const NOW=Date.UTC(2026,10,3,12);
 export const DAY=86_400_000;
 export async function activate(auth:AuthStore,key:string,at:number){
- await auth.issue({hash:key,email:`${key}@example.com`,accountId:null,expiresAt:at+1000},at);
- return (await auth.redeem(key,{hash:`session-${key}`,csrfHash:'csrf',now:at,idleMs:100*DAY,absoluteMs:100*DAY}))!;
+ await auth.issue({hash:key,email:`${key}@example.com`,accountId:null,expiresAt:at+1000,requestHash:'r'},at);
+ return (await auth.redeem(key,{hash:`session-${key}`,csrfHash:'csrf',now:at,idleMs:100*DAY,absoluteMs:100*DAY,requestHash:'r'}))!;
 }
 export async function verifyStorage(store:DocStore,auth:AuthStore,setTime:(n:number)=>void,stamp?:(device:string,at:number)=>Promise<void>){
  const create=async(key:string,at:number)=>{setTime(at);const id=await store.createDevice(key);await stamp?.(id,at);return id;};

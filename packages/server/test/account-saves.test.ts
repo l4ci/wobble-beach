@@ -10,9 +10,9 @@ import { collection } from './account-saves-contract';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(accountLimits:Partial<AccountSaveLimits>={}) {
- const store=memoryStore();let token='';const auth=memoryAuthStore();const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});
- await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}});
- const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}});
+ const store=memoryStore();let token='';const auth=memoryAuthStore();const app=await buildApp({store,accountLimits:{...DEFAULT_ACCOUNT_SAVE_LIMITS,...accountLimits},hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
+ const requested=await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}});
+ const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(requested.headers['set-cookie']).split(';')[0]},payload:{token}});
  const device=await store.createDevice(hash('device'));
  const headers={origin,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken,authorization:'Bearer device'};
  return {app,store,auth,device,headers,accountId:login.json().accountId};
@@ -64,8 +64,8 @@ describe('223 account save routes',()=>{
 
 it('223 account routes refuse a different account cookie with an already-bound device, without leaking owner IDs',async()=>{
  const f=await fixture();await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
- await f.auth.issue({hash:hash('other-link'),email:'other@example.com',accountId:null,expiresAt:Date.now()+10000},Date.now());
- const login=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token:'other-link'}});
+ await f.auth.issue({hash:hash('other-link'),email:'other@example.com',accountId:null,expiresAt:Date.now()+10000,requestHash:hash('other-browser')},Date.now());
+ const login=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:'__Secure-wobble_login=other-browser'},payload:{token:'other-link'}});
  const other={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};
  for(const url of ['/v3/account/saves','/v3/account/saves/snapshots']){const response=await f.app.inject({url,headers:other});expect(response.statusCode).toBe(409);expect(response.json()).toEqual({error:'account-linked'});expect(response.body).not.toContain(f.accountId);}
  await f.app.close();

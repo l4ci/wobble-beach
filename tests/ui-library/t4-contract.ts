@@ -7,7 +7,7 @@
  * Cases whose first state is the mount state can be opened with &verify=off for pristine interaction.
  */
 export const REQUIRED_ACCOUNT_CASES: Readonly<Record<string, readonly string[]>> = {
-  'account-status': ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'],
+  'account-status': ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'],
   'account-session': ['anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'],
   'account-confirmation': ['pending-confirmation'],
   'account-busy': ['busy'],

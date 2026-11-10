@@ -24,29 +24,40 @@ describe('223 additive ownership and token lifecycle',()=>{
    expect(await migrate(legacy)).toContain('005_login_grant_owners.sql');
    expect((await legacy.query("SELECT * FROM account_login_grants WHERE token_hash='unowned'")).rowCount).toBe(0);
    expect(await pgAuthStore(legacy).accountByEmail('admin@example.com')).toEqual({accountId:a.id,isAdmin:true});
-   expect(await pgAuthStore(legacy).redeem('owned',{hash:'s',csrfHash:'c',now:100,idleMs:100,absoluteMs:200})).toEqual({accountId:a.id,isAdmin:true});
+   // Migration 009 drops grants that carry no browser binding.
+   expect((await legacy.query("SELECT 1 FROM account_login_grants WHERE token_hash='owned'")).rowCount).toBe(0);
   }finally{await legacy.end();await pool.query(`DROP DATABASE ${database} WITH (FORCE)`);}
  });
 
  it('owns grants before confirmation without registering the email or exposing role administration',async()=>{
   await pool.query('TRUNCATE accounts CASCADE');const auth=pgAuthStore(pool);
-  await auth.issue({hash:'pending-one',email:'pending@example.com',accountId:null,expiresAt:200},100);
-  await auth.issue({hash:'pending-two',email:'pending@example.com',accountId:null,expiresAt:200},100);
+  await auth.issue({hash:'pending-one',email:'pending@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
+  await auth.issue({hash:'pending-two',email:'pending@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
   const grants=(await pool.query('SELECT account_id,auth_epoch FROM account_login_grants ORDER BY token_hash')).rows;
   expect(grants[0].account_id).toEqual(expect.any(String));expect(grants[1]).toEqual(grants[0]);
   expect(await auth.accountByEmail('pending@example.com')).toBeNull();
   expect(await auth.setRole(grants[0].account_id,true)).toBe(false);
-  const account=await auth.redeem('pending-one',{hash:'activated-session',csrfHash:'c',now:100,idleMs:100,absoluteMs:200});
+  const account=await auth.redeem('pending-one',{hash:'activated-session',csrfHash:'c',now:100,idleMs:100,absoluteMs:200,requestHash:'r'});
   expect(account).toEqual({accountId:grants[0].account_id,isAdmin:false});
   expect(await auth.accountByEmail('pending@example.com')).toEqual(account);
   expect((await pool.query("SELECT account_id,auth_epoch FROM account_login_grants WHERE token_hash='pending-two'")).rows[0]).toEqual(grants[0]);
+ });
+
+ it('binds a grant to its requesting browser and refuses unbound ones',async()=>{
+  await pool.query('TRUNCATE accounts CASCADE');const auth=pgAuthStore(pool);const session=(requestHash:string)=>({hash:'bind-session',csrfHash:'c',now:100,idleMs:100,absoluteMs:200,requestHash});
+  await auth.issue({hash:'bound',email:'bound@example.com',accountId:null,expiresAt:200,requestHash:'mine'},100);
+  expect(await auth.hasGrant('bound',100)).toBe(true);expect(await auth.redeem('bound',session('theirs'))).toBeNull();
+  expect(await auth.hasGrant('bound',100)).toBe(true);expect(await auth.redeem('bound',session('mine'))).not.toBeNull();
+  // @ts-expect-error requestHash is required
+  await expect(auth.issue({hash:'none',email:'none@example.com',accountId:null,expiresAt:200},100)).rejects.toThrow();
+  await expect(pool.query("INSERT INTO account_login_grants(token_hash,email,expires_at,request_hash) VALUES('null-hash','n@example.com',200,NULL)")).rejects.toThrow();
  });
 
  it('keeps device documents untouched and reserves cascading collection/snapshot ownership',async()=>{
   await pool.query('TRUNCATE accounts,devices CASCADE');const d=await pool.query("INSERT INTO devices(secret_hash) VALUES('device-w2') RETURNING id");
   await pool.query("INSERT INTO docs(device_id,key,body,updated_at) VALUES($1,'streak:1','{\"cur\":3}',1)",[d.rows[0].id]);
   const before=(await pool.query('SELECT * FROM devices')).rows;const docs=(await pool.query('SELECT * FROM docs')).rows;
-  const store=pgAuthStore(pool);await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:200},100);const a=(await store.redeem('g',{hash:'s',csrfHash:'c',now:100,idleMs:100,absoluteMs:200}))!;
+  const store=pgAuthStore(pool);await store.issue({hash:'g',email:'p@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);const a=(await store.redeem('g',{hash:'s',csrfHash:'c',now:100,idleMs:100,absoluteMs:200,requestHash:'r'}))!;
   expect((await pool.query('SELECT * FROM devices')).rows).toEqual(before);expect((await pool.query('SELECT * FROM docs')).rows).toEqual(docs);
   await pool.query("INSERT INTO account_collections(account_id,body) VALUES($1,'[]')",[a.accountId]);await pool.query("INSERT INTO account_snapshots(account_id,name,body,revision) VALUES($1,'initial','[]',0)",[a.accountId]);
   await pool.query('DELETE FROM accounts WHERE id=$1',[a.accountId]);expect((await pool.query('SELECT * FROM account_sessions')).rows).toEqual([]);expect((await pool.query('SELECT * FROM account_collections')).rows).toEqual([]);expect((await pool.query('SELECT * FROM account_snapshots')).rows).toEqual([]);

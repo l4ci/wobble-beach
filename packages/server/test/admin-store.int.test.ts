@@ -16,10 +16,10 @@ it('224 postgres activation boundaries exclude reservations and preserve histori
  const auth=pgAuthStore(pool);
  await pool.query("INSERT INTO accounts(email,created_at) VALUES('historical@example.com',NULL)");
  for(const [key,at] of [['week',NOW-7*DAY],['month',NOW-30*DAY],['older',NOW-30*DAY-1],['future',NOW+1]] as const)await activate(auth,key,at);
- await auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:NOW+1000},NOW);
+ await auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
  expect(await auth.stats(NOW)).toEqual({total:5,new7Days:1,new30Days:2,unknownCreatedAt:1});
- await auth.issue({hash:'again',email:'historical@example.com',accountId:null,expiresAt:NOW+1000},NOW);
- await auth.redeem('again',{hash:'historical-session',csrfHash:'csrf',now:NOW,idleMs:1000,absoluteMs:1000});
+ await auth.issue({hash:'again',email:'historical@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
+ await auth.redeem('again',{hash:'historical-session',csrfHash:'csrf',now:NOW,idleMs:1000,absoluteMs:1000,requestHash:'r'});
  expect((await auth.stats(NOW)).unknownCreatedAt).toBe(1);
  const historical=(await auth.accountByEmail('historical@example.com'))!;
  await pool.query('INSERT INTO pending_account_deletions VALUES($1,ARRAY[]::text[])',[historical.accountId]);

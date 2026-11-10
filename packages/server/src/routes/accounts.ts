@@ -5,7 +5,7 @@ import { clientKey } from '../client-ip';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthSession, AuthStore } from '../auth-store';
 import type { Mailer } from '../mailer';
-import { AuthError, SESSION_COOKIE as COOKIE, cookieSecret, revokedBearerCheck } from '../http/auth';
+import { AuthError, SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret, revokedBearerCheck } from '../http/auth';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer; now?: () => number }
 export interface AccountGuard {
   /** The live session of a request; throws `AuthError` (rate limit, origin, CSRF, no or unknown session). */
@@ -46,6 +46,8 @@ export class AuthBudgets {
   get size(): number { return this.buckets.size; }
 }
 const HOUR = 3600000, DAY = 86400000;
+/** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
+function maskedEmail(email: string): string { const at = email.lastIndexOf('@'); return `${email.slice(0, 1)}***${email.slice(at)}`; }
 /** A bare ASCII addr-spec; no display-name parser or header syntax reaches the mail transport. */
 function normalizedEmail(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 254 || /[\s\u0000-\u001f\u007f]/.test(value) || !/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9.-]+$/.test(value)) return null;
@@ -60,6 +62,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const budgets = new AuthBudgets(policy.bucketCapacity);
   const hash = deps.hashSecret;
   const cookie = (secret: string, maxAge = Math.floor(policy.absoluteMs/1000)) => `${COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+  const loginCookie = (secret: string, maxAge = Math.ceil(policy.loginTtlMs/1000)) => `${LOGIN_COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   const origin = (req: FastifyRequest): void => {
     if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
   };
@@ -108,11 +111,13 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!email) return reply.code(400).send({error:'email'});
     guard.allowMail(req,email);
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
-    const token=deps.newSecret(); const account=await auth.store.accountByEmail(email);
-    await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs},now());
-    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}`); }
+    // The grant is bound to this browser: the link only completes where this cookie is present.
+    // The secret is always minted here, never taken from the request, so a client cannot plant a value (fixation).
+    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const account=await auth.store.accountByEmail(email);
+    await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret)},now());
+    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`); }
     catch { return reply.code(503).send({error:'account-unavailable'}); }
-    return reply.code(202).send({status:'sent'});
+    return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
@@ -121,12 +126,14 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
     guard.allowToken(req,token);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
+    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
     const prior=cookieSecret(req);
     if (prior) limit(sessionKeys(req,prior));
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
-    const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
-    if (!account) return reply.code(401).send({error:'invalid-link'});
-    return reply.header('Set-Cookie',cookie(secret)).send({...account,csrfToken});
+    const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,requestHash:hash(requestSecret)},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
+    // A bound grant that exists but did not match came from another browser; otherwise the link is expired or used.
+    if (!account) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
+    return reply.header('Set-Cookie',[cookie(secret),loginCookie('',0)]).send({...account,csrfToken});
   });
   app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
