@@ -1,5 +1,5 @@
 import { usesSource } from './devices';
-import { sourceInputs, type InputHost, type PlayerInput, type SourceInputs } from './types';
+import { cancelReaction, openReaction, sourceInputs, type InputHost, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -12,7 +12,9 @@ export interface PadAdapter {
 const DEAD = 0.15;              // Totzone der linken Achse (wie beim Touch-Stick)
 const FULL = 0.7;               // ab hier volle Auslenkung
 const BTN_JUMP = [0];           // Standard-Mapping: A / Kreuz
-const BTN_LEFT = 14, BTN_RIGHT = 15;   // D-Pad
+const BTN_LEFT = 14, BTN_RIGHT = 15, BTN_UP = 12, BTN_DOWN = 13;   // D-Pad
+/** Y / Dreieck: hält das Reaktionsmenü offen (Standard-Mapping, sonst ungenutzt). */
+export const BTN_REACT = 3;
 const PLAYING = ['countdown', 'serve', 'play', 'point', 'setend'];
 
 export function stickAxis(x: number): number {
@@ -22,7 +24,7 @@ export function stickAxis(x: number): number {
 
 // New assignments use connection order. With two humans, surviving physical owners stay on their side.
 export function createGamepad(
-  core: { host: InputHost; inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs },
+  core: { host: InputHost; inputs: [PlayerInput, PlayerInput]; sources?: SourceInputs; reactions?: ReactionIntents },
   getPads: PadList,
   onActive: (active: boolean) => void = () => {},
 ): PadAdapter {
@@ -31,8 +33,15 @@ export function createGamepad(
   let order: number[] = [];                               // Pad-Indizes, älteste Verbindung zuerst
   let owner: [number | null, number | null] = [null, null];   // Pad-Index je Seite
   let active = false;
+  /** Sides whose menu this pad holds open. */
+  const padHeld = [false, false];
+  function dropMenu(i: number, cancel: boolean): void {
+    if (!padHeld[i]) return;
+    padHeld[i] = false;
+    if (cancel) cancelReaction(core.reactions![i]); else core.reactions![i].held = false;
+  }
 
-  function release(i: number): void { inputs[i].axis = 0; inputs[i].jump = false; inputs[i].jumpPressed = false; }
+  function release(i: number): void { dropMenu(i, true); inputs[i].axis = 0; inputs[i].jump = false; inputs[i].jumpPressed = false; }
 
   function poll(): void {
     const list = getPads();
@@ -57,11 +66,22 @@ export function createGamepad(
     owner = next;
     if (lostPad && !host.menuOpen() && PLAYING.includes(host.phase())) host.pauseGame();
 
+    if (host.menuOpen()) { dropMenu(0, true); dropMenu(1, true); }
     if (!host.menuOpen()) {
       for (let i = 0; i < 2; i++) {
         const ix = owner[i]; if (ix === null) continue;
         const p = live.get(ix)!, inp = inputs[i];
         const pressed = (b: number) => !!p.buttons[b]?.pressed;
+        const react = core.reactions?.[i];
+        if (react && (host.reactionsOn?.() ?? true) && pressed(BTN_REACT)) {
+          // Menu open: stick or D-pad aim, the wobble gets neutral input.
+          if (!padHeld[i]) { padHeld[i] = true; openReaction(react); }
+          const dx = (pressed(BTN_RIGHT) ? 1 : 0) - (pressed(BTN_LEFT) ? 1 : 0), dy = (pressed(BTN_DOWN) ? 1 : 0) - (pressed(BTN_UP) ? 1 : 0);
+          react.aim.x = dx || dy ? dx : p.axes[0] ?? 0; react.aim.y = dx || dy ? dy : p.axes[1] ?? 0;
+          inp.axis = 0; inp.jump = false; inp.jumpPressed = false;
+          continue;
+        }
+        dropMenu(i, false);
         const dpad = (pressed(BTN_RIGHT) ? 1 : 0) - (pressed(BTN_LEFT) ? 1 : 0);
         inp.axis = dpad !== 0 ? dpad : stickAxis(p.axes[0] ?? 0);
         const jump = BTN_JUMP.some(pressed);
