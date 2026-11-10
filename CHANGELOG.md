@@ -1,5 +1,51 @@
 # Changelog
 
+## v0.12.0 — 2026-11-10
+
+Sixteen new cosmetics, four balls and eight colours, a compact variant bar in the wardrobe, a loading screen and a funny 404, and a security pass over login, rate limits and online play.
+
+### New
+
+- **Sixteen cosmetics.** Diving mask, heart glasses, star glasses, 3D glasses and ski goggles (eye line); tongue, lollipop and fangs (mouth); whistle, bow tie and gold medal (neck); swim ring, striped swimsuit, Hawaiian shirt, life vest and hero cape (body). Colour variants where the part has them. Mouth parts replace the expression mouth they would double. (#675, #676, #677)
+- **Four balls:** coconut, pufferfish, disco ball and eight ball. (#674)
+- **Eight colours:** Bordeaux, Peach, Sand, Mustard, Lime, Petrol, Lavender and Magenta. The colour grid is now ordered as a hue gradient. (#673)
+- **Variant bar.** Colour variants of an item open in a bar at the bottom of the wardrobe for every slot, with one name, one gold balance and larger dots. The buy and wear action stays in the bar when the first colour is already owned. (#671)
+- **Loading screen** with the spinning main ball, and a **404** for unknown paths: a static page from the server and a not-found screen in the game for unknown routes. (#669, #670)
+- **Home screen.** Sixteen taglines under the logo; on desktop the tagline is wider and centred under the logo. The desktop news heading shows the unread count as a raised badge. (#741, #740)
+
+### Changed
+
+- Head shape and hair are one exclusive wardrobe choice. The wardrobe opens on its first visible tab, and Wardrobe is a PLAY-style text link on the home screen. (#667)
+- The disconnected Gamepad chip shows a plain label and explains at the chip when clicked, with one tip open at a time. (#738)
+- The news overlay opens at the top, with a yellow Close at the bottom right and paging on the left. The home news icon is centred. (#659, #658)
+- Profile Close returns to the overlay's opener in one press, also after tab switches. Close on Stats returns to where the overlay was opened. (#661)
+- **Architecture.** OnlineMatch owns the online connection, SyncOutbox is its own module, online play shares the scenery seed, UI contracts are separate from device probes, behaviour moved out of `wire()` into per-area builders, and the switch and tab row are shared atoms. No behaviour change. (#592, #537, #533, #539, #538, #532, #679)
+
+### Security
+
+- **Login.** Login links are bound to the browser that requested them (`__Secure-wobble_login` cookie). Login mails are capped per IP, per address and globally per hour and day. Duplicate `wobble_session` cookies are refused. (#702, #716, #703, #728, #727)
+- **Rate limits** key on the trusted-proxy client address and on the IPv6 /64. `/preview` is rate-limited, `/signal` joins and quick-match listings are counted per IP. (#700, #718, #704, #729)
+- **Online play.** The guest checks forfeit and AFK claims, and the host's rules in quick match and rematch, against its own state. A reconnect keeps the peer's pinned DTLS fingerprint. The lockstep tick window and sync resends are bounded. (#706, #726, #710, #712)
+- **Server and edge.** Stats counters are whole numbers and escaped (stored XSS). Percent-encoded and dot-segment paths no longer pass the cloud gate. Raw server errors are hidden, replay ids must be UUIDs, and replays are capped at 3 hours of ticks. Room metrics older than 30 days are deleted. The edge sends `frame-ancestors`, `X-Frame-Options` and a report-only CSP. `TURN_SECRET` moved off the coturn command line into a config file, and `.env` files stay out of the Docker build context. (#709, #705, #734, #724, #725, #707, #720, #721, #730, #732)
+- `wbsignal` and STUN-only overrides work only in dev builds against loopback, and the HTML escape helper encodes single quotes. The audit triage is in the docs. (#722, #723, #713)
+
+### Fixed
+
+- Selecting an owned colour in the wardrobe recolours the blob again. (#666)
+- The switch check mark sits inside the knob, not above the toggle. (#668)
+- A hidden menu no longer covers the match, and the desktop wardrobe title shows again. (#651)
+
+### Deploy notes
+
+- Pull the repo on Eve before you recreate the API container. The API now takes `TRUST_PROXY` only as a list of proxy addresses or names and refuses `1` or `true` at start; the compose file sets `loopback,uniquelocal` (#718).
+- Sync the Wobble Caddy snippet (frame headers, report-only CSP), validate the full configuration and reload Caddy. The web container's own Caddyfile now keeps the edge `X-Forwarded-For` on the `/preview` hop.
+- Recreate coturn (secret file) and web.
+
+## Stats
+217 commits, 598 files changed, +8455 −2115 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.11.0...v0.12.0
+
 ## v0.11.0 — 2026-11-09
 
 Ten new cosmetics and a Random ball and colour in a reordered wardrobe, a news panel on the home screen, smoother ball motion, one input device per player, and a client-server contract shared from one package.

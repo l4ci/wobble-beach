@@ -4,11 +4,13 @@ import { finishAnimations } from './scenarios';
 
 const BUILD = '/dist/index.html?wbdebug=1';
 const ENTRY = 'hello-world';   // the oldest real post, dated 2026-11-09
-const NEWEST = 'v0-11-0';   // the newest real post, same day, listed later so it counts as newer
-const NEWEST_HEADLINE = 'Version 0.11.0: new looks and news';   // both real posts are dated 2026-11-09, so every test pins "now" three days later
+const MIDDLE = 'v0-11-0';   // the middle real post, dated 2026-11-09 like hello-world and listed later so it counts as newer
+const MIDDLE_HEADLINE = 'Version 0.11.0: new looks and news';
+const NEWEST = 'v0-12-0';   // the newest real post, dated 2026-11-10
+const NEWEST_HEADLINE = 'Version 0.12.0: diving masks, disco balls and eight new colours';   // the real posts are dated 2026-11-09 and 2026-11-10, so every test pins "now" three days after the newest
 
 async function boot(page: Page, hash = '') {
-  await page.clock.setFixedTime(new Date('2026-11-12T12:00:00Z'));
+  await page.clock.setFixedTime(new Date('2026-11-13T12:00:00Z'));
   await page.addInitScript(preset => {
     if (localStorage.getItem('bv.identities')) return;   // keep read state across reloads
     for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v);
@@ -18,11 +20,11 @@ async function boot(page: Page, hash = '') {
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
 }
-/** Two newer posts (distinct headlines) on top of the two real ones, so the panel and the stepping have four entries to tell apart. */
+/** Two newer posts (distinct headlines) on top of the three real ones, so the panel and the stepping have five entries to tell apart. */
 const addPosts = (page: Page) => page.evaluate(() => {
   const text = (headline: string) => ({ headline, extract: `${headline} extract`, body: `Body of ${headline}.` });
-  window.__wbDebug!.addNews!({ id: 'second', date: '2026-11-10', de: text('Second post'), en: text('Second post') });
-  window.__wbDebug!.addNews!({ id: 'third', date: '2026-11-11', de: text('Third post'), en: text('Third post') });
+  window.__wbDebug!.addNews!({ id: 'second', date: '2026-11-11', de: text('Second post'), en: text('Second post') });
+  window.__wbDebug!.addNews!({ id: 'third', date: '2026-11-12', de: text('Third post'), en: text('Third post') });
 });
 const hidden = (page: Page, sel: string) => page.locator(sel).evaluate(el => (el as HTMLElement).hidden);
 const hash = (page: Page) => page.evaluate(() => location.hash);
@@ -43,20 +45,23 @@ test.describe('desktop panel', () => {
       });
     });
     expect(overlaps).toEqual([]);
-    await expect(page.locator('.news-item time').last()).toHaveText('Nov 9, 2026');
+    await expect(page.locator('.news-item time').last()).toHaveText('Nov 10, 2026');
   });
 
   test('heading badge shows the unread count and drops once a post is read @desktop', async ({ page }) => {
     await boot(page);
     const badge = page.locator('#m-news-heading-badge'), heading = page.locator('#m-news-heading');
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveText('2');
-    await expect(heading).toHaveAttribute('aria-label', 'News, 2 unread');
+    await expect(badge).toHaveText('3');
+    await expect(heading).toHaveAttribute('aria-label', 'News, 3 unread');
     const b = (await badge.boundingBox())!, h = (await heading.boundingBox())!;
     expect(b.height).toBe(22);   // same size as the phone icon badge
     expect(b.y).toBeLessThan(h.y);   // superscript: raised above the heading's top edge
     expect(b.x).toBeGreaterThanOrEqual(h.x + h.width - 1);   // at the top right of the heading text
     await page.locator('.news-item').first().click();
+    await page.click('#m-news-back');
+    await expect(badge).toHaveText('2');
+    await page.locator('.news-item').nth(1).click();
     await page.click('#m-news-back');
     await expect(badge).toHaveText('1');
     await page.locator('.news-item').last().click();
@@ -76,7 +81,7 @@ test.describe('desktop panel', () => {
 
   test('opens the article, steps, closes with Escape and keeps the fragment in sync @desktop', async ({ page }) => {
     await boot(page);
-    await expect(page.locator('.news-item')).toHaveCount(2);
+    await expect(page.locator('.news-item')).toHaveCount(3);
     await page.locator('.news-item').filter({ hasText: 'Hello world, hello beach' }).click();
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
@@ -84,6 +89,11 @@ test.describe('desktop panel', () => {
     expect(await hash(page)).toBe(`#/news/${ENTRY}`);
     await expect(page.locator('#m-news-prev')).toBeHidden();   // the oldest entry
     await expect(page.locator('#m-news-next')).toBeVisible();   // the newer real post sits above it
+    await page.click('#m-news-next');
+    await expect(page.locator('#m-news-headline')).toHaveText(MIDDLE_HEADLINE);
+    expect(await hash(page)).toBe(`#/news/${MIDDLE}`);
+    await expect(page.locator('#m-news-next')).toBeVisible();   // the newest real post sits above it
+    await expect(page.locator('#m-news-prev')).toBeVisible();
     await page.click('#m-news-next');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
     expect(await hash(page)).toBe(`#/news/${NEWEST}`);
@@ -99,7 +109,7 @@ test.describe('desktop panel', () => {
     await addPosts(page);
     await page.locator('.news-item').filter({ hasText: 'Second post' }).click();
     await expect(page.locator('#m-news-headline')).toHaveText('Second post');
-    await expect(page.locator('#m-news-pos')).toHaveText('3 of 4');
+    await expect(page.locator('#m-news-pos')).toHaveText('4 of 5');
     await page.click('#m-news-next');
     await expect(page.locator('#m-news-headline')).toHaveText('Third post');
     expect(await hash(page)).toBe('#/news/third');
@@ -107,6 +117,8 @@ test.describe('desktop panel', () => {
     await page.click('#m-news-prev');
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);
+    await page.click('#m-news-prev');
+    await expect(page.locator('#m-news-headline')).toHaveText(MIDDLE_HEADLINE);
     await page.click('#m-news-prev');
     await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
     await expect(page.locator('#m-news-prev')).toBeHidden();
@@ -153,8 +165,8 @@ test.describe('phone icon and unread badge', () => {
     await expect(page.locator('.news-panel')).toBeHidden();
     const icon = page.locator('#m-news-icon');
     await expect(icon).toBeVisible();
-    await expect(page.locator('#m-news-badge')).toHaveText('2');
-    await expect(icon).toHaveAttribute('aria-label', 'News, 2 unread');
+    await expect(page.locator('#m-news-badge')).toHaveText('3');
+    await expect(icon).toHaveAttribute('aria-label', 'News, 3 unread');
     const [i, b] = await page.evaluate(() => [document.getElementById('m-news-icon')!, document.querySelector('.menu-brand')!].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
     expect(i.l).toBeLessThan(i.r); expect(i.t).toBeLessThan(40);
     expect(i.r).toBeLessThan(b.r);
@@ -162,19 +174,20 @@ test.describe('phone icon and unread badge', () => {
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);   // the icon opens the newest post
     await page.click('#m-news-back');
-    await expect(page.locator('#m-news-badge')).toHaveText('1');   // one post still unread
+    await expect(page.locator('#m-news-badge')).toHaveText('2');   // two posts still unread
     await icon.click();
+    await page.click('#m-news-prev');
     await page.click('#m-news-prev');
     await page.click('#m-news-back');
     await expect(page.locator('#m-news-badge')).toBeHidden();
     await expect(icon).toHaveAttribute('aria-label', 'News');
     await page.reload();
     await expect(page.locator('#m-news-badge')).toBeHidden();   // the read state is per device and survives reload
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST, ENTRY]);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).newsRead)).toEqual([NEWEST, MIDDLE, ENTRY]);
   });
 
   test('entries older than 7 days raise no badge @mobile', async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
+    await page.clock.setFixedTime(new Date('2026-11-17T00:00:00Z'));
     await page.addInitScript(preset => { for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v); }, PRESETS.player);
     await page.goto(BUILD);
     await expect(page.locator('#m-news-icon')).toBeVisible();
@@ -196,8 +209,8 @@ test.describe('overlay layout and scroll', () => {
   const longPost = (page: Page) => page.evaluate(() => {
     const body = Array.from({ length: 40 }, (_, i) => `Paragraph ${i} of a very long post.`).join('\n\n');
     const text = (headline: string) => ({ headline, extract: `${headline} extract`, body });
-    window.__wbDebug!.addNews!({ id: 'long-a', date: '2026-11-10', de: text('Long A'), en: text('Long A') });
-    window.__wbDebug!.addNews!({ id: 'long-b', date: '2026-11-11', de: text('Long B'), en: text('Long B') });
+    window.__wbDebug!.addNews!({ id: 'long-a', date: '2026-11-11', de: text('Long A'), en: text('Long A') });
+    window.__wbDebug!.addNews!({ id: 'long-b', date: '2026-11-12', de: text('Long B'), en: text('Long B') });
   });
   const scrollTop = (page: Page) => page.locator('#menu .cardwrap').evaluate(el => el.scrollTop);
   const box = (page: Page, sel: string) => page.locator(sel).evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
@@ -237,6 +250,8 @@ test.describe('overlay layout and scroll', () => {
     await expect(page.locator('#m-news-prev')).toBeHidden();
     await expect(page.locator('#m-news-next')).toBeVisible();
     await page.locator('#m-news-next').focus();   // keyboard user: Next holds focus and hides on the newest post
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#m-news-next')).toBeVisible();   // the middle real post: a newer one remains
     await page.keyboard.press('Enter');
     await expect(page.locator('#m-news-next')).toBeHidden();
     await expect(page.locator('#m-news-prev')).toBeVisible();

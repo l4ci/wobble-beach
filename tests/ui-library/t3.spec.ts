@@ -252,12 +252,12 @@ test('danger link: the box expands, arms the final button and collapses on cance
 test('news: desktop shows the panel, a phone viewport swaps it for the round icon with the unread badge', async ({ page }) => {
   let frame = await openCase(page, 'home-news', '&verify=off');
   await expect(frame.locator('#m-news-panel')).toBeVisible();
-  await expect(frame.locator('#m-news-list .news-item')).toHaveCount(2);
+  await expect(frame.locator('#m-news-list .news-item')).toHaveCount(3);
   await expect(frame.locator('#m-news-icon')).toBeHidden();
   frame = await openCase(page, 'home-news', '&viewport=390x844&verify=off');
   await expect(frame.locator('#m-news-panel')).toBeHidden();
   await expect(frame.locator('#m-news-icon')).toBeVisible();
-  await expect(frame.locator('#m-news-badge')).toHaveText('2');
+  await expect(frame.locator('#m-news-badge')).toHaveText('3');
 });
 
 test('news: overlay shows the entry, the oldest post has no older step and the leave pill returns', async ({ page }) => {
