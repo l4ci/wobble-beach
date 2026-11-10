@@ -1,4 +1,4 @@
-import { COLOR_NAMES, type ColorName } from '../data/colors';
+import { fallbackColor, type ColorName } from '../data/colors';
 import type { Rng } from '../sim/rng';
 import type { MatchStats } from '../sim/types';
 import type { Device } from '../config/types';
@@ -42,11 +42,11 @@ export function matchParams(tour: Tournament, rng: Rng, poolOf: ColorPoolOf): Ma
   const m = tour.cur!;
   if (tourRandomColors(tour.players, poolOf)) {
     const draw = (pool: readonly ColorName[]) => pool[Math.min(pool.length - 1, Math.floor(rng.next() * pool.length))];
-    // Leerer Pool (Gegner hält die einzige Farbe): a behält die Farbe, b nimmt die erste andere der vollen Liste, nie `undefined` und nie a's Farbe.
+    // Leerer Pool (Gegner hält die einzige Farbe): a behält die Farbe, b nimmt die erste andere in `FALLBACK_ORDER`, nie `undefined` und nie a's Farbe.
     const poolA = poolOf(m.a), poolB = poolOf(m.b);
     if (poolA.length) m.a.color = draw(poolA);
     const free = poolB.filter(k => k !== m.a.color);
-    m.b.color = free.length ? draw(free) : COLOR_NAMES.find(k => k !== m.a.color)!;
+    m.b.color = free.length ? draw(free) : fallbackColor([m.a.color])!;
   }
   return { colors: [m.a.color, m.b.color], devices: [m.a.device, m.b.device] };
 }

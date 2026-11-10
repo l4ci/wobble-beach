@@ -1,19 +1,37 @@
 import { t, type TextKey } from '../i18n';
 
 export type ColorName = 'Orange' | 'Blau' | 'Grün' | 'Pink' | 'Gelb' | 'Lila' | 'Rot' | 'Türkis' | 'Weiß'
-  | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz';
+  | 'Hellblau' | 'Mint' | 'Rosa' | 'Koralle' | 'Gold' | 'Dunkelgrün' | 'Oliv' | 'Navy' | 'Beere' | 'Braun' | 'Grau' | 'Schwarz'
+  | 'Limette' | 'Lavendel' | 'Pfirsich' | 'Bordeaux' | 'Petrol' | 'Sand' | 'Magenta' | 'Senf';
 
 // [Füllfarbe, helle Farbe]
+// Reihenfolge = Farbverlauf (Wardrobe, Shop, Zufall): Rot → Orange → Gelb → Grün → Blau → Violett → Pink, Neutrale zuletzt. Gespeichert wird der Name, nie der Index.
 export const COLORS: Record<ColorName, readonly [string, string]> = {
-  Orange: ['#ff7a1a', '#ffb066'], Blau: ['#2f8cff', '#8ac2ff'], Grün: ['#2ecc71', '#8ff0b4'],
-  Pink: ['#ff4fa3', '#ffa3d1'], Gelb: ['#ffd21f', '#fff09a'], Lila: ['#9b5cff', '#cdb0ff'],
-  Rot: ['#e63946', '#ff8a94'], Türkis: ['#1fc8c8', '#8af0f0'], Weiß: ['#e8e8e8', '#ffffff'],
-  Hellblau: ['#7fd3ff', '#c6ecff'], Mint: ['#6ff2c4', '#c4fde8'], Rosa: ['#ffa6c9', '#ffd6e6'], Koralle: ['#ff6f59', '#ffb0a3'],
-  Gold: ['#d9a400', '#ffd95c'], Dunkelgrün: ['#1e7a46', '#5fbf85'], Oliv: ['#8a9a2b', '#c9d66b'], Navy: ['#1d3f8f', '#6f8fd8'],
-  Beere: ['#8e2a6b', '#d070b4'], Braun: ['#8a5a2a', '#c9955c'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
+  Bordeaux: ['#8b1e3f', '#d0607f'], Rot: ['#e63946', '#ff8a94'], Koralle: ['#ff6f59', '#ffb0a3'], Pfirsich: ['#ff9f6b', '#ffd2b8'],
+  Orange: ['#ff7a1a', '#ffb066'], Braun: ['#8a5a2a', '#c9955c'], Sand: ['#d9b77a', '#f2deb4'], Gold: ['#d9a400', '#ffd95c'],
+  Senf: ['#c49a12', '#ead27a'], Gelb: ['#ffd21f', '#fff09a'], Oliv: ['#8a9a2b', '#c9d66b'], Limette: ['#9ad81f', '#d4f58a'],
+  Grün: ['#2ecc71', '#8ff0b4'], Dunkelgrün: ['#1e7a46', '#5fbf85'], Mint: ['#6ff2c4', '#c4fde8'], Türkis: ['#1fc8c8', '#8af0f0'],
+  Petrol: ['#0f6e7a', '#5fb3bd'], Hellblau: ['#7fd3ff', '#c6ecff'], Blau: ['#2f8cff', '#8ac2ff'], Navy: ['#1d3f8f', '#6f8fd8'],
+  Lavendel: ['#a98bf0', '#d9ccfb'], Lila: ['#9b5cff', '#cdb0ff'], Beere: ['#8e2a6b', '#d070b4'], Magenta: ['#d6249f', '#f08ad0'],
+  Pink: ['#ff4fa3', '#ffa3d1'], Rosa: ['#ffa6c9', '#ffd6e6'],
+  Weiß: ['#e8e8e8', '#ffffff'], Grau: ['#8e9aa8', '#c9ced4'], Schwarz: ['#2a2d3a', '#5c6070'],
 };
 
+/** Ausweichfarbe für unbekannte oder doppelte Namen (wie `paletteFor`); unabhängig von der Anzeigereihenfolge. */
+export const DEFAULT_COLOR: ColorName = 'Orange';
+
 export const COLOR_NAMES = Object.keys(COLORS) as ColorName[];
+
+/** Reihenfolge der Ausweichfarben bei Farbkonflikten: kontrastreich, unabhängig vom Farbverlauf der Anzeige (`COLORS`). */
+const FALLBACK_ORDER: readonly ColorName[] = [
+  'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß', 'Hellblau', 'Mint', 'Rosa', 'Koralle',
+  'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
+  'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf',
+];
+
+/** Erste Farbe aus `pool` (Standard: alle) in `FALLBACK_ORDER`, die nicht in `taken` ist. */
+export const fallbackColor = (taken: readonly (ColorName | string | null)[], pool: readonly ColorName[] = COLOR_NAMES): ColorName | undefined =>
+  FALLBACK_ORDER.find(c => pool.includes(c) && !taken.includes(c));
 
 /** Gold-Preis je Farbe als Wardrobe-Item (Stufen: frei 0, häufig 75, selten 125, besonders 200, Premium 300). */
 export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
@@ -22,6 +40,8 @@ export const COLOR_PRICES: Readonly<Record<ColorName, number>> = {
   Koralle: 125, Dunkelgrün: 125, Oliv: 125, Navy: 125, Beere: 125, Braun: 125, Grau: 125,
   Weiß: 200, Schwarz: 200,
   Gold: 300,
+  Lavendel: 75, Pfirsich: 75, Sand: 75,
+  Limette: 125, Bordeaux: 125, Petrol: 125, Magenta: 125, Senf: 125,
 };
 
 /** Immer besessene Farben; neue Profile wählen nur aus ihnen. */
@@ -56,10 +76,18 @@ export const PALETTES: Record<ColorName, Palette> = {
   Braun: { base: '#8a5a2a', line: '#3f270f', shade: '#5b3b1c', patch: '#c9955c', gloss: true },
   Grau: { base: '#8e9aa8', line: '#52667e', shade: '#6c7b8d', patch: '#c9ced4', gloss: true },
   Schwarz: { base: '#2a2d3a', line: '#d8dce6', shade: '#1a1c26', patch: '#5c6070', gloss: false },
+  Limette: { base: '#9ad81f', line: '#5c850c', shade: '#74a217', patch: '#d4f58a', gloss: true },
+  Lavendel: { base: '#a98bf0', line: '#6227ee', shade: '#8155e9', patch: '#d9ccfb', gloss: true },
+  Pfirsich: { base: '#ff9f6b', line: '#ff5d05', shade: '#ff772e', patch: '#ffd2b8', gloss: true },
+  Bordeaux: { base: '#8b1e3f', line: '#3a0918', shade: '#591328', patch: '#d0607f', gloss: true },
+  Petrol: { base: '#0f6e7a', line: '#021d21', shade: '#083d44', patch: '#5fb3bd', gloss: true },
+  Sand: { base: '#d9b77a', line: '#c28c2b', shade: '#cb9d4a', patch: '#f2deb4', gloss: true },
+  Magenta: { base: '#d6249f', line: '#850f60', shade: '#a21b78', patch: '#f08ad0', gloss: true },
+  Senf: { base: '#c49a12', line: '#6b5305', shade: '#8c6e0d', patch: '#ead27a', gloss: true },
 };
 
 export function paletteFor(fill: string): Palette {
-  return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES.Orange;
+  return COLOR_NAMES.map((n) => PALETTES[n]).find((p) => p.base === fill) ?? PALETTES[DEFAULT_COLOR];
 }
 
 /** Haarfarbe als Füll- und Konturfarbe eines Teils. Auch Variantenfarbe (`Tint`) von Items. */

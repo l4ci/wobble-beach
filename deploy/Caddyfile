@@ -30,4 +30,17 @@
 	header @static Cache-Control "public, max-age=86400, must-revalidate"
 
 	file_server
+
+	# Unbekannte Pfade: statische Wobble-Beach-Seite (public/404.html) mit Status 404, ohne SPA-Start.
+	# Antworten der API (/api/*) und der Preview kommen vom Upstream und laufen nicht hierdurch.
+	handle_errors {
+		@notfound expression {err.status_code} == 404
+		handle @notfound {
+			rewrite * /404.html
+			header Cache-Control "no-cache"
+			file_server {
+				status 404
+			}
+		}
+	}
 }

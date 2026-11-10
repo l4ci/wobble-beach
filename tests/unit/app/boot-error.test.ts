@@ -7,6 +7,7 @@ const shown: FakeEl[] = [];
 beforeEach(() => {
   shown.length = 0;
   vi.stubGlobal('document', {
+    getElementById: () => null,
     createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
     body: { append: (el: FakeEl) => shown.push(el) },
   });

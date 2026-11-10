@@ -1,5 +1,5 @@
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
-import { FREE_COLORS } from '../data/colors';
+import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
 import { defaultInputs, effectiveInputs, inputKey, legacyInputs, preferredInputs, reduceInputs, type InputSelection } from '../profile/input-selection';
 import { podium } from '../tournament/bracket';
@@ -100,7 +100,7 @@ export function applyCoopProfiles(): void {
     playerNames[i] = p.name;
     // A profile's colour outside the host's pool gives this side a pool colour; the profile keeps its own
     const other = i === 0 ? S.botColorChoice : S.playerColor;
-    const c = pool.includes(p.color) ? p.color : pool.find(k => k !== other) ?? pool[0];
+    const c = pool.includes(p.color) ? p.color : fallbackColor([other], pool) ?? pool[0];
     if (i === 0) S.playerColor = c; else S.botColorChoice = c;
   }
   if (S.playerColor === S.botColorChoice && S.playerColor !== 'random') S.botColorChoice = freeColor([S.playerColor], pool);

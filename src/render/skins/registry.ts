@@ -21,26 +21,44 @@ import { soldierhelmet } from './parts/soldierhelmet';
 import { sunglasses } from './parts/sunglasses';
 import { nerdglasses } from './parts/nerdglasses';
 import { monocle } from './parts/monocle';
+import { divingmask } from './parts/divingmask';
+import { heartglasses } from './parts/heartglasses';
+import { starglasses } from './parts/starglasses';
+import { glasses3d } from './parts/glasses3d';
+import { skigoggles } from './parts/skigoggles';
 import { tutu } from './parts/tutu';
 import { overalls } from './parts/overalls';
 import { spacesuit } from './parts/spacesuit';
 import { jumpsuit } from './parts/jumpsuit';
 import { vampirecape } from './parts/vampirecape';
+import { swimring } from './parts/swimring';
+import { stripedswimsuit } from './parts/stripedswimsuit';
+import { hawaiishirt } from './parts/hawaiishirt';
+import { lifevest } from './parts/lifevest';
+import { herocape } from './parts/herocape';
 import { wizard } from './parts/wizard';
 import { scarf } from './parts/scarf';
 import { bandana } from './parts/bandana';
+import { tongue } from './parts/tongue';
+import { lollipop } from './parts/lollipop';
+import { fangs } from './parts/fangs';
+import { whistle } from './parts/whistle';
+import { bowtie } from './parts/bowtie';
+import { goldmedal } from './parts/goldmedal';
 import type { EyeStyle, PartFrame, Skin, SkinPart } from './types';
 
 /** Teile-Katalog nach id. */
 export const PARTS: Record<string, SkinPart> = {
   sunglasses, cap, headband, lei, napoleon, crown, pirate, bikehelmet, soldierhelmet, wizard,
   piratebelt, leatherbelt, goldchain, vampirecape, overalls, tutu, spacesuit, jumpsuit,
+  swimring, stripedswimsuit, hawaiishirt, lifevest, herocape,
   shorthair, sidepart, curls, mohawk, longhair, bun,
   pompadour,
   walrus, handlebar, pencil, chevron, fumanchu,
   scarf, bandana,
-  nerdglasses, monocle,
-  lipstick, biggrin,
+  nerdglasses, monocle, divingmask, heartglasses, starglasses, glasses3d, skigoggles,
+  lipstick, biggrin, tongue, lollipop, fangs,
+  whistle, bowtie, goldmedal,
 };
 
 export const DEFAULT_SKIN_REF: SkinRef = defaultSkinRef();

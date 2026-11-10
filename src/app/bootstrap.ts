@@ -14,6 +14,7 @@ import { collectSettings, saveProfile } from './persistence';
 import { profileById, applyProfileToPlayer1, refreshProfileButton } from './profile-service';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
+import { hideBootLoading } from './boot-loading';
 import type { Wired } from './wiring';
 
 /**
@@ -60,6 +61,7 @@ async function bootSteps(wireApp: () => Wired): Promise<void> {
   startLoop(step, draw, () => S.replayPlayer?.doc ? speedFactor(S.replayPlayer.doc.rules) : G.speedFactor(app), ({ fpsShown, frameMs }) => { if (fx.fps && fpsVisible()) drawFpsOverlay(ctx(), view, fpsShown, frameMs); },
     // tests/visual/determinism.js freezes the clock at exactly one tick per frame and sets `__frozenClock`; the app then shows the newest tick (alpha 1) so references stay put. Nothing else sets it.
     () => !(window as { __frozenClock?: boolean }).__frozenClock);
+  hideBootLoading();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   onAccountCollectionChange(async reason => {

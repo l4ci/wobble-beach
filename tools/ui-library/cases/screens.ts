@@ -215,6 +215,20 @@ const creditsCase: LibraryCase = {
   },
 };
 
+// ---------------------------------------------------------------- 404
+const notFoundCase: LibraryCase = {
+  id: 'not-found', title: '404 · page not found', group: 'Screens', description: `The real in-game 404 screen: the logo ball as the 0 and the way back home. ${FIXTURE_NOTE}`,
+  sources: [src('not-found.ts', 'mountNotFound', '#m-notfound')], owners: ['m-notfound'], states: ['default'], obligations: [],
+  capabilities: 'Real not-found factory.', expectations: [{ state: 'default', selector: '#m-notfound-back', text: () => t('screens.notFound.back') }],
+  async mount(fixture) {
+    const [{ mountNotFound }, model] = await Promise.all([import('../../../src/ui/screens/not-found'), screenModel(fixture, {})]);
+    const notFound = mountNotFound(cardRoot(), model.ctx);
+    model.ctx.router.register(notFound.def, notFound.el);
+    model.ctx.router.show('m-notfound');
+    notFound.render();
+  },
+};
+
 // ---------------------------------------------------------------- News
 const newsCase: LibraryCase = {
   id: 'news', title: 'News · article overlay', group: 'Screens', description: `The real News overlay on the oldest post, with its leave pill, Markdown body and older/newer row. ${FIXTURE_NOTE}`,
@@ -239,4 +253,4 @@ const newsCase: LibraryCase = {
   },
 };
 
-export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, newsCase];
+export const screens: LibraryCase[] = [...homeCases, ...modeCases, ...setupCases, ...tournamentCases, onboardingCase, creditsCase, notFoundCase, newsCase];

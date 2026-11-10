@@ -2,7 +2,7 @@
 
 [Dokumentation](README.md) · [Projektstart und Befehle](../README.md)
 
-Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. `web` (Caddy) serviert `dist/` als Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`, `api` (Fastify samt Signaling, `packages/server`) nur `127.0.0.1:${API_PORT:-8093}`, `db` (Postgres 16) gar nichts. Der Edge-Caddy leitet `/api/*` ohne Präfix an den API-Port und alles andere an den Web-Port; `api` läuft mit `TRUST_PROXY=1`, damit es die Client-IP aus dem Proxy-Header liest. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
+Client, API und Postgres per Docker Compose, Edge-Modus: 80/443 und TLS gehören einem Edge-Caddy auf dem Host. `web` (Caddy) serviert `dist/` als Klartext-HTTP und publiziert nur `127.0.0.1:${WEB_PORT:-8092}`, `api` (Fastify samt Signaling, `packages/server`) nur `127.0.0.1:${API_PORT:-8093}`, `db` (Postgres 16) gar nichts. Der Edge-Caddy leitet `/api/*` ohne Präfix an den API-Port und alles andere an den Web-Port; `api` läuft mit `TRUST_PROXY=loopback,uniquelocal` (Liste von Proxy-Adressen, CIDRs oder den Namen `loopback`, `linklocal`, `uniquelocal`; `1` und `true` lehnt der Start ab): `req.ip` ist der nächste `X-Forwarded-For`-Eintrag, der nicht zu diesen Netzen gehört, ein vom Client gefälschter Header zählt nicht. Per-IP-Budgets schlüsseln IPv6 auf das /64. Der Client sichert Profile, Statistik und Streaks nur in die Cloud, wenn er mit `VITE_API_ORIGIN` gebaut wurde (Compose setzt `/api`, Build-Argument `API_ORIGIN`). Migrationen laufen beim Start von `api`. Prüfen: `curl -X POST https://<domain>/api/devices` antwortet mit 201.
 
 Voraussetzungen auf dem VPS: Docker mit Compose-Plugin, `git`, ein Edge-Caddy auf 80/443, DNS für `wobble-beach.gg` und `www.wobble-beach.gg` zeigt auf den VPS (Eve: IPv4 `46.62.212.243`; AAAA nur mit erreichbarer IPv6-Adresse). Der Edge-Caddy importiert das Snippet aus `deploy/caddy/wobble-beach.fun.caddy` (Kopie nach `/etc/caddy/`, dort `import wobble-beach.fun.caddy` im `Caddyfile`, danach Caddy neu laden). Es leitet `/api/*` ohne Präfix direkt an `127.0.0.1:8093` (API und Signaling, damit stimmt auch die Client-IP) und alles andere an `127.0.0.1:8092`.
 
@@ -48,11 +48,21 @@ Social networks that scrape `https://wobble-beach.gg/de/?room=CODE` or `/en/?roo
 - Roll out by recreating the `web` and `api` containers. Chat apps cache previews, so test with a fresh code or a debugger such as opengraph.xyz.
 
 
+## Quick-match limits
+
+The API bounds the quick-match queue (`packages/server/src/config.ts`, env overrides in `deploy/.env`):
+
+- `SIGNAL_QUICK_KEYS` (default 64): distinct build ids that may wait at once. Beyond it a new listing gets `queue-full`.
+- `SIGNAL_QUICK_PER_IP` (default 2): listings one client address may hold at once. A third gets `queue-full`. Joining a listing does not count. The address is the one the API sees (`X-Forwarded-For` from the edge Caddy).
+- The `quick` message accepts only a build id of 12 lowercase hex characters (the client's `buildId`). Anything else gets `bad-request`.
+
+Trade-off: players behind one shared address (CGNAT, office, school) share the cap of 2 listings. The client does not retry on `queue-full`. Raise `SIGNAL_QUICK_PER_IP` if such networks report failed quick matches. Recreate the `api` container to apply it.
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.
 
-Vite keeps `base: './'`: the root document also works under a hosting subpath such as `/dist/index.html`. Nested language entries refer to `../assets/` and parent icons. Caddy redirects `/de` and `/en` to their trailing-slash directories, preserving the query, and serves all entry documents with `Cache-Control: no-cache`. Hashed `/assets/*` retain immutable caching. The unhashed public files `/og-image.png`, `/favicon.svg`, `/favicon-32.png` and `/apple-touch-icon.png` get `Cache-Control: public, max-age=86400, must-revalidate` (one day, then revalidate via ETag). Changes to the Caddyfile need a rebuild of the `web` container. Unknown server paths return 404; screen routes live in the fragment.
+Vite keeps `base: './'`: the root document also works under a hosting subpath such as `/dist/index.html`. Nested language entries refer to `../assets/` and parent icons. Caddy redirects `/de` and `/en` to their trailing-slash directories, preserving the query, and serves all entry documents with `Cache-Control: no-cache`. Hashed `/assets/*` retain immutable caching. The unhashed public files `/og-image.png`, `/favicon.svg`, `/favicon-32.png` and `/apple-touch-icon.png` get `Cache-Control: public, max-age=86400, must-revalidate` (one day, then revalidate via ETag). Changes to the Caddyfile need a rebuild of the `web` container. Unknown server paths return 404 with the static `404.html` (copied from `public/`, generated by `scripts/gen-not-found.mjs`; the web container's `handle_errors` block, language from the `/de/` or `/en/` prefix, else the browser). Responses from `/api/*` come from the API and are unchanged. An unknown screen route (`#/foo`) shows the in-game 404 screen (`m-notfound`) instead. Screen routes live in the fragment.
 
 Run the production configuration smoke locally after building (use the ports allocated to your worker):
 

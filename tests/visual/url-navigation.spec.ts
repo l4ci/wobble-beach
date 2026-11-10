@@ -125,7 +125,13 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await page.reload();
     await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
   }
-  for (const route of ['/shop', '/unknown', '/admin', '/onboarding']) {
+  // #670: unknown addresses show the 404 screen and keep the address.
+  for (const route of ['/shop', '/unknown']) {
+    await page.goto(`/dist/de/#${route}`);
+    await expect(page.locator('#m-notfound')).toHaveJSProperty('hidden', false);
+    await expect(page).toHaveURL(new RegExp(`#${route}$`));
+  }
+  for (const route of ['/admin', '/onboarding']) {
     await page.goto(`/dist/de/#${route}`);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(page).toHaveURL(/\/dist\/de\/$/);

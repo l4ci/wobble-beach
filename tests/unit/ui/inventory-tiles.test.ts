@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor, variantBarFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
@@ -101,7 +101,7 @@ describe('tilesFor', () => {
     expect(cat).toMatchObject({ owned: true, worn: true, name: 'Katzenaugen' });
     expect(tapTarget(cat)).toEqual({ kind: 'unequip', slot: 'eyes' });
     expect(tapTarget(cat, cat.swatches.find(s => s.id === 'cateyes:lila'))).toEqual({ kind: 'locked', id: 'cateyes:lila', price: 90 });
-    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false]]);
+    expect(tilesFor('eye-line', p).map(t => [t.part, t.worn])).toEqual([['sunglasses', true], ['nerdglasses', false], ['monocle', false], ['divingmask', false], ['heartglasses', false], ['starglasses', false], ['glasses3d', false], ['skigoggles', false]]);
   });
   it('Besitz kommt nur über Varianten: nur cap:rot → Kachel besessen, Basis-Punkt gesperrt', () => {
     const t = tile('head-top', prof(bare, ['bumps', 'cap:rot']), 'cap');
@@ -183,42 +183,44 @@ describe('ball inventory', () => {
   });
 });
 
+
+function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color') {
+  const node = () => {
+    const own = new Map<string, (event: unknown) => void>();
+    return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
+      addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
+      contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
+  };
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  vi.stubGlobal('document', { getElementById: get, activeElement: null });
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('HTMLElement', class {});
+  const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
+  const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
+  const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+    actions: { focusMenuFigure() {}, buyItem },
+    profileActions: { equip, unequip, preview, clearPreview, setColor } } as unknown as UiContext;
+  const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
+  const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
+  if (pick) get('inv-cats').fire(target({ cat: pick }));
+  return { screen, get, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, unequip, preview, clearPreview, setColor, buyItem };
+}
+afterEach(() => vi.unstubAllGlobals());
+
 describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
   const owned = ['bumps', ...FREE.map(n => `color:${n}`), 'color:Gold'];
 
-  it('lists all 21 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
+  it('lists all 29 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
     const tiles = tilesFor('color', { ...prof(bare, owned), color: 'Gold' });
     expect(tiles.map(t => t.part)).toEqual(['random', ...COLOR_NAMES]);
-    expect(tiles).toHaveLength(22);
+    expect(tiles).toHaveLength(30);
     expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
     expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });
   });
 
-  function mount(state: { color: string; inventory: string[] }, pick: string | null = 'color') {
-    const node = () => {
-      const own = new Map<string, (event: unknown) => void>();
-      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
-        addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
-        contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
-    };
-    const nodes = new Map<string, ReturnType<typeof node>>();
-    const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-    vi.stubGlobal('document', { getElementById: get, activeElement: null });
-    vi.stubGlobal('devicePixelRatio', 1);
-    vi.stubGlobal('HTMLElement', class {});
-    const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
-    const equip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
-    const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
-      actions: { focusMenuFigure() {}, buyItem },
-      profileActions: { equip, unequip() {}, preview, clearPreview, setColor } } as unknown as UiContext;
-    const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
-    const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-    if (pick) get('inv-cats').fire(target({ cat: pick }));
-    return { screen, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
-  }
-  afterEach(() => vi.unstubAllGlobals());
 
   it('equips an owned colour tile and leaves the preview empty', () => {
     const m = mount({ color: 'Orange', inventory: owned });
@@ -252,6 +254,50 @@ describe('colour', () => {
   });
 });
 
+describe('variant bar action row (#671)', () => {
+  const state = { color: 'Orange', inventory: ['bumps', 'cap'] };
+  it('keeps the buy bar visible with an owned state when the first colour picked is owned, and in the same layout as for a locked one', () => {
+    const m = mount(state, 'head-top');
+    m.tap('cap');   // base colour is owned: equips it, opens the variant bar
+    const bar = m.get('inv-buybar'), buy = m.get('inv-buy');
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    expect(bar.hidden).toBe(false);
+    expect(buy.textContent).toBe(t('screens.shop.owned'));
+    expect(buy.disabled).toBe(true);
+    expect(m.get('inv-no').style).toMatchObject({ visibility: 'hidden' });   // Cancel keeps its cell, so nothing shifts
+  });
+});
+
+describe('variant bar taps (#671)', () => {
+  const hairTiles = tilesFor('hair', prof(bare, [])), withVariants = hairTiles.find(x => x.swatches.length > 1)?.part, noVariants = hairTiles.find(x => x.swatches.length <= 1)?.part;
+  it('first tap on a worn tile only opens its bar; a second tap takes it off', () => {
+    const m = mount({ color: 'Orange', inventory: ['bumps', 'cap'], skin: { id: 'bumps', parts: ['cap'] } }, 'head-top');
+    m.tap('cap');
+    expect(m.unequip).not.toHaveBeenCalled();
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    m.tap('cap');
+    expect(m.unequip).toHaveBeenCalledExactlyOnceWith('head-top');
+  });
+  it('after Cancel on a part with no owned colour the action button is disabled', () => {
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'head-top');
+    m.tap('cap');
+    expect(m.get('inv-buy').disabled).toBe(false);
+    m.no();
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    expect(m.get('inv-buy').disabled).toBe(true);
+    m.get('inv-buy').fire({});
+    expect(m.buyItem).not.toHaveBeenCalled();
+  });
+  it('tapping a tile without variants closes the bar and shows its name and price', () => {
+    expect(withVariants && noVariants).toBeTruthy();
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'hair');
+    m.tap(withVariants!);
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    m.tap(noVariants!);
+    expect(m.get('inv-vbar').hidden).toBe(true);
+  });
+});
+
 describe('Random tile (#577)', () => {
   const p = { ...prof(bare, ['bumps', 'ball:white']), ball: 'ball:white' as const, color: 'Blau' as const };
   it.each(['ball', 'color'] as const)('%s grid starts with an owned, free Random tile worn only with the flag', slot => {
@@ -266,5 +312,18 @@ describe('Random tile (#577)', () => {
     const [random] = tilesFor('ball', { ...p, ballRandom: true });
     expect(tapTarget(random)).toEqual({ kind: 'random', slot: 'ball' });
     expect(tapTarget(tilesFor('color', p)[0])).toEqual({ kind: 'random', slot: 'color' });
+  });
+});
+
+describe('variant bar (#671)', () => {
+  it('offers the bar for a part with colour variants, one entry per variant, locked ones with a price', () => {
+    const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:rot'] }, ['bumps', 'cap']), 'cap');
+    const bar = variantBarFor(t);
+    expect(bar?.map(v => v.id)).toEqual(t.swatches.map(s => s.id));
+    expect(bar?.find(v => v.id === 'cap:gelb')).toMatchObject({ owned: false, price: 90 });
+  });
+  it('has no bar for a part without variants', () => {
+    expect(variantBarFor({ ...tile('head-top', prof(bare, []), 'cap'), swatches: [] })).toBeNull();
+    expect(variantBarFor(tilesFor('neck', prof(bare, [])).find(t => t.swatches.length > 1)!)).not.toBeNull();
   });
 });

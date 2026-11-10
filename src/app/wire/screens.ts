@@ -17,6 +17,7 @@ import { mountOnboarding } from '../../ui/screens/onboarding';
 import { mountProfile } from '../../ui/screens/profile';
 import { mountStats } from '../../ui/screens/stats';
 import { mountCredits } from '../../ui/screens/credits';
+import { mountNotFound } from '../../ui/screens/not-found';
 import { mountNews } from '../../ui/screens/news';
 import { mountInventory } from '../../ui/screens/inventory';
 import { mountShop } from '../../ui/screens/shop';
@@ -66,6 +67,7 @@ export function mountProfileScreens(h: Handles): void {
     else { h.router.show('m-step1'); h.mainMenu.render(); replay($('m-step1'), true); }
   });
   h.credits = mountCredits(cardwrap, uiCtx);
+  h.notFound = mountNotFound(cardwrap, uiCtx);
   h.news = mountNews(cardwrap, uiCtx);
   h.news.onChange = () => h.navigation.schedule();
   h.inventory = mountInventory(cardwrap, uiCtx);

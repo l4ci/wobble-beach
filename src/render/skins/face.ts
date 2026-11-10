@@ -10,6 +10,24 @@ const ALMOND = '#241a14', MOUTH = '#5a2a0a', TEETH = '#fff8ee', TONGUE = '#ff8aa
 
 type Ctx = CanvasRenderingContext2D;
 
+/** Mund-Anker (Teile-Koordinaten) liegt im Gesichtskontext bei y = MOUTH_ANCHOR_Y. */
+export const MOUTH_ANCHOR_Y = 12;
+
+/**
+ * Obere Mundkante des Ausdrucks in Teile-Koordinaten (Ursprung Mund-Anker) bei Abstand x von der Mundmitte.
+ * Hauer hängen genau an dieser Linie; die Formen müssen zu mouth() unten passen.
+ */
+export function mouthTopY(kind: FaceKind, x: number, fangs = false): number {
+  const bow = (end: number, mid: number, hw: number) => { const t = (x + hw) / (2 * hw), u = t * (1 - t); return end + 2 * u * (mid - end); };
+  switch (kind) {
+    case 'neutral': return bow(14, 19, 5) - MOUTH_ANCHOR_Y;
+    case 'lost': return bow(18, 13, 5) - MOUTH_ANCHOR_Y;
+    case 'jump': { const rx = fangs ? 6.5 : 3.2; return 16 - 4 * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) - MOUTH_ANCHOR_Y; }
+    case 'smash': return 14 - MOUTH_ANCHOR_Y;
+    case 'cheer': return 12 - MOUTH_ANCHOR_Y;
+  }
+}
+
 function line(ctx: Ctx, color: string, w: number): void {
   ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
 }
@@ -46,15 +64,22 @@ function eye(ctx: Ctx, kind: FaceKind, s: number, gx: number, gy: number, f: Par
   ctx.restore();
 }
 
-function mouth(ctx: Ctx, kind: FaceKind, ink: string): void {
+/**
+ * Mund-Teile (Anker mouth) ersetzen den passenden Teil des Ausdrucks-Munds, damit nichts doppelt
+ * oder übereinander liegt: Zunge ersetzt die Zunge von cheer, Hauer ersetzen die Zähne von smash,
+ * der Lutscher hält den Mund geschlossen. Ohne Teil bleibt jeder Ausdruck unverändert.
+ */
+function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
+  if (worn === 'lollipop' && kind !== 'lost') kind = 'neutral';
   switch (kind) {
     case 'neutral':
       ctx.beginPath(); ctx.moveTo(-5, 14); ctx.quadraticCurveTo(0, 19, 5, 14); line(ctx, ink, 2);
       break;
     case 'jump':
-      ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.ellipse(0, 16, 3.2, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.ellipse(0, 16, worn === 'fangs' ? 6.5 : 3.2, 4, 0, 0, Math.PI * 2); ctx.fill();
       break;
     case 'smash':
+      if (worn === 'fangs') { ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6); break; }
       ctx.fillStyle = TEETH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6);
       ctx.beginPath(); ctx.moveTo(-3, 14); ctx.lineTo(-3, 19); ctx.moveTo(3, 14); ctx.lineTo(3, 19); line(ctx, ink, 1);
       break;
@@ -63,6 +88,7 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string): void {
       break;
     case 'cheer':
       ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-7, 12); ctx.quadraticCurveTo(0, 24, 7, 12); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.4);
+      if (worn === 'tongue') break;
       ctx.fillStyle = TONGUE; ctx.beginPath(); ctx.moveTo(-5, 17); ctx.quadraticCurveTo(0, 22, 5, 17); ctx.fill();
       break;
   }
@@ -71,9 +97,9 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string): void {
 /**
  * Gesicht im unverformten Kontext am Augenlinien-Anker. Die Augen schauen in Bildschirmrichtung
  * f.gaze; die Kopfneigung f.rot wird dafür herausgerechnet. idx wird nicht gebraucht, weil das Set
- * symmetrisch ist und der Anker die Blickseite schon enthält.
+ * symmetrisch ist und der Anker die Blickseite schon enthält. mouthPart ist die Teil-ID im Slot mouth.
  */
-export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle): void {
+export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, eyes?: EyeStyle, mouthPart?: string): void {
   const a = f.gaze - f.rot, gx = Math.cos(a) * GAZE, gy = Math.sin(a) * GAZE;
   ctx.save();
   ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
@@ -84,6 +110,6 @@ export function drawFace(ctx: Ctx, f: PartFrame, kind: FaceKind, _idx: number, e
       ctx.restore();
     }
   } else for (const s of [-1, 1]) eye(ctx, kind, s, gx, gy, f);
-  mouth(ctx, kind, f.palette.line);
+  mouth(ctx, kind, f.palette.line, mouthPart);
   ctx.restore();
 }

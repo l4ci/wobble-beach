@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_NAMES, COLORS, PALETTES, paletteFor } from '../../../src/data/colors';
+import { COLOR_NAMES, COLORS, DEFAULT_COLOR, PALETTES, fallbackColor, paletteFor } from '../../../src/data/colors';
 
 const lum = (hex: string): number => {
   const ch = (i: number): number => {
@@ -16,10 +16,11 @@ describe('palettes', () => {
       expect(PALETTES[n].patch).toBe(COLORS[n][1]);
     }
   });
-  it('offers 21 colours in template order, the 9 original ones first', () => {
+  it('offers 29 colours in one hue gradient: warm to cool, then pinks, neutrals last', () => {
     expect(COLOR_NAMES).toEqual([
-      'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß',
-      'Hellblau', 'Mint', 'Rosa', 'Koralle', 'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
+      'Bordeaux', 'Rot', 'Koralle', 'Pfirsich', 'Orange', 'Braun', 'Sand', 'Gold', 'Senf', 'Gelb',
+      'Oliv', 'Limette', 'Grün', 'Dunkelgrün', 'Mint', 'Türkis', 'Petrol', 'Hellblau', 'Blau', 'Navy',
+      'Lavendel', 'Lila', 'Beere', 'Magenta', 'Pink', 'Rosa', 'Weiß', 'Grau', 'Schwarz',
     ]);
     expect(COLORS['Hellblau']).toEqual(['#7fd3ff', '#c6ecff']);
     expect(COLORS['Schwarz']).toEqual(['#2a2d3a', '#5c6070']);
@@ -44,8 +45,26 @@ describe('palettes', () => {
     expect(PALETTES['Weiß']).toMatchObject({ line: '#9aa3ad', shade: '#d6dde4', gloss: false });
     expect(PALETTES['Orange'].gloss).toBe(true);
   });
+  it('the eight new colours carry the approved fill and light values and formula outlines', () => {
+    expect(COLORS['Limette']).toEqual(['#9ad81f', '#d4f58a']);
+    expect(COLORS['Senf']).toEqual(['#c49a12', '#ead27a']);
+    expect(PALETTES['Bordeaux']).toMatchObject({ line: '#3a0918', shade: '#591328', gloss: true });
+    expect(PALETTES['Pfirsich']).toMatchObject({ line: '#ff5d05', shade: '#ff772e', gloss: true });
+  });
   it('paletteFor finds by fill and falls back to Orange', () => {
     expect(paletteFor('#2f8cff')).toBe(PALETTES['Blau']);
     expect(paletteFor('#000000')).toBe(PALETTES['Orange']);
+  });
+});
+
+describe('fallback colours', () => {
+  it('pick by contrast order, not display order, and stay inside the pool', () => {
+    expect(fallbackColor(['Rot'])).toBe('Orange');
+    expect(fallbackColor(['Orange'])).toBe('Blau');
+    expect(fallbackColor(['Orange', 'Blau', 'Rot'], ['Rot', 'Orange', 'Blau', 'Gold'])).toBe('Gold');
+    expect(fallbackColor(['Rot'], ['Rot'])).toBeUndefined();
+  });
+  it('paletteFor falls back to the default colour palette', () => {
+    expect(paletteFor('#000001')).toBe(PALETTES[DEFAULT_COLOR]);
   });
 });

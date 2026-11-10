@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.stubGlobal('location', { pathname: '/', reload: vi.fn() });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('document', {
-    fonts: undefined, documentElement: {}, title: '', querySelector: () => null,
+    fonts: undefined, documentElement: {}, title: '', querySelector: () => null, getElementById: () => null,
     createElement: () => { const el: FakeEl = { id: '', textContent: '', style: {}, setAttribute(k, v) { if (k === 'role') this.role = v; } }; return el; },
     body: { append: (el: FakeEl) => shown.push(el) },
   });

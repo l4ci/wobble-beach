@@ -156,4 +156,12 @@ export const deData = {
   'color.Braun': 'Braun',
   'color.Grau': 'Grau',
   'color.Schwarz': 'Schwarz',
+  'color.Limette': 'Limette',
+  'color.Lavendel': 'Lavendel',
+  'color.Pfirsich': 'Pfirsich',
+  'color.Bordeaux': 'Bordeaux',
+  'color.Petrol': 'Petrol',
+  'color.Sand': 'Sand',
+  'color.Magenta': 'Magenta',
+  'color.Senf': 'Senf',
 } as const;

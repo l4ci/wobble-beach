@@ -1078,7 +1078,7 @@ test.describe('online duel in the app', () => {
 
     test('two sides on different builds keep searching', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
-      await b.page.evaluate(() => window.__wbDebug!.online.setBuild('other-build'));
+      await b.page.evaluate(() => window.__wbDebug!.online.setBuild('000000000000'));
       await quick(a.page); await quick(b.page);
       await a.page.waitForTimeout(3000);
       for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Suche Gegner …');

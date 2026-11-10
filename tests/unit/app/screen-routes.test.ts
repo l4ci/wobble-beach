@@ -58,11 +58,12 @@ function routeFixture(profile: unknown = { id: 'p1' }) {
     setTab: vi.fn((tab: string) => { statsTab = tab; }), tab: () => statsTab, leave: vi.fn(),
   };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
+  const notice = vi.fn();
   const routes = createScreenRoutes({
     session: app.session, router, menu, profile: profileHandle, stats: statsHandle, settings: { target: () => null },
-    render: vi.fn(), replayScreen: vi.fn(), notice: vi.fn(), accountEnabled: () => true,
+    render: vi.fn(), replayScreen: vi.fn(), notice, accountEnabled: () => true, adminAllowed: () => false,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { app, routes, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
+  return { app, routes, notice, profile: profileHandle, stats: statsHandle, menu, visibleScreen: () => visible };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 
@@ -86,6 +87,28 @@ describe('stats screen routes', () => {
     f.routes.apply(at('/profile/achievements'), 'initial');
     expect(f.stats.show).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-step1');
+  });
+  it('shows the 404 screen for an unknown hash route instead of staying on the current screen', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/foo'), 'history');
+    expect(f.visibleScreen()).toBe('m-notfound');
+    expect(f.routes.route()).toBe('/foo');
+    f.routes.apply(at('/credits'), 'history');
+    expect(f.visibleScreen()).toBe('m-credits');
+  });
+  it.each(['/news/nope', '/news/', '/play/nope', '/foo/bar'])('shows the 404 screen for unknown path %s', (path) => {
+    const f = routeFixture();
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-notfound');
+    expect(f.notice).not.toHaveBeenCalled();
+  });
+  it.each(['/inventory', '/admin'])('keeps the unavailable toast for the known but gated route %s', (path) => {
+    const f = routeFixture();
+    f.app.session.purist = true;
+    f.routes.apply(at(path), 'initial');
+    expect(f.visibleScreen()).toBe('m-step1');
+    expect(f.notice).toHaveBeenCalledTimes(1);
   });
   it('remembers the profile as opener and returns to it on /profile', () => {
     const f = routeFixture();

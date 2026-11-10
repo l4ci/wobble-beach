@@ -45,7 +45,7 @@ function createRoutes(h: Handles): ReturnType<typeof createScreenRoutes> {
     session: S, router, menu, profile: h.profileScreen, stats: h.statsScreen, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
     render: id => {
-      const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.replayViewer, h.tournamentOverlay];
+      const screens = [h.mainMenu, h.modeSelect, h.matchSetup, h.tournamentSetup, h.onlineLobby, h.onlineStatus, h.credits, h.notFound, h.replayViewer, h.tournamentOverlay];
       screens.find(screen => screen.def.id === id)?.render();
       if (id === 'm-step1') $('m-title').textContent = 'Wobble Beach';
     },

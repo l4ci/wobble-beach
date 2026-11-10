@@ -3,6 +3,8 @@ import body from 'virtual:ui-library-scaffold';
 /** The Vite adapter reads the production index body; never maintain a second game shell. */
 export function mountScaffold(): HTMLElement {
   document.body.innerHTML = body;
+  // The boot loading screen covers the page until the game is ready; a catalog frame is never "booting".
+  document.getElementById('boot-loading')?.remove();
   const card = document.getElementById('cardwrap');
   if (!card) throw new Error('Production index.html no longer provides #cardwrap');
   return card;

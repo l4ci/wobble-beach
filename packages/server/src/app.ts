@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits, type TurnConfig } from './config';
+import { clientKey } from './client-ip';
 import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
@@ -31,11 +32,18 @@ export interface AppDeps {
   newSecret(): string;
   limits?: Limits;
   turn?: TurnConfig;
-  /** Trust X-Forwarded-For (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
-  trustProxy?: boolean;
+  /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
+  trustProxy?: string[] | false;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
   signal?: { now?: () => number; idleMs?: number };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
+}
+
+/** The request path as the router reads it: an absolute-form target loses its origin, the path ends at `?` or `#`, and
+ * percent escapes are decoded. A malformed escape keeps the raw path (the router answers 400). */
+function decodedPath(url: string): string {
+  const raw = url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').split(/[?#]/)[0];
+  try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -45,7 +53,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
   app.addHook('onRequest', async (req,reply) => {
-    const path=req.url.split('?')[0];
+    // Classify by the matched route pattern: the router already decided, so the gate cannot disagree with it. Only a
+    // request with no route (legacy save paths, 404) falls back to the decoded path.
+    const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
     if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
@@ -68,7 +78,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     global: true,
     max: limits.requestsPerMinute,
     timeWindow: '1 minute',
-    keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${req.ip}`; },
+    keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);

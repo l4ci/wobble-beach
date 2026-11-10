@@ -94,6 +94,7 @@ export const discoveredFiles = [
   "src/ui/screens/match-setup.ts",
   "src/ui/screens/mode-select.ts",
   "src/ui/screens/onboarding.ts",
+  "src/ui/screens/not-found.ts",
   "src/ui/screens/online-end.ts",
   "src/ui/screens/online-lobby.ts",
   "src/ui/screens/online-pause.ts",
