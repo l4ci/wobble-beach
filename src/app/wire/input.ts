@@ -2,6 +2,7 @@ import { createFrame } from '../frame';
 import { createSettingsUi } from '../settings-ui';
 import { readHudSize } from '../hud-presentation';
 import { attachViewport } from '../viewport';
+import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
 import { effectiveInputs } from '../../profile/input-selection';
 import { inputSelection } from '../profile-service';
@@ -47,6 +48,7 @@ export function buildInput(h: Handles): void {
   h.updateSettingsUiSlot.bind(h.settingsUi.update);
   h.settingsUi.update();
   h.frame = createFrameLoop(h);
+  attachZoomLock(menuEl, document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
   attachViewport(createResizeHandler({ resizeCanvas: () => { resize(canvas()); h.menuSceneLayout.invalidate(); }, visibleScreen: () => h.router.visible(), reorientWardrobe: h.wardrobe.reorient }));
 }
 

@@ -57,7 +57,7 @@
   #ctrlhint.dev-kb .touchonly{display:none}#ctrlhint.dev-kb .kbonly{display:flex}
   #ctrlhint.pad .touchonly,#ctrlhint.pad .kbonly{display:none}
   #ctrlhint.pad .padonly{display:flex}
-  #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;opacity:.6;pointer-events:none}
+  #help{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:.75rem;opacity:.6;pointer-events:none}
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
   #gameover:not([hidden]) ~ #help{visibility:hidden}

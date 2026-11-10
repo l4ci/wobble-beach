@@ -7,7 +7,7 @@
 #replay-timeline::before,#replay-progress { content:'';position:absolute;top:19px;left:0;height:6px;border-radius:3px;background:#d9dce5;width:100% }
 #replay-progress { background:var(--ink) }
 #replay-thumb { position:absolute;top:14px;width:14px;height:14px;transform:translateX(-50%);background:var(--sun);border:2px solid var(--ink);border-radius:50% }
-.replay-mark { position:absolute;top:0;transform:translateX(-50%);font-size:12px;line-height:16px;text-shadow:0 1px 0 var(--ink) }
+.replay-mark { position:absolute;top:0;transform:translateX(-50%);font-size:.75rem;line-height:16px;text-shadow:0 1px 0 var(--ink) }
 .replay-buttons { display:flex;align-items:center;gap:8px }
 .replay-buttons button { min-height:44px;min-width:44px;padding:6px 12px;font-size:16px;white-space:nowrap;touch-action:manipulation }
 #replay-toggle { flex:1 }

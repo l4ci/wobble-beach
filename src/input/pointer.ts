@@ -141,6 +141,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   addEventListener('selectstart', e => e.preventDefault());
   addEventListener('touchstart', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); }, { passive: false });
   addEventListener('touchend', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); }, { passive: false });
-  addEventListener('gesturestart', e => e.preventDefault());
+  // iOS ignores the viewport meta tag, so this handler is what blocks pinch there; menus keep zoom (#831).
+  addEventListener('gesturestart', e => { if (!(e.target as HTMLElement).closest?.(UI_AREAS)) e.preventDefault(); });
   addEventListener('contextmenu', e => { if (!(e.target as HTMLElement).closest(UI_AREAS)) e.preventDefault(); });
 }
