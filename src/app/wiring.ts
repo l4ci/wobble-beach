@@ -52,7 +52,7 @@ import { ICE_SERVERS } from '../config/net';
 import type { PauseReason } from '../net/protocol';
 import { attachInput } from '../input';
 import { gameSounds } from '../audio/game-sounds';
-import { $, replay } from '../ui/dom';
+import { $, replay, clearQuickReturn } from '../ui/dom';
 import { toast } from '../ui/components/toast';
 import type { UiContext, ProfileFrom } from '../ui/context';
 import { menuEl, menuBtn, hasFine, hasCoarse, hasTilt, hasGamepadApi, deviceEnv, localInputCapabilities } from '../ui/device';
@@ -100,7 +100,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks,
+  profileById, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng, randomFxSeed } from './fx-rng';
@@ -159,10 +159,7 @@ export function wire(): Wired {
   const navigation = navigationSlot.ref;
   const session = createSessionFacade({
     app, deps: () => deps, navigation: () => navigation, game: G,
-    /** A match that ends by quitting (not by game over, which already drew the next pick) used the profile's Random pick: draw the next one before the menu or bracket shows it (#577). Phases that never ran a match are listed; a new phase rerolls. */
-    rerollAfterQuit: () => { if (S.mode !== 'bots' && !['menu', 'tourney', 'over'].includes(match.phase)) rerollRandomPicks(); },
-    // A pick drawn at game over left the menu blob in the finished match's colour: show the pick the next match uses.
-    afterMainMenu: () => { if (S.profile?.colorRandom && profileAt(0) === S.profile) { applyProfileToPlayer1(); applyColors(false); } },
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor,
   });
   const { newGame, pauseGame, resumeGame, startOrRestart, startMatch, toMainMenu, showTournament, leaveTournament } = session;
   const debug = createDebugSession(location.search);
@@ -175,10 +172,10 @@ export function wire(): Wired {
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     showInputAssignments: createShowInputAssignments({
       resetInput: () => inputApi.resetAll(), releasePointerLock, isTournament: () => S.mode === 'tournament', showTournamentUi: () => deps.showTournamentUi(),
-      showMatchSetup: () => { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); matchSetup.render(); },
+      showMatchSetup: () => menu.showMatchSetup(),
     }),
     saveStreak: (l, st) => reportSave(repo.saveStreak(l, st)),
-    openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menuBtn.classList.add('hidden'), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
+    openMenu: kind => menu.openMenu(kind), closeMenu: () => menu.closeMenu(), showTournamentUi: createShowTournamentUi({ closeMenu: () => menu.closeMenu(), hideMenuButton: () => menu.hideButton(), releasePointerLock, showOverlay: () => tournamentOverlay.show() }),
     flashControlHint: showControlHint,
   };
   // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
@@ -254,7 +251,7 @@ export function wire(): Wired {
     updateSettingsUi();
     menu.syncButton();   // the X names what it does on the screen now visible
     navigation.schedule();
-    document.getElementById(id)?.classList.remove('fly-quick');   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
+    clearQuickReturn(id);   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
   };
   const menuSceneLayout = createMenuSceneLayout(canvas, () => { if (router.visible() === 'm-inventory') wardrobe.reorient(); });
   const wardrobe = createWardrobeCamera({ camera: S.camera, layout: menuSceneLayout.wardrobe, blobX: () => blobs[0].x, isPortrait: () => innerHeight > innerWidth, isCompact: () => matchMedia('(max-width:1000px)').matches, reducedMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
@@ -422,7 +419,7 @@ export function wire(): Wired {
     tiltSensitivity: () => S.tiltSensitivity,
     canvas: canvas(),
     menuOpen: menu.menuOpen,
-    tourHidden: () => $('tour').classList.contains('hidden'),
+    tourHidden: () => !menu.tourOpen(),
     phase: () => match.phase,
     mode: () => S.mode,
     blobX: i => blobs[i].x,
@@ -505,11 +502,14 @@ export function wire(): Wired {
     return true;
   }
   /** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
+  const profileCloseInputs = () => ({ pendingDestination: !!pendingDestination, hasProfile: !!S.profile, settingsTarget: !!settingsScreen.target() });
   function closePlayer(): void {
-    if (pendingDestination) { profileScreen.leave(); resumeDestination(); return; }
-    if (!S.profile) { profileScreen.leave(); router.show('m-onboard'); onboarding.render(); return; }
-    if (settingsScreen.target() || S.match.phase !== 'menu') { profileScreen.leave(); settingsUi.backFromPlayer(); return; }
-    profileScreen.close();
+    switch (profileCloseTarget(profileCloseInputs())) {
+      case 'destination': profileScreen.leave(); resumeDestination(); return;
+      case 'onboarding': profileScreen.leave(); router.show('m-onboard'); onboarding.render(); return;
+      case 'settings': profileScreen.leave(); settingsUi.backFromPlayer(); return;
+      case 'opener': profileScreen.close();
+    }
   }
   function beforeIntake(url: URL, source: NavigationSource): boolean {
     if (discardRoomOnBack) { discardRoomOnBack = false; updateRoomAddress(location, history, null); }
@@ -532,7 +532,7 @@ export function wire(): Wired {
       void accountCloud?.hold();
       if (incoming.login) identity.receiveToken(incoming.login);
       if (incoming.deletion) identity.receiveDeletionToken(incoming.deletion);
-      if (!['menu', 'tourney'].includes(S.match.phase)) settingsUi.showSettings();
+      if (accountLinkShowsSettings()) settingsUi.showSettings();
       menu.showContainer();
       // An open profile keeps its opener; the Konto tab reads the session either way.
       if (router.visible() === 'm-profile') profileScreen.reopen('account'); else profileScreen.show('step1', 'account');
@@ -615,7 +615,7 @@ export function wire(): Wired {
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
     // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
     const parent = closeParent({ button: button.id, statsFrom: statsScreen.from(), profileFrom: profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`,
-      profileClosesToOpener: !pendingDestination && !!S.profile && !settingsScreen.target() && S.match.phase === 'menu' });
+      profileClosesToOpener: profileClosesToMenuOpener(profileCloseInputs()) });
     navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.
