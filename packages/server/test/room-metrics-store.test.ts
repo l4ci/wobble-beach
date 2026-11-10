@@ -14,6 +14,14 @@ export function roomMetricsContract(name:string,make:()=>Promise<RoomMetricsStor
    const result=await store.read(now);expect(result.days[28]).toEqual({day:'2026-11-02',code:1,quick:0,coverage:'complete'});expect(result.days[29]).toEqual({day:'2026-11-03',code:0,quick:1,coverage:'complete'});
    expect(result.days[27].coverage).toBe('uninstrumented');
   });
+  it('removes events older than the 30-day window on persist',async()=>{
+   const store=await make(),old=midnight-35*DAY+3_600_000,probe=old+1000;
+   await store.persist(batch({startedAt:midnight-40*DAY,watermark:old,events:[{id:'old',kind:'code',at:old}]}));
+   expect((await store.read(probe)).days[29].code).toBe(1);
+   await store.persist(batch({startedAt:midnight-40*DAY,watermark:now,events:[{id:'fresh',kind:'code',at:now-1}]}));
+   expect((await store.read(probe)).days[29].code).toBe(0);
+   expect((await store.read(now)).days[29].code).toBe(1);
+  });
   it('marks a partial first day, unflushed tail and persistent overflow gaps',async()=>{
    const store=await make();await store.persist(batch({startedAt:midnight-2*DAY+1,watermark:midnight-DAY,gap:{from:midnight-DAY+1,to:midnight-DAY+2}}));
    let history=await store.read(now);expect(history.days[27].coverage).toBe('incomplete');expect(history.days[28].coverage).toBe('incomplete');expect(history.days[29].coverage).toBe('incomplete');

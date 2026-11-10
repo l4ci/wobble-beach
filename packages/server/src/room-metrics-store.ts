@@ -10,6 +10,8 @@ export interface RoomMetricRun { id:string; startedAt:number; watermark:number; 
 export interface RoomMetricGap { from:number; to:number }
 const DAY=86_400_000;
 export const utcDayStart=(at:number):number=>Math.floor(at/DAY)*DAY;
+/** Events and gaps before this instant fall outside the 30-day admin window and are deleted on persist. */
+export const metricsRetentionCutoff=(watermark:number):number=>utcDayStart(watermark)-29*DAY;
 /** Shared coverage policy: gaps are permanent and counts on partial days are lower bounds. */
 export function roomMetricsHistory(now:number,runs:RoomMetricRun[],gaps:RoomMetricGap[],counts:Map<string,{code:number;quick:number}>):RoomMetricsHistory {
  const since=runs.length?runs.reduce((n,r)=>Math.min(n,r.startedAt),Infinity):null;
@@ -41,6 +43,9 @@ export function memoryRoomMetricsStore():RoomMetricsStore {
    }else{run.watermark=Math.max(run.watermark,batch.watermark);run.closed ||= batch.closed;}
    for(const event of batch.events)if(!events.has(event.id))events.set(event.id,{...event});
    addGap(batch.runId,batch.gap);
+   const cutoff=metricsRetentionCutoff(batch.watermark);
+   for(const [id,event] of events)if(event.at<cutoff)events.delete(id);
+   for(const [id,gap] of gaps)if(gap.to<=cutoff)gaps.delete(id);
   },
   async read(now){
    const counts=new Map<string,{code:number;quick:number}>();const start=utcDayStart(now)-29*DAY;
