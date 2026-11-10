@@ -19,7 +19,7 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
   return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
 }
 
-function setup(opts: { purist?: boolean; account?: boolean } = {}) {
+function setup(opts: { purist?: boolean; account?: boolean; preview?: UiContext['statsPreview'] } = {}) {
   function node() {
     const listeners = new Map<string, (event: unknown) => void>();
     return { hidden: true, disabled: false, textContent: '', innerHTML: '', value: '',
@@ -41,6 +41,7 @@ function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
   const ctx = { session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
+    statsPreview: opts.preview,
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: 'menu' }, router: { show },
     account: opts.account ? { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false }, actions: { refresh: vi.fn(async () => {}) } } : undefined,
     actions: { applyProfileToPlayer1, applyColors, showStats: (from: 'menu' | 'profile' | 'pause', tab: 'stats' | 'ach') => stats?.show(from, tab) }, profileActions: { refreshButton, setName },
@@ -52,6 +53,29 @@ function setup(opts: { purist?: boolean; account?: boolean } = {}) {
   stats = mountStats(node() as unknown as HTMLElement, ctx, from => { if (from === 'profile') screen.reopen('settings'); else if (from === 'pause') pauseList(); else home(); });
   return { screen, stats, home, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, profile };
 }
+
+describe('stats preview', () => {
+  const previewed = () => { const st = newProfileStats(); st.smashes = 77; return st; };
+  it('shows the running game only when opened from the pause list', () => {
+    const running = vi.fn(() => previewed());
+    const s = setup({ preview: { running } });
+    s.stats.show('pause', 'stats');
+    expect(running).toHaveBeenCalledExactlyOnceWith('p1');
+    expect(s.get('pf-stats').innerHTML).toContain('77');
+  });
+  it.each(['menu', 'profile'] as const)('shows stored stats only when opened from %s', from => {
+    const running = vi.fn(() => previewed());
+    const s = setup({ preview: { running } });
+    s.stats.show(from, 'stats');
+    expect(running).not.toHaveBeenCalled();
+    expect(s.get('pf-stats').innerHTML).not.toContain('77');
+  });
+  it('falls back to stored stats when no game is running', () => {
+    const s = setup({ preview: { running: () => null } });
+    s.stats.show('pause', 'stats');
+    expect(s.get('pf-stats').innerHTML).toContain('0 : 0');
+  });
+});
 
 describe('profile navigation lifecycle', () => {
   it('restores the saved valid name on fresh entry even when the input retained focus', () => {

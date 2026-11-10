@@ -97,6 +97,20 @@ for (const how of ['button', 'Escape'] as const) {
   });
 }
 
+test('Stats over a paused match count the running game without saving it @desktop', async ({ page }) => {
+  await boot(page);
+  await startBotMatch(page);
+  await page.evaluate(() => window.__tick(3000));
+  await page.click('#menubtn'); await finishAnimations(page);
+  const storage = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+  const before = await storage();
+  await page.click('#p-stats');
+  const cell = (label: string) => page.locator('#pf-stats .stat', { hasText: label }).locator('b');
+  await expect(cell('Points')).not.toHaveText('0 : 0');
+  await expect(cell('Games')).toHaveText('0');
+  expect(await storage()).toBe(before);
+});
+
 test('the X is named Back while Settings is open and returns to the pause list @desktop', async ({ page }) => {
   await boot(page);
   await startBotMatch(page);
