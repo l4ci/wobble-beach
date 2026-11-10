@@ -22,6 +22,8 @@ export interface PauseControl {
   /** Both sides are paused: `left` is frozen and no automatic end can fire. */
   readonly held: boolean;
 }
+/** Offline and latency gaps between the two clocks that an honest host can show. */
+const PAUSE_CLOCK_SLACK_MS = 3_000;
 export function createPauseControl(d: {
   side: Side; match: number; now(): number; hasPoint(): boolean;
   send(msg: PauseWire): void; changed(reasons: [PauseReason | null, PauseReason | null]): void;
@@ -36,6 +38,10 @@ export function createPauseControl(d: {
   let terminal: PauseTerminal | null = null, pending: PauseTerminal | null = null;
   let accepted: PauseTerminal | null = null;
   let connected = true, restoring = false, resumePending = false;
+  // The guest's own pause time, measured on its own clock: a host snapshot never overwrites it.
+  let ownUsed = 0, ownSince: number | null = null;
+  const ownPaused = (): number => ownUsed + (ownSince !== null ? Math.max(0, d.now() - ownSince) : 0);
+  const ownStop = (): void => { ownUsed = ownPaused(); ownSince = null; };
   let snapshotAt = d.now();
   let accounts: PauseSnapshot['accounts'] = [
     { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 },
@@ -109,6 +115,11 @@ export function createPauseControl(d: {
     a.seq = version; resumePending = accounts.every(p => !p.reason); rev++; pending = null; agreed = -1;
     notify(); snapshot();
   };
+  /** A forfeit against this guest needs its own proof: its pause intent and its own measured pause time. */
+  const supported = (r: PauseTerminal, auto: boolean): boolean => {
+    if (r.reason !== 'forfeit' || r.winner === d.side) return true;
+    return point && desired !== null && ownPaused() + PAUSE_CLOCK_SLACK_MS >= (auto ? PAUSE_ABANDON_MS : PAUSE_BUDGET_MS);
+  };
   return {
     get result() { return terminal; },
     get accounts() { return current(); },
@@ -118,11 +129,12 @@ export function createPauseControl(d: {
     get confirmedScoreless() { return connected && !point && accounts.some(a => a.reason) && (d.side === 0 ? agreed === rev : accounts[1].seq === seq); },
     disconnect() {
       if (!connected) { restoring = false; return; }
-      remember(); connected = false; restoring = false; pending = null; agreed = -1;
+      ownStop(); remember(); connected = false; restoring = false; pending = null; agreed = -1;
       for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; a.held = 0; }
     },
     reconnect() {
       recoveryIntent = { seq, reason: desired };
+      if (desired !== null && ownSince === null) ownSince = d.now();
       unconfirmed.clear();
       restoring = true;
       sync();
@@ -136,6 +148,7 @@ export function createPauseControl(d: {
     change(reason) {
       if (terminal || pending || desired === reason) return;
       observePoint(); desired = reason; seq++;
+      if (reason === null) ownStop(); else if (ownSince === null && connected) ownSince = d.now();
       if (d.side === 1) unconfirmed.set(seq, { t: 'pause-intent', match: d.match, seq, reason, point });
       if (!connected) return;
       if (d.side === 0) apply(0, reason, seq);
@@ -174,7 +187,7 @@ export function createPauseControl(d: {
             restoring = false; connected = true; d.reconnected(); finish(accepted); break;
           }
           if (!restoring) { if (connected && !msg.reply) { sync(true); if (d.side === 0) snapshot(); } break; }
-          restoring = false; connected = true; snapshotAt = d.now(); point ||= msg.point;
+          restoring = false; connected = true; snapshotAt = d.now(); if (d.side === 0) point ||= msg.point;
           if (d.side === 0) {
             waiting.clear(); remoteSeq = msg.seq;
             accounts[0].reason = desired; accounts[0].seq = seq;
@@ -204,7 +217,7 @@ export function createPauseControl(d: {
           if (d.side !== 1 || msg.rev < rev || msg.serial <= heardSerial) break;
           heardSerial = msg.serial;
           if (msg.rev !== rev) { pending = null; accepted = null; }
-          rev = msg.rev; accounts = structuredClone(msg.accounts); snapshotAt = d.now(); point ||= msg.point;
+          rev = msg.rev; accounts = structuredClone(msg.accounts); snapshotAt = d.now();   // the point flag stays the guest's own (`observePoint`)
           for (const version of unconfirmed.keys()) if (version <= accounts[1].seq) unconfirmed.delete(version);
           notify();
           d.send({ t: 'pause-state-ack', match: d.match, rev, seq, point });
@@ -226,6 +239,7 @@ export function createPauseControl(d: {
           const auto = automatic();
           const matchesAuto = auto && auto.reason === msg.result.reason && auto.winner === msg.result.winner;
           if (!matchesAuto && !(msg.result.reason === 'forfeit' && msg.result.winner !== null && eligible(msg.result.winner))) break;
+          if (!supported(msg.result, !!matchesAuto)) break;
           if (pending && (pending.winner !== msg.result.winner || pending.reason !== msg.result.reason)) break;
           pending = msg.result; accepted = msg.result;
           d.send({ t: 'pause-accept', match: d.match, rev });

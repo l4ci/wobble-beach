@@ -205,7 +205,9 @@ function tickAfk(app: AppState): void {
   const flowing = o.phase === 'playing' && !!o.control?.playing && !afkHold(o);
   // Input that stops arriving on an open link proves nothing about the player either: only actual confirmation counts.
   const stalled = !!o.runner && noteProgress(st, o.runner.confirmedTicks, now, flowing && app.session.match.phase !== 'over');
-  advanceAfk(st, now, live && app.session.match.phase !== 'over' && !afkHold(o) && gap <= AFK_MAX_STEP_MS && !stalled);
+  const counts = live && app.session.match.phase !== 'over' && !afkHold(o) && gap <= AFK_MAX_STEP_MS && !stalled;
+  advanceAfk(st, now, counts);
+  if (o.side === 1) advanceAfk(o.afkOwn, now, counts);
   syncAfkView(o);
   if (o.side === 0) {
     const snap = takeSnapshot(st, now);
@@ -274,6 +276,13 @@ function commitAfk(o: Session['online'], epoch: number): void {
   finishAfk(o, outcome);
 }
 
+/** Offline and scheduling gaps between the host's and the guest's clock that an honest settlement can show. */
+const AFK_OWN_SLACK_MS = 3_000;
+/** A deadline against the guest is accepted only when the guest's own clock for its side ran out too. */
+function ownIdleSupports(o: Session['online'], deadlines: readonly [number | null, number | null]): boolean {
+  return deadlines[1] === null || o.afkOwn.elapsed[1] + AFK_OWN_SLACK_MS >= AFK_EXPIRE_MS;
+}
+
 function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
   const o = app.session.online, r = o.runner;
   if (wire.match !== o.seed) return;   // another match's message is no news
@@ -283,7 +292,7 @@ function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
       if (o.side === 0) noteCross(o.afkState, 1, wire.tick);
       break;
     case 'afk-prepare':
-      if (o.side !== 1 || !r || !isLive(o.phase) || run?.epoch === wire.epoch || r.confirmedTicks > wire.cutoff || !o.terminal.beginAfk(wire.epoch)) break;
+      if (o.side !== 1 || !r || !isLive(o.phase) || run?.epoch === wire.epoch || r.confirmedTicks > wire.cutoff || !ownIdleSupports(o, wire.deadlines) || !o.terminal.beginAfk(wire.epoch)) break;
       o.afkRun = { epoch: wire.epoch, cutoff: wire.cutoff, deadlines: wire.deadlines, at: o.now(), sentAt: -Infinity, mine: null, theirs: null };
       break;
     case 'afk-evidence':
@@ -341,7 +350,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   o.rng = seededRng(result.seed);
   o.checkpoints.clear();
   o.now = now;
-  o.afkState = createAfk(); syncAfkView(o);
+  o.afkState = createAfk(); o.afkOwn = createAfk(); syncAfkView(o);
   o.terminal = createOnlineTerminal(); o.afkRun = null; o.afkEnd = null; o.afkEpoch = 0; o.afkCross = null;
   o.delay = result.delay; o.seed = result.seed; o.build = build;
   o.daytime = result.daytime; o.seasons = [...result.seasons];
@@ -397,7 +406,9 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     sampleLocal: () => o.tickDeps!.controls()[0],   // set by tickOnline before every runner tick
     frozen: () => s.match.phase === 'over',
     // Only the host measures; both sides' confirmed frames are identical, so the guest's would add nothing.
-    onInputs: side === 0 ? (tick, inputs) => { observeActivity(o.afkState, 0, tick, inputs[0]); observeActivity(o.afkState, 1, tick, inputs[1]); } : undefined,
+    onInputs: side === 0
+      ? (tick, inputs) => { observeActivity(o.afkState, 0, tick, inputs[0]); observeActivity(o.afkState, 1, tick, inputs[1]); }
+      : (tick, inputs) => observeActivity(o.afkOwn, 1, tick, inputs[1]),   // the guest's own clock, never the host's word
     onEvents: (events, tick) => {
       if ((tick + 1) % CHECKSUM_EVERY === 0) {
         o.checkpoints.set(tick, checksumMatch(s.match));
