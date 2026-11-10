@@ -96,6 +96,8 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
    docker compose -f deploy/docker-compose.yml --profile turn up -d coturn
    ```
 
+   Das Secret steht nicht in der coturn-Kommandozeile (`ps`, `docker inspect` Config.Cmd). Der Entrypoint liest `TURN_SECRET` aus `deploy/.env`, schreibt `static-auth-secret=…` nach `/run/coturn/secret.conf` (tmpfs, umask 077) und startet `turnserver --config-file=/run/coturn/secret.conf`. Nach einem Secret-Wechsel `api` und `coturn` neu erstellen (`up -d --force-recreate`). Prüfen: `docker inspect` zeigt in `Config.Cmd` kein Secret.
+
    Der Service startet ohne `TURN_SECRET` oder `TURN_EXTERNAL_IP` nicht. Er erlaubt UDP-Relay-Endpunkte, auch wenn der Client über TCP/3478 ankommt. Private, lokale und Multicast-Peer-Adressen sind gesperrt, damit der öffentliche Relay keinen Zugang zum internen Netz eröffnet. Ein Eintrag `--denied-peer-ip=::` darf nicht dazukommen: coturn 4.18 sperrt damit jeden IPv4-Peer (#437). Pro Username sind 4 Allokationen, insgesamt 80 erlaubt; der UDP-Portbereich begrenzt die tatsächlich verfügbare Kapazität zusätzlich. `--max-bps=200000` bedeutet **200000 Bytes/s je Richtung** (1,6 Mbit/s), nicht 200 kbit/s. Siehe [coturn-Optionen](https://github.com/coturn/coturn/blob/master/README.turnserver).
 
 4. In `deploy/.env` den Relay bewerben:
