@@ -45,7 +45,7 @@ export function pgAccountSaves(pool:pg.Pool,options:AccountTransactionOptions={}
    if(!chosen)throw new AccountSaveError('invalid-choice');checkCollectionQuota(chosen,limits);
    const candidates:[string,AccountCollection][]=[['device',docs]];if(state.account)candidates.push(['account',state.account.collection]);
    // Choosing the account keeps local data out of the account: only the local choice archives local saves.
-   if(selection.choice!=='account'){candidates.unshift(['local',selection.local]);for(const backup of selection.localBackups??[]) {checkCollectionQuota(backup,limits);candidates.push(['local',backup]);}}
+   if(selection.choice==='local'){candidates.unshift(['local',selection.local]);for(const backup of selection.localBackups??[]) {checkCollectionQuota(backup,limits);candidates.push(['local',backup]);}}
    await preserve(client,proof.accountId,revision,candidates,limits);
    const result=await put(client,proof.accountId,chosen,revision+1);
    await client.query('UPDATE devices SET account_id=$2 WHERE id=$1',[device,proof.accountId]);return result;

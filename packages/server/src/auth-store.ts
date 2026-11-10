@@ -6,8 +6,8 @@ import { AccountSaveError } from './account-save-store';
 import { CloudUnavailableError } from './store';
 import type { MemoryDeletionAuth } from './deletion-store';
 export interface Account { accountId:string; isAdmin:boolean; email:string }
-export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number; requestHash?:string }
-export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash?:string; idleMs:number; absoluteMs:number; clock?:()=>number }
+export interface LoginGrant { hash:string; email:string; accountId:string|null; expiresAt:number; authEpoch?:number; requestHash:string }
+export interface SessionInput { hash:string; csrfHash:string; now:number; requestHash:string; idleMs:number; absoluteMs:number; clock?:()=>number }
 export interface AuthSession extends Account { csrfHash:string }
 export interface AuthStore {
  stats(now:number):Promise<AdminStats['accounts']>;
@@ -16,6 +16,8 @@ export interface AuthStore {
  issue(grant:LoginGrant,now:number):Promise<void>;
  accountByEmail(email:string):Promise<Account|null>;
  redeem(hash:string,session:SessionInput,replacedHash?:string):Promise<Account|null>;
+ /** A live grant exists for this token hash, whatever browser it is bound to; tells a wrong browser from an expired link. */
+ hasGrant(hash:string,now:number):Promise<boolean>;
  session(hash:string,now:number,idleMs:number,clock?:()=>number):Promise<AuthSession|null>;
  revoke(hash:string):Promise<void>;
  setRole(accountId:string,isAdmin:boolean):Promise<boolean>;
@@ -61,13 +63,15 @@ export function memoryAuthStore():AuthStore {
   async accountByEmail(email){const a=accounts.get(email);return a&&activated.has(a.accountId)?{...a}:null;},
   async issue(g,now){
    if(pending)await pending;cleanup(now);let a=accounts.get(g.email);
+   if(!g.requestHash)throw new Error('login grant needs a requestHash');
    if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    if(g.accountId&&a?.accountId!==g.accountId)throw new CloudUnavailableError();
    if(!a){a={accountId:randomUUID(),isAdmin:false,email:g.email};accounts.set(g.email,a);epochs.set(a.accountId,0);}
    grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0});
   },
+  async hasGrant(hash,now){if(pending)await pending;cleanup(now);return grants.has(hash);},
   async redeem(hash,s,replaced){
-   if(pending)await pending;const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant||grant.requestHash!==s.requestHash)return null;
+   if(pending)await pending;if(!s.requestHash)throw new Error('redeem needs a requestHash');const at=s.clock?.()??s.now;cleanup(at);const grant=grants.get(hash);if(!grant||grant.requestHash!==s.requestHash)return null;
    const a=accounts.get(grant.email);if(a&&fenced.has(a.accountId))throw new CloudUnavailableError();
    grants.delete(hash);if(!a||a.accountId!==grant.accountId||grant.authEpoch!==(epochs.get(grant.accountId)??0))return null;
    if(!activated.has(a.accountId))createdAt.set(a.accountId,at);activated.add(a.accountId);

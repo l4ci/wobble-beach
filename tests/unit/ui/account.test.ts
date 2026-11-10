@@ -59,6 +59,7 @@ const rows: [string, AccountView, AccountSaveView | undefined, { form: string; t
     ['sent', { ...guest, status: 'sent' }, undefined, { form: 'resend', text: 'account.status.sent' }],
     ['error', { ...guest, status: 'error' }, undefined, { form: 'send', text: 'account.status.error' }],
     ['invalid-link', { ...guest, status: 'invalid-link' }, undefined, { form: 'send', text: 'account.status.invalid-link' }],
+    ['wrong-browser', { ...guest, status: 'wrong-browser' }, undefined, { form: 'send', text: 'account.status.wrong-browser' }],
     ['rate-limited', { ...guest, status: 'rate-limited' }, undefined, { form: 'send', text: 'account.status.rate-limited' }],
     ['unavailable', { ...guest, status: 'unavailable' }, undefined, { form: 'send', text: 'account.status.unavailable' }],
     ['cloud-deleted', { ...guest, status: 'cloud-deleted' }, undefined, { form: 'send', text: 'account.status.cloud-deleted' }],

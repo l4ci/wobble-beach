@@ -29,7 +29,7 @@ const account = (id: string, title: string, description: string, options: KontoO
   capabilities: 'Real profile + Konto tab factories; email validity is the native input behavior; no network.', mount: fixture => mountKonto(fixture, options),
 });
 
-const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
+const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
 const DELETE_STATUSES = ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'] as const;
 const SAVE_STATUSES = ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'] as const;
 /** The status line the Konto model derives from AccountSaveView.status for a signed-in player (account.ts saveStatus). */

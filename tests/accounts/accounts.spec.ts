@@ -156,7 +156,7 @@ async function account(page: Page): Promise<void> {
   await expect(page.locator('#pf-account')).toBeVisible();
 }
 
-test('223 email link signs in only the confirming browser and preserves the guest collection', async ({ browser }) => {
+test('223 email link signs in only the requesting browser and preserves the guest collection', async ({ browser }) => {
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
   try {
@@ -180,19 +180,25 @@ test('223 email link signs in only the confirming browser and preserves the gues
     await expect(second).not.toHaveURL(/account-token/);
     await expect(second.locator('[data-action="confirm"]')).toBeVisible();
     expect((await b.cookies()).some(c => c.name === 'wobble_session')).toBe(false);
+    // The link was requested in context a: confirming in context b is refused and tells the user why.
     await second.locator('[data-action="confirm"]').click();
-    await expect(second.locator('#account-identity')).toContainText('Signed in');
-    const cookies = await b.cookies();
-    expect(cookies.find(c => c.name === 'wobble_session')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api' });
+    await expect(second.locator('#account-status')).toContainText('right browser');
+    expect((await b.cookies()).some(c => c.name === 'wobble_session')).toBe(false);
     expect((await a.request.get(origin + '/api/account')).status()).toBe(401);
+    // Confirming where it was requested succeeds, and a replay is refused.
+    await first.goto(mail[0]!);
+    await first.locator('[data-action="confirm"]').click();
+    await expect(first.locator('#account-identity')).toContainText('Signed in');
+    expect((await a.cookies()).find(c => c.name === 'wobble_session')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api' });
+    expect((await b.request.get(origin + '/api/account')).status()).toBe(401);
     expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
-    // Request a fresh link and sign A into the same account; the original link cannot be replayed.
+    // A fresh link requested in A signs A in again; the original link cannot be replayed.
     await first.locator('#account-email').fill('browser@example.test');
     await first.locator('#account-send').click();
     await expect.poll(() => mail.length).toBe(2);
     await first.goto(mail[1]!);
     await first.locator('[data-action="confirm"]').click();
-    await expect(first.locator('#account-identity')).toHaveText(await second.locator('#account-identity').textContent() ?? '');
+    await expect(first.locator('#account-identity')).toContainText('Signed in');
     expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
     expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
     // Account binding pauses guest uploads so all candidate collections survive until a choice.
@@ -204,7 +210,7 @@ test('223 email link signs in only the confirming browser and preserves the gues
     await second.reload();
     await expect(second.locator('[data-action="confirm"]')).toBeHidden();
     const replay = await a.request.post(origin + '/api/account/confirm', {
-      headers: { Origin: origin, 'X-Wobble-Confirm': '1' }, data: { token: new URL(mail[0]!).hash.split('=')[1] },
+      headers: { Origin: origin, 'X-Wobble-Confirm': '1' }, data: { token: new URL(mail[0]!).hash.split('=')[1].split('&')[0] },
     });
     expect(replay.status()).toBe(401);
   } finally { await a.close(); await b.close(); }

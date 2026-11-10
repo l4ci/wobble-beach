@@ -60,6 +60,7 @@ const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus
   sent: st('info', 'account.status.sent'),
   error: st('error', 'account.status.error'),
   'invalid-link': st('error', 'account.status.invalid-link'),
+  'wrong-browser': st('error', 'account.status.wrong-browser'),
   'rate-limited': st('warn', 'account.status.rate-limited'),
   unavailable: st('warn', 'account.status.unavailable'),
   'cloud-deleted': st('warn', 'account.status.cloud-deleted'),
@@ -96,7 +97,7 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
     if (view.status === 'idle') return { ...base, form: 'send', status: { tone: 'neutral', text: 'account.status.guest' }, showLocalNote: true };
     return { ...base, form: view.status === 'sent' ? 'resend' : 'send', status: ACCOUNT_STATUS[view.status] };
   }
-  if (view.status === 'invalid-link') return { ...base, form: 'resend', status: ACCOUNT_STATUS['invalid-link'] };
+  if (view.status === 'invalid-link' || view.status === 'wrong-browser') return { ...base, form: 'resend', status: ACCOUNT_STATUS[view.status] };
   const status = saveStatus(session, saves);
   return {
     ...base, form: 'hidden', status,

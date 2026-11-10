@@ -88,7 +88,8 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     guard.allowMail(req,email);
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
     // The grant is bound to this browser: the link only completes where this cookie is present.
-    const token=deps.newSecret(); const requestSecret=loginRequestSecret(req)??deps.newSecret(); const account=await auth.store.accountByEmail(email);
+    // The secret is always minted here, never taken from the request, so a client cannot plant a value (fixation).
+    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const account=await auth.store.accountByEmail(email);
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret)},now());
     try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`); }
     catch { return reply.code(503).send({error:'account-unavailable'}); }
@@ -101,12 +102,13 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
     guard.allowToken(req,token);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
-    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:'invalid-link'});
+    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:'wrong-browser'});
     const prior=cookieSecret(req);
     if (prior) limit(sessionKeys(req,prior));
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
     const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,requestHash:hash(requestSecret)},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
-    if (!account) return reply.code(401).send({error:'invalid-link'});
+    // A bound grant that exists but did not match came from another browser; otherwise the link is expired or used.
+    if (!account) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
     return reply.header('Set-Cookie',[cookie(secret),loginCookie('',0)]).send({...account,csrfToken});
   });
   app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {

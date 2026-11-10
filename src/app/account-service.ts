@@ -102,7 +102,7 @@ export function createAccountService(d: AccountDeps): AccountService {
           method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
           headers, ...(kind === 'login' ? { body: JSON.stringify({ email }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
         });
-        const data: unknown = res.ok && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json() : null;
+        const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json().catch(() => null) : null;
         return { res, data };
       }, d.timeoutMs ?? 15_000);
       if (res.status === 410) {
@@ -112,7 +112,8 @@ export function createAccountService(d: AccountDeps): AccountService {
       }
       else if (res.status === 401 && kind === 'confirm') {
         // The grant was rejected, not the existing cookie. A newer link may have arrived meanwhile.
-        if (token === confirmingToken) { token = null; status = 'invalid-link'; }
+        // `wrong-browser`: the link is valid but was requested in another browser; a retry here cannot help.
+        if (token === confirmingToken) { token = null; status = (data as { error?: unknown } | null)?.error === 'wrong-browser' ? 'wrong-browser' : 'invalid-link'; }
       }
       else if (res.status === 401) {
         session = null;

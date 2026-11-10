@@ -115,7 +115,7 @@ function account4(): Obligation[] {
     ...same(OV, 'OnlineFailure', ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-gone', 'queue-full', 'nobody', 'other'], 'connection failure', 'online-status-failures'),
     ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
     ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
-    ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
+    ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
     ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
     ...same(XA, 'AccountSaveCandidate.source', ['local', 'device', 'account'], 'save source', 'account-save-choose'),
     ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'choose', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
@@ -342,7 +342,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('wardrobe-swatches', 'swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'),
   kase('shop-hidden', 'shop'),
   // account, admin, replays, online
-  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'unavailable', 'rate-limited', 'cloud-deleted'),
+  kase('account-status', 'idle', 'signed-out', 'sent', 'error', 'invalid-link', 'wrong-browser', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-session', 'anonymous', 'player', 'admin', 'disabled', 'invalid-link-form'),
   kase('account-form', 'send', 'resend', 'hidden'), kase('account-guest-held', 'guest-held'),
   kase('account-confirmation', 'pending-confirmation'), kase('account-busy', 'busy'),

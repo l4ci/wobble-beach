@@ -65,7 +65,7 @@ describe('223 account save routes',()=>{
 it('223 account routes refuse a different account cookie with an already-bound device, without leaking owner IDs',async()=>{
  const f=await fixture();await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
  await f.auth.issue({hash:hash('other-link'),email:'other@example.com',accountId:null,expiresAt:Date.now()+10000,requestHash:hash('other-browser')},Date.now());
- const login=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:'wobble_login=other-browser'},payload:{token:'other-link'}});
+ const login=await f.app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:'__Secure-wobble_login=other-browser'},payload:{token:'other-link'}});
  const other={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};
  for(const url of ['/v3/account/saves','/v3/account/saves/snapshots']){const response=await f.app.inject({url,headers:other});expect(response.statusCode).toBe(409);expect(response.json()).toEqual({error:'account-linked'});expect(response.body).not.toContain(f.accountId);}
  await f.app.close();

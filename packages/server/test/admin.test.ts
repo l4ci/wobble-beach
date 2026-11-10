@@ -17,12 +17,12 @@ async function fixture() {
   apps.push(app);
   async function login(email:string,admin=false) {
     const token=email+':link';const secret=email+':session';
-    await auth.issue({hash:token,email,accountId:null,expiresAt:time+10000},time);
-    const account=(await auth.redeem(token,{hash:hash(secret),csrfHash:'csrf',now:time,idleMs:1000,absoluteMs:2000}))!;
+    await auth.issue({hash:token,email,accountId:null,expiresAt:time+10000,requestHash:'r'},time);
+    const account=(await auth.redeem(token,{hash:hash(secret),csrfHash:'csrf',now:time,idleMs:1000,absoluteMs:2000,requestHash:'r'}))!;
     if(admin) {
       await auth.setRole(account.accountId,true);
-      await auth.issue({hash:token,email,accountId:account.accountId,expiresAt:time+10000},time);
-      await auth.redeem(token,{hash:hash(secret),csrfHash:'csrf',now:time,idleMs:1000,absoluteMs:2000});
+      await auth.issue({hash:token,email,accountId:account.accountId,expiresAt:time+10000,requestHash:'r'},time);
+      await auth.redeem(token,{hash:hash(secret),csrfHash:'csrf',now:time,idleMs:1000,absoluteMs:2000,requestHash:'r'});
     }
     return {cookie:`wobble_session=${secret}`,accountId:account.accountId};
   }
@@ -32,7 +32,7 @@ describe('224 authorized aggregates',()=>{
   it('serves aggregate counts only to a live admin, without caching private responses',async()=>{
     const f=await fixture();const admin=await f.login('admin@example.com',true);
     await f.login('player@example.com');await f.store.createDevice('guest');
-    await f.auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:f.now()+10000},f.now());
+    await f.auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:f.now()+10000,requestHash:'r'},f.now());
     const r=await f.app.inject({url:'/admin/stats',headers:{cookie:admin.cookie}});
     expect(r.statusCode).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');

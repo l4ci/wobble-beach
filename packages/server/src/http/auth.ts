@@ -13,7 +13,7 @@ export class AuthError extends Error {
 type Deps = Pick<AppDeps, 'store' | 'hashSecret'>;
 const COOKIE = 'wobble_session';
 export const SESSION_COOKIE = COOKIE;
-export const LOGIN_COOKIE = 'wobble_login';
+export const LOGIN_COOKIE = '__Secure-wobble_login';
 const cookieValue = (req: FastifyRequest, name: string): string | undefined => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length + 1);
 export const cookieSecret = (req: FastifyRequest): string | undefined => cookieValue(req, COOKIE);
 /** The secret that ties a login link to the browser that requested it. */

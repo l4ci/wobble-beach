@@ -41,11 +41,22 @@ describe('223 email login and server role',()=>{
   });
   it('completes a login link only in the browser that requested it',async()=>{
     const f=await fixture();const r=await f.request();expect(r.statusCode).toBe(202);
-    expect(String(r.headers['set-cookie'])).toMatch(/^wobble_login=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict/);
+    expect(String(r.headers['set-cookie'])).toMatch(/^__Secure-wobble_login=[^;]+; Path=\/api; HttpOnly; Secure; SameSite=Strict/);
     const token=f.mails[0].token;
-    expect((await f.confirm(token,undefined,'')).statusCode).toBe(401);
-    expect((await f.confirm(token,undefined,'wobble_login=other-browser')).statusCode).toBe(401);
+    const missing=await f.confirm(token,undefined,'');expect(missing.statusCode).toBe(401);expect(missing.json()).toEqual({error:'wrong-browser'});
+    const other=await f.confirm(token,undefined,'__Secure-wobble_login=other-browser');expect(other.statusCode).toBe(401);expect(other.json()).toEqual({error:'wrong-browser'});
+    expect(other.headers['set-cookie']).toBeUndefined();
     const ok=await f.confirm(token);expect(ok.statusCode).toBe(200);
+    // The binding cookie is cleared on success, so the replay is a plain invalid link.
+    const replay=await f.confirm(token);expect(replay.statusCode).toBe(401);
+    await f.app.close();
+  });
+  it('mints a fresh binding secret and never reuses a client-supplied login cookie',async()=>{
+    const f=await fixture();const forged='forged-by-client';
+    const r=await f.request('__Secure-wobble_login='+forged);expect(r.statusCode).toBe(202);
+    const minted=String(r.headers['set-cookie']).split(';')[0];expect(minted).not.toContain(forged);
+    expect((await f.confirm(f.mails[0].token,undefined,'__Secure-wobble_login='+forged)).statusCode).toBe(401);
+    expect((await f.confirm(f.mails[0].token,undefined,minted)).statusCode).toBe(200);
     await f.app.close();
   });
   it('allows exactly one concurrent redemption and rotates/revokes the replaced session only on success',async()=>{

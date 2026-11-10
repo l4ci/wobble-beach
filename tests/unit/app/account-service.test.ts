@@ -73,6 +73,11 @@ describe('223 account identity service', () => {
     await service.refresh();
     expect(service.view.status).toBe('signed-out');
   });
+  it('tells a link opened in another browser apart from an expired one', async () => {
+    const { service } = setup([reply({ error: 'wrong-browser' }, 401)], 'other-browser-link');
+    await service.confirm();
+    expect(service.view).toMatchObject({ status: 'wrong-browser', pendingConfirmation: false });
+  });
   it.each([false, true])('reports a rejected link independently of a live session (%s), including after refresh', async signedIn => {
     const { service, fetch } = setup([
       reply(signedIn ? identity : {}, signedIn ? 200 : 401),

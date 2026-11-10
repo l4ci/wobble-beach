@@ -26,8 +26,8 @@ describe('authenticate', () => {
     const app = await buildApp(deps);
     apps.push(app);
     const deviceId = await store.createDevice(hash('dev'));
-    await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000 }, now);
-    const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000 }))!;
+    await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000,requestHash:'r' }, now);
+    const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000, requestHash: 'r' }))!;
     return { app, deps, deviceId, accountId: account.accountId, deviceOf: deviceLookup(deps) };
   }
   const refusal = async (p: Promise<unknown>) => (await p.then(() => null, e => e)) as AuthError;

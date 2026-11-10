@@ -6,14 +6,14 @@ import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src
 export const collection=(n:number):AccountCollection=>[{key:'streak:1',body:{cur:n,best:n},updatedAt:0}];
 export async function accountHarness(store:DocStore,auth:AuthStore) {
  let now=100;
- await auth.issue({hash:'grant-one',email:'one@example.com',accountId:null,expiresAt:1000000},now);
- const a=(await auth.redeem('grant-one',{hash:'session-one',csrfHash:'csrf',now,idleMs:100000,absoluteMs:200000}))!;
+ await auth.issue({hash:'grant-one',email:'one@example.com',accountId:null,expiresAt:1000000,requestHash:'r'},now);
+ const a=(await auth.redeem('grant-one',{hash:'session-one',csrfHash:'csrf',now,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
  const proof:AccountProof={accountId:a.accountId,sessionHash:'session-one',now:()=>now};
  store.accounts.bindSessionCheck?.(auth.isSessionLive!.bind(auth));
  const device=await store.createDevice('device-one');
  const other=async()=>{
-  await auth.issue({hash:'grant-other',email:'other@example.com',accountId:null,expiresAt:1000000},now);
-  const a=(await auth.redeem('grant-other',{hash:'session-other',csrfHash:'csrf',now,idleMs:100000,absoluteMs:200000}))!;
+  await auth.issue({hash:'grant-other',email:'other@example.com',accountId:null,expiresAt:1000000,requestHash:'r'},now);
+  const a=(await auth.redeem('grant-other',{hash:'session-other',csrfHash:'csrf',now,idleMs:100000,absoluteMs:200000,requestHash:'r'}))!;
   return {accountId:a.accountId,sessionHash:'session-other',now:()=>now} satisfies AccountProof;
  };
  return {store,auth,proof,device,other,advance:(n:number)=>{now+=n;}};
