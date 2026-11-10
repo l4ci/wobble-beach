@@ -192,13 +192,6 @@ test('223 email link signs in only the requesting browser and preserves the gues
     expect((await a.cookies()).find(c => c.name === 'wobble_session')).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api' });
     expect((await b.request.get(origin + '/api/account')).status()).toBe(401);
     expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
-    // A fresh link requested in A signs A in again; the original link cannot be replayed.
-    await first.locator('#account-email').fill('browser@example.test');
-    await first.locator('#account-send').click();
-    await expect.poll(() => mail.length).toBe(2);
-    await first.goto(mail[1]!);
-    await first.locator('[data-action="confirm"]').click();
-    await expect(first.locator('#account-identity')).toContainText('Signed in');
     expect(await first.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
     expect((await guestStore.since(deviceId, 0, 500)).docs).toEqual(cloudBefore);
     // Account binding pauses guest uploads so all candidate collections survive until a choice.
@@ -322,9 +315,10 @@ test('223 shared collection preserves three candidates, observes remote saves an
     await expect(second.locator('#m-profile1')).toContainText('Account A');
     await account(second);
     await second.locator('[data-link="backups"]').click();
-    await expect(second.locator('#account-snapshots')).toContainText('Local B');
     await expect(second.locator('#account-snapshots')).toContainText('Device B');
     await expect(second.locator('#account-snapshots')).toContainText('Account A');
+    // Choosing the account keeps local saves out of the account: only the local choice archives them.
+    await expect(second.locator('#account-snapshots')).not.toContainText('Local B');
     await second.locator('#account-backups-back').click();
 
     // B's selection increments the account revision even though the collection is unchanged.

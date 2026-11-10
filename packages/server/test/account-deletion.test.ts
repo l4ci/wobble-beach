@@ -20,7 +20,7 @@ async function fixture(options:Partial<AccountDeletionDeps>={}){
  const app=await buildApp(deps);
  let requested=''; // this browser's login-request cookie
  const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0];return r;};
- const confirm=async(token:string,cookie?:string)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[requested,cookie].filter(Boolean).join('; ')},payload:{token}});
+ const confirm=async(token:string,cookie?:string,bind=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bind,cookie].filter(Boolean).join('; ')},payload:{token}});
  const login=async(email='p@example.com')=>{await request(email);const r=await confirm(links.at(-1)!.link.split('=')[1].split('&')[0]);return {cookie:String(r.headers['set-cookie']).split(';')[0],csrf:r.json().csrfToken,accountId:r.json().accountId};};
  const a=await login();const headers={origin,cookie:a.cookie,'x-csrf-token':a.csrf,authorization:'Bearer device-one'};
  const device=await store.createDevice(hash('device-one'));
@@ -75,8 +75,9 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('invalidates multiple links issued before account creation, including after journal replay',async()=>{
   const f=await fixture();try{
-   await f.request('new@example.com');const first=f.links.at(-1)!.link.split('=')[1].split('&')[0];await f.request('new@example.com');const unused=f.links.at(-1)!.link.split('=')[1].split('&')[0];
-   const login=await f.confirm(first);const h={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};const d=await f.link(h);expect((await f.remove(d.token,h)).statusCode).toBe(204);
+   const r1=await f.request('new@example.com');const bind1=String(r1.headers['set-cookie']).split(';')[0];const first=f.links.at(-1)!.link.split('=')[1].split('&')[0];await f.request('new@example.com');const unused=f.links.at(-1)!.link.split('=')[1].split('&')[0];
+   // Each request re-binds the browser; the first link needs its own binding cookie.
+   const login=await f.confirm(first,undefined,bind1);const h={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};const d=await f.link(h);expect((await f.remove(d.token,h)).statusCode).toBe(204);
    expect((await f.confirm(unused)).statusCode).toBe(401);expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await f.confirm(unused)).statusCode).toBe(401);
   }finally{await f.close();}
  });
