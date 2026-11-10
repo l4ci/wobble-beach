@@ -64,7 +64,6 @@ export const deScreens = {
   'screens.input.conflict.gamepads': 'Für diese Eingabe fehlen verbundene Gamepads. Bitte verbindet weitere oder ändert die Belegung.',
   'screens.input.conflict.tilt-local': 'Neigung ist im lokalen Zwei-Spieler-Modus nicht verfügbar. Bitte wählt eine andere Eingabe.',
   'screens.device.gamepad': '🎮 Gamepad',
-  'screens.device.gamepad.missing': '(nicht verbunden)',
   'screens.device.gamepad.hint': 'Verbinde ein Gamepad, um es zu nutzen.',
   'screens.device.mouse': '🖱 Maus',
   'screens.device.touch': '👆 Touch',

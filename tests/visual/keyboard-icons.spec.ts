@@ -60,10 +60,37 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     await picker.getByRole('button', { name: '⌨ WASD', exact: true }).focus();
     await page.keyboard.press(tab);
     await expect(picker.getByRole('button', { name: '⌨ ← ↑ →', exact: true })).toBeFocused();
-    // Without a connected pad the Gamepad option is listed, disabled and says why; it is not a tab stop.
+    // Without a connected pad the Gamepad chip keeps its plain label, looks disabled, does not select, and a click explains why.
     const pad = picker.getByRole('button', { name: /Gamepad/ });
-    await expect(pad).toBeDisabled();
-    await expect(pad).toContainText(/nicht verbunden|not connected/);
+    await expect(pad).toHaveText(/^\S+ Gamepad$/);
+    await expect(pad).toHaveAttribute('aria-disabled', 'true');
+    await expect(pad).toHaveClass(/\boff\b/);
+    await expect(pad).toHaveAttribute('aria-pressed', 'false');
+    const tip = picker.getByRole('tooltip');
+    await expect(tip).toBeHidden();
+    await expect(pad).toHaveAttribute('aria-description', /Verbinde ein Gamepad|Connect a gamepad/);
+    await pad.click({ force: true }); // Playwright's actionability check treats aria-disabled as disabled
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText(/Verbinde ein Gamepad|Connect a gamepad/);
+    await expect(pad).toHaveAttribute('aria-pressed', 'false');
+    // The tooltip sits at the chip (above or below it, horizontally overlapping) and inside the viewport.
+    const geo = await pad.evaluate(el => {
+      const c = el.getBoundingClientRect(), p = document.querySelector('#c-devs [role=tooltip]')!.getBoundingClientRect();
+      return { near: p.bottom <= c.top + 4 ? c.top - p.bottom : p.top - c.bottom, overlapX: p.left < c.right && p.right > c.left,
+        inside: p.left >= 0 && p.right <= innerWidth && p.top >= 0 && p.bottom <= innerHeight };
+    });
+    expect(geo.near).toBeLessThan(24); expect(geo.overlapX).toBe(true); expect(geo.inside).toBe(true);
+    // Opening another tip (the Purist "?") closes this one.
+    await page.locator('.helpbtn').click();
+    await expect(tip).toBeHidden();
+    await pad.click({ force: true });
+    await expect(tip).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tip).toBeHidden();
+    await pad.focus(); await page.keyboard.press('Enter');
+    await expect(tip).toBeVisible();
+    await pad.click({ force: true });
+    await expect(tip).toBeHidden();
     await info.attach('keyboard-options', { body: await picker.screenshot(), contentType: 'image/png' });
   });
 });
