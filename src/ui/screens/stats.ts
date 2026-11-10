@@ -2,7 +2,7 @@ import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { ScreenDef, ScreenRouter } from '../router';
 import { ACH, fmtTime } from '../../data/achievements';
 import { achTier } from '../../profile/achievements';
-import { $ } from '../dom';
+import { $, esc } from '../dom';
 import { insertCard, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { tabRow } from '../components/tab-row';
@@ -68,7 +68,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (!profile) return;
     const st = s.stats[profile.id];
     const q = st.games ? Math.round(100 * st.wins / st.games) : 0;
-    const cell = (v: string | number, k: TextKey) => `<div class="stat"><b>${v}</b><span>${t(k)}</span></div>`;
+    const cell = (v: string | number, k: TextKey) => `<div class="stat"><b>${esc(v)}</b><span>${t(k)}</span></div>`;
     $('pf-stats').innerHTML = cell(st.games, 'screens.stat.games') + cell(st.wins, 'screens.stat.wins') + cell(st.losses, 'screens.stat.losses') + cell(q + ' %', 'screens.stat.winRate') +
       cell(`${st.points} : ${st.pointsAgainst}`, 'screens.stat.points') + cell(st.touches, 'screens.stat.touches') + cell(st.smashes, 'screens.stat.smashes') + cell(st.faults, 'screens.stat.faults') +
       cell(st.longestRally, 'screens.stat.rally') + cell(st.bestStreak, 'screens.stat.streak') + cell(`${st.botWins[0]}·${st.botWins[1]}·${st.botWins[2]}`, 'screens.stat.botWins') +
