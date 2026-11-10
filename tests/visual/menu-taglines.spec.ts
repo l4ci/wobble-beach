@@ -70,10 +70,10 @@ async function homeCopyClear(page: Page): Promise<void> {
 }
 
 for (const [random, en, de] of [
-  [0, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
-  [0.3, 'like crack, but free', 'wie Crack, nur gratis'],
-  [0.5, 'can’t stop won’t stop', 'kann nicht aufhören, will nicht aufhören'],
-  [0.99, 'gg wp ez', 'gg wp ez'],
+  [1 / 32, 'only for experienced LAN gamers', 'nur für erfahrene LAN-Gamer'],
+  [3 / 32, 'like crack, but free', 'wie Crack, nur gratis'],
+  [5 / 32, 'can’t stop won’t stop', 'kann nicht aufhören, will nicht aufhören'],
+  [7 / 32, 'gg wp ez', 'gg wp ez'],
 ] as const) {
   test(`selected menu copy stays stable and translates (${random}) @desktop @mobile`, async ({ page, isMobile }) => {
     if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
@@ -183,3 +183,48 @@ for (const lang of ['en', 'de'] as const) test.describe(`375×667 ${lang}`, () =
     }
   });
 });
+
+// #741: every home tagline (16 in total) stays clear of the profile pill at 375×667.
+// Math.random picks index floor(r * 16); (i + 0.5) / 16 lands in the middle of slot i.
+for (const lang of ['en', 'de'] as const) test.describe(`all home taglines 375×667 ${lang}`, () => {
+  test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
+  for (let i = 4; i < 16; i++) test(`tagline #${i} clears the profile pill (${lang}) @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.addInitScript(({ preset, random }) => {
+      for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+      Math.random = () => random;
+    }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
+    await page.goto('/dist/index.html');
+    await settle(page);
+    await readable(page, '#m-main-tagline');
+    const text = await page.locator('#m-main-tagline').innerText();
+    await homeCopyClear(page);
+    const pill = await page.locator('#m-profile1').evaluate(el => el.getBoundingClientRect().toJSON());
+    const tag = await page.locator('#m-main-tagline').evaluate(el => {
+      const range = document.createRange(); range.selectNodeContents(el);
+      return range.getBoundingClientRect().toJSON();
+    });
+    const clear = tag.right <= pill.left || tag.left >= pill.right || tag.bottom <= pill.top || tag.top >= pill.bottom;
+    expect(clear, `${JSON.stringify(text)} tag=${JSON.stringify(tag)} pill=${JSON.stringify(pill)}`).toBe(true);
+  });
+});
+
+// #741: desktop widens the tagline line (42ch, centred). No tagline may wrap past two lines or touch the logo/buttons.
+for (const [name, size] of [['1280x800', { width: 1280, height: 800 }], ['800x400 landscape', { width: 800, height: 400 }]] as const) {
+  for (const lang of ['en', 'de'] as const) test.describe(`all home taglines ${name} ${lang}`, () => {
+    test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
+    for (let i = 0; i < 16; i++) test(`tagline #${i} fits and clears logo (${lang}) @desktop`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.addInitScript(({ preset, random }) => {
+        for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+        Math.random = () => random;
+      }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
+      await page.goto('/dist/index.html');
+      await settle(page);
+      await readable(page, '#m-main-tagline');
+      await homeCopyClear(page);
+      const lines = await page.locator('#m-main-tagline').evaluate(el => Math.round((el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).lineHeight)));
+      expect(lines).toBeLessThanOrEqual(2);
+    });
+  });
+}
