@@ -261,14 +261,14 @@ describe('Random tile (#577)', () => {
 });
 
 describe('variant bar (#671)', () => {
-  it('offers the bar for a head-top part with colour variants, one entry per variant, locked ones with a price', () => {
+  it('offers the bar for a part with colour variants, one entry per variant, locked ones with a price', () => {
     const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:rot'] }, ['bumps', 'cap']), 'cap');
     const bar = variantBarFor(t);
     expect(bar?.map(v => v.id)).toEqual(t.swatches.map(s => s.id));
     expect(bar?.find(v => v.id === 'cap:gelb')).toMatchObject({ owned: false, price: 90 });
   });
-  it('has no bar for a part without variants or a slot not yet migrated', () => {
+  it('has no bar for a part without variants', () => {
     expect(variantBarFor({ ...tile('head-top', prof(bare, []), 'cap'), swatches: [] })).toBeNull();
-    expect(variantBarFor(tilesFor('neck', prof(bare, [])).find(t => t.swatches.length > 1)!)).toBeNull();
+    expect(variantBarFor(tilesFor('neck', prof(bare, [])).find(t => t.swatches.length > 1)!)).not.toBeNull();
   });
 });

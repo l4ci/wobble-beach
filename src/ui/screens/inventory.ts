@@ -111,9 +111,9 @@ export function colorSwatches(tiles: readonly Tile[], current: ColorName = 'Oran
   });
 }
 
-/** Variants shown in the bottom variant bar (#671). First slice: head-top only; other slots (null) keep their tile swatches until the look is approved. */
+/** Variants shown in the bottom variant bar (#671). Every slot with variants; parts without them (and ball/colour tiles) have none. */
 export function variantBarFor(tile: Tile): Swatch[] | null {
-  return tile.slot === 'head-top' && tile.swatches.length > 1 ? tile.swatches : null;
+  return tile.swatches.length > 1 ? tile.swatches : null;
 }
 
 /** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
@@ -169,8 +169,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const barred = variantBarFor(tile) !== null;
     const dots = tile.swatches.map(w => {
       const { bg, edge } = dotColors(tile, w);
-      if (barred) return `<span class="inv-dot${w.on ? ' on' : ''}" style="background:${bg};border-color:${edge}"></span>`;
-      return `<button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}"></button>`;
+      return `<span class="inv-dot${w.on ? ' on' : ''}" style="background:${bg};border-color:${edge}"></span>`;
     }).join('');
     const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
     const isRandom = tile.part === RANDOM_PART;
@@ -202,7 +201,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     $('inv-gold').textContent = String(st?.gold ?? 0);
     const bar = $('inv-buybar'); bar.hidden = !preview;
     // The part name sits in the tile and the price under the bar swatch: the buy bar then only holds the actions (#671).
-    bar.classList.toggle('bare', !!preview && cat === 'head-top' && (() => { const part = itemById(preview!)?.part, tl = part ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === part) : undefined; return !!tl && variantBarFor(tl) !== null; })());
+    bar.classList.toggle('bare', !!preview && (() => { const part = itemById(preview!)?.part, tl = part ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === part) : undefined; return !!tl && variantBarFor(tl) !== null; })());
     if (preview && st) {
       const b = shopButton(buyStatus(p, st, preview));
       $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(preview)!.price });

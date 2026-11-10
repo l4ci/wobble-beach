@@ -154,7 +154,7 @@ export const deScreens = {
   'screens.shop.toastBought': 'Gekauft!',
   'screens.inv.note': 'Wird sofort gespeichert',
   'screens.inv.back': '← Zurück',
-  'screens.inv.no': 'Nein',
+  'screens.inv.no': 'Abbrechen',
   'screens.inv.none': 'Keins',
   'screens.inv.default': 'Standard',
   'screens.inv.state.worn': 'getragen',
