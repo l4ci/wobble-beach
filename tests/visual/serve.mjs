@@ -1,9 +1,10 @@
-// Static file server for the visual harness: current working directory (the checkout under test) on PORT (default 4173).
+// Static file server for the visual harness: current working directory (the checkout under test) on loopback PORT (default 4173).
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 
 const ROOT = process.cwd();
+const HOST = '127.0.0.1'; // loopback only: the root is the whole checkout
 const PORT = Number(process.env.PORT ?? 4173);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -19,6 +20,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const rel = normalize(decodeURIComponent(url.pathname));
+    if (rel.split(sep).some((part) => part.startsWith('.'))) throw Object.assign(new Error('hidden'), { code: 'ENOENT' });
     let file = join(ROOT, rel);
     if (file !== ROOT && !file.startsWith(ROOT + sep)) throw Object.assign(new Error('forbidden'), { code: 'EACCES' });
     if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
@@ -30,4 +32,4 @@ createServer(async (req, res) => {
     res.writeHead(code, { 'Content-Type': 'text/plain' });
     res.end(String(code));
   }
-}).listen(PORT, () => console.log(`visual server on http://localhost:${PORT}`));
+}).listen(PORT, HOST, () => console.log(`visual server on http://${HOST}:${PORT}`));
