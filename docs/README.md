@@ -16,6 +16,7 @@
 - [Release-Checkliste inkl. News-Entwurf](release.md)
 - [Kontobetrieb, Mailversand und Wiederherstellung](account-operations.md)
 - [Admin-Kennzahlen](admin.md)
+- [Härtungshinweise aus dem Security-Audit: Triage](security-hardening-triage.md)
 - [Entwicklung und Ordnerstruktur](development.md)
 
 ## Referenzen
