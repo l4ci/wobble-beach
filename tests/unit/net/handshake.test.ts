@@ -11,13 +11,13 @@ const GUEST_COS: Cosmetics = { name: 'Gasti', color: '#2f8cff', skin: { id: 'str
 const RULES: RuleInputs = { mode: 'online', custom: { ...CUSTOM_DEFAULT, on: true, points: 10, touches: 2 }, turbo: false, setsMode: 3 };
 
 /** One link tick is 50 ms of fake time, so latency 1 means 50 ms each way. */
-function setup(opts: { rules?: RuleInputs; ball?: Cosmetics['ball']; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string } = {}) {
+function setup(opts: { rules?: RuleInputs; ball?: Cosmetics['ball']; hostBuild?: string; guestBuild?: string; duplicate?: number; tamper?: (m: NetMsg) => NetMsg; invite?: string; guestProfileId?: string; expectRules?: RuleInputs } = {}) {
   const link: FakeLink = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, duplicate: opts.duplicate ?? 0, tamper: opts.tamper ? (m, from) => (from === 0 ? opts.tamper!(m) : m) : undefined });
   let clock = 0;
   const sent: NetMsg[] = [];
   const spy = (c: typeof link.ends[0]) => ({ ...c, send: (m: NetMsg) => { sent.push(m); c.send(m); } });
   const host: HandshakeHost = hostHandshake({ channel: spy(link.ends[0]), build: opts.hostBuild ?? 'aaa', rules: opts.rules ?? RULES, seed: 12345, daytime: 'dusk', seasons: ['winter'], cosmetics: { ...HOST_COS, ball: opts.ball ?? HOST_COS.ball }, now: () => clock, tickMs: TICK, invite: opts.invite });
-  const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS, linkJoin: opts.guestProfileId ? { profileId: opts.guestProfileId } : undefined });
+  const guest: HandshakeGuest = guestHandshake({ channel: link.ends[1], build: opts.guestBuild ?? 'aaa', cosmetics: GUEST_COS, linkJoin: opts.guestProfileId ? { profileId: opts.guestProfileId } : undefined, expectRules: opts.expectRules });
   const outcome = <T>(p: Promise<T>) => {
     const o: { value?: T; error?: unknown; done: boolean } = { done: false };
     p.then(v => { o.value = v; o.done = true; }, e => { o.error = e; o.done = true; });
@@ -126,6 +126,33 @@ describe('handshake', () => {
       expect(s.host_.error).toMatchObject({ reason: 'invalid' });
     });
   }
+
+  describe('expected rules (quick match, rematch)', () => {
+    const QUICK: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+    it('accepts matching rules and starts as before', async () => {
+      const s = setup({ rules: QUICK, expectRules: { ...QUICK, custom: { ...QUICK.custom } } });
+      await s.pump(); s.host.start(); await s.pump(5);
+      expect(s.started.value?.rules).toEqual(QUICK);
+    });
+    for (const [label, rules] of [
+      ['turbo', { ...QUICK, turbo: true }],
+      ['best of 5', { ...QUICK, setsMode: 5 }],
+      ['custom on', { ...QUICK, custom: { ...QUICK.custom, on: true } }],
+      ['custom points', { ...QUICK, custom: { ...QUICK.custom, points: 21 } }],
+    ] as [string, RuleInputs][]) {
+      it(`rejects ${label} as invalid`, async () => {
+        const s = setup({ rules, expectRules: QUICK });
+        await s.pump();
+        expect(s.preview.error).toMatchObject({ reason: 'invalid' });
+        expect(s.host_.error).toMatchObject({ reason: 'invalid' });
+      });
+    }
+    it('without expectRules a custom-rule room is unaffected', async () => {
+      const s = setup();
+      await s.pump();
+      expect(s.preview.value?.rules).toEqual(RULES);
+    });
+  });
 
   it('AC-4: 50 ms each way measures 100 ms rtt and sends delay 4', async () => {
     const s = setup();

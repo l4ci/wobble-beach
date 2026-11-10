@@ -441,7 +441,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (searching) armWatchdog(g);
     link = l; watch(g, l);
     inbox = bufferHello(l.channel);
-    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf() });
+    const guest = guestHandshake({ channel: l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(), ...(searching ? { expectRules: QUICK_RULES } : {}) });
     hs = guest;
     const preview = await guest.preview;
     if (g !== gen) return;
@@ -582,7 +582,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         begin(result, 0, l);
       }, e => { if (g === gen) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
     } else {
-      const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf() });
+      const guest = guestHandshake({ channel: inbox?.channel ?? l.channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(), expectRules: o.rules });
       hs = guest;
       void guest.preview.catch(e => { if (g === gen) { match.conn.rematchFailed(failureOf(e)); d.changed(); } });
       void guest.started.then(result => { if (g === gen) begin(result, 1, l); }, () => {});
