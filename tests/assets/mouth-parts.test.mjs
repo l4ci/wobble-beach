@@ -20,6 +20,7 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     const { drawFace } = await import('/src/render/skins/face.ts');
     const { PARTS } = await import('/src/render/skins/registry.ts');
     const { PALETTES } = await import('/src/data/colors.ts');
+    const { mouthTopY, MOUTH_ANCHOR_Y } = await import('/src/render/skins/face.ts');
     const check = (ok, message) => { if (!ok) throw new Error(message); };
     const canvas = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 96; return cv; };
     const crop = (cv, x, y, w, h) => Array.from(cv.getContext('2d').getImageData(x, y, w, h).data);
@@ -28,15 +29,15 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
     const palette = PALETTES.Orange;
     const kinds = ['neutral', 'jump', 'smash', 'lost', 'cheer'];
     const TONGUE = [255, 138, 160], TEETH = [255, 248, 238];
-    const frame = (facing) => ({ x: 48, y: 32, scale: 2, rot: 0, palette, gaze: facing === 1 ? 0 : Math.PI, facing });
+    const frame = (facing, expression) => ({ x: 48, y: 32, scale: 2, rot: 0, palette, gaze: facing === 1 ? 0 : Math.PI, facing, expression });
     const face = (kind, facing, mouthPart) => {
       const cv = canvas();
-      drawFace(cv.getContext('2d'), frame(facing), kind, facing === 1 ? 0 : 1, undefined, mouthPart);
+      drawFace(cv.getContext('2d'), frame(facing, kind), kind, facing === 1 ? 0 : 1, undefined, mouthPart);
       return cv;
     };
     const composed = (kind, facing, id) => {
       const cv = face(kind, facing, id);
-      PARTS[id].draw(cv.getContext('2d'), { ...frame(facing), y: 52 });
+      PARTS[id].draw(cv.getContext('2d'), { ...frame(facing, kind), y: 32 + MOUTH_ANCHOR_Y * 2 });
       return cv;
     };
     let cells = 0;
@@ -47,7 +48,16 @@ test('Mund-Teile kombinieren sich mit jedem Ausdruck ohne Dopplung', async () =>
       check(same(crop(face(kind, facing, id), 0, 0, 96, 54), crop(plain, 0, 0, 96, 54)), `${label}: Augen verändert`);
       check(same(crop(face(kind, facing, 'walrus'), 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: Gesicht ohne Mund-Teil verändert`);
       const withPart = composed(kind, facing, id);
-      check(!same(crop(withPart, 0, 55, 96, 41), crop(plain, 0, 55, 96, 41)), `${label}: Teil nicht sichtbar`);
+      // Smash zeigt die Zähne: die Zunge fehlt dort, das Gesicht bleibt wie ohne Teil.
+      if (id === 'tongue' && kind === 'smash') check(same(crop(withPart, 0, 0, 96, 96), crop(plain, 0, 0, 96, 96)), `${label}: Zunge im Ausdruck smash`);
+      else check(!same(crop(withPart, 0, 55, 96, 41), crop(plain, 0, 55, 96, 41)), `${label}: Teil nicht sichtbar`);
+      if (id === 'fangs') {
+        // Die Hauer hängen an der Mundkante: oberste weiße Zeile liegt höchstens 1,5 px (Strichbreite) von ihr entfernt.
+        const data = crop(withPart, 0, 0, 96, 96), base = crop(face(kind, facing, id), 0, 0, 96, 96); let top = 999;
+        for (let y = 50; y < 96 && top === 999; y++) for (let x = 0; x < 96; x++) { const i = (y * 96 + x) * 4; if (data[i + 3] > 0 && (data[i] !== base[i] || data[i + 1] !== base[i + 1] || data[i + 2] !== base[i + 2])) { top = y; break; } }
+        const expected = 32 + MOUTH_ANCHOR_Y * 2 + 2 * Math.min(mouthTopY(kind, 2.5, true), mouthTopY(kind, 5, true));
+        check(Math.abs(top - expected) <= 2, `${label}: Hauer ${top} statt ${expected} an der Mundkante`);
+      }
       const mouth = crop(face(kind, facing, id), 0, 55, 96, 41);
       if (id === 'tongue') check(count(mouth, TONGUE) === 0, `${label}: Gesicht zeichnet eigene Zunge`);
       if (id === 'fangs') check(count(mouth, TEETH) === 0, `${label}: Gesicht zeichnet eigene Zähne`);

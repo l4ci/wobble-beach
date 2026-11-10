@@ -10,6 +10,24 @@ const ALMOND = '#241a14', MOUTH = '#5a2a0a', TEETH = '#fff8ee', TONGUE = '#ff8aa
 
 type Ctx = CanvasRenderingContext2D;
 
+/** Mund-Anker (Teile-Koordinaten) liegt im Gesichtskontext bei y = MOUTH_ANCHOR_Y. */
+export const MOUTH_ANCHOR_Y = 12;
+
+/**
+ * Obere Mundkante des Ausdrucks in Teile-Koordinaten (Ursprung Mund-Anker) bei Abstand x von der Mundmitte.
+ * Hauer hängen genau an dieser Linie; die Formen müssen zu mouth() unten passen.
+ */
+export function mouthTopY(kind: FaceKind, x: number, fangs = false): number {
+  const bow = (end: number, mid: number, hw: number) => { const t = (x + hw) / (2 * hw), u = t * (1 - t); return end + 2 * u * (mid - end); };
+  switch (kind) {
+    case 'neutral': return bow(14, 19, 5) - MOUTH_ANCHOR_Y;
+    case 'lost': return bow(18, 13, 5) - MOUTH_ANCHOR_Y;
+    case 'jump': { const rx = fangs ? 6.5 : 3.2; return 16 - 4 * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) - MOUTH_ANCHOR_Y; }
+    case 'smash': return 14 - MOUTH_ANCHOR_Y;
+    case 'cheer': return 12 - MOUTH_ANCHOR_Y;
+  }
+}
+
 function line(ctx: Ctx, color: string, w: number): void {
   ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
 }
@@ -62,7 +80,6 @@ function mouth(ctx: Ctx, kind: FaceKind, ink: string, worn?: string): void {
       break;
     case 'smash':
       if (worn === 'fangs') { ctx.fillStyle = MOUTH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6); break; }
-      if (worn === 'tongue') { ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); line(ctx, ink, 2); break; }
       ctx.fillStyle = TEETH; ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(8, 14); ctx.lineTo(7, 19); ctx.lineTo(-7, 19); ctx.closePath(); ctx.fill(); line(ctx, ink, 1.6);
       ctx.beginPath(); ctx.moveTo(-3, 14); ctx.lineTo(-3, 19); ctx.moveTo(3, 14); ctx.lineTo(3, 19); line(ctx, ink, 1);
       break;

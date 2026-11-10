@@ -59,7 +59,7 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   ctx.fillStyle = '#f4efe4'; ctx.fillRect(x, y, size, size);
   const v = !item || item.slot === 'headShape' ? { cx: 0, cy: -55, size: 140 } : tileView(item.slot === 'eyes' ? 'eye-line' : item.slot as Anchor), k = size / v.size;
   ctx.translate(x + size / 2, y + size / 2); ctx.scale(k, k); ctx.translate(-v.cx, -v.cy);
-  const frames = anchorFrames(g, 0, 0, idx, palette, gaze);
+  const frames = anchorFrames(g, 0, 0, idx, palette, gaze, kind);
   const body = { g, shape: HEAD_SHAPES[shapeId], x: 0, y: 0 };
   if (part) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();

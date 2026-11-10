@@ -1,13 +1,14 @@
 import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
 
-// Koordinaten am Mund-Anker: Zunge hängt aus dem Mund, x ±5, y 1…12. Symmetrisch, kein `facing`.
+// Koordinaten am Mund-Anker: Zunge hängt aus dem Mund, x ±5, y 1…12. Symmetrisch, kein `facing`. Im Ausdruck smash fehlt sie (Zähne gebleckt).
 export const TONGUE_BASE = { fill: '#ff5a7a', edge: '#a8213f' } as const;
 
 export const tongue: SkinPart = {
   id: 'tongue',
   anchor: 'mouth',
   draw(ctx: CanvasRenderingContext2D, f: PartFrame) {
+    if (f.expression === 'smash') return;
     ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.scale(f.scale, f.scale);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;
     const fill = f.tint?.fill ?? TONGUE_BASE.fill, edge = f.tint?.edge ?? TONGUE_BASE.edge;

@@ -1,6 +1,7 @@
 import { BLOB_R_UP, BLOB_UP_Y } from '../../config/constants';
 import type { Palette } from '../../data/colors';
 import type { BlobCosmetic } from '../../sim/types';
+import type { FaceKind } from './face';
 import type { Anchor, PartFrame } from './types';
 import { bodyEdgeAnchors } from './body-contour';
 
@@ -19,11 +20,11 @@ export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'sh
 }
 
 /** Bildschirm-Frames der Ankerpunkte für Skin-Teile; `idx` ist die Spielerseite (0 links, 1 rechts). */
-export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, palette: Palette, gaze: number): Record<Anchor, PartFrame> {
+export function anchorFrames(g: BlobGeom, bx: number, by: number, idx: number, palette: Palette, gaze: number, expression?: FaceKind): Record<Anchor, PartFrame> {
   const scale = Math.sqrt(g.sx * g.sy) * g.shr;
   const rot = Math.atan2(g.ux, -g.uy);
   const at = (lx: number, ly: number): PartFrame => ({
-    x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze, facing: idx === 0 ? 1 : -1,
+    x: bx + lx * g.sx * g.shr, y: by + ly * g.sy * g.shr, scale, rot, palette, gaze, facing: idx === 0 ? 1 : -1, expression,
   });
   return {
     hair: at(g.ux, g.uy - BLOB_R_UP),   // gleiche Lage wie head-top, eigener Frame

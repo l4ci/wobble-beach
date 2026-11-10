@@ -24,7 +24,7 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   const g = blobGeometry(b.cos, idx, frame);
   const target = phase === 'menu' ? look : ball;
   const gaze = Math.atan2(target.y - (b.y + g.uy), target.x - b.x);
-  const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze);
+  const frames = anchorFrames(g, b.x, b.y, idx, palette, gaze, env.face);
   const body = { g, shape: skin.headShape, x: b.x, y: b.y };
   for (const part of skin.parts) drawPartPass(ctx, part, frames[part.anchor], 'behind', body);
   ctx.save();
