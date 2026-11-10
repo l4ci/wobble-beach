@@ -17,6 +17,7 @@ export class FakePeerConnection extends EventTarget {
   closed = false;
   channel: FakeDataChannel | null = null;
   remote: { type: string; sdp: string } | null = null;
+  get remoteDescription() { return this.remote; }
   added: unknown[] = [];
   stats: Array<Record<string, unknown>> = [];
   constructor(readonly config?: unknown) { super(); FakePeerConnection.all.push(this); }

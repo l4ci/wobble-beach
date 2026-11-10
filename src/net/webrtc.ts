@@ -25,6 +25,12 @@ export interface PeerLink {
   /** Once, when the channel closes or ICE fails, also after `close()`. Returns the unsubscribe. */
   onClose(cb: () => void): () => void;
   pairType(): Promise<PairType>;
+  /**
+   * The DTLS fingerprint(s) of the other side, from its description; DTLS made sure it holds the key. With one
+   * `certificate` per page session it stays the same across reconnects, so a stranger in the freed seat shows another one.
+   * Null when the description names none.
+   */
+  remoteFingerprint: string | null;
 }
 
 export interface ConnectOptions {
@@ -56,12 +62,30 @@ export interface ConnectOptions {
    * the host started waiting, so it offers at once. It may be stale: that offer goes unanswered, the next `ready` replaces it.
    */
   rejoin?: { reuse: boolean; peerReady?: number };
+  /** This page's certificate (`pageCertificate`): every connection of the session shows the same fingerprint. */
+  certificate?: RTCCertificate;
 }
 
 const CHANNEL_LABEL = 'wobble';
 
 /** Names the listeners of this page: a `ready` of a later attempt never reads as one from an earlier one. */
 let nextListener = 1;
+
+let pageCert: Promise<RTCCertificate | null> | null = null;
+/**
+ * One certificate per page, generated once: the other side pins its fingerprint from the first link and accepts a
+ * reconnect only from the same one. Null where the browser cannot generate one; a reconnect is then refused (fail closed).
+ */
+export function pageCertificate(): Promise<RTCCertificate | null> {
+  pageCert ??= RTCPeerConnection.generateCertificate({ name: 'ECDSA', namedCurve: 'P-256' } as EcKeyGenParams).then(c => c, () => null);
+  return pageCert;
+}
+
+/** Every `a=fingerprint` line of a description, normalised and sorted; null when there is none. */
+export function fingerprintOf(sdp: string | undefined): string | null {
+  const prints = [...(sdp ?? '').matchAll(/^a=fingerprint:(\S+) ([0-9A-Fa-f:]+)\s*$/gm)].map(m => `${m[1]!.toLowerCase()} ${m[2]!.toUpperCase()}`);
+  return prints.length ? [...new Set(prints)].sort().join(',') : null;
+}
 
 function decodeNetMsg(raw: unknown): NetMsg | null {
   if (typeof raw !== 'string') return null;
@@ -130,6 +154,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     close() { dc.close(); pc.close(); ended(); },
     onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
     pairType: () => pairTypeOf(pc),
+    remoteFingerprint: fingerprintOf(pc.remoteDescription?.sdp),
   };
 }
 
@@ -139,7 +164,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * closing the signaling first (it opens its channel before we do) does not count as a failure once both descriptions
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
-export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback' }: ConnectOptions): Promise<PeerLink> {
+export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, card, iceServerSource = 'fallback', certificate }: ConnectOptions): Promise<PeerLink> {
   return new Promise<PeerLink>((resolve, reject) => {
     /** Settled by the server in a quick match; until then a quick seeker counts as host (nobody offers before `peer-joined`). */
     let role: 'host' | 'guest' = wanted === 'guest' ? 'guest' : 'host';
@@ -179,7 +204,7 @@ export function connectPeer({ role: wanted, quick, code, onRoom, signaling, iceS
     function drop(): void { pc?.close(); pc = null; remoteSet = false; exchanged = false; pending = []; }
     function open(): RTCPeerConnection {
       drop();
-      const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })) });
+      const next = new RTCPeerConnection({ iceServers: iceServers.map(s => ({ ...s })), ...(certificate ? { certificates: [certificate] } : {}) });
       pc = next;
       next.addEventListener('icecandidate', e => {
         if (!e.candidate) return;

@@ -46,7 +46,16 @@ function netPeerConnection(net: Net) {
     state: 'stable' | 'have-local-offer' = 'stable';
     remote: number | null = null;
     dc: NetChannel | null = null;
-    constructor() { super(); NetPC.byId.set(this.id, this); }
+    /** The DTLS fingerprint this connection shows: its side's page certificate, else a fresh one per connection. */
+    readonly print: string;
+    constructor(config?: { certificates?: Array<{ print?: string }> }) {
+      super(); NetPC.byId.set(this.id, this);
+      this.print = config?.certificates?.[0]?.print ?? `FF:${this.id.toString(16).toUpperCase()}`;
+    }
+    get remoteDescription(): { sdp: string } | null {
+      const other: NetPC | undefined = this.remote === null ? undefined : NetPC.byId.get(this.remote);
+      return other ? { sdp: `a=fingerprint:sha-256 ${other.print}` } : null;
+    }
     live(): void { if (this.closed) throw new Error('InvalidStateError: closed'); }
     createDataChannel(): NetChannel { return (this.dc = new NetChannel()); }
     async createOffer() { this.live(); return { type: 'offer', sdp: `o:${this.id}` }; }
@@ -163,7 +172,7 @@ async function match() {
     const app: AppState = createAppState({ rng: seededRng(seed), ballStyleCount: 14 });
     const svc: OnlineService = createOnlineService({
       app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(seed + 1), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
-      net: { connectSignaling: () => net.connectSignaling(side), connectPeer },
+      net: { connectSignaling: () => net.connectSignaling(side), connectPeer, certificate: () => Promise.resolve({ print: side === 'host' ? '01' : '02' } as unknown as RTCCertificate) },
     });
     return { app, svc, o: app.session.online, c: app.session.online.conn };
   };
@@ -337,6 +346,30 @@ describe('reconnect inside the window, both sockets die', () => {
     expect([host.c.error, guest.c.error]).toEqual([null, null]);
     expect([host.c.rematch.mine, guest.c.rematch.mine]).toEqual([false, false]);
     expect([net.sockets.length, net.nextPc]).toEqual([socketCount, pcCount]);
+  });
+});
+
+describe('a stranger takes the freed guest seat (issue 710)', () => {
+  it('the host refuses its link and sends it nothing; the real guest gets back in once the seat is free', async () => {
+    const { net, advance, phases, host } = await match();
+    net.killSocket('guest');
+    // Someone with the room code joins first, with a certificate of its own.
+    const strangerSocket = net.connectSignaling('guest');
+    let opened = false;
+    const heard: string[] = [];
+    void connectPeer({ role: 'guest', code: host.c.code, signaling: strangerSocket, iceServers: [], timeoutMs: 60_000, keepSignaling: true,
+      rejoin: { reuse: false }, certificate: { print: '03' } as unknown as RTCCertificate })
+      .then(l => { opened = true; l.channel.onMessage(m => heard.push(m.t)); }, () => {});
+    net.cut('guest'); net.cut('host');
+    await advance(1000);
+    expect(opened).toBe(true);
+    expect(heard).toEqual([]);
+    expect(phases()).toEqual(['reconnecting', 'reconnecting']);
+    expect(host.o.connectionAlive).toBe(false);
+    strangerSocket.close();
+    await advance(2000);
+    expect(heard).toEqual([]);
+    expect(phases()).toEqual(['playing', 'playing']);
   });
 });
 
