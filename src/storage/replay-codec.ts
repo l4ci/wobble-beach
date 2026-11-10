@@ -82,14 +82,12 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
 }
 
 /**
- * Longest match the game can record, in ticks at 60 Hz, plus a 25% margin. The rules set no cap on a rally or on
- * deuce, so this is a budget, not a proof. Worst rule set: best of 5 sets, 25 points, deuce off (at most 2*25-1 = 49
- * points per set, 245 per match). A point costs a 10 s rally (600 ticks) + 45 serve + 100 point ticks = 745.
- * 245*745 = 182,525; plus the 180-tick countdown, 4 set breaks at speed 1.5 (30+360 = 390 each, 1,560) and the
- * 420-tick end wait = 184,685; x1.25 = 230,856, rounded down to 230,000. A typical match is about 36,000 ticks.
- * It bounds the decoded memory and the simulation time of a stored or shared replay.
+ * Tick budget per replay: 3 hours at 60 Hz (3*3600*60 = 648,000). The rules set no cap on a rally, and deuce is on
+ * by default (margin 2), so a set has no point cap either and no exact longest match exists. A typical match is about
+ * 36,000 ticks and the worst capped rule set about 185,000, so this leaves wide headroom for deuce runs and long
+ * rallies. It is a budget, not a proof. It bounds the decoded memory and the simulation time of a stored or shared replay.
  */
-export const MAX_TICKS = 230_000;
+export const MAX_TICKS = 648_000;
 const MAX_UNITS = 1 << 24;
 
 /**
