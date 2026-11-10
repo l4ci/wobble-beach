@@ -101,7 +101,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), deps.signal?.now ?? deps.auth?.now ?? Date.now, deps.metrics);
   const rooms = signalRoutes(app, limits, { now: deps.signal?.now ?? Date.now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS }, metrics.observe);
-  replaysRoutes(app, deps, deviceOf);
+  replaysRoutes(app, deps, deviceOf, limits);
   previewRoutes(app, rooms, limits);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); });
   app.addHook('onClose', async () => { await metrics.close(); });

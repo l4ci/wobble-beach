@@ -4,13 +4,14 @@ import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 import { memoryAuthStore } from '../src/auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
+import { DEFAULT_LIMITS, type Limits } from '../src/config';
 const origin='https://wobble-beach.gg';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const closers:(()=>Promise<void>)[]=[];
 afterEach(async()=>{for(const close of closers.splice(0))await close();});
-async function fixture(){
+async function fixture(limits?:Partial<Limits>){
  let now=1000;let token='';const store=memoryStore(()=>now);const auth=memoryAuthStore();
- const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
+ const app=await buildApp({store,...(limits?{limits:{...DEFAULT_LIMITS,...limits}}:{}),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
  closers.push(()=>app.close());
  const requested=await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'replay@example.com'}});
  const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(requested.headers['set-cookie']).split(';')[0]},payload:{token}});
@@ -71,6 +72,19 @@ describe('378 replay routes',()=>{
   expect((await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc})).statusCode).toBe(429);
   await f.store.createDevice(hash('second'));expect((await f.app.inject({method:'POST',url:'/replays/share',headers:{authorization:'Bearer second'},payload:doc})).statusCode).toBe(200);
   clock.mockImplementation(()=>realNow+3600000);f.advance(3600000);expect((await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc})).statusCode).toBe(200);
+ });
+ it('refuses a share beyond the per-address daily bytes with 429 and resets after 24 hours',async()=>{
+  const size=Buffer.byteLength(JSON.stringify(doc));const f=await fixture({shareBytesPerDayPerIp:2*size});const headers={authorization:'Bearer device'};
+  for(let i=0;i<2;i++)expect((await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc})).statusCode).toBe(200);
+  const refused=await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc});expect(refused.statusCode).toBe(429);expect(refused.json()).toEqual({error:'share-quota'});
+  f.advance(86400000);expect((await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc})).statusCode).toBe(200);
+ });
+ it('refuses a share with 507 once the stored shares reach the total ceiling, and accepts again after the purge',async()=>{
+  const size=Buffer.byteLength(JSON.stringify(doc));const f=await fixture({maxSharedBytes:2*size});const headers={authorization:'Bearer device'};
+  for(let i=0;i<2;i++)expect((await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc})).statusCode).toBe(200);
+  const full=await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc});expect(full.statusCode).toBe(507);expect(full.json()).toEqual({error:'quota'});
+  f.advance(30*86400000);await f.store.replays.purgeExpired(1000+30*86400000);
+  expect((await f.app.inject({method:'POST',url:'/replays/share',headers,payload:doc})).statusCode).toBe(200);
  });
  it('returns the unchanged doc publicly until 30 days and returns 404 at expiry',async()=>{
   const f=await fixture();const shared=await f.app.inject({method:'POST',url:'/replays/share',headers:{authorization:'Bearer device'},payload:doc});expect(shared.statusCode).toBe(200);

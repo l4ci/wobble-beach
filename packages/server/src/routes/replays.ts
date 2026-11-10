@@ -4,13 +4,19 @@ import type { AppDeps } from '../app';
 import { clientKey } from '../client-ip';
 import type { AccountProof } from '../account-save-store';
 import { AuthError, authenticate } from '../http/auth';
+import type { Limits } from '../config';
+import { createByteBudget } from '../share-budget';
 
 /** Account replay ids are minted by the client (`newId`: base36); shared ids are server UUIDs. Anything else never reaches SQL (NUL bytes raise Postgres 22021). */
 const ACCOUNT_ID=/^[A-Za-z0-9_-]{1,64}$/;
 const SHARE_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>):void {
+export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:FastifyRequest)=>Promise<string|null>,limits:Limits):void {
   const now=deps.auth?.now??Date.now;
+  // Devices are free, so the per-device hourly count alone does not bound what one address can store.
+  const shareBytes=createByteBudget(now,limits.shareBytesPerDayPerIp);
+  const prune=setInterval(()=>shareBytes.prune(),60*60*1000);prune.unref();
+  app.addHook('onClose',async()=>{clearInterval(prune);});
   const store=deps.store.replays;
   const options={bodyLimit:REPLAY_BODY_BYTES,config:{rateLimit:false as const,surface:'replays' as const}};
   const run=async(req:FastifyRequest,reply:FastifyReply,action:(proof:AccountProof,device:string)=>Promise<unknown>):Promise<unknown>=>{
@@ -27,7 +33,8 @@ export function replaysRoutes(app:FastifyInstance,deps:AppDeps,deviceOf:(req:Fas
     config:{rateLimit:{max:SHARES_PER_HOUR,timeWindow:'1 hour',keyGenerator:async req=>{const device=await deviceOf(req);return device?`device:${device}`:`ip:${clientKey(req.ip)}`;}}},
   },async(req,reply)=>{
     reply.header('Cache-Control','no-store');if(!await deviceOf(req))throw new AuthError(401,'unauthorized');
-    return {shareId:await store.share(req.body,now())} satisfies ShareReply;
+    if(!shareBytes.take(clientKey(req.ip),Buffer.byteLength(JSON.stringify(req.body)??'')))return reply.code(429).send({error:'share-quota'});
+    return {shareId:await store.share(req.body,now(),limits.maxSharedBytes)} satisfies ShareReply;
   });
   app.get<{Params:{shareId:string}}>(ROUTES.replayShared.path,async(req,reply)=>{
     reply.header('Cache-Control','no-store');if(!SHARE_ID.test(req.params.shareId))return reply.code(404).send({error:'not-found'});const row=await store.readShare(req.params.shareId,now());
