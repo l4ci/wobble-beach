@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetMsg } from '../../../src/net/protocol';
-import { connectPeer, type ConnectOptions } from '../../../src/net/webrtc';
+import { connectPeer, fingerprintOf, type ConnectOptions } from '../../../src/net/webrtc';
 import { FakeDataChannel, fakeSignaling, FakePeerConnection, type FakeSignaling } from './fake-webrtc';
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -552,4 +552,30 @@ it('preserves TURN credentials and leaves direct candidates eligible', async () 
     { id: 'local', candidateType: 'relay' }, { id: 'remote', candidateType: 'srflx' }];
   pc.channel!.open(); await flush();
   expect(r.state).toBe('ok'); expect(await r.value!.pairType()).toBe('relay');
+});
+
+describe('the peer fingerprint (issue 710)', () => {
+  it('reads every fingerprint line of a description, normalised and sorted, and null without one', () => {
+    expect(fingerprintOf('v=0\r\na=fingerprint:SHA-256 ab:cd:EF\r\nm=application 9\r\na=fingerprint:sha-256 AB:CD:ef\r\n')).toBe('sha-256 AB:CD:EF');
+    expect(fingerprintOf('a=fingerprint:sha-256 01:02\na=fingerprint:sha-1 FF:00\n')).toBe('sha-1 FF:00,sha-256 01:02');
+    expect(fingerprintOf('v=0\r\nm=application 9\r\n')).toBeNull();
+    expect(fingerprintOf(undefined)).toBeNull();
+  });
+
+  it('uses the given certificate for the connection and exposes the remote fingerprint once open', async () => {
+    const sig = fakeSignaling();
+    const certificate = { expires: 1 } as unknown as RTCCertificate;
+    const r = track(start(sig, { certificate }));
+    sig.emit({ t: 'room', code: 'ABCD' });
+    sig.emit({ t: 'peer-joined' });
+    await flush();
+    const pc = FakePeerConnection.all[0]!;
+    expect(pc.config).toEqual({ iceServers: ICE, certificates: [certificate] });
+    sig.emit({ t: 'signal', data: { kind: 'answer', sdp: 'v=0\r\na=fingerprint:sha-256 0A:0B\r\n' } });
+    await flush();
+    pc.channel!.open();
+    await flush();
+    expect(r.state).toBe('ok');
+    expect(r.value!.remoteFingerprint).toBe('sha-256 0A:0B');
+  });
 });

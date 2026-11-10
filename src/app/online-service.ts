@@ -21,7 +21,7 @@ import { CONNECT_TRANSPORT_REASONS, CONNECT_HANDSHAKE_REASONS, CONNECT_ICE_STATE
   isConnectFailureReport, ROUTES, type ConnectFailureReport } from '../../packages/shared/src/protocol';
 import { bufferHello, type HelloInbox } from '../net/hello-inbox';
 import { connectSignaling, type Signaling } from '../net/signaling';
-import { ConnectError, connectPeer, type PeerLink } from '../net/webrtc';
+import { ConnectError, connectPeer, pageCertificate, type PeerLink } from '../net/webrtc';
 import type { Rng } from '../sim/rng';
 import { defaultSkinRef } from '../config/skin';
 import { countryCode } from '../data/countries';
@@ -88,7 +88,8 @@ export interface OnlineDeps {
   profileChannel?: (channel: Channel) => ProfiledChannel;
   /** Invite achievement: the host's token, the guest's own id for hashing, and the host's record of a link-joined guest. */
   invite?: { token(): string | null; guestId(): string | null; record(hash: string): void };
-  net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer };
+  /** `certificate`: the page's one DTLS certificate (`pageCertificate`); without it every link shows a new fingerprint and no reconnect is accepted. */
+  net?: { connectSignaling: typeof connectSignaling; connectPeer: typeof connectPeer; certificate?: () => Promise<RTCCertificate | null> };
 }
 
 /** Pause between two tries to find the other side again inside the match deadline. */
@@ -115,7 +116,7 @@ export interface OnlineService extends OnlineActions {
 
 /** Wires signaling, WebRTC, handshake and the online mode (`game/online-match.ts`) to the screens' `OnlineActions`. */
 export function createOnlineService(deps: OnlineDeps): OnlineService {
-  const source = deps.net ?? { connectSignaling, connectPeer };
+  const source = deps.net ?? { connectSignaling, connectPeer, certificate: pageCertificate };
   const profiles = new WeakMap<PeerLink, ProfiledChannel>();
   const connectProfiled: typeof connectPeer = options => source.connectPeer(options).then(raw => {
     if (!deps.profileChannel) return raw;
@@ -138,6 +139,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** The listener of the guest's last `ready` on this socket since the link was last up: a rejoining host offers to it at once. */
   let heardReady: number | undefined;
   let relinking = false;
+  /** The DTLS fingerprint of the peer the match began with: a reconnect is accepted only from it, never from whoever took the freed seat. */
+  let pinned: string | null = null;
   /** The current guest attempt came from a room link; set by `join`, cleared by every reset. */
   let viaLink = false;
   /** A quick match is looking for its pair (until the match begins): a failed pairing starts over instead of ending. */
@@ -231,7 +234,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     attempt = null;
     gen++;
     disposeAttemptResources();
-    relinking = false; viaLink = false;
+    relinking = false; viaLink = false; pinned = null;
     ready = null; selfAccepted = false; peerAccepted = false;
     match.conn.reset();
     clearAlternatives();
@@ -299,11 +302,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   /** Resolve credentials before opening signaling or starting connectPeer's timer; late responses cannot revive a cancelled attempt. */
-  function withIce(g: number, start: (servers: readonly IceServer[], source: 'api' | 'fallback') => Promise<PeerLink>): Promise<PeerLink> {
-    if (typeof d.iceServers !== 'function') return start(d.iceServers, 'fallback');
+  function withIce(g: number, start: (servers: readonly IceServer[], source: 'api' | 'fallback', certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
+    const cert = d.net.certificate?.();
+    const go = (servers: readonly IceServer[], source: 'api' | 'fallback'): Promise<PeerLink> => !cert ? start(servers, source, undefined)
+      : cert.then(c => { if (g !== gen) throw new ConnectError('signaling-closed'); return start(servers, source, c ?? undefined); });
+    if (typeof d.iceServers !== 'function') return go(d.iceServers, 'fallback');
     return d.iceServers().then(servers => {
       if (g !== gen) throw new ConnectError('signaling-closed');
-      return start(servers, servers === ICE_SERVERS ? 'fallback' : 'api');
+      return go(servers, servers === ICE_SERVERS ? 'fallback' : 'api');
     });
   }
   /**
@@ -313,7 +319,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
    */
   async function relink(g: number, timeoutMs: number): Promise<PeerLink> {
     const started = d.now();
-    return withIce(g, (iceServers, iceServerSource) => {
+    return withIce(g, (iceServers, iceServerSource, certificate) => {
       const remaining = timeoutMs - (d.now() - started);
       if (g !== gen || remaining <= 0) throw new ConnectError('timeout');
       if (sigState === 'dead') {
@@ -324,7 +330,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       // This attempt owns this socket: a late settle must never touch a later session.
       const mine = sig!;
       return d.net.connectPeer({
-        role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, timeoutMs: remaining, keepSignaling: true,
+        role: c.role!, code: c.code, signaling: mine, iceServers, iceServerSource, certificate, timeoutMs: remaining, keepSignaling: true,
         rejoin: { reuse: sigState === 'member', peerReady: c.role === 'host' ? heardReady : undefined },
       }).finally(() => { if (g !== gen) mine.close(); });
     });
@@ -361,6 +367,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         try {
           const l = await relink(g, deadline - d.now());
           if (g !== gen) { l.close(); return; }
+          // Anyone with the room code may take the freed seat: only the peer the match began with gets the seed and the match.
+          if (pinned === null || l.remoteFingerprint !== pinned) { l.close(); throw new ConnectError('peer-left'); }
           // A suspended tab may not have ticked while the transport promise was pending.
           match.checkDeadlines();
           const currentDeadline = match.reconnectDeadline();
@@ -389,16 +397,17 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     inbox?.clear();
     match.conn.rematchAsked(false);
     searching = false; selfAccepted = false; peerAccepted = false; clearWatchdog(); clearAlternatives();
+    pinned = l.remoteFingerprint;
     match.start({ result, side, channel: l.channel, build: d.build(), now: d.now });
     d.openMatch();
   }
   function connect(role: 'host' | 'guest', code: string | undefined, timeoutMs: number, g: number): Promise<PeerLink> {
     attempt = { gen: g, started: d.now(), role, stage: 'transport', finished: false };
-    return withIce(g, (iceServers, iceServerSource) => {
+    return withIce(g, (iceServers, iceServerSource, certificate) => {
       const signaling = d.net.connectSignaling(d.signalUrl);
       sig = signaling; track(signaling);
       return d.net.connectPeer({
-        role, code, signaling, iceServers, iceServerSource, timeoutMs, keepSignaling: true,
+        role, code, signaling, iceServers, iceServerSource, certificate, timeoutMs, keepSignaling: true,
         onRoom: room => { if (g === gen) { match.conn.roomCode(room); d.changed(); } },
         card: role === 'host' ? { name: own().name, lang: getLang() } : undefined,
       });
@@ -481,11 +490,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     quickTries++;
     match.conn.searching();
     d.changed();
-    withIce(g, (iceServers, iceServerSource) => {
+    withIce(g, (iceServers, iceServerSource, certificate) => {
       const signaling = d.net.connectSignaling(d.signalUrl);
       sig = signaling; track(signaling);
       return d.net.connectPeer({
-        role: 'quick', signaling, iceServers, iceServerSource, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
+        role: 'quick', signaling, iceServers, iceServerSource, certificate, timeoutMs: GUEST_CONNECT_MS, keepSignaling: true,
         quick: {
           build: d.build(), pairedTimeoutMs: GUEST_CONNECT_MS,
           onSeat: (role, code) => {

@@ -565,6 +565,16 @@ test.describe('online duel in the app', () => {
     expect(a.errors).toEqual([]);
   });
 
+  test('710 a dropped link reconnects to the same peer: its page certificate keeps the pinned fingerprint', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    const pages = [a.page, b.page];
+    await b.page.evaluate(() => window.__wbDebug!.online.dropLink());
+    expect(await phase(b.page)).toBe('reconnecting');
+    await driveUntil(pages, async () => (await phase(a.page)) === 'reconnecting');
+    await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'));
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('create, join, see the rules read-only, play 600 ticks to the same checksum', async ({ browser }) => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
     await pair(a, b, turboBo3);

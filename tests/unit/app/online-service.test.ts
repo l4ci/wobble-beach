@@ -14,7 +14,8 @@ import { fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 
 interface Attempt { opts: ConnectOptions; resolve(l: PeerLink): void; reject(e: unknown): void }
 
-function fakeLink() {
+/** `fingerprint`: the remote DTLS fingerprint; the same one stands for the same peer across links. */
+function fakeLink(fingerprint: string | null = 'sha-256 PEER') {
   const cbs: Array<() => void> = [];
   const closeHistory: Array<() => void> = [];
   const channel = handChannel(), listen = channel.onMessage;
@@ -30,6 +31,7 @@ function fakeLink() {
     close: vi.fn(() => { for (const cb of cbs.splice(0)) cb(); }),
     onClose(cb: () => void) { cbs.push(cb); closeHistory.push(cb); return () => {}; },
     pairType: (): Promise<'host'> => Promise.resolve('host'),
+    remoteFingerprint: fingerprint,
     drop() { for (const cb of cbs.splice(0)) cb(); },
     lateClose() { for (const cb of closeHistory) cb(); },
   };
@@ -235,6 +237,84 @@ describe('222 terminal result reconnect', () => {
     expect(late.channel.sent).toEqual([]);
     svc.rematch();
     expect(o.conn.rematch.mine).toBe(false);
+    svc.leave();
+  });
+});
+
+describe('710 a stranger in the freed seat', () => {
+  it.each(['sha-256 STRANGER', null])('a guest refuses a relinked peer with fingerprint %s: no seed, no resume, then the original peer gets back in', async print => {
+    const { app, svc, attempts } = await reconnectingGuest();
+    const o = app.session.online;
+    const stranger = fakeLink(print);
+    attempts[1]!.resolve(stranger);
+    await flush();
+    expect(stranger.close).toHaveBeenCalledTimes(1);
+    expect(stranger.channel.sent).toEqual([]);
+    expect(stranger.subscriptions).toHaveLength(0);
+    stranger.channel.deliver({ t: 'pause-sync', match: o.seed, seq: 0, reason: null, point: false, serial: 0 });
+    expect(o.phase).toBe('reconnecting');
+    expect(o.connectionAlive).toBe(false);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(attempts).toHaveLength(3);
+    const original = fakeLink();
+    attempts[2]!.resolve(original);
+    await flush();
+    expect(original.channel.sent).toContainEqual(expect.objectContaining({ t: 'sync', match: o.seed }));
+    original.channel.deliver({ t: 'pause-sync', match: o.seed, seq: 0, reason: null, point: false, serial: 0 });
+    expect(o.phase).toBe('playing');
+    expect(original.close).not.toHaveBeenCalled();
+    svc.leave();
+  });
+
+  it('a host does not replay its seed or result to a stranger', async () => {
+    const { app, svc, attempts, link } = await terminalHost();
+    const o = app.session.online;
+    link.drop();
+    const stranger = fakeLink('sha-256 STRANGER');
+    attempts[1]!.resolve(stranger);
+    await flush();
+    expect(stranger.close).toHaveBeenCalledTimes(1);
+    expect(stranger.channel.sent).toEqual([]);
+    expect(o.connectionAlive).toBe(false);
+    expect(o.reconnectSince).not.toBeNull();
+    svc.leave();
+  });
+
+  it('without a pinned fingerprint no reconnect is accepted (fail closed)', async () => {
+    const t = setup();
+    t.svc.join('ABCD');
+    t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'guest' });
+    const first = fakeLink(null);
+    t.attempts[0]!.resolve(first);
+    await flush();
+    first.channel.deliver({ t: 'hello', build: 'b', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } }, seed: 5, daytime: 'dusk', seasons: [],  cosmetics: { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null } });
+    await flush();
+    first.channel.deliver({ t: 'start', maxPredictionTicks: 8, delay: 3 });
+    await flush();
+    first.drop();
+    const again = fakeLink(null);
+    t.attempts[1]!.resolve(again);
+    await flush();
+    expect(again.close).toHaveBeenCalledTimes(1);
+    expect(again.channel.sent).toEqual([]);
+    expect(t.app.session.online.phase).toBe('reconnecting');
+    t.svc.leave();
+  });
+
+  it('passes the page certificate to every connection of the session', async () => {
+    const cert = {} as RTCCertificate;
+    const attempts: Attempt[] = [];
+    const app: AppState = createAppState({ rng: seededRng(1), ballStyleCount: 14 });
+    const svc = createOnlineService({
+      app, signalUrl: 'ws://x', iceServers: [], build: () => 'b', now: () => Date.now(), rng: seededRng(2), ballStyleCount: 14, openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {},
+      net: {
+        connectSignaling: () => fakeSignaling(), certificate: () => Promise.resolve(cert),
+        connectPeer: opts => new Promise<PeerLink>((resolve, reject) => { attempts.push({ opts, resolve, reject }); }),
+      },
+    });
+    svc.join('ABCD');
+    await flush();
+    expect(attempts[0]!.opts.certificate).toBe(cert);
     svc.leave();
   });
 });
@@ -751,7 +831,7 @@ describe('two quick-match peers, both must say yes (issue 205 bounce)', () => {
     if (bg.logoBall) {
       for (const [peer, ball] of [[host, 'ball:earth'], [guest, 'ball:swirl']] as const) peer.app.session.profile = { id: ball, name: ball, ball, ballEquipmentVersion: 2, color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'naked', parts: [] }, inventory: ['ball:logo', ball] };
     }
-    const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host') });
+    const peerLink = (end: 0 | 1): PeerLink => ({ channel: link.ends[end], close() {}, onClose: () => () => {}, pairType: () => Promise.resolve('host'), remoteFingerprint: `sha-256 END${end}` });
     /** Time passes in 100 ms steps; the link delivers once per step. */
     const run = async (ms: number) => { for (let t = 0; t < ms; t += 100) { await vi.advanceTimersByTimeAsync(100); link.advance(); } };
     host.svc.quick(); guest.svc.quick();
