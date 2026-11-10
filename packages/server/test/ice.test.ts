@@ -47,15 +47,15 @@ describe('GET /ice', () => {
     } finally { await app.close(); }
   });
 
-  it('limits each IP to 20 requests per minute without looking up anonymous device secrets', async () => {
+  it('limits each IP to 6 requests per minute without looking up anonymous device secrets', async () => {
     const store = memoryStore();
     const lookup = vi.spyOn(store, 'deviceBySecretHash');
     const app = await buildApp({ store, hashSecret: s => s, newSecret: () => 'device-secret', turn });
     try {
       const codes: number[] = [];
-      for (let i = 0; i < 21; i++) codes.push((await app.inject({ method: 'GET', url: '/ice', headers: { authorization: 'Bearer unused-device-secret' } })).statusCode);
-      expect(codes.slice(0, 20)).toEqual(Array(20).fill(200));
-      expect(codes[20]).toBe(429);
+      for (let i = 0; i < 7; i++) codes.push((await app.inject({ method: 'GET', url: '/ice', headers: { authorization: 'Bearer unused-device-secret' } })).statusCode);
+      expect(codes.slice(0, 6)).toEqual(Array(6).fill(200));
+      expect(codes[6]).toBe(429);
       expect((await app.inject({ method: 'GET', url: '/ice', remoteAddress: '192.0.2.2' })).statusCode).toBe(200);
       expect(lookup).not.toHaveBeenCalled();
     } finally { await app.close(); }
