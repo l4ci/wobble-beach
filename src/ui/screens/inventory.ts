@@ -23,6 +23,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
         <div class="inv-cats" id="inv-cats"></div>
         <div class="inv-grid" id="inv-grid"></div>
       </div>
+      <div class="inv-vbar" id="inv-vbar" hidden></div>
       <div class="inv-buybar" id="inv-buybar" hidden><span class="bn" id="inv-buy-name"></span><span class="bp" id="inv-buy-price"></span><button id="inv-buy" class="primary"></button><button id="inv-no" data-i18n="screens.inv.no"></button></div>
     </div>`;
 
@@ -110,6 +111,11 @@ export function colorSwatches(tiles: readonly Tile[], current: ColorName = 'Oran
   });
 }
 
+/** Variants shown in the bottom variant bar (#671). First slice: head-top only; other slots (null) keep their tile swatches until the look is approved. */
+export function variantBarFor(tile: Tile): Swatch[] | null {
+  return tile.slot === 'head-top' && tile.swatches.length > 1 ? tile.swatches : null;
+}
+
 /** Was ein Tipp auf Kachel (oder ihren Punkt) bewirkt. */
 export function tapTarget(t: Tile, s?: Swatch): TapTarget {
   if (t.part === RANDOM_PART && (t.slot === 'ball' || t.slot === 'color')) return { kind: 'random', slot: t.slot };
@@ -138,6 +144,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   let cat: InventoryCategory = 'head-top';   // Screen-lokaler Zustand (D28)
+  let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
   /** Nur Teile werden an der Figur probeweise getragen; Ball und Farbe haben eigene Vorschauen. */
@@ -149,9 +156,20 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `<span class="inv-color" style="background:${COLORS[sw.shown][0]}"></span>${sw.name === RANDOM_PART ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : ''}${sw.state === 'locked' ? '<span class="inv-lock" aria-hidden="true">🔒</span>' : ''}</button>`;
   }
   const swatchCaption = (text: string): string => `<div class="inv-caption" id="inv-caption" aria-hidden="true">${esc(text)}</div>`;
+  const dotColors = (tile: Tile, w: Swatch): { bg: string; edge: string } => ({ bg: w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge: w.tint?.edge ?? '#143f85' });
+  /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */
+  function variantBarHtml(tile: Tile, variants: Swatch[]): string {
+    return `<span class="lbl">${esc(tile.name)}:</span>` + variants.map(w => {
+      const { bg, edge } = dotColors(tile, w);
+      return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${t('screens.common.gold', { n: w.price })}`}"></button>` +
+        (w.owned ? '' : `<small aria-hidden="true">🔒 ${w.price}</small>`) + `</span>`;
+    }).join('');
+  }
   function tileHtml(tile: Tile): string {
+    const barred = variantBarFor(tile) !== null;
     const dots = tile.swatches.map(w => {
-      const bg = w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge = w.tint?.edge ?? '#143f85';
+      const { bg, edge } = dotColors(tile, w);
+      if (barred) return `<span class="inv-dot${w.on ? ' on' : ''}" style="background:${bg};border-color:${edge}"></span>`;
       return `<button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}"></button>`;
     }).join('');
     const thumb = tile.swatches.find(w => w.on)?.id ?? tile.id;
@@ -160,22 +178,22 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const color = isRandom && tile.slot === 'color' ? s.profile?.color : colorOfItem(tile.id);
     const dice = isRandom ? '<span class="inv-dice" aria-hidden="true">🎲</span>' : '';
     const thumbHtml = dice + (color ? `<span class="inv-color" style="background:${COLORS[color][0]}"></span>` : ball ? `<img width="64" height="64" alt="" src="${ballThumb(BALL_STYLES[ball.style])}">` : `<canvas width="64" height="64" data-thumb="${esc(thumb)}"></canvas>`);
-    return `<div class="inv-tile${tile.worn ? ' on' : ''}${tile.owned ? '' : ' locked'}">` +
+    return `<div class="inv-tile${tile.worn ? ' on' : ''}${picked === tile.part && barred ? ' picked' : ''}${tile.owned ? '' : ' locked'}">` +
       `<button class="inv-main" data-part="${esc(tile.part)}"${ball || color ? ` aria-pressed="${tile.worn}"` : ''}>${thumbHtml}` +
       `<b>${esc(tile.name)}</b>${tile.owned ? '' : `<span class="inv-lock">🔒 ${tile.price}</span>`}</button>` +
-      (dots ? `<div class="inv-dots">${dots}</div>` : '') + `</div>`;
+      (dots ? `<div class="inv-dots${barred ? ' hint' : ''}"${barred ? ' aria-hidden="true"' : ''}>${dots}</div>` : '') + `</div>`;
   }
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
   const tileFocus = (button: HTMLElement) => ({ part: button.dataset.part, id: button.dataset.id, none: button.dataset.none });
   function focusTile(target: typeof previewOrigin): void {
     if (!target) return;
-    const button = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button')].find(button =>
+    const button = [...$('inv-grid').querySelectorAll<HTMLButtonElement>('button'), ...$('inv-vbar').querySelectorAll<HTMLButtonElement>('button')].find(button =>
       button.dataset.part === target.part && button.dataset.id === target.id && button.dataset.none === target.none);
     button?.focus({ preventScroll: true });
   }
   function render(): void {
     const active = document.activeElement;
-    const focusedTile = active instanceof HTMLElement && $('inv-grid').contains(active) ? tileFocus(active) : null;
+    const focusedTile = active instanceof HTMLElement && ($('inv-grid').contains(active) || $('inv-vbar').contains(active)) ? tileFocus(active) : null;
     const restoreOrigin = active === $('inv-buy') || active === $('inv-no');
     const gridScroll = $('inv-grid').scrollTop;
     title();
@@ -202,6 +220,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-grid').innerHTML = swatchCaption(swatches.find(w => w.name === selected)?.caption ?? '') + swatches.map(swatchHtml).join('');
     } else $('inv-grid').innerHTML = none + tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
+    const barTile = picked ? tiles.find(x => x.part === picked) : undefined, variants = barTile ? variantBarFor(barTile) : null;
+    $('inv-vbar').hidden = !(barTile && variants);
+    $('inv-vbar').innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
     const pal = paletteFor(ctx.query.blobColor(0)), dpr = Math.min(2, devicePixelRatio || 1);
     for (const cv of $('inv-grid').querySelectorAll<HTMLCanvasElement>('canvas[data-thumb]')) {
@@ -212,14 +233,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+    cat = 'head-top'; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
   }
   $('inv-cats').addEventListener('click', e => {
     const c = (e.target as HTMLElement).closest<HTMLElement>('button[data-cat]'); if (!c) return;
-    dropPreview(); cat = c.dataset.cat as InventoryCategory; render();
+    dropPreview(); picked = null; cat = c.dataset.cat as InventoryCategory; render();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true, cat === 'body' ? 'body' : 'head');
   });
@@ -230,12 +251,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   };
   $('inv-grid').addEventListener('mouseover', showCaption);
   $('inv-grid').addEventListener('focusin', showCaption);
-  $('inv-grid').addEventListener('click', e => {
+  const onPick = (e: Event): void => {
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
     if (b.dataset.none) { dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
     else {
       const skin = previewSkin(p.skin);
       const tile = tilesFor(cat, tileInput(p, skin)).find(t => t.part === b.dataset.part); if (!tile) return;
+      if (!b.dataset.id && variantBarFor(tile)) picked = tile.part;
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
       const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
@@ -249,7 +271,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
     render();
     focusTile(tileFocus(b));
-  });
+  };
+  $('inv-grid').addEventListener('click', onPick);
+  $('inv-vbar').addEventListener('click', onPick);
   $('inv-buy').addEventListener('click', () => {
     const id = preview; if (!id) return;
     const bought = a.buyItem(id); preview = null;

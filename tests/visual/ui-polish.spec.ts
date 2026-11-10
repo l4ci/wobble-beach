@@ -51,8 +51,10 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
 
 test('inventory swatches have separate 44px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-inv1');
-  const dots = page.locator('.inv-dots').filter({ has: page.locator('.inv-sw') }).first();
-  await dots.scrollIntoViewIfNeeded();
+  // Head-top variants live in the bottom variant bar (#671): pick the first part that has hint dots.
+  await page.locator('.inv-tile').filter({ has: page.locator('.inv-dots.hint') }).first().locator('.inv-main').click();
+  const dots = page.locator('#inv-vbar');
+  await expect(dots).toBeVisible();
   const boxes = await dots.locator('.inv-sw').evaluateAll(els => els.map(el => {
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };

@@ -42,7 +42,7 @@
   }
 
   /* Umkleide: Kategorien links (Hochformat: Reihe oben), Drei-Spalten-Raster mit Kacheln */
-  #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;flex:1;min-height:0}
+  #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;flex:1;min-height:0}
   #inv-back{position:fixed;left:16px;top:16px;z-index:3;pointer-events:auto}
   #m-inventory > .shopgold{grid-row:1}
   .inv-body{grid-row:2;display:flex;gap:14px;align-items:stretch;min-height:0;margin:6px 0 10px}
@@ -68,6 +68,17 @@
   .inv-sw{position:relative;flex:none;box-sizing:border-box;width:44px;height:44px;padding:12px;background-clip:content-box!important;border-radius:50%;border:0;cursor:pointer}
   .inv-sw::after{content:"";position:absolute;inset:12px;border:2px solid;border-color:inherit;border-radius:50%;pointer-events:none}
   .inv-sw.dim{opacity:.35}
+  /* Variant bar (#671): tiles show only hint dots; the chosen part's colours sit in a fixed bar above the gold row. */
+  .inv-dots.hint{gap:3px;flex-wrap:nowrap;height:10px;margin-top:1px}
+  .inv-dot{flex:none;box-sizing:border-box;width:9px;height:9px;border-radius:50%;border:1.5px solid}
+  .inv-dot.on{outline:2px solid var(--sun);outline-offset:1px}
+  .inv-tile.picked{border-color:var(--o)}
+  .inv-vbar{grid-row:3;display:flex;align-items:center;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;border-top:3px solid var(--ink);background:#fffbe8;padding:6px 10px 4px}
+  .inv-vbar[hidden]{display:none}
+  .inv-vbar .lbl{font-size:12px;font-weight:700;margin-right:6px;white-space:nowrap}
+  .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
+  .inv-vbar .vsw small{font-size:10px;font-weight:700;color:#6b7390;margin-top:-6px}
+  .inv-vbar .inv-sw:focus-visible{outline:3px solid var(--sun);outline-offset:-4px}
   .inv-sw.on::after{box-shadow:0 0 0 3px var(--sun)}
   /* Colour category (#565): compact swatch grid, name and price only in the caption row. */
   .inv-grid.inv-swatches{grid-template-columns:repeat(auto-fill,44px);justify-content:space-between;gap:4px;align-content:start}
@@ -92,7 +103,7 @@
   }
 
   /* Intrinsic bottom row: a wrapped footer reduces the grid, never covers it. */
-  .inv-buybar{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px 0 max(12px,env(safe-area-inset-bottom));font-weight:700;background:#fff}
+  .inv-buybar{grid-row:5;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px 0 max(12px,env(safe-area-inset-bottom));font-weight:700;background:#fff}
   .inv-buybar[hidden]{display:none}
   .inv-buybar .bn{min-width:0;overflow-wrap:anywhere}
   .inv-buybar .bp{color:#6b7390;font-size:14px}
@@ -114,7 +125,7 @@
     .inv-cat .ic{font-size:22px}
     .inv-grid{min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;align-content:start;box-sizing:border-box;padding:3px 3px 7px}
     .inv-main b{overflow-wrap:anywhere}
-    #m-inventory > .shopgold{grid-row:3;align-self:center;margin:4px 0 8px;flex-wrap:wrap;gap:4px 8px}
+    #m-inventory > .shopgold{grid-row:4;align-self:center;margin:4px 0 8px;flex-wrap:wrap;gap:4px 8px}
     .inv-buybar{padding-top:4px}
     .inv-buybar .bn{font-size:14px}
 
