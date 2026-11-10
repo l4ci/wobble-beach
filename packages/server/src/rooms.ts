@@ -12,6 +12,8 @@ export interface RoomsOptions {
   randomInt?(max: number): number;
   /** Distinct build ids that may wait in the quick-match queue at once. Default 64. */
   quickKeys?: number;
+  /** Listings one owner (the caller's address) may hold in the quick-match queue at once. Default 2. */
+  quickPerOwner?: number;
   /** Called with the members of every room a sweep dropped, whichever call ran it (create, join, quick or the timer), so the caller can close their sockets. */
   onExpire?(members: Member[]): void;
 }
@@ -33,8 +35,9 @@ export interface Rooms {
    * Atomic quick match: joins the listed room that waits for `build` (role guest, the waiting host hears `peer-joined`),
    * else opens a listed room of its own and waits (`waiting`). At most one room per build is listed; a room leaves the
    * list when it fills, empties or expires.
+   * Opening a listing counts against `owner` (`queue-full` beyond `quickPerOwner`); joining one does not. No owner, no cap.
    */
-  quick(member: Member, build: string): QuickResult;
+  quick(member: Member, build: string, owner?: string): QuickResult;
   /** The card of the live code room `code`, or null when it is unknown, expired, a quick-match room or has no card. Never extends the room's life. */
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
@@ -46,18 +49,25 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Build id this room is listed under in the quick queue. */ listed?: string }
+interface Room { card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Build id this room is listed under in the quick queue. */ listed?: string; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 
-export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, onExpire }: RoomsOptions): Rooms {
+export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKeys = 64, quickPerOwner = 2, onExpire }: RoomsOptions): Rooms {
   const rooms = new Map<string, Room>();
   const roomOf = new Map<Member, string>();
   /** Build id -> code of the one listed room waiting for a partner. */
   const queue = new Map<string, string>();
+  /** Owner -> number of listings it holds. */
+  const listings = new Map<string, number>();
   function delist(code: string, room: Room) {
     if (room.listed !== undefined && queue.get(room.listed) === code) queue.delete(room.listed);
     room.listed = undefined;
+    if (room.owner !== undefined) {
+      const left = (listings.get(room.owner) ?? 1) - 1;
+      if (left > 0) listings.set(room.owner, left); else listings.delete(room.owner);
+      room.owner = undefined;
+    }
   }
 
   function newCode(): string | null {
@@ -95,7 +105,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       waiting?.send({ t: 'peer-joined' });
       return { role };
     },
-    quick(member, build) {
+    quick(member, build, owner) {
       if (roomOf.has(member)) return { error: 'bad-request' };
       self.sweep();
       const listed = queue.get(build);
@@ -110,9 +120,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         return { code: listed, role: 'guest', waiting: false };
       }
       if (queue.size >= quickKeys) return { error: 'queue-full' };
+      if (owner !== undefined && (listings.get(owner) ?? 0) >= quickPerOwner) return { error: 'queue-full' };
       const code = newCode();
       if (!code) return { error: 'bad-request' };
-      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build });
+      rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner });
+      if (owner !== undefined) listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(build, code);
       return { code, role: 'host', waiting: true };

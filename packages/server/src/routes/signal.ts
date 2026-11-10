@@ -13,7 +13,7 @@ const SWEEP_EVERY_MS = 10_000;
 export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number }, observe: (kind: 'code' | 'quick') => void = () => {}): Rooms {
   const sockets = new Map<Member, { close(code: number, reason: string): void }>();
   // Every sweep reports here, also the ones a create, join or quick runs: an expired member must not keep an open socket.
-  const rooms = createRooms({ ...clock, quickKeys: limits.signalQuickKeys, onExpire: ms => { for (const m of ms) sockets.get(m)?.close(1000, 'room expired'); } });
+  const rooms = createRooms({ ...clock, quickKeys: limits.signalQuickKeys, quickPerOwner: limits.signalQuickPerIp, onExpire: ms => { for (const m of ms) sockets.get(m)?.close(1000, 'room expired'); } });
   // Budgets for sockets that are already accepted: the connect rate limit below says nothing about what one socket sends.
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
@@ -59,7 +59,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         }
         case 'quick': {
           if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
-          const r = rooms.quick(member, msg.build);
+          const r = rooms.quick(member, msg.build, ipKey);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code }); }
           else member.send({ t: 'joined', code: r.code, role: r.role });

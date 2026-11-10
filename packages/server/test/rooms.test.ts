@@ -206,6 +206,31 @@ describe('rooms: quick match', () => {
     expect(rooms.quick(d, 'one')).toMatchObject({ role: 'guest', waiting: false });
   });
 
+  it('caps the listings of one owner at quickPerOwner; another owner still lists and pairs', () => {
+    let n = 0;
+    const rooms = createRooms({ now: () => 0, idleMs: 1000, quickKeys: 64, quickPerOwner: 2, randomInt: max => (n += 7) % max });
+    const [a, b, c, d, e] = [member(), member(), member(), member(), member()];
+    expect(rooms.quick(a, 'junk-1', '1.1.1.1')).toMatchObject({ waiting: true });
+    expect(rooms.quick(b, 'junk-2', '1.1.1.1')).toMatchObject({ waiting: true });
+    expect(rooms.quick(c, 'junk-3', '1.1.1.1')).toEqual({ error: 'queue-full' });
+    expect(rooms.quick(d, 'real', '2.2.2.2')).toMatchObject({ waiting: true });
+    expect(rooms.quick(e, 'real', '3.3.3.3')).toMatchObject({ role: 'guest', waiting: false });
+  });
+
+  it('frees an owner slot when a listing fills, empties or expires', () => {
+    let n = 0, now = 0;
+    const rooms = createRooms({ now: () => now, idleMs: 1000, quickPerOwner: 1, randomInt: max => (n += 7) % max });
+    const [a, b, c, d] = [member(), member(), member(), member()];
+    rooms.quick(a, 'x', 'ip');
+    expect(rooms.quick(b, 'y', 'ip')).toEqual({ error: 'queue-full' });
+    rooms.quick(c, 'x', 'other');            // fills a's listing
+    expect(rooms.quick(b, 'y', 'ip')).toMatchObject({ waiting: true });
+    rooms.leave(b);                           // empties it
+    expect(rooms.quick(b, 'y', 'ip')).toMatchObject({ waiting: true });
+    now = 5000;                               // expires it
+    expect(rooms.quick(d, 'z', 'ip')).toMatchObject({ waiting: true });
+  });
+
   it('does not seat a member twice', () => {
     const { rooms } = setup();
     const a = member();
