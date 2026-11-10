@@ -159,7 +159,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const dotColors = (tile: Tile, w: Swatch): { bg: string; edge: string } => ({ bg: w.tint?.fill ?? BASE_DOT[tile.part] ?? '#ccc', edge: w.tint?.edge ?? '#143f85' });
   /** Variant bar (#671): one 44px target per colour of the picked part; locked ones carry lock and price. */
   function variantBarHtml(tile: Tile, variants: Swatch[]): string {
-    return `<span class="lbl">${esc(tile.name)}:</span>` + variants.map(w => {
+    return variants.map(w => {
       const { bg, edge } = dotColors(tile, w);
       return `<span class="vsw"><button class="inv-sw${w.on ? ' on' : ''}${w.owned ? '' : ' dim'}" data-part="${esc(tile.part)}" data-id="${esc(w.id)}" style="background:${bg};border-color:${edge}" aria-pressed="${w.on}" aria-label="${esc(tile.name)} ${esc(variantLabel(w.id))}${w.owned ? '' : `, ${t('screens.common.gold', { n: w.price })}`}"></button>` +
         (w.owned ? '' : `<small aria-hidden="true">🔒 ${w.price}</small>`) + `</span>`;
@@ -201,6 +201,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const st = s.stats[p.id], skin = previewSkin(p.skin);
     $('inv-gold').textContent = String(st?.gold ?? 0);
     const bar = $('inv-buybar'); bar.hidden = !preview;
+    // The part name sits in the tile and the price under the bar swatch: the buy bar then only holds the actions (#671).
+    bar.classList.toggle('bare', !!preview && cat === 'head-top' && (() => { const part = itemById(preview!)?.part, tl = part ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === part) : undefined; return !!tl && variantBarFor(tl) !== null; })());
     if (preview && st) {
       const b = shopButton(buyStatus(p, st, preview));
       $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(preview)!.price });

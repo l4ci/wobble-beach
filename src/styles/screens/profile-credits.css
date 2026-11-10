@@ -73,9 +73,16 @@
   .inv-dot{flex:none;box-sizing:border-box;width:9px;height:9px;border-radius:50%;border:1.5px solid}
   .inv-dot.on{outline:2px solid var(--sun);outline-offset:1px}
   .inv-tile.picked{border-color:var(--o)}
-  .inv-vbar{grid-row:3;display:flex;align-items:center;gap:2px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;border-top:3px solid var(--ink);background:#fffbe8;padding:6px 10px 4px}
+  /* Edge to edge: cancel the card padding so the top border spans the full width. */
+  .inv-vbar{grid-row:3;--card-pad:24px;margin-inline:calc(-1 * var(--card-pad));padding:6px var(--card-pad) 4px;display:flex;align-items:center;gap:0;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;border-top:3px solid var(--ink);background:#fffbe8}
   .inv-vbar[hidden]{display:none}
-  .inv-vbar .lbl{font-size:12px;font-weight:700;margin-right:6px;white-space:nowrap}
+  .inv-vbar .inv-sw{width:52px;height:52px;padding:10px}
+  .inv-vbar .inv-sw::after{inset:10px}
+  .inv-buybar.bare .bn,.inv-buybar.bare .bp{display:none}
+  /* Gold balance once, top right with a coin (#671). */
+  #m-inventory > .shopgold{position:fixed;top:16px;right:16px;z-index:3;margin:0;align-items:center;gap:6px;pointer-events:none}
+  #m-inventory > .shopgold span{display:none}
+  #m-inventory > .shopgold::before{content:"🪙";font-size:24px;line-height:1}
   .inv-vbar .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
   .inv-vbar .vsw small{font-size:10px;font-weight:700;color:#6b7390;margin-top:-6px}
   .inv-vbar .inv-sw:focus-visible{outline:3px solid var(--sun);outline-offset:-4px}
@@ -136,6 +143,7 @@
   }
   @media (max-width:400px){
     #menu:has(#m-inventory:not([hidden])) .cardwrap{padding:0 14px}
+    .inv-vbar{--card-pad:14px}
   }
   @media (orientation:portrait) and (max-height:650px){
     #m-inventory .inv-body{margin-top:6px;gap:6px}
