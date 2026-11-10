@@ -2,12 +2,12 @@ import { applyBodyTransform } from '../body-transform';
 import type { SkinPart } from '../types';
 import { fillStroke } from './hat';
 
-/** Fliege am Hals: zwei Flügel um einen Knoten, symmetrisch, x ±12, y −2…8. */
+/** Fliege am Hals: zwei Flügel um einen Knoten, um 4 Einheiten zur Blickseite versetzt, x ±12, y −2…8. */
 export const bowtie: SkinPart = {
   id: 'bowtie',
   anchor: 'neck',
   draw(ctx, f) {
-    ctx.save(); applyBodyTransform(ctx, f);
+    ctx.save(); applyBodyTransform(ctx, f); ctx.translate(f.facing * 4, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 1.2;
     const fill = f.tint?.fill ?? '#d9475f', edge = f.tint?.edge ?? '#8f2a3a';
     for (const s of [1, -1]) {
