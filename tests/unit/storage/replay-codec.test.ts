@@ -46,6 +46,25 @@ describe('replay codec', () => {
       expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow();
     }
   });
+  it('725 accepts a replay at the tick limit and rejects one tick beyond it', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta());
+    const max = codec.MAX_TICKS!;
+    expect(max).toBeGreaterThanOrEqual(3 * 3600 * 60);
+    expect(codec.validateReplayDoc!({ ...doc, length: max, body: `=*${max}` })).toBe(true);
+    const over = { ...doc, length: max + 1, body: `=*${max + 1}` };
+    expect(codec.validateReplayDoc!(over)).toBe(false);
+    expect(() => codec.decodeReplay!(over)).toThrow();
+  });
+  it('725 records a three hour match through the encoder and loads it back', () => {
+    const log = replayLog(), [a, b] = log.frames[2];
+    const ticks = 3 * 3600 * 60 - 1000;
+    const frames = Array.from({ length: ticks }, (_, i) => (i % 97 === 0 ? [b, a] : [a, a]) as [typeof a, typeof a]);
+    const doc = codec.encodeReplay!({ ...log, frames }, replayMeta());
+    expect(doc.length).toBe(ticks);
+    expect(ticks).toBeLessThan(codec.MAX_TICKS!);
+    expect(codec.validateReplayDoc!(JSON.parse(JSON.stringify(doc)))).toBe(true);
+    expect(codec.decodeReplay!(doc).frames.length).toBe(ticks);
+  });
   it('273 round-trips isolated per-side equipment and reads old singleton replays', () => {
     const meta = { ...replayMeta(), ballBySide: ['ball:earth', 'ball:swirl'] as ['ball:earth', 'ball:swirl'] };
     const doc = codec.encodeReplay!(replayLog(), meta);

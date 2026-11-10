@@ -81,8 +81,13 @@ export function validateReplayDoc(v: unknown): v is ReplayDoc {
   return true;
 }
 
-/** Ten minutes at 60 Hz are 36,000 ticks; this bounds decoded memory for stored or remote documents. */
-const MAX_TICKS = 1_000_000;
+/**
+ * Tick budget per replay: 3 hours at 60 Hz (3*3600*60 = 648,000). The rules set no cap on a rally, and deuce is on
+ * by default (margin 2), so a set has no point cap either and no exact longest match exists. A typical match is about
+ * 36,000 ticks and the worst capped rule set about 185,000, so this leaves wide headroom for deuce runs and long
+ * rallies. It is a budget, not a proof. It bounds the decoded memory and the simulation time of a stored or shared replay.
+ */
+export const MAX_TICKS = 648_000;
 const MAX_UNITS = 1 << 24;
 
 /**
