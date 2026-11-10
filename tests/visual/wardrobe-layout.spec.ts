@@ -22,7 +22,7 @@ for (const locale of ['de-DE', 'en-US']) {
           return { rows: new Set(cats.map(c => Math.round(box(c).top))).size,
             count: cats.length, titleOutside: title.right <= card.left || title.bottom <= card.top,
             titleTop: title.top, titleBottom: title.bottom,
-            goldTop: box(document.querySelector('#inv-gold')!).top,
+            goldTop: box(document.querySelector('#inv-gold')!).top, goldRight: box(document.querySelector('#inv-gold')!).right,
             bodyTop: box(document.querySelector('.inv-body')!).top,
             bodyBottom: box(document.querySelector('.inv-body')!).bottom };
         });
@@ -34,8 +34,11 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(layout.titleTop).toBeGreaterThanOrEqual(0);
         expect(layout.titleBottom).toBeLessThan(height);
         await expect(page.locator('#inv-gold')).toHaveText('130');
-        if (mobile) expect(layout.goldTop).toBeGreaterThanOrEqual(layout.bodyBottom);
-        else expect(layout.goldTop).toBeLessThan(layout.bodyTop);
+        // #671: the balance is shown once, top right, in every layout.
+        expect(layout.goldTop).toBeLessThanOrEqual(layout.bodyTop);
+        if (width > height) expect(layout.goldRight).toBeLessThanOrEqual(width * 0.57 + 1); // beside the side panel
+        else expect(layout.goldRight).toBeGreaterThan(width - 40);
+        await expect(page.locator('#inv-gold')).toHaveCount(1);
         await expect(page.getByText(/Saved instantly|Wird sofort gespeichert/)).toHaveCount(0);
         for (const category of await page.locator('.inv-cat').all()) {
           await category.click();
