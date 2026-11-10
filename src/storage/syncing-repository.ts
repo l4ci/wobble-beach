@@ -543,6 +543,8 @@ export class SyncingRepository implements SaveRepository {
     const answered = new Set<DocKey>();
     let adoptedAll = true;
     for (const key of reply.accepted) answered.add(key);
+    // The server refuses these as invalid (version skew): they stay marked locally and blocked, and are no push failure.
+    for (const key of sent.keys()) if (reply.invalid.includes(key)) { answered.add(key); this.outbox.blocked.add(key); }
     // Under the shared lock, after memory took over what other pages wrote during the request: a key another page saved
     // meanwhile has a new stamp, hence a new mark version, and stays marked. An acknowledged tombstone keeps its confirmed
     // 'del' stamp: it is the deletion version a delayed pull is compared to.

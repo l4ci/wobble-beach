@@ -882,6 +882,21 @@ describe('SyncingRepository profiles and stats', () => {
     expect(statuses).toEqual([]);
   });
 
+  it('a key the server reports invalid stays local and blocked without backoff while the others are acknowledged', async () => {
+    const { repo, transport, env, dirty, statuses } = setup();
+    transport.invalidKeys.add('streak:2');
+    await repo.saveStreak(1, { cur: 1, best: 1 });
+    await repo.saveStreak(2, { cur: 1, best: 1 });
+    await env.fire();
+    expect(transport.server.has('streak:1')).toBe(true);
+    expect(dirty()).toEqual(['streak:2']);
+    expect(repo.blockedKeys()).toEqual(['streak:2']);
+    expect(env.timers).toEqual([]);
+    for (let i = 0; i < 4; i++) await repo.flush();
+    expect(statuses).toEqual([]);
+    expect(env.timers).toEqual([]);
+  });
+
   it('keeps the stamp of a tombstone as its deletion version once the server acknowledged it', async () => {
     const { repo, meta, env } = setup();
     await repo.saveStats('p', { ...newProfileStats(), games: 3 });
