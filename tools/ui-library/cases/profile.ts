@@ -90,7 +90,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
       { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
-      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); click('#inv-cats [data-cat="headShape"]'); click(firstLocked); } },
+      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); click('#inv-cats [data-cat="hair"]'); click(firstLocked); } },
       { state: 'purchase-confirm', selector: '#inv-buybar:not([hidden])' },
       { state: 'cancel', selector: '#inv-buybar[hidden]', act: () => click('#inv-no') },
       { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },
@@ -106,9 +106,11 @@ const wardrobe: LibraryCase[] = [
     ...invMeta, id: 'wardrobe-categories', title: 'Wardrobe · every category', description: `One category chip per item slot plus balls. ${NOTE}`,
     states: ['ball', 'color', 'chip-order', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'], obligations: ['Per-category grids with every registry item are not shown here (see registry-items).'],
     expectations: [
-      ...(['ball', 'color', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
+      // Head shapes (bumps, plain) have no chip of their own since they share the Hair choice: a head-shape tile sits in the Hair grid.
+      { state: 'headShape', selector: '#inv-grid .inv-tile .inv-main[data-part="plain"]', act: () => { click('#inv-cats [data-cat="hair"]'); } },
+      ...(['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'] as const).map((slot): StateExpectation => ({ state: slot, selector: `#inv-cats [data-cat="${slot}"]` })),
       // #550: Color and Ball lead the row.
-      { state: 'chip-order', selector: ['color', 'ball', 'headShape', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map((cat, i) => `.inv-cat[data-cat="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
+      { state: 'chip-order', selector: ['color', 'ball', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'].map((cat, i) => `.inv-cat[data-cat="${cat}"]`).reduce((chain, sel, i) => (i ? `${chain} + ${sel}` : `#inv-cats > ${sel}:first-child`), '') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },

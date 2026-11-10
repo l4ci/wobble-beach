@@ -32,14 +32,14 @@ export const stats: LibraryCase[] = [
     ...meta, id: 'stats-achievements', title: 'Stats · achievements tab', description: `Achievement grid with tiers and locked entries, reached by the tab chip. ${NOTE}`,
     states: ['achievements', 'tab-switch'], obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
       { state: 'achievements', selector: '#m-stats .sect[data-sec="ach"]:not([hidden]) #pf-ach .ach', absent: '#m-stats .sect[data-sec="stats"]:not([hidden])' },
-      { state: 'achievements', selector: '#st-tab-ach.on' },
+      { state: 'achievements', selector: '#st-tab-ach[aria-selected=true]' },
       { state: 'tab-switch', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => click('#st-tabs button[data-tab="stats"]') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach'),
   },
   {
     ...meta, id: 'stats-purist', title: 'Stats · Purist', description: `Purist removes the achievements tab and the gold figure; a request for the achievements tab falls back to statistics. ${NOTE}`,
     states: ['no-achievements-tab', 'ach-request-falls-back'], obligations: [], expectations: [
-      { state: 'no-achievements-tab', selector: '#st-tab-ach[style*="display: none"]' },
+      { state: 'no-achievements-tab', selector: '#st-tabs button[data-tab="stats"]', absent: '#st-tab-ach' },
       { state: 'ach-request-falls-back', selector: '#m-stats .sect[data-sec="stats"]:not([hidden]) #pf-stats .stat', absent: '#m-stats .sect[data-sec="ach"]:not([hidden])', act: () => handle!.setTab('ach') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', 'stats', { purist: true }),
   },
