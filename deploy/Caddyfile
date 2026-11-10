@@ -1,3 +1,10 @@
+{
+	# Der Edge-Caddy sitzt davor: seinen X-Forwarded-For behalten (sonst ersetzt Caddy ihn durch die Edge-Adresse und alle /preview-Aufrufe teilen sich ein IP-Budget der API).
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 # Default :80 (Klartext, jeder Host): TLS terminiert der Edge-Caddy des Hosts.
 {$SITE_ADDRESS::80} {
 	root * {$WEB_ROOT:/srv}

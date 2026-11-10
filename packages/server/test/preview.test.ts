@@ -124,13 +124,12 @@ describe('GET /preview', () => {
     const res = await a.inject({ method: 'GET', url: `/preview?room=${code}` });
     expect(meta(res.body, 'og:title')).toBe("You've been challenged on the beach. Scared?");
   });
-});
-
-it('rate-limits /preview per IP with the standard 429, and leaves normal use alone', async () => {
-  const a = await start({ t: 0 }, { previewPerMinutePerIp: 2 });
-  const get = (room: string) => a.inject({ method: 'GET', url: `/preview?room=${room}`, remoteAddress: '10.0.0.1' });
-  expect((await get('ABCD')).statusCode).toBe(200);
-  expect((await get('ABCE')).statusCode).toBe(200);
-  expect((await get('ABCF')).statusCode).toBe(429);
-  expect((await a.inject({ method: 'GET', url: '/preview', remoteAddress: '10.0.0.2' })).statusCode).toBe(200);
+  it('rate-limits /preview per IP with the standard 429, and leaves normal use alone', async () => {
+    const a = await start({ t: 0 }, { previewPerMinutePerIp: 2 });
+    const get = (room: string) => a.inject({ method: 'GET', url: `/preview?room=${room}`, remoteAddress: '10.0.0.1' });
+    expect((await get('ABCD')).statusCode).toBe(200);
+    expect((await get('ABCE')).statusCode).toBe(200);
+    expect((await get('ABCF')).statusCode).toBe(429);
+    expect((await a.inject({ method: 'GET', url: '/preview', remoteAddress: '10.0.0.2' })).statusCode).toBe(200);
+  });
 });
