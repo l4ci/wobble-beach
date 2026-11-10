@@ -87,7 +87,10 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-profile').hidden = next !== 'profile';
     $('ob-loginview').hidden = next !== 'login';
     if (next !== 'login') resetLogin();
+    title();
   }
+  /** The start view carries the logo, so the card title would say the name twice. */
+  function title(): void { if (!el.hidden) $('m-title').textContent = view === 'start' ? '' : 'Wobble Beach'; }
   function resetLogin(): void {
     $('ob-login-form').hidden = false; $('ob-mail').hidden = true;
     $('ob-login-status').textContent = '';
@@ -97,6 +100,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
   language.addEventListener('change', () => { if (isLang(language.value)) ctx.actions.setLanguage(language.value); });
 
   function renderOnboard(): void {
+    title();
     const d = draft || (draft = { name: randomName(Math.random), color: 'Orange', inputs: defaultInputs(ctx), explicitInputs: false, country: 'DE' });
     ($('ob-name') as HTMLInputElement).value = d.name;
     chips($('ob-color'), colorOptions(FREE_COLORS, null).filter((o): o is ChipOption<ColorName> => o.value !== 'random' && FREE_COLORS.includes(o.value)), d.color, v => d.color = v);
@@ -140,7 +144,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     if (!completed) return;
     showView('start');
     const profile = ctx.profileActions.createFromDraft({ ...completed, name: completed.name.trim() });
-    ctx.router.show('m-step1'); ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
+    ctx.router.show('m-step1'); $('m-title').textContent = 'Wobble Beach'; ctx.profileActions.refreshButton(); ctx.screens.mainMenu.render(); replay($('m-step1'));   // Kachel-Sperre aufheben
     toast(t('screens.onboard.toast', { name: profile.name }));
   });
   applyI18n(el);
