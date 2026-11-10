@@ -63,6 +63,7 @@ function onShow(h: Handles, id: ScreenId): void {
   cameraForScreen(S.camera, id);
   h.updateSettingsUiSlot.ref();
   h.menu.syncButton();   // the X names what it does on the screen now visible
+  h.menu.kbRefocus(id);   // Tab/Enter, switch or screen reader: land on the new screen (no-op after pointer input); focus already on it stays
   h.navigation.schedule();
   clearQuickReturn(id);   // nur replay(el, true) direkt nach show setzt die kurze Rückkehr
 }

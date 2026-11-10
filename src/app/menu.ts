@@ -47,8 +47,12 @@ export interface Menu extends MenuKeyboard {
 /** Menü (Start & Pause): Öffnen/Schließen, Esc-Ebene zurück, Tastaturführung, Moduswechsel-Defaults, Chip-Nachlauf. */
 export function createMenu(d: MenuDeps): Menu {
   const { router } = d;
-  const { menuKey, kbRefocus } = createMenuKeyboard(menuEl, router);
+  const { menuKey, kbRefocus, noteInput } = createMenuKeyboard(menuEl, router);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
+  // Input kind decides whether a screen change moves focus (#832). A click without pointer (detail 0) comes from a keyboard, switch or screen reader.
+  document.addEventListener('pointerdown', () => noteInput('pointer'), true);
+  document.addEventListener('keydown', () => noteInput('other'), true);
+  document.addEventListener('click', e => { if (e.detail === 0) noteInput('other'); }, true);
   const tourOpen = (): boolean => !$('tour').classList.contains('hidden');
   function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
@@ -92,5 +96,5 @@ export function createMenu(d: MenuDeps): Menu {
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
     else d.pauseGame();
   });
-  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
+  return { menuKey, kbRefocus, noteInput, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
 }
