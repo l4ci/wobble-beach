@@ -56,7 +56,7 @@ Stand im Code geprüft am HEAD von `w1/713`: `esc()` kodiert `'` weiterhin nicht
 | Kein `iceTransportPolicy: 'relay'` | Direktpfad ist dokumentierte Absicht. Eine Opt-in-Einstellung kostet TURN-Last. Nur bei Nutzerwunsch |
 | `/preview` offenbart Host-Namen | Code ist Bearer-Fähigkeit, ein richtiger Code gibt den Namen ohnehin preis. Nur das Limit zählt (Punkt 12) |
 | Karte nur für den exakten Crawler-Pfad ausliefern | User-Agent ist fälschbar. Praktisch nicht umsetzbar |
-| Gastname im Vorschau-Text (≤ 18 Zeichen) | Escaped, kein Markup. Inhaltsspoofing in dieser Länge hinnehmbar |
+| Hostname im Vorschau-Text (≤ 18 Zeichen) | Escaped, kein Markup. Inhaltsspoofing in dieser Länge hinnehmbar |
 | `signal`-Payloads behalten Zusatzschlüssel | Empfänger-Parser ignoriert sie bereits. Kein Ausnutzungspfad |
 | `rooms.card()` ruft `sweep()` je Anfrage | Durch Ratenlimit und Raumzahl begrenzt, vernachlässigbar |
 | `deviceBySecretHash`-Lookup auch für 429-Anfragen | Kosten gering und durch Limit begrenzt. Nach #700 neu bewerten |
