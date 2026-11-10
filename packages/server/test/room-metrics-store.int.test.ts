@@ -39,3 +39,15 @@ it('224 applies room migration to seeded older schema without changing old queri
   expect((await client.query('SELECT count(*)::int AS n FROM room_metric_events')).rows[0].n).toBe(0);
  }finally{await client.query('SET search_path TO public');await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);client.release();await rm(dir,{recursive:true,force:true});}
 });
+
+it('821 retention deletes run about once an hour, not on every write',async()=>{
+ await pool.query('TRUNCATE room_metric_runs,room_metric_gaps,room_metric_events CASCADE');
+ const store=pgRoomMetricsStore(pool),W=Date.UTC(2026,10,3,12),old=Date.UTC(2026,10,3)-30*86_400_000;
+ const batch=(watermark:number)=>({runId:'prune',startedAt:W,watermark,closed:false,gap:null,events:[]});
+ const oldRows=async()=>(await pool.query('SELECT count(*)::int AS n FROM room_metric_events WHERE id=$1',['old'])).rows[0].n;
+ await store.persist(batch(W));
+ await pool.query("INSERT INTO room_metric_events(id,at,kind) VALUES('old',$1,'code')",[old]);
+ await store.persist(batch(W+1000));expect(await oldRows()).toBe(1);
+ await store.persist(batch(W+3_599_000));expect(await oldRows()).toBe(1);
+ await store.persist(batch(W+3_600_000));expect(await oldRows()).toBe(0);
+});
