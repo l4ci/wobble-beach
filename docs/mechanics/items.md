@@ -58,6 +58,11 @@ Die Bilder zeigen jedes Item einzeln auf einer orangen Figur in Ruhe, mit Blick 
 | bandana | neck | 125 | ![bandana](../item-images/bandana.png) | rot ![bandana:rot](../item-images/bandana%253Arot.png), gelb ![bandana:gelb](../item-images/bandana%253Agelb.png), grün ![bandana:grün](../item-images/bandana%253Agr%25C3%25BCn.png) | 90 |
 | spacesuit | body | 125 | ![spacesuit](../item-images/spacesuit.png) | blau ![spacesuit:blau](../item-images/spacesuit%253Ablau.png), gelb ![spacesuit:gelb](../item-images/spacesuit%253Agelb.png) | 90 |
 | jumpsuit | body | 125 | ![jumpsuit](../item-images/jumpsuit.png) | lila ![jumpsuit:lila](../item-images/jumpsuit%253Alila.png), rot ![jumpsuit:rot](../item-images/jumpsuit%253Arot.png) | 90 |
+| swimring | body | 125 | ![swimring](../item-images/swimring.png) | rot ![swimring:rot](../item-images/swimring%253Arot.png), blau ![swimring:blau](../item-images/swimring%253Ablau.png), grün ![swimring:grün](../item-images/swimring%253Agr%25C3%25BCn.png) | 90 |
+| stripedswimsuit | body | 125 | ![stripedswimsuit](../item-images/stripedswimsuit.png) | blau ![stripedswimsuit:blau](../item-images/stripedswimsuit%253Ablau.png), grün ![stripedswimsuit:grün](../item-images/stripedswimsuit%253Agr%25C3%25BCn.png) | 90 |
+| hawaiishirt | body | 125 | ![hawaiishirt](../item-images/hawaiishirt.png) | rot ![hawaiishirt:rot](../item-images/hawaiishirt%253Arot.png), gelb ![hawaiishirt:gelb](../item-images/hawaiishirt%253Agelb.png), lila ![hawaiishirt:lila](../item-images/hawaiishirt%253Alila.png) | 90 |
+| lifevest | body | 125 | ![lifevest](../item-images/lifevest.png) | gelb ![lifevest:gelb](../item-images/lifevest%253Agelb.png), rot ![lifevest:rot](../item-images/lifevest%253Arot.png) | 90 |
+| herocape | body | 125 | ![herocape](../item-images/herocape.png) | blau ![herocape:blau](../item-images/herocape%253Ablau.png), lila ![herocape:lila](../item-images/herocape%253Alila.png), gelb ![herocape:gelb](../item-images/herocape%253Agelb.png) | 90 |
 
 ## Bälle
 
