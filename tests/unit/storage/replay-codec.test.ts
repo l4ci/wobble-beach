@@ -46,6 +46,15 @@ describe('replay codec', () => {
       expect(() => codec.decodeReplay!(bad as typeof doc)).toThrow();
     }
   });
+  it('725 accepts a replay at the tick limit and rejects one tick beyond it', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta());
+    const max = codec.MAX_TICKS!;
+    expect(max).toBeGreaterThanOrEqual(184_685);
+    expect(codec.validateReplayDoc!({ ...doc, length: max, body: `=*${max}` })).toBe(true);
+    const over = { ...doc, length: max + 1, body: `=*${max + 1}` };
+    expect(codec.validateReplayDoc!(over)).toBe(false);
+    expect(() => codec.decodeReplay!(over)).toThrow();
+  });
   it('273 round-trips isolated per-side equipment and reads old singleton replays', () => {
     const meta = { ...replayMeta(), ballBySide: ['ball:earth', 'ball:swirl'] as ['ball:earth', 'ball:swirl'] };
     const doc = codec.encodeReplay!(replayLog(), meta);
