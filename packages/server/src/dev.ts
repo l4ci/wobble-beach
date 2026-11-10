@@ -2,6 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { buildApp } from './app';
 import { loadLimits, loadPort, loadTurnConfig } from './config';
+import { parseTrustProxy } from './client-ip';
 import { memoryStore } from './memory-store';
 
 const app = await buildApp({
@@ -10,7 +11,7 @@ const app = await buildApp({
   newSecret: () => randomBytes(32).toString('base64url'),
   limits: loadLimits(process.env),
   turn: loadTurnConfig(process.env),
-  trustProxy: process.env.TRUST_PROXY === '1',
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {

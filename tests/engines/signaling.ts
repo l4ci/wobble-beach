@@ -3,6 +3,7 @@ import { test as base } from '@playwright/test';
 import { buildApp } from '../../packages/server/src/app';
 import { loadLimits } from '../../packages/server/src/config';
 import { memoryStore } from '../../packages/server/src/memory-store';
+import { parseTrustProxy } from '../../packages/server/src/client-ip';
 import { playwrightPorts } from '../support/playwright-ports';
 
 /** Resolve at test runtime, after Playwright has assigned the worker and applied CLI overrides. */
@@ -21,7 +22,7 @@ export const test = base.extend<{ signalingServer: void }>({
       hashSecret: secret => createHash('sha256').update(secret).digest('hex'),
       newSecret: () => randomBytes(32).toString('base64url'),
       limits: loadLimits(process.env),
-      trustProxy: process.env.TRUST_PROXY === '1',
+      trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     });
     try {
       await app.listen({ host: '127.0.0.1', port: ports.workerPort(info.parallelIndex) });

@@ -38,7 +38,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://wobble:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}@db:5432/wobble
-      TRUST_PROXY: "1"
+      TRUST_PROXY: "loopback,uniquelocal"
       TURN_URLS: ${TURN_URLS:-}
       TURN_SECRET: ${TURN_SECRET:-}
       # Optional accounts. Without SMTP guests and device backups remain available.

@@ -1,6 +1,7 @@
 import { ROUTES } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
+import { clientKey } from '../client-ip';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthSession, AuthStore } from '../auth-store';
 import type { Mailer } from '../mailer';
@@ -51,16 +52,16 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
   const sessionKeys = (req: FastifyRequest, secret: string): [string,number][] => [
-    ['session-ip:'+hash(req.ip),policy.sessionPerIp],['session:'+hash(secret),policy.sessionPerSession]];
+    ['session-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp],['session:'+hash(secret),policy.sessionPerSession]];
   const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
   const guard: AccountGuard = {
-    allowMail(req,email){limit([['mail-ip:'+hash(req.ip),policy.requestsPerIp],['mail-address:'+hash(email),policy.requestsPerAddress]]);},
-    allowToken(req,token){limit([['confirm-ip:'+hash(req.ip),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
+    allowMail(req,email){limit([['mail-ip:'+hash(clientKey(req.ip)),policy.requestsPerIp],['mail-address:'+hash(email),policy.requestsPerAddress]]);},
+    allowToken(req,token){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     async requireSession(req) {
     const cached=authenticated.get(req); if (cached) return cached;
     const secret=cookieSecret(req);
-    const keys: [string, number][] = secret ? sessionKeys(req,secret) : [['session-ip:'+hash(req.ip),policy.sessionPerIp]];
+    const keys: [string, number][] = secret ? sessionKeys(req,secret) : [['session-ip:'+hash(clientKey(req.ip)),policy.sessionPerIp]];
     limit(keys);
     if (!auth || !secret) return unauthorized(req);
     const mutation=!['GET','HEAD','OPTIONS'].includes(req.method);

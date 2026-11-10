@@ -3,6 +3,7 @@ import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { DEFAULT_LIMITS, SIGNAL_IDLE_MS, type Limits, type TurnConfig } from './config';
+import { clientKey } from './client-ip';
 import { iceRoutes } from './routes/ice';
 import { devicesRoutes } from './routes/devices';
 import { previewRoutes } from './routes/preview';
@@ -31,8 +32,8 @@ export interface AppDeps {
   newSecret(): string;
   limits?: Limits;
   turn?: TurnConfig;
-  /** Trust X-Forwarded-For (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
-  trustProxy?: boolean;
+  /** Proxy addresses or CIDRs whose X-Forwarded-For is believed (set behind Caddy), so the per-IP limit sees the client, not the proxy. */
+  trustProxy?: string[] | false;
   /** Signaling rooms: the clock and the idle lifetime of a room with one member. Tests pass a fake clock. */
   signal?: { now?: () => number; idleMs?: number };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
@@ -77,7 +78,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     global: true,
     max: limits.requestsPerMinute,
     timeWindow: '1 minute',
-    keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${req.ip}`; },
+    keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
   iceRoutes(app, deps.turn ?? { urls: [], secret: '' }, deps.signal?.now ?? Date.now);

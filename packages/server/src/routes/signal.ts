@@ -1,6 +1,7 @@
 import { parseClientMsg, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, type Limits } from '../config';
+import { clientKey } from '../client-ip';
 import { createRooms, type Member, type Rooms } from '../rooms';
 import { createBudget, sendBounded } from '../signal-budget';
 
@@ -26,16 +27,17 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   const timer = setInterval(() => {
     rooms.sweep();
     perIp.prune();
+    joins.prune();
   }, SWEEP_EVERY_MS);
   timer.unref();
   app.addHook('onClose', async () => { clearInterval(timer); });
 
   app.get('/signal', {
     websocket: true,
-    config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${req.ip}` } },
+    config: { rateLimit: { max: limits.signalConnectsPerMinutePerIp, timeWindow: '1 minute', keyGenerator: req => `signal:${clientKey(req.ip)}` } },
   }, (socket, req) => {
     const id = `c${nextConnection++}`;
-    const ipKey = req.ip;
+    const ipKey = clientKey(req.ip);
     const member: Member = { send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
     sockets.set(member, socket);
     const fail = (code: Extract<ServerMsg, { t: 'error' }>['code']) => member.send({ t: 'error', code });
@@ -55,13 +57,13 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
         }
         case 'join': {
-          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
+          if (!joins.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member);
           if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role });
           break;
         }
         case 'quick': {
-          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
+          if (!joins.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           if (!CLIENT_BUILD_ID.test(msg.build)) { fail('bad-request'); break; }
           const r = rooms.quick(member, msg.build, ipKey);
           if ('error' in r) fail(r.error);
@@ -77,7 +79,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
       }
     });
-    socket.on('close', () => { rooms.leave(member); sockets.delete(member); perConnection.release(id); joins.release(id); });
+    socket.on('close', () => { rooms.leave(member); sockets.delete(member); perConnection.release(id); });
   });
   return rooms;
 }

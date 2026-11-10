@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { startReplayPurge } from './replay-store';
 import { buildApp } from './app';
+import { parseTrustProxy } from './client-ip';
 import { loadLimits, loadPort, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate } from './db';
@@ -37,7 +38,7 @@ const app = await buildApp({
   limits: loadLimits(process.env),
   turn,
   accountLimits: loadAccountSaveLimits(process.env),
-  trustProxy: process.env.TRUST_PROXY === '1',
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
 
 await store.replays.purgeExpired(Date.now());
