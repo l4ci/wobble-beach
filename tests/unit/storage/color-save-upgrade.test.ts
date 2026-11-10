@@ -7,7 +7,8 @@ import type { Profile, ProfileStats } from '../../../src/config/types';
 
 const FREE_IDS = ['color:Rot', 'color:Blau', 'color:Grün', 'color:Gelb', 'color:Orange'];
 const NAMES = ['Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß', 'Hellblau', 'Mint', 'Rosa', 'Koralle',
-  'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz'];
+  'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
+  'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf'];
 const legacy = { id: 'p', name: 'Player', ball: 1, inventory: ['bumps', 'cap'] };
 const v1 = { id: 'p', name: 'Player', ballEquipmentVersion: 1, ball: 'ball:swirl', inventory: ['bumps', 'ball:logo', 'cap', 'ball:swirl'] };
 const decode = (p: unknown) => normProfile(p, () => 'new')!;
@@ -62,12 +63,12 @@ describe('474 colour save upgrade', () => {
     expect(once).toMatchObject({ id: 'p', name: 'Player', ball: 'ball:swirl', skin: { id: 'bumps', parts: ['cap'] } });
     expect(Object.keys(once).sort()).toEqual(['ball', 'ballEquipmentVersion', 'color', 'country', 'device', 'id', 'inventory', 'name', 'skin']);
   });
-  it('lists 21 colour items with the tier prices', () => {
+  it('lists 29 colour items with the tier prices', () => {
     const prices = NAMES.map(n => cosmeticById(`color:${n}`));
     expect(prices.every(i => !!i && 'kind' in i && i.kind === 'color')).toBe(true);
     expect(cosmeticById('color:Gold')).toMatchObject({ kind: 'color', color: 'Gold', price: 300 });
     const count = (price: number) => prices.filter(i => i?.price === price).length;
-    expect([count(0), count(75), count(125), count(200), count(300)]).toEqual([5, 6, 7, 2, 1]);
+    expect([count(0), count(75), count(125), count(200), count(300)]).toEqual([5, 9, 12, 2, 1]);
     expect(cosmeticById('color:Pink')?.price).toBe(75);
     expect(cosmeticById('color:Schwarz')?.price).toBe(200);
   });
