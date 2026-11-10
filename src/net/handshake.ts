@@ -156,7 +156,15 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   };
 }
 
-export interface GuestOptions { channel: Channel; build: string; cosmetics: Cosmetics; linkJoin?: { profileId: string } }
+export interface GuestOptions {
+  channel: Channel; build: string; cosmetics: Cosmetics; linkJoin?: { profileId: string };
+  /** Quick match and rematch: the only rules this guest accepts; any other hello is rejected as `invalid`. Code rooms leave it unset. */
+  expectRules?: RuleInputs;
+}
+
+const sameRules = (a: RuleInputs, b: RuleInputs): boolean =>
+  a.mode === b.mode && a.turbo === b.turbo && a.setsMode === b.setsMode
+  && (Object.keys(a.custom) as (keyof RuleInputs['custom'])[]).every(k => Object.is(a.custom[k], b.custom[k]));
 
 export interface HandshakeGuest {
   /** Host rules and cosmetics, available before the match starts. Rejects on a version or shape mismatch. */
@@ -177,6 +185,7 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
     if (msg.t === 'hello' && !accepted) {
       const v = validateHello(msg, o.build);
       if (!v.ok) { o.channel.send({ t: 'reject', reason: v.reason }); fail(v.reason); return; }
+      if (o.expectRules && !sameRules(v.preview.rules, o.expectRules)) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
       accepted = v.preview;
       const link = o.linkJoin && accepted.invite !== undefined ? { id: inviteHash(o.linkJoin.profileId, accepted.invite) } : undefined;
       o.channel.send({ t: 'welcome', cosmetics: cloneCosmetics(own), ...(link ? { linkJoin: link } : {}) });
