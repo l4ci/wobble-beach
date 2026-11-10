@@ -12,11 +12,11 @@ import { activate, DAY, NOW, verifyStorage } from './admin-store-contract';
 it('224 memory accounts count activation, boundaries and current records only',async()=>{
  const auth=memoryAuthStore();
  for(const [key,at] of [['week',NOW-7*DAY],['month',NOW-30*DAY],['older',NOW-30*DAY-1],['future',NOW+1]] as const)await activate(auth,key,at);
- await auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:NOW+1000},NOW);
+ await auth.issue({hash:'pending',email:'pending@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
  expect(await auth.stats(NOW)).toEqual({total:4,new7Days:1,new30Days:2,unknownCreatedAt:0});
  // A second login cannot move the first activation into the recent window.
- await auth.issue({hash:'again',email:'older@example.com',accountId:null,expiresAt:NOW+1000},NOW);
- await auth.redeem('again',{hash:'again-session',csrfHash:'csrf',now:NOW,idleMs:1000,absoluteMs:1000});
+ await auth.issue({hash:'again',email:'older@example.com',accountId:null,expiresAt:NOW+1000,requestHash:'r'},NOW);
+ await auth.redeem('again',{hash:'again-session',csrfHash:'csrf',now:NOW,idleMs:1000,absoluteMs:1000,requestHash:'r'});
  expect((await auth.stats(NOW)).new7Days).toBe(1);
 });
 

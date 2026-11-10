@@ -4,16 +4,18 @@ import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { DEFAULT_LIMITS, type Limits } from '../src/config';
 import { memoryStore } from '../src/memory-store';
 
 let app: FastifyInstance | undefined;
 afterEach(async () => { await app?.close(); app = undefined; });
 
-async function start(clock = { t: 0 }) {
+async function start(clock = { t: 0 }, limits?: Partial<Limits>) {
   app = await buildApp({
     store: memoryStore(),
     hashSecret: s => createHash('sha256').update(s).digest('hex'),
     newSecret: () => 'secret',
+    limits: { ...DEFAULT_LIMITS, ...limits },
     signal: { now: () => clock.t, idleMs: 1000 },
   });
   await app.ready();
@@ -121,5 +123,13 @@ describe('GET /preview', () => {
     clock.t = 5000;
     const res = await a.inject({ method: 'GET', url: `/preview?room=${code}` });
     expect(meta(res.body, 'og:title')).toBe("You've been challenged on the beach. Scared?");
+  });
+  it('rate-limits /preview per IP with the standard 429, and leaves normal use alone', async () => {
+    const a = await start({ t: 0 }, { previewPerMinutePerIp: 2 });
+    const get = (room: string) => a.inject({ method: 'GET', url: `/preview?room=${room}`, remoteAddress: '10.0.0.1' });
+    expect((await get('ABCD')).statusCode).toBe(200);
+    expect((await get('ABCE')).statusCode).toBe(200);
+    expect((await get('ABCF')).statusCode).toBe(429);
+    expect((await a.inject({ method: 'GET', url: '/preview', remoteAddress: '10.0.0.2' })).statusCode).toBe(200);
   });
 });

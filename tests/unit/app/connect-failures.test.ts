@@ -73,7 +73,7 @@ describe('anonymous failure reporting', () => {
   it.each(['closed', 'timeout'] as const)('emits an accepted handshake %s report', async reason => {
     const t = setup(); t.svc.quick(); t.attempts[0].opts.quick!.onSeat('host', 'ABCD');
     let drop = () => {};
-    t.attempts[0].resolve({ channel: handChannel(), pairType: async () => 'host',
+    t.attempts[0].resolve({ channel: handChannel(), pairType: async () => 'host', remoteFingerprint: null,
       onClose: cb => { drop = cb; return () => {}; }, close() {} });
     await flush();
     if (reason === 'closed') drop(); else await vi.advanceTimersByTimeAsync(15_000);
@@ -189,7 +189,7 @@ describe('anonymous failure reporting', () => {
     const t = setup(); t.svc.join('ABCD');
     const channel = handChannel();
     let closeListener = () => {};
-    t.attempts[0].resolve({ channel, pairType: async () => 'host', onClose: cb => { closeListener = cb; return () => {}; }, close: () => closeListener() });
+    t.attempts[0].resolve({ channel, pairType: async () => 'host', remoteFingerprint: null, onClose: cb => { closeListener = cb; return () => {}; }, close: () => closeListener() });
     await flush(); channel.deliver({ t: 'reject', reason }); await flush();
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(emittedReport()).toMatchObject({ reason: `handshake-${reason}`, ice: [], gathering: [], local: [], remote: [] });
@@ -200,7 +200,7 @@ describe('anonymous failure reporting', () => {
   it('excludes successful matches and failed reconnects during a match', async () => {
     const t = setup(); t.svc.join('ABCD');
     const channel = handChannel(); let drop = () => {};
-    t.attempts[0].resolve({ channel, pairType: async () => 'host', onClose: cb => { drop = cb; return () => {}; }, close() {} });
+    t.attempts[0].resolve({ channel, pairType: async () => 'host', remoteFingerprint: null, onClose: cb => { drop = cb; return () => {}; }, close() {} });
     await flush();
     channel.deliver({ t: 'hello', build: '012345abcdef', seed: 5, daytime: 'noon', seasons: [], 
       rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } },

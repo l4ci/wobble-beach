@@ -26,8 +26,8 @@ describe('authenticate', () => {
     const app = await buildApp(deps);
     apps.push(app);
     const deviceId = await store.createDevice(hash('dev'));
-    await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000 }, now);
-    const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000 }))!;
+    await auth.issue({ hash: 'tok', email: 'a@b.de', accountId: null, expiresAt: now + 10000,requestHash:'r' }, now);
+    const account = (await auth.redeem('tok', { hash: hash('sess'), csrfHash: 'c', now, idleMs: 1000, absoluteMs: 2000, requestHash: 'r' }))!;
     return { app, deps, deviceId, accountId: account.accountId, deviceOf: deviceLookup(deps) };
   }
   const refusal = async (p: Promise<unknown>) => (await p.then(() => null, e => e)) as AuthError;
@@ -45,6 +45,15 @@ describe('authenticate', () => {
       expect(e).toBeInstanceOf(AuthError);
       expect([e.status, e.code]).toEqual([401, 'unauthorized']);
     }
+  });
+  it('refuses duplicate wobble_session cookies with 401, whatever their order', async () => {
+    const f = await fixture();
+    for (const cookie of ['wobble_session=sess; wobble_session=evil', 'wobble_session=evil; wobble_session=sess', 'a=b; wobble_session=sess; wobble_session=sess']) {
+      const e = await refusal(authenticate(f.app, req({ authorization: 'Bearer dev', cookie }), f.deps, f.deviceOf));
+      expect([e.status, e.code]).toEqual([401, 'unauthorized']);
+    }
+    const ok = await authenticate(f.app, req({ authorization: 'Bearer dev', cookie: 'other=1; wobble_session=sess' }), f.deps, f.deviceOf);
+    expect(ok.device).toBe(f.deviceId);
   });
   it('refuses an unknown device with 401 even under a live session', async () => {
     const f = await fixture();

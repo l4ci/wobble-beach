@@ -1,4 +1,4 @@
-import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, SCORELESS_ABANDON_MS } from '../config/net';
+import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, PEER_CLOCK_SLACK_MS, SCORELESS_ABANDON_MS } from '../config/net';
 import type { PauseReason, PauseSnapshot, PauseTerminal, PauseWire } from '../net/protocol';
 import type { Side } from '../sim/types';
 
@@ -36,6 +36,12 @@ export function createPauseControl(d: {
   let terminal: PauseTerminal | null = null, pending: PauseTerminal | null = null;
   let accepted: PauseTerminal | null = null;
   let connected = true, restoring = false, resumePending = false;
+  // The guest's own pause time, measured on its own clock: a host snapshot never overwrites it.
+  // `point` may come from the host (its sim runs ahead of a paused guest); a forfeit against the guest needs `ownPoint`.
+  let ownPoint = false;
+  let ownUsed = 0, ownSince: number | null = null;
+  const ownPaused = (): number => ownUsed + (ownSince !== null ? Math.max(0, d.now() - ownSince) : 0);
+  const ownStop = (): void => { ownUsed = ownPaused(); ownSince = null; };
   let snapshotAt = d.now();
   let accounts: PauseSnapshot['accounts'] = [
     { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 }, { reason: null, used: 0, elapsed: 0, held: 0, seq: 0 },
@@ -67,6 +73,7 @@ export function createPauseControl(d: {
   };
   const notify = (): void => d.changed(accounts.map(a => a.reason) as [PauseReason | null, PauseReason | null]);
   const observePoint = (): void => {
+    if (d.hasPoint()) ownPoint = true;
     if (point || !d.hasPoint()) return;
     point = true;
     if (d.side === 0) { rev++; agreed = -1; pending = null; snapshot(); } else d.send({ t: 'pause-point', match: d.match });
@@ -109,6 +116,15 @@ export function createPauseControl(d: {
     a.seq = version; resumePending = accounts.every(p => !p.reason); rev++; pending = null; agreed = -1;
     notify(); snapshot();
   };
+  /** A forfeit against this guest needs its own proof: its pause intent and its own measured pause time. */
+  const supported = (r: PauseTerminal, auto: boolean): boolean => {
+    if (r.reason !== 'forfeit' || r.winner === d.side) return true;
+    // Known limit: a guest that paused before its own sim reached the host's point has no `ownPoint`, so an honest forfeit
+    // is refused and the pause stays open until the guest resumes. A guest cannot tell that from a forged claim.
+    if (!ownPoint || desired === null || ownSince === null) return false;
+    // The automatic end counts one continuous pause; the requested end counts every pause of the match.
+    return auto ? d.now() - ownSince + PEER_CLOCK_SLACK_MS >= PAUSE_ABANDON_MS : ownPaused() + PEER_CLOCK_SLACK_MS >= PAUSE_BUDGET_MS;
+  };
   return {
     get result() { return terminal; },
     get accounts() { return current(); },
@@ -118,11 +134,12 @@ export function createPauseControl(d: {
     get confirmedScoreless() { return connected && !point && accounts.some(a => a.reason) && (d.side === 0 ? agreed === rev : accounts[1].seq === seq); },
     disconnect() {
       if (!connected) { restoring = false; return; }
-      remember(); connected = false; restoring = false; pending = null; agreed = -1;
+      ownStop(); remember(); connected = false; restoring = false; pending = null; agreed = -1;
       for (const a of accounts) { a.used += a.elapsed; a.elapsed = 0; a.held = 0; }
     },
     reconnect() {
       recoveryIntent = { seq, reason: desired };
+      if (desired !== null && ownSince === null) ownSince = d.now();
       unconfirmed.clear();
       restoring = true;
       sync();
@@ -136,6 +153,7 @@ export function createPauseControl(d: {
     change(reason) {
       if (terminal || pending || desired === reason) return;
       observePoint(); desired = reason; seq++;
+      if (reason === null) ownStop(); else if (ownSince === null && connected) ownSince = d.now();
       if (d.side === 1) unconfirmed.set(seq, { t: 'pause-intent', match: d.match, seq, reason, point });
       if (!connected) return;
       if (d.side === 0) apply(0, reason, seq);
@@ -226,6 +244,7 @@ export function createPauseControl(d: {
           const auto = automatic();
           const matchesAuto = auto && auto.reason === msg.result.reason && auto.winner === msg.result.winner;
           if (!matchesAuto && !(msg.result.reason === 'forfeit' && msg.result.winner !== null && eligible(msg.result.winner))) break;
+          if (!supported(msg.result, !!matchesAuto)) break;
           if (pending && (pending.winner !== msg.result.winner || pending.reason !== msg.result.reason)) break;
           pending = msg.result; accepted = msg.result;
           d.send({ t: 'pause-accept', match: d.match, rev });

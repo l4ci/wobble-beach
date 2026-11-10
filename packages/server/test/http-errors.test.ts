@@ -1,5 +1,5 @@
 import Fastify from 'fastify';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AccountSaveError } from '../src/account-save-store';
 import { AuthError, type Surface } from '../src/http/auth';
 import { errorHandler, errorReply } from '../src/http/errors';
@@ -30,6 +30,18 @@ describe('errorReply', () => {
     app.setErrorHandler(errorHandler({ store: memoryStore(), hashSecret: s => s }));
     app.get('/x', async () => { throw new AccountSaveError('conflict'); });
     expect((await app.inject({ url: '/x' })).statusCode).toBe(500);
+  });
+  it('answers an unexpected error with 500 {error:internal} and logs the detail', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = Fastify();
+    app.setErrorHandler(errorHandler({ store: memoryStore(), hashSecret: s => s }));
+    app.get('/x', async () => { throw Object.assign(new Error('invalid byte sequence'), { code: '22021' }); });
+    const res = await app.inject({ url: '/x' });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: 'internal' });
+    expect(res.body).not.toMatch(/22021|invalid byte/);
+    expect(String(log.mock.calls[0][0])).toMatch(/22021.*invalid byte sequence|invalid byte sequence.*22021/);
+    log.mockRestore();
   });
   const expected: Record<Surface, Record<Code, [number, string]>> = {
     device: { conflict: [409, 'conflict'], 'account-linked': [409, 'account-linked'], 'device-unlinked': [409, 'device-unlinked'], unauthorized: [409, 'unauthorized'], 'not-found': [409, 'not-found'], 'invalid-choice': [409, 'invalid-choice'] },

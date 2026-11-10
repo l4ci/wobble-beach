@@ -1,6 +1,6 @@
 export const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 export function esc(t: unknown): string {
-  return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c as '&' | '<' | '>' | '"']));
+  return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c as '&' | '<' | '>' | '"' | "'"]));
 }
 export function replay(el: HTMLElement, returning = false): void {
   el.classList.toggle('fly-quick', returning);

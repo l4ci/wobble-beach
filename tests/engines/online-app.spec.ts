@@ -565,6 +565,16 @@ test.describe('online duel in the app', () => {
     expect(a.errors).toEqual([]);
   });
 
+  test('710 a dropped link reconnects to the same peer: its page certificate keeps the pinned fingerprint', async ({ browser }) => {
+    const [a, b] = await pauseMatch(browser, 'code');
+    const pages = [a.page, b.page];
+    await b.page.evaluate(() => window.__wbDebug!.online.dropLink());
+    expect(await phase(b.page)).toBe('reconnecting');
+    await driveUntil(pages, async () => (await phase(a.page)) === 'reconnecting');
+    await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'));
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('create, join, see the rules read-only, play 600 ticks to the same checksum', async ({ browser }) => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3);
     await pair(a, b, turboBo3);
@@ -853,6 +863,70 @@ test.describe('online duel in the app', () => {
     return [a, b];
   }
   const checksumAt = (page: Page, tick: number) => page.evaluate(t => window.__wbDebug!.online.checksum(t), tick);
+
+  test('712 a peer flooding far-future ticks and syncs leaves the other tab running', async ({ browser }) => {
+    // Taps every data channel the app sends on, and records the long tasks of the page.
+    const tap = async (page: Page): Promise<void> => { await page.addInitScript(() => {
+      const w = window as unknown as { __dc: RTCDataChannel[]; __out: string[]; __long: number[] };
+      w.__dc = []; w.__out = []; w.__long = [];
+      const send = RTCDataChannel.prototype.send;
+      RTCDataChannel.prototype.send = function (this: RTCDataChannel, data: unknown) {
+        if (!w.__dc.includes(this)) w.__dc.push(this);
+        if (typeof data === 'string' && w.__out.length < 200) w.__out.push(data);
+        (send as (this: RTCDataChannel, d: unknown) => void).call(this, data);
+      } as RTCDataChannel['send'];
+      new PerformanceObserver(list => { for (const e of list.getEntries()) w.__long.push(e.duration); }).observe({ type: 'longtask', buffered: true });
+    }); };
+    const a = await openApp(browser, 'Anna', 0, {}, 'dist', tap);
+    const b = await openApp(browser, 'Ben', 3, {}, 'dist', tap);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    for (const p of [a.page, b.page]) await expect.poll(() => ticks(p)).toBeGreaterThan(120);
+
+    // B records long tasks, heap and the buffered bytes of its channel while A floods it for 10 s.
+    await b.page.evaluate(() => {
+      const w = window as unknown as { __dc: RTCDataChannel[]; __long: number[]; __probe: { buffered: number; heap: number[]; timer: number } };
+      w.__long.length = 0;
+      const heap = () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
+      w.__probe = { buffered: 0, heap: [heap()], timer: 0 };
+      w.__probe.timer = window.setInterval(() => {
+        w.__probe.buffered = Math.max(w.__probe.buffered, ...w.__dc.filter(d => d.readyState === 'open').map(d => d.bufferedAmount));
+        w.__probe.heap.push(heap());
+      }, 100);
+    });
+    const ticksBefore = await ticks(b.page);
+    const flood = await a.page.evaluate(() => new Promise<{ inputs: number; syncs: number }>(resolve => {
+      const w = window as unknown as { __dc: RTCDataChannel[]; __out: string[] };
+      const dc = w.__dc.find(d => d.readyState === 'open')!;
+      const msgs = w.__out.map(s => JSON.parse(s) as { t: string; match?: number; frame?: unknown });
+      const match = msgs.find(m => typeof m.match === 'number')!.match;
+      const frame = msgs.find(m => m.t === 'input')!.frame;
+      let tick = 1e9, inputs = 0, syncs = 0;
+      const start = performance.now();
+      const step = () => {
+        if (performance.now() - start >= 10_000) { clearInterval(timer); resolve({ inputs, syncs }); return; }
+        dc.send(JSON.stringify({ t: 'sync', match, next: 0, remoteNext: 0, verified: -1 })); syncs++;
+        // Far-future frames, descending, as fast as the channel takes them.
+        while (dc.bufferedAmount < 1 << 20) { dc.send(JSON.stringify({ t: 'input', tick: tick--, frame })); inputs++; }
+      };
+      const timer = setInterval(step, 20);   // 50 syncs per second
+    }));
+    const probe = await b.page.evaluate(() => {
+      const w = window as unknown as { __long: number[]; __probe: { buffered: number; heap: number[]; timer: number } };
+      clearInterval(w.__probe.timer);
+      return { longTasks: w.__long.length, longestTask: Math.max(0, ...w.__long), maxBuffered: w.__probe.buffered, heapStart: w.__probe.heap[0]!, heapMax: Math.max(...w.__probe.heap) };
+    });
+    const advanced = (await ticks(b.page)) - ticksBefore;
+    await test.info().attach('712-victim', { body: JSON.stringify({ ...flood, ...probe, advanced }, null, 2), contentType: 'application/json' });
+    console.log('712 victim', JSON.stringify({ ...flood, ...probe, advanced }));
+    expect(flood.inputs).toBeGreaterThan(10_000);
+    expect(await phase(b.page)).toBe('playing');
+    expect(advanced).toBeGreaterThan(200);   // B kept running through the flood
+    expect(probe.longestTask).toBeLessThan(500);
+    expect(probe.maxBuffered).toBeLessThan(256 * 1024);   // the syncs did not make B queue its history again and again
+    expect(b.errors).toEqual([]);
+  });
 
   test('settings return to the online pause menu and resume both sides with the same checksum', async ({ browser }) => {
     const [a, b] = await runningMatch(browser);

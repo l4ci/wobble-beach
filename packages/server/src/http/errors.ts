@@ -42,7 +42,13 @@ export function errorHandler(deps: Pick<AppDeps, 'store' | 'hashSecret'>) {
       if (error instanceof AccountSaveError && error.code === 'unauthorized' && surface !== null && CHECKS_REVOKED.has(surface)) await revokedBearerCheck(req, deps);
       out = errorReply(error, surface);
     } catch (e) { out = errorReply(e, surface); if (!out) throw e; } // the revoked-device lookup itself found a deleted or unavailable cloud
-    if (!out) return reply.send(error);
+    if (!out) {
+      // Unknown errors may carry Postgres codes or SQL text: log the detail, tell the client nothing. Fastify's own 4xx (bad JSON, body too large) keep their status.
+      const status = (error as { statusCode?: unknown } | null)?.statusCode;
+      if (typeof status === 'number' && status >= 400 && status < 500) return reply.send(error);
+      console.error(JSON.stringify({ event: 'internal-error', method: req.method, route: req.routeOptions.url, error: error instanceof Error ? { name: error.name, message: error.message, code: (error as { code?: unknown }).code, stack: error.stack } : String(error) }));
+      return reply.code(500).send({ error: 'internal' });
+    }
     if (out.headers) reply.headers(out.headers);
     return reply.code(out.status).send(out.body);
   };

@@ -73,6 +73,17 @@ describe('223 account identity service', () => {
     await service.refresh();
     expect(service.view.status).toBe('signed-out');
   });
+  it('keeps the wrong-browser message across a refresh', async () => {
+    const { service } = setup([reply({ error: 'wrong-browser' }, 401), reply({}, 401)], 'other-browser-link');
+    await service.confirm();
+    await service.refresh();
+    expect(service.view.status).toBe('wrong-browser');
+  });
+  it('tells a link opened in another browser apart from an expired one', async () => {
+    const { service } = setup([reply({ error: 'wrong-browser' }, 401)], 'other-browser-link');
+    await service.confirm();
+    expect(service.view).toMatchObject({ status: 'wrong-browser', pendingConfirmation: false });
+  });
   it.each([false, true])('reports a rejected link independently of a live session (%s), including after refresh', async signedIn => {
     const { service, fetch } = setup([
       reply(signedIn ? identity : {}, signedIn ? 200 : 401),
@@ -143,6 +154,11 @@ describe('223 email link intake and API origin', () => {
     expect(takeAccountToken({ href: 'https://game.test/play?room=ABCD#account-token=a%2Bb&other=x' }, { replaceState })).toBe('a+b');
     expect(replaceState).toHaveBeenCalledWith(null, '', '/play?room=ABCD#other=x');
   });
+  it('reads the masked address the link names and scrubs it with the token', () => {
+    const replaceState = vi.fn();
+    expect(takeAccountLinks({ href: 'https://game.test/#account-token=t&account-hint=p%2A%2A%2A%40example.com&other=x' }, { replaceState })).toEqual({ login: 't', deletion: null, hint: 'p***@example.com' });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/#other=x');
+  });
   it('removes empty tokens and leaves ordinary navigation untouched', () => {
     const replaceState = vi.fn();
     expect(takeAccountToken({ href: 'https://game.test/#account-token=' }, { replaceState })).toBeNull();
@@ -201,7 +217,7 @@ describe('223 deletion link intake', () => {
 describe('223 explicit account deletion', () => {
   it('captures both secret fragments in memory and cleans them in one operation without a network action', () => {
     const replaceState = vi.fn();
-    expect(takeAccountLinks({ href: 'https://game.test/play#account-token=login&account-delete-token=delete&other=x' }, { replaceState })).toEqual({ login: 'login', deletion: 'delete' });
+    expect(takeAccountLinks({ href: 'https://game.test/play#account-token=login&account-delete-token=delete&other=x' }, { replaceState })).toEqual({ login: 'login', deletion: 'delete', hint: null });
     expect(replaceState).toHaveBeenCalledWith(null, '', '/play#other=x');
   });
   it('requests a separate deletion email with session CSRF, and never treats that request as final confirmation', async () => {
@@ -250,7 +266,7 @@ describe('223 explicit account deletion', () => {
 it('URL navigation scrubs both account secrets without erasing owned history state', () => {
   const state = { wbNav: { v: 1, index: 7, identity: 12 } }, replaceState = vi.fn();
   const history = { state, replaceState };
-  expect(takeAccountLinks({ href: 'https://game.test/en/?room=K7QD#account-token=login&account-delete-token=delete' }, history)).toEqual({ login: 'login', deletion: 'delete' });
+  expect(takeAccountLinks({ href: 'https://game.test/en/?room=K7QD#account-token=login&account-delete-token=delete' }, history)).toEqual({ login: 'login', deletion: 'delete', hint: null });
   expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/en/?room=K7QD');
   expect(JSON.stringify(replaceState.mock.calls)).not.toMatch(/login|delete/);
 });

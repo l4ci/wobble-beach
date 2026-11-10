@@ -15,6 +15,20 @@ describe('debug session', () => {
     expect(d.profileChannel).toBeTypeOf('function');
     expect(createDebugSession('?wbdebug=1').stunOnlyIce).toBe(false);
   });
+  it('ignores a remote wbsignal in a release build', () => {
+    const d = createDebugSession('?wbdebug=1&wbsignal=wss://evil.example', false);
+    expect([d.on, d.stunOnlyIce, d.signalUrl]).toEqual([true, false, null]);
+  });
+  it('keeps loopback wbsignal targets in a release build', () => {
+    for (const url of ['ws://localhost:9', 'ws://127.0.0.1:9']) {
+      const d = createDebugSession(`?wbdebug=1&wbsignal=${url}`, false);
+      expect([d.stunOnlyIce, d.signalUrl]).toEqual([true, url]);
+    }
+  });
+  it('accepts any wbsignal in a dev build', () => {
+    const d = createDebugSession('?wbdebug=1&wbsignal=wss://dev.example', true);
+    expect([d.stunOnlyIce, d.signalUrl]).toEqual([true, 'wss://dev.example']);
+  });
   it('attaches late members only to an installed api', () => {
     const entry = vi.fn(), on = createDebugSession('?wbdebug=1'), off = createDebugSession('');
     const target = {} as Window;

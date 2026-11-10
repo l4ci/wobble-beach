@@ -76,12 +76,19 @@ services:
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
     # Fail closed instead of opening a relay with a known/empty shared secret.
     entrypoint: ["/bin/sh", "-ec"]
+    # The secret goes into a config file on a private tmpfs, not into argv (visible in
+    # `ps` and `docker inspect`).
+    tmpfs:
+      - /run/coturn:mode=1777
     command:
       - |
         test -n "$$TURN_SECRET"
         test -n "$$TURN_EXTERNAL_IP"
+        umask 077
+        printf 'static-auth-secret=%s\n' "$$TURN_SECRET" > /run/coturn/secret.conf
+        unset TURN_SECRET
         exec turnserver -n --log-file=stdout --use-auth-secret \
-          --static-auth-secret="$$TURN_SECRET" --realm=wobble-beach.gg \
+          --config-file=/run/coturn/secret.conf --realm=wobble-beach.gg \
           --listening-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_EXTERNAL_IP" \
           --listening-port=3478 --min-port=49160 --max-port=49200 --no-cli --no-tls --fingerprint \
           --no-multicast-peers --no-tcp-relay \

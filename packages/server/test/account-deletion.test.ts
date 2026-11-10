@@ -18,12 +18,13 @@ async function fixture(options:Partial<AccountDeletionDeps>={}){
  const links:{email:string;link:string;purpose?:string}[]=[];const store=memoryStore();const auth=memoryAuthStore();
  const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(email,link,purpose){links.push({email,link,purpose});}}}};
  const app=await buildApp(deps);
- const request=async(email='p@example.com')=>app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email}});
- const confirm=async(token:string,cookie?:string)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',...(cookie?{cookie}:{})},payload:{token}});
- const login=async(email='p@example.com')=>{await request(email);const r=await confirm(links.at(-1)!.link.split('=')[1]);return {cookie:String(r.headers['set-cookie']).split(';')[0],csrf:r.json().csrfToken,accountId:r.json().accountId};};
+ let requested=''; // this browser's login-request cookie
+ const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0];return r;};
+ const confirm=async(token:string,cookie?:string,bind=requested)=>app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:[bind,cookie].filter(Boolean).join('; ')},payload:{token}});
+ const login=async(email='p@example.com')=>{await request(email);const r=await confirm(links.at(-1)!.link.split('=')[1].split('&')[0]);return {cookie:String(r.headers['set-cookie']).split(';')[0],csrf:r.json().csrfToken,accountId:r.json().accountId};};
  const a=await login();const headers={origin,cookie:a.cookie,'x-csrf-token':a.csrf,authorization:'Bearer device-one'};
  const device=await store.createDevice(hash('device-one'));
- const link=async(h=headers)=>{const r=await app.inject({method:'POST',url:'/account/delete-link',headers:h,payload:{}});return {response:r,token:links.at(-1)!.link.split('=')[1]};};
+ const link=async(h=headers)=>{const r=await app.inject({method:'POST',url:'/account/delete-link',headers:h,payload:{}});return {response:r,token:links.at(-1)!.link.split('=')[1].split('&')[0]};};
  const remove=async(token:string,h=headers)=>app.inject({method:'POST',url:'/account/delete',headers:h,payload:{token,confirm:true}});
  const close=async()=>{await app.close();await rm(dir,{recursive:true,force:true});};
  return {app,deps,store,auth,links,device,headers,path,dir,a,request,confirm,login,link,remove,close,advance:(n:number)=>{now+=n;}};
@@ -46,7 +47,7 @@ describe('223 deletion revokes all cloud copies',()=>{
    const second=await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
    await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));
-   await f.request();const unused=f.links.at(-1)!.link.split('=')[1];const extra=await f.link();const d=await f.link();
+   await f.request();const unused=f.links.at(-1)!.link.split('=')[1].split('&')[0];const extra=await f.link();const d=await f.link();
    expect((await f.remove(d.token)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);
    for(const authorization of ['Bearer device-one','Bearer device-two'])for(const [method,url,payload]of [['GET','/v3/sync',undefined],['POST','/v3/sync',{docs:collection(4)}],['GET','/v3/account/saves',undefined],['POST','/devices',undefined],['POST','/account/delete',{token:d.token,confirm:true}]] as const){
     const r=await f.app.inject({method,url,headers:{...f.headers,authorization},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});
@@ -74,8 +75,9 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('invalidates multiple links issued before account creation, including after journal replay',async()=>{
   const f=await fixture();try{
-   await f.request('new@example.com');const first=f.links.at(-1)!.link.split('=')[1];await f.request('new@example.com');const unused=f.links.at(-1)!.link.split('=')[1];
-   const login=await f.confirm(first);const h={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};const d=await f.link(h);expect((await f.remove(d.token,h)).statusCode).toBe(204);
+   const r1=await f.request('new@example.com');const bind1=String(r1.headers['set-cookie']).split(';')[0];const first=f.links.at(-1)!.link.split('=')[1].split('&')[0];await f.request('new@example.com');const unused=f.links.at(-1)!.link.split('=')[1].split('&')[0];
+   // Each request re-binds the browser; the first link needs its own binding cookie.
+   const login=await f.confirm(first,undefined,bind1);const h={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken};const d=await f.link(h);expect((await f.remove(d.token,h)).statusCode).toBe(204);
    expect((await f.confirm(unused)).statusCode).toBe(401);expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await f.confirm(unused)).statusCode).toBe(401);
   }finally{await f.close();}
  });

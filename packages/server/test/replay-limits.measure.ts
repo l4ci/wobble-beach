@@ -6,7 +6,7 @@ const {memoryStore}=await import(root+'/packages/server/src/memory-store.ts');
 const {memoryAuthStore}=await import(root+'/packages/server/src/auth-store.ts');
 const {loadAuthPolicy}=await import(root+'/packages/server/src/auth-config.ts');
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');let now=1000,token='';
-const store=memoryStore(()=>now);const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:memoryAuthStore(),now:()=>now,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email:string,link:string){token=link.split('=')[1];}}}});
+const store=memoryStore(()=>now);const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:memoryAuthStore(),now:()=>now,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email:string,link:string){token=link.split('=')[1].split('&')[0];}}}});
 const origin='https://wobble-beach.gg';await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'measure@example.com'}});
 const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}});
 await store.createDevice(hash('device'));const headers={origin,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken,authorization:'Bearer device'};

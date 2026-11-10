@@ -44,7 +44,7 @@ async function accountServer() {
   const links: string[] = [], store = memoryStore(), authStore = memoryAuthStore();
   const policy = loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '50', AUTH_REQUESTS_PER_IP: '100', AUTH_CONFIRM_PER_IP: '100', AUTH_SESSION_PER_SESSION: '1000', AUTH_SESSION_PER_IP: '1000' });
   const app = await buildApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), deletion: { journalPath },
-    auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1])); } } } });
+    auth: { store: authStore, policy, now: Date.now, mailer: { async sendLogin(_email, link) { links.push(decodeURIComponent(link.split('=')[1].split('&')[0])); } } } });
   apps.push(app);
   const f = via(app);
   const account = (extra: Partial<Parameters<typeof createAccountService>[0]> = {}) => createAccountService({ origin: '', fetch: f, deviceToken: () => 'device-secret', changed() {}, ...extra });
@@ -160,17 +160,22 @@ describe('client reply guards against the real app', () => {
     await s.store.createDevice(hash('device-secret'));
     const cloud = new ReplayCloud({ origin: '', fetch: s.f, deviceToken: () => 'device-secret' });
     cloud.connect({ accountId: service.view.session!.accountId, csrfToken: service.view.session!.csrfToken });
-    const doc = { id: 'a/b', rules: { mode: 'bot' }, names: ['A', 'B'], score: [2, 0] } as never;
+    const doc = { id: 'a2b', rules: { mode: 'bot' }, names: ['A', 'B'], score: [2, 0] } as never;
     await cloud.upload(doc);
-    expect((await cloud.list()).map(r => r.id)).toEqual(['a/b']); // accountReplays, accountReplayPut
-    expect(await cloud.load('a/b')).toMatchObject({ id: 'a/b' }); // accountReplayRead
+    expect((await cloud.list()).map(r => r.id)).toEqual(['a2b']); // accountReplays, accountReplayPut
+    expect(await cloud.load('a2b')).toMatchObject({ id: 'a2b' }); // accountReplayRead
     const shareId = await cloud.share(doc); // replayShare
-    expect(await cloud.loadShared(shareId)).toMatchObject({ id: 'a/b' }); // replayShared
-    await cloud.remove('a/b'); // accountReplayDelete: bodyless, so no JSON content type
+    expect(await cloud.loadShared(shareId)).toMatchObject({ id: 'a2b' }); // replayShared
+    await cloud.remove('a2b'); // accountReplayDelete: bodyless, so no JSON content type
     expect(await cloud.list()).toEqual([]);
   });
   it('fills path parameters URL-encoded', () => {
     expect(routePath(ROUTES.accountReplayRead.path, { id: 'a/b' })).toBe('/account/replays/a%2Fb');
     expect(routePath(ROUTES.accountSession.path)).toBe('/account');
+  });
+  it('rejects dot segments as path parameters', () => {
+    expect(() => routePath(ROUTES.accountReplayRead.path, { id: '.' })).toThrow();
+    expect(() => routePath(ROUTES.replayShared.path, { shareId: '..' })).toThrow();
+    expect(routePath(ROUTES.accountReplayRead.path, { id: '..a' })).toBe('/account/replays/..a');
   });
 });

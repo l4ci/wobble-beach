@@ -41,9 +41,13 @@ export const ROUTES = {
   connectFailure: { method: 'POST', path: '/connect-failures', req: isConnectFailureReport },
 } as const;
 
-/** A route path with its `:name` parameters filled in (URL-encoded). */
+/** A route path with its `:name` parameters filled in (URL-encoded). Throws for `.` and `..`, which encoding leaves as dot segments. */
 export const routePath = (path: string, params: Record<string, string> = {}): string =>
-  path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ''));
+  path.replace(/:(\w+)/g, (_, name: string) => {
+    const value = params[name] ?? '';
+    if (value === '.' || value === '..') throw new Error(`routePath: parameter "${name}" must not be a dot segment`);
+    return encodeURIComponent(value);
+  });
 
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.replayShare.path,

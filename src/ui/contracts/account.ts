@@ -4,8 +4,10 @@ export interface AccountView {
   readonly enabled: boolean;
   readonly session: AccountSession | null;
   readonly pendingConfirmation: boolean;
+  /** Masked address a received sign-in link names; absent when the link carries none. */
+  readonly pendingAccount?: string;
   readonly busy: boolean;
-  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
+  readonly status: 'idle' | 'signed-out' | 'sent' | 'error' | 'invalid-link' | 'wrong-browser' | 'unavailable' | 'rate-limited' | 'cloud-deleted';
   readonly pendingDeletion?: boolean;
   readonly deletionStatus?: 'idle' | 'sent' | 'error' | 'unavailable' | 'rate-limited' | 'deleted';
 }

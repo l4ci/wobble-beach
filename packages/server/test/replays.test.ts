@@ -10,10 +10,10 @@ const closers:(()=>Promise<void>)[]=[];
 afterEach(async()=>{for(const close of closers.splice(0))await close();});
 async function fixture(){
  let now=1000;let token='';const store=memoryStore(()=>now);const auth=memoryAuthStore();
- const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});
+ const app=await buildApp({store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:auth,now:()=>now,policy:loadAuthPolicy({AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
  closers.push(()=>app.close());
- await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'replay@example.com'}});
- const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}});
+ const requested=await app.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'replay@example.com'}});
+ const login=await app.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(requested.headers['set-cookie']).split(';')[0]},payload:{token}});
  await store.createDevice(hash('device'));
  const headers={origin,cookie:String(login.headers['set-cookie']).split(';')[0],'x-csrf-token':login.json().csrfToken,authorization:'Bearer device'};
  return {app,store,auth,headers,advance:(ms:number)=>{now+=ms;}};
@@ -31,6 +31,17 @@ describe('378 replay routes',()=>{
    for(const headers of [{...f.headers,'x-csrf-token':''},{...f.headers,origin:'https://evil.example'}])expect((await f.app.inject({method,url,headers,...(method==='PUT'?{payload:doc}:{})})).statusCode).toBe(403);
   }
   expect((await f.app.inject({method:'POST',url:'/replays/share',payload:doc})).statusCode).toBe(401);
+ });
+ it('rejects non-UUID share ids and unsafe account ids before the store',async()=>{
+  const f=await fixture();
+  for(const id of ['x','not-a-uuid','%00','a%00b','00000000-0000-0000-0000-00000000000g'])expect((await f.app.inject({url:`/replays/${id}`})).statusCode,id).toBe(404);
+  const ok=await f.app.inject({method:'POST',url:'/replays/share',headers:f.headers,payload:doc});
+  expect((await f.app.inject({url:`/replays/${ok.json().shareId}`})).statusCode).toBe(200);
+  for(const id of ['a%00b','a.b','a%20b','x'.repeat(65)])for(const method of ['GET','PUT','DELETE'] as const){
+   const res=await f.app.inject({method,url:`/account/replays/${id}`,headers:f.headers,...(method==='PUT'?{payload:doc}:{})});
+   expect(res.statusCode,`${method} ${id}`).toBe(400);expect(res.json()).toEqual({error:'invalid-id'});
+  }
+  expect((await f.app.inject({method:'PUT',url:'/account/replays/k3j9x0ab',headers:f.headers,payload:doc})).statusCode).toBe(204);
  });
  it('keeps the latest 20 after 21 puts, preserves creation time on overwrite and scopes deletion',async()=>{
   const f=await fixture();
@@ -81,10 +92,10 @@ it('reads an account replay body only for its owner with session and device auth
   expect((await f.app.inject({url:'/account/replays/owned',headers})).statusCode).toBe(401);
  }
  let token='';
- const otherApp=await buildApp({store:f.store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:f.auth,now:()=>1000,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1];}}}});
+ const otherApp=await buildApp({store:f.store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),auth:{store:f.auth,now:()=>1000,policy:loadAuthPolicy({}),mailer:{async sendLogin(_email,link){token=link.split('=')[1].split('&')[0];}}}});
  closers.push(()=>otherApp.close());
- await otherApp.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'other@example.com'}});
- const login=await otherApp.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1'},payload:{token}});
+ const requested=await otherApp.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'other@example.com'}});
+ const login=await otherApp.inject({method:'POST',url:'/account/confirm',headers:{origin,'x-wobble-confirm':'1',cookie:String(requested.headers['set-cookie']).split(';')[0]},payload:{token}});
  const headers={...f.headers,cookie:String(login.headers['set-cookie']).split(';')[0]};
  expect((await otherApp.inject({url:'/account/replays/owned',headers})).statusCode).toBe(404);
 });

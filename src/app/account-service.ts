@@ -3,14 +3,14 @@ import type { AccountSession, AccountView, AccountActions } from '../ui/contract
 import { requestDeadline } from './request-deadline';
 
 /** Capture once, before any request. The secret stays in memory until an explicit confirmation. */
-export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): { login: string | null; deletion: string | null } {
+export function takeAccountLinks(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): { login: string | null; deletion: string | null; hint: string | null } {
   const url = new URL(page.href), hash = new URLSearchParams(url.hash.slice(1));
-  const login = hash.get('account-token') || null, deletion = hash.get('account-delete-token') || null;
+  const login = hash.get('account-token') || null, deletion = hash.get('account-delete-token') || null, hint = hash.get('account-hint') || null;
   if (hash.has('account-token') || hash.has('account-delete-token')) {
-    hash.delete('account-token'); hash.delete('account-delete-token'); url.hash = hash.toString();
+    hash.delete('account-token'); hash.delete('account-delete-token'); hash.delete('account-hint'); url.hash = hash.toString();
     history.replaceState(history.state ?? null, '', `${url.pathname}${url.search}${url.hash}`);
   }
-  return { login, deletion };
+  return { login, deletion, hint };
 }
 /** Public replay links are consumed tokens, independent of screen routes and account grants. */
 export function takeReplayLink(page: Pick<Location, 'href'>, history: Pick<History, 'replaceState'> & Partial<Pick<History, 'state'>>): string | null {
@@ -52,7 +52,7 @@ interface AccountDeps {
 export interface AccountService extends AccountActions {
   readonly view: AccountView;
   /** Called by URL intake only; receiving a link never confirms it. */
-  receiveToken(token: string): void;
+  receiveToken(token: string, account?: string | null): void;
   discardToken(): void;
   receiveDeletionToken(token: string): void;
   requestDeletion(): Promise<void>;
@@ -69,7 +69,7 @@ function sessionOf(value: unknown): AccountSession {
 
 /** Identity only: this service has no repository or device-token dependency. */
 export function createAccountService(d: AccountDeps): AccountService {
-  let token = d.deletionToken ? null : d.token ?? null, deletionToken = d.deletionToken ?? null;
+  let token = d.deletionToken ? null : d.token ?? null, pendingAccount: string | undefined, deletionToken = d.deletionToken ?? null;
   let deletionStatus: NonNullable<AccountView['deletionStatus']> = 'idle';
   let session: AccountSession | null = null;
   let status: AccountView['status'] = d.origin === null ? 'unavailable' : d.wasSignedOut?.() ? 'signed-out' : 'idle';
@@ -78,7 +78,7 @@ export function createAccountService(d: AccountDeps): AccountService {
   const view: AccountView = {
     get enabled() { return d.origin !== null; }, get session() { return session; },
     get pendingDeletion() { return !!deletionToken; }, get deletionStatus() { return deletionStatus; },
-    get pendingConfirmation() { return !!token; }, get status() { return status; }, get busy() { return busy; },
+    get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
   };
   async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy || d.origin === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
@@ -86,7 +86,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const confirmingToken = token, deletingToken = deletionToken;
     const wasSignedIn = !!session || status === 'signed-out' || !!d.wasSignedOut?.();
     const deleting = kind === 'delete-link' || kind === 'delete';
-    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'signed-out')) status = 'idle'; d.changed();
+    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
@@ -102,7 +102,7 @@ export function createAccountService(d: AccountDeps): AccountService {
           method: route.method, credentials: 'same-origin', cache: 'no-store', signal,
           headers, ...(kind === 'login' ? { body: JSON.stringify({ email }) } : kind === 'confirm' ? { body: JSON.stringify({ token: confirmingToken }) } : kind === 'delete' ? { body: JSON.stringify({ token: deletingToken, confirm: true }) } : kind === 'delete-link' ? { body: '{}' } : {}),
         });
-        const data: unknown = res.ok && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json() : null;
+        const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? await res.json().catch(() => null) : null;
         return { res, data };
       }, d.timeoutMs ?? 15_000);
       if (res.status === 410) {
@@ -112,14 +112,15 @@ export function createAccountService(d: AccountDeps): AccountService {
       }
       else if (res.status === 401 && kind === 'confirm') {
         // The grant was rejected, not the existing cookie. A newer link may have arrived meanwhile.
-        if (token === confirmingToken) { token = null; status = 'invalid-link'; }
+        // `wrong-browser`: the link is valid but was requested in another browser; a retry here cannot help.
+        if (token === confirmingToken) { token = null; status = (data as { error?: unknown } | null)?.error === 'wrong-browser' ? 'wrong-browser' : 'invalid-link'; }
       }
       else if (res.status === 401) {
         session = null;
         const signedOut = kind === 'refresh' || kind === 'logout';
         if (signedOut) await d.onSignedOut?.();
         if (deleting) deletionStatus = 'error';
-        else if (status !== 'invalid-link') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
+        else if (status !== 'invalid-link' && status !== 'wrong-browser') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
       }
       else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
@@ -129,7 +130,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
-      } else { session = sessionOf(data); if (status !== 'invalid-link' || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
+      } else { session = sessionOf(data); if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
     finally { busy = false; d.changed(); }
   }
@@ -144,8 +145,8 @@ export function createAccountService(d: AccountDeps): AccountService {
     if (busy || deletionToken || (deletionStatus !== 'error' && deletionStatus !== 'unavailable' && deletionStatus !== 'rate-limited')) return;
     deletionStatus = 'idle'; d.changed();
   }
-  return { view, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next) {
+  return { view, dismissDeletion, requestDeletion: () => launch('delete-link'), confirmDeletion: () => launch('delete'), receiveDeletionToken(next) { if (!next || d.origin === null) return; deletionToken = next; token = null; deletionStatus = 'idle'; d.changed(); }, discardToken() { token = null; deletionToken = null; d.changed(); }, receiveToken(next, account) {
     if (!next || d.origin === null) return;
-    token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
+    pendingAccount = account || undefined; token = next; deletionToken = null; deletionStatus = 'idle'; status = 'idle'; d.changed();
   }, refresh: () => active ?? launch('refresh'), requestLink: email => launch('login', email.trim()), confirm: () => launch('confirm'), logout: () => launch('logout') };
 }

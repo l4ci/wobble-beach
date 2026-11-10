@@ -5,7 +5,7 @@ import { clientKey } from '../client-ip';
 import { loadAuthPolicy, type AuthPolicy } from '../auth-config';
 import type { AuthSession, AuthStore } from '../auth-store';
 import type { Mailer } from '../mailer';
-import { AuthError, SESSION_COOKIE as COOKIE, cookieSecret, revokedBearerCheck } from '../http/auth';
+import { AuthError, SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret, revokedBearerCheck } from '../http/auth';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer; now?: () => number }
 export interface AccountGuard {
   /** The live session of a request; throws `AuthError` (rate limit, origin, CSRF, no or unknown session). */
@@ -18,19 +18,36 @@ declare module 'fastify' { interface FastifyInstance { accountGuard: AccountGuar
 export class AuthBudgets {
   private readonly buckets = new Map<string, { until: number; count: number }>();
   constructor(private readonly capacity: number) {}
-  take(keys: [string, number][], now: number): boolean {
-    for (const [key,b] of this.buckets) if (b.until <= now) this.buckets.delete(key);
+  /** Buckets in creation order, one FIFO per window length: within a FIFO the head always expires first. */
+  private readonly queues = new Map<number, { keys: string[]; head: number }>();
+  /** Each key is `[key, max, windowMs]`; the window defaults to one minute. A key must always use the same window. */
+  take(keys: [string, number, number?][], now: number): boolean {
+    for (const q of this.queues.values()) {
+      while (q.head < q.keys.length) {
+        const key = q.keys[q.head], b = this.buckets.get(key);
+        if (b && b.until > now) break;
+        this.buckets.delete(key); q.head++;
+      }
+      if (q.head > 1024 && q.head * 2 > q.keys.length) { q.keys.splice(0, q.head); q.head = 0; }
+    }
+    // Refuse before any insert or increment when a bucket of this call is already at its limit.
+    for (const [key,max] of keys) if ((this.buckets.get(key)?.count ?? 0) + 1 > max) return false;
     const missing = keys.filter(([k]) => !this.buckets.has(k)).length;
     if (this.buckets.size + missing > this.capacity) return false;
-    let allowed = true;
-    for (const [key,max] of keys) {
-      const b = this.buckets.get(key) ?? { until: now+60000, count: 0 };
-      b.count++; this.buckets.set(key,b); if (b.count>max) allowed=false;
+    for (const [key,,windowMs = 60000] of keys) {
+      const b = this.buckets.get(key);
+      if (b) { b.count++; continue; }
+      this.buckets.set(key,{ until: now+windowMs, count: 1 });
+      let q = this.queues.get(windowMs); if (!q) this.queues.set(windowMs, q = { keys: [], head: 0 });
+      q.keys.push(key);
     }
-    return allowed;
+    return true;
   }
   get size(): number { return this.buckets.size; }
 }
+const HOUR = 3600000, DAY = 86400000;
+/** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
+function maskedEmail(email: string): string { const at = email.lastIndexOf('@'); return `${email.slice(0, 1)}***${email.slice(at)}`; }
 /** A bare ASCII addr-spec; no display-name parser or header syntax reaches the mail transport. */
 function normalizedEmail(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 254 || /[\s\u0000-\u001f\u007f]/.test(value) || !/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9.-]+$/.test(value)) return null;
@@ -45,10 +62,11 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const budgets = new AuthBudgets(policy.bucketCapacity);
   const hash = deps.hashSecret;
   const cookie = (secret: string, maxAge = Math.floor(policy.absoluteMs/1000)) => `${COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+  const loginCookie = (secret: string, maxAge = Math.ceil(policy.loginTtlMs/1000)) => `${LOGIN_COOKIE}=${secret}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
   const origin = (req: FastifyRequest): void => {
     if (req.headers.origin !== policy.origin) throw new AuthError(403, 'origin');
   };
-  const limit = (keys: [string, number][]): void => {
+  const limit = (keys: [string, number, number?][]): void => {
     if (!budgets.take(keys,now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
   };
   const sessionKeys = (req: FastifyRequest, secret: string): [string,number][] => [
@@ -56,7 +74,15 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
   const unauthorized=async(req:FastifyRequest):Promise<never>=>{await revokedBearerCheck(req,deps);throw new AuthError(401,'unauthorized');};
   const authenticated = new WeakMap<FastifyRequest, AuthSession>();
   const guard: AccountGuard = {
-    allowMail(req,email){limit([['mail-ip:'+hash(clientKey(req.ip)),policy.requestsPerIp],['mail-address:'+hash(email),policy.requestsPerAddress]]);},
+    allowMail(req,email){
+      // One call: a refused request charges no bucket, so refused traffic cannot drain the shared global caps.
+      // Per-IP hour/day caps make draining the global caps need many IPs. Deletion links share every cap.
+      const a=hash(email), ip=hash(clientKey(req.ip));
+      limit([['mail-ip:'+ip,policy.requestsPerIp],['mail-address:'+a,policy.requestsPerAddress],
+        ['mail-ip-hour:'+ip,policy.mailPerIpPerHour,HOUR],['mail-ip-day:'+ip,policy.mailPerIpPerDay,DAY],
+        ['mail-address-hour:'+a,policy.mailPerAddressPerHour,HOUR],['mail-address-day:'+a,policy.mailPerAddressPerDay,DAY],
+        ['mail-global-hour',policy.mailGlobalPerHour,HOUR],['mail-global-day',policy.mailGlobalPerDay,DAY]]);
+    },
     allowToken(req,token){limit([['confirm-ip:'+hash(clientKey(req.ip)),policy.confirmPerIp],['confirm-token:'+hash(token),policy.confirmPerToken]]);},
     async requireSession(req) {
     const cached=authenticated.get(req); if (cached) return cached;
@@ -85,11 +111,13 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (!email) return reply.code(400).send({error:'email'});
     guard.allowMail(req,email);
     if (!auth?.mailer) return reply.code(503).send({error:'account-unavailable'});
-    const token=deps.newSecret(); const account=await auth.store.accountByEmail(email);
-    await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs},now());
-    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}`); }
+    // The grant is bound to this browser: the link only completes where this cookie is present.
+    // The secret is always minted here, never taken from the request, so a client cannot plant a value (fixation).
+    const token=deps.newSecret(); const requestSecret=deps.newSecret(); const account=await auth.store.accountByEmail(email);
+    await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret)},now());
+    try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`); }
     catch { return reply.code(503).send({error:'account-unavailable'}); }
-    return reply.code(202).send({status:'sent'});
+    return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
     reply.header('Cache-Control','no-store'); origin(req);
@@ -98,12 +126,14 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
     guard.allowToken(req,token);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
+    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
     const prior=cookieSecret(req);
     if (prior) limit(sessionKeys(req,prior));
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
-    const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
-    if (!account) return reply.code(401).send({error:'invalid-link'});
-    return reply.header('Set-Cookie',cookie(secret)).send({...account,csrfToken});
+    const account=await auth.store.redeem(hash(token),{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,requestHash:hash(requestSecret)},cookieSecret(req)?hash(cookieSecret(req)!):undefined);
+    // A bound grant that exists but did not match came from another browser; otherwise the link is expired or used.
+    if (!account) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
+    return reply.header('Set-Cookie',[cookie(secret),loginCookie('',0)]).send({...account,csrfToken});
   });
   app.get(ROUTES.accountSession.path, { config:{rateLimit:false} }, async(req,reply) => {
     reply.header('Cache-Control','no-store');
