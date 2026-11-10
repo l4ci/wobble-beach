@@ -199,13 +199,17 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const p = s.profile; if (!p) return;
     const st = s.stats[p.id], skin = previewSkin(p.skin);
     $('inv-gold').textContent = String(st?.gold ?? 0);
-    const bar = $('inv-buybar'); bar.hidden = !preview;
+    // With a variant bar open, the action row stays put for every colour (owned or not), so the bar keeps its position and height (#671).
+    const barTile = picked ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === picked) : undefined, barred = !!barTile && variantBarFor(barTile) !== null;
+    const bar = $('inv-buybar'); bar.hidden = !preview && !barred;
     // The part name sits in the tile and the price under the bar swatch: the buy bar then only holds the actions (#671).
-    bar.classList.toggle('bare', !!preview && (() => { const part = itemById(preview!)?.part, tl = part ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === part) : undefined; return !!tl && variantBarFor(tl) !== null; })());
-    if (preview && st) {
-      const b = shopButton(buyStatus(p, st, preview));
-      $('inv-buy-name').textContent = itemLabel(preview); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(preview)!.price });
+    bar.classList.toggle('bare', barred);
+    const actionId = preview ?? (barTile ? (barTile.swatches.find(w => w.on) ?? barTile.swatches.find(w => w.owned))?.id ?? barTile.id : null);
+    if (actionId && st) {
+      const b = shopButton(buyStatus(p, st, actionId));
+      $('inv-buy-name').textContent = itemLabel(actionId); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(actionId)!.price });
       const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled;
+      $('inv-no').style.visibility = preview ? '' : 'hidden';   // Cancel keeps its cell: no layout shift between owned and unowned colours
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
@@ -221,7 +225,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-grid').innerHTML = swatchCaption(swatches.find(w => w.name === selected)?.caption ?? '') + swatches.map(swatchHtml).join('');
     } else $('inv-grid').innerHTML = none + tiles.map(tileHtml).join('');
     $('inv-grid').scrollTop = gridScroll;
-    const barTile = picked ? tiles.find(x => x.part === picked) : undefined, variants = barTile ? variantBarFor(barTile) : null;
+    const variants = barTile ? variantBarFor(barTile) : null;
     $('inv-vbar').hidden = !(barTile && variants);
     $('inv-vbar').innerHTML = barTile && variants ? variantBarHtml(barTile, variants) : '';
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));

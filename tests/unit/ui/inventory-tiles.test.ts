@@ -183,6 +183,30 @@ describe('ball inventory', () => {
   });
 });
 
+function mount(state: { color: string; inventory: string[] }, cat = 'color') {
+  const node = () => {
+    const own = new Map<string, (event: unknown) => void>();
+    return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
+      addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
+      contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
+  };
+  const nodes = new Map<string, ReturnType<typeof node>>();
+  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  vi.stubGlobal('document', { getElementById: get, activeElement: null });
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('HTMLElement', class {});
+  const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
+  const equip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
+  const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
+    actions: { focusMenuFigure() {}, buyItem },
+    profileActions: { equip, unequip() {}, preview, clearPreview, setColor } } as unknown as UiContext;
+  const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
+  const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
+  get('inv-cats').fire(target({ cat }));
+  return { screen, grid: get('inv-grid'), get, tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
+}
+afterEach(() => vi.unstubAllGlobals());
+
 describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
   const owned = ['bumps', ...FREE.map(n => `color:${n}`), 'color:Gold'];
@@ -196,29 +220,6 @@ describe('colour', () => {
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });
   });
 
-  function mount(state: { color: string; inventory: string[] }) {
-    const node = () => {
-      const own = new Map<string, (event: unknown) => void>();
-      return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
-        addEventListener: (type: string, fn: (event: unknown) => void) => own.set(type, fn), fire: (event: unknown) => own.get('click')?.(event),
-        contains: () => false, querySelector: () => null, querySelectorAll: () => [], insertAdjacentHTML() {}, focus() {} };
-    };
-    const nodes = new Map<string, ReturnType<typeof node>>();
-    const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
-    vi.stubGlobal('document', { getElementById: get, activeElement: null });
-    vi.stubGlobal('devicePixelRatio', 1);
-    vi.stubGlobal('HTMLElement', class {});
-    const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
-    const equip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
-    const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
-      actions: { focusMenuFigure() {}, buyItem },
-      profileActions: { equip, unequip() {}, preview, clearPreview, setColor } } as unknown as UiContext;
-    const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
-    const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-    get('inv-cats').fire(target({ cat: 'color' }));
-    return { screen, grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
-  }
-  afterEach(() => vi.unstubAllGlobals());
 
   it('equips an owned colour tile and leaves the preview empty', () => {
     const m = mount({ color: 'Orange', inventory: owned });
@@ -240,6 +241,20 @@ describe('colour', () => {
     expect(m.screen.previewColor).toBe('Pink');
     m.no();
     expect(m.screen.previewColor).toBeNull();
+  });
+});
+
+describe('variant bar action row (#671)', () => {
+  const state = { color: 'Orange', inventory: ['bumps', 'cap'] };
+  it('keeps the buy bar visible with an owned state when the first colour picked is owned, and in the same layout as for a locked one', () => {
+    const m = mount(state, 'head-top');
+    m.tap('cap');   // base colour is owned: equips it, opens the variant bar
+    const bar = m.get('inv-buybar'), buy = m.get('inv-buy');
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    expect(bar.hidden).toBe(false);
+    expect(buy.textContent).toBe(t('screens.shop.owned'));
+    expect(buy.disabled).toBe(true);
+    expect(m.get('inv-no').style).toMatchObject({ visibility: 'hidden' });   // Cancel keeps its cell, so nothing shifts
   });
 });
 
