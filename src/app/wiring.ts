@@ -100,7 +100,7 @@ import { applyI18n } from '../ui/i18n-dom';
 import { createMenu } from './menu';
 import { reportSave, saveSettings } from './persistence';
 import {
-  profileById, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
+  profileById, profileCloseTarget, profileClosesToMenuOpener, accountLinkShowsSettings, profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, profileActions, buyItem, tourRecord, recordProfileGame, recordBotWatchTime, recordProfileForfeit, recordProfileAfk, refreshProfileButton, inviteToken, recordLinkJoin, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor,
 } from './profile-service';
 import { createFrame } from './frame';
 import { createFxRng, randomFxSeed } from './fx-rng';
@@ -502,11 +502,14 @@ export function wire(): Wired {
     return true;
   }
   /** Close rules shared by both profile tabs: a deferred link destination, onboarding, Settings, then the profile's opener. */
+  const profileCloseInputs = () => ({ pendingDestination: !!pendingDestination, hasProfile: !!S.profile, settingsTarget: !!settingsScreen.target() });
   function closePlayer(): void {
-    if (pendingDestination) { profileScreen.leave(); resumeDestination(); return; }
-    if (!S.profile) { profileScreen.leave(); router.show('m-onboard'); onboarding.render(); return; }
-    if (settingsScreen.target() || S.match.phase !== 'menu') { profileScreen.leave(); settingsUi.backFromPlayer(); return; }
-    profileScreen.close();
+    switch (profileCloseTarget(profileCloseInputs())) {
+      case 'destination': profileScreen.leave(); resumeDestination(); return;
+      case 'onboarding': profileScreen.leave(); router.show('m-onboard'); onboarding.render(); return;
+      case 'settings': profileScreen.leave(); settingsUi.backFromPlayer(); return;
+      case 'opener': profileScreen.close();
+    }
   }
   function beforeIntake(url: URL, source: NavigationSource): boolean {
     if (discardRoomOnBack) { discardRoomOnBack = false; updateRoomAddress(location, history, null); }
@@ -529,7 +532,7 @@ export function wire(): Wired {
       void accountCloud?.hold();
       if (incoming.login) identity.receiveToken(incoming.login);
       if (incoming.deletion) identity.receiveDeletionToken(incoming.deletion);
-      if (!['menu', 'tourney'].includes(S.match.phase)) settingsUi.showSettings();
+      if (accountLinkShowsSettings()) settingsUi.showSettings();
       menu.showContainer();
       // An open profile keeps its opener; the Konto tab reads the session either way.
       if (router.visible() === 'm-profile') profileScreen.reopen('account'); else profileScreen.show('step1', 'account');
@@ -612,7 +615,7 @@ export function wire(): Wired {
     if (button.id === 'os-back') { offeredRoom = null; pendingDestination = null; discardRoomOnBack = true; uiCtx.actions.online.leave(); updateRoomAddress(location, history, null); }
     // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
     const parent = closeParent({ button: button.id, statsFrom: statsScreen.from(), profileFrom: profileScreen.from(), matchSetupRoute: `/play/${S.mode === '2p' ? 'local' : S.mode}`,
-      profileClosesToOpener: !pendingDestination && !!S.profile && !settingsScreen.target() && S.match.phase === 'menu' });
+      profileClosesToOpener: profileClosesToMenuOpener(profileCloseInputs()) });
     navigation.back(() => { discardRoomOnBack = false; button.click(); }, parent);
   }, true);
   // A user destination chosen while authorization resolves supersedes the pending Admin entry.
