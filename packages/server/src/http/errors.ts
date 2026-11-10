@@ -23,8 +23,16 @@ const ACCOUNT_STATUS: Record<Surface, (code: AccountSaveError['code']) => ErrorR
 /** Only the account-bound families look up a revoked device on an unauthorized reply (`replays` never did). */
 const CHECKS_REVOKED: ReadonlySet<Surface> = new Set(['saves', 'deletion']);
 
+/** A bounded wait ran out: no pool client in time (pg-pool), the statement timeout (57014) or the lock timeout (55P03). */
+export function isDbTimeout(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === '57014' || code === '55P03' || error.message === 'timeout exceeded when trying to connect';
+}
+
 /** The HTTP reply of a domain error, or null for anything else (Fastify's own handling applies). */
 export function errorReply(error: unknown, surface: Surface | null = null): ErrorReply | null {
+  if (isDbTimeout(error)) return { status: 503, body: { error: 'cloud-unavailable' } };
   if (error instanceof AuthError) return { status: error.status, body: { error: error.code }, ...(error.headers ? { headers: error.headers } : {}) };
   if (error instanceof CloudDeletedError) return { status: 410, body: { error: 'cloud-deleted' } };
   if (error instanceof CloudUnavailableError) return { status: 503, body: { error: 'cloud-unavailable' } };

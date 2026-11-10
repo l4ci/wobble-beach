@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { startReplayPurge } from './replay-store';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadLimits, loadPort, loadTurnConfig } from './config';
+import { loadLimits, loadPoolConfig, loadPort, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate } from './db';
 import { pgStore } from './pg-store';
@@ -17,7 +17,8 @@ if (!url) throw new Error('DATABASE_URL is required');
 const port = loadPort(process.env);
 const turn = loadTurnConfig(process.env);
 
-const pool = createPool(url);
+const poolConfig = loadPoolConfig(process.env);
+const pool = createPool(url, undefined, poolConfig);
 const applied = await migrate(pool);
 if (applied.length) console.log(`migrations applied: ${applied.join(', ')}`);
 
@@ -30,7 +31,7 @@ if(!cloudReady)console.error('Cloud and accounts remain unavailable until deleti
 const app = await buildApp({
   cloudReady:()=>cloudReady,
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
-  auth: { store: pgAuthStore(pool), policy: loadAuthPolicy(process.env), mailer },
+  auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },
   store,
   metrics: { store: pgRoomMetricsStore(pool) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),

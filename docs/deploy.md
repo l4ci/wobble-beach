@@ -138,3 +138,14 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge, Quelle (`api` oder `fallback`) und gesammelte Relay-Kandidaten je Seite. `turn x1` mit `local 0` bedeutet: angeboten, aber lokal kein Relay-Kandidat gesammelt. `turn unavailable` zeigt STUN-only. Der anonyme `/connect-failures`-Bericht enthält eine kompakte, höchstens 64 Zeichen lange Entsprechung; URLs und Zugangsdaten werden nicht berichtet.
 
 Rollback: `TURN_SECRET` und `TURN_URLS` in `deploy/.env` leeren, `api` neu erstellen und `docker compose -f deploy/docker-compose.yml --profile turn stop coturn` ausführen. Die API liefert dann nur STUN; der Client behält seine bisherigen direkten Verbindungen. Beim Rotieren des Shared Secrets laufende Relay-Matches auslaufen lassen: ihre alten Credentials können danach keine Allokation mehr erneuern.
+
+## Postgres-Pool
+
+Der Pool der API ist begrenzt; ein Verbindungsabbruch während einer Anfrage lässt nur diese Anfrage scheitern (Log `pg pool error …`), der Prozess läuft weiter. Anfragen, die in der Zeit keinen Client, keine Sperre oder keine Antwort bekommen, beantwortet die API mit `503 cloud-unavailable`. Die Werte stehen in `packages/server/src/config.ts` (`DEFAULT_POOL_CONFIG`) und lassen sich in `deploy/.env` überschreiben (positive ganze Zahlen; leer = Standard; ungültig = Startfehler):
+
+| Variable | Standard | Bedeutung |
+| --- | --- | --- |
+| `PG_POOL_MAX` | `10` | Höchstzahl der Pool-Clients |
+| `PG_CONNECT_TIMEOUT_MS` | `5000` | Wartezeit auf einen freien Client |
+| `PG_STATEMENT_TIMEOUT_MS` | `30000` | serverseitiges Limit je Statement (Migrationen ausgenommen) |
+| `PG_LOCK_TIMEOUT_MS` | `5000` | Wartezeit von Login-, Einlöse- und Löschlink-Anfragen auf die Löschjournal-Sperre |

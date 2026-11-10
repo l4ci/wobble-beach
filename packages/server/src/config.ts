@@ -113,3 +113,36 @@ export function loadLimits(env: Readonly<Record<string, string | undefined>>): L
   }
   return out;
 }
+
+/** Postgres pool bounds. Conservative defaults; every value is overridable via env (see docs/deploy.md). */
+export interface PoolConfig {
+  /** Most clients the pool opens (`PG_POOL_MAX`). */
+  max: number;
+  /** How long a request waits for a free client before it fails with 503 (`PG_CONNECT_TIMEOUT_MS`). */
+  connectionTimeoutMs: number;
+  /** Server-side limit for any one statement (`PG_STATEMENT_TIMEOUT_MS`). */
+  statementTimeoutMs: number;
+  /** How long a login or deletion-link request waits for the deletion-journal lock (`PG_LOCK_TIMEOUT_MS`). */
+  lockTimeoutMs: number;
+}
+
+export const DEFAULT_POOL_CONFIG: PoolConfig = { max: 10, connectionTimeoutMs: 5_000, statementTimeoutMs: 30_000, lockTimeoutMs: 5_000 };
+
+const POOL_ENV_NAMES: Record<keyof PoolConfig, string> = {
+  max: 'PG_POOL_MAX',
+  connectionTimeoutMs: 'PG_CONNECT_TIMEOUT_MS',
+  statementTimeoutMs: 'PG_STATEMENT_TIMEOUT_MS',
+  lockTimeoutMs: 'PG_LOCK_TIMEOUT_MS',
+};
+
+export function loadPoolConfig(env: Readonly<Record<string, string | undefined>>): PoolConfig {
+  const out = { ...DEFAULT_POOL_CONFIG };
+  for (const k of Object.keys(POOL_ENV_NAMES) as (keyof PoolConfig)[]) {
+    const raw = env[POOL_ENV_NAMES[k]];
+    if (raw === undefined || raw === '') continue;
+    const n = Number(raw);
+    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(n) || n <= 0) throw new Error(`${POOL_ENV_NAMES[k]} must be a positive integer, got "${raw}"`);
+    out[k] = n;
+  }
+  return out;
+}
