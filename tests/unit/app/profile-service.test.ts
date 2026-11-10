@@ -31,7 +31,7 @@ vi.mock('../../../src/game/skins', async (orig) => ({ ...(await orig<typeof impo
 
 import { app, repo, S, tour, applyColors } from '../../../src/app/host';
 import { collectSettings, saveSettings } from '../../../src/app/persistence';
-import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
+import { profileActions, buyItem, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } from '../../../src/app/profile-service';
 import * as profileService from '../../../src/app/profile-service';
 import { toast } from '../../../src/ui/components/toast';
 import { podium } from '../../../src/tournament/bracket';
@@ -1014,6 +1014,27 @@ describe('Random ball and colour (#577)', () => {
     const before = p.color;
     expect(rerollRandomPicks(['ball'])).toBe(false);
     expect(p.color).toBe(before);
+  });
+  it('rerollAfterQuit draws a pick only after a match that ran, and never in bot mode', () => {
+    const p = owner(); p.color = 'Rot'; p.colorRandom = true;
+    S.mode = 'bot';
+    for (const phase of ['menu', 'tourney', 'over'] as const) {
+      S.match.phase = phase; rerollAfterQuit();
+      expect(p.color).toBe('Rot');
+    }
+    S.match.phase = 'play'; S.mode = 'bots'; rerollAfterQuit();
+    expect(p.color).toBe('Rot');
+    S.mode = 'bot'; rerollAfterQuit();
+    expect(p.color).not.toBe('Rot');
+    S.match.phase = 'menu';
+  });
+  it('refreshMenuBlobColor re-applies the pick only for a random-colour active profile on side 0', () => {
+    const p = owner(); p.color = 'Gelb'; S.playerColor = 'Rot'; S.mode = 'bot'; vi.mocked(applyColors).mockClear();
+    refreshMenuBlobColor();
+    expect(S.playerColor).toBe('Rot'); expect(applyColors).not.toHaveBeenCalled();
+    p.colorRandom = true;
+    refreshMenuBlobColor();
+    expect(S.playerColor).toBe('Gelb'); expect(applyColors).toHaveBeenCalledWith(false);
   });
   it('a match-over reroll draws the next pick before any new round, tournament match or rematch, and leaves the finished match colours alone', () => {
     const p = owner();

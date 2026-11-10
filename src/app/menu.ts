@@ -32,6 +32,10 @@ export interface Menu extends MenuKeyboard {
   menuBack(): void;
   openMenu(kind: 'start' | 'pause'): void;
   closeMenu(): void;
+  /** Match-setup step: menu visible, toolbar button hidden, step 2 rendered. */
+  showMatchSetup(): void;
+  hideButton(): void;
+  tourOpen(): boolean;
   /** Toolbar button: icon-only burger in a match, an X while the pause overlay or its Settings is open. */
   syncButton(): void;
   /** Expose only the container; retain the current panel, drafts and menu mode. */
@@ -45,7 +49,8 @@ export function createMenu(d: MenuDeps): Menu {
   const { router } = d;
   const { menuKey, kbRefocus } = createMenuKeyboard(menuEl, router);
   menuEl.addEventListener('pointerdown', () => menuEl.classList.remove('kb'));   // Maus/Touch: Fokusring wieder aus
-  function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || !$('tour').classList.contains('hidden'); }
+  const tourOpen = (): boolean => !$('tour').classList.contains('hidden');
+  function menuOpen(): boolean { return !menuEl.classList.contains('hidden') || tourOpen(); }
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done', resumeGame: d.resumeGame });
   // Nach jedem Chip-Klick (nach onPick): speichern und die passende Ansicht neu zeichnen
   configureChips({ afterPick(el) { saveSettings(); redrawAfterChipPick(d.screens(), el); } });
@@ -76,6 +81,8 @@ export function createMenu(d: MenuDeps): Menu {
     d.resetInput();
   }
   function closeMenu(): void { menuEl.classList.add('hidden'); menuBtn.classList.remove('hidden'); syncButton(); $('help').style.display = ''; }
+  function showMatchSetup(): void { menuEl.classList.remove('hidden'); menuBtn.classList.add('hidden'); app.ui.menuMode = 'start'; router.show('m-step2'); d.screens().matchSetup.render(); }
+  const hideButton = (): void => menuBtn.classList.add('hidden');
   const applyModeDefaults = (): void => uiApplyModeDefaults({ session: S,
     ...localInputCapabilities(),
     gamepads: deviceEnv().gamepads, twoHumans, applyProfileToPlayer1, applyCoopProfiles, applyColors, refreshHelp });
@@ -85,5 +92,5 @@ export function createMenu(d: MenuDeps): Menu {
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings
     else d.pauseGame();
   });
-  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, syncButton, showContainer, applyModeDefaults, refreshHelp };
+  return { menuKey, kbRefocus, menuOpen, menuBack, openMenu, closeMenu, showMatchSetup, hideButton, tourOpen, syncButton, showContainer, applyModeDefaults, refreshHelp };
 }

@@ -157,6 +157,14 @@ export function rerollRandomPicks(kinds: readonly ('ball' | 'color')[] = ['ball'
   }
   return true;
 }
+/** A match that ends by quitting (not by game over, which already drew the next pick) used the profile's Random pick: draw the next one before the menu or bracket shows it (#577). Phases that never ran a match are listed; a new phase rerolls. */
+export function rerollAfterQuit(): void {
+  if (S.mode !== 'bots' && !['menu', 'tourney', 'over'].includes(S.match.phase)) rerollRandomPicks();
+}
+/** A pick drawn at game over left the menu blob in the finished match's colour: show the pick the next match uses. */
+export function refreshMenuBlobColor(): void {
+  if (S.profile?.colorRandom && profileAt(0) === S.profile) { applyProfileToPlayer1(); applyColors(false); }
+}
 export function setProfileCountry(country: string): void { editProfile(p => { p.country = country; }); }
 export function setProfileDevice(device: Profile['device']): void {
   setInputs(legacyInputs(device, localInputCapabilities()) ?? defaultInputs(localInputCapabilities()));
