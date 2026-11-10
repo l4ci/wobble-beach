@@ -18,7 +18,7 @@ export const deGame = {
   'matchStatus.unplayed.many': '{n} Sätze offen.',
   'matchStatus.complete': 'Spieler {player}, {name}, gewinnt Satz {n}, {winner}:{loser}.',
   'hud.setLine': 'SATZ {n} · SÄTZE {a} : {b}',
-  'hud.stats.longest': 'Längster Ballwechsel: {n} Berührungen',
+  'hud.stats.longest': 'Längster Ballwechsel: {n} {n|Berührung|Berührungen}',
   'hud.stats.smashFault': 'Schmetterbälle {a} : {b}   ·   Vierfach-Fehler {c} : {d}',
   'hud.stats.streak': 'Siegesserie: {cur}   ·   Beste: {best}   ({level})',
   'hud.menu': '☰ Menü',

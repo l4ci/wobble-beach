@@ -55,7 +55,7 @@ export const enAccount = {
   "account.link.guest": "Play with the original guest save",
   "account.backups.title": "Backups",
   "account.backups.back": "Back",
-  "account.save.summary": "{count} profiles: {names} · {games} games · {wins} wins · {xp} XP · best streak {best}",
+  "account.save.summary": "{count} {count|profile|profiles}: {names} · {games} {games|game|games} · {wins} {wins|win|wins} · {xp} XP · best streak {best}",
   "account.save.empty": "No profiles",
   "account.save.otherTab": "Completed progress from another tab",
   "account.save.source.local": "On this device",

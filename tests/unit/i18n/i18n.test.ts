@@ -58,6 +58,29 @@ describe('t / tList', () => {
       expect(t('test.hello' as never)).toBe('Hello {name}, {n} times');
     } finally { delete (de as Record<string, unknown>)['test.hello']; delete (en as Record<string, unknown>)['test.hello']; }
   });
+  it('picks the singular or plural form from {n|one|other}', () => {
+    (de as Record<string, unknown>)['test.plural'] = '{n} {n|Spiel|Spiele}, {m} {m|Sieg|Siege}';
+    (en as Record<string, unknown>)['test.plural'] = '{n} {n|game|games}, {m} {m|win|wins}';
+    try {
+      const k = 'test.plural' as never;
+      expect(t(k, { n: 0, m: 1 })).toBe('0 Spiele, 1 Sieg');
+      expect(t(k, { n: 1, m: 2 })).toBe('1 Spiel, 2 Siege');
+      setLang('en');
+      expect(t(k, { n: 0, m: 1 })).toBe('0 games, 1 win');
+      expect(t(k, { n: 1, m: 2 })).toBe('1 game, 2 wins');
+      expect(t(k, { n: 2, m: 0 })).toBe('2 games, 0 wins');
+    } finally { delete (de as Record<string, unknown>)['test.plural']; delete (en as Record<string, unknown>)['test.plural']; }
+  });
+  it('uses singular in the real counted messages', () => {
+    setLang('en');
+    expect(t('hud.stats.longest', { n: 1 })).toBe('Longest rally: 1 touch');
+    expect(t('menu.tour.doneSub', { n: 4, games: 1 })).toBe('4 players · 1 game');
+    expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1 })).toContain('1 profile: A · 1 game · 1 win');
+    setLang('de');
+    expect(t('hud.stats.longest', { n: 1 })).toBe('Längster Ballwechsel: 1 Berührung');
+    expect(t('menu.tour.doneSub', { n: 4, games: 1 })).toBe('4 Spieler · 1 Spiel');
+    expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1 })).toContain('1 Profil: A · 1 Spiel · 1 Sieg');
+  });
   it('falls back to German when a language lacks a key', () => {
     (de as Record<string, unknown>)['test.only-de'] = 'nur deutsch';
     try { setLang('en'); expect(t('test.only-de' as never)).toBe('nur deutsch'); }
@@ -73,7 +96,7 @@ describe('dictionary parity', () => {
     expect(Object.keys(en).sort()).toEqual(base);
   });
   it('every translation has the same shape (text vs list, same list length, same {params}) as German', () => {
-    const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+    const params = (s: string) => [...s.matchAll(/\{(\w+)(?:\|[^{}]*)?\}/g)].map(m => m[1]).sort();
     for (const k of Object.keys(de) as string[]) {
       const d = D[k], e = E[k];
       expect(Array.isArray(e), k).toBe(Array.isArray(d));

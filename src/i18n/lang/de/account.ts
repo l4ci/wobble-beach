@@ -55,7 +55,7 @@ export const deAccount = {
   "account.link.guest": "Mit ursprünglichem Gaststand spielen",
   "account.backups.title": "Backups",
   "account.backups.back": "Zurück",
-  "account.save.summary": "{count} Profile: {names} · {games} Spiele · {wins} Siege · {xp} XP · beste Serie {best}",
+  "account.save.summary": "{count} {count|Profil|Profile}: {names} · {games} {games|Spiel|Spiele} · {wins} {wins|Sieg|Siege} · {xp} XP · beste Serie {best}",
   "account.save.empty": "Keine Profile",
   "account.save.otherTab": "Abgeschlossener Fortschritt aus einem anderen Tab",
   "account.save.source.local": "Auf diesem Gerät",
