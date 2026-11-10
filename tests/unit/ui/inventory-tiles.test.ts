@@ -167,7 +167,7 @@ describe('ball inventory', () => {
     const p = { ...prof(bare, ['bumps', 'ball:logo', 'ball:white']), ball: 'ball:white' as const };
     const before = structuredClone(p);
     const balls = tilesFor('ball', p);
-    expect(balls).toHaveLength(16);
+    expect(balls).toHaveLength(20);
     const white = balls.find(t => t.id === 'ball:white')!;
     expect(white).toMatchObject({ owned: true, worn: true, price: 125 });
     expect(tapTarget(white)).toEqual({ kind: 'equip', id: 'ball:white' });
@@ -196,7 +196,7 @@ describe('colour', () => {
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });
   });
 
-  function mount(state: { color: string; inventory: string[] }) {
+  function mount(state: { color: string; inventory: string[] }, pick: string | null = 'color') {
     const node = () => {
       const own = new Map<string, (event: unknown) => void>();
       return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
@@ -215,8 +215,8 @@ describe('colour', () => {
       profileActions: { equip, unequip() {}, preview, clearPreview, setColor } } as unknown as UiContext;
     const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
     const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-    get('inv-cats').fire(target({ cat: 'color' }));
-    return { screen, grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
+    if (pick) get('inv-cats').fire(target({ cat: pick }));
+    return { screen, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
   }
   afterEach(() => vi.unstubAllGlobals());
 
@@ -240,6 +240,15 @@ describe('colour', () => {
     expect(m.screen.previewColor).toBe('Pink');
     m.no();
     expect(m.screen.previewColor).toBeNull();
+  });
+
+  it('opens on the first visible tab of the row, even after another tab was picked (#667)', () => {
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'body');
+    m.screen.show();
+    const first = /data-cat="([^"]+)"/.exec(m.cats.innerHTML)![1];
+    const active = [...m.cats.innerHTML.matchAll(/class="inv-cat on" data-cat="([^"]+)"/g)].map(x => x[1]);
+    expect(first).toBe('color');
+    expect(active).toEqual([first]);
   });
 });
 

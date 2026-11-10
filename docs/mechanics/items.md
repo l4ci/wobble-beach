@@ -79,3 +79,7 @@ Bälle sind separate Ausrüstung pro Profil. Renderer-Indizes bleiben für histo
 | ball:smiley | 12 | 125 |
 | ball:donut | 13 | 125 |
 | ball:logo | 14 | 0 |
+| ball:coconut | 15 | 125 |
+| ball:pufferfish | 16 | 125 |
+| ball:disco | 17 | 125 |
+| ball:eight | 18 | 125 |

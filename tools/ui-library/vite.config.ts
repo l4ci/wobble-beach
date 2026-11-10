@@ -40,7 +40,7 @@ export default defineConfig({
   base: './',
   define: productionConfig.define,
   plugins: [productionScaffold()],
-  server: { host: '127.0.0.1', port: 57961, strictPort: true, hmr: false, open: process.env.UI_LIBRARY_TEST ? false : '/tools/ui-library/index.html' },
+  server: { host: '127.0.0.1', port: Number(process.env.UI_LIBRARY_PORT ?? 57961), strictPort: true, hmr: false, open: process.env.UI_LIBRARY_TEST ? false : '/tools/ui-library/index.html' },
   build: {
     target: 'es2022', outDir: 'tests/visual/__out__/ui-library/build',
     rollupOptions: { input: { catalog: resolve('tools/ui-library/index.html'), frame: resolve('tools/ui-library/frame.html') } },

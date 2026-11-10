@@ -155,6 +155,56 @@ const RAW_STYLES: readonly { draw: BallStyle['draw'] }[] = [
       ctx.beginPath(); ctx.moveTo(14, 30); ctx.quadraticCurveTo(50, 25, 86, 28); ctx.stroke();
       ctx.restore();
     } },
+  { draw: (ctx, R) => {                   // Kokosnuss: braune Faserschale mit drei Keimaugen
+      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#8a5a34'); g.addColorStop(1, '#4a2c16');
+      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.strokeStyle = 'rgba(30,15,5,.55)'; ctx.lineWidth = 1;
+      for (let k = 0; k < 22; k++) { const a = k * 2.399, r = R * (0.15 + (k % 7) * 0.13); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a * 1.7); ctx.beginPath(); ctx.moveTo(-R * 0.16, 0); ctx.quadraticCurveTo(0, R * 0.05, R * 0.16, 0); ctx.stroke(); ctx.restore(); }
+      ctx.strokeStyle = 'rgba(200,150,95,.4)';
+      for (let k = 0; k < 14; k++) { const a = k * 1.9 + 0.5, r = R * (0.2 + (k % 5) * 0.16); ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.rotate(a * 2.3); ctx.beginPath(); ctx.moveTo(-R * 0.12, 0); ctx.lineTo(R * 0.12, 0); ctx.stroke(); ctx.restore(); }
+      ctx.fillStyle = '#1e1008';
+      for (const [x, y] of [[-0.14, -0.08], [0.14, -0.08], [0, 0.16]]) { ctx.beginPath(); ctx.arc(x * R * 1.2, y * R * 1.2, R * 0.12, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = 'rgba(255,220,170,.35)';
+      for (const [x, y] of [[-0.14, -0.08], [0.14, -0.08], [0, 0.16]]) { ctx.beginPath(); ctx.arc(x * R * 1.2 - R * 0.03, y * R * 1.2 - R * 0.03, R * 0.04, 0, Math.PI * 2); ctx.fill(); }
+    } },
+  { draw: (ctx, R) => {                   // Kugelfisch: gelber Bauch, grünlicher Rücken, Stacheln, Augen
+      ctx.fillStyle = '#f2d96b'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#7da34a'; ctx.beginPath(); ctx.moveTo(-R, -R); ctx.lineTo(R, -R); ctx.lineTo(R, -R * 0.05); ctx.quadraticCurveTo(0, R * 0.3, -R, -R * 0.05); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(40,60,20,.55)';
+      for (const [x, y] of [[-0.6, -0.5], [-0.2, -0.7], [0.3, -0.55], [0.65, -0.3], [-0.45, -0.15], [0.05, -0.3]]) { ctx.beginPath(); ctx.arc(x * R, y * R, R * 0.07, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.ellipse(0, R * 0.62, R * 0.7, R * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#b8862a';
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + 0.26; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(R * 1.02, -R * 0.07); ctx.lineTo(R * 0.72, 0); ctx.lineTo(R * 1.02, R * 0.07); ctx.closePath(); ctx.fill(); ctx.restore(); }
+      for (const sx of [-1, 1]) {
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx * R * 0.28, -R * 0.08, R * 0.19, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1d1d22'; ctx.beginPath(); ctx.arc(sx * R * 0.3, -R * 0.06, R * 0.1, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#1d1d22'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(sx * R * 0.28, -R * 0.08, R * 0.19, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = '#8a4a2a'; ctx.lineWidth = R * 0.07; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, R * 0.32, R * 0.14, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+    } },
+  { draw: (ctx, R) => {                   // Discokugel: Spiegelkacheln in Ringen, einzelne Kacheln blitzen
+      ctx.fillStyle = '#5b6573'; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      const tone = ['#c9d3e0', '#8fa2b8', '#e9f0f8', '#6f86a3', '#aebccd'];
+      const rows = 8, tile = (2 * R * 1.3) / rows;
+      for (let i = 0; i < rows; i++) for (let j = 0; j < rows; j++) {
+        const x = -R * 1.3 + j * tile, y = -R * 1.3 + i * tile, n = (i * 7 + j * 3) % 5;
+        ctx.fillStyle = tone[n]; ctx.fillRect(x + 0.7, y + 0.7, tile - 1.4, tile - 1.4);
+        if ((i * 5 + j * 11) % 9 === 0) { ctx.fillStyle = '#fff'; ctx.fillRect(x + tile * 0.2, y + tile * 0.2, tile * 0.5, tile * 0.5); }
+      }
+      ctx.fillStyle = '#ffe9a8'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3;
+      for (const [x, y] of [[-0.45, -0.4], [0.5, 0.25], [-0.1, 0.65]]) {
+        const cx = x * R, cy = y * R, s = R * 0.2; ctx.beginPath(); ctx.moveTo(cx - s, cy); ctx.lineTo(cx, cy - s * 0.3); ctx.lineTo(cx + s, cy); ctx.lineTo(cx, cy + s * 0.3); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx, cy - s); ctx.lineTo(cx, cy + s); ctx.stroke();
+      }
+    } },
+  { draw: (ctx, R) => {                   // Billardkugel 8: schwarz mit weißer Scheibe und Ziffer
+      const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, 2, 0, 0, R); g.addColorStop(0, '#3a3a42'); g.addColorStop(1, '#0c0c10');
+      ctx.fillStyle = g; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+      ctx.fillStyle = '#f6f6f2'; ctx.beginPath(); ctx.arc(0, 0, R * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111116'; ctx.lineWidth = R * 0.085;
+      ctx.beginPath(); ctx.arc(0, -R * 0.15, R * 0.1, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.14, 0, Math.PI * 2); ctx.stroke();
+    } },
 ];
 
 export const BALL_STYLES: readonly BallStyle[] = RAW_STYLES.map((b, i) => ({ get name() { return t(`ball.${i}` as TextKey); }, draw: b.draw }));

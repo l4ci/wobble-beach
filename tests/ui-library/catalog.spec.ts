@@ -13,7 +13,7 @@ test('tracer chips: native selected, disabled, keyboard, fresh reset, locale and
   await page.goto(`${route}?case=chips-basic&view=whole`);
   const frame = preview(page);
   const off = frame.getByRole('button', { name: 'Aus', exact: true });
-  const on = frame.getByRole('button', { name: '🔊 An', exact: true });
+  const on = frame.getByRole('button', { name: 'An', exact: true });
   await expect(off).toHaveClass(/\bon\b/);
   await expect(frame.getByRole('button', { name: 'Belegt', exact: true })).toBeDisabled();
   await on.focus(); await on.press('Enter');

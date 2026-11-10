@@ -136,9 +136,9 @@ describe('buy', () => {
   });
 });
 
-it('offers all fourteen paid balls through the shared purchase catalogue', () => {
+it('offers all eighteen paid balls through the shared purchase catalogue', () => {
   const balls = shopItems().filter(i => i.id.startsWith('ball:'));
-  expect(balls).toHaveLength(14);
+  expect(balls).toHaveLength(18);
   expect(balls.every(i => i.price === 125)).toBe(true);
   expect(balls.some(i => i.id === 'ball:logo')).toBe(false);
 });
