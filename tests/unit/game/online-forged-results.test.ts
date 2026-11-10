@@ -3,7 +3,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../../../src/config/net';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
-import { noteCross } from '../../../src/game/online-afk';
+import { AFK_EXPIRE_MS, createAfk, noteCross, observeActivity } from '../../../src/game/online-afk';
 import { createPauseControl } from '../../../src/game/online-control';
 import { onlineMatch } from '../../../src/game/online-match';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
@@ -168,17 +168,16 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     expect(o.terminal.pending).toBeNull();
   });
 
-  it('rejects [null,0] once the host reports the guest active again after an expiry', () => {
-    const d = activeDuel();
-    d.runTo(2_000);
-    const o = d.peers[1].app.session.online;
-    o.afkOwn.elapsed[1] = 30_000;
-    noteCross(o.afkOwn, 1, o.runner!.ticks);
-    d.link.ends[0].send({ t: 'afk-state', v: 1, match: o.seed, serial: 9_999, elapsed: [0, 0] } as NetMsg);
-    d.link.ends[0].send(forgedPrepare(d, [null, 0]));
-    d.runTo(2_200);
-    expect(o.afkOwn.elapsed[1]).toBeLessThan(30_000);
-    expect(o.afkRun).toBeNull();
+  it('clears the guest own expiry when its activity predates the latched crossing tick', () => {
+    const own = createAfk();
+    own.elapsed[1] = AFK_EXPIRE_MS;
+    expect(noteCross(own, 1, 100)).toBe(true);
+    observeActivity(own, 1, 90, RIGHT);   // a frame numbered before the crossing: the side was not idle yet
+    expect(own.elapsed[1]).toBe(0);
+    const late = createAfk();
+    late.elapsed[1] = AFK_EXPIRE_MS; noteCross(late, 1, 100);
+    observeActivity(late, 1, 120, RIGHT);   // after it: too late
+    expect(late.elapsed[1]).toBe(AFK_EXPIRE_MS);
   });
 
   it('settles an honest AFK end: guest idle 30 s, host active', () => {

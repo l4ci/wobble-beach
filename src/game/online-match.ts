@@ -20,7 +20,7 @@ import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
-import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, resetSide, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, noteCross, noteProgress, observeActivity, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineView } from '../config/online-view';
@@ -165,11 +165,7 @@ function receive(app: AppState, msg: NetMsg): void {
   if (!isLive(o.phase) && !(o.phase === 'ended' && ((o.control?.result && msg.t === 'pause-sync') || (o.terminal.outcome && msg.t.startsWith('afk-'))))) return;
   if (msg.t === 'afk-state') {
     // The host measures, the guest adopts; a message of another match is no news.
-    if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) {
-      // The host saw activity that cancelled an expiry: the guest's own latched clock for that side no longer stands.
-      for (const i of [0, 1] as const) if (msg.elapsed[i] < AFK_EXPIRE_MS && o.afkOwn.elapsed[i] >= AFK_EXPIRE_MS) resetSide(o.afkOwn, i);
-      syncAfkView(o);
-    }
+    if (msg.match === o.seed && o.side === 1 && adoptAfk(o.afkState, msg, o.now())) syncAfkView(o);
     return;
   }
   if (isAfkSettle(msg)) { onAfkSettle(app, msg); return; }

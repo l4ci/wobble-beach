@@ -83,7 +83,7 @@ export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: I
   else if (tick < c) resetSide(s, side);
 }
 
-export function resetSide(s: AfkState, side: 0 | 1): void {
+function resetSide(s: AfkState, side: 0 | 1): void {
   s.elapsed[side] = 0; s.deadline[side] = null; s.cross[side] = null; s.late[side] = null;
 }
 
