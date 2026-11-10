@@ -229,7 +229,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
+  // #671 first slice: bare = variant-bar swatch (head-top), @2 = in-tile swatch of the slots not migrated yet. Dedicated bar states follow with the other slots.
   at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant swatch', ['owned'], ['wardrobe-owned']),
+  at(`${U}inventory.ts`, 'control:button.inv-sw@2', 'variant swatch (in tile)', ['owned'], ['wardrobe-owned']),
   // The scanner numbers same-class buttons in source order: bare = colour swatch, @2 = item tile (incl. the Random ball tile), @3 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'colour swatch', ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], ['wardrobe-swatches']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball']),
