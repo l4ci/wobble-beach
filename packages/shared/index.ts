@@ -10,3 +10,4 @@ export { RECONNECT_MS } from '../../src/config/net';
 export { normalizeCollection, normalizeCurrentCollection } from '../../src/storage/account-protocol';
 
 export * from './src/protocol';
+export { escapeHtml } from './src/text';

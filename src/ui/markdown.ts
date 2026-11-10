@@ -3,8 +3,7 @@
  * Safe by construction: the source is HTML-escaped first and only this module's own tags are emitted, so no raw HTML
  * from the source survives; links are limited to http(s) and open in a new tab without an opener.
  */
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, c => ESC[c]);
+import { escapeHtml } from '../../packages/shared/src/text';
 
 function emphasis(s: string): string {
   return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
