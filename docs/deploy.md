@@ -138,3 +138,23 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge, Quelle (`api` oder `fallback`) und gesammelte Relay-Kandidaten je Seite. `turn x1` mit `local 0` bedeutet: angeboten, aber lokal kein Relay-Kandidat gesammelt. `turn unavailable` zeigt STUN-only. Der anonyme `/connect-failures`-Bericht enthält eine kompakte, höchstens 64 Zeichen lange Entsprechung; URLs und Zugangsdaten werden nicht berichtet.
 
 Rollback: `TURN_SECRET` und `TURN_URLS` in `deploy/.env` leeren, `api` neu erstellen und `docker compose -f deploy/docker-compose.yml --profile turn stop coturn` ausführen. Die API liefert dann nur STUN; der Client behält seine bisherigen direkten Verbindungen. Beim Rotieren des Shared Secrets laufende Relay-Matches auslaufen lassen: ihre alten Credentials können danach keine Allokation mehr erneuern.
+
+## Container hardening
+
+Every service in `deploy/docker-compose.yml` sets `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]` and `read_only: true`. Only the capabilities and writable paths below are added back. The named volumes `pgdata` and `deletions` keep their mounts and paths; nothing else is persisted.
+
+| Service | Capabilities added back | Writable paths |
+| --- | --- | --- |
+| `web` | `NET_BIND_SERVICE` | tmpfs `/data`, `/config` |
+| `api` | none | tmpfs `/tmp`, volume `deletions` at `/var/lib/wobble-deletions` |
+| `db` | `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID` | tmpfs `/run/postgresql`, `/tmp`, volume `pgdata` |
+| `coturn` | `NET_BIND_SERVICE` | tmpfs `/run/coturn` (existing) |
+
+Why each one is there:
+
+- `web`: the Caddy binary in `caddy:2-alpine` carries a file capability for `cap_net_bind_service`. With `cap_drop: [ALL]` the kernel refuses to exec it (`exec /usr/bin/caddy: operation not permitted`) unless the capability stays in the bounding set. `/data` and `/config` are Caddy's state directories. In plain-HTTP edge mode they hold only the autosaved config, so a tmpfs is enough.
+- `api`: runs as `node` and binds port 3000, so it needs no capability. `/tmp` is for Node and tsx scratch files. The journal volume is writable by `node` as before.
+- `db`: the entrypoint starts as root, fixes ownership and mode of the data directory, then drops to `postgres`. That needs `CHOWN`, `FOWNER` (the `chmod`), `DAC_OVERRIDE` (reading a data directory it does not own while fixing it) and `SETUID`/`SETGID` (the drop). Without `FOWNER` the entrypoint prints `chmod: ... Operation not permitted`; without `DAC_OVERRIDE` a restart on an existing data directory fails. `/run/postgresql` holds the socket and lock file, `/tmp` holds temporary files.
+- `coturn`: `turnserver` also has a file capability, so the same rule as for Caddy applies. It listens on 3478 and uses the existing `/run/coturn` tmpfs for the secret file. It logs `Cannot create pid file: /var/run/turnserver.pid`; that warning is harmless.
+
+After a change to these keys, recreate the service (`docker compose -f deploy/docker-compose.yml up -d --force-recreate <service>`) and read its logs for `Permission denied`, `Operation not permitted` and `Read-only file system`. A new writable path that the process needs is added as a `tmpfs` entry; do not turn `read_only` off.

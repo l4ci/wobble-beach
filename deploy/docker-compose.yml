@@ -10,6 +10,13 @@ services:
       args:
         VITE_API_ORIGIN: ${API_ORIGIN-/api}
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    cap_add: [NET_BIND_SERVICE]
+    tmpfs:
+      - /data
+      - /config
     depends_on:
       - api
     environment:
@@ -31,6 +38,11 @@ services:
       context: ..
       dockerfile: packages/server/Dockerfile
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:${API_PORT:-8093}:3000"
     depends_on:
@@ -67,10 +79,14 @@ services:
     image: coturn/coturn:4.18.0-r0
     profiles: [turn]
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
     # Host networking: the relay listens and relays on the public IPv4 itself, so a
     # peer address that is another allocation on this server stays public and is
     # not mapped to a private bridge address the deny list would block (#437).
     network_mode: host
+    cap_add: [NET_BIND_SERVICE]
     environment:
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
@@ -108,6 +124,13 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    tmpfs:
+      - /run/postgresql
+      - /tmp
     environment:
       POSTGRES_USER: wobble
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in deploy/.env setzen}
