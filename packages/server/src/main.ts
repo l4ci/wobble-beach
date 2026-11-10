@@ -9,6 +9,7 @@ import { pgStore } from './pg-store';
 import { pgAuthStore } from './pg-auth-store';
 import { loadAuthPolicy } from './auth-config';
 import { loadSmtpConfig, smtpMailer } from './mailer';
+import { shutdown } from './shutdown';
 import { prepareCloud } from './cloud-startup';
 import { pgRoomMetricsStore } from './pg-room-metrics-store';
 
@@ -44,11 +45,11 @@ const app = await buildApp({
 
 await store.replays.purgeExpired(Date.now());
 const stopReplayPurge=startReplayPurge(store.replays);
-app.addHook('onClose', async () => { stopReplayPurge(); mailer?.close(); await pool.end(); }); // the pool lives exactly as long as the app
+app.addHook('onClose', async () => { stopReplayPurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => {
-    app.close().then(() => process.exit(0), (e: unknown) => { console.error('shutdown failed', e); process.exit(1); });
+    shutdown(app, pool).then(() => process.exit(0), (e: unknown) => { console.error('shutdown failed', e); process.exit(1); });
   });
 }
 await app.listen({ host: process.env.HOST ?? '0.0.0.0', port });
