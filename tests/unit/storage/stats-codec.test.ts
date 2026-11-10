@@ -61,4 +61,19 @@ describe('stats codec', () => {
     const many = Array.from({ length: 20 }, (_, n) => `m:${n}`);
     expect(decodeStats(JSON.stringify({ afkReceipts: many })).afkReceipts).toEqual(many.slice(-8));
   });
+  it('709 coerces every counter to a whole non-negative number', () => {
+    const xss = '<img src=x onerror=alert(1)>';
+    const keys = ['games', 'wins', 'losses', 'points', 'pointsAgainst', 'touches', 'smashes', 'faults', 'longestRally', 'tournaments', 'tournamentWins', 'seconds', 'bestStreak', 'streak', 'shutouts', 'comebacks', 'turboWins', 'bo3Wins', 'cleanWins', 'maxSmashGame'] as const;
+    for (const bad of [xss, '5', -3, null, true, {}, [], 1e999]) {
+      const st = decodeStats(JSON.stringify({ ...Object.fromEntries(keys.map(k => [k, bad])), botWins: [bad, bad, bad], secret: { sun: bad } }));
+      for (const k of keys) expect(st[k], `${k}=${String(bad)}`).toBe(0);
+      expect(st.botWins).toEqual([0, 0, 0]);
+      expect(st.secret).toEqual({ sun: 0 });
+    }
+    expect(decodeStats('{"games":4.9,"botWins":[1,2.5,3],"secret":{"owl":2.2}}')).toMatchObject({ games: 4, botWins: [1, 2, 3], secret: { owl: 2 } });
+  });
+  it('709 replaces malformed botWins and secret containers with defaults', () => {
+    for (const bad of ['x', 5, null, [1], [1, 2, 3, 4], {}]) expect(decodeStats(JSON.stringify({ botWins: bad })).botWins, String(bad)).toEqual(Array.isArray(bad) && bad.length === 3 ? bad : [0, 0, 0]);
+    for (const bad of ['x', 5, null, [1]]) expect(decodeStats(JSON.stringify({ secret: bad })).secret, String(bad)).toEqual({});
+  });
 });
