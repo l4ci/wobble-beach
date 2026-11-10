@@ -55,7 +55,7 @@ const HTML = `<div id="m-brand" hidden>
       <button id="m-ach1" data-i18n-title="menu.main.achievements" data-i18n-aria-label="menu.main.achievements"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/></svg></button>
     </div>
     <section class="news-panel fly d2" id="m-news-panel" aria-labelledby="m-news-heading">
-      <h2 class="news-heading" id="m-news-heading" data-i18n="menu.news.title"></h2>
+      <h2 class="news-heading" id="m-news-heading"><span data-i18n="menu.news.title"></span><span class="news-badge news-badge-inline" id="m-news-heading-badge" aria-hidden="true" hidden></span></h2>
       <ul class="news-list" id="m-news-list"></ul>
     </section>
     <button class="news-icon fly d2" id="m-news-icon" data-i18n-title="menu.news.icon"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
@@ -144,7 +144,11 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const unread = unreadCount(NEWS, ctx.session.newsRead, Date.now());
     const badge = $('m-news-badge'), icon = $('m-news-icon');
     badge.hidden = unread === 0; badge.textContent = unread > 99 ? '99+' : String(unread);
-    icon.setAttribute('aria-label', unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon'));
+    const label = unread ? t('menu.news.iconUnread', { n: unread }) : t('menu.news.icon');
+    icon.setAttribute('aria-label', label);
+    const headBadge = $('m-news-heading-badge'), heading = $('m-news-heading');
+    headBadge.hidden = unread === 0; headBadge.textContent = badge.textContent;
+    if (unread) heading.setAttribute('aria-label', label); else heading.removeAttribute('aria-label');
   }
   /** Ohne aktives Profil ist die Kachel gesperrt (Klick zeigt nur den Hinweis). */
   function render(): void {
