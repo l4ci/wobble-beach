@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { ReplayService } from '../../../src/app/replay-service';
 import { ReplayStore } from '../../../src/storage/replay-store';
 import { encodeReplay } from '../../../src/storage/replay-codec';
-import { ReplayCloud } from '../../../src/app/replay-cloud';
+import { ReplayCloud, ReplayRequestError } from '../../../src/app/replay-cloud';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 const identity = { accountId: 'account-a', csrfToken: 'csrf' };
 const make = (id: string, createdAt = Number(id)) => encodeReplay({ seed: 1, rules: { mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] }, {
@@ -88,4 +88,20 @@ it('keeps corrupt remote documents listed as unplayable and deletable', async ()
   expect(f.service.source()).toBe('account'); expect(f.service.list()).toHaveLength(1);
   expect(f.service.verify(f.service.list()[0])).toBe('invalid');
   expect(await f.service.remove('a')).toBe(true); expect(f.service.list()).toEqual([]);
+});
+it('does not pin a body when no upload can be attempted on this device', async () => {
+  const f = setup(); (f.cloud as { canUpload?: () => boolean }).canUpload = () => false;
+  expect(f.service.onMatchEnd(make('1'))).toBe(true);
+  expect(f.store.pending(identity.accountId)).toEqual([]);
+  expect(f.cloud.upload).not.toHaveBeenCalled();
+});
+it('unpins a body after a permanent 4xx but keeps it for transient errors', async () => {
+  const f = setup();
+  let status = 500;
+  f.cloud.upload.mockImplementation(async () => { throw new ReplayRequestError(status); });
+  for (const code of [401, 408, 429, 500, 503]) { status = code; f.service.onMatchEnd(make(String(code))); await f.service.refresh(); }
+  expect(f.store.pending(identity.accountId)).toHaveLength(5);
+  status = 413; await f.service.refresh();
+  expect(f.store.pending(identity.accountId)).toEqual([]);
+  expect(f.store.list()).toHaveLength(5);
 });

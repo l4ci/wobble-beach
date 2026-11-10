@@ -5,6 +5,8 @@ import { requestDeadline } from './request-deadline';
 export interface ReplayIdentity { accountId: string; csrfToken: string }
 export interface ReplayCloudPort {
   connect(identity: ReplayIdentity | null): void;
+  /** False when an upload cannot be attempted (no signed-in account or no device secret). Absent means assume true. */
+  canUpload?(): boolean;
   list(): Promise<ReplaySummary[]>;
   upload(doc: ReplayDoc): Promise<void>;
   load(id: string): Promise<unknown>;
@@ -16,12 +18,16 @@ interface Deps { origin: string; fetch: typeof fetch; deviceToken(): string | nu
 export class ReplayRequestError extends Error {
   constructor(readonly status: number) { super(`replay request ${status}`); }
 }
+/** A 4xx the server will repeat forever; 401, 408 and 429 can succeed on a later attempt. */
+export const isPermanentReplayRejection = (error: unknown): boolean => error instanceof ReplayRequestError
+  && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
 /** Account bodies are opaque until ReplayService verifies them before playback. */
 export class ReplayCloud implements ReplayCloudPort {
   private identity: ReplayIdentity | null = null;
   private generation = 0;
   constructor(private readonly deps: Deps) {}
   connect(identity: ReplayIdentity | null): void { this.identity = identity; this.generation++; }
+  canUpload(): boolean { return !!this.identity && !!this.deps.deviceToken(); }
   private async call(route: { method: string; path: string }, params: Record<string, string> = {}, body?: ReplayDoc, scope: 'account' | 'share' | 'public' = 'account'): Promise<unknown> {
     const identity = this.identity, device = scope === 'public' ? null : this.deps.deviceToken(), generation = this.generation;
     if ((scope === 'account' && !identity) || (scope !== 'public' && !device)) throw new Error('no account device');
