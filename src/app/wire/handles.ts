@@ -44,6 +44,7 @@ import type { mountOnboarding } from '../../ui/screens/onboarding';
 import type { mountProfile } from '../../ui/screens/profile';
 import type { mountStats } from '../../ui/screens/stats';
 import type { mountCredits } from '../../ui/screens/credits';
+import type { mountNotFound } from '../../ui/screens/not-found';
 import type { mountNews } from '../../ui/screens/news';
 import type { mountInventory } from '../../ui/screens/inventory';
 import type { mountShop } from '../../ui/screens/shop';
@@ -127,6 +128,7 @@ export interface Handles {
   profileScreen: ReturnType<typeof mountProfile>;
   statsScreen: ReturnType<typeof mountStats>;
   credits: ReturnType<typeof mountCredits>;
+  notFound: ReturnType<typeof mountNotFound>;
   news: ReturnType<typeof mountNews>;
   inventory: ReturnType<typeof mountInventory>;
   replays: ReturnType<typeof mountReplays>;

@@ -87,6 +87,14 @@ describe('stats screen routes', () => {
     expect(f.stats.show).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-step1');
   });
+  it('shows the 404 screen for an unknown hash route instead of staying on the current screen', () => {
+    const f = routeFixture();
+    f.routes.apply(at('/profile'), 'initial');
+    f.routes.apply(at('/foo'), 'history');
+    expect(f.visibleScreen()).toBe('m-notfound');
+    f.routes.apply(at('/credits'), 'history');
+    expect(f.visibleScreen()).toBe('m-credits');
+  });
   it('remembers the profile as opener and returns to it on /profile', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile'), 'initial');

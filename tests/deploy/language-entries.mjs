@@ -93,6 +93,11 @@ try {
     assert.match(preview.headers.get('cache-control'), /(?:^|, )no-store(?:,|$)/);
   }
   assert.equal((await fetch(`${origin}/unknown`)).status, 404, 'No unbounded SPA fallback');
+  const missing = await fetch(`${origin}/unknown`);
+  assert.match(await missing.text(), /<title>404 · Wobble Beach<\/title>/, 'Unknown path serves the static 404 page');
+  assert.equal(missing.headers.get('cache-control'), 'no-cache');
+  assert.match(missing.headers.get('content-type'), /text\/html/);
+  assert.equal((await fetch(`${origin}/de/nope`)).status, 404);
   console.log(`PASS production Caddy language entries, assets, caching and preview rewrites (${native ? 'native' : 'Docker'})`);
 } finally {
   await browser?.close();

@@ -213,6 +213,10 @@ export const obligations: readonly Obligation[] = [
   at(`${U}credits.ts`, 'screen:m-credits', 'credits screen', ['default'], ['credits']),
   at(`${U}credits.ts`, 'control:button#m-credits-back', 'back button', ['default'], ['credits']),
 
+  // --- 404 ---
+  at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
+  at(`${U}not-found.ts`, 'control:button#m-notfound-back', 'back button', ['default'], ['not-found']),
+
   // --- News (menu panel, icon, overlay) ---
   at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge'], ['home-news']),
   at(`${U}main-menu.ts`, 'control:button.news-item', 'news list item', ['news-panel'], ['home-news']),
@@ -333,7 +337,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('stats-stats', 'stats', 'tabs-visible'), kase('stats-achievements', 'achievements', 'tab-switch'), kase('stats-purist', 'no-achievements-tab', 'ach-request-falls-back'),
   kase('stats-origin', 'from-menu', 'from-profile'),
   kase('profile-delete-confirm', 'idle', 'armed', 'ready', 'cancelled'),
-  kase('credits', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
+  kase('credits', 'default'), kase('not-found', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
   kase('wardrobe-random-ball', 'random-ball'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),

@@ -157,7 +157,8 @@ export function createScreenRoutes(d: RouteDeps) {
       } else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
       return;
     }
-    unavailable();
+    // Unknown address: the 404 screen with its way home instead of silently staying on the current screen.
+    show('m-notfound');
   }
   function requiresLeave(url: URL): boolean {
     const live = hasMatch() && (s.mode === 'online' ? s.online.phase !== 'ended' : s.match.phase !== 'over' && s.pausedFrom !== 'over');

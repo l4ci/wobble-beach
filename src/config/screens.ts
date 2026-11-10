@@ -38,6 +38,7 @@ const SCREEN_META = {
   'm-stats': { backButton: 'st-back', brand: true, rerender: true },
   'm-pause': {},
   'm-news': { backButton: 'm-news-back', brand: true, rerender: true },
+  'm-notfound': { backButton: 'm-notfound-back', directBack: true, rerender: true },
   'm-shop': { backButton: 'shop-back', directBack: true, rerender: true },
   'gameover': {},
   'online-end': {},

@@ -27,7 +27,7 @@ function registerScreens(h: Handles): void {
   // Registrierungs-Reihenfolge = Vorrang von router.visible(): #tour (CSS-Klasse) zuerst, dann die Panels (hidden-Attribut)
   const register = (s: { def: ScreenDef; render(): void }, host: HiddenHost): void => { h.router.register(s.def, host); h.screenHandles.set(s.def.id, s); };
   register(h.tournamentOverlay, h.tournamentOverlay.host);
-  for (const s of [h.onboarding, h.profileScreen, h.statsScreen, h.settingsScreen, h.adminScreen, h.credits, h.news, h.shop, h.inventory, h.replays, h.replayViewer]) register(s, s.el);
+  for (const s of [h.onboarding, h.profileScreen, h.statsScreen, h.settingsScreen, h.adminScreen, h.credits, h.notFound, h.news, h.shop, h.inventory, h.replays, h.replayViewer]) register(s, s.el);
   for (const s of [h.tournamentSetup, h.matchSetup, h.onlineStatus, h.onlineLobby, h.pauseMenu, h.modeSelect, h.mainMenu]) register(s, s.el);
   // Eine Ansicht mit Flag, die niemand registriert hat, wäre ein stilles No-op: lieber Startfehler.
   for (const id of [...screensWhere('deviceBound'), ...screensWhere('rerender')]) if (!h.screenHandles.has(id)) throw new Error(`Screen ${id} is flagged for re-render but was never registered`);

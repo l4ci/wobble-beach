@@ -25,10 +25,15 @@ export const BALL_TOP = `<circle cx="50" cy="50" r="44" fill="url(#wb-logo-shine
 export const BALL_DEFS = `<clipPath id="wb-logo-clip"><circle cx="50" cy="50" r="44"/></clipPath>
   <radialGradient id="wb-logo-shine" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>`;
 
-const BALL = `<span class="logo-ball" id="m-logo-ball" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false">
+/** Ball-Markup; `id` und `defs` machen Element- und Clip-/Verlaufs-IDs eindeutig, wenn der Ball ein zweites Mal im DOM steht (404-Ansicht). */
+export function ballHtml(id = 'm-logo-ball', defs = 'wb-logo'): string {
+  const html = `<span class="logo-ball" id="${id}" aria-hidden="true"><span class="spin"><svg class="core" viewBox="0 0 100 100" focusable="false">
   <defs>${BALL_DEFS}</defs>
   ${BALL_PANELS}</svg></span><svg class="top" viewBox="0 0 100 100" focusable="false">
   ${BALL_TOP}</svg></span>`;
+  return defs === 'wb-logo' ? html : html.replaceAll('wb-logo-', `${defs}-`);
+}
+const BALL = ballHtml();
 
 /** Ein Logo-Wort; ● steht für den Ball. Klassen w1 (gelb) / w2 (weiß). */
 export function logoWord(text: string, cls: string): string {
@@ -55,8 +60,8 @@ export const kickSpin = (vel: number): number => Math.min(vel + SPIN.kick, SPIN.
  * `onKick` läuft bei jedem Tap (Ton), `onRelease` einmalig beim ersten Loslassen (Touch zählt erst dann als Geste,
  * z. B. zum Entsperren von Audio). Beides wird übergeben, weil scripts/gen-seo-assets.mjs diese Datei ohne Audio-Module in Node lädt.
  */
-export function bindLogoSpin(root: HTMLElement, onKick?: () => void, onRelease?: () => void): void {
-  const ball = root.querySelector<HTMLElement>('#m-logo-ball');
+export function bindLogoSpin(root: HTMLElement, onKick?: () => void, onRelease?: () => void, ballId = 'm-logo-ball'): void {
+  const ball = root.querySelector<HTMLElement>(`#${ballId}`);
   const spin = ball?.querySelector<HTMLElement>('.spin');
   if (!ball || !spin) return;
   let angle = 0, vel = 0, pop = 0, last = 0, running = false;
