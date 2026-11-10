@@ -122,7 +122,9 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await expect(cap.locator('..')).not.toHaveClass(/on/);
   await cap.click();
   await page.click('#inv-buy');
-  await expect(page.locator('#inv-buybar')).toBeHidden();
+  // The variant bar stays open after the purchase and its action row now reads Owned (#671).
+  await expect(page.locator('#inv-buy')).toBeDisabled();
+  await expect(page.locator('#inv-no')).toBeHidden();
   await expect(page.locator('#inv-gold')).toHaveText('5');
   await expect(cap.locator('..')).toHaveClass(/on/);
   await expect(cap.locator('..')).not.toHaveClass(/locked/);

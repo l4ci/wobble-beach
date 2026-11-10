@@ -52,8 +52,10 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
 test('inventory swatches have separate 44px targets and taps reach their edges @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-inv1');
   await page.click('[data-cat="head-top"]');
-  const dots = page.locator('.inv-dots').filter({ has: page.locator('.inv-sw') }).first();
-  await dots.scrollIntoViewIfNeeded();
+  // Head-top variants live in the bottom variant bar (#671): pick the first part that has hint dots.
+  await page.locator('.inv-tile').filter({ has: page.locator('.inv-dots.hint') }).first().locator('.inv-main').click();
+  const dots = page.locator('#inv-vbar');
+  await expect(dots).toBeVisible();
   const boxes = await dots.locator('.inv-sw').evaluateAll(els => els.map(el => {
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
@@ -73,6 +75,27 @@ test('inventory swatches have separate 44px targets and taps reach their edges @
   // The inventory rebuilds after selection; the chosen variant is persisted by the real handler.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts.join(',')))
     .not.toBe(before);
+});
+
+test('variant bar keeps its position and an action button for owned and locked colours @desktop @mobile', async ({ page }) => {
+  await page.click('#m-inv1');
+  await page.click('[data-cat="head-top"]');
+  await page.locator('.inv-tile').filter({ has: page.locator('.inv-dots.hint') }).first().locator('.inv-main').click();
+  const geometry = () => page.evaluate(() => {
+    const box = (id: string) => { const r = document.getElementById(id)!.getBoundingClientRect(); return { y: Math.round(r.y), height: Math.round(r.height) }; };
+    return { vbar: box('inv-vbar'), buybar: box('inv-buybar'), buy: (document.getElementById('inv-buy') as HTMLButtonElement).textContent };
+  });
+  // First pick opens the bar with an owned colour: the action row is already there.
+  const owned = await geometry();
+  expect(owned.buybar.height).toBeGreaterThan(0);
+  expect(owned.buy).toBeTruthy();
+  await page.locator('#inv-vbar .inv-sw.dim').first().click();
+  await expect(page.locator('#inv-no')).toBeVisible();
+  const locked = await geometry();
+  expect(locked.vbar).toEqual(owned.vbar);
+  expect(locked.buybar).toEqual(owned.buybar);
+  await page.click('#inv-no');
+  expect(await geometry()).toEqual(owned);
 });
 
 test('touch controls meet 44px and nested surfaces follow their contents @desktop @mobile', async ({ page }) => {

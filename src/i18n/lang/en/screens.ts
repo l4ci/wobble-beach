@@ -159,7 +159,7 @@ export const enScreens = {
   'screens.shop.toastBought': 'Bought!',
   'screens.inv.note': 'Saved instantly',
   'screens.inv.back': '← Back',
-  'screens.inv.no': 'No',
+  'screens.inv.no': 'Cancel',
   'screens.inv.none': 'None',
   'screens.inv.default': 'Default',
   'screens.inv.state.worn': 'worn',
