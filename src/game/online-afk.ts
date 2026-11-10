@@ -27,6 +27,14 @@ export interface AfkRun {
 export const AFK_SETTLE_MS = 4_000;
 /** The cutoff lies this many ticks beyond the host's next tick: past the delay, the 8 predicted ticks and the one-way trip. */
 export const AFK_CUTOFF_MARGIN = 12;
+/**
+ * The latest cutoff an honest host can propose, on the guest's tick count `ticks` when the proposal arrives. The host's
+ * next tick runs at most `maxPrediction` past its confirmed tick, which needs the guest's frame sampled `delay` ticks
+ * earlier: so it lies at most `delay + maxPrediction + 1` ticks past the guest's own. A later cutoff would let the
+ * accepted claim stand while the named side plays on for seconds (the claim is checked only on arrival).
+ */
+export const afkCutoffLimit = (ticks: number, delay: number, maxPrediction: number): number =>
+  ticks + 2 * delay + maxPrediction + 1 + AFK_CUTOFF_MARGIN;
 /** A frame-to-frame gap longer than this proves nothing about the player and is not counted. */
 export const AFK_MAX_STEP_MS = 1_000;
 const RESEND_MS = 250;
@@ -57,9 +65,11 @@ export interface AfkState {
   cross: Pair<number | null>;
   /** Earliest activity seen while expired but before the crossing tick is known; it may still turn out to be pre-deadline. */
   late: Pair<number | null>;
+  /** Last tick with intentional confirmed activity per side; a claim that a side ran out holds only while it stays before the crossing. */
+  lastActive: Pair<number | null>;
 }
 
-export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], axisOn: [false, false], confirmed: -1, progressAt: null, lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null] });
+export const createAfk = (): AfkState => ({ elapsed: [0, 0], watermark: [-1, -1], drag: [null, null], axisOn: [false, false], confirmed: -1, progressAt: null, lastNow: null, serial: 0, sentAt: null, sentWarn: [false, false], eligible: 0, deadline: [null, null], cross: [null, null], late: [null, null], lastActive: [null, null] });
 
 /** Held movement or jump counts, also against a wall; neutral frames, analog noise and a drag target that stays put do not. */
 function intentional(s: AfkState, side: 0 | 1, f: InputFrame): boolean {
@@ -77,6 +87,7 @@ export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: I
   s.watermark[side] = tick;
   const active = intentional(s, side, frame);
   if (!active) return;
+  s.lastActive[side] = tick;
   if (s.elapsed[side] < AFK_EXPIRE_MS) { s.elapsed[side] = 0; return; }
   const c = s.cross[side];
   if (c === null) s.late[side] = Math.min(s.late[side] ?? tick, tick);   // too early to judge: the crossing tick decides
@@ -85,6 +96,22 @@ export function observeActivity(s: AfkState, side: 0 | 1, tick: number, frame: I
 
 function resetSide(s: AfkState, side: 0 | 1): void {
   s.elapsed[side] = 0; s.deadline[side] = null; s.cross[side] = null; s.late[side] = null;
+}
+
+/** True when `side` showed intentional activity at or after its latched crossing: it played on after running out. */
+export const playedOn = (s: AfkState, side: 0 | 1): boolean => {
+  const c = s.cross[side], last = s.lastActive[side];
+  return c !== null && last !== null && last >= c;
+};
+
+/**
+ * A crossing that was not settled lapses once its side played on: the clock starts over. The host calls it when a proposal
+ * was dropped (the guest refused it, so nothing ends), the guest for its own clock, which then refuses the stale claim too.
+ */
+export function lapseIfPlayedOn(s: AfkState, side: 0 | 1): boolean {
+  if (!playedOn(s, side)) return false;
+  resetSide(s, side);
+  return true;
 }
 
 /**

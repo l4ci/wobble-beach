@@ -109,6 +109,8 @@ export interface OnlineState {
   readonly pauseBudgetLeft: [number, number];
   /** Inactivity clock (`online-afk.ts`) and what the screen shows of it, per side `[host, guest]`. */
   afkState: AfkState;
+  /** Guest only: the guest's own inactivity clock for its side. Host snapshots (`adoptAfk`) never touch it. */
+  afkOwn: AfkState;
   afk: [AfkSideView, AfkSideView];
   /** The one gate every end passes (`online-terminal.ts`), and the AFK settlement in flight. */
   terminal: OnlineTerminal;
@@ -144,7 +146,7 @@ export function createOnlineState(): OnlineState {
     conn: { phase: 'idle', role: null, code: '', error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null },
     checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0,
-    control: null, connectionAlive: false, afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
+    control: null, connectionAlive: false, afkState: createAfk(), afkOwn: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
     syncAt: -Infinity, syncPending: null,
     get canEndPause() { return this.control?.canEnd ?? false; },
