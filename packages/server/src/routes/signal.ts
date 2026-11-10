@@ -18,11 +18,13 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
   const perConnection = createBudget(clock.now, { messages: limits.signalMessagesPerMinute, bytes: limits.signalBytesPerMinute });
   const perIp = createBudget(clock.now, { messages: limits.signalMessagesPerMinutePerIp, bytes: limits.signalBytesPerMinutePerIp });
   const joins = createBudget(clock.now, { messages: limits.signalJoinsPerMinute, bytes: Infinity });
+  const joinsPerIp = createBudget(clock.now, { messages: limits.signalJoinsPerMinutePerIp, bytes: Infinity });
   let nextConnection = 0;
 
   const timer = setInterval(() => {
     rooms.sweep();
     perIp.prune();
+    joinsPerIp.prune();
   }, SWEEP_EVERY_MS);
   timer.unref();
   app.addHook('onClose', async () => { clearInterval(timer); });
@@ -52,13 +54,13 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           break;
         }
         case 'join': {
-          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
+          if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member);
           if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role });
           break;
         }
         case 'quick': {
-          if (!joins.take(id, 0)) { socket.close(1008, 'rate-limited'); return; }
+          if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.quick(member, msg.build);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code }); }
