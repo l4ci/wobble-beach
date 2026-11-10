@@ -49,12 +49,12 @@ next();t=setInterval(next,2800)})();
 </script>
 <div id="wrap"><canvas id="c" width="800" height="600"></canvas></div>
 <button id="menubtn" type="button" title="Menü (Esc)" data-i18n-title="hud.menuTitle"><span class="mb-text" data-i18n="hud.menu">☰ Menü</span><svg class="mb-burger" role="img" data-i18n-aria-label="hud.menuTitle" width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="mb-x" role="img" data-i18n-aria-label="menu.pause.resume" width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-<div id="menu">
+<main id="menu">
   <!-- Ruhige Bereiche als Karte -->
   <div class="cardwrap" id="cardwrap">
-    <div class="ptitle"><span id="m-title">Wobble Beach</span></div>
+    <div class="ptitle"><h1 id="m-title">Wobble Beach</h1></div>
   </div>
-</div>
+</main>
 <div id="version">v%VERSION%</div>
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="help"><span class="kb" id="helpkb">Tastatur: ← → bewegen, ↑ / Leertaste springen (auch A/D/W) · Maus: Klick ins Bild fängt die Maus ein – bewegen = laufen, Klick = springen, Esc = freigeben</span><span class="touch">Linke Hälfte: Finger auflegen &amp; ziehen = Stick · Rechte Hälfte: Tippen = Springen</span></div>
