@@ -61,6 +61,23 @@ const HTML = `<div id="m-brand" hidden>
     <button class="news-icon fly d2" id="m-news-icon" data-i18n-title="menu.news.icon"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-badge" id="m-news-badge" aria-hidden="true" hidden></span></button>
   </div>`;
 
+export const MAIN_TAGLINES = [
+  'menu.main.tagline.lan',
+  'menu.main.tagline.free',
+  'menu.main.tagline.again',
+  'menu.main.tagline.gg',
+  'menu.main.tagline.sand',
+  'menu.main.tagline.net',
+  'menu.main.tagline.serve',
+  'menu.main.tagline.sun',
+  'menu.main.tagline.dig',
+  'menu.main.tagline.block',
+  'menu.main.tagline.ace',
+  'menu.main.tagline.tide',
+  'menu.main.tagline.toes',
+  'menu.main.tagline.wobble',
+] as const;
+
 export const MAIN_MENU_DEF: ScreenDef = { id: 'm-step1', group: 'menu', primary: 'm-playbig' };
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -114,7 +131,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   }
 
   // Keep the message identity for this mounted page, including language/settings rerenders.
-  const taglines = ['menu.main.tagline.lan', 'menu.main.tagline.free', 'menu.main.tagline.again', 'menu.main.tagline.gg'] as const;
+  const taglines = MAIN_TAGLINES;
   $('m-main-tagline').dataset.i18n = taglines[Math.floor(Math.random() * taglines.length)];
   $('m-playbig').addEventListener('click', () => { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); });
   el.querySelectorAll<HTMLElement>('.sub [data-quick]').forEach(b => b.addEventListener('click', () => {
