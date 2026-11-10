@@ -2,7 +2,7 @@ import { REACTIONS } from '../config/reactions';
 import { aimToSlot } from '../game/reactions';
 import { localSide, reactionsAvailable, sendLocalReaction } from '../game/reaction-actions';
 import type { AppState } from '../game/state';
-import { cancelReaction, openReaction, type ReactionIntents } from '../input/types';
+import { cancelReaction, openReaction, releaseReaction, type ReactionIntents } from '../input/types';
 import type { ReactionWheel } from '../ui/components/reaction-wheel';
 
 export interface ReactionControllerDeps {
@@ -25,7 +25,7 @@ export interface ReactionControllerDeps {
  */
 export function createReactionController(d: ReactionControllerDeps): { update(): void; pick(i: number, slot: number): void } {
   const open = [false, false], touch = [false, false];
-  const pick = (i: number, slot: number): void => { if (touch[i]) { d.intents[i].pick = slot; d.intents[i].held = false; } };
+  const pick = (i: number, slot: number): void => { if (touch[i]) { d.intents[i].pick = slot; releaseReaction(d.intents[i]); } };
   d.button.addEventListener('click', () => {
     const i = d.touchSide();
     if (i < 0 || !reactionsAvailable(d.app)) return;
@@ -47,15 +47,15 @@ export function createReactionController(d: ReactionControllerDeps): { update():
       d.button.hidden = !(available && ts >= 0);
       for (let i = 0; i < 2; i++) {
         const r = d.intents[i];
-        if (!available || (online && i > 0)) { if (open[i]) close(i); if (r.held) cancelReaction(r); continue; }
+        if (!available || (online && i > 0)) { if (open[i]) close(i); if (r.held) cancelReaction(r); r.released = false; continue; }
         const side = localSide(d.app, i);
         if (r.held) {
           open[i] = true;
           const { x, y } = d.anchor(side);
           d.wheels[i].render({ open: true, slot: r.pick ?? aimToSlot(r.aim.x, r.aim.y), waitMs: d.app.session.reactions.lockedFor(side, now), x, y, touch: touch[i] });
-        } else if (open[i]) {
+        } else if (open[i] || r.released) {
           const slot = r.pick ?? aimToSlot(r.aim.x, r.aim.y);
-          close(i); r.aim.x = 0; r.aim.y = 0; r.pick = null;
+          close(i); r.aim.x = 0; r.aim.y = 0; r.pick = null; r.released = false;
           if (slot !== null) sendLocalReaction(d.app, i, REACTIONS[slot].id, now);
         }
       }

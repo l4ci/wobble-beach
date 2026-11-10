@@ -1,5 +1,5 @@
 import { usesSource } from './devices';
-import { cancelReaction, openReaction, sourceInputs, type InputHost, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
+import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputHost, type PlayerInput, type ReactionIntents, type SourceInputs } from './types';
 
 export type PadList = () => ArrayLike<Gamepad | null>;
 export interface PadAdapter {
@@ -38,7 +38,7 @@ export function createGamepad(
   function dropMenu(i: number, cancel: boolean): void {
     if (!padHeld[i]) return;
     padHeld[i] = false;
-    if (cancel) cancelReaction(core.reactions![i]); else core.reactions![i].held = false;
+    if (cancel) cancelReaction(core.reactions![i]); else releaseReaction(core.reactions![i]);
   }
 
   function release(i: number): void { dropMenu(i, true); inputs[i].axis = 0; inputs[i].jump = false; inputs[i].jumpPressed = false; }

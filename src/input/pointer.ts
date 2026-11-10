@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { beep } from '../audio/context';
 import { mousePlayer, pointerControlled, tiltTapSide, usesTouch } from './devices';
 import type { Sticks } from './stick';
-import { cancelReaction, mkSide, openReaction, sourceInputs, type InputCore } from './types';
+import { cancelReaction, mkSide, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
 
 /** Overlays and menus the page handles itself: no gameplay pointer input, no touch-default suppression. */
 const UI_AREAS = '#navigation-leave, #app-controls, #menu, #menubtn, #tour, #gameover, #online-end, #online-quick-bar, #online-pause, #tilthud, #react-btn, .reaction-wheel';
@@ -33,7 +33,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
   }
   function rightUp(cancel = false): void {
     if (rightOwner < 0) return;
-    if (cancel) cancelReaction(reacts![rightOwner]); else reacts![rightOwner].held = false;   // the aim stays: the app reads it at this release
+    if (cancel) cancelReaction(reacts![rightOwner]); else releaseReaction(reacts![rightOwner]);   // the aim stays: the app reads it at this release
     rightOwner = -1;
   }
   function mouseJump(si: number, x: number, y: number): void {

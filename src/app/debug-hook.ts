@@ -52,6 +52,8 @@ export interface DebugApi {
   setGimmicks(gimmicks: Gimmick[]): void;
   gimmicks(): Gimmick[];
   sceneView(): View;
+  /** Id of the reaction bubble each match side shows right now, or null. */
+  reactions(): [string | null, string | null];
   /** Paint a frozen frame without stepping input, simulation or decoration. */
   paintScene(): void;
   setSceneCamera(camera: Camera): void;
@@ -116,6 +118,7 @@ export function createDebugApi(
     },
     gimmicks: () => structuredClone(session.fxState.gimmicks),
     sceneView: () => ({ ...decor.view }),
+    reactions: () => [session.reactions.bubble(0, performance.now())?.id ?? null, session.reactions.bubble(1, performance.now())?.id ?? null],
     paintScene: () => decor.paint(),
     setSceneCamera(camera) { setCameraTarget(session.camera, camera, 0); applyCamera(camera); decor.paint(); },
     online: {

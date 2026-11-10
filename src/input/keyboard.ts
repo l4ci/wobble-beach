@@ -1,5 +1,5 @@
 import { usesKeys } from './devices';
-import { cancelReaction, openReaction, sourceInputs, type InputCore } from './types';
+import { cancelReaction, openReaction, releaseReaction, sourceInputs, type InputCore } from './types';
 
 // Solo: nur der gewählte Tastensatz (WASD oder Pfeile) steuert dich. 2 Spieler: P1 = A/D/W (+ Leertaste), P2 = Pfeiltasten
 const KEYS1: Record<string, 'left' | 'right' | 'jump'> = { KeyA: 'left', KeyD: 'right', KeyW: 'jump', Space: 'jump' };
@@ -32,7 +32,7 @@ export function attachKeyboard(core: InputCore): void {
   }
   function release(set: KeySet): void {
     if (open[set] < 0) return;
-    if (core.reactions) core.reactions[open[set]].held = false;   // the aim stays: the app reads it at this release
+    if (core.reactions) releaseReaction(core.reactions[open[set]]);   // the aim stays: the app reads it at this release
     open[set] = -1; sync(set);
   }
   for (const set of SETS) if (core.resetSource) core.resetSource[set] = () => {

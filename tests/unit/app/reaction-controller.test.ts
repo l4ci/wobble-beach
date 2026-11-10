@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createReactionController } from '../../../src/app/reaction-controller';
 import { createAppState } from '../../../src/game/state';
-import { cancelReaction, newReactionIntent, openReaction } from '../../../src/input/types';
+import { cancelReaction, newReactionIntent, openReaction, releaseReaction } from '../../../src/input/types';
 import { seededRng } from '../../../src/sim/rng';
 import type { WheelView } from '../../../src/ui/components/reaction-wheel';
 
@@ -32,6 +32,16 @@ describe('reaction controller', () => {
     t.c.update();
     expect(t.views[0].at(-1)).toMatchObject({ open: false });
     expect(t.app.session.reactions.bubble(0, 0)?.id).toBe('thumbs');
+  });
+
+  it('a press and release between two frames still sends', () => {
+    const t = rig();
+    openReaction(t.intents[0]); t.intents[0].aim = { x: 0.9, y: -0.5 };
+    releaseReaction(t.intents[0]);
+    t.c.update();
+    expect(t.app.session.reactions.bubble(0, 0)?.id).toBe('laugh');
+    t.c.update();
+    expect(t.app.session.reactions.bubble(0, 0)?.id).toBe('laugh');   // consumed once, no repeat
   });
 
   it('release without an aimed slot, or after a cancel, sends nothing', () => {
