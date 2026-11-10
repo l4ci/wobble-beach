@@ -111,7 +111,7 @@ describe('profile codec: country migration', () => {
 
 
 describe('273 saved ball migration', () => {
-  it.each([...Array.from({ length: 15 }, (_, i) => i), 'random'])('migrates valid legacy choice %s once', ball => {
+  it.each([...Array.from({ length: 19 }, (_, i) => i), 'random'])('migrates valid legacy choice %s once', ball => {
     const raw = JSON.stringify([{ id: 'old', name: 'Old', ball }]);
     const decoded = decodeProfiles(raw, 'old', id);
     const equipped = legacyBall(ball) ?? DEFAULT_BALL;
@@ -119,7 +119,7 @@ describe('273 saved ball migration', () => {
     expect(decodeProfiles(encodeProfiles(decoded.profiles), 'old', id).profiles[0].ball).toBe(equipped);
     expect(splitNestedProfiles(raw, null, id).profiles[0].ball).toBe(equipped);
   });
-  it.each([undefined, null, -1, 15, 1.5, '2', {}, false])('falls back to logo for missing/malformed choice %s', ball => {
+  it.each([undefined, null, -1, 19, 1.5, '2', {}, false])('falls back to logo for missing/malformed choice %s', ball => {
     expect(normProfile({ name: 'Old', ball }, id)!.ball).toBe(DEFAULT_BALL);
   });
   describe('Haar oder Kopfform (alte Speicherstände)', () => {
