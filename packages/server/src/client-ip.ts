@@ -22,7 +22,9 @@ function ipv6Groups(ip: string): number[] | null {
  * and any other IPv6 address becomes its /64: one subscriber usually holds a whole /64, so keying on the full
  * address would give every extra address in it a fresh budget.
  */
-export function clientKey(ip: string): string {
+export function clientKey(ip: string | undefined): string {
+  // An injected request (tests, light-my-request WebSocket) has no socket address; key it like the old `${req.ip}` did.
+  if (!ip) return 'unknown';
   const g = ipv6Groups(ip);
   if (!g) return ip;
   if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) return `${g[6]! >> 8}.${g[6]! & 255}.${g[7]! >> 8}.${g[7]! & 255}`;
