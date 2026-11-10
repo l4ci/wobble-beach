@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ACCOUNT_REPLAY_MAX, REPLAY_BODY_BYTES, SHARE_TTL_MS, type ReplaySummary } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
+import { describeError } from './error-log';
 import { QuotaError } from './store';
 
 export interface ReplayStore {
@@ -54,4 +55,8 @@ export const REPLAY_PURGE_INTERVAL_MS=60*60*1000;
 export function startReplayPurge(store:ReplayStore, now:()=>number=Date.now, onError:(error:unknown)=>void=console.error):()=>void {
   const timer=setInterval(()=>{void store.purgeExpired(now()).catch(onError);},REPLAY_PURGE_INTERVAL_MS);
   timer.unref();return ()=>clearInterval(timer);
+}
+/** The purge at start-up. A failure is logged and never stops the API: signaling does not need it and the hourly purge retries. */
+export async function purgeOnStart(store:ReplayStore, now:()=>number=Date.now, onError:(error:unknown)=>void=e=>console.error(`replay purge at start failed ${describeError(e)}`)):Promise<void> {
+  try{await store.purgeExpired(now());}catch(error){onError(error);}
 }

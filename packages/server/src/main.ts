@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { startReplayPurge } from './replay-store';
+import { purgeOnStart, startReplayPurge } from './replay-store';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
 import { loadLimits, loadPoolConfig, loadPort, loadTurnConfig } from './config';
@@ -43,7 +43,7 @@ const app = await buildApp({
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
 
-await store.replays.purgeExpired(Date.now());
+await purgeOnStart(store.replays);
 const stopReplayPurge=startReplayPurge(store.replays);
 app.addHook('onClose', async () => { stopReplayPurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
