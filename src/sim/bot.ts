@@ -1,8 +1,8 @@
-import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X } from '../config/constants';
+import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X, W } from '../config/constants';
 import { predict } from './predict';
 import type { Rng } from './rng';
 import { difficultyOf, opp } from './side';
-import type { BotPlan, Control, MatchConfig, MatchState, Side } from './types';
+import type { BotPlan, BotState, Control, MatchConfig, MatchState, Side } from './types';
 
 // Bot-Persönlichkeit: Schlagplan pro Ballwechsel (Abstand zum Ball bestimmt den Winkel)
 const PLAN_OFF: Record<BotPlan, number> = { flat: 22, lob: 9, wall: 36 };
@@ -13,23 +13,49 @@ export function pickPlan(m: MatchState, idx: Side, rng: Rng): void { m.bots[idx]
 // Rubber-Banding: Bot wird bei Rückstand etwas besser, bei Vorsprung etwas schlechter
 export function rubber(m: MatchState, idx: Side): number { const d = m.score[idx] - m.score[opp(idx)]; return Math.max(0.5, Math.min(1.8, 1 + 0.12 * d)); }
 
+/** Random life while the bot has nothing to chase: step offset range (px), frames between rolls (min + 0..span-1) and hop chance per roll. */
+interface Mood { range: number; min: number; span: number; hop: number }
+const WAIT: Mood = { range: 40, min: 8, span: 22, hop: 0.2 };    // ball is not coming
+const CHEER: Mood = { range: 40, min: 2, span: 6, hop: 0.9 };     // this bot won the point
+const SULK: Mood = { range: 16, min: 24, span: 30, hop: 0.04 };    // this bot lost it
+
+/** Always three draws: step offset, frames until the next roll, hop. Returns whether to hop. */
+function rollIdle(bt: BotState, mood: Mood, rng: Rng): boolean {
+  bt.wig = (rng.next() - 0.5) * 2 * mood.range;
+  bt.idleT = mood.min + Math.floor(rng.next() * mood.span);
+  return rng.next() < mood.hop;
+}
+
 export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
   const d = difficultyOf(cfg), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR;
   const sg = idx === 0 ? -1 : 1;              // Seite: -1 = links, +1 = rechts
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
-  if (m.phase !== 'play' && m.phase !== 'serve') return ctl;
+  const afterPoint = m.phase === 'point' || m.phase === 'setend';
+  if (m.phase !== 'play' && m.phase !== 'serve' && !afterPoint) return ctl;
+  const home = idx === 0 ? 180 : 620;
+  const mood = afterPoint ? (m.server === idx ? CHEER : SULK) : bt.waiting ? WAIT : null;
+  let hop = false;
+  if (mood) {
+    if (bt.idleT > 0) bt.idleT--;
+    else {
+      hop = rollIdle(bt, mood, rng);
+      // After a point the step is relative to where the bot stands, kept on its own half; while waiting it is relative to the home spot
+      bt.target = afterPoint ? Math.max(idx === 0 ? 30 : NET_X + 30, Math.min(idx === 0 ? NET_X - 30 : W - 30, b.x + bt.wig)) : home + bt.wig;
+    }
+  }
 
   const onMySide = (x: number) => sg > 0 ? x > NET_X : x < NET_X;
-  if ((m.frame + idx * 3) % d.react === 0) {
+  if (!afterPoint && (m.frame + idx * 3) % d.react === 0) {
     const p = predict(m, cfg, GROUND - BLOB_UP_Y - BLOB_R_UP - BALL_R + 10);
     const comingToMe = (sg > 0 ? p.x > NET_X + 20 : p.x < NET_X - 20) || (onMySide(ball.x) && ball.vx * sg <= 0 && onMySide(p.x));
+    bt.waiting = !comingToMe;
     if (comingToMe) {
       // Auf der netzabgewandten Seite des Balls stehen, damit der Schlag zum Gegner geht
       let off = PLAN_OFF[bt.plan];
       if (Math.abs(p.x - NET_X) < 90) off = 34;   // nah am Netz: steiler drüber
       bt.target = p.x + sg * off + bt.noise;
     } else {
-      bt.target = idx === 0 ? 180 : 620;
+      bt.target = home + bt.wig;
     }
   }
   const dx = bt.target - b.x;
@@ -37,7 +63,8 @@ export function botControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng)
 
   // Springen, wenn der Ball in Reichweite von oben kommt
   const bx = ball.x - b.x, by = ball.y - (b.y - BLOB_UP_Y);
-  if (onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 && by < -40 && by > -230 && b.onGround) {
+  if (hop && b.onGround && bt.hitCd <= 0) ctl.jump = true;
+  if (!afterPoint && onMySide(ball.x) && ball.vy > -2 && Math.abs(bx) < 70 && by < -40 && by > -230 && b.onGround) {
     const jp = d.jumpP * Math.max(0.7, Math.min(1.15, 1 - 0.03 * (m.score[idx] - m.score[opp(idx)])));
     if (bt.hitCd <= 0 && rng.next() < jp) { ctl.jump = true; bt.hitCd = 25; }
   }

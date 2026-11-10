@@ -1,5 +1,7 @@
 # Golden sim fixtures
 
+**Since #770 `bot-control.json` and `bots-vs-bots.json` are recorded from the new sim, not from `legacy/`** (maintainer ruling: bots now wiggle, hop and react to points, which legacy never did). Re-record with `RECORD_BOT_GOLDEN=1 pnpm vitest run tests/unit/sim/record-bot-golden.test.ts` (generator: `tests/unit/sim/support/bot-golden.ts`); `pnpm gen:golden` no longer touches them. The two sections below describe the old legacy recording and are kept as history. `rally-2p.json` and `rules.json` are unchanged legacy fixtures.
+
 Recorded from the original game (`legacy/Wobble Beach.html`) through an instrumented copy
 (`tests/fixtures/legacy-harness.html`, generated, git-ignored). Regenerate with `pnpm gen:golden`
 (output is deterministic; running it twice yields identical files). The `src/sim` port must

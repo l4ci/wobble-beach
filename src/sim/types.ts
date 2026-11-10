@@ -24,7 +24,8 @@ export interface BlobState {
 export interface BallState { x: number; y: number; vx: number; vy: number; ang: number; lastHitBy: number; grounded: boolean }
 
 export type BotPlan = 'flat' | 'lob' | 'wall';
-export interface BotState { target: number; noise: number; hitCd: number; plan: BotPlan }
+/** `idleT` frames until the next wiggle roll, `wig` the current step offset, `waiting` the ball is not coming to this bot. */
+export interface BotState { target: number; noise: number; hitCd: number; plan: BotPlan; idleT: number; wig: number; waiting: boolean }
 
 export interface MatchStats { longest: number; rally: number; smashes: [number, number]; faults: [number, number]; touches: [number, number] }
 

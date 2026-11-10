@@ -1,30 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import { botControl } from '../../../src/sim/bot';
-import { newMatchState } from '../../../src/sim/match';
-import { sequenceRng } from '../../../src/sim/rng';
-import type { BallState, BlobState, BotState, Control, Phase, Side } from '../../../src/sim/types';
-import { cfgFrom, loadGolden } from './helpers';
+import { loadGolden } from './helpers';
+import { runBotCase, type BotCase } from './support/bot-golden';
 
-interface BotCase {
-  level: number; idx: Side; randoms: number[];
-  state: { ball: BallState; blobs: BlobState[]; bots: BotState[]; score: [number, number]; frame: number; gameState: Phase };
-  out: Control; consumed: number; botsAfter: BotState[];
-}
-
+// Recorded from this sim (#770), see support/bot-golden.ts.
 describe('bot-control golden', () => {
   const cases = loadGolden<BotCase[]>('bot-control.json');
   it.each(cases.map((c, n) => [n, c] as const))('case %i', (_n, c) => {
-    const cfg = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: c.level });
-    const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['Du', 'Bot']);
-    m.phase = c.state.gameState; m.frame = c.state.frame; m.score = [...c.state.score];
-    Object.assign(m.ball, c.state.ball);
-    c.state.blobs.forEach((b, i) => Object.assign(m.blobs[i], b));
-    c.state.bots.forEach((b, i) => Object.assign(m.bots[i], b));
-    const rng = sequenceRng(c.randoms);
-    const out = botControl(m, c.idx, cfg, rng);
-    expect(out).toEqual(c.out);
-    expect(rng.count).toBe(c.consumed);
-    expect(m.bots).toEqual(c.botsAfter);
+    expect(runBotCase(c)).toEqual({ out: c.out, consumed: c.consumed, botsAfter: c.botsAfter });
+  });
+  it('covers the wiggle, the cheer and the sulk', () => {
+    const phase = (p: string) => cases.filter(c => c.state.gameState === p);
+    expect(cases.filter(c => c.consumed >= 3).length).toBeGreaterThan(10);   // idle rolls draw three values
+    expect(phase('point').length).toBeGreaterThan(0);
+    expect(cases.some(c => c.state.gameState === 'point' && c.state.server === c.idx)).toBe(true);
+    expect(cases.some(c => c.state.gameState === 'point' && c.state.server !== c.idx)).toBe(true);
+    expect(cases.some(c => c.out.jump && c.state.gameState === 'point')).toBe(true);
+    expect(cases.some(c => c.out.jump && c.state.gameState !== 'point')).toBe(true);
+    expect(cases.every(c => c.out.speed <= 1)).toBe(true);
   });
 });
