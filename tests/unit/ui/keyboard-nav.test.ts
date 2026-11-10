@@ -127,3 +127,24 @@ it('keeps focus that is already on the new screen when asked to preserve it', ()
   vi.advanceTimersByTime(31);
   expect(document.activeElement).toBe(t.tile);
 });
+
+it('lists links as arrow-navigable items', () => {
+  const t = setup();
+  t.keyboard.menuKey({ code: 'ArrowDown', preventDefault() {} } as KeyboardEvent);
+  expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringContaining('a[href]'));
+});
+
+it('lets Enter follow a focused link without refocus', () => {
+  vi.useFakeTimers();
+  const t = setup();
+  const link = { ...t.tile, id: 'link', tagName: 'A' };
+  t.view.querySelectorAll.mockReturnValue([t.primary, link] as never);
+  t.keyboard.noteInput('other');
+  link.focus = function () { (document as unknown as { activeElement: unknown }).activeElement = link; };
+  link.focus();
+  const preventDefault = vi.fn();
+  t.keyboard.menuKey({ code: 'Enter', preventDefault } as unknown as KeyboardEvent);
+  vi.advanceTimersByTime(31);
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(link);
+});

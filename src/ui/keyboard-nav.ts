@@ -19,7 +19,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
   }
   function menuFocusables(v: HTMLElement): HTMLElement[] {
     const toolbar = $('app-controls');
-    return ([...v.querySelectorAll('button, input, select, [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
+    return ([...v.querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...(toolbar?.querySelectorAll('button') ?? [])] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });
@@ -51,7 +51,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter): M
     const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') {
-        kbRefocus(v.id); return;   // Buttons: nativ
+        if (cur.tagName !== 'A') kbRefocus(v.id);   // Buttons: nativ; Links folgen nativ, ohne Refocus
+        return;
       }
       const p = primaryOf(v); if (p && !(p as HTMLButtonElement).disabled) { e.preventDefault(); p.click(); kbRefocus(); }
       return;
