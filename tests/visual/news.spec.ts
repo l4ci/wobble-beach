@@ -52,6 +52,10 @@ test.describe('desktop panel', () => {
     await expect(badge).toBeVisible();
     await expect(badge).toHaveText('2');
     await expect(heading).toHaveAttribute('aria-label', 'News, 2 unread');
+    const b = (await badge.boundingBox())!, h = (await heading.boundingBox())!;
+    expect(b.height).toBe(22);   // same size as the phone icon badge
+    expect(b.y).toBeLessThan(h.y);   // superscript: raised above the heading's top edge
+    expect(b.x).toBeGreaterThanOrEqual(h.x + h.width - 1);   // at the top right of the heading text
     await page.locator('.news-item').first().click();
     await page.click('#m-news-back');
     await expect(badge).toHaveText('1');
