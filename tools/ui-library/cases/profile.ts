@@ -81,7 +81,7 @@ const wardrobe: LibraryCase[] = [
       { state: 'back-above-grid', selector: '#m-inventory > #inv-back.back.btn', absent: '#m-inventory .actions' },
       { state: 'none-tile', selector: '#inv-grid .inv-main[data-none]' },
     ],
-    mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-cat="head-top"]'); },
   },
   {
     ...invMeta, id: 'wardrobe-preview-purchase', title: 'Wardrobe · preview, buy bar, cancel', description: `Locked tile previews on the figure and opens the buy bar; affordable versus unaffordable price; cancel returns focus to the tile (PR484). ${NOTE}`,
@@ -100,6 +100,7 @@ const wardrobe: LibraryCase[] = [
       const { itemById } = await import('../../../src/data/items');
       const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
       await mountWardrobe(fixture, { inventory: ['bumps'], gold });
+      click('#inv-cats [data-cat="head-top"]');
     },
   },
   {
