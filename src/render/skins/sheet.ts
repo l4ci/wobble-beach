@@ -68,7 +68,7 @@ function tile(ctx: Ctx, x: number, y: number, item: Item | undefined, shapeId: s
   ctx.fillStyle = palette.base; ctx.fill();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
-  drawFace(ctx, frames['eye-line'], kind, idx, item ? eyesForItem(item.id) : undefined);
+  drawFace(ctx, frames['eye-line'], kind, idx, item ? eyesForItem(item.id) : undefined, part?.anchor === 'mouth' ? part.id : undefined);
   if (part) drawPartPass(ctx, part, frames[part.anchor], 'front', body);
   if (glasses) PARTS.sunglasses.draw(ctx, frames['eye-line']);
   ctx.restore();

@@ -28,7 +28,7 @@ export function drawItemThumb(ctx: CanvasRenderingContext2D, size: number, itemI
   buildBodyPath(ctx, NEUTRAL, headShape);
   ctx.fillStyle = palette.base; ctx.fill();
   ctx.strokeStyle = palette.line; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();
-  drawFace(ctx, frames['eye-line'], 'neutral', 0, eyesForItem(itemId));
+  drawFace(ctx, frames['eye-line'], 'neutral', 0, eyesForItem(itemId), part?.anchor === 'mouth' ? part.id : undefined);
   if (part) drawPartPass(ctx, part, frames[part.anchor], 'front', body);
   ctx.restore();
 }

@@ -49,6 +49,6 @@ export function drawBlob(ctx: CanvasRenderingContext2D, b: BlobState, idx: numbe
   ctx.restore();
 
   // Augen schauen zum Ball (im Menü zum Zeiger)
-  drawFace(ctx, frames['eye-line'], env.face, idx, skin.eyes);
+  drawFace(ctx, frames['eye-line'], env.face, idx, skin.eyes, skin.parts.find(p => p.anchor === 'mouth')?.id);
   for (const anchor of PART_ORDER) for (const part of skin.parts) if (part.anchor === anchor) drawPartPass(ctx, part, frames[anchor], 'front', body);
 }
