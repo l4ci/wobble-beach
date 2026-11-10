@@ -17,9 +17,11 @@ export function nextTipState(s: TipState, e: TipEvent): TipState {
 }
 
 let seq = 0;
+/** Schließt den gerade offenen Tooltip: pro Seite ist höchstens einer offen (bindTip schluckt den Klick, der sonst als Außenklick schlösse). */
+let closeActive: (() => void) | null = null;
 
 /** Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein. */
-function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void): void {
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void, place?: () => void): void {
   let state: TipState = CLOSED;
   const unbind = () => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey); };
   // Wurde das Panel durch ein Neuzeichnen entfernt, räumt der nächste Ereignisaufruf die Listener auf.
@@ -34,12 +36,18 @@ function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => 
     const was = state.open; state = nextTipState(state, e);
     panel.hidden = !state.open; trigger.setAttribute('aria-expanded', String(state.open));
     if (state.open && !was) {
-      panel.classList.remove('up');
-      const r = panel.getBoundingClientRect();
-      if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
+      if (closeActive && closeActive !== close) closeActive();
+      closeActive = close;
+      if (place) place();
+      else {
+        panel.classList.remove('up');
+        const r = panel.getBoundingClientRect();
+        if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
+      }
       document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey);
-    } else if (!state.open && was) unbind();
+    } else if (!state.open && was) { unbind(); if (closeActive === close) closeActive = null; }
   }
+  function close(): void { if (state.open) send('escape'); }
   if (hover) {
     trigger.addEventListener('mouseenter', () => send('hover-in'));
     trigger.addEventListener('mouseleave', () => send('hover-out'));
@@ -66,13 +74,37 @@ export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: Te
 
 /**
  * Dasselbe Tooltip für einen nicht wählbaren Chip: Klick, Tipp oder Enter öffnet das Panel statt zu wählen.
- * Vor den Wähl-Handlern des Chips registrieren: der Tooltip-Handler hält sie ab. Das Panel hängt beim ersten Öffnen hinter dem Chip.
+ * Vor den Wähl-Handlern des Chips registrieren: der Tooltip-Handler hält sie ab. Das Panel hängt beim ersten Öffnen hinter dem Chip
+ * und sitzt direkt am Chip (über ihm, sonst darunter), mit Pfeil auf den Chip und innerhalb des Viewports.
+ * Bis dahin liefert `aria-description` die Erklärung, damit Hilfstechnik sie ohne Öffnen kennt.
  */
 export function mountChipTip(chip: HTMLElement, text: string): void {
-  const panel = makePanel(); panel.textContent = text;
-  chip.setAttribute('aria-describedby', panel.id); chip.setAttribute('aria-expanded', 'false');
-  bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, () => {
+  const panel = makePanel(); panel.classList.add('chiptip'); panel.textContent = text;
+  chip.setAttribute('aria-description', text); chip.setAttribute('aria-expanded', 'false');
+  const attach = () => {
     if (panel.isConnected || !chip.parentElement) return;
     chip.parentElement.classList.add('tiphost'); chip.after(panel);
-  });
+    chip.removeAttribute('aria-description'); chip.setAttribute('aria-describedby', panel.id);
+  };
+  const place = () => {
+    const gap = 10, margin = 8;
+    const maxW = Math.min(280, window.innerWidth - 2 * margin);
+    panel.style.maxWidth = `${maxW}px`;
+    panel.style.left = `${chip.offsetLeft}px`; panel.style.top = 'auto';
+    const host = chip.offsetParent as HTMLElement;
+    panel.style.bottom = `${host.clientHeight - chip.offsetTop + gap}px`;
+    panel.classList.remove('below');
+    let r = panel.getBoundingClientRect();
+    if (r.top < margin) { // oben kein Platz: unter den Chip
+      panel.classList.add('below'); panel.style.bottom = 'auto'; panel.style.top = `${chip.offsetTop + chip.offsetHeight + gap}px`;
+      r = panel.getBoundingClientRect();
+    }
+    let dx = 0;
+    if (r.right > window.innerWidth - margin) dx = window.innerWidth - margin - r.right;
+    if (r.left + dx < margin) dx = margin - r.left;
+    panel.style.left = `${chip.offsetLeft + dx}px`;
+    const c = chip.getBoundingClientRect();
+    panel.style.setProperty('--ax', `${Math.max(14, Math.min(panel.getBoundingClientRect().width - 14, c.left + c.width / 2 - (r.left + dx)))}px`);
+  };
+  bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, attach, place);
 }
