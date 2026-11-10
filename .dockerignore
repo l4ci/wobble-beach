@@ -9,4 +9,6 @@ tests
 .rota
 test-results
 playwright-report
-deploy/.env
+**/.env
+**/.env.*
+!**/.env.example
