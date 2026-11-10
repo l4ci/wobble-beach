@@ -46,6 +46,15 @@ describe('authenticate', () => {
       expect([e.status, e.code]).toEqual([401, 'unauthorized']);
     }
   });
+  it('refuses duplicate wobble_session cookies with 401, whatever their order', async () => {
+    const f = await fixture();
+    for (const cookie of ['wobble_session=sess; wobble_session=evil', 'wobble_session=evil; wobble_session=sess', 'a=b; wobble_session=sess; wobble_session=sess']) {
+      const e = await refusal(authenticate(f.app, req({ authorization: 'Bearer dev', cookie }), f.deps, f.deviceOf));
+      expect([e.status, e.code]).toEqual([401, 'unauthorized']);
+    }
+    const ok = await authenticate(f.app, req({ authorization: 'Bearer dev', cookie: 'other=1; wobble_session=sess' }), f.deps, f.deviceOf);
+    expect(ok.device).toBe(f.deviceId);
+  });
   it('refuses an unknown device with 401 even under a live session', async () => {
     const f = await fixture();
     const e = await refusal(authenticate(f.app, req({ authorization: 'Bearer other', cookie: 'wobble_session=sess' }), f.deps, f.deviceOf));

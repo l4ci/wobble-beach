@@ -13,7 +13,11 @@ export class AuthError extends Error {
 type Deps = Pick<AppDeps, 'store' | 'hashSecret'>;
 const COOKIE = 'wobble_session';
 export const SESSION_COOKIE = COOKIE;
-export const cookieSecret = (req: FastifyRequest): string | undefined => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+/** The session cookie's value; a duplicated `wobble_session` cookie reads as none, so a planted copy cannot win. */
+export const cookieSecret = (req: FastifyRequest): string | undefined => {
+  const found = req.headers.cookie?.split(';').map(s => s.trim()).filter(s => s.startsWith(COOKIE + '='));
+  return found?.length === 1 ? found[0].slice(COOKIE.length + 1) : undefined;
+};
 
 /** The secret of an `Authorization: Bearer` header. */
 export function bearer(req: FastifyRequest): string | null {
