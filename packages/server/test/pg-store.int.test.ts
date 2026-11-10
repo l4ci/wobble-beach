@@ -34,6 +34,20 @@ describe('postgres specifics', () => {
     expect(r.rows[0].account_id).toBeNull();
   });
 
+  it('expires only old devices that have no account and no docs rows', async () => {
+    const s = pgStore(pool);
+    const old = await s.createDevice('old');
+    const synced = await s.createDevice('old-synced');
+    const tomb = await s.createDevice('old-tomb');
+    await s.createDevice('fresh');
+    await s.upsert(synced, [{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: 1 }]);
+    await s.upsert(tomb, [{ key: 'streak:2', body: null, updatedAt: 1 }]);
+    await pool.query("UPDATE devices SET created_at = now() - interval '40 days' WHERE id = ANY($1)", [[old, synced, tomb]]);
+    expect(await s.expireUnusedDevices(Date.now() - 30 * 86_400_000)).toBe(1);
+    expect(await s.deviceBySecretHash('old')).toBeNull();
+    for (const h of ['old-synced', 'old-tomb', 'fresh']) expect(await s.deviceBySecretHash(h)).not.toBeNull();
+  });
+
   it('keeps tombstones as rows with a null body', async () => {
     const s = pgStore(pool);
     const dev = await s.createDevice('h');

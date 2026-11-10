@@ -25,6 +25,7 @@ describe('config', () => {
       .toEqual({ ...DEFAULT_LIMITS, bodyBytes: 1000, maxDocsPerPush: 5, requestsPerMinute: 7, devicesPerHourPerIp: 2, maxDocsPerDevice: 9, maxBytesPerDevice: 99, maxDevices: 3, signalConnectsPerMinutePerIp: 3 });
     expect(loadLimits({ SIGNAL_MESSAGES_PER_MINUTE: '9', SIGNAL_JOINS_PER_MINUTE: '2', SIGNAL_QUICK_KEYS: '5', SIGNAL_QUICK_PER_IP: '4' })).toEqual({ ...DEFAULT_LIMITS, signalMessagesPerMinute: 9, signalJoinsPerMinute: 2, signalQuickKeys: 5, signalQuickPerIp: 4 });
     expect(loadLimits({})).toEqual(DEFAULT_LIMITS);
+    expect(loadLimits({ UNUSED_DEVICE_DAYS: '7' })).toEqual({ ...DEFAULT_LIMITS, unusedDeviceDays: 7 });
     expect(() => loadLimits({ MAX_DOCS_PER_PUSH: 'abc' })).toThrow(/MAX_DOCS_PER_PUSH/);
   });
 

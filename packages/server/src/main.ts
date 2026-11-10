@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { startReplayPurge } from './replay-store';
+import { startDeviceExpiry } from './device-expiry';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
 import { loadLimits, loadPort, loadTurnConfig } from './config';
@@ -27,6 +28,7 @@ const store=pgStore(pool);
 const journalPath=process.env.DELETION_JOURNAL_PATH;
 let cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
+const limits = loadLimits(process.env);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
   ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
@@ -35,7 +37,7 @@ const app = await buildApp({
   metrics: { store: pgRoomMetricsStore(pool) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
-  limits: loadLimits(process.env),
+  limits,
   turn,
   accountLimits: loadAccountSaveLimits(process.env),
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
@@ -43,7 +45,8 @@ const app = await buildApp({
 
 await store.replays.purgeExpired(Date.now());
 const stopReplayPurge=startReplayPurge(store.replays);
-app.addHook('onClose', async () => { stopReplayPurge(); mailer?.close(); await pool.end(); }); // the pool lives exactly as long as the app
+const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
+app.addHook('onClose', async () => { stopReplayPurge();stopDeviceExpiry(); mailer?.close(); await pool.end(); }); // the pool lives exactly as long as the app
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => {

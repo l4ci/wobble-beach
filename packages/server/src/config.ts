@@ -34,11 +34,13 @@ export interface Limits {
   maxBytesPerDevice: number;
   /** Devices in total; registration is refused (507) beyond it. Bounds the whole database: devices x bytes per device. */
   maxDevices: number;
+  /** Days after which a device that never stored a document and has no account is deleted (it then stops counting against `maxDevices`). */
+  unusedDeviceDays: number;
 }
 
 export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
   signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalJoinsPerMinutePerIp: 30, previewPerMinutePerIp: 10, signalQuickKeys: 64, signalQuickPerIp: 2,
-  maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000,
+  maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000, unusedDeviceDays: 30,
 };
 
 const ENV_NAMES: Record<keyof Limits, string> = {
@@ -59,6 +61,7 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   maxDocsPerDevice: 'MAX_DOCS_PER_DEVICE',
   maxBytesPerDevice: 'MAX_BYTES_PER_DEVICE',
   maxDevices: 'MAX_DEVICES',
+  unusedDeviceDays: 'UNUSED_DEVICE_DAYS',
 };
 
 /** Queued output a /signal socket may hold; a reader that falls further behind is disconnected. */

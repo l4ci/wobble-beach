@@ -73,6 +73,17 @@ The API bounds the quick-match queue (`packages/server/src/config.ts`, env overr
 
 Trade-off: players behind one shared address (CGNAT, office, school) share the cap of 2 listings. The client does not retry on `queue-full`. Raise `SIGNAL_QUICK_PER_IP` if such networks report failed quick matches. Recreate the `api` container to apply it.
 
+## Anonymous quotas
+
+Anyone can register a device (`POST /devices`, 10 per hour per address), so the API bounds what unauthenticated clients can hold. Overrides go in `deploy/.env`; recreate the `api` container to apply them.
+
+### Unused devices
+
+- `MAX_DEVICES` (default 50000): devices in total. Beyond it registration answers 507.
+- `UNUSED_DEVICE_DAYS` (default 30): a device that has no account and never stored a document (a tombstone counts as a document) is deleted this many days after it was created, so it stops counting against `MAX_DEVICES`. The API checks at start and then every hour. Devices with data or an account are never expired.
+
+Trade-off: a player who registered but did not sync for 30 days gets 401 from the API on the next sync and a fresh device on the next page load. Nothing is lost, since the device held no data. Raise `UNUSED_DEVICE_DAYS` to be more lenient.
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.

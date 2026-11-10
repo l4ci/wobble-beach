@@ -53,6 +53,12 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}): DocStore {
       }
     },
 
+    async expireUnusedDevices(createdBefore) {
+      // account_id IS NULL and no docs row: a device that never synced and never signed in. Tombstones are docs rows, so they protect a device too.
+      const r = await pool.query('DELETE FROM devices d WHERE d.account_id IS NULL AND d.created_at <= to_timestamp($1::double precision / 1000) AND NOT EXISTS (SELECT 1 FROM docs WHERE device_id = d.id)', [createdBefore]);
+      return r.rowCount ?? 0;
+    },
+
     async deviceBySecretHash(hash) {
       // One MVCC snapshot: deletion cannot fall between a deny lookup and a missing-device lookup.
       const r=await pool.query<{id:string|null;revoked:boolean;pending:boolean}>(`SELECT
