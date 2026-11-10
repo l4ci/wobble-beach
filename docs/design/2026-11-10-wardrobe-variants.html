@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Garderobe: Farbvarianten kompakter wählen (#671)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
+  :root{--ink:#1d2340;--o:#2f8cff;--sun:#ffd21f;--card:#f4f7fb;--sand:#f3d9a4;--sky:#9fd0ff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Fredoka,system-ui,sans-serif;color:var(--ink);background:#efe7d6}
+  header.page{max-width:1500px;margin:0 auto;padding:24px 20px 6px}
+  h1{margin:0 0 6px;font-size:26px}
+  p.lead{margin:0 0 4px;max-width:900px;line-height:1.45}
+  .grid{max-width:1500px;margin:0 auto;padding:16px 20px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:22px}
+  .variant h2{margin:0 0 2px;font-size:19px}
+  .variant .tag{display:inline-block;font-size:12px;font-weight:700;background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+  .variant p{margin:4px 0 10px;font-size:14px;line-height:1.4;min-height:58px}
+  .pros{font-size:13px;margin:8px 0 0;padding-left:18px;line-height:1.4}
+  .pros li.c{list-style:"– "}
+  .pros li.p{list-style:"+ "}
+  /* phone */
+  .phone{width:330px;height:640px;border:3px solid var(--ink);border-radius:28px;overflow:hidden;background:linear-gradient(var(--sky) 0 30%,var(--sand) 30%);position:relative;box-shadow:0 6px 0 var(--ink);margin:0 auto}
+  .stage{height:150px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px}
+  .sheet{position:absolute;inset:150px 0 0 0;background:#fff;border-top:3px solid var(--ink);border-radius:24px 24px 0 0;display:flex;flex-direction:column}
+  .cats{display:flex;gap:6px;padding:10px 10px 6px;overflow:hidden;flex:none}
+  .cat{border:3px solid var(--ink);border-radius:14px;padding:5px 10px;font-weight:700;font-size:13px;background:#fff;box-shadow:0 3px 0 var(--ink);white-space:nowrap}
+  .cat.on{background:var(--o);color:#fff}
+  .items{flex:1;overflow:auto;padding:6px 10px 10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start}
+  .gold{flex:none;border-top:2px solid #e3e6ee;padding:8px 12px;font-size:12px;font-weight:700;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center}
+  .tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 6px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 3px 0 var(--ink);font-weight:700;font-size:12px;position:relative;text-align:center}
+  .tile.on{border-color:var(--o);background:#e8f2ff;box-shadow:0 3px 0 var(--o)}
+  .tile.sel{outline:3px solid var(--sun);outline-offset:2px}
+  .tile .price{font-size:11px;color:#55607a;font-weight:600}
+  /* blob thumbnail */
+  .thumb{width:54px;height:54px;position:relative}
+  .blob{position:absolute;left:12px;right:12px;bottom:0;top:16px;background:#6aa8ff;border-radius:48% 48% 40% 40%/60% 60% 40% 40%}
+  .blob::before,.blob::after{content:"";position:absolute;top:10px;width:6px;height:7px;border-radius:50%;background:var(--ink)}
+  .blob::before{left:9px}.blob::after{right:9px}
+  .hat{position:absolute;left:50%;transform:translateX(-50%);border:2px solid var(--ink)}
+  .h-cap{top:8px;width:30px;height:12px;border-radius:12px 12px 2px 2px}
+  .h-band{top:20px;width:32px;height:6px;border-radius:3px}
+  .h-wiz{top:-2px;width:0;height:0;border:none;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:24px solid currentColor;filter:drop-shadow(0 0 0 var(--ink))}
+  .h-crown{top:6px;width:26px;height:12px;clip-path:polygon(0 100%,0 20%,25% 60%,50% 0,75% 60%,100% 20%,100% 100%)}
+  .h-pirate{top:6px;width:32px;height:13px;border-radius:50% 50% 4px 4px}
+  .none{font-size:28px;color:#8a93a8;line-height:54px}
+  /* swatches */
+  .sw{all:unset;box-sizing:border-box;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+  .sw i{display:block;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink)}
+  .sw.on i{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--sun)}
+  .sw.lock i{opacity:.4}
+  .sw.lock{position:relative}
+  .sw.lock::after{content:"🔒";position:absolute;right:2px;bottom:2px;font-size:10px}
+  .mini{display:flex;gap:3px;justify-content:center;height:10px;margin-top:1px}
+  .mini b{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink)}
+  .mini b.on{outline:2px solid var(--sun);outline-offset:1px}
+  /* A: variant bar */
+  .vbar{flex:none;border-top:3px solid var(--ink);background:#fffbe8;padding:6px 10px 4px;display:flex;align-items:center;gap:2px;overflow-x:auto}
+  .vbar .lbl{font-size:12px;font-weight:700;margin-right:6px;white-space:nowrap}
+  /* B: inline expand */
+  .expand{grid-column:1/-1;border:3px dashed var(--o);border-radius:16px;background:#f4f9ff;display:flex;align-items:center;gap:2px;padding:2px 8px}
+  .expand .lbl{font-size:12px;font-weight:700;margin-right:4px}
+  /* C: corner drop + popover */
+  .drop{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+  .drop::after{content:"";position:absolute;inset:-11px}
+  .pop{position:absolute;z-index:3;background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:4px;display:grid;grid-template-columns:repeat(4,44px)}
+  /* D: cycle chip */
+  .cyc{all:unset;cursor:pointer;display:flex;align-items:center;gap:5px;margin-top:3px;padding:3px 8px;min-height:30px;border:2px solid var(--ink);border-radius:999px;font-size:11px;background:#fff}
+  .cyc i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink)}
+  .cyc::before{content:"";position:absolute}
+  .today .items{grid-template-columns:repeat(3,1fr)}
+  .today .dots{display:grid;grid-template-columns:repeat(2,44px);gap:0}
+  .note{font-size:12px;color:#55607a;margin-top:6px;text-align:center}
+</style>
+
+<header class="page">
+  <h1>Garderobe: Farbvarianten kompakter wählen <small style="font-weight:500">#671</small></h1>
+  <p class="lead">Heute trägt jede Item-Kachel ihre Farben als 2×2-Block aus 44-px-Kreisen, dadurch passt auf dem Handy kaum eine Reihe. Unten fünf klickbare Muster im selben Handy-Rahmen (390 px Breite, verkleinert). Tippe auf Kacheln und Farben. Alle Muster behalten 44-px-Tippflächen dort, wo die Farbe gewählt wird.</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const COLS = {
+  Kappe:     [['#9fc4ff','frei'],['#f2a3a8',125],['#fde8a0',125],['#d5b8f5',125]],
+  Stirnband: [['#f2a3a8','frei'],['#9fc4ff',125],['#fde8a0',125],['#d5b8f5',125]],
+  Zauberhut: [['#5a3fb8','frei'],['#2f8cff',200],['#d64545',200],['#2e9e6a',200]],
+  Krone:     [['#ffd21f','frei'],['#c9ced8',300],['#f29d4b',300]],
+  Piratenhut:[['#2b2b33','frei'],['#7a3b2b',150],['#2f4f7a',150],['#5c5c66',150]],
+};
+const HAT = {Kappe:'h-cap',Stirnband:'h-band',Zauberhut:'h-wiz',Krone:'h-crown',Piratenhut:'h-pirate'};
+const NAMES = Object.keys(COLS);
+
+function thumb(name, color){
+  if(!name) return '<div class="thumb"><div class="none">∅</div></div>';
+  const wiz = name==='Zauberhut';
+  const style = wiz ? `color:${color}` : `background:${color}`;
+  return `<div class="thumb"><div class="blob"></div><div class="hat ${HAT[name]}" style="${style}"></div></div>`;
+}
+const sw = (c,on,lock,attrs='') => `<button class="sw${on?' on':''}${lock?' lock':''}" ${attrs} aria-label="Farbe"><i style="background:${c}"></i></button>`;
+const priceOf = (name,i)=> COLS[name][i][1];
+
+let CUR=null;
+function phone(inner, bar=''){
+  const w = CUR && CUR.worn ? thumb(CUR.worn, COLS[CUR.worn][CUR.col[CUR.worn]][0]) : thumb();
+  return `<div class="phone"><div class="stage"><div style="transform:scale(2.2);transform-origin:bottom center">${w}</div></div>
+    <div class="sheet"><div class="cats"><span class="cat">🎨 Farbe</span><span class="cat">🏐 Bälle</span><span class="cat on">🧢 Kopf</span><span class="cat">👀 Augen</span></div>
+    ${inner}${bar}<div class="gold"><span>DEIN GOLD</span><span>0 🪙</span></div></div></div>`;
+}
+
+const VARIANTS = [
+ {id:'today', title:'Heute (zum Vergleich)', tag:'',
+  text:'2×2-Block aus 44-px-Kreisen in jeder Kachel. Gut tippbar, aber jede Kachel wird doppelt so hoch.',
+  pros:['p:alle Farben sofort sichtbar','c:auf dem Handy nur ~1 Reihe Items','c:viel Leerraum bei Items mit wenig Farben'],
+  render(st){
+    const tiles = NAMES.map(n=>`<div class="tile${st.worn===n?' on':''}" data-item="${n}">${thumb(n,COLS[n][st.col[n]][0])}${n}<span class="price">${priceOf(n,st.col[n])==='frei'?'':'🔒 '+priceOf(n,st.col[n])}</span>
+      <div class="dots">${COLS[n].map((c,i)=>sw(c[0],st.col[n]===i,c[1]!=='frei',`data-item="${n}" data-i="${i}"`)).join('')}</div></div>`).join('');
+    return phone(`<div class="items"><button class="tile">${thumb()}Keins</button>${tiles}</div>`);
+  }},
+ {id:'bar', title:'A · Variantenleiste', tag:'Empfehlung',
+  text:'Kacheln zeigen nur kleine Punkte als Hinweis. Die gewählte Kachel öffnet unten eine feste Leiste mit großen Farbkreisen.',
+  pros:['p:Kacheln kompakt, 2–3 Reihen sichtbar','p:große Tippflächen an einer festen Stelle','p:funktioniert mit vielen Farben (Leiste scrollt)','c:ein Tipp mehr bis zur Farbe'],
+  render(st){
+    const tiles = NAMES.map(n=>`<button class="tile${st.worn===n?' on':''}${st.sel===n?' sel':''}" data-item="${n}">${thumb(n,COLS[n][st.col[n]][0])}${n}
+      <div class="mini">${COLS[n].map((c,i)=>`<b class="${st.col[n]===i?'on':''}" style="background:${c[0]}"></b>`).join('')}</div></button>`).join('');
+    const s = st.sel;
+    const bar = s ? `<div class="vbar"><span class="lbl">${s}:</span>${COLS[s].map((c,i)=>sw(c[0],st.col[s]===i,c[1]!=='frei',`data-item="${s}" data-i="${i}"`)).join('')}</div>` : '';
+    return phone(`<div class="items"><button class="tile">${thumb()}Keins</button>${tiles}</div>`, bar);
+  }},
+ {id:'expand', title:'B · In der Reihe aufklappen', tag:'',
+  text:'Die gewählte Kachel klappt unter ihrer Reihe eine Zeile mit den Farben auf. Die übrigen Kacheln bleiben kompakt.',
+  pros:['p:Farben direkt beim Item','p:nur eine Zeile extra','c:Grid springt beim Wechsel','c:auf schmalen Geräten kann die Zeile knapp werden'],
+  render(st){
+    const all = ['__none',...NAMES]; let html='';
+    all.forEach((n,idx)=>{
+      html += n==='__none' ? `<button class="tile">${thumb()}Keins</button>` :
+        `<button class="tile${st.worn===n?' on':''}${st.sel===n?' sel':''}" data-item="${n}">${thumb(n,COLS[n][st.col[n]][0])}${n}
+         <div class="mini">${COLS[n].map((c,i)=>`<b class="${st.col[n]===i?'on':''}" style="background:${c[0]}"></b>`).join('')}</div></button>`;
+      const rowEnd = (idx%3===2) || idx===all.length-1;
+      const selRow = st.sel && Math.floor(all.indexOf(st.sel)/3)===Math.floor(idx/3);
+      if(rowEnd && selRow){ const s=st.sel; html += `<div class="expand"><span class="lbl">${s}</span>${COLS[s].map((c,i)=>sw(c[0],st.col[s]===i,c[1]!=='frei',`data-item="${s}" data-i="${i}"`)).join('')}</div>`; }
+    });
+    return phone(`<div class="items">${html}</div>`);
+  }},
+ {id:'pop', title:'C · Farbtropfen mit Popover', tag:'',
+  text:'Ein kleiner Farbtropfen oben rechts zeigt die aktuelle Farbe. Ein Tipp darauf öffnet ein Popover mit allen Farben.',
+  pros:['p:Kachel bleibt minimal','p:Farbe direkt am Item sichtbar','c:Tropfen ist klein (Tippfläche über ::after vergrößert)','c:Popover verdeckt Nachbarn'],
+  render(st){
+    const tiles = NAMES.map(n=>`<button class="tile${st.worn===n?' on':''}" data-item="${n}">${thumb(n,COLS[n][st.col[n]][0])}${n}
+      <span class="drop" data-pop="${n}" style="background:${COLS[n][st.col[n]][0]}"></span></button>`).join('');
+    const p = st.pop ? `<div class="pop" style="left:${st.popX}px;top:${st.popY}px">${COLS[st.pop].map((c,i)=>sw(c[0],st.col[st.pop]===i,c[1]!=='frei',`data-item="${st.pop}" data-i="${i}"`)).join('')}</div>` : '';
+    return phone(`<div class="items" style="position:relative"><button class="tile">${thumb()}Keins</button>${tiles}${p}</div>`);
+  }},
+ {id:'cycle', title:'D · Durchtippen', tag:'',
+  text:'Unter dem Namen sitzt ein Farb-Chip mit Zähler. Jeder Tipp springt zur nächsten Farbe, die Vorschau wechselt sofort.',
+  pros:['p:am kompaktesten','p:kein Overlay, keine Leiste','c:langsam bei vielen Farben','c:man sieht nicht alle Farben auf einmal'],
+  render(st){
+    const tiles = NAMES.map(n=>{const i=st.col[n],c=COLS[n][i];return `<button class="tile${st.worn===n?' on':''}" data-item="${n}">${thumb(n,c[0])}${n}
+      <span class="cyc" data-cycle="${n}"><i style="background:${c[0]}"></i>${i+1}/${COLS[n].length}${c[1]==='frei'?'':' 🔒'}</span></button>`;}).join('');
+    return phone(`<div class="items"><button class="tile">${thumb()}Keins</button>${tiles}</div>`);
+  }},
+];
+
+const grid = document.getElementById('grid');
+VARIANTS.forEach(v=>{
+  const st = {worn:'Zauberhut', sel:v.id==='bar'||v.id==='expand'?'Kappe':null, pop:null, col:Object.fromEntries(NAMES.map(n=>[n,0]))};
+  const box = document.createElement('section'); box.className='variant';
+  box.innerHTML = `<h2>${v.title}${v.tag?`<span class="tag">${v.tag}</span>`:''}</h2><p>${v.text}</p><div class="mount"></div>
+    <ul class="pros">${v.pros.map(x=>`<li class="${x[0]}">${x.slice(2)}</li>`).join('')}</ul>`;
+  grid.appendChild(box);
+  const mount = box.querySelector('.mount');
+  const draw = ()=>{ CUR=st; mount.innerHTML = v.render(st); };
+  mount.addEventListener('click', e=>{
+    const swb = e.target.closest('.sw[data-i]');
+    if(swb){ e.stopPropagation(); st.col[swb.dataset.item]=+swb.dataset.i; st.worn=swb.dataset.item; st.pop=null; draw(); return; }
+    const cyc = e.target.closest('[data-cycle]');
+    if(cyc){ const n=cyc.dataset.cycle; st.col[n]=(st.col[n]+1)%COLS[n].length; st.worn=n; draw(); return; }
+    const drop = e.target.closest('[data-pop]');
+    if(drop){ const items=mount.querySelector('.items'), r=drop.getBoundingClientRect(), b=items.getBoundingClientRect();
+      st.pop = st.pop===drop.dataset.pop?null:drop.dataset.pop; st.popX=Math.max(4,Math.min(r.left-b.left-150,330-200)); st.popY=r.bottom-b.top+items.scrollTop+6; draw(); return; }
+    const tile = e.target.closest('.tile[data-item]');
+    if(tile){ const n=tile.dataset.item; st.worn=n; st.pop=null; if(v.id==='bar'||v.id==='expand') st.sel=n; draw(); return; }
+    if(st.pop){ st.pop=null; draw(); }
+  });
+  draw();
+});
+</script>
+</html>
