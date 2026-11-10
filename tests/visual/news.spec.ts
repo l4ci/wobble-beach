@@ -107,7 +107,7 @@ test.describe('desktop panel', () => {
     expect(await hash(page)).toBe('');
   });
 
-  test('loading with the fragment opens that entry over home; an unknown one opens nothing @desktop', async ({ page }) => {
+  test('loading with the fragment opens that entry over home; an unknown one shows the 404 screen @desktop', async ({ page }) => {
     await boot(page, `#/news/${ENTRY}`);
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText('Hello world, hello beach');
@@ -115,8 +115,8 @@ test.describe('desktop panel', () => {
     await page.click('#m-news-back');
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     expect(await hash(page)).toBe('');
-    await page.goto(`${BUILD}#/news/nope`);
-    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await page.goto(`${BUILD}#/news/nope`);   // #670: an unknown entry is an unknown address
+    await expect(page.locator('#m-notfound')).toHaveJSProperty('hidden', false);
     expect(await hidden(page, '#m-news')).toBe(true);
   });
 
