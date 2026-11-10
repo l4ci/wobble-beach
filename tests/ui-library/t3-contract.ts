@@ -23,7 +23,7 @@ export const REQUIRED_CASES: Readonly<Record<string, readonly string[]>> = {
   'setup-tournament-match': ['tournament-match'],
   'setup-custom-rules': ['custom-rules', 'locked-controls'],
   'tournament-setup': ['default', 'populated', 'long-names', 'setup-flow'],
-  'onboarding': ['default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
+  'onboarding': ['start', 'login', 'mail-sent', 'default', 'editing-draft', 'tilt-pending', 'tilt-denied'],
   'profile-settings': ['settings', 'tabs-hidden', 'delete-group', 'stats-button'],
   'profile-tabs': ['tabs-visible', 'settings', 'account'],
   'profile-purist': ['no-level-head', 'stats-button-without-achievements'],

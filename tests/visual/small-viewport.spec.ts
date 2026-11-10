@@ -95,10 +95,10 @@ test.describe('overlays on a small viewport @desktop', () => {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);
-    await visible(page, '#m-title');
     await visible(page, '#ob-new');
     await visible(page, '#ob-login');
     await page.click('#ob-new');
+    await visible(page, '#m-title');
     await visible(page, '#ob-go');
   });
 });
