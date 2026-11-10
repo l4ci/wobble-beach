@@ -5,6 +5,7 @@ import type { AccountProof } from '../account-save-store';
 import { DeletionPendingError, fileDeletionJournal, type DeletionHooks } from '../deletion-store';
 import { CloudUnavailableError } from '../store';
 import { cookieSecret } from '../http/auth';
+import { describeError } from '../error-log';
 export interface AccountDeletionDeps extends DeletionHooks { journalPath:string; onUncertain?:()=>void }
 export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClosed:()=>void):void {
  if(deps.auth?.store.memoryDeletion)deps.store.deletions.bindAuth?.(deps.auth.store.memoryDeletion);
@@ -31,7 +32,7 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:AppDeps,failClose
   if(!deps.deletion)return reply.code(503).send({error:'account-unavailable'});
   try{await deps.store.deletions.delete(proof,deps.hashSecret(body.token),fileDeletionJournal(deps.deletion.journalPath),deps.deletion);}
   catch(error){
-   if(error instanceof DeletionPendingError){failClosed();deps.deletion.onUncertain?.();throw new CloudUnavailableError();}
+   if(error instanceof DeletionPendingError){console.error(`account deletion failed after its fence commit; cloud and accounts stay locked until restart: ${describeError(error.cause)}`);failClosed();deps.deletion.onUncertain?.();throw new CloudUnavailableError();}
    throw error;
   }
   return reply.header('Set-Cookie','wobble_session=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0').code(204).send();

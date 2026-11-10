@@ -44,7 +44,7 @@ export function pgDeletions(pool:pg.Pool):AccountDeletionStore {
     await hooks.beforePurge?.();
     await client.query('BEGIN');await purge(client,intent);await hooks.beforePurgeCommit?.();await client.query('COMMIT');
     await hooks.afterCommit?.();
-   }catch(error){await client.query('ROLLBACK').catch(()=>undefined);if(fenced)throw new DeletionPendingError();throw error;}
+   }catch(error){await client.query('ROLLBACK').catch(()=>undefined);if(fenced)throw new DeletionPendingError(error);throw error;}
   });},
   reconcile(journal){return locked(async client=>{
    const durable=await journal.read(); // Never creates or replaces a missing/corrupt journal.
