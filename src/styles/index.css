@@ -9,6 +9,7 @@
 @import './screens/transitions-mobile.css';
 @import './screens/profile-credits.css';
 @import './toast.css';
+@import './spinner.css';
 @import './tournament.css';
 @import './touch.css';
 @import './motion.css';

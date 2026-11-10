@@ -1,8 +1,10 @@
 import { t } from '../i18n';
+import { hideBootLoading } from './boot-loading';
 
 /** Fehlergrenze: Konsole für Entwickler, sichtbarer Hinweis für Spieler. Sonst bliebe die Seite ohne Menü und ohne Meldung stehen. */
 export function reportBootFailure(e: unknown): void {
   console.error('Wobble Beach: Start fehlgeschlagen', e);
+  hideBootLoading();
   const box = document.createElement('div');
   box.id = 'boot-error';
   box.setAttribute('role', 'alert');
