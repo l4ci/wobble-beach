@@ -237,9 +237,9 @@ describe('GET /signal', () => {
       const one = await connect(a), two = await connect(a);
       one.send({ t: 'join', code: 'ZZZZ' });
       expect(await one.next()).toEqual({ t: 'error', code: 'not-found' });
-      two.send({ t: 'quick', build: 'b1' });
+      two.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       expect((await two.next()).t).toBe('room');
-      one.send({ t: 'quick', build: 'b1' });
+      one.send({ t: 'quick', build: 'aaaaaaaaaaaa' });
       expect(await one.closed).toBe(1008);
     });
 
