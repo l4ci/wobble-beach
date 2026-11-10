@@ -28,6 +28,7 @@ export interface Lockstep {
   /**
    * Puts the local frames sampled at `tick` or later, and the local checkpoints at `checkpointsFrom` (default `tick`) or
    * later, into the outbox again: after a new link, for what the old one lost. The other side drops what it has.
+   * Frames never go back past `verifiedThrough`: the other side ran that checkpoint, so it has every frame it needed.
    */
   resendFrom(tick: number, checkpointsFrom?: number): void;
   /**
@@ -48,6 +49,13 @@ export interface Lockstep {
 }
 
 type Checkpoint = Extract<NetMsg, { t: 'checksum' }>;
+
+/**
+ * Remote frames and checkpoints are kept only for ticks below `remoteNext + REMOTE_TICK_WINDOW`. An honest peer samples at
+ * most two prediction limits plus twice the delay past the frames this side has, a few dozen ticks; a tick beyond it is
+ * dropped, so a peer cannot grow the maps without bound (a dropped frame comes again with the next `sync`).
+ */
+export const REMOTE_TICK_WINDOW = 600;
 
 export function createLockstep({ side, delay, checksumEvery }: LockstepOptions): Lockstep {
   if (!Number.isInteger(delay) || delay < 0) throw new RangeError(`delay ${delay}`);
@@ -97,6 +105,7 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       queue.push({ t: 'input', tick, frame: actual });
     },
     pushRemote(msg) {
+      if ((msg.t === 'input' || msg.t === 'checksum') && msg.tick >= remoteNext + REMOTE_TICK_WINDOW) return;
       if (msg.t === 'input') {
         if (!remote.has(msg.tick)) {
           remote.set(msg.tick, Object.freeze(canonical(msg.frame)));
@@ -138,7 +147,8 @@ export function createLockstep({ side, delay, checksumEvery }: LockstepOptions):
       compare(tick);
     },
     resendFrom(tick, checkpointsFrom = tick) {
-      for (const t of [...local.keys()].filter(k => k >= tick).sort((a, b) => a - b)) queue.push({ t: 'input', tick: t, frame: local.get(t)! });
+      const from = Math.max(tick, nextToVerify - checksumEvery + 1 - delay);
+      for (const t of [...local.keys()].filter(k => k >= from).sort((a, b) => a - b)) queue.push({ t: 'input', tick: t, frame: local.get(t)! });
       for (const t of [...localSums.keys()].filter(k => k >= checkpointsFrom).sort((a, b) => a - b)) queue.push(localSums.get(t)!);
     },
     framesThrough(ticks) {

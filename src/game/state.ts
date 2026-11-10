@@ -131,6 +131,9 @@ export interface OnlineState {
   reconnectLeft: number;
   /** Stops listening for the control messages (pause, resume, leave, sync). */
   stopControl: (() => void) | null;
+  /** `now()` of the last resend a `sync` caused; a `sync` within `SYNC_RESEND_MS` of it waits in `syncPending` (latest wins). */
+  syncAt: number;
+  syncPending: { from: number; checkpointsFrom: number } | null;
 }
 
 export function createOnlineState(): OnlineState {
@@ -143,6 +146,7 @@ export function createOnlineState(): OnlineState {
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: () => 0,
     control: null, connectionAlive: false, afkState: createAfk(), afk: [{ warning: false, left: 15 }, { warning: false, left: 15 }], terminal: createOnlineTerminal(), afkRun: null, afkEnd: null, afkEpoch: 0, afkCross: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, reconnectLeft: 0, stopControl: null,
+    syncAt: -Infinity, syncPending: null,
     get canEndPause() { return this.control?.canEnd ?? false; },
     get pauseLeft() { return this.control?.left ?? PAUSE_ABANDON_MS / 1000; },
     get pauseHeld() { return this.control?.held ?? false; },

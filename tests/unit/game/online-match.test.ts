@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { PAUSE_BUDGET_MS, RECONNECT_MS } from '../../../src/config/net';
-import { isPaused, onlineMatch } from '../../../src/game/online-match';
+import { isPaused, onlineMatch, SYNC_RESEND_MS } from '../../../src/game/online-match';
+import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
 import { createAppState } from '../../../src/game/state';
 import type { HandshakeResult } from '../../../src/net/handshake';
@@ -131,6 +132,26 @@ describe('OnlineMatch', () => {
     expect(m.view().connectionAlive).toBe(true);
     expect(fresh.sent.some(msg => msg.t === 'sync' || msg.t === 'pause-sync')).toBe(true);
     expect(channel.sent.some(msg => msg.t === 'sync')).toBe(false);
+  });
+
+  it('answers a repeated sync at most once per interval, from no earlier than the verified tick (#712)', () => {
+    const { app, m, channel, clock, tickDeps } = host();
+    const lockstep = app.session.online.lockstep!;
+    m.pause('menu');   // the runner holds: the ticks below only judge deadlines and answer the waiting sync
+    for (let t = 0; t < 100; t++) lockstep.pushLocal(t, IDLE);
+    lockstep.outbox();
+    const resent = () => { const n = channel.sent.filter(x => x.t === 'input').length; channel.sent.length = 0; return n; };
+    const flood = { t: 'sync', match: HS.seed, next: 0, remoteNext: 0, verified: -1 } as const;
+    for (let i = 0; i < 50; i++) channel.deliver(flood);
+    expect(resent()).toBe(100);   // the first one, once
+    clock.ms = SYNC_RESEND_MS - 1;
+    channel.deliver({ ...flood, verified: 59 });
+    expect(resent()).toBe(0);   // waits for the interval
+    clock.ms = SYNC_RESEND_MS;
+    m.tick(tickDeps);
+    expect(resent()).toBe(100 - (59 + 1 - HS.delay));   // served on the next tick, never before the peer's verified frames
+    m.tick(tickDeps);
+    expect(resent()).toBe(0);
   });
 
   it('leave tells the other side, goes idle and stops listening', () => {
