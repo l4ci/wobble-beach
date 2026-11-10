@@ -18,9 +18,10 @@ const native = spawnSync('caddy', ['version'], { stdio: 'ignore' }).status === 0
 if (!native && spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
   throw new Error('Caddy runtime unavailable. Install caddy or start Docker, then run PORT=20200 SIGNAL_PORT=20201 node tests/deploy/language-entries.mjs after pnpm build.');
 }
-let forwarded;
+let forwarded, forwardedFor;
 const api = createServer((req, res) => {
   forwarded = req.url;
+  forwardedFor = req.headers['x-forwarded-for'];
   if (req.url === '/missing-probe') { res.writeHead(404, { 'Content-Type': 'application/json' }); res.end('{"error":"not found"}'); return; }
   res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
   res.end('<!doctype html><title>preview routing probe</title>');
@@ -96,6 +97,9 @@ try {
     assert.equal(routed.searchParams.get('path'), path);
     assert.match(preview.headers.get('cache-control'), /(?:^|, )no-store(?:,|$)/);
   }
+  // The edge proxy's X-Forwarded-For must reach the API: it keys the /preview budget on the real client.
+  await fetch(`${origin}/de/?room=K7QD`, { headers: { 'User-Agent': 'Twitterbot', 'X-Forwarded-For': '203.0.113.9' } });
+  assert.match(forwardedFor, /^203\.0\.113\.9(?:,|$)/, 'preview hop keeps the edge X-Forwarded-For');
   assert.equal((await fetch(`${origin}/unknown`)).status, 404, 'No unbounded SPA fallback');
   const missing = await fetch(`${origin}/unknown`);
   assert.match(await missing.text(), /<title>404 · Wobble Beach<\/title>/, 'Unknown path serves the static 404 page');

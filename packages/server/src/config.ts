@@ -20,6 +20,10 @@ export interface Limits {
   signalBytesPerMinutePerIp: number;
   /** `join` attempts one /signal connection may make per minute, successful or not (a guessing budget for room codes). */
   signalJoinsPerMinute: number;
+  /** `join` and `quick` attempts all /signal connections of one IP may make per minute (opening more sockets adds nothing). */
+  signalJoinsPerMinutePerIp: number;
+  /** `GET /preview` requests per IP per minute (429 above); it names the host of a live room code, so it is a second guessing oracle. */
+  previewPerMinutePerIp: number;
   /** Distinct build ids that may wait in the quick-match queue at once (`queue-full` above). */
   signalQuickKeys: number;
   /** Quick-match listings one IP may hold at once (`queue-full` beyond it). */
@@ -33,7 +37,7 @@ export interface Limits {
 }
 
 export const DEFAULT_LIMITS: Limits = { bodyBytes: 64 * 1024, maxDocsPerPush: 200, requestsPerMinute: 60, devicesPerHourPerIp: 10, signalConnectsPerMinutePerIp: 20,
-  signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalQuickKeys: 64, signalQuickPerIp: 2,
+  signalMessagesPerMinute: 300, signalBytesPerMinute: 512 * 1024, signalMessagesPerMinutePerIp: 1200, signalBytesPerMinutePerIp: 2 * 1024 * 1024, signalJoinsPerMinute: 10, signalJoinsPerMinutePerIp: 30, previewPerMinutePerIp: 10, signalQuickKeys: 64, signalQuickPerIp: 2,
   maxDocsPerDevice: 500, maxBytesPerDevice: 1024 * 1024, maxDevices: 50_000,
 };
 
@@ -48,6 +52,8 @@ const ENV_NAMES: Record<keyof Limits, string> = {
   signalMessagesPerMinutePerIp: 'SIGNAL_MESSAGES_PER_MINUTE_PER_IP',
   signalBytesPerMinutePerIp: 'SIGNAL_BYTES_PER_MINUTE_PER_IP',
   signalJoinsPerMinute: 'SIGNAL_JOINS_PER_MINUTE',
+  signalJoinsPerMinutePerIp: 'SIGNAL_JOINS_PER_MINUTE_PER_IP',
+  previewPerMinutePerIp: 'PREVIEW_PER_MINUTE_PER_IP',
   signalQuickKeys: 'SIGNAL_QUICK_KEYS',
   signalQuickPerIp: 'SIGNAL_QUICK_PER_IP',
   maxDocsPerDevice: 'MAX_DOCS_PER_DEVICE',

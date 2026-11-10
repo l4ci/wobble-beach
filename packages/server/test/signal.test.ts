@@ -221,6 +221,28 @@ describe('GET /signal', () => {
       expect(await c.closed).toBe(1008);
     });
 
+    it('counts joins per IP: opening more sockets does not multiply the allowance', async () => {
+      const a = await start({ signalJoinsPerMinutePerIp: 3 });
+      const one = await connect(a), two = await connect(a);
+      one.send({ t: 'join', code: 'ZZZZ' }); two.send({ t: 'join', code: 'ZZZY' }); one.send({ t: 'join', code: 'ZZZX' });
+      expect(await one.next()).toEqual({ t: 'error', code: 'not-found' });
+      expect(await one.next()).toEqual({ t: 'error', code: 'not-found' });
+      expect(await two.next()).toEqual({ t: 'error', code: 'not-found' });
+      two.send({ t: 'join', code: 'ZZZW' });
+      expect(await two.closed).toBe(1008);
+    });
+
+    it('draws quick joins from the same per-IP budget', async () => {
+      const a = await start({ signalJoinsPerMinutePerIp: 2 });
+      const one = await connect(a), two = await connect(a);
+      one.send({ t: 'join', code: 'ZZZZ' });
+      expect(await one.next()).toEqual({ t: 'error', code: 'not-found' });
+      two.send({ t: 'quick', build: 'b1' });
+      expect((await two.next()).t).toBe('room');
+      one.send({ t: 'quick', build: 'b1' });
+      expect(await one.closed).toBe(1008);
+    });
+
     it('does not charge other connections for one that is over budget', async () => {
       const a = await start({ signalMessagesPerMinute: 1 });
       const bad = await connect(a), good = await connect(a);
