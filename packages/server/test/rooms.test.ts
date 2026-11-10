@@ -150,39 +150,39 @@ describe('rooms: quick match', () => {
   it('pairs the next seeker with the waiting one; the one after waits anew', () => {
     const { rooms } = setup();
     const a = member(), b = member(), c = member(), d = member();
-    const first = seated(rooms.quick(a, 'x'));
+    const first = seated(rooms.quick(a, 'x', 'o'));
     expect(first).toMatchObject({ role: 'host', waiting: true });
-    const second = seated(rooms.quick(b, 'x'));
+    const second = seated(rooms.quick(b, 'x', 'o'));
     expect(second).toEqual({ code: first.code, role: 'guest', waiting: false });
     expect(a.got).toEqual([{ t: 'peer-joined' }]);
-    const third = seated(rooms.quick(c, 'x'));
+    const third = seated(rooms.quick(c, 'x', 'o'));
     expect(third).toMatchObject({ role: 'host', waiting: true });
     expect(third.code).not.toBe(first.code);
-    expect(seated(rooms.quick(d, 'x')).code).toBe(third.code);
+    expect(seated(rooms.quick(d, 'x', 'o')).code).toBe(third.code);
   });
 
   it('makes the next seeker wait when the waiting one left, not meet a ghost', () => {
     const { rooms } = setup();
     const a = member(), b = member();
-    seated(rooms.quick(a, 'x'));
+    seated(rooms.quick(a, 'x', 'o'));
     rooms.leave(a);
-    expect(seated(rooms.quick(b, 'x'))).toMatchObject({ role: 'host', waiting: true });
+    expect(seated(rooms.quick(b, 'x', 'o'))).toMatchObject({ role: 'host', waiting: true });
     expect(rooms.size).toBe(1);
   });
 
   it('lets a waiting room expire after idleMs and then a new seeker waits', () => {
     const { rooms, advance } = setup(1000);
     const a = member(), b = member();
-    seated(rooms.quick(a, 'x'));
+    seated(rooms.quick(a, 'x', 'o'));
     advance(1000);
-    expect(seated(rooms.quick(b, 'x'))).toMatchObject({ role: 'host', waiting: true });
+    expect(seated(rooms.quick(b, 'x', 'o'))).toMatchObject({ role: 'host', waiting: true });
   });
 
   it('keeps builds apart', () => {
     const { rooms } = setup();
     const a = member(), b = member();
-    const first = seated(rooms.quick(a, 'aaa'));
-    const second = seated(rooms.quick(b, 'bbb'));
+    const first = seated(rooms.quick(a, 'aaa', 'o'));
+    const second = seated(rooms.quick(b, 'bbb', 'o'));
     expect(second).toMatchObject({ role: 'host', waiting: true });
     expect(second.code).not.toBe(first.code);
   });
@@ -190,9 +190,9 @@ describe('rooms: quick match', () => {
   it('unlists a room a friend joined by code: the next seeker waits anew', () => {
     const { rooms } = setup();
     const a = member(), friend = member(), b = member();
-    const first = seated(rooms.quick(a, 'x'));
+    const first = seated(rooms.quick(a, 'x', 'o'));
     expect(rooms.join(first.code, friend)).toEqual({ role: 'guest' });
-    const next = seated(rooms.quick(b, 'x'));
+    const next = seated(rooms.quick(b, 'x', 'o'));
     expect(next).toMatchObject({ role: 'host', waiting: true });
     expect(next.code).not.toBe(first.code);
   });
@@ -201,9 +201,9 @@ describe('rooms: quick match', () => {
     let n = 0;
     const rooms = createRooms({ now: () => 0, idleMs: 1000, quickKeys: 2, randomInt: max => (n += 7) % max });
     const a = member(), b = member(), c = member(), d = member();
-    rooms.quick(a, 'one'); rooms.quick(b, 'two');
-    expect(rooms.quick(c, 'three')).toEqual({ error: 'queue-full' });
-    expect(rooms.quick(d, 'one')).toMatchObject({ role: 'guest', waiting: false });
+    rooms.quick(a, 'one', 'o'); rooms.quick(b, 'two', 'o');
+    expect(rooms.quick(c, 'three', 'o')).toEqual({ error: 'queue-full' });
+    expect(rooms.quick(d, 'one', 'o')).toMatchObject({ role: 'guest', waiting: false });
   });
 
   it('caps the listings of one owner at quickPerOwner; another owner still lists and pairs', () => {
@@ -234,8 +234,8 @@ describe('rooms: quick match', () => {
   it('does not seat a member twice', () => {
     const { rooms } = setup();
     const a = member();
-    seated(rooms.quick(a, 'x'));
-    expect(rooms.quick(a, 'x')).toEqual({ error: 'bad-request' });
+    seated(rooms.quick(a, 'x', 'o'));
+    expect(rooms.quick(a, 'x', 'o')).toEqual({ error: 'bad-request' });
   });
 
   it('reports the members of every room a create, join or quick swept, not only a timer sweep', () => {
@@ -243,8 +243,8 @@ describe('rooms: quick match', () => {
     const expired: Member[][] = [];
     const rooms = createRooms({ now: () => now, idleMs: 1000, randomInt: (() => { let n = 0; return (max: number) => (n += 7) % max; })(), onExpire: ms => expired.push(ms) });
     const a = member(), b = member(), c = member(), d = member();
-    rooms.quick(a, 'x'); now = 1000;
-    rooms.quick(b, 'x');
+    rooms.quick(a, 'x', 'o'); now = 1000;
+    rooms.quick(b, 'x', 'o');
     expect(expired).toEqual([[a]]);
     now = 3000;
     rooms.create(c);

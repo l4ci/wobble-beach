@@ -48,6 +48,16 @@ Social networks that scrape `https://wobble-beach.gg/de/?room=CODE` or `/en/?roo
 - Roll out by recreating the `web` and `api` containers. Chat apps cache previews, so test with a fresh code or a debugger such as opengraph.xyz.
 
 
+## Quick-match limits
+
+The API bounds the quick-match queue (`packages/server/src/config.ts`, env overrides in `deploy/.env`):
+
+- `SIGNAL_QUICK_KEYS` (default 64): distinct build ids that may wait at once. Beyond it a new listing gets `queue-full`.
+- `SIGNAL_QUICK_PER_IP` (default 2): listings one client address may hold at once. A third gets `queue-full`. Joining a listing does not count. The address is the one the API sees (`X-Forwarded-For` from the edge Caddy).
+- The `quick` message accepts only a build id of 12 lowercase hex characters (the client's `buildId`). Anything else gets `bad-request`.
+
+Trade-off: players behind one shared address (CGNAT, office, school) share the cap of 2 listings. The client does not retry on `queue-full`. Raise `SIGNAL_QUICK_PER_IP` if such networks report failed quick matches. Recreate the `api` container to apply it.
+
 ## Language entry documents
 
 `pnpm build` and `pnpm build:cloud` generate a root entry plus real `de/index.html` and `en/index.html` documents. Each localized response contains its translated head before JavaScript runs, its own canonical URL and reciprocal `de`/`en` alternatives (`x-default` points to `/`). Room queries and screen fragments never enter the canonical URL. Translation metadata comes from the existing language tables through `src/config/language-meta.ts`.

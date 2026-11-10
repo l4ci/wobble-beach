@@ -35,9 +35,9 @@ export interface Rooms {
    * Atomic quick match: joins the listed room that waits for `build` (role guest, the waiting host hears `peer-joined`),
    * else opens a listed room of its own and waits (`waiting`). At most one room per build is listed; a room leaves the
    * list when it fills, empties or expires.
-   * Opening a listing counts against `owner` (`queue-full` beyond `quickPerOwner`); joining one does not. No owner, no cap.
+   * Opening a listing counts against `owner` (`queue-full` beyond `quickPerOwner`); joining one does not.
    */
-  quick(member: Member, build: string, owner?: string): QuickResult;
+  quick(member: Member, build: string, owner: string): QuickResult;
   /** The card of the live code room `code`, or null when it is unknown, expired, a quick-match room or has no card. Never extends the room's life. */
   card(code: string): RoomCard | null;
   /** Sends `data` to the other member of `from`'s room; false when there is none. */
@@ -120,11 +120,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         return { code: listed, role: 'guest', waiting: false };
       }
       if (queue.size >= quickKeys) return { error: 'queue-full' };
-      if (owner !== undefined && (listings.get(owner) ?? 0) >= quickPerOwner) return { error: 'queue-full' };
+      if ((listings.get(owner) ?? 0) >= quickPerOwner) return { error: 'queue-full' };
       const code = newCode();
       if (!code) return { error: 'bad-request' };
       rooms.set(code, { host: member, guest: null, lastActivity: now(), listed: build, owner });
-      if (owner !== undefined) listings.set(owner, (listings.get(owner) ?? 0) + 1);
+      listings.set(owner, (listings.get(owner) ?? 0) + 1);
       roomOf.set(member, code);
       queue.set(build, code);
       return { code, role: 'host', waiting: true };
