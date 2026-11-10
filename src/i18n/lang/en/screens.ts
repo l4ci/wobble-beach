@@ -63,7 +63,6 @@ export const enScreens = {
   'screens.input.conflict.gamepads': 'There are not enough connected gamepads for these inputs. Connect another or change the assignment.',
   'screens.input.conflict.tilt-local': 'Tilt is unavailable in local two-player mode. Please choose another input.',
   'screens.device.gamepad': '🎮 Gamepad',
-  'screens.device.gamepad.missing': '(not connected)',
   'screens.device.gamepad.hint': 'Connect a gamepad to use it.',
   'screens.device.mouse': '🖱 Mouse',
   'screens.device.touch': '👆 Touch',

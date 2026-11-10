@@ -18,34 +18,61 @@ export function nextTipState(s: TipState, e: TipEvent): TipState {
 
 let seq = 0;
 
-/** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und kippt nach oben, wenn unten kein Platz ist. */
-export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): void {
-  const id = `helptip-${++seq}`;
-  const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
-  btn.setAttribute('data-i18n-aria-label', opts.label); btn.setAttribute('aria-label', t(opts.label)); btn.setAttribute('aria-describedby', id); btn.setAttribute('aria-expanded', 'false');
-  const panel = document.createElement('div');
-  panel.id = id; panel.className = 'helppanel'; panel.setAttribute('role', 'tooltip'); panel.hidden = true; panel.setAttribute('data-i18n', opts.text); panel.textContent = t(opts.text);
-  host.append(btn, panel);
-
+/** Verdrahtet Auslöser und Panel zum Hilfe-Tooltip. `inside` sagt, ob ein Klickziel zum Tooltip gehört (sonst Außenklick). `attach` hängt das Panel vor dem Öffnen ein. */
+function bindTip(trigger: HTMLElement, panel: HTMLElement, inside: (n: Node) => boolean, hover: boolean, attach?: () => void): void {
   let state: TipState = CLOSED;
-  const onDocClick = (ev: Event) => { if (!host.contains(ev.target as Node)) send('outside-click'); };
+  const unbind = () => { document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey); };
+  // Wurde das Panel durch ein Neuzeichnen entfernt, räumt der nächste Ereignisaufruf die Listener auf.
+  const onDocClick = (ev: Event) => { if (!panel.isConnected) unbind(); else if (!inside(ev.target as Node)) send('outside-click'); };
   // stopPropagation: sonst springt der globale Escape-Handler (input/keyboard.ts) eine Menü-Ebene zurück
-  const onDocKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.stopPropagation(); send('escape'); btn.focus(); } };
+  const onDocKey = (ev: KeyboardEvent) => {
+    if (!panel.isConnected) { unbind(); return; }
+    if (ev.key === 'Escape') { ev.stopPropagation(); send('escape'); trigger.focus(); }
+  };
   function send(e: TipEvent): void {
+    attach?.();
     const was = state.open; state = nextTipState(state, e);
-    panel.hidden = !state.open; btn.setAttribute('aria-expanded', String(state.open));
+    panel.hidden = !state.open; trigger.setAttribute('aria-expanded', String(state.open));
     if (state.open && !was) {
       panel.classList.remove('up');
       const r = panel.getBoundingClientRect();
       if (r.bottom > window.innerHeight && panel.getBoundingClientRect().height < r.top) panel.classList.add('up');
       document.addEventListener('click', onDocClick); document.addEventListener('keydown', onDocKey);
-    } else if (!state.open && was) {
-      document.removeEventListener('click', onDocClick); document.removeEventListener('keydown', onDocKey);
-    }
+    } else if (!state.open && was) unbind();
   }
-  btn.addEventListener('mouseenter', () => send('hover-in'));
-  btn.addEventListener('mouseleave', () => send('hover-out'));
+  if (hover) {
+    trigger.addEventListener('mouseenter', () => send('hover-in'));
+    trigger.addEventListener('mouseleave', () => send('hover-out'));
+  }
   // Enter/Leertaste lösen auf einem <button> nativ `click` aus: kein eigener keydown-Handler (sonst doppelt)
-  btn.addEventListener('click', () => send('click'));
+  trigger.addEventListener('click', ev => { ev.stopImmediatePropagation(); send('click'); });
+}
+
+function makePanel(): HTMLDivElement {
+  const panel = document.createElement('div');
+  panel.id = `helptip-${++seq}`; panel.className = 'helppanel'; panel.setAttribute('role', 'tooltip'); panel.hidden = true;
+  return panel;
+}
+
+/** Baut Symbol-Button und Panel in `host`. Das Panel richtet sich an `host.closest('.row')` aus (position:relative, siehe controls.css) und kippt nach oben, wenn unten kein Platz ist. */
+export function mountHelpTip(host: HTMLElement, opts: { label: TextKey; text: TextKey }): void {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'helpbtn'; btn.textContent = '?';
+  const panel = makePanel(); panel.setAttribute('data-i18n', opts.text); panel.textContent = t(opts.text);
+  btn.setAttribute('data-i18n-aria-label', opts.label); btn.setAttribute('aria-label', t(opts.label)); btn.setAttribute('aria-describedby', panel.id); btn.setAttribute('aria-expanded', 'false');
+  host.append(btn, panel);
+  bindTip(btn, panel, n => host.contains(n), true);
+}
+
+/**
+ * Dasselbe Tooltip für einen nicht wählbaren Chip: Klick, Tipp oder Enter öffnet das Panel statt zu wählen.
+ * Vor den Wähl-Handlern des Chips registrieren: der Tooltip-Handler hält sie ab. Das Panel hängt beim ersten Öffnen hinter dem Chip.
+ */
+export function mountChipTip(chip: HTMLElement, text: string): void {
+  const panel = makePanel(); panel.textContent = text;
+  chip.setAttribute('aria-describedby', panel.id); chip.setAttribute('aria-expanded', 'false');
+  bindTip(chip, panel, n => chip.contains(n) || panel.contains(n), false, () => {
+    if (panel.isConnected || !chip.parentElement) return;
+    chip.parentElement.classList.add('tiphost'); chip.after(panel);
+  });
 }

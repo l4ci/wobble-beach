@@ -1,6 +1,6 @@
 import type { DevicePorts, SessionQuery, UiActions } from '../context';
 import type { Device } from '../../config/types';
-import type { ChipOption } from './chips';
+import { disableChip, type ChipOption } from './chips';
 import { profileDeviceOptions } from './device-options';
 import { effectiveInputs, toggleInput, type InputSelection, type InputDevice } from '../../profile/input-selection';
 
@@ -19,8 +19,8 @@ export function deviceSelectionChips(el: HTMLElement, ctx: { actions: Pick<UiAct
   for (const option of options) {
     const b = document.createElement('button');
     b.className = 'chip' + (option.value === selected ? ' on' : '');
-    b.textContent = option.label; b.title = option.title ?? option.label;
-    b.disabled = !!option.disabled;
+    b.textContent = option.label; b.title = option.tip ? option.label : option.title ?? option.label;
+    if (option.disabled) disableChip(b, option);
     b.addEventListener('click', () => {
       const intent = (intents.get(el) ?? 0) + 1;
       intents.set(el, intent);
@@ -49,8 +49,8 @@ export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & { action
     const b = document.createElement('button');
     const active = effective.includes(device);
     b.className = 'chip' + (active ? ' on' : ''); b.textContent = option.label;
-    if (option.title) b.title = option.title;
-    b.disabled = !!option.disabled;
+    if (option.title && !option.tip) b.title = option.title;
+    if (option.disabled) disableChip(b, option);
     if (device === 'wasd' || device === 'arrows') {
       b.setAttribute('aria-label', option.label);
       b.innerHTML = KEYBOARD_ICON;

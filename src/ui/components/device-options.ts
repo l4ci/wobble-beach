@@ -20,11 +20,11 @@ export function profileDeviceOptions(ctx: Pick<UiContext, 'hasFine' | 'hasCoarse
   if (ctx.hasGamepadApi !== false) o.push(gamepadOption(ctx.deviceEnv?.().gamepads ?? 1, selected === 'gamepad'));
   return [...o, ...touchOptions(ctx)];
 }
-/** The gamepad is listed wherever the browser supports it; it stays disabled (with a visible hint) until a pad is connected. A selected pad stays selectable. */
+/** The gamepad is listed wherever the browser supports it; it stays disabled until a pad is connected and explains itself on click. A selected pad stays selectable. */
 export function gamepadOption(connected: number, selected: boolean): ChipOption<Device> {
   const label = t('screens.device.gamepad');
   if (connected > 0) return { value: 'gamepad', label };
-  return { value: 'gamepad', label: `${label} ${t('screens.device.gamepad.missing')}`, title: t('screens.device.gamepad.hint'), disabled: !selected };
+  return { value: 'gamepad', label, tip: t('screens.device.gamepad.hint'), disabled: !selected };
 }
 /** Gibt es auf diesem Gerät überhaupt eine Wahl (Maus/Tastatur oder Touch+Neigung)? */
 export function hasDeviceChoice(ctx: Pick<UiContext, 'hasFine' | 'hasTilt'>): boolean { return ctx.hasFine || ctx.hasTilt; }
