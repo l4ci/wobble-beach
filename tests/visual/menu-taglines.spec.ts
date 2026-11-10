@@ -208,3 +208,23 @@ for (const lang of ['en', 'de'] as const) test.describe(`all home taglines 375×
     expect(clear, `${JSON.stringify(text)} tag=${JSON.stringify(tag)} pill=${JSON.stringify(pill)}`).toBe(true);
   });
 });
+
+// #741: desktop widens the tagline line (42ch, centred). No tagline may wrap past two lines or touch the logo/buttons.
+for (const [name, size] of [['1280x800', { width: 1280, height: 800 }], ['800x400 landscape', { width: 800, height: 400 }]] as const) {
+  for (const lang of ['en', 'de'] as const) test.describe(`all home taglines ${name} ${lang}`, () => {
+    test.use({ locale: lang === 'de' ? 'de-DE' : 'en-US' });
+    for (let i = 0; i < 16; i++) test(`tagline #${i} fits and clears logo (${lang}) @desktop`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.addInitScript(({ preset, random }) => {
+        for (const [key, value] of Object.entries(preset)) localStorage.setItem(key, value);
+        Math.random = () => random;
+      }, { preset: PRESETS.player, random: (i + 0.5) / 16 });
+      await page.goto('/dist/index.html');
+      await settle(page);
+      await readable(page, '#m-main-tagline');
+      await homeCopyClear(page);
+      const lines = await page.locator('#m-main-tagline').evaluate(el => Math.round((el as HTMLElement).offsetHeight / parseFloat(getComputedStyle(el).lineHeight)));
+      expect(lines).toBeLessThanOrEqual(2);
+    });
+  });
+}
