@@ -138,3 +138,14 @@ Der optionale coturn-Service auf Eve ergänzt die direkten ICE-Pfade. Host- und 
 Bei einem Fehler nennt die fünfte Konsolenzeile angebotene STUN-/TURN-Einträge, Quelle (`api` oder `fallback`) und gesammelte Relay-Kandidaten je Seite. `turn x1` mit `local 0` bedeutet: angeboten, aber lokal kein Relay-Kandidat gesammelt. `turn unavailable` zeigt STUN-only. Der anonyme `/connect-failures`-Bericht enthält eine kompakte, höchstens 64 Zeichen lange Entsprechung; URLs und Zugangsdaten werden nicht berichtet.
 
 Rollback: `TURN_SECRET` und `TURN_URLS` in `deploy/.env` leeren, `api` neu erstellen und `docker compose -f deploy/docker-compose.yml --profile turn stop coturn` ausführen. Die API liefert dann nur STUN; der Client behält seine bisherigen direkten Verbindungen. Beim Rotieren des Shared Secrets laufende Relay-Matches auslaufen lassen: ihre alten Credentials können danach keine Allokation mehr erneuern.
+
+## Images und pnpm pinnen
+
+Alle Basis-Images sind mit dem Digest des Multi-Arch-Index gepinnt (`image:tag@sha256:...`); der Tag bleibt der Lesbarkeit wegen stehen, der Digest entscheidet. Betroffen: `node:22-alpine` (`deploy/Dockerfile.web`, `packages/server/Dockerfile`), `caddy:2-alpine` (`deploy/Dockerfile.web`), `postgres:16-alpine` und `coturn/coturn:4.18.0-r0` (`deploy/docker-compose.yml`). pnpm ist über `packageManager` in `package.json` mit `+sha512.<hex>` gepinnt; Corepack prüft das Tarball in den Dockerfiles (`corepack enable`) und lokal gegen diesen Hash.
+
+Entscheidung: manuelle Aktualisierung, kein Renovate. Ein einzelner Maintainer, vier Images und ein pnpm-Pin ändern sich selten; ein Bot würde zusätzlichen Betrieb und PR-Rauschen bringen. Einmal im Quartal und bei Sicherheitsmeldungen zu einem Image gilt:
+
+1. Digest des Index (nicht einer Plattform) für den Tag holen: `docker buildx imagetools inspect <image:tag>`, Zeile `Digest:`. Bei einer neuen Version zuerst den Tag in der Datei ändern.
+2. Den Digest hinter den Tag setzen (`image:tag@sha256:...`) und alle Fundstellen aktualisieren (`grep -rn "FROM\|image:" deploy packages/server/Dockerfile`).
+3. pnpm: `npm view pnpm@<version> dist.integrity` liefert `sha512-<base64>`. In Hex umrechnen (`node -e 'console.log(Buffer.from(process.argv[1].replace("sha512-",""),"base64").toString("hex"))' <integrity>`) und `"packageManager": "pnpm@<version>+sha512.<hex>"` setzen.
+4. `pnpm install --frozen-lockfile`, `docker compose -f deploy/docker-compose.yml build` und einen Teststart mit eigenem Projektnamen (`-p`) prüfen. Produktion ist linux/amd64; der Index-Digest deckt alle Plattformen ab.
