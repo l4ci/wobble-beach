@@ -112,6 +112,7 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await page.click('#m-inv1');
   await shown(page, '#m-inventory');
   await expect(page.locator('#inv-gold')).toHaveText('130');
+  await page.click('[data-cat="head-top"]');
   const cap = page.locator('.inv-main[data-part="cap"]');
   await cap.click();
   await expect(page.locator('#inv-buybar')).toBeVisible();
@@ -138,6 +139,7 @@ test('shop stays hidden through settings and menu returns; inventory buys and eq
   await shown(page, '#m-step1');
   await expect(shop).toBeHidden();
   await page.click('#m-inv1');
+  await page.click('[data-cat="head-top"]');
   await expect(cap.locator('..')).toHaveClass(/on/);
   await expect(page.locator('#inv-gold')).toHaveText('5');
 });

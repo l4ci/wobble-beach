@@ -183,7 +183,8 @@ describe('ball inventory', () => {
   });
 });
 
-function mount(state: { color: string; inventory: string[] }, cat = 'color') {
+
+function mount(state: { color: string; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color') {
   const node = () => {
     const own = new Map<string, (event: unknown) => void>();
     return { hidden: false, disabled: false, textContent: '', innerHTML: '', scrollTop: 0, scrollLeft: 0, style: {}, dataset: {}, classList: { toggle() {} },
@@ -196,14 +197,14 @@ function mount(state: { color: string; inventory: string[] }, cat = 'color') {
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('HTMLElement', class {});
   const profile = { id: 'p1', name: 'A', skin: bare, ball: 'ball:logo', ...state };
-  const equip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
+  const equip = vi.fn(), unequip = vi.fn(), preview = vi.fn(), clearPreview = vi.fn(), setColor = vi.fn(), buyItem = vi.fn();
   const ctx = { session: { profile, stats: { p1: { gold: 500 } } }, query: { blobColor: () => 'Orange' }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem },
-    profileActions: { equip, unequip() {}, preview, clearPreview, setColor } } as unknown as UiContext;
+    profileActions: { equip, unequip, preview, clearPreview, setColor } } as unknown as UiContext;
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   const target = (data: Record<string, string>) => ({ target: { closest: () => ({ dataset: data }) } });
-  get('inv-cats').fire(target({ cat }));
-  return { screen, grid: get('inv-grid'), get, tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, preview, clearPreview, setColor, buyItem };
+  if (pick) get('inv-cats').fire(target({ cat: pick }));
+  return { screen, get, cats: get('inv-cats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire(target({ part })), no: () => get('inv-no').fire({}), equip, unequip, preview, clearPreview, setColor, buyItem };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -242,6 +243,15 @@ describe('colour', () => {
     m.no();
     expect(m.screen.previewColor).toBeNull();
   });
+
+  it('opens on the first visible tab of the row, even after another tab was picked (#667)', () => {
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'body');
+    m.screen.show();
+    const first = /data-cat="([^"]+)"/.exec(m.cats.innerHTML)![1];
+    const active = [...m.cats.innerHTML.matchAll(/class="inv-cat on" data-cat="([^"]+)"/g)].map(x => x[1]);
+    expect(first).toBe('color');
+    expect(active).toEqual([first]);
+  });
 });
 
 describe('variant bar action row (#671)', () => {
@@ -255,6 +265,36 @@ describe('variant bar action row (#671)', () => {
     expect(buy.textContent).toBe(t('screens.shop.owned'));
     expect(buy.disabled).toBe(true);
     expect(m.get('inv-no').style).toMatchObject({ visibility: 'hidden' });   // Cancel keeps its cell, so nothing shifts
+  });
+});
+
+describe('variant bar taps (#671)', () => {
+  const hairTiles = tilesFor('hair', prof(bare, [])), withVariants = hairTiles.find(x => x.swatches.length > 1)?.part, noVariants = hairTiles.find(x => x.swatches.length <= 1)?.part;
+  it('first tap on a worn tile only opens its bar; a second tap takes it off', () => {
+    const m = mount({ color: 'Orange', inventory: ['bumps', 'cap'], skin: { id: 'bumps', parts: ['cap'] } }, 'head-top');
+    m.tap('cap');
+    expect(m.unequip).not.toHaveBeenCalled();
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    m.tap('cap');
+    expect(m.unequip).toHaveBeenCalledExactlyOnceWith('head-top');
+  });
+  it('after Cancel on a part with no owned colour the action button is disabled', () => {
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'head-top');
+    m.tap('cap');
+    expect(m.get('inv-buy').disabled).toBe(false);
+    m.no();
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    expect(m.get('inv-buy').disabled).toBe(true);
+    m.get('inv-buy').fire({});
+    expect(m.buyItem).not.toHaveBeenCalled();
+  });
+  it('tapping a tile without variants closes the bar and shows its name and price', () => {
+    expect(withVariants && noVariants).toBeTruthy();
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, 'hair');
+    m.tap(withVariants!);
+    expect(m.get('inv-vbar').hidden).toBe(false);
+    m.tap(noVariants!);
+    expect(m.get('inv-vbar').hidden).toBe(true);
   });
 });
 

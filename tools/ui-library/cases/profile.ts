@@ -81,7 +81,7 @@ const wardrobe: LibraryCase[] = [
       { state: 'back-above-grid', selector: '#m-inventory > #inv-back.back.btn', absent: '#m-inventory .actions' },
       { state: 'none-tile', selector: '#inv-grid .inv-main[data-none]' },
     ],
-    mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
+    async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); click('#inv-cats [data-cat="head-top"]'); },
   },
   {
     ...invMeta, id: 'wardrobe-variant-bar', title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the bar above the gold row: worn, owned and locked colours (lock and price); a locked pick shows the Cancel button (#671). ${NOTE}`,
@@ -113,6 +113,7 @@ const wardrobe: LibraryCase[] = [
       const { itemById } = await import('../../../src/data/items');
       const gold = (itemById('cap')!.price + itemById('plain')!.price) >> 1;
       await mountWardrobe(fixture, { inventory: ['bumps'], gold });
+      click('#inv-cats [data-cat="head-top"]');
     },
   },
   {

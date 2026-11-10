@@ -43,6 +43,10 @@ export const SLOTS: readonly { slot: InventoryCategory; ic: string }[] = [
   { slot: 'body', ic: '🥋' },
 ];
 
+/** Tabs der Kategorie-Zeile; leere Slots fehlen. */
+const visibleCategories = (): InventoryCategory[] =>
+  SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => c.slot);
+
 /** Kachelname eines Teils; „Noppen/Glatt“ nur für Kopfformen, sonst der Item-Name (unbekannt: die Teil-ID). */
 function partLabel(part: string): string {
   const key = part === 'bumps' || part === 'plain' ? `screens.part.${part}` : `screens.item.${part}`;
@@ -143,7 +147,7 @@ export interface InventoryPorts {
 export function mountInventory(root: HTMLElement, ctx: InventoryPorts): InventoryHandle {
   const el = insertCard(root, INVENTORY_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
-  let cat: InventoryCategory = 'head-top';   // Screen-lokaler Zustand (D28)
+  let cat: InventoryCategory = visibleCategories()[0];   // Screen-lokaler Zustand (D28)
   let picked: string | null = null;   // part whose variants the bar shows (#671); cleared with the category
   let preview: string | null = null;   // nicht besessenes Item, das die Figur gerade probeweise trägt; nie gespeichert
 
@@ -203,17 +207,19 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const barTile = picked ? tilesFor(cat, tileInput(p, skin)).find(x => x.part === picked) : undefined, barred = !!barTile && variantBarFor(barTile) !== null;
     const bar = $('inv-buybar'); bar.hidden = !preview && !barred;
     // The part name sits in the tile and the price under the bar swatch: the buy bar then only holds the actions (#671).
-    bar.classList.toggle('bare', barred);
+    bar.classList.toggle('bare', barred && (!preview || itemById(preview)?.part === picked));
+    const owned = (id: string): boolean => p.inventory.includes(id);
     const actionId = preview ?? (barTile ? (barTile.swatches.find(w => w.on) ?? barTile.swatches.find(w => w.owned))?.id ?? barTile.id : null);
     if (actionId && st) {
       const b = shopButton(buyStatus(p, st, actionId));
       $('inv-buy-name').textContent = itemLabel(actionId); $('inv-buy-price').textContent = t('screens.common.gold', { n: cosmeticById(actionId)!.price });
-      const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled;
+      const buy = $('inv-buy') as HTMLButtonElement; buy.textContent = b.label; buy.disabled = b.disabled || !preview && !owned(actionId);   // without a preview there is nothing to buy: never a live button that does nothing
       $('inv-no').style.visibility = preview ? '' : 'hidden';   // Cancel keeps its cell: no layout shift between owned and unowned colours
     }
     const cats = $('inv-cats'), scrollLeft = cats.scrollLeft;
     const focusedCat = cats.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cat : undefined;
-    cats.innerHTML = SLOTS.filter(c => c.slot === 'ball' || c.slot === 'color' || ITEMS.some(i => i.slot === c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
+    const visible = new Set(visibleCategories());
+    cats.innerHTML = SLOTS.filter(c => visible.has(c.slot)).map(c => `<button class="inv-cat${c.slot === cat ? ' on' : ''}" data-cat="${c.slot}" aria-pressed="${c.slot === cat}"><span class="ic">${c.ic}</span>${t(`screens.inv.cat.${c.slot}` as TextKey)}</button>`).join('');
     if (focusedCat) cats.querySelector<HTMLButtonElement>(`[data-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
     cats.scrollLeft = scrollLeft;
     const none = cat === 'hair' || cat === 'ball' || cat === 'color' ? '' :
@@ -238,7 +244,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Vorschau verwerfen: die Figur trägt wieder den gespeicherten Skin. */
   function dropPreview(): void { if (preview) { preview = null; ctx.profileActions.clearPreview(); } }
   function show(): void {
-    cat = 'head-top'; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
+    cat = visibleCategories()[0]; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title();
     $('inv-cats').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
@@ -258,11 +264,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-grid').addEventListener('focusin', showCaption);
   const onPick = (e: Event): void => {
     const p = s.profile, b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!p || !b) return;
-    if (b.dataset.none) { dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
+    if (b.dataset.none) { picked = null; dropPreview(); ctx.profileActions.unequip(b.dataset.none as ItemSlot); }
     else {
       const skin = previewSkin(p.skin);
       const tile = tilesFor(cat, tileInput(p, skin)).find(t => t.part === b.dataset.part); if (!tile) return;
-      if (!b.dataset.id && variantBarFor(tile)) picked = tile.part;
+      // A first tap on a worn tile with variants only opens its bar; taking it off needs the None tile or a second tap (#671).
+      const opens = !b.dataset.id && variantBarFor(tile) !== null && tile.worn && picked !== tile.part;
+      if (!b.dataset.id) picked = variantBarFor(tile) ? tile.part : null;
+      if (opens) { dropPreview(); render(); focusTile(tileFocus(b)); return; }
       const swatch = b.dataset.id ? tile.swatches.find(w => w.id === b.dataset.id) : undefined;
       // Nochmaliges Tippen auf die Kachel der Vorschau verwirft sie, auch wenn eine andere Variante des Teils schon besessen ist
       const t: TapTarget = preview && !swatch && (preview === tile.id || itemById(preview)?.part === tile.part) ? { kind: 'clear' } : tapTarget(tile, swatch);
