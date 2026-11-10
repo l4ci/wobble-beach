@@ -60,6 +60,8 @@ try {
     const response = await page.goto(`${origin}/${lang}/?room=K7QD#/settings`);
     assert.equal(response.status(), 200);
     assert.equal(response.headers()['cache-control'], 'no-cache');
+    assert.equal(response.headers()['content-security-policy'], "frame-ancestors 'none'");
+    assert.equal(response.headers()['x-frame-options'], 'DENY');
     // response.text inspects delivered bytes; the context cannot repair the head with JavaScript.
     const html = await response.text();
     assert.equal(await page.locator('html').getAttribute('lang'), lang);

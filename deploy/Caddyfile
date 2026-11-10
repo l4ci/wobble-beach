@@ -3,6 +3,12 @@
 	root * {$WEB_ROOT:/srv}
 	encode gzip zstd
 
+	# Clickjacking-Schutz; der Edge setzt dieselben Header.
+	header {
+		Content-Security-Policy "frame-ancestors 'none'"
+		X-Frame-Options DENY
+	}
+
 	# /api/* geht ohne Präfix an den api-Container (/api/sync -> /sync).
 	handle_path /api/* {
 		reverse_proxy {$API_UPSTREAM:api:3000}
