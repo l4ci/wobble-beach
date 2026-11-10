@@ -38,6 +38,21 @@ Nach dem Speichern neuer Ball-Ausrüstung darf die API nicht auf einen alten Spi
 
 Für Updates ohne solchen Datenformatwechsel gilt der bisherige Rollback per Tag: vor dem Update `git tag deploy-<datum>` setzen. Zurück mit `git checkout deploy-<datum>` und erneutem `docker compose -f deploy/docker-compose.yml up -d --build`. Vor dem nächsten Update mit `git checkout main` zurück auf den Branch wechseln, sonst scheitert `git pull` am losgelösten HEAD.
 
+## Content-Security-Policy (report-only)
+
+`deploy/Caddyfile` (web) and the edge snippet send `Content-Security-Policy-Report-Only`. It blocks nothing; violations show only in the browser console. Enforcing is a follow-up.
+
+What the page needs, and what must change before enforcing:
+
+- Scripts: only the bundled module `/assets/*.js`. No inline script, no `eval`. `script-src 'self'` is already enforceable.
+- Styles: `style="..."` attributes in screen templates (about 34 in `src/ui/screens/*.ts`, plus inline SVG fills in `main-menu.ts`). This needs `style-src 'unsafe-inline'`. To drop it, move the attributes into CSS classes or custom properties set through CSSOM.
+- Google Fonts: `index.html` loads `fonts.googleapis.com` (CSS) and `fonts.gstatic.com` (fonts). Self-host the fonts to drop both origins.
+- Images: ball thumbnails are `canvas.toDataURL()` in `<img src>` (`render/ball-styles.ts`), so `img-src data:`.
+- Network: `connect-src 'self' wss://wobble-beach.gg` covers `/api/*` and the signaling WebSocket. WebRTC STUN/TURN is not governed by CSP.
+- Not governed: the JSON export is a `blob:` download link; credit links are plain navigation.
+
+Edit the value in both files together; `tests/unit/deploy/csp-report-only.test.ts` fails if they differ.
+
 ## Link previews for room links
 
 Social networks that scrape `https://wobble-beach.gg/de/?room=CODE` or `/en/?room=CODE` get a playful challenge that names the host. Old `/?room=CODE` links still work. The web container's Caddy (`deploy/Caddyfile`, matcher `@preview`) sends requests to `/`, `/de/` and `/en/` with a `room` query and a known crawler User-Agent to `GET /preview?room=CODE&path=/de/` (with the requested path). The API accepts only `/`, `/de/` or `/en/` for `og:url`; other values fall back to `/`. Everyone else gets the normal SPA. The edge Caddy needs no change.

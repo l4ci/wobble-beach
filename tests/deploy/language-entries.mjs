@@ -62,6 +62,7 @@ try {
     assert.equal(response.headers()['cache-control'], 'no-cache');
     assert.equal(response.headers()['content-security-policy'], "frame-ancestors 'none'");
     assert.equal(response.headers()['x-frame-options'], 'DENY');
+    assert.match(response.headers()['content-security-policy-report-only'], /^default-src 'self'; script-src 'self';/);
     // response.text inspects delivered bytes; the context cannot repair the head with JavaScript.
     const html = await response.text();
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
