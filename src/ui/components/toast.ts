@@ -15,7 +15,7 @@ export function toast(msg: ToastMsg): void {
     if (!m) { toastBusy = false; return; }
     toastBusy = true; const t = $('toast');
     if (typeof m === 'string') { t.textContent = m; t.classList.remove('achtoast'); }
-    else { t.innerHTML = `<div class="tt"><span class="ic">${m.ic}</span>${esc(m.title)}</div><div class="ts">${esc(m.sub)}</div>`; t.classList.add('achtoast'); }
+    else { t.innerHTML = `<div class="tt"><span class="ic" aria-hidden="true">${m.ic}</span>${esc(m.title)}</div><div class="ts">${esc(m.sub)}</div>`; t.classList.add('achtoast'); }
     t.classList.add('show');
     setTimeout(() => { t.classList.remove('show'); setTimeout(next, 450); }, 2800);
   };
