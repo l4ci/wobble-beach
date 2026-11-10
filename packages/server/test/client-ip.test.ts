@@ -4,6 +4,9 @@ import { buildApp } from '../src/app';
 import { memoryStore } from '../src/memory-store';
 
 describe('clientKey', () => {
+  it('keys a request without a socket address (injected) as unknown instead of throwing', () => {
+    expect(clientKey(undefined)).toBe('unknown');
+  });
   it('keeps IPv4 and unwraps IPv4-mapped IPv6', () => {
     expect(clientKey('192.0.2.7')).toBe('192.0.2.7');
     expect(clientKey('::ffff:192.0.2.7')).toBe('192.0.2.7');
