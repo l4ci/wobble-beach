@@ -229,7 +229,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}inventory.ts`, 'control:button#inv-back', 'back button', ['back-above-grid'], ['wardrobe-owned']),
   at(`${U}inventory.ts`, 'control:button#inv-buy', 'buy bar button', ['purchase-confirm', 'affordable', 'unaffordable'], ['wardrobe-preview-purchase']),
   at(`${U}inventory.ts`, 'control:button#inv-no', 'buy bar button', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
-  at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant swatch', ['owned'], ['wardrobe-owned']),
+  at(`${U}inventory.ts`, 'control:button.inv-sw', 'variant bar swatch', ['bar-worn', 'bar-owned', 'bar-locked'], ['wardrobe-variant-bar']),
   // The scanner numbers same-class buttons in source order: bare = colour swatch, @2 = item tile (incl. the Random ball tile), @3 = the none tile.
   at(`${U}inventory.ts`, 'control:button.inv-main', 'colour swatch', ['swatch-worn', 'swatch-owned', 'swatch-locked', 'swatch-random'], ['wardrobe-swatches']),
   at(`${U}inventory.ts`, 'control:button.inv-main@2', 'item tile', ['owned', 'equipped', 'locked-preview', 'random-ball'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-random-ball']),
@@ -336,6 +336,7 @@ export const caseDecls: readonly CaseDecl[] = [
   kase('credits', 'default'), kase('news', 'default', 'entry-hello-world', 'prev-disabled', 'next-disabled'), kase('home-news', 'news-panel', 'news-icon-badge'),
   kase('wardrobe-owned', 'owned', 'equipped', 'back-above-grid', 'none-tile'),
   kase('wardrobe-random-ball', 'random-ball'),
+  kase('wardrobe-variant-bar', 'bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'cancel-label'),
   kase('wardrobe-preview-purchase', 'locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'),
   kase('wardrobe-categories', 'ball', 'color', 'chip-order', ...SLOTS),
   kase('wardrobe-colors', ...COLORS.map(name => (FREE_COLOR_NAMES.includes(name) ? `free:${name}` : `price:${name}`))),

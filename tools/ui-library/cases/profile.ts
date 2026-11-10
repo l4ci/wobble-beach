@@ -84,6 +84,19 @@ const wardrobe: LibraryCase[] = [
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }),
   },
   {
+    ...invMeta, id: 'wardrobe-variant-bar', title: 'Wardrobe · variant bar', description: `Picking a part with colour variants opens the bar above the gold row: worn, owned and locked colours (lock and price); a locked pick shows the Cancel button (#671). ${NOTE}`,
+    states: ['bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'cancel-label'], obligations: ['The previewed colour on the menu figure is outside this frame.'],
+    expectations: [
+      { state: 'bar-open', selector: '#inv-vbar:not([hidden]) .inv-sw', act: () => click('#inv-grid .inv-main[data-part="cap"]') },
+      { state: 'bar-worn', selector: '#inv-vbar .inv-sw.on[aria-pressed="true"]' },
+      { state: 'bar-owned', selector: '#inv-vbar .inv-sw:not(.on):not(.dim)[aria-pressed="false"]' },
+      { state: 'bar-locked', selector: '#inv-vbar .inv-sw.dim' },
+      { state: 'bar-lock-price', selector: '#inv-vbar .vsw small', text: '🔒' },
+      { state: 'cancel-label', selector: '#inv-no', text: 'Cancel', act: () => click('#inv-vbar .inv-sw.dim') },
+    ],
+    mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: [], gold: 500 }),
+  },
+  {
     ...invMeta, id: 'wardrobe-preview-purchase', title: 'Wardrobe · preview, buy bar, cancel', description: `Locked tile previews on the figure and opens the buy bar; affordable versus unaffordable price; cancel returns focus to the tile (PR484). ${NOTE}`,
     states: ['locked-preview', 'affordable', 'unaffordable', 'purchase-confirm', 'cancel', 'focus-returns-to-tile'],
     obligations: ['The preview itself appears on the menu figure outside this frame.', 'The PR484/PR486 gold and focus behaviour is not compared with the running game yet (parity run).'],

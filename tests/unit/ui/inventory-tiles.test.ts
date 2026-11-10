@@ -1,6 +1,6 @@
 import { setLang, t } from '../../../src/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor } from '../../../src/ui/screens/inventory';
+import { colorSwatches, mountInventory, SLOTS, tapTarget, tilesFor, variantBarFor } from '../../../src/ui/screens/inventory';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import type { UiContext } from '../../../src/ui/context';
 import type { SkinRef } from '../../../src/config/types';
@@ -257,5 +257,18 @@ describe('Random tile (#577)', () => {
     const [random] = tilesFor('ball', { ...p, ballRandom: true });
     expect(tapTarget(random)).toEqual({ kind: 'random', slot: 'ball' });
     expect(tapTarget(tilesFor('color', p)[0])).toEqual({ kind: 'random', slot: 'color' });
+  });
+});
+
+describe('variant bar (#671)', () => {
+  it('offers the bar for a part with colour variants, one entry per variant, locked ones with a price', () => {
+    const t = tile('head-top', prof({ id: 'bumps', parts: ['cap:rot'] }, ['bumps', 'cap']), 'cap');
+    const bar = variantBarFor(t);
+    expect(bar?.map(v => v.id)).toEqual(t.swatches.map(s => s.id));
+    expect(bar?.find(v => v.id === 'cap:gelb')).toMatchObject({ owned: false, price: 90 });
+  });
+  it('has no bar for a part without variants', () => {
+    expect(variantBarFor({ ...tile('head-top', prof(bare, []), 'cap'), swatches: [] })).toBeNull();
+    expect(variantBarFor(tilesFor('neck', prof(bare, [])).find(t => t.swatches.length > 1)!)).not.toBeNull();
   });
 });
