@@ -187,10 +187,10 @@ describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
   const owned = ['bumps', ...FREE.map(n => `color:${n}`), 'color:Gold'];
 
-  it('lists all 21 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
+  it('lists all 29 colours in catalogue order, locked unless free or owned, on for the profile colour', () => {
     const tiles = tilesFor('color', { ...prof(bare, owned), color: 'Gold' });
     expect(tiles.map(t => t.part)).toEqual(['random', ...COLOR_NAMES]);
-    expect(tiles).toHaveLength(22);
+    expect(tiles).toHaveLength(30);
     expect(tiles.filter(t => !t.owned).map(t => t.part)).toEqual(COLOR_NAMES.filter(n => !FREE.includes(n) && n !== 'Gold'));
     expect(tiles.filter(t => t.worn).map(t => t.part)).toEqual(['Gold']);
     expect(tiles.find(t => t.part === 'Pink')).toMatchObject({ id: 'color:Pink', owned: false, price: 75 });

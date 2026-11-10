@@ -16,10 +16,11 @@ describe('palettes', () => {
       expect(PALETTES[n].patch).toBe(COLORS[n][1]);
     }
   });
-  it('offers 21 colours in template order, the 9 original ones first', () => {
+  it('offers 29 colours, the 21 earlier ones first and unchanged', () => {
     expect(COLOR_NAMES).toEqual([
       'Orange', 'Blau', 'Grün', 'Pink', 'Gelb', 'Lila', 'Rot', 'Türkis', 'Weiß',
       'Hellblau', 'Mint', 'Rosa', 'Koralle', 'Gold', 'Dunkelgrün', 'Oliv', 'Navy', 'Beere', 'Braun', 'Grau', 'Schwarz',
+      'Limette', 'Lavendel', 'Pfirsich', 'Bordeaux', 'Petrol', 'Sand', 'Magenta', 'Senf',
     ]);
     expect(COLORS['Hellblau']).toEqual(['#7fd3ff', '#c6ecff']);
     expect(COLORS['Schwarz']).toEqual(['#2a2d3a', '#5c6070']);
@@ -43,6 +44,12 @@ describe('palettes', () => {
   it('Weiß uses the fixed grey outline and no gloss', () => {
     expect(PALETTES['Weiß']).toMatchObject({ line: '#9aa3ad', shade: '#d6dde4', gloss: false });
     expect(PALETTES['Orange'].gloss).toBe(true);
+  });
+  it('the eight new colours carry the approved fill and light values and formula outlines', () => {
+    expect(COLORS['Limette']).toEqual(['#9ad81f', '#d4f58a']);
+    expect(COLORS['Senf']).toEqual(['#c49a12', '#ead27a']);
+    expect(PALETTES['Bordeaux']).toMatchObject({ line: '#3a0918', shade: '#591328', gloss: true });
+    expect(PALETTES['Pfirsich']).toMatchObject({ line: '#ff5d05', shade: '#ff772e', gloss: true });
   });
   it('paletteFor finds by fill and falls back to Orange', () => {
     expect(paletteFor('#2f8cff')).toBe(PALETTES['Blau']);
