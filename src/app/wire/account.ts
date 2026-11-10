@@ -11,9 +11,9 @@ import type { Handles } from './handles';
 export function buildAccount(h: Handles): void {
   h.accountLinks = takeAccountLinks(location, history);
   h.account = { ready: false };
-  const origin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
+  const http = { origin: accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin), fetch: ((...args) => fetch(...args)) as typeof fetch };
   h.identity = createIdentity({
-    origin, fetch: (...args) => fetch(...args), token: h.accountLinks.login, deletionToken: h.accountLinks.deletion,
+    ...http, token: h.accountLinks.login, deletionToken: h.accountLinks.deletion,
     cloud: accountCloud,
   });
   // Reihenfolge: erst die Ansichten, dann die Reaktionen auf einen echten Identitätswechsel (Replays, dann Cloud).
@@ -22,13 +22,13 @@ export function buildAccount(h: Handles): void {
     replays: who => { replayService.connect(who); if (!h.replays.el.hidden) h.replays.render(); },
     cloud: who => accountCloud?.connect(who),
   });
-  attachReplayCloud(replayService, { origin, fetch: (...args) => fetch(...args), deviceToken: () => accountCloud?.deviceSecret() ?? null });
+  attachReplayCloud(replayService, { ...http, deviceToken: () => accountCloud?.deviceSecret() ?? null });
   h.accountNudge = createAccountNudge({
     settings: S, stats: () => S.profile ? S.stats[S.profile.id] : undefined,
     account: () => h.identity.view, ready: () => h.account.ready, now: () => new Date(), save: () => { void saveSettings(); },
   });
   h.adminService = createAdminService({
-    origin, fetch: (...args) => fetch(...args),
+    ...http,
     account: () => h.identity.view, refreshAccount: () => h.identity.refresh(),
     changed: () => { h.mainMenu.render(); h.adminScreen.render(); },
   });
