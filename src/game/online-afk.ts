@@ -27,6 +27,14 @@ export interface AfkRun {
 export const AFK_SETTLE_MS = 4_000;
 /** The cutoff lies this many ticks beyond the host's next tick: past the delay, the 8 predicted ticks and the one-way trip. */
 export const AFK_CUTOFF_MARGIN = 12;
+/**
+ * The latest cutoff an honest host can propose, on the guest's tick count `ticks` when the proposal arrives. The host's
+ * next tick runs at most `maxPrediction` past its confirmed tick, which needs the guest's frame sampled `delay` ticks
+ * earlier: so it lies at most `delay + maxPrediction + 1` ticks past the guest's own. A later cutoff would let the
+ * accepted claim stand while the named side plays on for seconds (the claim is checked only on arrival).
+ */
+export const afkCutoffLimit = (ticks: number, delay: number, maxPrediction: number): number =>
+  ticks + 2 * delay + maxPrediction + 1 + AFK_CUTOFF_MARGIN;
 /** A frame-to-frame gap longer than this proves nothing about the player and is not counted. */
 export const AFK_MAX_STEP_MS = 1_000;
 const RESEND_MS = 250;

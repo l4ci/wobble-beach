@@ -20,7 +20,7 @@ import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
 import { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
-import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkResendDue, afkSide, createAfk, lapseIfPlayedOn, noteCross, noteProgress, observeActivity, playedOn, takeSnapshot } from './online-afk';
+import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkCutoffLimit, afkResendDue, afkSide, createAfk, lapseIfPlayedOn, noteCross, noteProgress, observeActivity, playedOn, takeSnapshot } from './online-afk';
 import { afkEndView, createOnlineTerminal, decideAfk, evidenceOf, type AfkOutcome } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineView } from '../config/online-view';
@@ -311,7 +311,7 @@ function onAfkSettle(app: AppState, wire: AfkSettleWire): void {
       if (o.side === 0) noteCross(o.afkState, 1, wire.tick);
       break;
     case 'afk-prepare':
-      if (o.side !== 1 || !r || !isLive(o.phase) || run?.epoch === wire.epoch || r.confirmedTicks > wire.cutoff || !ownIdleSupports(o, wire.deadlines) || !o.terminal.beginAfk(wire.epoch)) break;
+      if (o.side !== 1 || !r || !isLive(o.phase) || run?.epoch === wire.epoch || r.confirmedTicks > wire.cutoff || wire.cutoff > afkCutoffLimit(r.ticks, o.delay, r.netStats().maxPredictionTicks) || !ownIdleSupports(o, wire.deadlines) || !o.terminal.beginAfk(wire.epoch)) break;
       o.afkRun = { epoch: wire.epoch, cutoff: wire.cutoff, deadlines: wire.deadlines, at: o.now(), sentAt: -Infinity, mine: null, theirs: null };
       break;
     case 'afk-evidence':

@@ -4,6 +4,7 @@ import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, PEER_CLOCK_SLACK_MS } from '../../..
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { createHud } from '../../../src/game/hud-state';
 import { AFK_EXPIRE_MS, createAfk, noteCross, observeActivity } from '../../../src/game/online-afk';
+import { evidenceOf } from '../../../src/game/online-terminal';
 import { createPauseControl } from '../../../src/game/online-control';
 import { onlineMatch } from '../../../src/game/online-match';
 import { nameOf, tickGame, type TickDeps } from '../../../src/game/session';
@@ -120,10 +121,10 @@ const HS: HandshakeResult = { rules: RULES, seed: 4242, daytime: 'noon', seasons
 const FRAME_MS = 1000 / 60;
 
 /** Two real peers over the fake channel; both move all the time, so nobody is ever idle. */
-function activeDuel(opt: { guestIdle?: boolean } = {}) {
+function activeDuel(opt: { guestIdle?: boolean; minLatency?: number; maxLatency?: number } = {}) {
   const idle = [false, !!opt.guestIdle];
   const clock = { ms: 0 };
-  const link = fakeLink({ seed: 3, minLatency: 1, maxLatency: 3 });
+  const link = fakeLink({ seed: 3, minLatency: opt.minLatency ?? 1, maxLatency: opt.maxLatency ?? 3 });
   const peers = ([0, 1] as const).map(side => {
     const app = createAppState({ rng: seededRng(side + 1), ballStyleCount: 14 });
     const sinks = {
@@ -274,6 +275,37 @@ describe('guest rejects forged AFK results (afk-prepare, afk-commit, decideAfk)'
     prepare(2);
     d.runTo(g.now() + 2 * FRAME_MS);
     expect(g.afkRun?.epoch).toBe(2);
+  });
+
+  it('rejects a claim whose cutoff lies far ahead, so the guest cannot be made to lose after playing on', () => {
+    const d = activeDuel({ guestIdle: true });
+    const g = d.peers[1].app.session.online;
+    d.peers[0].app.session.online.settleAt = 1e9;   // the forging host proposes nothing honest
+    for (const p of d.peers) p.app.session.match.score = [2, 0];   // the host leads: a scored AFK end would be its win
+    while (g.afkOwn.elapsed[1] < AFK_EXPIRE_MS - 2_000) d.runTo(g.now() + FRAME_MS);   // idle ~28 s, own clock not crossed yet
+    const cutoff = g.runner!.ticks + 1_200;   // 20 s ahead instead of delay + margin
+    d.link.ends[0].send({ t: 'afk-prepare', match: g.seed, epoch: 1, cutoff, deadlines: [null, 0] } as NetMsg);
+    d.runTo(g.now() + 200);
+    expect(g.afkRun).toBeNull();
+    expect(g.terminal.pending).toBeNull();
+    d.idle[1] = false;   // the guest plays on through the input path
+    while (g.runner!.confirmedTicks < cutoff && g.now() < 60_000) d.runTo(g.now() + FRAME_MS);
+    expect(g.runner!.confirmedTicks).toBeGreaterThanOrEqual(cutoff);   // nothing held the runner at the forged cutoff
+    d.link.ends[0].send({ t: 'afk-commit', match: g.seed, epoch: 1, evidence: evidenceOf(d.peers[1].app.session.match) } as NetMsg);
+    const before = g.runner!.ticks;
+    d.runTo(g.now() + 1_000);
+    expect(g.terminal.outcome).toBeNull();
+    expect(g.phase).toBe('playing');
+    expect(g.runner!.ticks).toBeGreaterThan(before + 30);
+  });
+
+  it('settles an honest AFK end under higher latency: the honest cutoff stays within the limit', () => {
+    const d = activeDuel({ guestIdle: true, minLatency: 6, maxLatency: 14 });
+    d.runTo(45_000);
+    const [h, g] = [d.peers[0].app.session.online, d.peers[1].app.session.online];
+    expect(h.terminal.outcome).not.toBeNull();
+    expect(g.terminal.outcome?.id).toBe(h.terminal.outcome?.id);
+    expect(h.afkEpoch).toBe(1);   // the first proposal was accepted, not dropped and retried
   });
 
   it('settles an honest AFK end: guest idle 30 s, host active', () => {
