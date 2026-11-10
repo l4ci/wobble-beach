@@ -111,3 +111,19 @@ describe('Playwright listener reservations', () => {
   });
 
 });
+
+describe('ui-library listener reservation', () => {
+  it('defaults to 57961 and uses one worker', () => {
+    const ports = playwrightPorts('ui-library', {});
+    expect([ports.port, ports.workers]).toEqual([57961, 1]);
+  });
+
+  it('takes the slot base from ROTA_PORT_BASE', () => {
+    expect(playwrightPorts('ui-library', { ROTA_PORT_BASE: '20200', ROTA_PORT_BLOCK: '20' }).port).toBe(20200);
+  });
+
+  it('rejects a port outside the slot range', () => {
+    expect(() => playwrightPorts('ui-library', { PORT: '20199', ROTA_PORT_BASE: '20200' })).toThrow(/outside/);
+  });
+});
+
