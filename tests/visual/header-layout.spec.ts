@@ -90,7 +90,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       await revealAndCheck(option);
       await option.click();
       await expect(option).toHaveClass(/\bon\b/);
-      const last = root.locator('.setup button:visible:enabled').last();
+      const last = root.locator('.setup button:visible:enabled:not([aria-disabled="true"])').last();
       const players = await root.locator('#t-players > .slot:not(.add)').count();
       await revealAndCheck(last);
       // A native click must reach the final control. Sensor choices can legitimately

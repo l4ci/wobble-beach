@@ -4,7 +4,6 @@ import type { UiContext } from './context';
 import type { ChipOption } from './components/chips';
 import { gamepadOption } from './components/device-options';
 import { DEV_LABEL } from './labels';
-import { t } from '../i18n';
 
 type Capabilities = Pick<UiContext, 'hasFine' | 'hasCoarse' | 'hasTilt'> & { hasGamepadApi?: boolean };
 
@@ -17,7 +16,7 @@ export function devListTour(ctx: Capabilities, selected?: Device): Device[] {
 /** Tournament chips: the gamepad is listed but disabled while none is connected (unless it is the current choice). */
 export function tourDeviceOptions(ctx: Capabilities & Pick<UiContext, 'deviceEnv'>, selected?: Device): ChipOption<Device>[] {
   return tourDeviceChoices(ctx, selected).map(d => d === 'gamepad'
-    ? { ...gamepadOption(ctx.deviceEnv().gamepads, selected === 'gamepad'), label: DEV_LABEL[d] + (ctx.deviceEnv().gamepads > 0 ? '' : ` ${t('screens.device.gamepad.missing')}`) }
+    ? { ...gamepadOption(ctx.deviceEnv().gamepads, selected === 'gamepad'), label: DEV_LABEL[d] }
     : { value: d, label: DEV_LABEL[d] });
 }
 
