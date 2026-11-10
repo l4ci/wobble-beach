@@ -13,6 +13,7 @@ import { daytimeLook } from './daytime';
 import { drawSandGimmicks } from './gimmicks';
 import { drawHUD, type HudRules, type HudScene } from './hud';
 import { drawNet } from './net';
+import { drawReactionBubble, type BubbleView } from './reaction-bubble';
 import type { FaceKind } from '../game/faces';
 import type { Skin } from './skins/types';
 
@@ -30,6 +31,8 @@ export interface Scene extends HudScene {
   menuBall?: MenuBall;
   /** Ball-trail opacity 0..1 (speed-driven, smoothed by the host). */
   trailIntensity: number;
+  /** Emoji reaction bubble per side, drawn above the blob. */
+  reactions?: readonly [BubbleView | null, BubbleView | null];
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
@@ -63,6 +66,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
       }
     }
   }
+  if (!menuScene && scene.reactions) for (let i = 0; i < 2; i++) { const b = scene.reactions[i]; if (b) drawReactionBubble(ctx, blobs[i], b); }
   // Bewegungsschweif: Deckkraft folgt der Ballgeschwindigkeit (weich, vom Host geglättet); der Schweif endet am gezeichneten Ball
   if (fx.particles && scene.trailIntensity > 0.005 && trail.length > 2) {
     for (let i = 0; i < trail.length; i++) {

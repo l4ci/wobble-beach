@@ -17,6 +17,7 @@ import type { PauseReason } from '../net/protocol';
 import type { InputFrame, MatchConfig, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
+import type { SimEvent } from '../sim/events';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
 import { resetFaces, tickFaces } from './faces';
 import { t } from '../i18n';
@@ -235,6 +236,8 @@ export interface TickDeps {
   controls(): readonly [InputFrame, InputFrame];
   /** Deko-Updates (Wolken, Gimmicks, Partikel, Konfetti); bekommen schon die neue Framenummer. */
   updateDecor(tickFrame: number): void;
+  /** Events of a local (non-online) tick, before the effects run; cosmetic observers only, they must not touch the sim. */
+  onEvents?(events: readonly SimEvent[]): void;
   sinks: EffectSinks;
 }
 export function tickGame(app: AppState, deps: TickDeps): void {
@@ -250,6 +253,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
     try { app.session.replayRecorder?.record(inputs, events, match); }
     catch (error) { replayFailed(app.session, error); }
+    deps.onEvents?.(events);
     handleSimEvents(events, deps.sinks);
   }
   syncSetAnnouncement(hud, R.setBreakTicks(rules(app.session)), match.timer);

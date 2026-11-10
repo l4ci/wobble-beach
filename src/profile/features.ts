@@ -14,12 +14,14 @@ export interface VisibleFeatures {
   daytimeVariation: boolean;
   /** Signed-out account hint; account access and signed-in status stay visible. */
   accountNudges: boolean;
+  /** Emoji reactions: triggers, touch button, sends, incoming bubbles and bot reactions. Presentation only, never in the sim. */
+  reactions: boolean;
 }
 
 /** Puristen-Modus blendet nur aus; Werte laufen weiter (Entscheidung 2026-11-01). Die Sim kennt das nicht. */
 export function visibleFeatures(s: Pick<Settings, 'purist'>): VisibleFeatures {
   const on = !s.purist;
-  return { skins: on, shop: on, inventory: on, achievements: on, replays: on, progression: on, daytimeVariation: on, accountNudges: on };
+  return { skins: on, shop: on, inventory: on, achievements: on, replays: on, progression: on, daytimeVariation: on, accountNudges: on, reactions: on };
 }
 
 /** Lokale Beleuchtung; die Tageszeit und ihr Pin laufen in der Session unverändert weiter. */

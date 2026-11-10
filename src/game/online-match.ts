@@ -10,6 +10,7 @@ import { checksumMatch } from '../sim/checksum';
 import { newMatchState, restartMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { MatchState, Side } from '../sim/types';
+import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
 import type { RuleInputs } from '../config/rules';
 import { resetCamera } from './camera';
@@ -18,6 +19,7 @@ import { resetFaces } from './faces';
 import { showZoom } from './hud-state';
 import { applyCustomRules, matchConfig, resetMatchHud } from './session';
 import { assignOnlineSkins } from './skins';
+import { visibleFeatures } from '../profile/features';
 import { createPauseControl } from './online-control';
 import { onlineConn, type OnlineConnOps } from './online-conn';
 import { AFK_CUTOFF_MARGIN, AFK_EXPIRE_MS, AFK_MAX_STEP_MS, AFK_SETTLE_MS, adoptAfk, advanceAfk, afkCutoffLimit, afkResendDue, afkSide, createAfk, lapseIfPlayedOn, noteCross, noteProgress, observeActivity, playedOn, takeSnapshot } from './online-afk';
@@ -173,6 +175,10 @@ function receive(app: AppState, msg: NetMsg): void {
   if (isAfkSettle(msg)) { onAfkSettle(app, msg); return; }
   if (isPauseWire(msg)) { o.control?.receive(msg); return; }
   switch (msg.t) {
+    case 'react':
+      // Cosmetic and out of band: a stale match is dropped; the receiver runs its own gate, so a flooding peer shows at most what the gate allows.
+      if (msg.match === o.seed && visibleFeatures(app.session).reactions) app.session.reactions.send((1 - o.side) as Side, msg.id, o.now());
+      break;
     case 'leave':
       if (msg.match !== o.seed) break;
       endOnline(o, msg.lapsed === true ? 'disconnected' : 'left');
@@ -530,6 +536,8 @@ export interface OnlineMatch {
   tick(deps: TickDeps): OnlineEvent[];
   /** A control message from the other side (pause, resume, leave, sync, AFK). The channel feeds it from `start` on. */
   receive(msg: NetMsg): void;
+  /** Tells the opponent about a local reaction that passed the gate. */
+  react(id: ReactionId): void;
   pause(reason: PauseReason): void;
   resume(): void;
   /** The active player ends an opponent's exhausted pause. */
@@ -562,6 +570,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
       start: opts => startOnline(app, opts),
       tick: deps => tick(app, deps),
       receive: msg => receive(app, msg),
+      react: id => { const o = app.session.online; if (o.phase === 'playing') o.channel?.send({ t: 'react', match: o.seed, id }); },
       pause: reason => pauseOnline(app, reason),
       resume: () => resumeOnline(app),
       endPause: () => endForPause(app),
