@@ -8,7 +8,7 @@ import { NEWS, neighbours, newestFirst } from '../../data/news';
 import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
-const HTML = `<div id="m-news" class="cv" hidden>
+const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news.title">
       <article id="m-news-article" class="news-article" aria-labelledby="m-news-headline">
         <p class="news-date"><time id="m-news-date"></time></p>
         <h2 id="m-news-headline" tabindex="-1"></h2>

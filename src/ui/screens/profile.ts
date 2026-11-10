@@ -17,7 +17,7 @@ import { mountAccountTab, type AccountPorts } from './account';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 
-const HTML = `<div id="m-profile" class="cv" hidden>
+const HTML = `<div id="m-profile" class="cv" hidden data-i18n-aria-label="screens.title.player">
       <div class="pfhead" id="pf-head"></div>
       <div id="pf-tabs"></div>
       <div class="sect" data-sec="settings" id="pf-pane-settings">

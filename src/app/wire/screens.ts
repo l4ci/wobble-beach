@@ -36,6 +36,7 @@ import { t } from '../../i18n';
 import { $, replay } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
 import { menuEl } from '../../ui/device';
+import { attachCardDialog } from '../card-dialog';
 import { app, S, canvas, devs, twoHumans, onAccountCloudChange, accountCloud, replayService } from '../host';
 import type { Handles } from './handles';
 
@@ -82,6 +83,7 @@ export function mountProfileScreens(h: Handles): void {
     if (accountCloud?.view.status === 'signed-out' && h.identity.view.session) void h.identity.refresh();
   });
   h.shop = mountShop(cardwrap, uiCtx);
+  attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
 }
 
 async function openReplay(h: Handles, doc: ReplayDoc): Promise<void> {
