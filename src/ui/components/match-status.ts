@@ -8,6 +8,10 @@ export interface MatchStatusView {
   sets: readonly [number, number];
   setScores: readonly (readonly [number, number])[];
   names: readonly [string, string];
+  /** Side that serves next (the winner of the last point). */
+  server: 0 | 1;
+  /** The match has ended. */
+  over: boolean;
 }
 
 let sequence = 0;
@@ -15,6 +19,7 @@ const visuallyHidden = 'position:absolute;width:1px;height:1px;padding:0;margin:
 
 /** Call only with confirmed results; player numbers always identify canonical participants. */
 export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchStatusView): { render(): void } {
+  canvas.setAttribute('role', 'img');
   const description = document.createElement('div');
   description.id = `match-status-${++sequence}`;
   const live = document.createElement('div');
@@ -30,6 +35,8 @@ export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchSta
   let identity = initial.identity;
   // Mounting during an existing match must not announce its past results.
   let announced = initial.setScores.length;
+  // Points and the match end are announced once per change; mounting or reconnecting never replays them.
+  let lastScore: [number, number] = [initial.score[0], initial.score[1]], lastSets: [number, number] = [initial.sets[0], initial.sets[1]], overAnnounced = initial.over;
   const write = (element: HTMLElement, value: string) => {
     // Even writing the same live text can trigger another screen-reader announcement.
     if (element.textContent !== value) element.textContent = value;
@@ -37,14 +44,20 @@ export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchSta
 
   function render(): void {
     const view = read();
+    const label = t('matchStatus.canvas');
+    if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
+    const previousScore = lastScore, previousSets = lastSets;
+    lastScore = [view.score[0], view.score[1]]; lastSets = [view.sets[0], view.sets[1]];
     if (identity !== view.identity) {
       identity = view.identity;
       announced = 0;
+      overAnnounced = false;
       write(live, '');
     }
     description.hidden = live.hidden = !view.active;
     if (!view.active) {
       announced = Math.max(announced, view.setScores.length);
+      overAnnounced = overAnnounced || view.over;
       write(description, ''); write(live, '');
       return;
     }
@@ -65,6 +78,20 @@ export function mountMatchStatus(canvas: HTMLCanvasElement, read: () => MatchSta
       completed++;
       if (index >= announced) announcements.push(t('matchStatus.complete', params));
     });
+    // One announcement per point; a set-winning point is covered by the set announcement above.
+    const gained = view.score[0] > previousScore[0] ? 0 : view.score[1] > previousScore[1] ? 1 : null;
+    const sameSets = view.sets[0] === previousSets[0] && view.sets[1] === previousSets[1];
+    if (gained !== null && sameSets && !view.over) {
+      announcements.push(t('matchStatus.point', {
+        player: gained + 1, name: view.names[gained], x: view.score[0], y: view.score[1],
+        server: view.server + 1, servername: view.names[view.server],
+      }));
+    }
+    if (view.over && !overAnnounced && view.sets[0] !== view.sets[1]) {
+      const winner = view.sets[0] > view.sets[1] ? 0 : 1;
+      announcements.push(t('matchStatus.over', { player: winner + 1, name: view.names[winner], x: view.sets[winner], y: view.sets[1 - winner] }));
+    }
+    overAnnounced = overAnnounced || view.over;
     const unplayed = Math.max(0, view.maxSets - completed);
     parts.push(t(unplayed === 1 ? 'matchStatus.unplayed.one' : 'matchStatus.unplayed.many', { n: unplayed }));
     write(description, parts.join(' '));

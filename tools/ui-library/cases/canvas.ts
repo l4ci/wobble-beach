@@ -73,7 +73,7 @@ const hudBase: LibraryCase[] = [{
       decor: { particles: [], confetti: [], puffs: [], ripples: [], flagFlapT: [0, 0], sunFlash: 0, gimmicks: [], clouds: [], glitter: [], sandTex: createSandTexture(seededRng(490)) },
       ballStyle: BALL_STYLES[14], look: { x: 400, y: 250 }, faces: ['neutral', 'neutral'], skins: [skin, skin], daytime: 'noon',
     };
-    mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names }));
+    mountMatchStatus(target, () => ({ identity: 1, active: true, maxSets: 3, score: match.score, sets: match.sets, setScores: match.setScores, names: scene.names, server: match.server, over: false }));
     const render = () => { resize(target); scene.hudObstruction = toolbar.bounds(); drawFrame(paint, scene); };
     render();
     window.addEventListener('resize', render);

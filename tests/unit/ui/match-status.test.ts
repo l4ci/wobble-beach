@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.stubGlobal('document', { createElement: () => { const el = new Element(); created.push(el); return el; } });
   canvas = new Element();
   new Element().append(canvas);
-  view = { identity: 1, active: true, maxSets: 5, score: [4, 7], sets: [0, 0], setScores: [], names: ['Alex <b>One</b>', 'Beatrice Full Name'] };
+  view = { identity: 1, active: true, maxSets: 5, score: [4, 7], sets: [0, 0], setScores: [], names: ['Alex <b>One</b>', 'Beatrice Full Name'], server: 0, over: false };
 });
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 const mount = () => mountMatchStatus(canvas as unknown as HTMLCanvasElement, () => view);
@@ -104,5 +104,54 @@ describe('semantic match status', () => {
     expect(regions().description.textContent).toContain('Single set.');
     expect(regions().description.textContent).not.toContain('Set 1: player');
     expect(regions().live.textContent).toBe('');
+  });
+  it('names the canvas as an image in both languages (#837)', () => {
+    mount().render();
+    expect(canvas.getAttribute('role')).toBe('img');
+    expect(canvas.getAttribute('aria-label')).toBe('Beach volleyball match');
+    setLang('de'); mount().render();
+    expect(canvas.getAttribute('aria-label')).toBe('Beachvolleyball-Match');
+  });
+
+  it('announces each point once with the new score and the server, and never on mount (#837)', () => {
+    const status = mount();
+    const { live } = regions();
+    expect(live.textContent).toBe('');
+    view = { ...view, score: [5, 7], server: 0 };
+    status.render();
+    expect(live.textContent).toBe('Point for player 1, Alex <b>One</b>. Score 5–7. Player 1, Alex <b>One</b>, serves.');
+    const writes = live.writes.length;
+    status.render(); status.render();
+    expect(live.writes.length).toBe(writes);   // rerenders during a rally stay silent
+    view = { ...view, score: [5, 8], server: 1 };
+    status.render();
+    expect(live.textContent).toBe('Point for player 2, Beatrice Full Name. Score 5–8. Player 2, Beatrice Full Name, serves.');
+  });
+
+  it('leaves a set-winning point to the set announcement and stays quiet on a score reset (#837)', () => {
+    const status = mount();
+    const { live } = regions();
+    view = { ...view, score: [15, 12], sets: [1, 0], setScores: [[15, 12]] };
+    status.render();
+    expect(live.textContent).toBe('Player 1, Alex <b>One</b>, won set 1, 15–12.');
+    view = { ...view, score: [0, 0] };
+    status.render();
+    expect(live.textContent).toBe('Player 1, Alex <b>One</b>, won set 1, 15–12.');
+  });
+
+  it('announces the end of the match and its winner once (#837)', () => {
+    const status = mount();
+    const { live } = regions();
+    view = { ...view, maxSets: 1, score: [15, 9], sets: [1, 0], setScores: [[15, 9]], over: true };
+    status.render();
+    expect(live.textContent).toBe('Player 1, Alex <b>One</b>, won set 1, 15–9. Match over. Player 1, Alex <b>One</b>, wins 1–0 in sets.');
+    const writes = live.writes.length;
+    status.render();
+    expect(live.writes.length).toBe(writes);
+    view = { ...view, identity: 2, score: [0, 0], sets: [0, 0], setScores: [], over: false };
+    status.render();
+    view = { ...view, maxSets: 1, sets: [0, 1], setScores: [[3, 15]], score: [3, 15], over: true };
+    status.render();
+    expect(live.textContent).toContain('Match over. Player 2, Beatrice Full Name, wins 1–0 in sets.');
   });
 });
