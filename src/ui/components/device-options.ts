@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { canAssignInput } from '../../profile/player-slots';
 
 /** Die Zeiger-Chips „Touch“ und (wo der Sensor existiert) „Neigung“. */
-export function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = true): ChipOption<Device>[] {
+function touchOptions(ctx: Pick<UiContext, 'hasCoarse' | 'hasTilt'>, withTilt = true): ChipOption<Device>[] {
   const o: ChipOption<Device>[] = [];
   if (ctx.hasCoarse) o.push({ value: 'touch', label: t('screens.device.touch') });
   if (ctx.hasTilt && withTilt) o.push({ value: 'tilt', label: t('screens.device.tilt') });
@@ -28,11 +28,6 @@ export function gamepadOption(connected: number, selected: boolean): ChipOption<
 }
 /** Gibt es auf diesem Gerät überhaupt eine Wahl (Maus/Tastatur oder Touch+Neigung)? */
 export function hasDeviceChoice(ctx: Pick<UiContext, 'hasFine' | 'hasTilt'>): boolean { return ctx.hasFine || ctx.hasTilt; }
-
-/** Wählt der Spieler „Neigung“, wird die iOS-Berechtigung im selben Klick angefragt (Nutzergeste nötig). */
-export function onDevicePick(ctx: Pick<UiContext, 'actions'>, set: (v: Device) => void): (v: Device) => void {
-  return v => { if (v === 'tilt') ctx.actions.requestTilt(); set(v); };
-}
 
 export function deviceOptions(ctx: DevicePorts & { session: Pick<SessionView, 'devs' | 'mode'> }, _i: number): ChipOption<Device>[] {
   const opts: ChipOption<Device>[] = [];

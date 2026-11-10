@@ -108,7 +108,7 @@ export const itemById = (id: string): Item | undefined => BY_ID.get(id);
 export type ColorItemId = `color:${ColorName}`;
 export interface ColorItem { id: ColorItemId; kind: 'color'; color: ColorName; price: number }
 export const colorItemId = (name: ColorName): ColorItemId => `color:${name}`;
-export const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, price: COLOR_PRICES[color] }));
+const COLOR_ITEMS: readonly ColorItem[] = COLOR_NAMES.map((color) => ({ id: colorItemId(color), kind: 'color', color, price: COLOR_PRICES[color] }));
 const COLOR_BY_ID = new Map<string, ColorItem>(COLOR_ITEMS.map((i) => [i.id, i]));
 export const colorOfItem = (id: string): ColorName | null => COLOR_BY_ID.get(id)?.color ?? null;
 

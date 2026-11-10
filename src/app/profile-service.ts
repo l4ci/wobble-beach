@@ -193,14 +193,14 @@ export function equipItem(id: string): void {
   else equipSkin(app, S.profile, equip(S.profile, id));
   saveProfile();
 }
-export function unequipSlot(slot: ItemSlot): void {
+function unequipSlot(slot: ItemSlot): void {
   if (!S.profile) return;
   equipSkin(app, S.profile, unequip(S.profile, slot)); saveProfile();
 }
 
 /** Inventar-Vorschau: nur die Menüfigur, nie gespeichert. */
-export function previewItem(id: string): void { if (S.profile && !ballById(id)) previewSkin(app, S.profile, id); }
-export function clearItemPreview(): void { clearPreview(app, S.profile); }
+function previewItem(id: string): void { if (S.profile && !ballById(id)) previewSkin(app, S.profile, id); }
+function clearItemPreview(): void { clearPreview(app, S.profile); }
 
 /** Per-profile stats (live); a profile without a stored entry starts from defaults. */
 function statsOf(p: Profile): ProfileStats { return S.stats[p.id] || (S.stats[p.id] = newProfileStats()); }
@@ -287,7 +287,7 @@ let pendingAfk: PendingAfk | null = null;
 const AFK_RETRY_MS = 2000, AFK_RETRY_MAX = 5;
 
 /** Writes the pending AFK document once more (the same object, never a second credit); true once it is saved. */
-export async function retryPendingAfk(): Promise<boolean> {
+async function retryPendingAfk(): Promise<boolean> {
   const pend = pendingAfk, st = pend && S.stats[pend.profileId];
   if (!pend || !st) { pendingAfk = null; return false; }
   if (pend.timer) { clearTimeout(pend.timer); pend.timer = null; }

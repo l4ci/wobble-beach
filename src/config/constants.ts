@@ -11,9 +11,7 @@ export const TOUCHES_UNLIMITED = 99;
 export const TICK_HZ = 60;
 /** Mindestvorsprung bei Verlängerung: Ein Satz endet erst bei so vielen Punkten Abstand. */
 export const DEUCE_MARGIN = 2;
-/** Persisted ball indices are append-only. New profiles explicitly select the logo. */
-export const LOGO_BALL_STYLE = 14;
-/** Number of entries in BALL_STYLES (the draw functions stay with the renderer). */
+/** Number of entries in BALL_STYLES (the draw functions stay with the renderer). Persisted ball indices are append-only; index 14 is the logo ball. */
 export const BALL_STYLE_COUNT = 19;
 /** Neigungssteuerung (#132): Winkel gegen die Neutrallage, bis zu dem die Figur steht (Totzone) bzw. voll läuft (Vollausschlag). */
 export const TILT_DEAD_DEG = 3;

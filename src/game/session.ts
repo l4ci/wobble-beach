@@ -191,7 +191,7 @@ export function newGame(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyl
   return true;
 }
 /** Countdown zoom text; equipment is snapshotted by the match start. */
-export function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
+function newGameFx(app: AppState, deps: Pick<SessionDeps, 'rng' | 'ballStyleCount'>): void {
   showZoom(app.session.hud, '3', '#ffffff');
 }
 /** Automatic bot rematch: start a fresh seeded match after the sim emits matchRestarted. */

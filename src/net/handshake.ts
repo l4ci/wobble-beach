@@ -49,7 +49,7 @@ export function parseCosmetics(v: unknown): Cosmetics | null {
 }
 
 /** Optional display metadata degrades to neutral (`XX`/null) instead of rejecting an otherwise valid handshake. Whether the code is in the catalogue is the display layer's call. */
-export const parseCountry = (v: unknown): string => typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : 'XX';
+const parseCountry = (v: unknown): string => typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : 'XX';
 export const parseLevel = (v: unknown): number | null => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
 
 const cloneRules = (r: RuleInputs): RuleInputs => ({ ...r, custom: { ...r.custom } });
@@ -65,7 +65,7 @@ function parseSeasons(v: unknown): SeasonId[] | null {
 const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;
 
 /** The guest's check of a `hello`: version first, then every field. Never throws, whatever arrives. */
-export function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: HandshakePreview } | { ok: false; reason: RejectReason } {
+function validateHello(msg: unknown, ownBuild: string): { ok: true; preview: HandshakePreview } | { ok: false; reason: RejectReason } {
   if (!isObj(msg) || typeof msg.build !== 'string') return { ok: false, reason: 'invalid' };
   if (msg.build !== ownBuild) return { ok: false, reason: 'version' };
   const rules = parseRules(msg.rules), host = parseCosmetics(msg.cosmetics);

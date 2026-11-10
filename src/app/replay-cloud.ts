@@ -56,7 +56,7 @@ export class ReplayCloud implements ReplayCloudPort {
 
 type CloudDeps = Omit<Deps, 'origin'> & { origin: string | null };
 /** The cloud only exists when the account API has an origin; without one, replays stay local and nothing is attached. */
-export function createReplayCloud(deps: CloudDeps): ReplayCloud | null {
+function createReplayCloud(deps: CloudDeps): ReplayCloud | null {
   return deps.origin === null ? null : new ReplayCloud({ ...deps, origin: deps.origin });
 }
 /** Attaches the replay cloud to the service, if there is one. */

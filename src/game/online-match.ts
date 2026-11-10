@@ -65,7 +65,7 @@ function assignInPlace(target: unknown, src: unknown): void {
  * left behind (frame, autoRestart, ball.ang, bot targets, ...) cannot make two peers start from different states.
  * Colours and names stay: they are no part of the checksum and are set right after.
  */
-export function resetSimState(m: MatchState): void {
+function resetSimState(m: MatchState): void {
   const [a, b] = m.blobs;
   assignInPlace(m, newMatchState([[a.color, a.light], [b.color, b.light]], [a.name, b.name]));
 }

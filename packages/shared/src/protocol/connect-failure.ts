@@ -45,7 +45,7 @@ export function formatConnectIceSummary(i: ConnectIceSummary): string {
   return `stun x${count(i.stun)}, ${turn ? `turn x${turn}` : 'turn unavailable'} (${source}); relay local ${count(i.localRelays)}, remote ${count(i.remoteRelays)}`;
 }
 
-export const isConnectIceSummary = (value: unknown): value is string =>
+const isConnectIceSummary = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= 64
   && /^stun x[0-9]{1,2}, (?:turn x[0-9]{1,2}|turn unavailable) \((?:api|fallback)\); relay local [0-9]{1,2}, remote [0-9]{1,2}$/.test(value);
 

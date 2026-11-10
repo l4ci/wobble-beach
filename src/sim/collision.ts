@@ -8,7 +8,7 @@ import { pointFor } from './rules';
 import type { BallState, BlobState, MatchConfig, MatchState, Side } from './types';
 
 /** Legacy `circleHit(cx, cy, r, b)`; `ball`/`ballR` were globals. */
-export function circleHit(ball: BallState, ballR: number, cx: number, cy: number, r: number, b: BlobState): boolean {
+function circleHit(ball: BallState, ballR: number, cx: number, cy: number, r: number, b: BlobState): boolean {
   const dx = ball.x - cx, dy = ball.y - cy;
   const d = hypot(dx, dy), min = r + ballR;
   if (d < min && d > 0.001) {
