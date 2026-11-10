@@ -102,7 +102,7 @@ export function accountsRoutes(app: FastifyInstance, deps: AppDeps): void {
     if (typeof token!=='string' || token.length<1 || token.length>256) return reply.code(400).send({error:'token'});
     guard.allowToken(req,token);
     if (!auth) return reply.code(503).send({error:'account-unavailable'});
-    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:'wrong-browser'});
+    const requestSecret=loginRequestSecret(req); if (!requestSecret) return reply.code(401).send({error:(await auth.store.hasGrant(hash(token),now()))?'wrong-browser':'invalid-link'});
     const prior=cookieSecret(req);
     if (prior) limit(sessionKeys(req,prior));
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);

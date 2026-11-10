@@ -73,6 +73,12 @@ describe('223 account identity service', () => {
     await service.refresh();
     expect(service.view.status).toBe('signed-out');
   });
+  it('keeps the wrong-browser message across a refresh', async () => {
+    const { service } = setup([reply({ error: 'wrong-browser' }, 401), reply({}, 401)], 'other-browser-link');
+    await service.confirm();
+    await service.refresh();
+    expect(service.view.status).toBe('wrong-browser');
+  });
   it('tells a link opened in another browser apart from an expired one', async () => {
     const { service } = setup([reply({ error: 'wrong-browser' }, 401)], 'other-browser-link');
     await service.confirm();

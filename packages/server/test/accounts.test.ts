@@ -48,7 +48,9 @@ describe('223 email login and server role',()=>{
     expect(other.headers['set-cookie']).toBeUndefined();
     const ok=await f.confirm(token);expect(ok.statusCode).toBe(200);
     // The binding cookie is cleared on success, so the replay is a plain invalid link.
-    const replay=await f.confirm(token);expect(replay.statusCode).toBe(401);
+    const replay=await f.confirm(token);expect(replay.statusCode).toBe(401);expect(replay.json()).toEqual({error:'invalid-link'});
+    // No cookie and no live grant (used, unknown): a dead link is not blamed on the browser.
+    const dead=await f.confirm(token,undefined,'');expect(dead.statusCode).toBe(401);expect(dead.json()).toEqual({error:'invalid-link'});
     await f.app.close();
   });
   it('mints a fresh binding secret and never reuses a client-supplied login cookie',async()=>{

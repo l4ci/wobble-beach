@@ -86,7 +86,7 @@ export function createAccountService(d: AccountDeps): AccountService {
     const confirmingToken = token, deletingToken = deletionToken;
     const wasSignedIn = !!session || status === 'signed-out' || !!d.wasSignedOut?.();
     const deleting = kind === 'delete-link' || kind === 'delete';
-    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'signed-out')) status = 'idle'; d.changed();
+    busy = true; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out')) status = 'idle'; d.changed();
     try {
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const headers: Record<string, string> = {};
@@ -120,7 +120,7 @@ export function createAccountService(d: AccountDeps): AccountService {
         const signedOut = kind === 'refresh' || kind === 'logout';
         if (signedOut) await d.onSignedOut?.();
         if (deleting) deletionStatus = 'error';
-        else if (status !== 'invalid-link') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
+        else if (status !== 'invalid-link' && status !== 'wrong-browser') status = signedOut ? (kind === 'logout' || wasSignedIn || d.wasSignedOut?.() ? 'signed-out' : 'idle') : 'error';
       }
       else if (res.status === 429) { if (deleting) deletionStatus = 'rate-limited'; else status = 'rate-limited'; }
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; }
@@ -130,7 +130,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else status = 'sent';
-      } else { session = sessionOf(data); if (status !== 'invalid-link' || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
+      } else { session = sessionOf(data); if ((status !== 'invalid-link' && status !== 'wrong-browser') || kind === 'confirm') status = 'idle'; if (kind === 'confirm') { if (token === confirmingToken) token = null; deletionToken = null; deletionStatus = 'idle'; } }
     } catch { if (deleting) deletionStatus = 'error'; else status = 'error'; }
     finally { busy = false; d.changed(); }
   }
