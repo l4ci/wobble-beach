@@ -16,7 +16,7 @@ export function toggleSwitch(el: HTMLElement, checked: boolean, onChange: (v: bo
   b.type = 'button'; b.className = 'swt';
   b.setAttribute('role', 'switch');
   if (opts.labelledBy) b.setAttribute('aria-labelledby', opts.labelledBy);
-  const knob = document.createElement('span'); knob.className = 'knob'; knob.innerHTML = CHECK;
+  const knob = document.createElement('span'); knob.className = 'swknob'; knob.innerHTML = CHECK;
   const txt = document.createElement('span'); txt.className = 'txt';
   b.appendChild(knob); b.appendChild(txt);
   let on = checked;
